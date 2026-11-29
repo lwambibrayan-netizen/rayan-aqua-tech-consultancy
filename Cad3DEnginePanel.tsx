@@ -446,6 +446,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
   const [sheetSearch, setSheetSearch] = useState('');
   const [sheetTemplateId, setSheetTemplateId] = useState<SheetTemplateId>('WATER_SITE_PLAN');
   const [libraryBlockName, setLibraryBlockName] = useState(ENGINEERING_BLOCK_LIBRARY[0].name);
+  const [libraryProperties, setLibraryProperties] = useState<Record<string,string|number|boolean>>(() => ({ ...ENGINEERING_BLOCK_LIBRARY[0].defaultProperties }));
   const [libraryRotationDeg, setLibraryRotationDeg] = useState(0);
   const [libraryPlacementActive, setLibraryPlacementActive] = useState(false);
   const [engineeringAudit, setEngineeringAudit] = useState<EngineeringDrawingAudit | null>(null);
@@ -1105,7 +1106,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
       const placement = atDrawingPoint || { x: viewBox.x + viewBox.width / 2, y: viewBox.y + viewBox.height / 2 };
       const atMetres = { x: placement.x * calibratedMetresPerUnit, y: placement.y * calibratedMetresPerUnit };
       const targetLayer = block.category === 'valve' ? 'WATER_VALVE' : block.category === 'structure' ? 'WATER_STRUCTURE' : block.category === 'pipework' ? 'WATER_PIPE' : 'WATER_FITTING';
-      const insert: BlockInsert = { blockName: block.name, at: { x: atMetres.x * 1000, y: atMetres.y * 1000 }, rotationDeg: libraryRotationDeg, scaleX: 1, scaleY: 1, layer: targetLayer, properties: { ...block.defaultProperties } };
+      const insert: BlockInsert = { blockName: block.name, at: { x: atMetres.x * 1000, y: atMetres.y * 1000 }, rotationDeg: libraryRotationDeg, scaleX: 1, scaleY: 1, layer: targetLayer, properties: { ...block.defaultProperties, ...libraryProperties } };
       const primitives = instantiateEngineeringBlock(insert);
       const toDrawing = (point: { x: number; y: number }) => ({ x: point.x / 1000 / calibratedMetresPerUnit, y: point.y / 1000 / calibratedMetresPerUnit });
       const newShapes: Shape[] = primitives.map(primitive => {
@@ -1117,7 +1118,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
       if (block.waterKind && block.name !== 'PIPE_BREAK') {
         const id = block.name + '-' + makeId();
         const component = createWaterComponent(block.waterKind, id, atMetres.x, atMetres.y);
-        component.properties = { ...component.properties, ...block.defaultProperties, rotationDeg: libraryRotationDeg };
+        component.properties = { ...component.properties, ...insert.properties, rotationDeg: libraryRotationDeg };
         const transformedPorts = instantiateEngineeringPorts(insert, block);
         if (transformedPorts.length) {
           component.customPorts = transformedPorts.map((port,index) => ({
@@ -1127,7 +1128,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
               : ['tank','reservoir','chamber','hydrant'].includes(block.waterKind || '') ? 'node'
               : /branch|drain/i.test(port.id) ? 'branch'
               : index === 0 ? 'inlet' : 'outlet',
-            diameterMm: port.nominalDiameterMm ?? (Number(block.defaultProperties.nominalDiameterMm ?? component.properties.nominalDiameterMm) || undefined),
+            diameterMm: port.nominalDiameterMm ?? (Number(insert.properties.nominalDiameterMm ?? component.properties.nominalDiameterMm) || undefined),
           }));
         }
         setWaterCad(current => ({ ...current, components: [...current.components, component] }));
@@ -2159,9 +2160,19 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
           <span className="muted" style={{ fontSize: 11 }}>{ENGINEERING_BLOCK_LIBRARY.length} library objects</span>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-          <select value={libraryBlockName} onChange={event => setLibraryBlockName(event.target.value)} style={{ minWidth: 210, padding: 7 }}>
+          <select aria-label="Engineering object" value={libraryBlockName} onChange={event => { const name=event.target.value; setLibraryBlockName(name); setLibraryProperties({ ...getEngineeringBlock(name).defaultProperties }); }} style={{ minWidth: 210, padding: 7 }}>
             {ENGINEERING_BLOCK_LIBRARY.map(block => <option key={block.name} value={block.name}>{block.name.replaceAll('_', ' ')} · {block.category}</option>)}
           </select>
+          <div aria-label="Engineering object attributes" style={{display:'flex',gap:6,flexWrap:'wrap',maxWidth:520}}>
+            {Object.entries(getEngineeringBlock(libraryBlockName).defaultProperties).map(([key,defaultValue])=>{
+              const value=libraryProperties[key]??defaultValue;
+              return <label key={key} style={{fontSize:11,display:'grid',gap:2}}>{key}
+                {typeof defaultValue==='boolean'
+                  ? <input aria-label={'Block attribute '+key} type="checkbox" checked={Boolean(value)} onChange={event=>setLibraryProperties(current=>({...current,[key]:event.target.checked}))}/>
+                  : <input aria-label={'Block attribute '+key} type={typeof defaultValue==='number'?'number':'text'} value={String(value)} onChange={event=>setLibraryProperties(current=>({...current,[key]:typeof defaultValue==='number'?Number(event.target.value):event.target.value}))} style={{width:110}}/>}
+              </label>;
+            })}
+          </div>
           <label>Rotation (degrees) <input type="number" step="1" value={libraryRotationDeg} onChange={event => setLibraryRotationDeg(Number(event.target.value)||0)} style={{width:75}}/></label>
           <button className={libraryPlacementActive ? "primary-button" : "secondary-button"} onClick={() => { if (!calibratedMetresPerUnit) { setMessage('Calibrate the drawing before placing engineering objects.'); return; } setLibraryPlacementActive(value => !value); setMessage(libraryPlacementActive ? 'Object placement cancelled.' : 'Click a point in the drawing to place the selected engineering object.'); }} disabled={!calibratedMetresPerUnit}>{libraryPlacementActive ? 'Cancel placement' : 'Place object · click drawing'}</button>
           <button className="secondary-button" onClick={() => insertEngineeringBlock()} disabled={!calibratedMetresPerUnit}>Insert at drawing centre</button>
