@@ -422,6 +422,9 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
   const [layerTemplate, setLayerTemplate] = useState<LayerStandard>('WATER_UTILITY');
   const [revisionDraft, setRevisionDraft] = useState({ revision: '', date: new Date().toISOString().slice(0,10), description: '', drawnBy: '', checkedBy: '', approvedBy: '', status: 'FOR REVIEW' as const });
   const [newLayerName, setNewLayerName] = useState('');
+  const [layerFilter, setLayerFilter] = useState('');
+  const [layerRenameTarget, setLayerRenameTarget] = useState('');
+  const [layerRenameValue, setLayerRenameValue] = useState('');
   const [libraryBlockName, setLibraryBlockName] = useState(ENGINEERING_BLOCK_LIBRARY[0].name);
   const [libraryRotationDeg, setLibraryRotationDeg] = useState(0);
   const [libraryPlacementActive, setLibraryPlacementActive] = useState(false);
@@ -1352,6 +1355,52 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
     setDrafting(current => ({ ...current, layers: [...current.layers, { name, color: '#ffffff', lineType: 'CONTINUOUS', lineWeightMm: 0.18, visible: true, locked: false, plot: true }] }));
     setNewLayerName('');
   }
+  function renameDraftLayer(oldName: string, requestedName: string) {
+    const name = requestedName.trim().toUpperCase().replace(/\\s+/g, '_');
+    if (!name || name === oldName) { setMessage('Enter a different, non-empty layer name.'); return; }
+    if (oldName === '0') { setMessage('The default layer 0 cannot be renamed.'); return; }
+    if (drafting.layers.some(item => item.name.toUpperCase() === name)) { setMessage('A layer with that name already exists.'); return; }
+    const waterLayerInUse = waterCad.components.some(component => {
+      const mapped = component.kind === 'pipe' ? 'WATER_PIPE' : component.kind === 'valve' ? 'WATER_VALVE' : component.kind === 'chamber' ? 'WATER_CHAMBER' : ['tank','reservoir','source'].includes(component.kind) ? 'WATER_STRUCTURE' : 'WATER_FITTING';
+      return mapped === oldName;
+    });
+    if (waterLayerInUse) { setMessage('This layer is assigned to water-network components. Move those components to another supported category before renaming it.'); return; }
+    setShapes(current => current.map(shape => shape.layer === oldName ? { ...shape, layer: name } : shape));
+    setDrafting(current => ({
+      ...current,
+      layers: current.layers.map(item => item.name === oldName ? { ...item, name } : item),
+      annotations: current.annotations.map(annotation => annotation.layer === oldName ? { ...annotation, layer: name } : annotation),
+    }));
+    if (layer === oldName) setLayer(name);
+    setLayerRenameTarget('');
+    setLayerRenameValue('');
+    setMessage('Layer ' + oldName + ' renamed to ' + name + '; drawing entities and annotations were reassigned.');
+  }
+
+  function deleteDraftLayer(name: string) {
+    if (name === '0') { setMessage('The default layer 0 cannot be deleted.'); return; }
+    const hasShapes = shapes.some(shape => (shape.layer || '0') === name);
+    const hasAnnotations = drafting.annotations.some(annotation => annotation.layer === name);
+    const hasWater = waterCad.components.some(component => {
+      const mapped = component.kind === 'pipe' ? 'WATER_PIPE' : component.kind === 'valve' ? 'WATER_VALVE' : component.kind === 'chamber' ? 'WATER_CHAMBER' : ['tank','reservoir','source'].includes(component.kind) ? 'WATER_STRUCTURE' : 'WATER_FITTING';
+      return mapped === name;
+    });
+    if (hasShapes || hasAnnotations || hasWater) { setMessage('Cannot delete ' + name + ': it still contains drawing or water-network objects. Reassign them first.'); return; }
+    setDrafting(current => ({ ...current, layers: current.layers.filter(item => item.name !== name) }));
+    if (layer === name) setLayer('0');
+    setMessage('Empty layer ' + name + ' deleted.');
+  }
+
+  function setAllLayerVisibility(visible: boolean) {
+    setDrafting(current => ({ ...current, layers: current.layers.map(item => ({ ...item, visible })) }));
+    setMessage(visible ? 'All drawing layers are visible.' : 'All drawing layers are hidden.');
+  }
+
+  function isolateCurrentLayer() {
+    setDrafting(current => ({ ...current, layers: current.layers.map(item => ({ ...item, visible: item.name === layer })) }));
+    setMessage('Layer ' + layer + ' isolated. Use Show all to restore visibility.');
+  }
+
   function applyLayerTemplate() {
     const result = synchronizeLayerTemplate(drafting.layers, layerTemplate);
     setDrafting(current => ({ ...current, layers: result.layers }));
@@ -2120,8 +2169,20 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
         </div>
         <div style={{ display: "flex", gap: 7, flexWrap: "wrap", alignItems: "center", marginTop: 10 }}>
           <label>Layer template <select value={layerTemplate} onChange={e => setLayerTemplate(e.target.value as LayerStandard)}><option value="WATER_UTILITY">Water utility</option><option value="CIVIL_SITE">Civil / site</option><option value="MECHANICAL">Mechanical</option></select></label><button className="secondary-button" onClick={applyLayerTemplate}>Apply / synchronize standards</button>
-          <input placeholder="New layer name" value={newLayerName} onChange={e => setNewLayerName(e.target.value)} style={{ width: 150 }}/><button className="secondary-button" onClick={addDraftLayer}>Add layer</button>
-          {drafting.layers.map(item => <span key={item.name} style={{ display: "inline-flex", alignItems: "center", gap: 4, border: "1px solid #ccd5d2", padding: 4, borderRadius: 5, fontSize: 11, flexWrap: "wrap" }}><input type="color" value={item.color} onChange={e => setDrafting(v => ({ ...v, layers: v.layers.map(l => l.name === item.name ? { ...l, color: e.target.value } : l) }))} style={{ width: 22, height: 20, padding: 0 }}/><button onClick={() => setDrafting(v => ({ ...v, layers: v.layers.map(l => l.name === item.name ? { ...l, visible: !l.visible } : l) }))}>{item.visible ? "●" : "○"} {item.name}</button><label><input type="checkbox" checked={item.locked} onChange={e => setDrafting(v => ({ ...v, layers: v.layers.map(l => l.name === item.name ? { ...l, locked: e.target.checked } : l) }))}/>Lock</label><label><input type="checkbox" checked={item.plot} onChange={e => setDrafting(v => ({ ...v, layers: v.layers.map(l => l.name === item.name ? { ...l, plot: e.target.checked } : l) }))}/>Plot</label><select value={item.lineType} onChange={e => setDrafting(v => ({ ...v, layers: v.layers.map(l => l.name === item.name ? { ...l, lineType: e.target.value as typeof item.lineType } : l) }))}><option>CONTINUOUS</option><option>DASHED</option><option>CENTER</option><option>HIDDEN</option><option>PHANTOM</option></select><input aria-label="Lineweight mm" type="number" min="0" max="2.11" step="0.05" value={item.lineWeightMm} onChange={e => setDrafting(v => ({ ...v, layers: v.layers.map(l => l.name === item.name ? { ...l, lineWeightMm: Number(e.target.value) } : l) }))} style={{ width: 48 }}/></span>)}
+          <input placeholder="New layer name" aria-label="New layer name" value={newLayerName} onChange={e => setNewLayerName(e.target.value)} style={{ width: 150 }}/><button className="secondary-button" onClick={addDraftLayer}>Add layer</button>
+          <input placeholder="Filter layers" aria-label="Filter layers" value={layerFilter} onChange={e => setLayerFilter(e.target.value)} style={{ width: 130 }}/>
+          <button className="secondary-button" onClick={() => setAllLayerVisibility(true)}>Show all</button><button className="secondary-button" onClick={() => setAllLayerVisibility(false)}>Hide all</button><button className="secondary-button" onClick={isolateCurrentLayer}>Isolate current</button>
+          {drafting.layers.filter(item => item.name.toLowerCase().includes(layerFilter.trim().toLowerCase())).map(item => <span key={item.name} data-layer-name={item.name} style={{ display: "inline-flex", alignItems: "center", gap: 4, border: "1px solid #ccd5d2", padding: 4, borderRadius: 5, fontSize: 11, flexWrap: "wrap" }}>
+            <input type="color" aria-label={item.name + ' color'} value={item.color} onChange={e => setDrafting(v => ({ ...v, layers: v.layers.map(l => l.name === item.name ? { ...l, color: e.target.value } : l) }))} style={{ width: 22, height: 20, padding: 0 }}/>
+            <button aria-label={'Toggle visibility ' + item.name} onClick={() => setDrafting(v => ({ ...v, layers: v.layers.map(l => l.name === item.name ? { ...l, visible: !l.visible } : l) }))}>{item.visible ? "●" : "○"} {item.name}</button>
+            <label><input aria-label={'Lock ' + item.name} type="checkbox" checked={item.locked} onChange={e => setDrafting(v => ({ ...v, layers: v.layers.map(l => l.name === item.name ? { ...l, locked: e.target.checked } : l) }))}/>Lock</label>
+            <label><input aria-label={'Plot ' + item.name} type="checkbox" checked={item.plot} onChange={e => setDrafting(v => ({ ...v, layers: v.layers.map(l => l.name === item.name ? { ...l, plot: e.target.checked } : l) }))}/>Plot</label>
+            <select aria-label={'Linetype ' + item.name} value={item.lineType} onChange={e => setDrafting(v => ({ ...v, layers: v.layers.map(l => l.name === item.name ? { ...l, lineType: e.target.value as typeof item.lineType } : l) }))}><option>CONTINUOUS</option><option>DASHED</option><option>CENTER</option><option>HIDDEN</option><option>PHANTOM</option></select>
+            <input aria-label={'Lineweight ' + item.name} type="number" min="0" max="2.11" step="0.05" value={item.lineWeightMm} onChange={e => setDrafting(v => ({ ...v, layers: v.layers.map(l => l.name === item.name ? { ...l, lineWeightMm: Number(e.target.value) } : l) }))} style={{ width: 48 }}/>
+            <button aria-label={'Rename ' + item.name} disabled={item.name === '0'} onClick={() => { setLayerRenameTarget(item.name); setLayerRenameValue(item.name); }}>Rename</button>
+            <button aria-label={'Delete ' + item.name} disabled={item.name === '0'} onClick={() => deleteDraftLayer(item.name)}>Delete</button>
+            {layerRenameTarget === item.name && <span style={{display:'inline-flex',gap:4}}><input aria-label="Rename layer to" value={layerRenameValue} onChange={e=>setLayerRenameValue(e.target.value)}/><button onClick={()=>renameDraftLayer(item.name,layerRenameValue)}>Apply</button><button onClick={()=>setLayerRenameTarget('')}>Cancel</button></span>}
+          </span>)}
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 8, marginTop: 10 }}>
           <label>Dimension text height (mm)<input type="number" min="0.5" step="0.1" value={dimensionStyle.textHeightMm} onChange={e => setDimensionStyle(v => ({ ...v, textHeightMm: Number(e.target.value) }))}/></label>
