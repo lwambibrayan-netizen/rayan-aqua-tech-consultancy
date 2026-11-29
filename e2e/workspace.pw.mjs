@@ -104,6 +104,13 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await expect(ribbonContent.getByRole('button', { name: 'Circle' })).toBeVisible();
   await expect(ribbonContent.getByRole('button', { name: 'Ellipse' })).toBeVisible();
   await expect(ribbonContent.getByRole('button', { name: 'Arc' })).toBeVisible();
+  const snapSettings = ribbonContent.locator('.aquacad-snap-options');
+  await snapSettings.locator('summary').click();
+  const tangentSnap = snapSettings.getByLabel('TANGENT');
+  await expect(tangentSnap).toBeChecked();
+  await tangentSnap.uncheck();
+  await expect(tangentSnap).not.toBeChecked();
+  await tangentSnap.check();
   const currentLayer = ribbonContent.getByLabel('Current drawing layer');
   await expect(currentLayer).toHaveValue('0');
   const cadCanvas = page.getByRole('application', { name: /AquaCAD drawing canvas/ });
