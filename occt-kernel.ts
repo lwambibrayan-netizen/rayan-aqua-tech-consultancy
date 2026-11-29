@@ -6,6 +6,11 @@ import wasmAssetUrl from 'occt-wasm/dist/occt-wasm.wasm?url';
 import type { BoundingBox, Mesh, ShapeHandle, ShapeType, TessellateOptions } from 'occt-wasm';
 import type { OcctWorker as OcctWorkerInstance } from 'occt-wasm/worker';
 
+/** OCCT uses millimetres internally; the AquaCAD project model uses metres. */
+export const OCCT_INTERNAL_UNITS_PER_METRE = 1000;
+const toKernelLength=(metres:number)=>metres*OCCT_INTERNAL_UNITS_PER_METRE;
+const toProjectLength=(millimetres:number)=>millimetres/OCCT_INTERNAL_UNITS_PER_METRE;
+
 export type KernelShapeInfo = Readonly<{
   shape:ShapeHandle; valid:boolean; type:ShapeType; bounds:BoundingBox;
   volumeM3:number; surfaceAreaM2:number; vertexCount:number; edgeCount:number;
@@ -39,11 +44,11 @@ export function terminateOcctWorker():void {
 }
 export async function createOcctBox(widthM:number,heightM:number,depthM:number):Promise<ShapeHandle> {
   positiveFinite(widthM,'Box width');positiveFinite(heightM,'Box height');positiveFinite(depthM,'Box depth');
-  return (await getOcctWorker()).makeBox(widthM,heightM,depthM);
+  return (await getOcctWorker()).makeBox(toKernelLength(widthM),toKernelLength(heightM),toKernelLength(depthM));
 }
 export async function createOcctCylinder(radiusM:number,heightM:number):Promise<ShapeHandle> {
   positiveFinite(radiusM,'Cylinder radius');positiveFinite(heightM,'Cylinder height');
-  return (await getOcctWorker()).makeCylinder(radiusM,heightM);
+  return (await getOcctWorker()).makeCylinder(toKernelLength(radiusM),toKernelLength(heightM));
 }
 export async function combineOcctShapes(operation:'fuse'|'cut'|'common',a:ShapeHandle,b:ShapeHandle):Promise<ShapeHandle> {
   const kernel=await getOcctWorker();
@@ -53,23 +58,26 @@ export async function combineOcctShapes(operation:'fuse'|'cut'|'common',a:ShapeH
 }
 export async function inspectOcctShape(shape:ShapeHandle):Promise<KernelShapeInfo> {
   const kernel=await getOcctWorker(),proxy=kernel.kernel;
-  const [valid,type,bounds,volumeM3,surfaceAreaM2,vertexCount,edgeCount,wireCount,faceCount,shellCount,solidCount]=await Promise.all([
+  const [valid,type,rawBounds,rawVolume,rawArea,vertexCount,edgeCount,wireCount,faceCount,shellCount,solidCount]=await Promise.all([
     proxy.isValid(shape),proxy.getShapeType(shape),proxy.getBoundingBox(shape,{precise:true}),
     proxy.getVolume(shape),proxy.getSurfaceArea(shape),
     proxy.subShapeCount(shape,'vertex'),proxy.subShapeCount(shape,'edge'),
     proxy.subShapeCount(shape,'wire'),proxy.subShapeCount(shape,'face'),
     proxy.subShapeCount(shape,'shell'),proxy.subShapeCount(shape,'solid'),
   ]);
-  return {shape,valid,type,bounds,volumeM3,surfaceAreaM2,vertexCount,edgeCount,wireCount,faceCount,shellCount,solidCount};
+  const bounds:BoundingBox={xmin:toProjectLength(rawBounds.xmin),ymin:toProjectLength(rawBounds.ymin),zmin:toProjectLength(rawBounds.zmin),xmax:toProjectLength(rawBounds.xmax),ymax:toProjectLength(rawBounds.ymax),zmax:toProjectLength(rawBounds.zmax)};
+  return {shape,valid,type,bounds,volumeM3:rawVolume/1e9,surfaceAreaM2:rawArea/1e6,vertexCount,edgeCount,wireCount,faceCount,shellCount,solidCount};
 }
 export async function tessellateOcctShape(shape:ShapeHandle,options:TessellateOptions={linearDeflection:0.001,angularDeflection:0.1}):Promise<Mesh> {
-  return (await getOcctWorker()).tessellate(shape,options);
+  const kernelOptions={...options,linearDeflection:toKernelLength(options.linearDeflection??0.1)};
+  const mesh=await (await getOcctWorker()).tessellate(shape,kernelOptions);
+  return {...mesh,positions:new Float32Array(mesh.positions.map(toProjectLength))};
 }
 export async function getOcctSubShapes(shape:ShapeHandle,type:'vertex'|'edge'|'wire'|'face'|'shell'|'solid'):Promise<ShapeHandle[]> {
   return (await getOcctWorker()).kernel.getSubShapes(shape,type);
 }
 export async function exportOcctStep(shape:ShapeHandle):Promise<string> {
-  return (await getOcctWorker()).exportStep(shape,{unit:'m',schema:'AP214'});
+  return (await getOcctWorker()).exportStep(shape,{unit:'mm',schema:'AP214'});
 }
 export async function importOcctStep(data:string|ArrayBuffer):Promise<ShapeHandle> {
   return (await getOcctWorker()).importStep(data);
@@ -83,19 +91,19 @@ export async function runOcctSafely<T>(operation:()=>Promise<T>):Promise<KernelO
 }
 
 export async function createOcctSphere(radiusM:number):Promise<ShapeHandle> {
-  positiveFinite(radiusM,'Sphere radius');return (await getOcctWorker()).makeSphere(radiusM);
+  positiveFinite(radiusM,'Sphere radius');return (await getOcctWorker()).makeSphere(toKernelLength(radiusM));
 }
 export async function createOcctCone(bottomRadiusM:number,topRadiusM:number,heightM:number):Promise<ShapeHandle> {
   positiveFinite(bottomRadiusM,'Cone bottom radius');if(!Number.isFinite(topRadiusM)||topRadiusM<0)throw new Error('Cone top radius must be finite and non-negative.');
-  positiveFinite(heightM,'Cone height');return (await getOcctWorker()).makeCone(bottomRadiusM,topRadiusM,heightM);
+  positiveFinite(heightM,'Cone height');return (await getOcctWorker()).makeCone(toKernelLength(bottomRadiusM),toKernelLength(topRadiusM),toKernelLength(heightM));
 }
 export async function createOcctTorus(majorRadiusM:number,minorRadiusM:number):Promise<ShapeHandle> {
   positiveFinite(majorRadiusM,'Torus major radius');positiveFinite(minorRadiusM,'Torus minor radius');
-  return (await getOcctWorker()).makeTorus(majorRadiusM,minorRadiusM);
+  return (await getOcctWorker()).makeTorus(toKernelLength(majorRadiusM),toKernelLength(minorRadiusM));
 }
 export async function createOcctEllipsoid(rxM:number,ryM:number,rzM:number):Promise<ShapeHandle> {
   positiveFinite(rxM,'Ellipsoid X radius');positiveFinite(ryM,'Ellipsoid Y radius');positiveFinite(rzM,'Ellipsoid Z radius');
-  return (await getOcctWorker()).makeEllipsoid(rxM,ryM,rzM);
+  return (await getOcctWorker()).makeEllipsoid(toKernelLength(rxM),toKernelLength(ryM),toKernelLength(rzM));
 }
 export async function splitOcctShape(shape:ShapeHandle,tools:ShapeHandle[]):Promise<ShapeHandle> {
   if(!tools.length)throw new Error('At least one splitting tool is required.');
@@ -107,16 +115,16 @@ export async function sectionOcctShape(a:ShapeHandle,b:ShapeHandle):Promise<Shap
 export async function sectionOcctPlane(shape:ShapeHandle,origin:{x:number;y:number;z:number},normal:{x:number;y:number;z:number}):Promise<ShapeHandle> {
   if(![origin.x,origin.y,origin.z,normal.x,normal.y,normal.z].every(Number.isFinite))throw new Error('Section plane vectors must be finite.');
   if(Math.hypot(normal.x,normal.y,normal.z)<=1e-12)throw new Error('Section plane normal must be non-zero.');
-  return (await getOcctWorker()).sectionPlane(shape,origin,normal);
+  return (await getOcctWorker()).sectionPlane(shape,{x:toKernelLength(origin.x),y:toKernelLength(origin.y),z:toKernelLength(origin.z)},normal);
 }
 export async function extrudeOcctShape(shape:ShapeHandle,vector:{x:number;y:number;z:number}):Promise<ShapeHandle> {
   if(![vector.x,vector.y,vector.z].every(Number.isFinite)||Math.hypot(vector.x,vector.y,vector.z)<=1e-12)throw new Error('Extrusion vector must be finite and non-zero.');
-  return (await getOcctWorker()).extrude(shape,vector.x,vector.y,vector.z);
+  return (await getOcctWorker()).extrude(shape,toKernelLength(vector.x),toKernelLength(vector.y),toKernelLength(vector.z));
 }
 export async function revolveOcctShape(shape:ShapeHandle,point:{x:number;y:number;z:number},direction:{x:number;y:number;z:number},angleRadians:number):Promise<ShapeHandle> {
   if(![point.x,point.y,point.z,direction.x,direction.y,direction.z,angleRadians].every(Number.isFinite))throw new Error('Revolution parameters must be finite.');
   if(Math.hypot(direction.x,direction.y,direction.z)<=1e-12||angleRadians===0||Math.abs(angleRadians)>Math.PI*2)throw new Error('Revolution requires a non-zero axis and an angle no greater than one full turn.');
-  return (await getOcctWorker()).revolve(shape,{point,direction},angleRadians);
+  return (await getOcctWorker()).revolve(shape,{point:{x:toKernelLength(point.x),y:toKernelLength(point.y),z:toKernelLength(point.z)},direction},angleRadians);
 }
 export async function repairOcctShape(shape:ShapeHandle):Promise<ShapeHandle> {
   return (await getOcctWorker()).kernel.fixShape(shape);
@@ -126,7 +134,7 @@ export async function importOcctStl(data:string|ArrayBuffer|Uint8Array):Promise<
 }
 export async function exportOcctStl(shape:ShapeHandle,linearDeflection=0.001):Promise<string> {
   positiveFinite(linearDeflection,'STL linear deflection');
-  return (await getOcctWorker()).exportStl(shape,linearDeflection,true);
+  return (await getOcctWorker()).exportStl(shape,toKernelLength(linearDeflection),true);
 }
 export async function serializeOcctBrep(shape:ShapeHandle):Promise<string> {
   return (await getOcctWorker()).toBREP(shape);
