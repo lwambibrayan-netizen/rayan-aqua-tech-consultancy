@@ -574,9 +574,24 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
 
   function zoomToDrawingExtents() {
     try {
-      const fitted = fitCadViewport(visibleShapes, viewBox);
+      const scale = calibratedMetresPerUnit || 1;
+      const toDrawingPoint = (point: Point2D) => ({ x: point.x / scale, y: point.y / scale });
+      const waterShapes = waterCad.components
+        .filter(component => drafting.layers.find(item => item.name === waterLayerName(component.kind))?.visible !== false)
+        .map(component => ({ type: 'polyline' as const, points: component.geometry.map(toDrawingPoint) }));
+      const annotationShapes = drafting.annotations
+        .filter(item => drafting.layers.find(layer => layer.name === item.layer)?.visible !== false)
+        .flatMap(item => {
+          if (item.kind === 'linear' || item.kind === 'aligned') return [{ type: 'line' as const, points: [toDrawingPoint(item.a), toDrawingPoint(item.b)] }];
+          if (item.kind === 'radial') return [{ type: 'circle' as const, points: [toDrawingPoint(item.center)], radius: item.radiusM / scale }];
+          if (item.kind === 'angular') return [{ type: 'polyline' as const, points: [toDrawingPoint(item.vertex), toDrawingPoint(item.rayA), toDrawingPoint(item.rayB)] }];
+          if (item.kind === 'leader') return [{ type: 'polyline' as const, points: item.points.map(toDrawingPoint) }];
+          return [{ type: 'line' as const, points: [toDrawingPoint(item.at)] }];
+        });
+      const fitShapes = [...visibleShapes, ...waterShapes, ...annotationShapes];
+      const fitted = fitCadViewport(fitShapes, viewBox);
       setViewBox(fitted);
-      setMessage(visibleShapes.length ? 'Zoomed to drawing extents.' : 'The drawing is empty; viewport unchanged.');
+      setMessage(fitShapes.length ? 'Zoomed to drawing extents, including visible water-network and annotation geometry.' : 'The drawing is empty; viewport unchanged.');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Could not fit drawing extents.');
     }
