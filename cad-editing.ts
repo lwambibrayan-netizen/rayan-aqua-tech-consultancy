@@ -572,3 +572,40 @@ export function extendPolylineSegment<T extends CadEditableEntity>(
   return {...entity,points,...(bulges?{bulges}:{})};
 }
 
+
+
+export type CadGeometryRepairResult<T extends CadEditableEntity> =
+  | { ok: true; entity: T; changed: boolean }
+  | { ok: false; issues: string[] };
+
+/**
+ * Conservative polyline repair: remove only zero-length consecutive segments.
+ * Curved bulges are rejected rather than silently flattened or re-associated.
+ * The source entity is never mutated; remaining topology is fully revalidated.
+ */
+export function repairCadPolyline<T extends CadEditableEntity>(
+  entity: T,
+  tolerance = CAD_PRECISION.tight.absolute,
+): CadGeometryRepairResult<T> {
+  if (entity.type !== 'polyline') return { ok: false, issues: ['Only polyline entities can be repaired by this operation.'] };
+  if (!Number.isFinite(tolerance) || tolerance <= 0) return { ok: false, issues: ['Repair tolerance must be a finite positive value.'] };
+  if (entity.bulges?.some(value => Math.abs(value) > tolerance)) {
+    return { ok: false, issues: ['Curved polylines require a curve-aware repair operation; no geometry was changed.'] };
+  }
+  const original = entity.points;
+  if (original.some(point => !point || !finite(point.x) || !finite(point.y))) {
+    return { ok: false, issues: ['Polyline contains non-finite coordinates; no geometry was changed.'] };
+  }
+  const points: Point2D[] = [clonePoint(original[0])];
+  const bulges: number[] = [];
+  for (let index = 0; index < original.length - 1; index++) {
+    const next = original[index + 1];
+    if (dist(points[points.length - 1], next) <= tolerance) continue;
+    bulges.push(entity.bulges?.[index] ?? 0);
+    points.push(clonePoint(next));
+  }
+  const repaired = { ...entity, points, ...(entity.bulges ? { bulges } : {}) } as T;
+  const issues = validateCadEntities([repaired]);
+  if (issues.length) return { ok: false, issues };
+  return { ok: true, entity: repaired, changed: points.length !== original.length };
+}
