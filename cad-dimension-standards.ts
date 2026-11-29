@@ -37,10 +37,15 @@ export type DrawingRevision = {
   approvedBy: string;
   status: 'PRELIMINARY' | 'FOR REVIEW' | 'FOR APPROVAL' | 'FOR CONSTRUCTION' | 'AS BUILT';
 };
-export const DIMENSION_STYLES: Record<'ISO' | 'BS' | 'ANSI', DimensionStyle> = {
+export type DraftingStandard = 'ISO' | 'BS' | 'ANSI' | 'ASME' | 'DIN' | 'GB' | 'JIS';
+export const DIMENSION_STYLES: Record<DraftingStandard, DimensionStyle> = {
   ISO: { name: 'ISO-25', textHeightMm: 2.5, arrowSizeMm: 2.5, extensionOffsetMm: 1, extensionBeyondMm: 1.5, textGapMm: 1, precision: 2, decimalSeparator: '.', zeroSuppress: 'trailing', unit: 'm', prefix: '', suffix: '', tolerance: { mode: 'none', upper: 0, lower: 0 } },
   BS: { name: 'BS-ENG', textHeightMm: 2.5, arrowSizeMm: 2.5, extensionOffsetMm: 1, extensionBeyondMm: 1.5, textGapMm: 1, precision: 2, decimalSeparator: '.', zeroSuppress: 'trailing', unit: 'm', prefix: '', suffix: '', tolerance: { mode: 'none', upper: 0, lower: 0 } },
   ANSI: { name: 'ANSI-25', textHeightMm: 2.5, arrowSizeMm: 2.5, extensionOffsetMm: 0.8, extensionBeyondMm: 1.6, textGapMm: 1, precision: 2, decimalSeparator: '.', zeroSuppress: 'none', unit: 'mm', prefix: '', suffix: '', tolerance: { mode: 'none', upper: 0, lower: 0 } },
+  ASME: { name: 'ASME-Y14', textHeightMm: 3, arrowSizeMm: 3, extensionOffsetMm: 1, extensionBeyondMm: 1.5, textGapMm: 1, precision: 2, decimalSeparator: '.', zeroSuppress: 'none', unit: 'mm', prefix: '', suffix: '', tolerance: { mode: 'none', upper: 0, lower: 0 } },
+  DIN: { name: 'DIN-406', textHeightMm: 2.5, arrowSizeMm: 2.5, extensionOffsetMm: 1, extensionBeyondMm: 1.5, textGapMm: 1, precision: 2, decimalSeparator: ',', zeroSuppress: 'trailing', unit: 'mm', prefix: '', suffix: '', tolerance: { mode: 'none', upper: 0, lower: 0 } },
+  GB: { name: 'GB-T', textHeightMm: 2.5, arrowSizeMm: 2.5, extensionOffsetMm: 1, extensionBeyondMm: 1.5, textGapMm: 1, precision: 2, decimalSeparator: '.', zeroSuppress: 'trailing', unit: 'mm', prefix: '', suffix: '', tolerance: { mode: 'none', upper: 0, lower: 0 } },
+  JIS: { name: 'JIS-B0001', textHeightMm: 2.5, arrowSizeMm: 2.5, extensionOffsetMm: 1, extensionBeyondMm: 1.5, textGapMm: 1, precision: 2, decimalSeparator: '.', zeroSuppress: 'trailing', unit: 'mm', prefix: '', suffix: '', tolerance: { mode: 'none', upper: 0, lower: 0 } },
 };
 const finitePoint = (p: Vec2) => Number.isFinite(p.x) && Number.isFinite(p.y);
 export function validateDimensionStyle(style: DimensionStyle): string[] {
