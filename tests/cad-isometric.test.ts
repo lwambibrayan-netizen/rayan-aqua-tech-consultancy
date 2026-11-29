@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nextIsoPlane, snapToIsometricGrid, type IsoPlane } from '../cad-isometric';
+import { constrainToIsoplaneAxis, nextIsoPlane, snapToIsometricGrid, type IsoPlane } from '../cad-isometric';
 
 describe('isometric drafting grid', () => {
   it('snaps to the selected isometric lattice and preserves the origin', () => {
@@ -19,6 +19,17 @@ describe('isometric drafting grid', () => {
     expect(values[0].y).toBeCloseTo(values[1].y, 8);
     expect(values[1].x).toBeCloseTo(values[2].x, 8);
     expect(values[1].y).toBeCloseTo(values[2].y, 8);
+  });
+
+  it('constrains construction to the active plane axes', () => {
+    const origin = { x: 0, y: 0 };
+    const cursor = { x: 6, y: 3 };
+    const left = constrainToIsoplaneAxis(cursor, origin, 1, 'LEFT');
+    const top = constrainToIsoplaneAxis(cursor, origin, 1, 'TOP');
+    const right = constrainToIsoplaneAxis(cursor, origin, 1, 'RIGHT');
+    expect(left).not.toEqual(top);
+    expect(top).not.toEqual(right);
+    expect(() => constrainToIsoplaneAxis(cursor, origin, 0, 'TOP')).toThrow(/spacing/);
   });
 
   it('cycles left, top, right and back to left', () => {
