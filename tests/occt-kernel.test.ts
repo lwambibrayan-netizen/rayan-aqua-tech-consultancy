@@ -64,6 +64,7 @@ describe('OpenCascade B-rep adapter',()=>{
   it('validates primitive dimensions before creating real B-rep shapes',async()=>{
     expect(await createOcctBox(2,3,4)).toBe(11);
     expect(await createOcctCylinder(0.5,4)).toBe(12);
+    expect(mocks.worker.makeCylinder).toHaveBeenCalledWith(500,4000);
     expect(mocks.worker.makeBox).toHaveBeenCalledWith(2000,3000,4000);
     await expect(createOcctBox(0,3,4)).rejects.toThrow(/greater than zero/);
   });
@@ -108,6 +109,7 @@ describe('OpenCascade B-rep adapter',()=>{
     expect(mocks.worker.makeEllipsoid).toHaveBeenCalledWith(2000,3000,4000);
     await expect(createOcctCone(2,-1,4)).rejects.toThrow(/non-negative/);
     await expect(createOcctTorus(0,1)).rejects.toThrow(/greater than zero/);
+    await expect(createOcctTorus(1,2)).rejects.toThrow(/must exceed/);
   });
   it('exposes B-rep split section extrusion revolution and repair operations',async()=>{
     expect(await splitOcctShape(11 as never,[12 as never])).toBe(21);
