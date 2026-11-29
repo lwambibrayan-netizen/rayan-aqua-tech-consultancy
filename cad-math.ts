@@ -98,3 +98,36 @@ export function bounds3Intersect(a:Bounds3,b:Bounds3,tolerance=0):boolean {
     a.min.y<=b.max.y+tolerance&&a.max.y+tolerance>=b.min.y&&
     a.min.z<=b.max.z+tolerance&&a.max.z+tolerance>=b.min.z;
 }
+
+
+export type OrientedBounds3 = Readonly<{
+  center:Vec3;
+  axes:readonly [Vec3,Vec3,Vec3];
+  halfExtents:Vec3;
+}>;
+function validateObb(box:OrientedBounds3,tolerance:number):void {
+  finiteVec(box.center,'OBB centre');finiteVec(box.halfExtents,'OBB half-extents');
+  if([box.halfExtents.x,box.halfExtents.y,box.halfExtents.z].some(value=>value<0))throw new Error('OBB half-extents must be non-negative.');
+  box.axes.forEach(axis=>finiteVec(axis,'OBB axis'));
+  for(let i=0;i<3;i++){
+    if(Math.abs(length3(box.axes[i])-1)>tolerance)throw new Error('OBB axes must be unit length.');
+    for(let j=i+1;j<3;j++)if(Math.abs(dot3(box.axes[i],box.axes[j]))>tolerance)throw new Error('OBB axes must be mutually orthogonal.');
+  }
+}
+/** Separating-axis test over the 3+3 face normals and 9 edge cross-products. */
+export function orientedBounds3Intersect(a:OrientedBounds3,b:OrientedBounds3,tolerance=1e-10):boolean {
+  if(!Number.isFinite(tolerance)||tolerance<0)throw new Error('OBB tolerance must be finite and non-negative.');
+  validateObb(a,Math.max(tolerance,1e-12));validateObb(b,Math.max(tolerance,1e-12));
+  const candidates:Vec3[]=[...a.axes,...b.axes];
+  for(const axisA of a.axes)for(const axisB of b.axes){
+    const cross=cross3(axisA,axisB);
+    if(length3(cross)>tolerance)candidates.push(normalize3(cross));
+  }
+  const radius=(box:OrientedBounds3,axis:Vec3):number=>
+    box.halfExtents.x*Math.abs(dot3(box.axes[0],axis))+
+    box.halfExtents.y*Math.abs(dot3(box.axes[1],axis))+
+    box.halfExtents.z*Math.abs(dot3(box.axes[2],axis));
+  const separation=subtract3(b.center,a.center);
+  return !candidates.some(axis=>
+    Math.abs(dot3(separation,axis))>radius(a,axis)+radius(b,axis)+tolerance);
+}
