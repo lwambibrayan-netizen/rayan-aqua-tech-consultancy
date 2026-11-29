@@ -113,6 +113,19 @@ describe('CAD metric geometry foundation', () => {
 
 
 describe('CAD viewport, object snapping and edit history', () => {
+  it('chooses the closest snap and resolves near-equal distances by deterministic priority', async () => {
+    const { chooseSnapCandidate } = await import('../cad-geometry');
+    const candidates = [
+      { kind: 'NEAREST', distance: 4.1, point: { x: 4, y: 0 } },
+      { kind: 'INTERSECTION', distance: 4.0, point: { x: 5, y: 0 } },
+      { kind: 'ENDPOINT', distance: 4.15, point: { x: 0, y: 0 } },
+    ];
+    expect(chooseSnapCandidate(candidates)?.kind).toBe('ENDPOINT');
+    expect(chooseSnapCandidate(candidates, undefined, 0)?.kind).toBe('INTERSECTION');
+    expect(() => chooseSnapCandidate(candidates, undefined, -1)).toThrow(/tie tolerance/);
+    expect(() => chooseSnapCandidate([{ kind: 'ENDPOINT', distance: Number.NaN }])).toThrow(/distance/);
+  });
+
   it('derives a physical viewport scale from a drawing ratio', () => {
     expect(pixelsPerMetreAtScale(100)).toBeCloseTo(37.79527559, 6);
     expect(() => pixelsPerMetreAtScale(0)).toThrow(/Scale denominator/);
