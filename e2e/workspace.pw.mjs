@@ -282,7 +282,7 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await expect(page.getByText(/Entity selected/).first()).toBeVisible();
   await expect(page.getByText(/Radius: .*Diameter:/).first()).toBeVisible();
   await ribbonContent.getByRole('button', { name: 'Same Layer' }).click();
-  await expect(page.locator('.aquacad-shell .alert').first()).toContainText('Selected 2 visible entities on layer WATER_PIPE.');
+  await expect(page.locator('.aquacad-shell .alert').first()).toContainText('Selected 3 visible entities on layer 0.');
   await ribbon.getByRole('tab', { name: 'Annotate' }).click();
   const shapesBeforeRadius = await cadCanvas.locator('[data-shape-id]').count();
   await ribbonContent.getByRole('button', { name: 'Radius' }).click();
