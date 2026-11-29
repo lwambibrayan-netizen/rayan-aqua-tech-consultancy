@@ -150,6 +150,10 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await ribbon.getByRole('tab', { name: 'Home' }).click();
   await currentLayer.selectOption('WATER_PIPE');
   await expect(currentLayer).toHaveValue('WATER_PIPE');
+  await ribbonContent.locator('button[title="Line"]').click();
+  await cadCanvas.click({ position: { x: 140, y: 120 } });
+  await cadCanvas.click({ position: { x: 190, y: 120 } });
+  await cadCanvas.locator('line[data-shape-id]').last().dispatchEvent('click', { bubbles: true });
   await ribbonContent.getByRole('button', { name: 'Circle' }).click();
   const circleMethod = ribbonContent.getByLabel('Circle method');
   await circleMethod.selectOption('three-point');
