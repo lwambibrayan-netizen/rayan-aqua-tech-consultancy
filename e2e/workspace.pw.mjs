@@ -215,12 +215,13 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await page.keyboard.press('Escape');
   await waterPipeLine.dispatchEvent('click', { bubbles: true });
   await expect(page.locator('.aquacad-shell .alert').first()).toContainText('Entity selected.');
+  await ribbon.getByRole('tab', { name: 'Home' }).click();
+  await currentLayer.selectOption('0');
+  await ribbon.getByRole('tab', { name: 'Drafting' }).click();
   await page.getByLabel('Lock WATER_PIPE').check();
   await ribbon.getByRole('tab', { name: 'Modify' }).click();
   await ribbonContent.getByRole('button', { name: 'Erase' }).click();
   await expect(page.locator('.aquacad-shell .alert').first()).toContainText('locked-layer');
-  await ribbon.getByRole('tab', { name: 'Drafting' }).click();
-  await page.getByLabel('Lock WATER_PIPE').uncheck();
   const beforeExternalDxf = await cadCanvas.locator('[data-shape-id]').count();
   const externalDxf = ['0','SECTION','2','HEADER','9','$ACADVER','1','AC1018','9','$INSUNITS','70','4','0','ENDSEC',
     '0','SECTION','2','ENTITIES','0','LINE','8','EXT_PIPE','10','0','20','0','11','1000','21','0',
