@@ -44,7 +44,7 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange}:Props
       const inspected=await showShape(shape);
       if(!inspected.valid)throw new Error('OpenCascade rejected the new box; the previous operands were preserved.');
       await persistModels(shape,shapeB,'a');
-    }catch(error){await releaseOcctShape(shape);if(shapeA)await showShape(shapeA);throw error;}
+    }catch(error){await releaseOcctShape(shape);const previous=active==='a'?(shapeA??shapeB):(shapeB??shapeA);if(previous)await showShape(previous);else{setInfo(null);setMesh(null);}throw error;}
     if(shapeA)await releaseOcctShape(shapeA);
     setShapeA(shape);setActive('a');
   }
@@ -54,7 +54,7 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange}:Props
       const inspected=await showShape(shape);
       if(!inspected.valid)throw new Error('OpenCascade rejected the new cylinder; the previous operands were preserved.');
       await persistModels(shapeA,shape,'b');
-    }catch(error){await releaseOcctShape(shape);if(shapeA)await showShape(shapeA);throw error;}
+    }catch(error){await releaseOcctShape(shape);const previous=active==='a'?(shapeA??shapeB):(shapeB??shapeA);if(previous)await showShape(previous);else{setInfo(null);setMesh(null);}throw error;}
     if(shapeB)await releaseOcctShape(shapeB);
     setShapeB(shape);setActive('b');
   }
@@ -73,9 +73,16 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange}:Props
     if(!file)return;
     await run(async()=>{
       const shape=await importOcctStep(await file.arrayBuffer());
-      const inspected=await showShape(shape);
-      if(!inspected.valid){await releaseOcctShape(shape);if(shapeA)await showShape(shapeA);throw new Error('Imported STEP model failed B-rep validity checks and was not saved.');}
-      await persistModels(shape,null,'a');
+      try{
+        const inspected=await showShape(shape);
+        if(!inspected.valid)throw new Error('Imported STEP model failed B-rep validity checks and was not saved.');
+        await persistModels(shape,null,'a');
+      }catch(error){
+        await releaseOcctShape(shape);
+        const previous=active==='a'?(shapeA??shapeB):(shapeB??shapeA);
+        if(previous)await showShape(previous);else{setInfo(null);setMesh(null);}
+        throw error;
+      }
       if(shapeA)await releaseOcctShape(shapeA);if(shapeB)await releaseOcctShape(shapeB);
       setShapeA(shape);setShapeB(null);setActive('a');
       setMessage('STEP model imported, checked and saved into the drawing state. Save the drawing to persist it to this project.');
