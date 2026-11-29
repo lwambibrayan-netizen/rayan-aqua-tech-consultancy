@@ -168,11 +168,7 @@ export function selectEntitiesInWindow<T extends CadEditableEntity>(entities:T[]
     [{x:window.minX,y:window.maxY},{x:window.minX,y:window.minY}],
   ];
   const hit=(a:Point2D,b:Point2D,c:Point2D,d:Point2D)=>{
-    const cross=(u:Point2D,v:Point2D)=>u.x*v.y-u.y*v.x;
-    const r={x:b.x-a.x,y:b.y-a.y},s={x:d.x-c.x,y:d.y-c.y},q={x:c.x-a.x,y:c.y-a.y};
-    const den=cross(r,s);if(Math.abs(den)<1e-12)return false;
-    const t=cross(q,s)/den,u=cross(q,r)/den;
-    return t>=-1e-9&&t<=1+1e-9&&u>=-1e-9&&u<=1+1e-9;
+    return classifySegmentIntersection({a,b},{a:c,b:d},CAD_PRECISION.tight).kind!=='none';
   };
   return entities.filter(entity=>{
     if(entity.type==='circle'){
