@@ -1,0 +1,89 @@
+/**
+ * Planar polygon boolean operations for AquaCAD.
+ *
+ * This is deliberately a 2D area kernel, not a substitute for a 3D B-rep
+ * kernel. Coordinates are canonical metres. Curved/bulged boundaries must be
+ * explicitly tessellated by a caller with a stated chord tolerance; this
+ * module never silently approximates them.
+ */
+import { difference, featureCollection, intersect, polygon, union } from '@turf/turf';
+import type { Feature, MultiPolygon, Polygon } from 'geojson';
+import type { Point2D } from './cad-geometry';
+import { CAD_PRECISION, toleranceAtScale } from './cad-precision';
+
+export type CadLinearRing = readonly Point2D[];
+export type CadPolygonInput = Readonly<{ outer: CadLinearRing; holes?: readonly CadLinearRing[] }>;
+export type CadAreaGeometry = Polygon | MultiPolygon;
+export type CadBooleanOperation = 'union' | 'subtract' | 'intersect';
+
+function samePoint(a: Point2D, b: Point2D, tolerance: number): boolean {
+  return Math.hypot(a.x - b.x, a.y - b.y) <= tolerance;
+}
+
+function normalizeRing(input: CadLinearRing, tolerance: number): number[][] {
+  if (input.length < 3) throw new Error('A polygon ring requires at least three distinct vertices.');
+  const points = input.map((point, index) => {
+    if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) {
+      throw new Error(`Polygon vertex ${index + 1} must have finite coordinates.`);
+    }
+    return [point.x, point.y];
+  });
+  if (!samePoint(input[0], input[input.length - 1], tolerance)) points.push([...points[0]]);
+  if (points.length < 4) throw new Error('A polygon ring requires three distinct vertices and a closing point.');
+  const distinct: string[] = [];
+  for (const point of points.slice(0, -1)) {
+    if (!distinct.some(value => {
+      const [x, y] = value.split(',').map(Number);
+      return Math.hypot(point[0] - x, point[1] - y) <= tolerance;
+    })) distinct.push(point.join(','));
+  }
+  if (distinct.length < 3) throw new Error('A polygon ring requires at least three distinct vertices.');
+  return points;
+}
+
+function signedArea(ring: number[][]): number {
+  let area = 0;
+  for (let i = 0; i < ring.length - 1; i++) area += ring[i][0] * ring[i + 1][1] - ring[i + 1][0] * ring[i][1];
+  return area / 2;
+}
+
+function toFeature(input: CadPolygonInput, tolerance: number): Feature<Polygon> {
+  const rings = [normalizeRing(input.outer, tolerance), ...(input.holes ?? []).map(ring => normalizeRing(ring, tolerance))];
+  if (rings.some(ring => Math.abs(signedArea(ring)) <= tolerance * tolerance)) {
+    throw new Error('Polygon contains a zero-area ring.');
+  }
+  return polygon(rings);
+}
+
+/**
+ * Perform deterministic planar union/subtract/intersect on valid linear
+ * polygons. Subtract/intersect use the first polygon as the subject and the
+ * second as the tool. Inputs are never mutated. Empty intersections return
+ * null. The result preserves holes and disconnected regions as GeoJSON.
+ */
+export function cadPolygonBoolean(
+  operation: CadBooleanOperation,
+  subject: CadPolygonInput,
+  tool: CadPolygonInput,
+  tolerance = CAD_PRECISION.engineering.absolute,
+): CadAreaGeometry | null {
+  if (!Number.isFinite(tolerance) || tolerance <= 0) {
+    throw new Error('Boolean tolerance must be a finite positive model-space value.');
+  }
+  const all = [...subject.outer, ...(subject.holes ?? [] ).flat(), ...tool.outer, ...(tool.holes ?? []).flat()];
+  const xs = all.map(point => point.x), ys = all.map(point => point.y);
+  if (all.length === 0 || !xs.every(Number.isFinite) || !ys.every(Number.isFinite)) {
+    throw new Error('Boolean input coordinates must be finite.');
+  }
+  const scale = Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+  const effectiveTolerance = Math.max(tolerance, toleranceAtScale(scale, { absolute: 0, relative: 1e-12 }));
+  const first = toFeature(subject, effectiveTolerance);
+  const second = toFeature(tool, effectiveTolerance);
+  const collection = featureCollection([first, second]);
+  let result: Feature<Polygon | MultiPolygon> | null;
+  if (operation === 'union') result = union(collection);
+  else if (operation === 'subtract') result = difference(collection);
+  else if (operation === 'intersect') result = intersect(collection);
+  else throw new Error(`Unsupported polygon boolean operation: ${String(operation)}`);
+  return result?.geometry ?? null;
+}
