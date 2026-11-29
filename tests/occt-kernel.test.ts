@@ -57,7 +57,9 @@ describe('OpenCascade B-rep adapter',()=>{
   it('inspects validity, bounds, measures and B-rep topology',async()=>{
     const info=await inspectOcctShape(11 as never);
     expect(info).toMatchObject({valid:true,type:'solid',volumeM3:24,surfaceAreaM2:52,vertexCount:6,edgeCount:6,wireCount:6,faceCount:6,shellCount:6,solidCount:6});
-    expect(info.bounds.max).toEqual({x:2,y:3,z:4});
+    expect(info.bounds.xmax).toBe(2);
+    expect(info.bounds.ymax).toBe(3);
+    expect(info.bounds.zmax).toBe(4);
   });
   it('tessellates, imports, exports and releases kernel shapes',async()=>{
     const mesh=await tessellateOcctShape(11 as never);
