@@ -4,7 +4,7 @@ import { suggestPlotScale } from '../cad-scale-assistant';
 describe('drawing scale assistant', () => {
   it('chooses the largest standard scale that fits the sheet', () => {
     const result = suggestPlotScale({minX:0,minY:0,maxX:20,maxY:10},{widthMm:420,heightMm:297});
-    expect(result.scale).toBe('1:100');
+    expect(result.scale).toBe('1:50');
     expect(result.fits).toBe(true);
   });
 
