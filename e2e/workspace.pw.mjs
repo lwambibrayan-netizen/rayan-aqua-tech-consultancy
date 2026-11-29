@@ -184,6 +184,7 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await expect(kernelPanel).toBeVisible();
   await kernelPanel.getByRole('button', { name: 'Create 2 m box' }).click();
   await expect(kernelPanel.getByText(/Valid OpenCascade solid/)).toBeVisible();
+  await expect(kernelPanel.getByText('8.0000 m³')).toBeVisible();
   await kernelPanel.getByRole('button', { name: 'Create cylinder' }).click();
   await expect(kernelPanel.getByText(/Operand B loaded/)).toBeVisible();
   await kernelPanel.getByRole('button', { name: 'Cut', exact: true }).click();
