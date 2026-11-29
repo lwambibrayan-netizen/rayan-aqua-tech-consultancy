@@ -213,12 +213,15 @@ describe('CAD viewport, object snapping and edit history', () => {
     expect(candidates.some(c=>c.kind==='MIDPOINT'&&Math.abs(c.point.y+1)<1e-9)).toBe(true);
     expect(candidates.some(c=>c.kind==='QUADRANT'&&Math.abs(c.point.y+1)<1e-9)).toBe(true);
     expect(candidates.some(c=>c.kind==='NEAREST'&&Math.abs(c.point.y+1)<1e-9)).toBe(true);
+    expect(candidates.some(c=>c.kind==='PERPENDICULAR'&&Math.abs(c.point.y+1)<1e-9)).toBe(true);
     expect(candidates.filter(c=>c.kind==='ENDPOINT')).toHaveLength(2);
     expect(candidates.filter(c=>c.kind==='TANGENT').length).toBeGreaterThan(0);
     const intersections=candidates.filter(c=>c.kind==='INTERSECTION');
     expect(intersections).toHaveLength(2);
     expect(intersections.map(c=>c.point.x).sort((a,b)=>a-b)[0]).toBeCloseTo(-Math.sqrt(0.75),8);
     expect(intersections.map(c=>c.point.x).sort((a,b)=>a-b)[1]).toBeCloseTo(Math.sqrt(0.75),8);
+    const arcCircle=circularArcSnapCandidates({x:0,y:-2},[arc],[],[{center:{x:0,y:-1},radius:0.5}]).filter(c=>c.kind==='INTERSECTION');
+    expect(arcCircle).toHaveLength(2);
   });
 
   it('rejects invalid snap tolerances and invalid segment coordinates', () => {
