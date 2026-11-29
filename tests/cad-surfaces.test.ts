@@ -24,6 +24,7 @@ describe('AquaCAD analytic surface primitives', () => {
     const cone={kind:'cone' as const,origin:{x:0,y:0,z:0},axis:{x:0,y:0,z:1},reference:{x:1,y:0,z:0},halfAngle:Math.PI/4};
     expect(surfacePointAt(cone,0,2)).toEqual({x:1.9999999999999998,y:0,z:2});
     expect(() => surfacePointAt(cone,0,-1)).toThrow(/non-negative/);
+    expect(() => surfaceCurvatures(cone,0,0)).toThrow(/singular/);
   });
   it('evaluates ring tori and rejects self-intersecting spindle tori', () => {
     const torus={kind:'torus' as const,center:{x:0,y:0,z:0},axis:{x:0,y:0,z:1},reference:{x:1,y:0,z:0},majorRadius:3,minorRadius:1};
