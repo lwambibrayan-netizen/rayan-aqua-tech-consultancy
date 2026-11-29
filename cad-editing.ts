@@ -394,6 +394,33 @@ export function validateCadEntities(entities: CadEditableEntity[]): string[] {
   return issues;
 }
 
+export type CadEditResult<T extends CadEditableEntity> =
+  | { ok: true; entities: T[] }
+  | { ok: false; issues: string[] };
+
+/**
+ * Run an edit against a detached snapshot and validate its complete result.
+ * On exceptions or invalid output, the caller receives issues and the original
+ * document remains untouched. The function never commits state itself.
+ */
+export function applyCadEditSafely<T extends CadEditableEntity>(
+  source: readonly T[],
+  edit: (snapshot: T[]) => T[],
+): CadEditResult<T> {
+  const snapshot = source.map(entity => ({
+    ...entity,
+    points: entity.points.map(point => ({ ...point })),
+    ...(entity.bulges ? { bulges: [...entity.bulges] } : {}),
+  }));
+  try {
+    const result = edit(snapshot);
+    const issues = validateCadEntities(result);
+    return issues.length ? { ok: false, issues } : { ok: true, entities: result };
+  } catch (error) {
+    return { ok: false, issues: [error instanceof Error ? error.message : 'CAD edit failed.'] };
+  }
+}
+
 /**
  * Edit a vertex grip without mutating the source entity.
  * Circle grip index 0 moves its centre; index 1 changes its radius using the supplied point.
