@@ -165,6 +165,20 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await page.getByLabel('Filter layers').fill('');
   await page.getByLabel('Delete QA_TEMP_RENAMED').click();
   await expect(page.locator('.aquacad-shell [data-cad-ribbon-panel="drafting"] [data-layer-name="QA_TEMP_RENAMED"]')).toHaveCount(0);
+  const layerPanel = page.locator('.aquacad-shell [data-cad-ribbon-panel="drafting"]');
+  await layerPanel.getByRole('button', { name: 'Isolate current' }).click();
+  await expect(page.getByLabel('Toggle visibility WATER_PIPE')).toContainText('●');
+  await expect(page.getByLabel('Toggle visibility 0')).toContainText('○');
+  await layerPanel.getByRole('button', { name: 'Show all' }).click();
+  await expect(page.getByLabel('Toggle visibility 0')).toContainText('●');
+  await layerPanel.getByRole('button', { name: 'Hide all' }).click();
+  await expect(page.getByLabel('Toggle visibility WATER_PIPE')).toContainText('○');
+  await layerPanel.getByRole('button', { name: 'Show all' }).click();
+  await page.getByLabel('Lock WATER_PIPE').check();
+  await ribbon.getByRole('tab', { name: 'Modify' }).click();
+  await ribbonContent.getByRole('button', { name: 'Erase' }).click();
+  await expect(page.locator('.aquacad-shell .alert').first()).toContainText('locked-layer');
+  await page.getByLabel('Lock WATER_PIPE').uncheck();
   const beforeExternalDxf = await cadCanvas.locator('[data-shape-id]').count();
   const externalDxf = ['0','SECTION','2','HEADER','9','$ACADVER','1','AC1018','9','$INSUNITS','70','4','0','ENDSEC',
     '0','SECTION','2','ENTITIES','0','LINE','8','EXT_PIPE','10','0','20','0','11','1000','21','0',
