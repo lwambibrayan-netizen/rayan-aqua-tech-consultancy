@@ -119,6 +119,9 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await expect(isoplane).toHaveValue('RIGHT');
   await ribbonContent.getByRole('button', { name: /F5 · Next/ }).click();
   await expect(isoplane).toHaveValue('LEFT');
+  await cadCanvas.focus();
+  await page.keyboard.press('F5');
+  await expect(isoplane).toHaveValue('TOP');
   await isometricToggle.click();
   await expect(isometricToggle).not.toHaveClass(/selected/);
   const currentLayer = ribbonContent.getByLabel('Current drawing layer');
