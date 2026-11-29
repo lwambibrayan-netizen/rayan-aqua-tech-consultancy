@@ -116,8 +116,8 @@ export function classifySegmentIntersection(
       const t = Math.abs(delta) <= Number.EPSILON ? 0 : (coordinate - start) / delta;
       return { x: first.a.x + t * r.x, y: first.a.y + t * r.y };
     };
-    const from = pointAt(low);
-    const to = pointAt(high);
+    const from = pointAt(start <= end ? low : high);
+    const to = pointAt(start <= end ? high : low);
     return distance(from, to) <= tol ? { kind: 'point', point: from } : { kind: 'overlap', from, to };
   }
 
