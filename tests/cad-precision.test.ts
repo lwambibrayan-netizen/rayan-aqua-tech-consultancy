@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   CAD_PRECISION,
+  CAD_ANGULAR_TOLERANCE_RAD,
+  CAD_PARAMETRIC_TOLERANCE,
   classifySegmentIntersection,
   findSelfIntersections,
   exactOrientationSign,
@@ -13,7 +15,17 @@ const segment = (ax: number, ay: number, bx: number, by: number): Segment2D => (
   a: { x: ax, y: ay }, b: { x: bx, y: by },
 });
 
-describe('AquaCAD precision policy', () => {\n  it('uses exact orientation for near-collinear large-coordinate points', () => {\n    expect(exactOrientationSign({x:0,y:0},{x:1e16,y:1e16},{x:2e16,y:2e16+4})).toBe(1);\n    expect(exactOrientationSign({x:0,y:0},{x:2,y:2},{x:4,y:4})).toBe(0);\n    expect(exactOrientationSign({x:0,y:0},{x:0,y:1},{x:1,y:0})).toBe(-1);\n  });
+describe('AquaCAD precision policy', () => {
+  it('defines independent angular and parametric tolerances', () => {
+    expect(CAD_ANGULAR_TOLERANCE_RAD).toBe(1e-9);
+    expect(CAD_PARAMETRIC_TOLERANCE).toBe(1e-12);
+  });
+
+  it('uses exact orientation for near-collinear large-coordinate points', () => {
+    expect(exactOrientationSign({x:0,y:0},{x:1e16,y:1e16},{x:2e16,y:2e16+4})).toBe(1);
+    expect(exactOrientationSign({x:0,y:0},{x:2,y:2},{x:4,y:4})).toBe(0);
+    expect(exactOrientationSign({x:0,y:0},{x:0,y:1},{x:1,y:0})).toBe(-1);
+  });
   it('uses a documented absolute plus relative tolerance in model metres', () => {
     expect(toleranceAtScale(0)).toBe(CAD_PRECISION.engineering.absolute);
     expect(toleranceAtScale(1e6)).toBeCloseTo(1e-6 + 1e-6, 14);
