@@ -371,10 +371,13 @@ export function validateCadEntities(entities: CadEditableEntity[]): string[] {
     if (entity.type === 'polyline') {
       if (entity.points.length < 2) issues.push(`${label}: a polyline requires at least two points.`);
       if(validPoints)for(let pointIndex=0;pointIndex<entity.points.length-1;pointIndex++)if(dist(entity.points[pointIndex],entity.points[pointIndex+1])<=1e-12)issues.push(`${label}: consecutive polyline vertices must not coincide (segment ${pointIndex+1}).`);
+      const xs = validPoints ? entity.points.map(point => point.x) : [];
+      const ys = validPoints ? entity.points.map(point => point.y) : [];
+      const geometryScale = validPoints && entity.points.length
+        ? Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys))
+        : 0;
       const closed = validPoints && entity.points.length > 3 &&
-        dist(entity.points[0], entity.points[entity.points.length - 1]) <= toleranceAtScale(
-          Math.max(...entity.points.map(point => Math.hypot(point.x, point.y))), CAD_PRECISION.tight,
-        );
+        dist(entity.points[0], entity.points[entity.points.length - 1]) <= toleranceAtScale(geometryScale, CAD_PRECISION.tight);
       if (validPoints && closed) {
         findSelfIntersections(entity.points, true, CAD_PRECISION.tight).forEach(hit =>
           issues.push(`${label}: closed polyline self-intersects between segments ${hit.firstSegment + 1} and ${hit.secondSegment + 1}.`),
