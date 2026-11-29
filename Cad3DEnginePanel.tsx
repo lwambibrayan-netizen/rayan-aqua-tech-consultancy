@@ -14,6 +14,7 @@ import { synchronizeLayerTemplate, validateLayerStandard, validatePlotConfigurat
 import { auditEngineeringDrawing, type EngineeringDrawingAudit } from './cad-engineering-verification';
 import { ENGINEERING_BLOCK_LIBRARY, getEngineeringBlock, instantiateEngineeringBlock, instantiateEngineeringPorts, type BlockInsert } from './cad-object-library';
 import { fitViewportScale, pointInsideViewport, validatePaperLayout, type PaperLayout } from './cad-paper-space';
+import { fitCadViewport } from './cad-viewport';
 import { calculateAngularDimension, calculateRadiusDimension, calculateDiameterDimension, calculateOrdinateDimension, calculateBaselineDimensions, calculateChainDimensions } from './cad-dimension-geometry';
 import { circleFromCenterRadius, circleFromCenterDiameter, circleFromDiameter, circleFromThreePoints, ellipseFromBounds, ellipseFromAxisEndpoints, arcFromThreePoints, arcFromCenterStartAngle } from './cad-primitives';
 import { buildBendCentreline, buildPipeLongitudinalProfile, buildPreliminaryBoq, buildReducerCentreline, buildTeeCentreline, connectWaterPorts, exportWaterNetworkToEpanet, getWaterPorts, validateWaterNetworkTopology } from './water-network-engineering';
@@ -548,6 +549,16 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
   }), [shapes]);
   const activePaperLayout = paperLayouts.find(layout => layout.id === 'LAY-' + drafting.sheet.drawingNumber);
   const activePaperViewport = activePaperLayout?.viewports[0];
+
+  function zoomToDrawingExtents() {
+    try {
+      const fitted = fitCadViewport(visibleShapes, viewBox);
+      setViewBox(fitted);
+      setMessage(visibleShapes.length ? 'Zoomed to drawing extents.' : 'The drawing is empty; viewport unchanged.');
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Could not fit drawing extents.');
+    }
+  }
 
   function resolveDraftPoint(svg: SVGSVGElement, raw: Point2D) {
     const objectSnap = findSnap(svg, raw, shapes, snapEnabled, waterCad, calibratedMetresPerUnit || 1, draft.length ? draft[draft.length - 1] : waterDraft.length ? waterDraft[waterDraft.length - 1] : undefined, new Set(Object.keys(snapModes).filter(kind => snapModes[kind])));
@@ -1892,7 +1903,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
           <button title="Undo (Ctrl+Z)" aria-label="Undo" onClick={()=>setHistory(current=>undoHistory(current))} disabled={!history.past.length}>↶</button>
           <button title="Redo (Ctrl+Y)" aria-label="Redo" onClick={()=>setHistory(current=>redoHistory(current))} disabled={!history.future.length}>↷</button>
           <button title={panMode ? "Exit Pan mode" : "Pan drawing (select, then drag)"} aria-label="Pan drawing" aria-pressed={panMode} className={panMode ? "selected" : ""} onClick={()=>setPanMode(value=>!value)}>✋ Pan</button>
-          <button title="Zoom Extents" aria-label="Zoom Extents" onClick={()=>setViewBox({x:0,y:0,width:WIDTH,height:HEIGHT})}>Zoom Extents</button>
+          <button title="Zoom Extents" aria-label="Zoom Extents" onClick={zoomToDrawingExtents}>Zoom Extents</button>
           <button title="Plot / PDF" onClick={()=>exportSheetSvg(true)}>Plot</button>
         </div>
         <div className="aquacad-title-actions">
@@ -2063,7 +2074,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
             </>}
             {ribbonTab==='View' && <div className="aquacad-ribbon-group"><strong>Navigate & Display</strong><div className="aquacad-tool-grid">
               <button onClick={()=>setPanMode(v=>!v)} className={panMode?'selected':''}><i>✋</i><span>Pan</span></button>
-              <button onClick={()=>setViewBox({x:0,y:0,width:WIDTH,height:HEIGHT})}><i>⌕</i><span>Zoom Extents</span></button>
+              <button onClick={zoomToDrawingExtents}><i>⌕</i><span>Zoom Extents</span></button>
               <button onClick={toggleCadFullscreen}><i>⛶</i><span>{isFullscreen?'Restore':'Maximize'}</span></button>
 
             </div></div>}
