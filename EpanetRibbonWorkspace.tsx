@@ -40,7 +40,7 @@ const RIBBON:Record<Tab,Group[]> = {
 };
 const ACTION:Record<string,string>={Select:'select',Junction:'J',Reservoir:'R',Tank:'T',Pipe:'pipe',Pump:'pump',Valve:'valve','Check valve':'checkValve','Run EPANET':'run','Save design':'save','Import EPANET .inp':'import-inp','Import GIS network':'import-gis','Export .inp':'export-inp'};
 export default function EpanetRibbonWorkspace(props:Props){
- const [tab,setTab]=useState<Tab>('Home'),[message,setMessage]=useState('Ready'),[command,setCommand]=useState(''),[mode,setMode]=useState<'select'|'pan'|'move'>('select'),[aids,setAids]=useState({SNAP:true,GRID:true,ORTHO:false}),[popup,setPopup]=useState<'settings'|'review'|'report'|'results'|null>(null),[setting,setSetting]=useState('Hydraulic options'),[simulationMenu,setSimulationMenu]=useState(false),[windowMaximized,setWindowMaximized]=useState(false),[windowMinimized,setWindowMinimized]=useState(false);
+ const [tab,setTab]=useState<Tab>('Home'),[message,setMessage]=useState('Ready'),[command,setCommand]=useState(''),[mode,setMode]=useState<'select'|'pan'|'move'>('select'),[aids,setAids]=useState({SNAP:true,GRID:true,ORTHO:false}),[popup,setPopup]=useState<'settings'|'review'|'report'|'results'|'properties'|null>(null),[setting,setSetting]=useState('Hydraulic options'),[simulationMenu,setSimulationMenu]=useState(false),[windowMaximized,setWindowMaximized]=useState(false),[windowMinimized,setWindowMinimized]=useState(false);
  const root=useRef<HTMLDivElement>(null);
  useEffect(()=>{
   const svg=root.current?.querySelector('svg[aria-label="Sketch your water distribution network"]') as SVGSVGElement|null;
