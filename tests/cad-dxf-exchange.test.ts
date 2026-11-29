@@ -176,6 +176,13 @@ describe('structured DXF exchange', () => {
   });
 
 
+  it('exports isometric dimension text orientation to DXF',()=>{
+    const doc=createDraftingDocument();
+    doc.annotations.push({id:'ISO-DIM',kind:'aligned',layer:'DIMENSIONS',a:{x:0,y:0},b:{x:2,y:2},offsetM:1,precision:2,textRotationDeg:30});
+    const dxf=exportDraftingDxf([],doc,1);
+    expect(dxf).toContain('50\n30');
+  });
+
   it('round-trips metric model geometry through millimetre DXF units without scale drift', () => {
     const doc = createDraftingDocument();
     const shapes = [
