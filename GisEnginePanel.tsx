@@ -894,7 +894,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
             {showQgisWms && serverStatus.projectReady && serverStatus.wmsUrl && selectedWmsLayer && <WMSTileLayer key={selectedWmsLayer} url={serverStatus.wmsUrl} layers={selectedWmsLayer} format="image/png" transparent={true} version="1.3.0" attribution="QGIS Server"/>}
             <MapClick mode={mode} onPoint={addPoint} onLinePoint={addLinePoint} onPolygonPoint={addPolygonPoint}/>
             <RefitMap features={features}/>
-            {features.map(feature => {
+            {features.filter(feature => !hiddenGisLayers.includes(feature.category)).map(feature => {
               const color = palette[feature.category] || palette.Other;
               if (feature.type === 'Point') {
                 const c = feature.coordinates as number[];
