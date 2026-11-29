@@ -191,6 +191,10 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
     kernelPanel.getByRole('button', { name: 'Export STEP' }).click(),
   ]);
   expect(stepDownload.suggestedFilename()).toMatch(/\\.step$/i);
+  const exportedStepPath = await stepDownload.path();
+  expect(exportedStepPath).toBeTruthy();
+  await kernelPanel.locator('input[type="file"]').setInputFiles(exportedStepPath);
+  await expect(kernelPanel.getByText(/STEP model imported, checked and saved/)).toBeVisible();
   await page.getByRole('button', { name: 'Save', exact: true }).first().click();
   await expect(page.getByText(/Saved to Voi Water Supply E2E/)).toBeVisible();
 
