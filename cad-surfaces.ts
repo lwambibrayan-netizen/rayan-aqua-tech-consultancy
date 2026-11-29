@@ -25,7 +25,7 @@ function validate(surface:CadSurface3D):void {
   if(surface.kind==='sphere'){finiteVector(surface.center,'Sphere centre');finite(surface.radius,'Sphere radius');if(surface.radius<=0)throw new Error('Sphere radius must be positive.');return;}
   finiteVector(surface.kind==='torus'?surface.center:surface.origin,'Surface origin');
   const axis=normalize3(surface.axis),reference=normalize3(surface.reference);
-  if(Math.abs(dot3(axis,reference))>1e-10)throw new Error('Surface axis and reference direction must be perpendicular.');
+  if(Math.abs(dot3(axis,reference))>CAD_ANGULAR_TOLERANCE_RAD)throw new Error('Surface axis and reference direction must be perpendicular.');
   if(surface.kind==='cylinder'){finite(surface.radius,'Cylinder radius');if(surface.radius<=0)throw new Error('Cylinder radius must be positive.');}
   if(surface.kind==='cone'){finite(surface.halfAngle,'Cone half-angle');if(surface.halfAngle<=0||surface.halfAngle>=Math.PI/2)throw new Error('Cone half-angle must be between 0 and π/2.');}
   if(surface.kind==='torus'){
