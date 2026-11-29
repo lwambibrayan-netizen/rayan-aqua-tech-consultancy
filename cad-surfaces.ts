@@ -2,6 +2,7 @@
  * Analytic parametric surfaces for the AquaCAD kernel.
  * Parameters and coordinates are in radians and metres respectively.
  */
+import { CAD_ANGULAR_TOLERANCE_RAD } from './cad-precision';
 import { add3, cross3, dot3, length3, normalize3, scale3, subtract3, type Vec3 } from './cad-math';
 
 export type PlaneSurface = Readonly<{kind:'plane';origin:Vec3;uAxis:Vec3;vAxis:Vec3}>;
@@ -18,7 +19,7 @@ function validate(surface:CadSurface3D):void {
   if(surface.kind==='plane'){
     finiteVector(surface.origin,'Plane origin');
     const u=normalize3(surface.uAxis),v=normalize3(surface.vAxis);
-    if(Math.abs(dot3(u,v))>1e-10)throw new Error('Plane parameter axes must be perpendicular.');
+    if(Math.abs(dot3(u,v))>CAD_ANGULAR_TOLERANCE_RAD)throw new Error('Plane parameter axes must be perpendicular.');
     return;
   }
   if(surface.kind==='sphere'){finiteVector(surface.center,'Sphere centre');finite(surface.radius,'Sphere radius');if(surface.radius<=0)throw new Error('Sphere radius must be positive.');return;}
