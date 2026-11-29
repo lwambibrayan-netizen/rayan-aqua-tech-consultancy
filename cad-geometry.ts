@@ -399,7 +399,7 @@ export function circularArcSnapCandidates(
   tolerance = CAD_PRECISION.tight.absolute,
 ): SnapCandidate[] {
   const candidates: SnapCandidate[] = [];
-  const arcData = arcs.flatMap(arc => {
+  const arcData: Array<{ startPoint: Point2D; endPoint: Point2D; center: Point2D; radius: number; startAngle: number; sweep: number; contains: (angle: number) => boolean }> = arcs.flatMap(arc => {
     const dx=arc.end.x-arc.start.x,dy=arc.end.y-arc.start.y,chord=Math.hypot(dx,dy),b=arc.bulge;
     if (![arc.start.x,arc.start.y,arc.end.x,arc.end.y,b].every(Number.isFinite) || chord<=tolerance || Math.abs(b)<=1e-12) return [];
     const offset=chord*(1-b*b)/(4*b);
