@@ -379,6 +379,14 @@ export function validateCadEntities(entities: CadEditableEntity[]): string[] {
       const closed = validPoints && entity.points.length > 3 &&
         dist(entity.points[0], entity.points[entity.points.length - 1]) <= toleranceAtScale(geometryScale, CAD_PRECISION.tight);
       if (validPoints && closed) {
+        const ring = entity.points;
+        let twiceArea = 0;
+        for (let vertex = 0; vertex < ring.length - 1; vertex++) {
+          twiceArea += ring[vertex].x * ring[vertex + 1].y - ring[vertex + 1].x * ring[vertex].y;
+        }
+        if (Math.abs(twiceArea) <= toleranceAtScale(geometryScale, CAD_PRECISION.tight) ** 2) {
+          issues.push(`${label}: closed polyline must enclose a non-zero area.`);
+        }
         findSelfIntersections(entity.points, true, CAD_PRECISION.tight).forEach(hit =>
           issues.push(`${label}: closed polyline self-intersects between segments ${hit.firstSegment + 1} and ${hit.secondSegment + 1}.`),
         );
