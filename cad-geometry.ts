@@ -5,6 +5,8 @@
  * (X east/right, Y north/up). Screen coordinates are a separate presentation
  * space and must never be persisted as engineering coordinates.
  */
+import { classifySegmentIntersection } from './cad-precision';
+
 export type CadUnit = 'm' | 'mm';
 
 export type Point2D = { x: number; y: number };
@@ -150,26 +152,17 @@ export function boundsOfPoints(points: Point2D[]): CadBounds | null {
   });
 }
 
-/** Segment intersection, including endpoints. Parallel/collinear overlap returns null. */
+/** Segment intersection, including endpoints. Collinear overlap returns null for legacy callers. */
 export function segmentIntersection(
   a: Point2D, b: Point2D, c: Point2D, d: Point2D,
   tolerance = 1e-9,
 ): Point2D | null {
-  [a, b, c, d].forEach(point => {
-    assertFinite(point.x, 'Point X');
-    assertFinite(point.y, 'Point Y');
-  });
   if (!Number.isFinite(tolerance) || tolerance < 0) throw new Error('Tolerance must be non-negative.');
-  const denominator = (a.x - b.x) * (c.y - d.y) - (a.y - b.y) * (c.x - d.x);
-  if (Math.abs(denominator) <= tolerance) return null;
-  const determinantAB = a.x * b.y - a.y * b.x;
-  const determinantCD = c.x * d.y - c.y * d.x;
-  const x = (determinantAB * (c.x - d.x) - (a.x - b.x) * determinantCD) / denominator;
-  const y = (determinantAB * (c.y - d.y) - (a.y - b.y) * determinantCD) / denominator;
-  const within = (p: Point2D, q: Point2D) =>
-    x >= Math.min(p.x, q.x) - tolerance && x <= Math.max(p.x, q.x) + tolerance &&
-    y >= Math.min(p.y, q.y) - tolerance && y <= Math.max(p.y, q.y) + tolerance;
-  return within(a, b) && within(c, d) ? { x: x === 0 ? 0 : x, y: y === 0 ? 0 : y } : null;
+  const result = classifySegmentIntersection(
+    { a, b }, { a: c, b: d },
+    { absolute: tolerance, relative: 0 },
+  );
+  return result.kind === 'point' ? result.point : null;
 }
 
 
