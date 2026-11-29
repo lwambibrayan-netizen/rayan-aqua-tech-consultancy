@@ -31,7 +31,9 @@ describe('integrated engineering drawing audit',()=>{
  it('passes when the selected layer profile and dimension style conform',()=>{
   const layers=synchronizeLayerTemplate(createDraftingDocument().layers,'WATER_UTILITY').layers;
   const style=DIMENSION_STYLES.ISO;
-  const result=auditEngineeringDrawing({drafting:createDraftingDocument({layers,dimensionStyle:style}),waterCad:water,shapes:[],metresPerDrawingUnit:1,layerStandard:'WATER_UTILITY',dimensionStyle:style});
+  const drafting=createDraftingDocument({layers,dimensionStyle:style});
+  drafting.sheet.designer='Test Engineer';
+  const result=auditEngineeringDrawing({drafting,waterCad:water,shapes:[],metresPerDrawingUnit:1,layerStandard:'WATER_UTILITY',dimensionStyle:style});
   expect(result.status).toBe('PASS');
   expect(result.errors).toBe(0);
  });
