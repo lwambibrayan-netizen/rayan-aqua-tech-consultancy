@@ -129,6 +129,7 @@ export function cadPolygonSplit(
   const dx=lineEnd.x-lineStart.x,dy=lineEnd.y-lineStart.y,length=Math.hypot(dx,dy);
   if(length<=tolerance)throw new Error('Split line must have non-zero length.');
   const direction={x:dx/length,y:dy/length},normal={x:-dy/length,y:dx/length};
+  const source=toFeature(subject,tolerance);
   const vertices=[...subject.outer,...(subject.holes??[]).flat()];
   const extent=vertices.reduce((maximum,point)=>Math.max(maximum,Math.hypot(point.x-lineStart.x,point.y-lineStart.y)),1);
   const reach=extent*4+length*4+1;
@@ -137,7 +138,6 @@ export function cadPolygonSplit(
     const at=(along:number,offset:number)=>[lineStart.x+direction.x*along+n.x*offset,lineStart.y+direction.y*along+n.y*offset];
     return polygon([[at(-reach,0),at(reach,0),at(reach,reach),at(-reach,reach),at(-reach,0)]]);
   };
-  const source=toFeature(subject,tolerance);
   const positive=intersect(featureCollection([source,halfPlane(1)]))?.geometry??null;
   const negative=intersect(featureCollection([source,halfPlane(-1)]))?.geometry??null;
   return {positive,negative};
