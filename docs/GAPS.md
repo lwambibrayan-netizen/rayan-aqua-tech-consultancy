@@ -1,4 +1,4 @@
-# AquaCAD implementation gaps — Phase 1 kernel foundation
+# AquaCAD implementation gaps — staged CAD delivery
 
 This file tracks implementation against Rayan_aquaCAD_COMPLETE_Spec_V1-V2-V3.md. V3 is authoritative. Statuses describe code evidence on this feature branch, not certification.
 
@@ -24,6 +24,28 @@ This file tracks implementation against Rayan_aquaCAD_COMPLETE_Spec_V1-V2-V3.md.
 - occt-kernel.ts / OcctKernelWorkbench.tsx: lazy OpenCascade worker, metre↔millimetre adapter, solid primitives/booleans, STEP/STL/B-rep I/O, tessellation and project-persisted STEP solids.
 - THIRD_PARTY_NOTICES.md and licenses/: OpenCascade wrapper/WASM licensing and replacement requirements.
 - Regression and browser tests added under tests/ and e2e/.
+
+
+## Milestone 2 — 2D drafting, layers, snapping and DXF
+
+**Status: IN PROGRESS.** This milestone follows Volume 3 precedence and covers the Volume 1 §4.1/§4.3/§11.2 requirements, Volume 2 drafting platform requirements, and Volume 3 §3 production gaps (2D-1 through 2D-6).
+
+| Area | Current evidence | Remaining exit work |
+|---|---|---|
+| Drawing primitives and editing | Existing 2D canvas supports line, polyline, rectangle, circle, ellipse and arc construction; modify operations include move/copy/rotate/mirror/scale/stretch, trim/extend, fillet/chamfer, offset and arrays. | Complete command parity, reliable edit previews, robust curve/ellipse workflows and regression coverage for each mode. |
+| View navigation | Wheel zoom and pointer-drag pan logic exist in the canvas; viewport transform helpers are unit-tested. | Verify toolbar discoverability, touch gestures, pointer-capture cancellation, fit-to-drawing and viewport persistence in browser tests. |
+| Object snaps | Endpoint/midpoint/center/quadrant/nearest/intersection plus perpendicular/tangent construction candidates exist. Added deterministic priority selection for near-equal snap distances and wired it into the canvas. | Add configurable running snap modes, arc/ellipse intersection and tangent cases, snap cycling and a broad geometry/aperture E2E suite. |
+| Layers and standards | Layer templates exist for water utility, civil site and mechanical drawings; layer validation and plot lineweight checks exist. | Add full drawing-standard presets, layer naming translation, layer states/filters and round-trip persistence tests. |
+| Dimensions and annotation | Linear/aligned/angular/radial/diameter/ordinate/baseline/chain annotation primitives and associative references exist. | Verify grip editing, reassociation, dimension style persistence and DXF round-trip across annotation variants. |
+| DXF exchange | DXF import/export modules and compatibility tests exist. | Prove independent external CAD compatibility, complete entity/style mapping and explicit conversion reports. |
+| 2D production quality | Engineering block library, drawing audit, paper-space and revision helpers exist. | Complete template library, symbol/port coverage, isometric drafting and pre-issue checker acceptance tests. |
+
+### Milestone 2 changes started
+- Added DEFAULT_SNAP_PRIORITY and chooseSnapCandidate to the shared geometry module. The helper validates candidate distances and tie tolerance, selects the nearest candidate, and resolves near-equal candidates deterministically by snap priority.
+- Connected the CAD canvas snap resolver to the shared priority helper.
+- Added unit coverage for nearest-candidate selection, tie-breaking and invalid inputs. CI verification is pending for these commits.
+
+**Milestone 2 is not complete until** the drawing, snapping, layer/style, DXF round-trip and browser interaction acceptance checks pass. No preview or production deployment is authorized before all milestones are complete.
 
 ## Milestone 1 completion record
 
