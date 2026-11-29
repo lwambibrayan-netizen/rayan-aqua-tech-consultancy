@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cadPolygonBoolean, type CadPolygonInput } from '../cad-boolean';
+import { applyCadPolygonBooleanSafely, cadPolygonBoolean, type CadPolygonInput } from '../cad-boolean';
 
 const square = (x: number, y: number, size: number): CadPolygonInput => ({
   outer: [{x,y},{x:x+size,y},{x:x+size,y:y+size},{x,y:y+size},{x,y}],
