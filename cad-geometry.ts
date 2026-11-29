@@ -411,14 +411,14 @@ export function circularArcSnapCandidates(
       const delta=sweep>=0?(angle-start+tau)%tau:(start-angle+tau)%tau;
       return delta<=Math.abs(sweep)+tolerance/Math.max(radius,1);
     };
-    return [{...arc,center,radius,start,sweep,contains}];
+    return [{startPoint:arc.start,endPoint:arc.end,center,radius,startAngle:start,sweep,contains}];
   });
   const pushOnArc=(arc:typeof arcData[number],angle:number,kind:SnapCandidate['kind'])=>{
     if(arc.contains(angle))candidates.push({point:{x:arc.center.x+arc.radius*Math.cos(angle),y:arc.center.y+arc.radius*Math.sin(angle)},kind});
   };
   for(const arc of arcData){
-    candidates.push({point:{...arc.start},kind:'ENDPOINT'},{point:{...arc.end},kind:'ENDPOINT'},{point:{...arc.center},kind:'CENTER'});
-    pushOnArc(arc,arc.start+arc.sweep/2,'MIDPOINT');
+    candidates.push({point:{...arc.startPoint},kind:'ENDPOINT'},{point:{...arc.endPoint},kind:'ENDPOINT'},{point:{...arc.center},kind:'CENTER'});
+    pushOnArc(arc,arc.startAngle+arc.sweep/2,'MIDPOINT');
     const cursorAngle=Math.atan2(cursor.y-arc.center.y,cursor.x-arc.center.x);
     pushOnArc(arc,cursorAngle,'NEAREST');
     [0,Math.PI/2,Math.PI,Math.PI*1.5].forEach(angle=>pushOnArc(arc,angle,'QUADRANT'));
