@@ -44,7 +44,7 @@ describe('AquaCAD 3D math foundation', () => {
     expect(orientedBounds3Intersect(unit,touching)).toBe(true);
     expect(orientedBounds3Intersect(unit,separated)).toBe(false);
     expect(orientedBounds3Intersect(unit,rotated)).toBe(true);
-    expect(() => orientedBounds3Intersect({...unit,axes:[{x:2,y:0,z:0},unit.axes[1],unit.axes[2]]},unit)).toThrow(/unit length/);
+    expect(() => orientedBounds3Intersect({...unit,axes:[{x:2,y:0,z:0},unit.axes[1],unit.axes[2]] as const},unit)).toThrow(/unit length/);
   });
 
 
