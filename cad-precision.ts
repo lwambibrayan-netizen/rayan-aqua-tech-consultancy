@@ -182,3 +182,25 @@ export function exactOrientationSign(a: Point2D, b: Point2D, c: Point2D): -1 | 0
   const determinant = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
   return determinant > 0n ? 1 : determinant < 0n ? -1 : 0;
 }
+
+
+/**
+ * Exact in-circle determinant sign for finite IEEE-754 points.
+ * Positive means D is inside ABC when ABC is counter-clockwise; negative
+ * means outside; zero means cocircular. This avoids unstable epsilon-only
+ * decisions in Delaunay and circle construction predicates.
+ */
+export function exactInCircleSign(a:Point2D,b:Point2D,c:Point2D,d:Point2D):-1|0|1 {
+  [a,b,c,d].forEach((point,index)=>finitePoint(point,`In-circle point ${index+1}`));
+  const values=[a.x,a.y,b.x,b.y,c.x,c.y,d.x,d.y].map(exactBinary);
+  const minExponent=Math.min(...values.map(value=>value.exponent));
+  const scaled=values.map(value=>value.mantissa<<BigInt(value.exponent-minExponent));
+  const [ax,ay,bx,by,cx,cy,dx,dy]=scaled;
+  const adx=ax-dx,ady=ay-dy,bdx=bx-dx,bdy=by-dy,cdx=cx-dx,cdy=cy-dy;
+  const abdet=adx*bdy-bdx*ady;
+  const bcdet=bdx*cdy-cdx*bdy;
+  const cadet=cdx*ady-adx*cdy;
+  const alift=adx*adx+ady*ady,blift=bdx*bdx+bdy*bdy,clift=cdx*cdx+cdy*cdy;
+  const determinant=alift*bcdet+blift*cadet+clift*abdet;
+  return determinant>0n?1:determinant<0n?-1:0;
+}
