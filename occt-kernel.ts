@@ -70,7 +70,7 @@ export async function inspectOcctShape(shape:ShapeHandle):Promise<KernelShapeInf
   return {shape,valid,type,bounds,volumeM3:rawVolume/1e9,surfaceAreaM2:rawArea/1e6,vertexCount,edgeCount,wireCount,faceCount,shellCount,solidCount};
 }
 export async function tessellateOcctShape(shape:ShapeHandle,options:TessellateOptions={linearDeflection:0.001,angularDeflection:0.1}):Promise<Mesh> {
-  const kernelOptions={...options,linearDeflection:toKernelLength(options.linearDeflection??0.1)};
+  const kernelOptions={...options,linearDeflection:toKernelLength(options.linearDeflection??0.001),angularDeflection:options.angularDeflection??0.1};
   const mesh=await (await getOcctWorker()).tessellate(shape,kernelOptions);
   return {...mesh,positions:new Float32Array(mesh.positions.map(toProjectLength))};
 }
