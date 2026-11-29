@@ -106,3 +106,39 @@ export function applyCadPolygonBooleanSafely(
     return { ok: false, error: error instanceof Error ? error.message : 'CAD boolean operation failed.' };
   }
 }
+
+
+export type CadPolygonSplitResult = Readonly<{
+  positive:CadAreaGeometry|null;
+  negative:CadAreaGeometry|null;
+}>;
+
+/**
+ * Split a linear polygon by an infinite 2D construction line. Each side is
+ * clipped independently; holes and disconnected components are retained.
+ * A tangent/coincident cut may legitimately return one empty side.
+ */
+export function cadPolygonSplit(
+  subject:CadPolygonInput,lineStart:Point2D,lineEnd:Point2D,
+  tolerance=CAD_PRECISION.engineering.absolute,
+):CadPolygonSplitResult {
+  if(!Number.isFinite(tolerance)||tolerance<=0)throw new Error('Split tolerance must be finite and positive.');
+  [lineStart,lineEnd].forEach((point,index)=>{
+    if(!Number.isFinite(point.x)||!Number.isFinite(point.y))throw new Error(`Split line point ${index+1} must be finite.`);
+  });
+  const dx=lineEnd.x-lineStart.x,dy=lineEnd.y-lineStart.y,length=Math.hypot(dx,dy);
+  if(length<=tolerance)throw new Error('Split line must have non-zero length.');
+  const direction={x:dx/length,y:dy/length},normal={x:-dy/length,y:dx/length};
+  const vertices=[...subject.outer,...(subject.holes??[]).flat()];
+  const extent=vertices.reduce((maximum,point)=>Math.max(maximum,Math.hypot(point.x-lineStart.x,point.y-lineStart.y)),1);
+  const reach=extent*4+length*4+1;
+  const halfPlane=(sign:1|-1)=>{
+    const n={x:normal.x*sign,y:normal.y*sign};
+    const at=(along:number,offset:number)=>[lineStart.x+direction.x*along+n.x*offset,lineStart.y+direction.y*along+n.y*offset];
+    return polygon([[at(-reach,0),at(reach,0),at(reach,reach),at(-reach,reach),at(-reach,0)]]);
+  };
+  const source=toFeature(subject,tolerance);
+  const positive=intersect(featureCollection([source,halfPlane(1)]))?.geometry??null;
+  const negative=intersect(featureCollection([source,halfPlane(-1)]))?.geometry??null;
+  return {positive,negative};
+}
