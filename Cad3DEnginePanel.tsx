@@ -20,6 +20,7 @@ import { applyTerrainToPipe, buildTerrainAwarePipeProfile, buildTerrainIssues, s
 import { epanetSimulationToHydraulicSeries, importEpanetInp, mergeEpanetRoundTrip, type HydraulicResults } from './water-epanet-bridge';
 import { buildHydraulicOverlay, type HydraulicOverlay, type HydraulicOverlayMetric } from './water-hydraulic-overlays';
 import { runEpanetHydraulicSimulation } from './water-epanet-runner';
+import OcctKernelWorkbench, { type SavedOcctModels } from './OcctKernelWorkbench';
 
 type Point2D = { x: number; y: number };
 type Shape = {
@@ -355,6 +356,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
   const [history, setHistory] = useState(() => createHistory<Shape[]>(initialData?.shapes || []));
   const [waterCad, setWaterCad] = useState<WaterCadDocument>(() => initialData?.waterCad ? { ...initialData.waterCad, horizontalCrs: initialData.waterCad.horizontalCrs ?? 'LOCAL_METRIC', horizontalUnits: initialData.waterCad.horizontalUnits ?? 'm' } : { schemaVersion: 1, units: 'm', verticalDatum: 'Project datum - confirm before design', horizontalCrs: 'LOCAL_METRIC', horizontalUnits: 'm' as const, components: [] });
   const [terrainGrid, setTerrainGrid] = useState<TerrainGrid | null>(() => initialData?.terrainGrid || null);
+  const [occtStepModels, setOcctStepModels] = useState<SavedOcctModels>(() => initialData?.occtStepModels || {a:null,b:null,active:'a'});
   const [terrainTransferBusy, setTerrainTransferBusy] = useState(false);
   const [hydraulicResults, setHydraulicResults] = useState<HydraulicResults | null>(() => initialData?.hydraulicResults || null);
   const [hydraulicResultSeries, setHydraulicResultSeries] = useState<HydraulicResults[]>(() => initialData?.hydraulicResultSeries || []);
@@ -508,6 +510,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
     setHistory(createHistory<Shape[]>(initialData?.shapes || []));
     setWaterCad(initialData?.waterCad ? { ...initialData.waterCad, horizontalCrs: initialData.waterCad.horizontalCrs ?? 'LOCAL_METRIC', horizontalUnits: initialData.waterCad.horizontalUnits ?? 'm' } : { schemaVersion: 1, units: 'm', verticalDatum: 'Project datum - confirm before design', horizontalCrs: 'LOCAL_METRIC', horizontalUnits: 'm' as const, components: [] });
     setTerrainGrid(initialData?.terrainGrid || null);
+    setOcctStepModels(initialData?.occtStepModels || {a:null,b:null,active:'a'});
     setHydraulicResults(initialData?.hydraulicResults || null);
     setHydraulicResultSeries(initialData?.hydraulicResultSeries || []);
     setHydraulicReport(initialData?.hydraulicReport || '');
@@ -1136,7 +1139,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
       sampleTerrainElevation(grid, grid.originX, grid.originY);
       setTerrainGrid(grid);
       await onSave({
-        shapes, waterCad, terrainGrid: grid, hydraulicResults, hydraulicResultSeries, hydraulicReport, hydraulicOverlay,
+        shapes, waterCad, terrainGrid: grid, occtStepModels, hydraulicResults, hydraulicResultSeries, hydraulicReport, hydraulicOverlay,
         drafting: { ...drafting, dimensionStyle }, paperLayouts, units, schemaVersion: 1,
         coordinateSystem: calibratedMetresPerUnit ? 'calibrated-local-grid' : 'legacy-unscaled-drawing-units',
         calibratedMetresPerUnit, viewport: viewBox, format: 'RayanAqua CAD v3', updatedAt: new Date().toISOString(),
@@ -1246,6 +1249,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
         shapes,
         waterCad,
         terrainGrid,
+        occtStepModels,
         hydraulicResults,
         hydraulicResultSeries,
         hydraulicReport,
@@ -2463,6 +2467,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
           <strong>Interactive 3D model viewport</strong>
           <span className="muted" style={{ fontSize: 12 }}> Drag to orbit · scroll/pinch to zoom</span>
           <div ref={hostRef} style={{ width: '100%', height: 'min(65vh, 620px)', minHeight: 350, marginTop: 10, borderRadius: 8, overflow: 'hidden' }} />
+          <OcctKernelWorkbench initialModels={occtStepModels} onModelsChange={setOcctStepModels} />
           <p className="muted" style={{ fontSize: 12 }}>
             {waterCad.horizontalUnits==='unknown'
               ? 'Plan coordinates are unreferenced and their horizontal scale is provisional; terrain alignment is disabled until units and CRS are verified.'
