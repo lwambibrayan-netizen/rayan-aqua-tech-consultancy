@@ -244,7 +244,7 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await ribbon.getByRole('tab', { name: 'Insert' }).click();
   await expect(page.locator('.aquacad-shell [data-cad-ribbon-panel="blocks"]')).toContainText('Engineering object library');
   const objectLibrary = page.locator('.aquacad-shell [data-cad-ribbon-panel="blocks"]');
-  await objectLibrary.getByLabel('Engineering object').selectOption('BALL_VALVE');
+  await objectLibrary.getByLabel('Engineering object', { exact: true }).selectOption('BALL_VALVE');
   await expect(objectLibrary.getByLabel('Block attribute tag')).toHaveValue('BV-001');
   await objectLibrary.getByLabel('Block attribute tag').fill('BV-E2E-01');
   await objectLibrary.getByLabel('Block attribute nominalDiameterMm').fill('150');
