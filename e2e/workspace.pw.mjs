@@ -123,6 +123,13 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await cadCanvas.focus();
   await page.keyboard.press('F5');
   await expect(isoplane).toHaveValue('TOP');
+  await ribbon.getByRole('tab', { name: 'Drafting' }).click();
+  await ribbonContent.getByLabel('Text / note').fill('ISO TEXT CHECK');
+  await ribbonContent.getByRole('button', { name: 'Place text' }).click();
+  await cadCanvas.click({ position: { x: 180, y: 160 } });
+  const isoText = cadCanvas.locator('text').filter({ hasText: 'ISO TEXT CHECK' });
+  await expect(isoText).toHaveAttribute('transform', /rotate\\(30/);
+  await ribbon.getByRole('tab', { name: 'Home' }).click();
   await isometricToggle.click();
   await expect(isometricToggle).not.toHaveClass(/selected/);
   const currentLayer = ribbonContent.getByLabel('Current drawing layer');
