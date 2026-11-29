@@ -28,6 +28,7 @@ function positiveFinite(value:number,label:string):void {
 }
 
 /** Starts one shared worker only when the user enters the solid-modeling workspace. */
+/** Raw worker calls use OCCT millimetres. Prefer the metre-based wrappers below. */
 export async function getOcctWorker():Promise<OcctWorkerInstance> {
   if(worker)return worker;
   if(!workerPromise){
@@ -79,6 +80,7 @@ export async function getOcctSubShapes(shape:ShapeHandle,type:'vertex'|'edge'|'w
 export async function exportOcctStep(shape:ShapeHandle):Promise<string> {
   return (await getOcctWorker()).exportStep(shape,{unit:'mm',schema:'AP214'});
 }
+/** STEP import is normalized by OpenCascade into its millimetre model space. */
 export async function importOcctStep(data:string|ArrayBuffer):Promise<ShapeHandle> {
   return (await getOcctWorker()).importStep(data);
 }
@@ -99,6 +101,7 @@ export async function createOcctCone(bottomRadiusM:number,topRadiusM:number,heig
 }
 export async function createOcctTorus(majorRadiusM:number,minorRadiusM:number):Promise<ShapeHandle> {
   positiveFinite(majorRadiusM,'Torus major radius');positiveFinite(minorRadiusM,'Torus minor radius');
+  if(majorRadiusM<=minorRadiusM)throw new Error('Ring torus major radius must exceed its minor radius.');
   return (await getOcctWorker()).makeTorus(toKernelLength(majorRadiusM),toKernelLength(minorRadiusM));
 }
 export async function createOcctEllipsoid(rxM:number,ryM:number,rzM:number):Promise<ShapeHandle> {
@@ -129,13 +132,16 @@ export async function revolveOcctShape(shape:ShapeHandle,point:{x:number;y:numbe
 export async function repairOcctShape(shape:ShapeHandle):Promise<ShapeHandle> {
   return (await getOcctWorker()).kernel.fixShape(shape);
 }
+/** STL has no unit metadata; this adapter assumes millimetres on import. */
 export async function importOcctStl(data:string|ArrayBuffer|Uint8Array):Promise<ShapeHandle> {
   return (await getOcctWorker()).importStl(data);
 }
+/** ASCII STL is exported in millimetres because STL does not carry unit metadata. */
 export async function exportOcctStl(shape:ShapeHandle,linearDeflection=0.001):Promise<string> {
   positiveFinite(linearDeflection,'STL linear deflection');
   return (await getOcctWorker()).exportStl(shape,toKernelLength(linearDeflection),true);
 }
+/** Native B-rep serialization retains OCCT millimetre coordinates. */
 export async function serializeOcctBrep(shape:ShapeHandle):Promise<string> {
   return (await getOcctWorker()).toBREP(shape);
 }
