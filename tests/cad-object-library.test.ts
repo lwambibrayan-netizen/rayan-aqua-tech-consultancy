@@ -7,6 +7,8 @@ describe('parametric water engineering object library',()=>{
    expect(validateEngineeringBlock(block)).toEqual([]);
    expect(block.primitives.length).toBeGreaterThan(0);
    expect(block.ports.length).toBeGreaterThan(0);
+   if(name.includes('VALVE')) expect(block.waterKind).toBe('valve');
+   if(name==='FIRE_HYDRANT') expect(block.waterKind).toBe('hydrant');
   }
  });
 
