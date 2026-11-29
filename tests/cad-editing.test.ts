@@ -119,6 +119,21 @@ describe('CAD editing geometry operations', () => {
     expect(()=>chamferPolylineCorner(curved,1,1)).toThrow(/straight adjacent/);
   });
 
+  it('flags self-intersecting closed polylines during geometry validation', () => {
+    const bowtie: CadEditableEntity = {
+      id: 'bowtie', type: 'polyline',
+      points: [{x:0,y:0},{x:4,y:4},{x:0,y:4},{x:4,y:0},{x:0,y:0}],
+      layer: 'WATER',
+    };
+    expect(validateCadEntities([bowtie]).some(issue => issue.includes('self-intersects'))).toBe(true);
+    const square: CadEditableEntity = {
+      id: 'square', type: 'polyline',
+      points: [{x:0,y:0},{x:4,y:0},{x:4,y:4},{x:0,y:4},{x:0,y:0}],
+      layer: 'WATER',
+    };
+    expect(validateCadEntities([square])).toEqual([]);
+  });
+
   it('selects crossing geometry by exact segment/window intersection, not bounding boxes', () => {
     const cross:CadEditableEntity={id:'cross',type:'line',points:[{x:-5,y:5},{x:15,y:5}],layer:'0'};
     const falseHit:CadEditableEntity={id:'false',type:'line',points:[{x:-5,y:-5},{x:-1,y:-1}],layer:'0'};
