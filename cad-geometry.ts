@@ -229,6 +229,53 @@ export function panViewport(viewport: CadViewport, deltaScreen: Point2D): CadVie
 export type SnapKind = 'ENDPOINT' | 'MIDPOINT' | 'CENTER' | 'QUADRANT' | 'NEAREST' | 'INTERSECTION' | 'PERPENDICULAR' | 'TANGENT';
 export type SnapCandidate = { point: Point2D; kind: SnapKind };
 
+/** Stable default snap priority used only when candidates are effectively equidistant. */
+export const DEFAULT_SNAP_PRIORITY: Readonly<Record<string, number>> = Object.freeze({
+  ENDPOINT: 0,
+  INTERSECTION: 1,
+  CENTER: 2,
+  MIDPOINT: 3,
+  QUADRANT: 4,
+  PERPENDICULAR: 5,
+  TANGENT: 6,
+  NEAREST: 7,
+  GRID: 8,
+});
+
+/**
+ * Choose the closest candidate inside the caller's aperture. Candidates within
+ * tieTolerancePixels are resolved by drafting priority, then by kind name so
+ * repeated runs produce the same result regardless of iteration order.
+ */
+export function chooseSnapCandidate<T extends { kind: string; distance: number }>(
+  candidates: readonly T[],
+  priorities: Readonly<Record<string, number>> = DEFAULT_SNAP_PRIORITY,
+  tieTolerancePixels = 0.25,
+): T | null {
+  if (!Number.isFinite(tieTolerancePixels) || tieTolerancePixels < 0) {
+    throw new Error('Snap tie tolerance must be a finite non-negative pixel value.');
+  }
+  let best: T | null = null;
+  for (const candidate of candidates) {
+    if (!Number.isFinite(candidate.distance) || candidate.distance < 0) {
+      throw new Error('Snap candidate distance must be finite and non-negative.');
+    }
+    if (!best || candidate.distance < best.distance - tieTolerancePixels) {
+      best = candidate;
+      continue;
+    }
+    if (Math.abs(candidate.distance - best.distance) <= tieTolerancePixels) {
+      const candidatePriority = priorities[candidate.kind] ?? Number.MAX_SAFE_INTEGER;
+      const bestPriority = priorities[best.kind] ?? Number.MAX_SAFE_INTEGER;
+      if (candidatePriority < bestPriority ||
+          (candidatePriority === bestPriority && candidate.kind.localeCompare(best.kind) < 0)) {
+        best = candidate;
+      }
+    }
+  }
+  return best;
+}
+
 /** Closest point on a finite segment, including endpoints. */
 export function nearestPointOnSegment(point: Point2D, a: Point2D, b: Point2D): Point2D {
   [point, a, b].forEach(p => {
