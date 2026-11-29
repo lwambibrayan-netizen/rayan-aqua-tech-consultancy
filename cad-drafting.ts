@@ -1,4 +1,4 @@
-import type { DimensionStyle } from './cad-dimension-standards';
+import type { DimensionStyle, DraftingStandard } from './cad-dimension-standards';
 /** Professional drafting primitives. Model geometry is stored in metres; plotted annotation sizes are paper millimetres. */
 export type DraftLayer = {
   name: string;
@@ -28,7 +28,7 @@ export type DrawingRevisionEntry = { revision: string; date: string; description
 export type DraftingDocument = {
   revisionHistory: DrawingRevisionEntry[];
   dimensionStyle?: DimensionStyle;
-  standard: 'ISO' | 'BS' | 'ANSI';
+  standard: DraftingStandard;
   layers: DraftLayer[];
   annotations: DraftAnnotation[];
   sheet: DrawingSheet;
