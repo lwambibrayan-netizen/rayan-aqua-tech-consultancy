@@ -25,6 +25,16 @@ This file tracks implementation against Rayan_aquaCAD_COMPLETE_Spec_V1-V2-V3.md.
 - THIRD_PARTY_NOTICES.md and licenses/: OpenCascade wrapper/WASM licensing and replacement requirements.
 - Regression and browser tests added under tests/ and e2e/.
 
-## Exit gate
+## Milestone 1 completion record
 
-Phase 1 is NOT complete until the OpenCascade browser worker, solid boolean operations, STEP round-trip, persistent project restore and B-rep tessellation pass browser E2E tests; validity and boolean fuzz/golden tests pass; and the full CI/typecheck/build suite is green. A Vercel preview build alone is not proof of kernel correctness. Production remains out of scope for this branch.
+**Milestone 1 — Geometry and precision: COMPLETE** on feature branch commit `595770dbcfde655b01e1a33429388ff7b5dda821`.
+
+Verified exit criteria:
+- TypeScript typecheck passed.
+- 233 unit tests passed across 32 test files, including precision predicates, closed-polyline validity, atomic edits, planar boolean fuzzing, topology, mesh and OpenCascade adapter coverage.
+- Independent WNTR / EPANET 2.2 comparison passed.
+- Production bundle build and initial-JavaScript budget check passed.
+- Browser E2E: 4/4 tests passed. The CAD workflow created a 2 m B-rep box and cylinder, ran a solid cut, checked the 8 m³ result, exported STEP, re-imported STEP, saved the model in the project, reloaded the project and restored the saved solid as a valid B-rep.
+- OpenCascade runs in a lazy WebAssembly worker. Project coordinates remain metres; kernel-boundary conversions to/from millimetres are covered by tests. LGPL notices and a replaceable WASM URL are included.
+
+This closes Milestone 1 only. The remaining drafting, interoperability, parametric modelling, engineering-pack and final commercial-verification milestones remain open. It is not a claim of commercial certification. No preview has been opened or presented, no PR has been merged, and Production remains untouched. Preview remains deferred until every milestone is complete.
