@@ -20,7 +20,7 @@ describe('AquaCAD planar polygon booleans', () => {
   it('unions overlapping areas into one valid polygon', () => {
     const result = cadPolygonBoolean('union', square(0,0,4), square(2,0,4));
     expect(result?.type).toBe('Polygon');
-    if (result?.type === 'Polygon') expect(result.coordinates[0]).toHaveLength(7);
+    if (result) expect(geometryArea(result)).toBeCloseTo(24,8);
   });
 
   it('subtracts the tool area and preserves the resulting inner ring', () => {
@@ -59,6 +59,7 @@ describe('AquaCAD planar polygon booleans', () => {
 
   it('rejects non-finite coordinates and zero-area rings', () => {
     expect(() => cadPolygonBoolean('union', {outer:[{x:0,y:0},{x:1,y:0},{x:2,y:0}]}, square(0,0,2))).toThrow(/zero-area/);
+    expect(() => cadPolygonBoolean('union', {outer:[{x:0,y:0},{x:1,y:0},{x:0,y:1},{x:Infinity,y:0}]}, square(0,0,2))).toThrow(/finite/);
     expect(() => cadPolygonBoolean('union', {outer:[{x:0,y:0},{x:1,y:0},{x:0,y:1},{x:0,y:0}]}, {outer:[{x:0,y:0},{x:1,y:0},{x:0,y:1},{x:0,y:0}]} , 0)).toThrow(/positive/);
   });
 
