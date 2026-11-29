@@ -93,62 +93,62 @@ export async function runOcctSafely<T>(operation:()=>Promise<T>):Promise<KernelO
 }
 
 export async function createOcctSphere(radiusM:number):Promise<ShapeHandle> {
-  positiveFinite(radiusM,'Sphere radius');return (await getOcctWorker()).makeSphere(toKernelLength(radiusM));
+  positiveFinite(radiusM,'Sphere radius');return (await getOcctWorker()).kernel.makeSphere(toKernelLength(radiusM));
 }
 export async function createOcctCone(bottomRadiusM:number,topRadiusM:number,heightM:number):Promise<ShapeHandle> {
   positiveFinite(bottomRadiusM,'Cone bottom radius');if(!Number.isFinite(topRadiusM)||topRadiusM<0)throw new Error('Cone top radius must be finite and non-negative.');
-  positiveFinite(heightM,'Cone height');return (await getOcctWorker()).makeCone(toKernelLength(bottomRadiusM),toKernelLength(topRadiusM),toKernelLength(heightM));
+  positiveFinite(heightM,'Cone height');return (await getOcctWorker()).kernel.makeCone(toKernelLength(bottomRadiusM),toKernelLength(topRadiusM),toKernelLength(heightM));
 }
 export async function createOcctTorus(majorRadiusM:number,minorRadiusM:number):Promise<ShapeHandle> {
   positiveFinite(majorRadiusM,'Torus major radius');positiveFinite(minorRadiusM,'Torus minor radius');
   if(majorRadiusM<=minorRadiusM)throw new Error('Ring torus major radius must exceed its minor radius.');
-  return (await getOcctWorker()).makeTorus(toKernelLength(majorRadiusM),toKernelLength(minorRadiusM));
+  return (await getOcctWorker()).kernel.makeTorus(toKernelLength(majorRadiusM),toKernelLength(minorRadiusM));
 }
 export async function createOcctEllipsoid(rxM:number,ryM:number,rzM:number):Promise<ShapeHandle> {
   positiveFinite(rxM,'Ellipsoid X radius');positiveFinite(ryM,'Ellipsoid Y radius');positiveFinite(rzM,'Ellipsoid Z radius');
-  return (await getOcctWorker()).makeEllipsoid(toKernelLength(rxM),toKernelLength(ryM),toKernelLength(rzM));
+  return (await getOcctWorker()).kernel.makeEllipsoid(toKernelLength(rxM),toKernelLength(ryM),toKernelLength(rzM));
 }
 export async function splitOcctShape(shape:ShapeHandle,tools:ShapeHandle[]):Promise<ShapeHandle> {
   if(!tools.length)throw new Error('At least one splitting tool is required.');
-  return (await getOcctWorker()).split(shape,tools);
+  return (await getOcctWorker()).kernel.split(shape,tools);
 }
 export async function sectionOcctShape(a:ShapeHandle,b:ShapeHandle):Promise<ShapeHandle> {
-  return (await getOcctWorker()).section(a,b);
+  return (await getOcctWorker()).kernel.section(a,b);
 }
 export async function sectionOcctPlane(shape:ShapeHandle,origin:{x:number;y:number;z:number},normal:{x:number;y:number;z:number}):Promise<ShapeHandle> {
   if(![origin.x,origin.y,origin.z,normal.x,normal.y,normal.z].every(Number.isFinite))throw new Error('Section plane vectors must be finite.');
   if(Math.hypot(normal.x,normal.y,normal.z)<=1e-12)throw new Error('Section plane normal must be non-zero.');
-  return (await getOcctWorker()).sectionPlane(shape,{x:toKernelLength(origin.x),y:toKernelLength(origin.y),z:toKernelLength(origin.z)},normal);
+  return (await getOcctWorker()).kernel.sectionPlane(shape,{x:toKernelLength(origin.x),y:toKernelLength(origin.y),z:toKernelLength(origin.z)},normal);
 }
 export async function extrudeOcctShape(shape:ShapeHandle,vector:{x:number;y:number;z:number}):Promise<ShapeHandle> {
   if(![vector.x,vector.y,vector.z].every(Number.isFinite)||Math.hypot(vector.x,vector.y,vector.z)<=1e-12)throw new Error('Extrusion vector must be finite and non-zero.');
-  return (await getOcctWorker()).extrude(shape,toKernelLength(vector.x),toKernelLength(vector.y),toKernelLength(vector.z));
+  return (await getOcctWorker()).kernel.extrude(shape,toKernelLength(vector.x),toKernelLength(vector.y),toKernelLength(vector.z));
 }
 export async function revolveOcctShape(shape:ShapeHandle,point:{x:number;y:number;z:number},direction:{x:number;y:number;z:number},angleRadians:number):Promise<ShapeHandle> {
   if(![point.x,point.y,point.z,direction.x,direction.y,direction.z,angleRadians].every(Number.isFinite))throw new Error('Revolution parameters must be finite.');
   if(Math.hypot(direction.x,direction.y,direction.z)<=1e-12||angleRadians===0||Math.abs(angleRadians)>Math.PI*2)throw new Error('Revolution requires a non-zero axis and an angle no greater than one full turn.');
-  return (await getOcctWorker()).revolve(shape,{point:{x:toKernelLength(point.x),y:toKernelLength(point.y),z:toKernelLength(point.z)},direction},angleRadians);
+  return (await getOcctWorker()).kernel.revolve(shape,{point:{x:toKernelLength(point.x),y:toKernelLength(point.y),z:toKernelLength(point.z)},direction},angleRadians);
 }
 export async function repairOcctShape(shape:ShapeHandle):Promise<ShapeHandle> {
   return (await getOcctWorker()).kernel.fixShape(shape);
 }
 /** STL has no unit metadata; this adapter assumes millimetres on import. */
 export async function importOcctStl(data:string|ArrayBuffer|Uint8Array):Promise<ShapeHandle> {
-  return (await getOcctWorker()).importStl(data);
+  return (await getOcctWorker()).kernel.importStl(data);
 }
 /** ASCII STL is exported in millimetres because STL does not carry unit metadata. */
 export async function exportOcctStl(shape:ShapeHandle,linearDeflection=0.001):Promise<string> {
   positiveFinite(linearDeflection,'STL linear deflection');
-  return (await getOcctWorker()).exportStl(shape,toKernelLength(linearDeflection),true);
+  return (await getOcctWorker()).kernel.exportStl(shape,toKernelLength(linearDeflection),true);
 }
 /** Native B-rep serialization retains OCCT millimetre coordinates. */
 export async function serializeOcctBrep(shape:ShapeHandle):Promise<string> {
-  return (await getOcctWorker()).toBREP(shape);
+  return (await getOcctWorker()).kernel.toBREP(shape);
 }
 export async function deserializeOcctBrep(data:string):Promise<ShapeHandle> {
   if(!data.trim())throw new Error('B-rep serialization data cannot be empty.');
-  return (await getOcctWorker()).fromBREP(data);
+  return (await getOcctWorker()).kernel.fromBREP(data);
 }
 export async function releaseAllOcctShapes():Promise<void> {
-  await (await getOcctWorker()).releaseAll();
+  await (await getOcctWorker()).kernel.releaseAll();
 }
