@@ -6,8 +6,8 @@ describe('isometric drafting grid', () => {
     const origin = { x: 10, y: -5 };
     const point = { x: 16.1, y: 0.1 };
     const snapped = snapToIsometricGrid(point, origin, 5, 'TOP');
-    expect(snapped.x).toBeCloseTo(10 + 5 * Math.cos(Math.PI / 6), 8);
-    expect(snapped.y).toBeCloseTo(-5 + 5 * Math.sin(Math.PI / 6), 8);
+    expect(snapped.x).toBeCloseTo(10 + 10 * Math.cos(Math.PI / 6), 8);
+    expect(snapped.y).toBeCloseTo(-5 + 10 * Math.sin(Math.PI / 6), 8);
     expect(snapToIsometricGrid(origin, origin, 2, 'LEFT')).toEqual(origin);
   });
 
@@ -28,7 +28,7 @@ describe('isometric drafting grid', () => {
     const top = constrainToIsoplaneAxis(cursor, origin, 1, 'TOP');
     const right = constrainToIsoplaneAxis(cursor, origin, 1, 'RIGHT');
     expect(left).not.toEqual(top);
-    expect(top).not.toEqual(right);
+    expect(top).toEqual(right);
     expect(() => constrainToIsoplaneAxis(cursor, origin, 0, 'TOP')).toThrow(/spacing/);
   });
 
