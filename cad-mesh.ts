@@ -41,6 +41,7 @@ export function validateTriangleMesh(mesh:CadTriangleMesh,requireClosed=false):M
     if(faceKeys.has(key))issues.push({code:'DUPLICATE_TRIANGLE',message:'Mesh contains a duplicate triangle.',triangleIndex:index});
     faceKeys.add(key);
     const pa=mesh.vertices[a],pb=mesh.vertices[b],pc=mesh.vertices[c];
+    if(![pa,pb,pc].every(point=>[point.x,point.y,point.z].every(Number.isFinite)))return;
     const area2=length3(cross3(subtract3(pb,pa),subtract3(pc,pa)));
     if(!Number.isFinite(area2)||area2<=1e-14)issues.push({code:'ZERO_AREA_TRIANGLE',message:'Triangle area is zero or numerically degenerate.',triangleIndex:index});
     for(const [x,y] of [[a,b],[b,c],[c,a]] as const){const edge=x<y?`${x}:${y}`:`${y}:${x}`;edgeCounts.set(edge,(edgeCounts.get(edge)??0)+1);}
