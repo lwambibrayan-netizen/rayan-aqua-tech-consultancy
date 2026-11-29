@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  add3, bounds3, bounds3Intersect, identityMatrix4, invertMatrix4,
+  add3, bisectRoot, bounds3, bounds3Intersect, identityMatrix4, invertMatrix4,
   multiplyMatrix4, normalize3, orientedBounds3Intersect, quaternionFromAxisAngle, quaternionRotateVector,
-  transformPoint3, type Matrix4,
+  transformPoint3, solveLeastSquares, type Matrix4,
 } from '../cad-math';
 
 describe('AquaCAD 3D math foundation', () => {
@@ -45,6 +45,20 @@ describe('AquaCAD 3D math foundation', () => {
     expect(orientedBounds3Intersect(unit,separated)).toBe(false);
     expect(orientedBounds3Intersect(unit,rotated)).toBe(true);
     expect(() => orientedBounds3Intersect({...unit,axes:[{x:2,y:0,z:0},unit.axes[1],unit.axes[2]]},unit)).toThrow(/unit length/);
+  });
+
+
+  it('solves bracketed scalar roots and rejects unbracketed intervals', () => {
+    const result=bisectRoot(value=>value*value-2,0,2,1e-12,100);
+    expect(result.converged).toBe(true);
+    expect(result.root).toBeCloseTo(Math.SQRT2,10);
+    expect(() => bisectRoot(value=>value*value+1,-1,1)).toThrow(/not bracketed/);
+  });
+  it('solves overdetermined least-squares systems with QR and detects rank deficiency', () => {
+    const result=solveLeastSquares([[1,0],[1,1],[1,2]],[1,3,5]);
+    expect(result[0]).toBeCloseTo(1,10);
+    expect(result[1]).toBeCloseTo(2,10);
+    expect(() => solveLeastSquares([[1,1],[2,2]],[1,2])).toThrow(/rank deficient/);
   });
 
 });
