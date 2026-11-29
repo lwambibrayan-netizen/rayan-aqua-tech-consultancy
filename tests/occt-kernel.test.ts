@@ -2,11 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks=vi.hoisted(()=>{
   const worker={
-    makeBox:vi.fn(),makeCylinder:vi.fn(),fuse:vi.fn(),cut:vi.fn(),common:vi.fn(),
+    makeBox:vi.fn(),makeCylinder:vi.fn(),makeSphere:vi.fn(),makeCone:vi.fn(),makeTorus:vi.fn(),makeEllipsoid:vi.fn(),
+    fuse:vi.fn(),cut:vi.fn(),common:vi.fn(),split:vi.fn(),section:vi.fn(),sectionPlane:vi.fn(),extrude:vi.fn(),revolve:vi.fn(),
+    exportStl:vi.fn(),importStl:vi.fn(),toBREP:vi.fn(),fromBREP:vi.fn(),releaseAll:vi.fn(),
     tessellate:vi.fn(),exportStep:vi.fn(),importStep:vi.fn(),release:vi.fn(),terminate:vi.fn(),
     kernel:{
       isValid:vi.fn(),getShapeType:vi.fn(),getBoundingBox:vi.fn(),getVolume:vi.fn(),getSurfaceArea:vi.fn(),
-      subShapeCount:vi.fn(),getSubShapes:vi.fn(),
+      subShapeCount:vi.fn(),getSubShapes:vi.fn(),fixShape:vi.fn(),
     },
   };
   return {worker,spawn:vi.fn(async()=>worker)};
@@ -14,9 +16,10 @@ const mocks=vi.hoisted(()=>{
 vi.mock('occt-wasm/worker',()=>({OcctWorker:{spawn:mocks.spawn}}));
 
 import {
-  combineOcctShapes,createOcctBox,createOcctCylinder,exportOcctStep,getOcctWorker,
-  importOcctStep,inspectOcctShape,releaseOcctShape,runOcctSafely,terminateOcctWorker,
-  tessellateOcctShape,
+  combineOcctShapes,createOcctBox,createOcctCone,createOcctCylinder,createOcctEllipsoid,createOcctSphere,createOcctTorus,
+  deserializeOcctBrep,exportOcctStl,exportOcctStep,extrudeOcctShape,getOcctWorker,importOcctStl,importOcctStep,
+  inspectOcctShape,releaseAllOcctShapes,releaseOcctShape,repairOcctShape,revolveOcctShape,runOcctSafely,sectionOcctPlane,
+  sectionOcctShape,serializeOcctBrep,splitOcctShape,terminateOcctWorker,tessellateOcctShape,
 } from '../occt-kernel';
 
 describe('OpenCascade B-rep adapter',()=>{
@@ -25,9 +28,24 @@ describe('OpenCascade B-rep adapter',()=>{
     mocks.spawn.mockResolvedValue(mocks.worker as never);
     mocks.worker.makeBox.mockResolvedValue(11);
     mocks.worker.makeCylinder.mockResolvedValue(12);
+    mocks.worker.makeSphere.mockResolvedValue(17);
+    mocks.worker.makeCone.mockResolvedValue(18);
+    mocks.worker.makeTorus.mockResolvedValue(19);
+    mocks.worker.makeEllipsoid.mockResolvedValue(20);
     mocks.worker.fuse.mockResolvedValue(13);
     mocks.worker.cut.mockResolvedValue(14);
     mocks.worker.common.mockResolvedValue(15);
+    mocks.worker.split.mockResolvedValue(21);
+    mocks.worker.section.mockResolvedValue(22);
+    mocks.worker.sectionPlane.mockResolvedValue(23);
+    mocks.worker.extrude.mockResolvedValue(24);
+    mocks.worker.revolve.mockResolvedValue(25);
+    mocks.worker.exportStl.mockResolvedValue('solid mesh');
+    mocks.worker.importStl.mockResolvedValue(26);
+    mocks.worker.toBREP.mockResolvedValue('BREP');
+    mocks.worker.fromBREP.mockResolvedValue(27);
+    mocks.worker.releaseAll.mockResolvedValue(undefined);
+    mocks.worker.kernel.fixShape.mockResolvedValue(28);
     mocks.worker.tessellate.mockResolvedValue({positions:new Float32Array([0,0,0]),normals:new Float32Array([0,0,1]),indices:new Uint32Array([0])});
     mocks.worker.exportStep.mockResolvedValue('ISO-10303-21;');
     mocks.worker.importStep.mockResolvedValue(16);
@@ -75,4 +93,33 @@ describe('OpenCascade B-rep adapter',()=>{
     await getOcctWorker();terminateOcctWorker();
     expect(mocks.worker.terminate).toHaveBeenCalledOnce();
   });
+
+  it('creates sphere cone torus and ellipsoid primitives with parameter checks',async()=>{
+    expect(await createOcctSphere(2)).toBe(17);
+    expect(await createOcctCone(2,0.5,4)).toBe(18);
+    expect(await createOcctTorus(3,1)).toBe(19);
+    expect(await createOcctEllipsoid(2,3,4)).toBe(20);
+    await expect(createOcctCone(2,-1,4)).rejects.toThrow(/non-negative/);
+    await expect(createOcctTorus(0,1)).rejects.toThrow(/greater than zero/);
+  });
+  it('exposes B-rep split section extrusion revolution and repair operations',async()=>{
+    expect(await splitOcctShape(11 as never,[12 as never])).toBe(21);
+    expect(await sectionOcctShape(11 as never,12 as never)).toBe(22);
+    expect(await sectionOcctPlane(11 as never,{x:0,y:0,z:0},{x:0,y:0,z:1})).toBe(23);
+    expect(await extrudeOcctShape(11 as never,{x:0,y:0,z:2})).toBe(24);
+    expect(await revolveOcctShape(11 as never,{x:0,y:0,z:0},{x:0,y:0,z:1},Math.PI)).toBe(25);
+    expect(await repairOcctShape(11 as never)).toBe(28);
+    await expect(sectionOcctPlane(11 as never,{x:0,y:0,z:0},{x:0,y:0,z:0})).rejects.toThrow(/non-zero/);
+    await expect(extrudeOcctShape(11 as never,{x:0,y:0,z:0})).rejects.toThrow(/non-zero/);
+  });
+  it('imports and exports STL and native B-rep serialization',async()=>{
+    expect(await exportOcctStl(11 as never)).toBe('solid mesh');
+    expect(await importOcctStl('STL')).toBe(26);
+    expect(await serializeOcctBrep(11 as never)).toBe('BREP');
+    expect(await deserializeOcctBrep('BREP')).toBe(27);
+    await expect(deserializeOcctBrep('  ')).rejects.toThrow(/cannot be empty/);
+    await releaseAllOcctShapes();
+    expect(mocks.worker.releaseAll).toHaveBeenCalledOnce();
+  });
+
 });
