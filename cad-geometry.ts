@@ -253,7 +253,7 @@ export function objectSnapCandidates(
   segments: Array<[Point2D, Point2D]>,
   circles: Array<{ center: Point2D; radius: number }> = [],
   referencePoint?: Point2D,
-  tolerance = CAD_PRECISION.tight.absolute,
+  tolerance: number = CAD_PRECISION.tight.absolute,
 ): SnapCandidate[] {
   assertFinite(cursor.x, 'Cursor X');
   assertFinite(cursor.y, 'Cursor Y');
