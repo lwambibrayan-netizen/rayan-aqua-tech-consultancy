@@ -160,7 +160,7 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange}:Props
 
   return <section className="panel" style={{marginTop:14,padding:14,border:'1px solid #cbd9d5',borderRadius:12}}>
     <div style={{display:'flex',justifyContent:'space-between',gap:12,alignItems:'center',flexWrap:'wrap'}}>
-      <div><strong>OpenCascade solid kernel</strong><div className="muted" style={{fontSize:11}}>B-rep · WebAssembly worker · project metres · STEP AP214</div></div>
+      <div><strong>OpenCascade solid kernel</strong><div className="muted" style={{fontSize:11}}>B-rep · WebAssembly worker · project metres · STEP AP214 (mm exchange)</div></div>
       <span style={{fontSize:11,padding:'4px 8px',borderRadius:20,background:info?.valid?'#e3f4ec':'#edf2f0',color:info?.valid?'#176b4d':'#53635f'}}>{info?(info.valid?'Shape valid':'Shape invalid'):'Kernel on demand'}</span>
     </div>
     <div style={{display:'flex',gap:7,flexWrap:'wrap',margin:'12px 0'}}>
