@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  applyCadEditSafely, chamferPolylineCorner, copyEntities, editEntityGrip, extendLine, extendPolylineSegment, filletPolylineCorner,
+  applyCadEditSafely, repairCadPolyline, chamferPolylineCorner, copyEntities, editEntityGrip, extendLine, extendPolylineSegment, filletPolylineCorner,
   mirrorEntities, moveEntities, offsetLine, offsetPolyline, rectangularArray, rotateEntities,
   stretchEntities, trimLine, trimPolylineSegment, selectEntitiesInWindow, scaleEntities, validateCadEntities, type CadEditableEntity,
 } from '../cad-editing';
@@ -8,6 +8,32 @@ import {
 const line: CadEditableEntity = { id: 'l1', type: 'line', points: [{ x: 0, y: 0 }, { x: 10, y: 0 }], layer: 'WATER' };
 
 describe('CAD editing geometry operations', () => {
+  it('repairs duplicate consecutive polyline vertices without mutating source', () => {
+    const damaged: CadEditableEntity = {
+      id:'repair-me',type:'polyline',
+      points:[{x:0,y:0},{x:0,y:0},{x:4,y:0},{x:4,y:4}],
+      bulges:[0,0,0],layer:'WATER',
+    };
+    const repaired = repairCadPolyline(damaged);
+    expect(repaired.ok).toBe(true);
+    if (repaired.ok) {
+      expect(repaired.changed).toBe(true);
+      expect(repaired.entity.points).toEqual([{x:0,y:0},{x:4,y:0},{x:4,y:4}]);
+      expect(repaired.entity.bulges).toEqual([0,0]);
+    }
+    expect(damaged.points).toHaveLength(4);
+  });
+
+  it('refuses to guess repairs for curved polylines', () => {
+    const curved: CadEditableEntity = {
+      id:'curved-repair',type:'polyline',points:[{x:0,y:0},{x:2,y:0},{x:4,y:0}],
+      bulges:[0.5,0],layer:'WATER',
+    };
+    const result = repairCadPolyline(curved);
+    expect(result.ok).toBe(false);
+    expect(curved.points).toHaveLength(3);
+  });
+
   it('applies valid edits atomically and leaves source unchanged on failure', () => {
     const valid = applyCadEditSafely([line], snapshot => moveEntities(snapshot, {x:1,y:2}));
     expect(valid.ok).toBe(true);
