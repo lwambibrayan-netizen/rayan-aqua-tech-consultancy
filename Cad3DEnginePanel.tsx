@@ -1541,7 +1541,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
     }).join('');
     const annotations=drafting.annotations.filter(item=>allowed.has(item.layer)).map(item=>{
       const color=plotColor(layer(item.layer)?.color||'#111111');
-      if(item.kind==='text'){const p=mapPoint({x:item.at.x/metresPerUnit,y:item.at.y/metresPerUnit});return '<text x="'+p.x+'" y="'+p.y+'" font-size="'+item.heightMm+'" fill="'+color+'">'+safe(item.text)+'</text>';}
+      if(item.kind==='text'){const p=mapPoint({x:item.at.x/metresPerUnit,y:item.at.y/metresPerUnit}),rotation=item.rotationDeg?' transform="rotate('+item.rotationDeg+' '+p.x+' '+p.y+')"':'';return '<text x="'+p.x+'" y="'+p.y+'"'+rotation+' font-size="'+item.heightMm+'" fill="'+color+'">'+safe(item.text)+'</text>';}
       if(item.kind==='radial'){
         const resolved=resolveAssociativeRadialDimension(item,shapes,calibratedMetresPerUnit||1),center=mapPoint({x:resolved.center.x/metresPerUnit,y:resolved.center.y/metresPerUnit}),radius=resolved.radiusM*1000/drawingScaleDenominator;
         const edge={x:center.x+Math.cos(item.leaderAngleRad)*radius,y:center.y-Math.sin(item.leaderAngleRad)*radius},opposite={x:center.x-Math.cos(item.leaderAngleRad)*radius,y:center.y+Math.sin(item.leaderAngleRad)*radius},value=item.dimensionType==='radius'?resolved.radiusM:resolved.radiusM*2,label=(item.dimensionType==='radius'?'R ':'Ø ')+formatStyledDimension(value,dimensionStyle);
