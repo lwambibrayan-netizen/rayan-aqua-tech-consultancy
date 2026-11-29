@@ -178,6 +178,20 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await page.getByRole('tab', { name: '3D Modeling' }).click();
   await page.getByRole('button', { name: /Open 3D View/ }).click();
   await expect(page.getByText('Interactive 3D model viewport')).toBeVisible();
+  await expect(page.getByText('OpenCascade solid kernel')).toBeVisible();
+  await page.getByRole('button', { name: 'Create 2 m box' }).click();
+  await expect(page.getByText(/Valid OpenCascade solid/)).toBeVisible();
+  await page.getByRole('button', { name: 'Create cylinder' }).click();
+  await expect(page.getByText(/Operand B loaded/)).toBeVisible();
+  await page.getByRole('button', { name: 'Cut', exact: true }).click();
+  await expect(page.getByText(/Valid OpenCascade solid/)).toBeVisible();
+  const [stepDownload] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Export STEP' }).click(),
+  ]);
+  expect(stepDownload.suggestedFilename()).toMatch(/\\.step$/i);
+  await page.getByRole('button', { name: 'Save', exact: true }).first().click();
+  await expect(page.getByText(/Saved to Voi Water Supply E2E/)).toBeVisible();
 
   await page.getByRole('button', { name: 'Engineering tools', exact: true }).click();
   await expect(page.getByText('CAD / 3D coordination')).toHaveCount(0);
