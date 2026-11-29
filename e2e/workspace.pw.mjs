@@ -231,6 +231,12 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await ribbonContent.getByRole('button', { name: 'Export DXF' }).click();
   const dxfDownload = await dxfDownloadPromise;
   expect(dxfDownload.suggestedFilename()).toBe('rayanaqua-drawing.dxf');
+  const beforeDxfRoundTrip = await cadCanvas.locator('[data-shape-id]').count();
+  const exportedDxfPath = await dxfDownload.path();
+  expect(exportedDxfPath).toBeTruthy();
+  await page.locator('input[accept=".dxf,.json"]').setInputFiles(exportedDxfPath);
+  await expect(page.locator('.aquacad-shell .alert').first()).toContainText('Imported');
+  expect(await cadCanvas.locator('[data-shape-id]').count()).toBeGreaterThan(beforeDxfRoundTrip);
   await ribbon.getByRole('tab', { name: 'Insert' }).click();
   await expect(page.locator('.aquacad-shell [data-cad-ribbon-panel="blocks"]')).toContainText('Engineering object library');
   const objectLibrary = page.locator('.aquacad-shell [data-cad-ribbon-panel="blocks"]');
