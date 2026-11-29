@@ -593,6 +593,9 @@ export function repairCadPolyline<T extends CadEditableEntity>(
     return { ok: false, issues: ['Curved polylines require a curve-aware repair operation; no geometry was changed.'] };
   }
   const original = entity.points;
+  if (!Array.isArray(original) || original.length < 2) {
+    return { ok: false, issues: ['Polyline repair requires at least two vertices.'] };
+  }
   if (original.some(point => !point || !finite(point.x) || !finite(point.y))) {
     return { ok: false, issues: ['Polyline contains non-finite coordinates; no geometry was changed.'] };
   }
