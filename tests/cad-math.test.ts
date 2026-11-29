@@ -8,7 +8,10 @@ import {
 describe('AquaCAD 3D math foundation', () => {
   it('performs guarded vector arithmetic and normalization', () => {
     expect(add3({x:1,y:2,z:3},{x:2,y:3,z:4})).toEqual({x:3,y:5,z:7});
-    expect(normalize3({x:0,y:3,z:4})).toEqual({x:0,y:0.6,z:0.8});
+    const normalized=normalize3({x:0,y:3,z:4});
+    expect(normalized.x).toBeCloseTo(0,12);
+    expect(normalized.y).toBeCloseTo(0.6,12);
+    expect(normalized.z).toBeCloseTo(0.8,12);
     expect(() => normalize3({x:0,y:0,z:0})).toThrow(/zero-length/);
   });
   it('rotates vectors using normalized axis-angle quaternions', () => {
