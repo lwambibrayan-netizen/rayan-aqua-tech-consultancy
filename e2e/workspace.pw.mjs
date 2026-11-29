@@ -193,7 +193,7 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
     page.waitForEvent('download'),
     kernelPanel.getByRole('button', { name: 'Export STEP' }).click(),
   ]);
-  expect(stepDownload.suggestedFilename()).toMatch(/\.step$/i);
+  expect(stepDownload.suggestedFilename().toLowerCase().endsWith('.step')).toBe(true);
   const exportedStepPath = await stepDownload.path();
   expect(exportedStepPath).toBeTruthy();
   await kernelPanel.locator('input[type="file"]').setInputFiles(exportedStepPath);
