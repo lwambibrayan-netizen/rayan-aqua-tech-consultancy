@@ -381,8 +381,11 @@ export function validateCadEntities(entities: CadEditableEntity[]): string[] {
       if (validPoints && closed) {
         const ring = entity.points;
         let twiceArea = 0;
+        const origin = ring[0];
         for (let vertex = 0; vertex < ring.length - 1; vertex++) {
-          twiceArea += ring[vertex].x * ring[vertex + 1].y - ring[vertex + 1].x * ring[vertex].y;
+          const current = { x:ring[vertex].x-origin.x, y:ring[vertex].y-origin.y };
+          const next = { x:ring[vertex+1].x-origin.x, y:ring[vertex+1].y-origin.y };
+          twiceArea += current.x * next.y - next.x * current.y;
         }
         if (Math.abs(twiceArea) <= toleranceAtScale(geometryScale, CAD_PRECISION.tight) ** 2) {
           issues.push(`${label}: closed polyline must enclose a non-zero area.`);
