@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { createHistory, pushHistory, undoHistory, redoHistory, objectSnapCandidates, constrainPointToAngle } from './cad-geometry';
+import { createHistory, pushHistory, undoHistory, redoHistory, objectSnapCandidates, constrainPointToAngle, chooseSnapCandidate } from './cad-geometry';
 import { moveEntities, copyEntities, rotateEntities, mirrorEntities, stretchEntities, rectangularArray, trimLine, extendLine, offsetLine, offsetPolyline, selectEntitiesInWindow, chamferPolylineCorner, filletPolylineCorner, editEntityGrip, scaleEntities, validateCadEntities, trimPolylineSegment, extendPolylineSegment } from './cad-editing';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -343,12 +343,11 @@ function findSnap(svg: SVGSVGElement, cursor: Point2D, shapes: Shape[], enabled:
       if (point) candidates.push({ point, kind: 'INTERSECTION' });
     }
   }
-  candidates.forEach(candidate => {
+  const eligible = candidates.flatMap(candidate => {
     const distance = screenDistance(svg, cursor, candidate.point);
-    if (distance <= SNAP_PIXELS && (!best || distance < best.distance)) {
-      best = { ...candidate, distance };
-    }
+    return distance <= SNAP_PIXELS ? [{ ...candidate, distance }] : [];
   });
+  best = chooseSnapCandidate(eligible);
   return best;
 }
 
