@@ -117,9 +117,10 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange}:Props
         b=initialModels?.b?await importOcctStep(initialModels.b):null;
         if(cancelled){if(a)await releaseOcctShape(a);if(b)await releaseOcctShape(b);return;}
         const previousA=shapeA,previousB=shapeB;
-        const selected=(initialModels?.active??'a')==='b'?(b??a):(a??b);
+        const nextActive: 'a'|'b' = initialModels?.active==='b'&&b?'b':a?'a':b?'b':'a';
+        const selected=nextActive==='b'?(b??a):(a??b);
         if(selected)await showShape(selected);else{setMesh(null);setInfo(null);}
-        setShapeA(a);setShapeB(b);setActive(initialModels?.active??'a');
+        setShapeA(a);setShapeB(b);setActive(nextActive);
         if(previousA)await releaseOcctShape(previousA);if(previousB)await releaseOcctShape(previousB);
         lastRestoredRef.current=signature;
         setMessage('Saved STEP solids restored into the OpenCascade kernel.');
