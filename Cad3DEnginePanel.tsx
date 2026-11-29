@@ -1402,7 +1402,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
   function addDrawingSheet() {
     setDrafting(current => {
       const index = current.sheets.length;
-      const nextNumber = current.sheets.reduce((maximum, item) => Math.max(maximum, Number(item.drawingNumber.match(/(\\d+)$/)?.[1] || 0)), 0) + 1;
+      const nextNumber = current.sheets.reduce((maximum, item) => Math.max(maximum, Number(item.drawingNumber.match(/(\d+)$/)?.[1] || 0)), 0) + 1;
       const sheet = { ...current.sheet, drawingNumber: 'RA-WTR-' + String(nextNumber).padStart(3, '0'), title: 'Water Engineering Detail', revision: 'P01', status: 'PRELIMINARY' as const };
       return { ...current, sheet, sheets: [...current.sheets, sheet], activeSheetIndex: index };
     });
