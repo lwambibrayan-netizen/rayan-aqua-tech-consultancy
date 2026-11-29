@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createHistory, pushHistory, undoHistory, redoHistory, objectSnapCandidates, constrainPointToAngle, chooseSnapCandidate } from './cad-geometry';
+import { snapToIsometricGrid, nextIsoPlane, type IsoPlane } from './cad-isometric';
 import { moveEntities, copyEntities, rotateEntities, mirrorEntities, stretchEntities, rectangularArray, trimLine, extendLine, offsetLine, offsetPolyline, selectEntitiesInWindow, chamferPolylineCorner, filletPolylineCorner, editEntityGrip, scaleEntities, validateCadEntities, trimPolylineSegment, extendPolylineSegment } from './cad-editing';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -474,6 +475,8 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
   const [polarEnabled, setPolarEnabled] = useState(false);
   const [polarIncrement, setPolarIncrement] = useState(15);
   const [gridSnapEnabled, setGridSnapEnabled] = useState(false);
+  const [isometricEnabled, setIsometricEnabled] = useState(false);
+  const [isoplane, setIsoplane] = useState<IsoPlane>('TOP');
   const [gridSize, setGridSize] = useState(10);
   const [hiddenLayers, setHiddenLayers] = useState<string[]>([]);
   const [snapMarker, setSnapMarker] = useState<SnapPoint | null>(null);
@@ -546,15 +549,17 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
   function resolveDraftPoint(svg: SVGSVGElement, raw: Point2D) {
     const objectSnap = findSnap(svg, raw, shapes, snapEnabled, waterCad, calibratedMetresPerUnit || 1, draft.length ? draft[draft.length - 1] : waterDraft.length ? waterDraft[waterDraft.length - 1] : undefined, new Set(Object.keys(snapModes).filter(kind => snapModes[kind])));
     let point = objectSnap?.point || raw;
-    if (!objectSnap && gridSnapEnabled && gridSize > 0) {
+    const anchor = draft.length ? draft[draft.length - 1] : waterDraft.length ? waterDraft[waterDraft.length - 1] : null;
+    if (!objectSnap && anchor && isometricEnabled) {
+      point = snapToIsometricGrid(point, anchor, gridSize, isoplane);
+    } else if (!objectSnap && gridSnapEnabled && gridSize > 0) {
       point = { x: Math.round(point.x / gridSize) * gridSize, y: Math.round(point.y / gridSize) * gridSize };
     }
-    const anchor = draft.length ? draft[draft.length - 1] : waterDraft.length ? waterDraft[waterDraft.length - 1] : null;
-    if (!objectSnap && anchor && orthoEnabled) {
+    if (!objectSnap && anchor && !isometricEnabled && orthoEnabled) {
       const dx = point.x - anchor.x;
       const dy = point.y - anchor.y;
       point = Math.abs(dx) >= Math.abs(dy) ? { x: point.x, y: anchor.y } : { x: anchor.x, y: point.y };
-    } else if (!objectSnap && anchor && polarEnabled) {
+    } else if (!objectSnap && anchor && !isometricEnabled && polarEnabled) {
       point = constrainPointToAngle(anchor, point, polarIncrement);
     }
     return { point, snapped: objectSnap };
@@ -1861,6 +1866,11 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
                 <button className={orthoEnabled?'selected':''} onClick={()=>setOrthoEnabled(v=>!v)}><i>⊥</i><span>Ortho</span></button>
                 <button className={gridSnapEnabled?'selected':''} onClick={()=>setGridSnapEnabled(v=>!v)}><i>▦</i><span>Grid Snap</span></button>
                 <button className={polarEnabled?'selected':''} onClick={()=>setPolarEnabled(v=>!v)}><i>∠</i><span>Polar</span></button>
+                <button className={isometricEnabled?'selected':''} onClick={()=>setIsometricEnabled(v=>!v)} title="Toggle isometric drafting grid"><i>◇</i><span>Isometric</span></button>
+              </div>
+              <div style={{display:'flex',alignItems:'center',gap:6,marginTop:6}}>
+                <label style={{fontSize:11}}>Isoplane <select aria-label="Isoplane" value={isoplane} onChange={event=>setIsoplane(event.target.value as IsoPlane)}><option value="LEFT">Left</option><option value="TOP">Top</option><option value="RIGHT">Right</option></select></label>
+                <button type="button" title="Cycle isoplane" onClick={()=>setIsoplane(current=>nextIsoPlane(current))}>F5 · Next</button>
               </div>
               <details className="aquacad-snap-options">
                 <summary>Configure running object snaps</summary>
