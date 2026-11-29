@@ -142,3 +142,58 @@ export function cadPolygonSplit(
   const negative=intersect(featureCollection([source,halfPlane(-1)]))?.geometry??null;
   return {positive,negative};
 }
+
+
+export type CadSectionSegment = Readonly<{start:Point2D;end:Point2D}>;
+function pointInRing(point:Point2D,ring:readonly number[][],tolerance:number):boolean {
+  let inside=false;
+  for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+    const a={x:ring[j][0],y:ring[j][1]},b={x:ring[i][0],y:ring[i][1]};
+    const dx=b.x-a.x,dy=b.y-a.y,den=Math.hypot(dx,dy);
+    const cross=dx*(point.y-a.y)-dy*(point.x-a.x);
+    const projection=(point.x-a.x)*dx+(point.y-a.y)*dy;
+    if(Math.abs(cross)<=tolerance*den&&projection>=-tolerance*den&&projection<=den*den+tolerance*den)return true;
+    if((a.y>point.y)!==(b.y>point.y)&&point.x<(b.x-a.x)*(point.y-a.y)/(b.y-a.y)+a.x)inside=!inside;
+  }
+  return inside;
+}
+/** Intersect an infinite construction line with a polygonal area, preserving holes as separate section spans. */
+export function cadPolygonSection(
+  subject:CadPolygonInput,lineStart:Point2D,lineEnd:Point2D,
+  tolerance=CAD_PRECISION.engineering.absolute,
+):CadSectionSegment[] {
+  if(!Number.isFinite(tolerance)||tolerance<=0)throw new Error('Section tolerance must be finite and positive.');
+  const source=toFeature(subject,tolerance);
+  [lineStart,lineEnd].forEach((point,index)=>{
+    if(!Number.isFinite(point.x)||!Number.isFinite(point.y))throw new Error(`Section line point ${index+1} must be finite.`);
+  });
+  const dx=lineEnd.x-lineStart.x,dy=lineEnd.y-lineStart.y,length=Math.hypot(dx,dy);
+  if(length<=tolerance)throw new Error('Section line must have non-zero length.');
+  const direction={x:dx/length,y:dy/length};
+  const rings=source.geometry.coordinates;
+  const reach=[...subject.outer,...(subject.holes??[]).flat()].reduce((maximum,p)=>Math.max(maximum,Math.hypot(p.x-lineStart.x,p.y-lineStart.y)),1)*4+length*4+1;
+  const a={x:lineStart.x-direction.x*reach,y:lineStart.y-direction.y*reach};
+  const b={x:lineStart.x+direction.x*reach,y:lineStart.y+direction.y*reach};
+  const parameters:number[]=[];
+  for(const ring of rings)for(let index=0;index<ring.length-1;index++){
+    const hit=classifySegmentIntersection({a,b},{a:{x:ring[index][0],y:ring[index][1]},b:{x:ring[index+1][0],y:ring[index+1][1]}},{absolute:tolerance,relative:0});
+    const add=(point:Point2D)=>parameters.push((point.x-lineStart.x)*direction.x+(point.y-lineStart.y)*direction.y);
+    if(hit.kind==='point')add(hit.point);
+    if(hit.kind==='overlap'){add(hit.from);add(hit.to);}
+  }
+  parameters.sort((left,right)=>left-right);
+  const unique=parameters.filter((value,index)=>index===0||Math.abs(value-parameters[index-1])>tolerance);
+  const inside=(point:Point2D)=>pointInRing(point,rings[0],tolerance)&&!rings.slice(1).some(ring=>pointInRing(point,ring,tolerance));
+  const sections:CadSectionSegment[]=[];
+  for(let index=0;index<unique.length-1;index++){
+    const start=unique[index],end=unique[index+1];
+    if(end-start<=tolerance)continue;
+    const middle=(start+end)/2;
+    const midpoint={x:lineStart.x+direction.x*middle,y:lineStart.y+direction.y*middle};
+    if(inside(midpoint))sections.push({
+      start:{x:lineStart.x+direction.x*start,y:lineStart.y+direction.y*start},
+      end:{x:lineStart.x+direction.x*end,y:lineStart.y+direction.y*end},
+    });
+  }
+  return sections;
+}
