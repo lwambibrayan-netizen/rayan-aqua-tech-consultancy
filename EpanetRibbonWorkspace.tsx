@@ -116,6 +116,14 @@ export default function EpanetRibbonWorkspace(props:Props){
  .ra-epanet-workspace .ra-epanet-engine [data-epanet-region="drawing"] svg{display:block!important;width:100%!important;height:100%!important;min-height:0!important;max-height:100%!important;aspect-ratio:auto!important}
  .ra-epanet-workspace .ra-epanet-commandline,.ra-epanet-workspace .ra-epanet-modeltabs,.ra-epanet-workspace .ra-epanet-statusbar{flex:0 0 auto!important;margin-top:0!important}
  @media(max-width:640px){.ra-epanet-workspace .ra-epanet-engine [data-epanet-region="drawing"]{height:clamp(340px,48vh,460px)!important}}
+ /* Compact the drawing region so the command line, model tabs and lower status ribbon
+    sit directly beneath the canvas instead of being pushed to the viewport bottom. */
+ .ra-epanet-workspace{min-height:0!important;height:auto!important;align-self:start}
+ .ra-epanet-workspace:not([data-window-maximized="true"]) .ra-epanet-body{flex:0 0 auto!important;min-height:440px!important;height:auto!important;overflow:visible!important}
+ .ra-epanet-workspace:not([data-window-maximized="true"]) .ra-epanet-engine{min-height:0!important;height:auto!important}
+ .ra-epanet-workspace:not([data-window-maximized="true"]) .ra-epanet-engine>section:not([data-epanet-region="design-review"]){min-height:0!important;height:auto!important}
+ .ra-epanet-workspace:not([data-window-maximized="true"]) .ra-epanet-engine>section:not([data-epanet-region="design-review"])>[data-epanet-region="drawing"]{height:440px!important;min-height:440px!important}
+ @media(max-width:640px){.ra-epanet-workspace:not([data-window-maximized="true"]) .ra-epanet-body{min-height:400px!important}.ra-epanet-workspace:not([data-window-maximized="true"]) .ra-epanet-engine>section:not([data-epanet-region="design-review"])>[data-epanet-region="drawing"]{height:400px!important;min-height:400px!important}}
  /* Hard-hide all engine utility sections from the normal drawing workspace.
     They are exposed only as ribbon-launched floating panels. */
  .ra-epanet-workspace .ra-epanet-engine [data-epanet-region="tools"],
