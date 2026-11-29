@@ -111,6 +111,16 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await tangentSnap.uncheck();
   await expect(tangentSnap).not.toBeChecked();
   await tangentSnap.check();
+  const isometricToggle = ribbonContent.getByRole('button', { name: 'Isometric' });
+  await isometricToggle.click();
+  await expect(isometricToggle).toHaveClass(/selected/);
+  const isoplane = ribbonContent.getByLabel('Isoplane');
+  await isoplane.selectOption('RIGHT');
+  await expect(isoplane).toHaveValue('RIGHT');
+  await ribbonContent.getByRole('button', { name: /F5 · Next/ }).click();
+  await expect(isoplane).toHaveValue('LEFT');
+  await isometricToggle.click();
+  await expect(isometricToggle).not.toHaveClass(/selected/);
   const currentLayer = ribbonContent.getByLabel('Current drawing layer');
   await expect(currentLayer).toHaveValue('0');
   const cadCanvas = page.getByRole('application', { name: /AquaCAD drawing canvas/ });
