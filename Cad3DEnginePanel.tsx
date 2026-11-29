@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { createHistory, pushHistory, undoHistory, redoHistory, objectSnapCandidates, constrainPointToAngle, DEFAULT_SNAP_PRIORITY } from './cad-geometry';
+import { createHistory, pushHistory, undoHistory, redoHistory, objectSnapCandidates, circularArcSnapCandidates, constrainPointToAngle, DEFAULT_SNAP_PRIORITY } from './cad-geometry';
 import { snapToIsometricGrid, constrainToIsoplaneAxis, isoplaneTextRotationDeg, nextIsoPlane, type IsoPlane } from './cad-isometric';
 import { moveEntities, copyEntities, rotateEntities, mirrorEntities, stretchEntities, rectangularArray, trimLine, extendLine, offsetLine, offsetPolyline, selectEntitiesInWindow, chamferPolylineCorner, filletPolylineCorner, editEntityGrip, scaleEntities, validateCadEntities, trimPolylineSegment, extendPolylineSegment } from './cad-editing';
 import * as THREE from 'three';
@@ -322,12 +322,15 @@ function findSnap(svg: SVGSVGElement, cursor: Point2D, shapes: Shape[], enabled:
   let best: SnapPoint | null = null;
   const candidates = getSnapCandidates(shapes, cursor);
   const straightSegments: Array<[Point2D, Point2D]> = [];
+  const circularArcs: Array<{start:Point2D;end:Point2D;bulge:number}> = [];
   const circles: Array<{center:Point2D;radius:number}> = [];
   shapes.forEach(shape => {
     if (shape.type === 'line' && shape.points.length >= 2) straightSegments.push([shape.points[0], shape.points[1]]);
     else if (shape.type === 'polyline') {
-      for (let i=0;i<shape.points.length-1;i++) if (Math.abs(shape.bulges?.[i] || 0) <= 1e-12) {
-        straightSegments.push([shape.points[i],shape.points[i+1]]);
+      for (let i=0;i<shape.points.length-1;i++) {
+        const bulge=shape.bulges?.[i] || 0;
+        if (Math.abs(bulge) <= 1e-12) straightSegments.push([shape.points[i],shape.points[i+1]]);
+        else circularArcs.push({start:shape.points[i],end:shape.points[i+1],bulge});
       }
     } else if (shape.type === 'rect' && shape.points.length >= 2) {
       const [a,b]=shape.points, corners=[a,{x:b.x,y:a.y},b,{x:a.x,y:b.y}];
@@ -337,6 +340,7 @@ function findSnap(svg: SVGSVGElement, cursor: Point2D, shapes: Shape[], enabled:
     }
   });
   candidates.push(...objectSnapCandidates(cursor,straightSegments,circles,referencePoint).map(candidate=>({point:candidate.point,kind:candidate.kind})));
+  candidates.push(...circularArcSnapCandidates(cursor,circularArcs,straightSegments,circles,referencePoint).map(candidate=>({point:candidate.point,kind:candidate.kind})));
   if (waterCad && Number.isFinite(metresPerDrawingUnit) && metresPerDrawingUnit > 0) {
     waterCad.components.forEach(component => getWaterPorts(component).forEach(port => candidates.push({
       point: { x: port.point.x / metresPerDrawingUnit, y: port.point.y / metresPerDrawingUnit }, kind: 'PORT ' + port.role.toUpperCase(),
