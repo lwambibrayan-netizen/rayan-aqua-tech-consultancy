@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyCadPolygonBooleanSafely, cadPolygonBoolean, cadPolygonSplit, type CadPolygonInput } from '../cad-boolean';
+import { applyCadPolygonBooleanSafely, cadPolygonBoolean, cadPolygonSplit, cadPolygonSection, type CadPolygonInput } from '../cad-boolean';
 
 const square = (x: number, y: number, size: number): CadPolygonInput => ({
   outer: [{x,y},{x:x+size,y},{x:x+size,y:y+size},{x,y:y+size},{x,y}],
@@ -94,6 +94,20 @@ describe('AquaCAD planar polygon booleans', () => {
     const tangent=cadPolygonSplit(square(0,0,10),{x:0,y:-2},{x:0,y:12});
     expect((tangent.positive?geometryArea(tangent.positive):0)+(tangent.negative?geometryArea(tangent.negative):0)).toBeCloseTo(100,8);
     expect(() => cadPolygonSplit(square(0,0,10),{x:1,y:1},{x:1,y:1})).toThrow(/non-zero length/);
+  });
+
+
+  it('extracts section spans and respects polygon holes', () => {
+    const solid=square(0,0,10);
+    const through=cadPolygonSection(solid,{x:5,y:-2},{x:5,y:12});
+    expect(through).toHaveLength(1);
+    expect(through[0].start.y).toBeCloseTo(0,8);
+    expect(through[0].end.y).toBeCloseTo(10,8);
+    const withHole:CadPolygonInput={outer:solid.outer,holes:[square(2,3,4).outer]};
+    const split=cadPolygonSection(withHole,{x:5,y:-2},{x:5,y:12});
+    expect(split).toHaveLength(2);
+    expect(split[0].end.y).toBeCloseTo(3,8);
+    expect(split[1].start.y).toBeCloseTo(7,8);
   });
 
 });
