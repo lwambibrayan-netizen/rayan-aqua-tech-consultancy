@@ -38,12 +38,13 @@ This file tracks implementation against Rayan_aquaCAD_COMPLETE_Spec_V1-V2-V3.md.
 | Layers and standards | Layer templates exist for water utility, civil site and mechanical drawings; layer validation and plot lineweight checks exist. | Add full drawing-standard presets, layer naming translation, layer states/filters and round-trip persistence tests. |
 | Dimensions and annotation | Linear/aligned/angular/radial/diameter/ordinate/baseline/chain annotation primitives and associative references exist. | Verify grip editing, reassociation, dimension style persistence and DXF round-trip across annotation variants. |
 | DXF exchange | DXF import/export modules and compatibility tests exist. | Prove independent external CAD compatibility, complete entity/style mapping and explicit conversion reports. |
-| 2D production quality | Engineering block library, drawing audit, paper-space and revision helpers exist. | Complete template library, symbol/port coverage, isometric drafting and pre-issue checker acceptance tests. |
+| 2D production quality | Engineering block library, drawing audit, paper-space and revision helpers exist. Added isometric grid snapping, active-axis constraints, selectable left/top/right isoplanes and F5 cycling with unit tests. | Complete template library, remaining symbol/port coverage, iso text/dimension/arc-circle behaviour and pre-issue checker acceptance tests. |
 
 ### Milestone 2 changes started
 - Added DEFAULT_SNAP_PRIORITY and chooseSnapCandidate to the shared geometry module. The helper validates candidate distances and tie tolerance, selects the nearest candidate, and resolves near-equal candidates deterministically by snap priority.
 - Connected the CAD canvas snap resolver to the shared priority helper.
-- Added unit coverage for nearest-candidate selection, tie-breaking and invalid inputs. CI verification is pending for these commits.
+- Added unit coverage for nearest-candidate selection, tie-breaking and invalid inputs.
+- Added isometric grid projection, active-plane axis constraint and LEFT/TOP/RIGHT plane cycling; connected the mode to the canvas and added F5 cycling plus browser coverage. CI verification is pending for the latest commits.
 
 **Milestone 2 is not complete until** the drawing, snapping, layer/style, DXF round-trip and browser interaction acceptance checks pass. No preview or production deployment is authorized before all milestones are complete.
 
