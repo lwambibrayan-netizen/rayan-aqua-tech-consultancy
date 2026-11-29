@@ -65,7 +65,7 @@ export function auditEngineeringDrawing(input:EngineeringDrawingAuditInput):Engi
   if(!/^1:\d+(?:\.\d+)?$/.test(sheet.scale))add('error','INVALID_SHEET_SCALE','Drawing sheet '+(index+1)+' has an invalid scale notation.','drafting');
  });
  let viewportCount=0;
- const modelPoints=input.shapes.flatMap(shape=>shape.points).map(point=>({x:point.x*(input.metresPerDrawingUnit??1),y:point.y*(input.metresPerDrawingUnit??1)}));
+ const modelPoints=[...input.shapes.flatMap(shape=>shape.points).map(point=>({x:point.x*(input.metresPerDrawingUnit??1),y:point.y*(input.metresPerDrawingUnit??1)})),...input.waterCad.components.flatMap(component=>component.geometry.map(point=>({x:point.x,y:point.y})))];
  for(const layout of input.paperLayouts||[]){
   viewportCount+=layout.viewports.length;
   for(const message of validatePaperLayout(layout))add('error','PAPER_LAYOUT_INVALID',message,'paper-space');
