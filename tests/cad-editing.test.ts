@@ -332,4 +332,14 @@ describe('CAD editing geometry operations', () => {
     expect(() => offsetLine({ ...line, points: [{ x: 0, y: 0 }, { x: 0, y: 0 }] }, 2)).toThrow(/zero-length/);
     expect(() => stretchEntities([line], { minX: -Infinity, minY: -Infinity, maxX: Infinity, maxY: Infinity }, { x: 1, y: 0 })).toThrow(/finite/);
   });
+
+  it('validates closed polyline area independently of its world-coordinate offset', () => {
+    const shifted: CadEditableEntity = {
+      id:'shifted-square',type:'polyline',
+      points:[{x:1e12,y:1e12},{x:1e12+4,y:1e12},{x:1e12+4,y:1e12+4},{x:1e12,y:1e12+4},{x:1e12,y:1e12}],
+      layer:'WATER',
+    };
+    expect(validateCadEntities([shifted])).toEqual([]);
+  });
+
 });
