@@ -13,13 +13,16 @@ export type CadSurface3D = PlaneSurface|CylinderSurface|ConeSurface|SphereSurfac
 export type SurfaceCurvatures = Readonly<{principal1:number;principal2:number}>;
 
 const finite=(v:number,label:string)=>{if(!Number.isFinite(v))throw new Error(`${label} must be finite.`);};
+const finiteVector=(v:Vec3,label:string)=>{if(![v.x,v.y,v.z].every(Number.isFinite))throw new Error(`${label} components must be finite.`);};
 function validate(surface:CadSurface3D):void {
   if(surface.kind==='plane'){
+    finiteVector(surface.origin,'Plane origin');
     const u=normalize3(surface.uAxis),v=normalize3(surface.vAxis);
     if(Math.abs(dot3(u,v))>1e-10)throw new Error('Plane parameter axes must be perpendicular.');
     return;
   }
-  if(surface.kind==='sphere'){finite(surface.radius,'Sphere radius');if(surface.radius<=0)throw new Error('Sphere radius must be positive.');return;}
+  if(surface.kind==='sphere'){finiteVector(surface.center,'Sphere centre');finite(surface.radius,'Sphere radius');if(surface.radius<=0)throw new Error('Sphere radius must be positive.');return;}
+  finiteVector(surface.origin,'Surface origin');
   const axis=normalize3(surface.axis),reference=normalize3(surface.reference);
   if(Math.abs(dot3(axis,reference))>1e-10)throw new Error('Surface axis and reference direction must be perpendicular.');
   if(surface.kind==='cylinder'){finite(surface.radius,'Cylinder radius');if(surface.radius<=0)throw new Error('Cylinder radius must be positive.');}
@@ -60,12 +63,13 @@ export function surfaceNormalAt(surface:CadSurface3D,u:number,v:number):Vec3 {
 export function surfaceCurvatures(surface:CadSurface3D,u:number,v:number):SurfaceCurvatures {
   validate(surface);finite(u,'Surface U parameter');finite(v,'Surface V parameter');
   if(surface.kind==='plane')return {principal1:0,principal2:0};
-  if(surface.kind==='sphere')return {principal1:1/surface.radius,principal2:1/surface.radius};
+  if(surface.kind==='sphere'){if(v< -Math.PI/2||v>Math.PI/2)throw new Error('Sphere latitude must be between -π/2 and π/2.');return {principal1:1/surface.radius,principal2:1/surface.radius};}
   if(surface.kind==='cylinder')return {principal1:1/surface.radius,principal2:0};
   if(surface.kind==='cone'){
     if(v<0)throw new Error('Cone axial parameter must be non-negative.');
     const radius=v*Math.tan(surface.halfAngle);
-    return {principal1:radius===0?Infinity:Math.cos(surface.halfAngle)/radius,principal2:0};
+    if(radius===0)throw new Error('Cone curvature is singular at the apex.');
+    return {principal1:Math.cos(surface.halfAngle)/radius,principal2:0};
   }
   const ring=surface.majorRadius+surface.minorRadius*Math.cos(v);
   return {principal1:1/surface.minorRadius,principal2:Math.cos(v)/ring};
