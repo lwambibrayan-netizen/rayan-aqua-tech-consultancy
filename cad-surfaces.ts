@@ -22,7 +22,7 @@ function validate(surface:CadSurface3D):void {
     return;
   }
   if(surface.kind==='sphere'){finiteVector(surface.center,'Sphere centre');finite(surface.radius,'Sphere radius');if(surface.radius<=0)throw new Error('Sphere radius must be positive.');return;}
-  finiteVector(surface.origin,'Surface origin');
+  finiteVector(surface.kind==='torus'?surface.center:surface.origin,'Surface origin');
   const axis=normalize3(surface.axis),reference=normalize3(surface.reference);
   if(Math.abs(dot3(axis,reference))>1e-10)throw new Error('Surface axis and reference direction must be perpendicular.');
   if(surface.kind==='cylinder'){finite(surface.radius,'Cylinder radius');if(surface.radius<=0)throw new Error('Cylinder radius must be positive.');}
