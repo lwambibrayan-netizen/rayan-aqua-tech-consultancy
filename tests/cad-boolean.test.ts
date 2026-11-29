@@ -5,6 +5,17 @@ const square = (x: number, y: number, size: number): CadPolygonInput => ({
   outer: [{x,y},{x:x+size,y},{x:x+size,y:y+size},{x,y:y+size},{x,y}],
 });
 
+
+function ringArea(ring: readonly number[][]): number {
+  let sum=0;
+  for(let i=0;i<ring.length-1;i++)sum+=ring[i][0]*ring[i+1][1]-ring[i+1][0]*ring[i][1];
+  return Math.abs(sum/2);
+}
+function geometryArea(geometry: NonNullable<ReturnType<typeof cadPolygonBoolean>>): number {
+  const polygons=geometry.type==='Polygon'?[geometry.coordinates]:geometry.coordinates;
+  return polygons.reduce((total,poly)=>total+poly.reduce((area,ring,index)=>area+(index===0?1:-1)*ringArea(ring),0),0);
+}
+
 describe('AquaCAD planar polygon booleans', () => {
   it('unions overlapping areas into one valid polygon', () => {
     const result = cadPolygonBoolean('union', square(0,0,4), square(2,0,4));
@@ -49,6 +60,26 @@ describe('AquaCAD planar polygon booleans', () => {
   it('rejects non-finite coordinates and zero-area rings', () => {
     expect(() => cadPolygonBoolean('union', {outer:[{x:0,y:0},{x:1,y:0},{x:2,y:0}]}, square(0,0,2))).toThrow(/zero-area/);
     expect(() => cadPolygonBoolean('union', {outer:[{x:0,y:0},{x:1,y:0},{x:0,y:1},{x:0,y:0}]}, {outer:[{x:0,y:0},{x:1,y:0},{x:0,y:1},{x:0,y:0}]} , 0)).toThrow(/positive/);
+  });
+
+
+  it('passes deterministic rectangle boolean area fuzz cases', () => {
+    let seed=0x5eed1234;
+    const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/0x100000000;};
+    for(let i=0;i<100;i++){
+      const x1=random()*20-10,y1=random()*20-10,w1=0.1+random()*5,h1=0.1+random()*5;
+      const x2=random()*20-10,y2=random()*20-10,w2=0.1+random()*5,h2=0.1+random()*5;
+      const a=square(x1,y1,w1),b=square(x2,y2,w2);
+      const iw=Math.max(0,Math.min(x1+w1,x2+w2)-Math.max(x1,x2));
+      const ih=Math.max(0,Math.min(y1+h1,y2+h2)-Math.max(y1,y2));
+      const intersection=iw*ih,areaA=w1*h1,areaB=w2*h2;
+      const united=cadPolygonBoolean('union',a,b);
+      const subtracted=cadPolygonBoolean('subtract',a,b);
+      const intersected=cadPolygonBoolean('intersect',a,b);
+      expect(united?geometryArea(united):0).toBeCloseTo(areaA+areaB-intersection,6);
+      expect(subtracted?geometryArea(subtracted):0).toBeCloseTo(areaA-intersection,6);
+      expect(intersected?geometryArea(intersected):0).toBeCloseTo(intersection,6);
+    }
   });
 
 });
