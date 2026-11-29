@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { constrainToIsoplaneAxis, nextIsoPlane, snapToIsometricGrid, type IsoPlane } from '../cad-isometric';
+import { constrainToIsoplaneAxis, isoplaneTextRotationDeg, nextIsoPlane, snapToIsometricGrid, type IsoPlane } from '../cad-isometric';
 
 describe('isometric drafting grid', () => {
   it('snaps to the selected isometric lattice and preserves the origin', () => {
@@ -30,6 +30,12 @@ describe('isometric drafting grid', () => {
     expect(left).not.toEqual(top);
     expect(top).toEqual(right);
     expect(() => constrainToIsoplaneAxis(cursor, origin, 0, 'TOP')).toThrow(/spacing/);
+  });
+
+  it('provides distinct text baselines for each isoplane',()=>{
+    expect(isoplaneTextRotationDeg('LEFT')).toBe(150);
+    expect(isoplaneTextRotationDeg('TOP')).toBe(30);
+    expect(isoplaneTextRotationDeg('RIGHT')).toBe(90);
   });
 
   it('cycles left, top, right and back to left', () => {
