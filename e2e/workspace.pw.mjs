@@ -138,6 +138,16 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await cadCanvas.click({ position: { x: 70, y: 80 } });
   await cadCanvas.click({ position: { x: 110, y: 80 } });
   await expect(cadCanvas.locator('line[data-shape-id]').first()).toHaveAttribute('stroke', '#ffffff');
+  const gripLine = cadCanvas.locator('line[data-shape-id]').first();
+  const originalGripX = await gripLine.getAttribute('x2');
+  await gripLine.dispatchEvent('click', { bubbles: true });
+  await cadCanvas.hover({ position: { x: 150, y: 120 } });
+  await ribbon.getByRole('tab', { name: 'Modify' }).click();
+  await ribbonContent.getByLabel('Grip index').fill('1');
+  await ribbonContent.getByRole('button', { name: 'Move Grip' }).click();
+  await ribbonContent.getByRole('button', { name: 'Apply Preview' }).click();
+  expect(await cadCanvas.locator('line[data-shape-id]').first().getAttribute('x2')).not.toBe(originalGripX);
+  await ribbon.getByRole('tab', { name: 'Home' }).click();
   await currentLayer.selectOption('WATER_PIPE');
   await expect(currentLayer).toHaveValue('WATER_PIPE');
   await ribbonContent.getByRole('button', { name: 'Circle' }).click();
