@@ -250,7 +250,7 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await objectLibrary.getByLabel('Block attribute nominalDiameterMm').fill('150');
   await objectLibrary.getByLabel('Block attribute spec').fill('PN25');
   await expect(objectLibrary.getByLabel('Block attribute nominalDiameterMm')).toHaveValue('150');
-  await objectLibrary.getByLabel('Block attribute spec').toHaveValue('PN25');
+  await expect(objectLibrary.getByLabel('Block attribute spec')).toHaveValue('PN25');
   await ribbon.getByRole('tab', { name: 'Water Network' }).click();
   await expect(page.locator('.aquacad-shell [data-cad-ribbon-panel="water-network"]')).toContainText('Network component library');
   await ribbon.getByRole('tab', { name: '3D Modeling' }).click();
