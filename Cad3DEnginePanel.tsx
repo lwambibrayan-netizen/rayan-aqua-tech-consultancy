@@ -14,6 +14,7 @@ import { synchronizeLayerTemplate, validateLayerStandard, validatePlotConfigurat
 import { auditEngineeringDrawing, type EngineeringDrawingAudit } from './cad-engineering-verification';
 import { ENGINEERING_BLOCK_LIBRARY, getEngineeringBlock, instantiateEngineeringBlock, instantiateEngineeringPorts, type BlockInsert } from './cad-object-library';
 import { fitViewportScale, pointInsideViewport, validatePaperLayout, type PaperLayout } from './cad-paper-space';
+import { suggestPlotScale } from './cad-scale-assistant';
 import { fitCadViewport } from './cad-viewport';
 import { calculateAngularDimension, calculateRadiusDimension, calculateDiameterDimension, calculateOrdinateDimension, calculateBaselineDimensions, calculateChainDimensions } from './cad-dimension-geometry';
 import { circleFromCenterRadius, circleFromCenterDiameter, circleFromDiameter, circleFromThreePoints, ellipseFromBounds, ellipseFromAxisEndpoints, arcFromThreePoints, arcFromCenterStartAngle } from './cad-primitives';
@@ -433,6 +434,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
   const [layerFilter, setLayerFilter] = useState('');
   const [layerRenameTarget, setLayerRenameTarget] = useState('');
   const [layerRenameValue, setLayerRenameValue] = useState('');
+  const [sheetSearch, setSheetSearch] = useState('');
   const [libraryBlockName, setLibraryBlockName] = useState(ENGINEERING_BLOCK_LIBRARY[0].name);
   const [libraryRotationDeg, setLibraryRotationDeg] = useState(0);
   const [libraryPlacementActive, setLibraryPlacementActive] = useState(false);
@@ -1357,6 +1359,25 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
     downloadWaterFile('rayanaqua-preliminary-boq.csv', csv, 'text/csv');
   }
 
+  function suggestScaleForDrawing() {
+    if (!calibratedMetresPerUnit) { setMessage('Calibrate the drawing against a verified real-world length before selecting a plot scale.'); return; }
+    const points = [
+      ...shapes.flatMap(shape => shape.points.map(point => ({ x: point.x * calibratedMetresPerUnit!, y: point.y * calibratedMetresPerUnit! }))),
+      ...waterCad.components.flatMap(component => component.geometry.map(point => ({ x: point.x, y: point.y }))),
+    ];
+    if (points.length < 2) { setMessage('Draw or import geometry before requesting a scale suggestion.'); return; }
+    const extents = { minX: Math.min(...points.map(point=>point.x)), minY: Math.min(...points.map(point=>point.y)), maxX: Math.max(...points.map(point=>point.x)), maxY: Math.max(...points.map(point=>point.y)) };
+    try {
+      const suggestion = suggestPlotScale(extents, sheetDimensionsMm(drafting.sheet));
+      if (!suggestion.fits) {
+        setMessage('No listed standard scale fits this sheet. The largest available scale is ' + suggestion.scale + '; use a larger sheet or custom scale.');
+        return;
+      }
+      updateDrawingSheet({ scale: suggestion.scale });
+      setMessage('Suggested plot scale ' + suggestion.scale + ' fits the current drawing extents and printable sheet area.');
+    } catch (error) { setMessage(error instanceof Error ? error.message : 'Scale suggestion failed.'); }
+  }
+
   function updateDrawingSheet(patch: Partial<DraftingDocument['sheet']>) {
     setDrafting(current => {
       const sheet = { ...current.sheet, ...patch };
@@ -1371,7 +1392,8 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
   function addDrawingSheet() {
     setDrafting(current => {
       const index = current.sheets.length;
-      const sheet = { ...current.sheet, drawingNumber: 'RA-WTR-' + String(index + 1).padStart(3, '0'), title: 'Water Engineering Detail', revision: 'P01', status: 'PRELIMINARY' as const };
+      const nextNumber = current.sheets.reduce((maximum, item) => Math.max(maximum, Number(item.drawingNumber.match(/(\\d+)$/)?.[1] || 0)), 0) + 1;
+      const sheet = { ...current.sheet, drawingNumber: 'RA-WTR-' + String(nextNumber).padStart(3, '0'), title: 'Water Engineering Detail', revision: 'P01', status: 'PRELIMINARY' as const };
       return { ...current, sheet, sheets: [...current.sheets, sheet], activeSheetIndex: index };
     });
   }
@@ -2172,7 +2194,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
           <label>Sheet <select value={drafting.sheet.size} onChange={e => updateDrawingSheet({ size: e.target.value as DraftingDocument["sheet"]["size"] })}>{["A0","A1","A2","A3","A4","ANSI_A","ANSI_B","ANSI_C","ANSI_D","ANSI_E","ARCH_A","ARCH_B","ARCH_C","ARCH_D","ARCH_E","CUSTOM"].map(x => <option key={x}>{x.replace('_',' ')}</option>)}</select></label>
           {drafting.sheet.size === "CUSTOM" && <><label>Custom width (mm) <input type="number" min="180" max="5000" value={drafting.sheet.widthMm ?? 297} onChange={e => updateDrawingSheet({ widthMm: Number(e.target.value) })}/></label><label>Custom height (mm) <input type="number" min="120" max="5000" value={drafting.sheet.heightMm ?? 420} onChange={e => updateDrawingSheet({ heightMm: Number(e.target.value) })}/></label></>}
           {drafting.sheet.size !== "CUSTOM" && <label>Orientation <select value={drafting.sheet.orientation} onChange={e => updateDrawingSheet({ orientation: e.target.value as "landscape"|"portrait" })}><option value="landscape">Landscape</option><option value="portrait">Portrait</option></select></label>}
-          <label>Plot scale <select value={drafting.sheet.scale} onChange={e => updateDrawingSheet({ scale: e.target.value })}>{["1:20","1:25","1:50","1:75","1:100","1:150","1:200","1:250","1:500","1:1000","1:2000"].map(x => <option key={x}>{x}</option>)}</select></label>
+          <label>Plot scale <select value={drafting.sheet.scale} onChange={e => updateDrawingSheet({ scale: e.target.value })}>{["1:20","1:25","1:50","1:75","1:100","1:150","1:200","1:250","1:500","1:1000","1:2000"].map(x => <option key={x}>{x}</option>)}</select></label><button className="secondary-button" onClick={suggestScaleForDrawing}>Suggest best-fit scale</button>
           <label>Units <select value={drafting.sheet.units} onChange={e => updateDrawingSheet({ units: e.target.value as "m"|"mm" })}><option value="m">metres</option><option value="mm">millimetres</option></select></label>
           <label>Drawing number <input value={drafting.sheet.drawingNumber} onChange={e => updateDrawingSheet({ drawingNumber: e.target.value })}/></label>
           <label>Drawing title <input value={drafting.sheet.title} onChange={e => updateDrawingSheet({ title: e.target.value })}/></label>
@@ -2188,6 +2210,16 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
           <label><input type="checkbox" checked={drafting.sheet.showNorthArrow !== false} onChange={e => updateDrawingSheet({ showNorthArrow: e.target.checked })}/> Show north arrow</label>
           <label><input type="checkbox" checked={drafting.sheet.showScaleBar !== false} onChange={e => updateDrawingSheet({ showScaleBar: e.target.checked })}/> Show scale bar</label>
         </div>
+        <details style={{marginTop:10}}>
+          <summary>Drawing index · {drafting.sheets.length} sheet(s)</summary>
+          <input aria-label="Search drawing index" placeholder="Search drawing number or title" value={sheetSearch} onChange={event=>setSheetSearch(event.target.value)} style={{margin:'8px 0',width:'min(100%,360px)'}}/>
+          <table style={{width:'100%',borderCollapse:'collapse',fontSize:12}}>
+            <thead><tr><th align="left">Drawing no.</th><th align="left">Title</th><th align="left">Scale</th><th align="left">Revision</th><th align="left">Status</th></tr></thead>
+            <tbody>{drafting.sheets.map((sheet,index)=>({sheet,index})).filter(({sheet})=>(sheet.drawingNumber+' '+sheet.title).toLowerCase().includes(sheetSearch.trim().toLowerCase())).map(({sheet,index})=><tr key={sheet.drawingNumber} aria-current={index===drafting.activeSheetIndex?'true':undefined}>
+              <td><button className="secondary-button" onClick={()=>selectDrawingSheet(index)}>{sheet.drawingNumber}</button></td><td>{sheet.title}</td><td>{sheet.scale}</td><td>{sheet.revision}</td><td>{sheet.status}</td>
+            </tr>)}</tbody>
+          </table>
+        </details>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
           <button className="secondary-button" onClick={validateDrafting}>Validate drafting</button>
           <button className="secondary-button" onClick={() => exportSheetSvg()}>Export sheet SVG</button>
