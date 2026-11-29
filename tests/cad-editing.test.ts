@@ -278,6 +278,14 @@ describe('CAD editing geometry operations', () => {
     expect(validateCadEntities([importedDxf])).toEqual([]);
   });
 
+  it('rejects closed polylines that enclose no area', () => {
+    const collapsed: CadEditableEntity = {
+      id:'collapsed-ring',type:'polyline',
+      points:[{x:0,y:0},{x:2,y:0},{x:4,y:0},{x:0,y:0}],layer:'WATER',
+    };
+    expect(validateCadEntities([collapsed]).some(issue => issue.includes('non-zero area'))).toBe(true);
+  });
+
   it('blocks zero-length lines, zero-area rectangles, duplicate polyline vertices and blank layers', () => {
     const invalid: CadEditableEntity[] = [
       {id:'zero-line',type:'line',points:[{x:1,y:1},{x:1,y:1}],layer:'0'},
