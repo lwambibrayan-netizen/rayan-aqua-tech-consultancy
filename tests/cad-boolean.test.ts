@@ -92,7 +92,7 @@ describe('AquaCAD planar polygon booleans', () => {
   });
   it('handles tangent split lines and rejects degenerate split lines', () => {
     const tangent=cadPolygonSplit(square(0,0,10),{x:0,y:-2},{x:0,y:12});
-    expect(geometryArea(tangent.positive!)+geometryArea(tangent.negative!)).toBeCloseTo(100,8);
+    expect((tangent.positive?geometryArea(tangent.positive):0)+(tangent.negative?geometryArea(tangent.negative):0)).toBeCloseTo(100,8);
     expect(() => cadPolygonSplit(square(0,0,10),{x:1,y:1},{x:1,y:1})).toThrow(/non-zero length/);
   });
 
