@@ -204,3 +204,8 @@ export function exactInCircleSign(a:Point2D,b:Point2D,c:Point2D,d:Point2D):-1|0|
   const determinant=alift*bcdet+blift*cadet+clift*abdet;
   return determinant>0n?1:determinant<0n?-1:0;
 }
+
+/** Angular comparison tolerance in radians, independent of model length units. */
+export const CAD_ANGULAR_TOLERANCE_RAD = 1e-9;
+/** Normalized curve/surface parameter tolerance (dimensionless). */
+export const CAD_PARAMETRIC_TOLERANCE = 1e-12;
