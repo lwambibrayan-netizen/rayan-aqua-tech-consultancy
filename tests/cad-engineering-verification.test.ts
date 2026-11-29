@@ -9,8 +9,9 @@ const water:WaterCadDocument={schemaVersion:1,units:'m',verticalDatum:'Project d
 describe('integrated engineering drawing audit',()=>{
  it('passes a calibrated drawing with valid water CAD and geometry',()=>{
   const result=auditEngineeringDrawing({drafting:createDraftingDocument(),waterCad:water,shapes:[{id:'L1',type:'line',points:[{x:0,y:0},{x:10,y:0}],layer:'WATER_NETWORK'}],metresPerDrawingUnit:1});
-  expect(result.status).toBe('PASS');
+  expect(result.status).toBe('PASS_WITH_WARNINGS');
   expect(result.errors).toBe(0);
+  expect(result.issues.some(issue=>issue.code==='TITLE_BLOCK_FIELD_MISSING')).toBe(true);
   expect(result.summary.waterComponentCount).toBe(1);
  });
  it('fails drawings that are uncalibrated or contain invalid geometry',()=>{
@@ -33,6 +34,15 @@ describe('integrated engineering drawing audit',()=>{
   const result=auditEngineeringDrawing({drafting:createDraftingDocument({layers,dimensionStyle:style}),waterCad:water,shapes:[],metresPerDrawingUnit:1,layerStandard:'WATER_UTILITY',dimensionStyle:style});
   expect(result.status).toBe('PASS');
   expect(result.errors).toBe(0);
+ });
+ it('flags duplicate geometry, missing title-block fields and unassociated dimensions',()=>{
+  const drafting=createDraftingDocument();
+  drafting.annotations.push({id:'D1',kind:'aligned',layer:'DIMENSIONS',a:{x:0,y:0},b:{x:1,y:0},offsetM:1,precision:2});
+  const shapes=[{id:'L1',type:'line' as const,points:[{x:0,y:0},{x:2,y:0}],layer:'0'},{id:'L2',type:'line' as const,points:[{x:2,y:0},{x:0,y:0}],layer:'0'}];
+  const result=auditEngineeringDrawing({drafting,waterCad:water,shapes,metresPerDrawingUnit:1});
+  expect(result.issues.some(issue=>issue.code==='DUPLICATE_GEOMETRY')).toBe(true);
+  expect(result.issues.some(issue=>issue.code==='DIMENSION_NOT_ASSOCIATIVE')).toBe(true);
+  expect(result.issues.some(issue=>issue.code==='TITLE_BLOCK_FIELD_MISSING')).toBe(true);
  });
  it('fails when the selected layer profile is incomplete',()=>{
   const layers=synchronizeLayerTemplate(createDraftingDocument().layers,'WATER_UTILITY').layers.filter(layer=>layer.name!=='WATER_PIPE');
