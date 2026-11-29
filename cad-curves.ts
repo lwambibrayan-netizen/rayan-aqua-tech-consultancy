@@ -3,6 +3,7 @@
  * Parameter t is normalized to [0,1]. Angles are radians; lengths are metres.
  */
 import type { Point2D } from './cad-geometry';
+import { CAD_ANGULAR_TOLERANCE_RAD } from './cad-precision';
 
 export type CadLineCurve = Readonly<{ kind:'line'; start:Point2D; end:Point2D }>;
 export type CadCircleCurve = Readonly<{ kind:'circle'; center:Point2D; radius:number }>;
@@ -90,6 +91,6 @@ export function curveBounds(curve:CadCurve2D):CurveBounds2D {
   return {minX:Math.min(...points.map(p=>p.x)),minY:Math.min(...points.map(p=>p.y)),maxX:Math.max(...points.map(p=>p.x)),maxY:Math.max(...points.map(p=>p.y))};
 }
 export function curveIsClosed(curve:CadCurve2D):boolean {
-  finiteCurve(curve);return curve.kind==='circle'||(curve.kind==='arc'&&Math.abs(Math.abs(curve.sweep)-Math.PI*2)<=1e-10);
+  finiteCurve(curve);return curve.kind==='circle'||(curve.kind==='arc'&&Math.abs(Math.abs(curve.sweep)-Math.PI*2)<=CAD_ANGULAR_TOLERANCE_RAD);
 }
 export function curveIsPlanar(_curve:CadCurve2D):true { return true; }
