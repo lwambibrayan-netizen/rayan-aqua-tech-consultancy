@@ -34,7 +34,7 @@ describe('OpenCascade B-rep adapter',()=>{
     mocks.worker.release.mockResolvedValue(undefined);
     mocks.worker.kernel.isValid.mockResolvedValue(true);
     mocks.worker.kernel.getShapeType.mockResolvedValue('solid');
-    mocks.worker.kernel.getBoundingBox.mockResolvedValue({min:{x:0,y:0,z:0},max:{x:2,y:3,z:4}});
+    mocks.worker.kernel.getBoundingBox.mockResolvedValue({xmin:0,ymin:0,zmin:0,xmax:2,ymax:3,zmax:4});
     mocks.worker.kernel.getVolume.mockResolvedValue(24);
     mocks.worker.kernel.getSurfaceArea.mockResolvedValue(52);
     mocks.worker.kernel.subShapeCount.mockResolvedValue(6);
