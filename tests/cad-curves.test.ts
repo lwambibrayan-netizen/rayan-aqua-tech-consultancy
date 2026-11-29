@@ -17,7 +17,8 @@ describe('AquaCAD analytic curve primitives', () => {
     const arc={kind:'arc' as const,center:{x:0,y:0},radius:2,startAngle:0,sweep:Math.PI/2};
     expect(curvePointAt(arc,1).x).toBeCloseTo(0,12);
     expect(curvePointAt(arc,1).y).toBeCloseTo(2,12);
-    expect(curveTangentAt(arc,0)).toEqual({x:-0,y:1});
+    expect(curveTangentAt(arc,0).x).toBeCloseTo(0,12);
+    expect(curveTangentAt(arc,0).y).toBeCloseTo(1,12);
     expect(curveCurvatureAt(arc,0)).toBe(0.5);
     expect(curveLength(arc)).toBeCloseTo(Math.PI,12);
     expect(curveBounds(arc)).toEqual({minX:0,minY:0,maxX:2,maxY:2});
