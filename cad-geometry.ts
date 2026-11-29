@@ -5,7 +5,7 @@
  * (X east/right, Y north/up). Screen coordinates are a separate presentation
  * space and must never be persisted as engineering coordinates.
  */
-import { classifySegmentIntersection } from './cad-precision';
+import { classifySegmentIntersection, CAD_PRECISION } from './cad-precision';
 
 export type CadUnit = 'm' | 'mm';
 
@@ -155,7 +155,7 @@ export function boundsOfPoints(points: Point2D[]): CadBounds | null {
 /** Segment intersection, including endpoints. Collinear overlap returns null for legacy callers. */
 export function segmentIntersection(
   a: Point2D, b: Point2D, c: Point2D, d: Point2D,
-  tolerance = 1e-9,
+  tolerance = CAD_PRECISION.tight.absolute,
 ): Point2D | null {
   if (!Number.isFinite(tolerance) || tolerance < 0) throw new Error('Tolerance must be non-negative.');
   const result = classifySegmentIntersection(
@@ -253,7 +253,7 @@ export function objectSnapCandidates(
   segments: Array<[Point2D, Point2D]>,
   circles: Array<{ center: Point2D; radius: number }> = [],
   referencePoint?: Point2D,
-  tolerance = 1e-9,
+  tolerance = CAD_PRECISION.tight.absolute,
 ): SnapCandidate[] {
   assertFinite(cursor.x, 'Cursor X');
   assertFinite(cursor.y, 'Cursor Y');
