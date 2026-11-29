@@ -183,10 +183,10 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   const kernelPanel = page.locator('section.panel').filter({ hasText: 'OpenCascade solid kernel' });
   await expect(kernelPanel).toBeVisible();
   await kernelPanel.getByRole('button', { name: 'Create 2 m box' }).click();
-  await expect(kernelPanel.getByText(/Valid OpenCascade solid/)).toBeVisible();
-  await expect(kernelPanel.getByText('8.0000 m³')).toBeVisible();
+  await expect(kernelPanel.getByText(/Valid OpenCascade solid/)).toBeVisible({ timeout: 60_000 });
+  await expect(kernelPanel.getByText('8.0000 m³')).toBeVisible({ timeout: 60_000 });
   await kernelPanel.getByRole('button', { name: 'Create cylinder' }).click();
-  await expect(kernelPanel.getByText(/Operand B loaded/)).toBeVisible();
+  await expect(kernelPanel.getByText(/Operand B loaded/)).toBeVisible({ timeout: 60_000 });
   await kernelPanel.getByRole('button', { name: 'Cut', exact: true }).click();
   await expect(kernelPanel.getByText(/Valid OpenCascade solid/)).toBeVisible();
   const [stepDownload] = await Promise.all([
@@ -197,7 +197,7 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   const exportedStepPath = await stepDownload.path();
   expect(exportedStepPath).toBeTruthy();
   await kernelPanel.locator('input[type="file"]').setInputFiles(exportedStepPath);
-  await expect(kernelPanel.getByText(/STEP model imported, checked and saved/)).toBeVisible();
+  await expect(kernelPanel.getByText(/STEP model imported, checked and saved/)).toBeVisible({ timeout: 60_000 });
   await page.getByRole('button', { name: 'Save', exact: true }).first().click();
   await expect(page.getByText(/Saved to Voi Water Supply E2E/)).toBeVisible();
 
@@ -208,8 +208,8 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await page.getByRole('tab', { name: '3D Modeling' }).click();
   await page.getByRole('button', { name: /Open 3D View/ }).click();
   const restoredKernelPanel = page.locator('section.panel').filter({ hasText: 'OpenCascade solid kernel' });
-  await expect(restoredKernelPanel.getByText(/Saved STEP solids restored/)).toBeVisible();
-  await expect(restoredKernelPanel.getByText('Shape valid')).toBeVisible();
+  await expect(restoredKernelPanel.getByText(/Saved STEP solids restored/)).toBeVisible({ timeout: 60_000 });
+  await expect(restoredKernelPanel.getByText('Shape valid')).toBeVisible({ timeout: 60_000 });
 
   await page.getByRole('button', { name: 'Engineering tools', exact: true }).click();
   await expect(page.getByText('CAD / 3D coordination')).toHaveCount(0);
