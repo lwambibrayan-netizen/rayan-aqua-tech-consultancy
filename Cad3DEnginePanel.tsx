@@ -1447,7 +1447,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
     if (oldName === '0') { setMessage('The default layer 0 cannot be renamed.'); return; }
     if (drafting.layers.some(item => item.name.toUpperCase() === name)) { setMessage('A layer with that name already exists.'); return; }
     const waterLayerInUse = waterCad.components.some(component => {
-      const mapped = component.kind === 'pipe' ? 'WATER_PIPE' : component.kind === 'valve' ? 'WATER_VALVE' : component.kind === 'chamber' ? 'WATER_CHAMBER' : ['tank','reservoir','source'].includes(component.kind) ? 'WATER_STRUCTURE' : 'WATER_FITTING';
+      const mapped = component.kind === 'pipe' ? 'WATER_PIPE' : component.kind === 'valve' ? 'WATER_VALVE' : component.kind === 'chamber' ? 'WATER_CHAMBER' : ['tank','reservoir','source','hydrant'].includes(component.kind) ? 'WATER_STRUCTURE' : 'WATER_FITTING';
       return mapped === oldName;
     });
     if (waterLayerInUse) { setMessage('This layer is assigned to water-network components. Move those components to another supported category before renaming it.'); return; }
@@ -1876,7 +1876,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
     }
     return (selectedShape.type === 'line' ? 'Length: ' : 'Total path length: ') + formatLength(total);
   })() : '';
-  const waterLayerName = (kind: WaterComponentKind) => kind === 'pipe' ? 'WATER_PIPE' : kind === 'valve' ? 'WATER_VALVE' : kind === 'chamber' ? 'WATER_CHAMBER' : ['tank','reservoir','source'].includes(kind) ? 'WATER_STRUCTURE' : 'WATER_FITTING';
+  const waterLayerName = (kind: WaterComponentKind) => kind === 'pipe' ? 'WATER_PIPE' : kind === 'valve' ? 'WATER_VALVE' : kind === 'chamber' ? 'WATER_CHAMBER' : ['tank','reservoir','source','hydrant'].includes(kind) ? 'WATER_STRUCTURE' : 'WATER_FITTING';
   const layerNames = Array.from(new Set([...drafting.layers.map(item => item.name), ...shapes.map(shape => shape.layer || '0')])).sort();
   const visibleShapes = shapes.filter(shape => drafting.layers.find(item => item.name === (shape.layer || '0'))?.visible !== false);
   const renderedWaterComponents = waterCad.components.filter(component => drafting.layers.find(item => item.name === waterLayerName(component.kind))?.visible !== false).map(component => {
