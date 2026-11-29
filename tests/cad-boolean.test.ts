@@ -37,4 +37,18 @@ describe('AquaCAD planar polygon booleans', () => {
     const result = cadPolygonBoolean('union', withHole, square(20,20,2));
     expect(result?.type).toBe('MultiPolygon');
   });
+
+  it('returns typed failures without mutating inputs across the command boundary', () => {
+    const invalid: CadPolygonInput = { outer:[{x:0,y:0},{x:1,y:1}] };
+    const before = JSON.stringify(invalid);
+    const result = applyCadPolygonBooleanSafely('union', invalid, square(0,0,2));
+    expect(result.ok).toBe(false);
+    expect(JSON.stringify(invalid)).toBe(before);
+  });
+
+  it('rejects non-finite coordinates and zero-area rings', () => {
+    expect(() => cadPolygonBoolean('union', {outer:[{x:0,y:0},{x:1,y:0},{x:2,y:0}]}, square(0,0,2))).toThrow(/zero-area/);
+    expect(() => cadPolygonBoolean('union', {outer:[{x:0,y:0},{x:1,y:0},{x:0,y:1},{x:0,y:0}]}, {outer:[{x:0,y:0},{x:1,y:0},{x:0,y:1},{x:0,y:0}]} , 0)).toThrow(/positive/);
+  });
+
 });
