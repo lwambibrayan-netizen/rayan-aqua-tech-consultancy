@@ -150,6 +150,7 @@ function pointInRing(point:Point2D,ring:readonly number[][],tolerance:number):bo
   for(let i=0,j=ring.length-1;i<ring.length;j=i++){
     const a={x:ring[j][0],y:ring[j][1]},b={x:ring[i][0],y:ring[i][1]};
     const dx=b.x-a.x,dy=b.y-a.y,den=Math.hypot(dx,dy);
+    if(den<=Number.EPSILON)continue;
     const cross=dx*(point.y-a.y)-dy*(point.x-a.x);
     const projection=(point.x-a.x)*dx+(point.y-a.y)*dy;
     if(Math.abs(cross)<=tolerance*den&&projection>=-tolerance*den&&projection<=den*den+tolerance*den)return true;
