@@ -171,6 +171,10 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await expect(page.locator('.aquacad-shell [data-cad-ribbon-panel="drafting"]')).toBeVisible();
   await expect(page.locator('.aquacad-shell [data-cad-ribbon-panel="drafting"]')).toContainText('Dimensions, annotations, layers & drawing sheets');
   const draftingPanel = page.locator('.aquacad-shell [data-cad-ribbon-panel="drafting"]');
+  await draftingPanel.getByLabel('Drafting standard').selectOption('ASME');
+  await expect(draftingPanel.getByLabel('Lineweight WATER_PIPE')).toHaveValue('0.5');
+  await draftingPanel.getByLabel('Drafting standard').selectOption('ISO');
+  await expect(draftingPanel.getByLabel('Lineweight WATER_PIPE')).toHaveValue('0.35');
   await draftingPanel.getByLabel('Drawing sheet template').selectOption('WATER_ISOMETRIC');
   await draftingPanel.getByRole('button', { name: 'Apply sheet template' }).click();
   await expect(draftingPanel.getByLabel('Drawing title')).toHaveValue('Water Pipe Isometric');
