@@ -155,7 +155,7 @@ export function boundsOfPoints(points: Point2D[]): CadBounds | null {
 /** Segment intersection, including endpoints. Collinear overlap returns null for legacy callers. */
 export function segmentIntersection(
   a: Point2D, b: Point2D, c: Point2D, d: Point2D,
-  tolerance = CAD_PRECISION.tight.absolute,
+  tolerance: number = CAD_PRECISION.tight.absolute,
 ): Point2D | null {
   if (!Number.isFinite(tolerance) || tolerance < 0) throw new Error('Tolerance must be non-negative.');
   const result = classifySegmentIntersection(
