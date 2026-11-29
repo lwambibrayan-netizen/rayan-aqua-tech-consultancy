@@ -165,6 +165,19 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await page.getByLabel('Filter layers').fill('');
   await page.getByLabel('Delete QA_TEMP_RENAMED').click();
   await expect(page.locator('.aquacad-shell [data-cad-ribbon-panel="drafting"] [data-layer-name="QA_TEMP_RENAMED"]')).toHaveCount(0);
+  const beforeExternalDxf = await cadCanvas.locator('[data-shape-id]').count();
+  const externalDxf = ['0','SECTION','2','HEADER','9','$ACADVER','1','AC1018','9','$INSUNITS','70','4','0','ENDSEC',
+    '0','SECTION','2','ENTITIES','0','LINE','8','EXT_PIPE','10','0','20','0','11','1000','21','0',
+    '0','CIRCLE','8','EXT_VALVE','10','1000','20','500','40','100',
+    '0','TEXT','8','EXT_LABEL','10','1000','20','500','40','100','1','External valve','0','ENDSEC','0','EOF'].join('\\n');
+  await page.locator('input[accept=".dxf,.json"]').setInputFiles({ name: 'external-engineering.dxf', mimeType: 'application/dxf', buffer: Buffer.from(externalDxf) });
+  await expect(page.locator('.aquacad-shell .alert').first()).toContainText('Imported 2 geometry entities and 1 text annotations.');
+  expect(await cadCanvas.locator('[data-shape-id]').count()).toBeGreaterThan(beforeExternalDxf);
+  await ribbon.getByRole('tab', { name: 'Output' }).click();
+  const dxfDownloadPromise = page.waitForEvent('download');
+  await ribbonContent.getByRole('button', { name: 'Export DXF' }).click();
+  const dxfDownload = await dxfDownloadPromise;
+  expect(dxfDownload.suggestedFilename()).toBe('rayanaqua-drawing.dxf');
   await ribbon.getByRole('tab', { name: 'Insert' }).click();
   await expect(page.locator('.aquacad-shell [data-cad-ribbon-panel="blocks"]')).toContainText('Engineering object library');
   await ribbon.getByRole('tab', { name: 'Water Network' }).click();
