@@ -8,7 +8,8 @@ const mocks=vi.hoisted(()=>{
     tessellate:vi.fn(),exportStep:vi.fn(),importStep:vi.fn(),release:vi.fn(),terminate:vi.fn(),
     kernel:{
       isValid:vi.fn(),getShapeType:vi.fn(),getBoundingBox:vi.fn(),getVolume:vi.fn(),getSurfaceArea:vi.fn(),
-      subShapeCount:vi.fn(),getSubShapes:vi.fn(),fixShape:vi.fn(),
+      subShapeCount:vi.fn(),getSubShapes:vi.fn(),fixShape:vi.fn(),makeSphere:vi.fn(),makeCone:vi.fn(),makeTorus:vi.fn(),makeEllipsoid:vi.fn(),
+      split:vi.fn(),section:vi.fn(),sectionPlane:vi.fn(),extrude:vi.fn(),revolve:vi.fn(),importStl:vi.fn(),exportStl:vi.fn(),toBREP:vi.fn(),fromBREP:vi.fn(),releaseAll:vi.fn(),
     },
   };
   return {worker,spawn:vi.fn(async()=>worker)};
@@ -28,23 +29,23 @@ describe('OpenCascade B-rep adapter',()=>{
     mocks.spawn.mockResolvedValue(mocks.worker as never);
     mocks.worker.makeBox.mockResolvedValue(11);
     mocks.worker.makeCylinder.mockResolvedValue(12);
-    mocks.worker.makeSphere.mockResolvedValue(17);
-    mocks.worker.makeCone.mockResolvedValue(18);
-    mocks.worker.makeTorus.mockResolvedValue(19);
-    mocks.worker.makeEllipsoid.mockResolvedValue(20);
+    mocks.worker.kernel.makeSphere.mockResolvedValue(17);
+    mocks.worker.kernel.makeCone.mockResolvedValue(18);
+    mocks.worker.kernel.makeTorus.mockResolvedValue(19);
+    mocks.worker.kernel.makeEllipsoid.mockResolvedValue(20);
     mocks.worker.fuse.mockResolvedValue(13);
     mocks.worker.cut.mockResolvedValue(14);
     mocks.worker.common.mockResolvedValue(15);
-    mocks.worker.split.mockResolvedValue(21);
-    mocks.worker.section.mockResolvedValue(22);
-    mocks.worker.sectionPlane.mockResolvedValue(23);
-    mocks.worker.extrude.mockResolvedValue(24);
-    mocks.worker.revolve.mockResolvedValue(25);
-    mocks.worker.exportStl.mockResolvedValue('solid mesh');
-    mocks.worker.importStl.mockResolvedValue(26);
-    mocks.worker.toBREP.mockResolvedValue('BREP');
-    mocks.worker.fromBREP.mockResolvedValue(27);
-    mocks.worker.releaseAll.mockResolvedValue(undefined);
+    mocks.worker.kernel.split.mockResolvedValue(21);
+    mocks.worker.kernel.section.mockResolvedValue(22);
+    mocks.worker.kernel.sectionPlane.mockResolvedValue(23);
+    mocks.worker.kernel.extrude.mockResolvedValue(24);
+    mocks.worker.kernel.revolve.mockResolvedValue(25);
+    mocks.worker.kernel.exportStl.mockResolvedValue('solid mesh');
+    mocks.worker.kernel.importStl.mockResolvedValue(26);
+    mocks.worker.kernel.toBREP.mockResolvedValue('BREP');
+    mocks.worker.kernel.fromBREP.mockResolvedValue(27);
+    mocks.worker.kernel.releaseAll.mockResolvedValue(undefined);
     mocks.worker.kernel.fixShape.mockResolvedValue(28);
     mocks.worker.tessellate.mockResolvedValue({positions:new Float32Array([1000,0,0]),normals:new Float32Array([0,0,1]),indices:new Uint32Array([0])});
     mocks.worker.exportStep.mockResolvedValue('ISO-10303-21;');
@@ -100,13 +101,13 @@ describe('OpenCascade B-rep adapter',()=>{
 
   it('creates sphere cone torus and ellipsoid primitives with parameter checks',async()=>{
     expect(await createOcctSphere(2)).toBe(17);
-    expect(mocks.worker.makeSphere).toHaveBeenCalledWith(2000);
+    expect(mocks.worker.kernel.makeSphere).toHaveBeenCalledWith(2000);
     expect(await createOcctCone(2,0.5,4)).toBe(18);
-    expect(mocks.worker.makeCone).toHaveBeenCalledWith(2000,500,4000);
+    expect(mocks.worker.kernel.makeCone).toHaveBeenCalledWith(2000,500,4000);
     expect(await createOcctTorus(3,1)).toBe(19);
-    expect(mocks.worker.makeTorus).toHaveBeenCalledWith(3000,1000);
+    expect(mocks.worker.kernel.makeTorus).toHaveBeenCalledWith(3000,1000);
     expect(await createOcctEllipsoid(2,3,4)).toBe(20);
-    expect(mocks.worker.makeEllipsoid).toHaveBeenCalledWith(2000,3000,4000);
+    expect(mocks.worker.kernel.makeEllipsoid).toHaveBeenCalledWith(2000,3000,4000);
     await expect(createOcctCone(2,-1,4)).rejects.toThrow(/non-negative/);
     await expect(createOcctTorus(0,1)).rejects.toThrow(/greater than zero/);
     await expect(createOcctTorus(1,2)).rejects.toThrow(/must exceed/);
@@ -115,24 +116,24 @@ describe('OpenCascade B-rep adapter',()=>{
     expect(await splitOcctShape(11 as never,[12 as never])).toBe(21);
     expect(await sectionOcctShape(11 as never,12 as never)).toBe(22);
     expect(await sectionOcctPlane(11 as never,{x:1,y:2,z:3},{x:0,y:0,z:1})).toBe(23);
-    expect(mocks.worker.sectionPlane).toHaveBeenCalledWith(11,{x:1000,y:2000,z:3000},{x:0,y:0,z:1});
+    expect(mocks.worker.kernel.sectionPlane).toHaveBeenCalledWith(11,{x:1000,y:2000,z:3000},{x:0,y:0,z:1});
     expect(await extrudeOcctShape(11 as never,{x:0,y:0,z:2})).toBe(24);
-    expect(mocks.worker.extrude).toHaveBeenCalledWith(11,0,0,2000);
+    expect(mocks.worker.kernel.extrude).toHaveBeenCalledWith(11,0,0,2000);
     expect(await revolveOcctShape(11 as never,{x:1,y:2,z:3},{x:0,y:0,z:1},Math.PI)).toBe(25);
-    expect(mocks.worker.revolve).toHaveBeenCalledWith(11,{point:{x:1000,y:2000,z:3000},direction:{x:0,y:0,z:1}},Math.PI);
+    expect(mocks.worker.kernel.revolve).toHaveBeenCalledWith(11,{point:{x:1000,y:2000,z:3000},direction:{x:0,y:0,z:1}},Math.PI);
     expect(await repairOcctShape(11 as never)).toBe(28);
     await expect(sectionOcctPlane(11 as never,{x:0,y:0,z:0},{x:0,y:0,z:0})).rejects.toThrow(/non-zero/);
     await expect(extrudeOcctShape(11 as never,{x:0,y:0,z:0})).rejects.toThrow(/non-zero/);
   });
   it('imports and exports STL and native B-rep serialization',async()=>{
     expect(await exportOcctStl(11 as never)).toBe('solid mesh');
-    expect(mocks.worker.exportStl).toHaveBeenCalledWith(11,1,true);
+    expect(mocks.worker.kernel.exportStl).toHaveBeenCalledWith(11,1,true);
     expect(await importOcctStl('STL')).toBe(26);
     expect(await serializeOcctBrep(11 as never)).toBe('BREP');
     expect(await deserializeOcctBrep('BREP')).toBe(27);
     await expect(deserializeOcctBrep('  ')).rejects.toThrow(/cannot be empty/);
     await releaseAllOcctShapes();
-    expect(mocks.worker.releaseAll).toHaveBeenCalledOnce();
+    expect(mocks.worker.kernel.releaseAll).toHaveBeenCalledOnce();
   });
 
 });
