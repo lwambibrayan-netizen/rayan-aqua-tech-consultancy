@@ -4,6 +4,7 @@ import {
   classifySegmentIntersection,
   findSelfIntersections,
   exactOrientationSign,
+  exactInCircleSign,
   toleranceAtScale,
   type Segment2D,
 } from '../cad-precision';
@@ -50,6 +51,15 @@ describe('AquaCAD precision policy', () => {\n  it('uses exact orientation for n
     expect(classifySegmentIntersection(segment(0, 0, 1000, 0), segment(0, 1e-4, 1000, 1.0001))).toEqual({ kind: 'none' });
   });
 });
+
+
+  it('classifies inside, outside and cocircular points exactly', () => {
+    const a={x:0,y:0},b={x:2,y:0},c={x:0,y:2};
+    expect(exactInCircleSign(a,b,c,{x:0.5,y:0.5})).toBe(1);
+    expect(exactInCircleSign(a,b,c,{x:3,y:3})).toBe(-1);
+    expect(exactInCircleSign(a,b,c,{x:2,y:2})).toBe(0);
+    expect(exactInCircleSign(a,c,b,{x:0.5,y:0.5})).toBe(-1);
+  });
 
 describe('CAD polyline validity predicates', () => {
   it('detects non-adjacent crossings but ignores adjacent and closing edges', () => {
