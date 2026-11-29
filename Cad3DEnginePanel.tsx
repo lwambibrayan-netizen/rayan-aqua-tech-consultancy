@@ -579,16 +579,16 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
       const waterShapes = waterCad.components
         .filter(component => drafting.layers.find(item => item.name === waterLayerName(component.kind))?.visible !== false)
         .map(component => ({ type: 'polyline' as const, points: component.geometry.map(toDrawingPoint) }));
-      const annotationShapes: CadViewportShape[] = drafting.annotations
+      const annotationShapes = drafting.annotations
         .filter(item => drafting.layers.find(layer => layer.name === item.layer)?.visible !== false)
-        .flatMap((item): CadViewportShape[] => {
-          if (item.kind === 'linear' || item.kind === 'aligned') return [{ type: 'line' as const, points: [toDrawingPoint(item.a), toDrawingPoint(item.b)] }];
-          if (item.kind === 'radial') return [{ type: 'circle' as const, points: [toDrawingPoint(item.center)], radius: item.radiusM / scale }];
-          if (item.kind === 'angular') return [{ type: 'polyline' as const, points: [toDrawingPoint(item.vertex), toDrawingPoint(item.rayA), toDrawingPoint(item.rayB)] }];
-          if (item.kind === 'leader') return [{ type: 'polyline' as const, points: item.points.map(toDrawingPoint) }];
-          if (item.kind === 'text') return [{ type: 'line', points: [toDrawingPoint(item.at)] }];
-          return [];
-        });
+        .reduce<CadViewportShape[]>((result, item) => {
+          if (item.kind === 'linear' || item.kind === 'aligned') result.push({ type: 'line', points: [toDrawingPoint(item.a), toDrawingPoint(item.b)] });
+          else if ('center' in item) result.push({ type: 'circle', points: [toDrawingPoint(item.center)], radius: item.radiusM / scale });
+          else if ('vertex' in item) result.push({ type: 'polyline', points: [toDrawingPoint(item.vertex), toDrawingPoint(item.rayA), toDrawingPoint(item.rayB)] });
+          else if ('points' in item) result.push({ type: 'polyline', points: item.points.map(toDrawingPoint) });
+          else if ('at' in item) result.push({ type: 'polyline', points: [toDrawingPoint(item.at), toDrawingPoint(item.at)] });
+          return result;
+        }, []);
       const fitShapes = [...visibleShapes, ...waterShapes, ...annotationShapes];
       const fitted = fitCadViewport(fitShapes, viewBox);
       setViewBox(fitted);
