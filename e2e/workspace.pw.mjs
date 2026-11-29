@@ -153,6 +153,18 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await ribbon.getByRole('tab', { name: 'Drafting' }).click();
   await expect(page.locator('.aquacad-shell [data-cad-ribbon-panel="drafting"]')).toBeVisible();
   await expect(page.locator('.aquacad-shell [data-cad-ribbon-panel="drafting"]')).toContainText('Dimensions, annotations, layers & drawing sheets');
+  await page.getByLabel('New layer name').fill('QA_TEMP');
+  await page.locator('.aquacad-shell [data-cad-ribbon-panel="drafting"]').getByRole('button', { name: 'Add layer' }).click();
+  await expect(page.locator('.aquacad-shell [data-cad-ribbon-panel="drafting"] [data-layer-name="QA_TEMP"]')).toBeVisible();
+  await page.getByLabel('Rename QA_TEMP').click();
+  await page.getByLabel('Rename layer to').fill('QA_TEMP_RENAMED');
+  await page.locator('.aquacad-shell [data-cad-ribbon-panel="drafting"] [data-layer-name="QA_TEMP"]').getByRole('button', { name: 'Apply' }).click();
+  await expect(page.locator('.aquacad-shell [data-cad-ribbon-panel="drafting"] [data-layer-name="QA_TEMP_RENAMED"]')).toBeVisible();
+  await page.getByLabel('Filter layers').fill('QA_TEMP_RENAMED');
+  await expect(page.locator('.aquacad-shell [data-cad-ribbon-panel="drafting"] [data-layer-name="QA_TEMP_RENAMED"]')).toBeVisible();
+  await page.getByLabel('Filter layers').fill('');
+  await page.getByLabel('Delete QA_TEMP_RENAMED').click();
+  await expect(page.locator('.aquacad-shell [data-cad-ribbon-panel="drafting"] [data-layer-name="QA_TEMP_RENAMED"]')).toHaveCount(0);
   await ribbon.getByRole('tab', { name: 'Insert' }).click();
   await expect(page.locator('.aquacad-shell [data-cad-ribbon-panel="blocks"]')).toContainText('Engineering object library');
   await ribbon.getByRole('tab', { name: 'Water Network' }).click();
