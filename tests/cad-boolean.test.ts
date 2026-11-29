@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { applyCadPolygonBooleanSafely, cadPolygonBoolean, cadPolygonSplit, cadPolygonSection, type CadPolygonInput } from '../cad-boolean';
 
-const square = (x: number, y: number, size: number): CadPolygonInput => ({
-  outer: [{x,y},{x:x+size,y},{x:x+size,y:y+size},{x,y:y+size},{x,y}],
+const rectangle = (x:number,y:number,width:number,height:number):CadPolygonInput=>({
+  outer:[{x,y},{x:x+width,y},{x:x+width,y:y+height},{x,y:y+height},{x,y}],
 });
+const square = (x:number,y:number,size:number):CadPolygonInput=>rectangle(x,y,size,size);
 
 
 function ringArea(ring: readonly number[][]): number {
@@ -70,7 +71,7 @@ describe('AquaCAD planar polygon booleans', () => {
     for(let i=0;i<100;i++){
       const x1=random()*20-10,y1=random()*20-10,w1=0.1+random()*5,h1=0.1+random()*5;
       const x2=random()*20-10,y2=random()*20-10,w2=0.1+random()*5,h2=0.1+random()*5;
-      const a=square(x1,y1,w1),b=square(x2,y2,w2);
+      const a=rectangle(x1,y1,w1,h1),b=rectangle(x2,y2,w2,h2);
       const iw=Math.max(0,Math.min(x1+w1,x2+w2)-Math.max(x1,x2));
       const ih=Math.max(0,Math.min(y1+h1,y2+h2)-Math.max(y1,y2));
       const intersection=iw*ih,areaA=w1*h1,areaB=w2*h2;
