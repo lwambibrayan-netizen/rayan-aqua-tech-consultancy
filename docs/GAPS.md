@@ -28,27 +28,34 @@ This file tracks implementation against Rayan_aquaCAD_COMPLETE_Spec_V1-V2-V3.md.
 
 ## Milestone 2 — 2D drafting, layers, snapping and DXF
 
-**Status: IN PROGRESS.** This milestone follows Volume 3 precedence and covers the Volume 1 §4.1/§4.3/§11.2 requirements, Volume 2 drafting platform requirements, and Volume 3 §3 production gaps (2D-1 through 2D-6).
+**Status: IN PROGRESS.** This milestone is being implemented as the 2D drafting core and the Volume 3 §3 production gaps (2D-1 through 2D-6) are being tracked explicitly. Code presence is not equivalent to standards certification or external CAD interoperability certification.
 
 | Area | Current evidence | Remaining exit work |
 |---|---|---|
-| Drawing primitives and editing | Existing 2D canvas supports line, polyline, rectangle, circle, ellipse and arc construction; modify operations include move/copy/rotate/mirror/scale/stretch, trim/extend, fillet/chamfer, offset and arrays. Added select-similar by visible entity type and layer. | Complete command parity, reliable edit previews, robust curve/ellipse workflows and regression coverage for each mode. |
-| View navigation | Wheel zoom and pointer-drag pan logic exist in the canvas; viewport transform helpers are unit-tested. Added browser coverage that asserts drag-pan changes the saved SVG viewBox. | Verify browser result, touch gestures, pointer-capture cancellation, fit-to-drawing and viewport persistence. |
-| Object snaps | Endpoint/midpoint/center/quadrant/nearest/intersection plus perpendicular/tangent construction candidates exist. Added deterministic priority selection and configurable running snap modes in the canvas. | Verify browser settings test; add arc/ellipse intersection and tangent cases, snap cycling and a broad geometry/aperture E2E suite. |
-| Layers and standards | Layer templates exist for water utility, civil site and mechanical drawings; layer validation and plot lineweight checks exist. | Add full drawing-standard presets, layer naming translation, layer states/filters and round-trip persistence tests. |
-| Dimensions and annotation | Linear/aligned/angular/radial/diameter/ordinate/baseline/chain annotation primitives and associative references exist. | Verify grip editing, reassociation, dimension style persistence and DXF round-trip across annotation variants. |
-| DXF exchange | DXF import/export modules and compatibility tests exist. | Prove independent external CAD compatibility, complete entity/style mapping and explicit conversion reports. |
-| 2D production quality | Engineering block library, drawing audit, paper-space and revision helpers exist. Added isometric grid snapping, active-axis constraints, selectable left/top/right isoplanes and F5 cycling with unit tests. | Complete template library, remaining symbol/port coverage, iso text/dimension/arc-circle behaviour and pre-issue checker acceptance tests. |
+| Drawing primitives and editing | Existing canvas supports line, polyline, rectangle, circle, ellipse and arc construction; modify operations include move/copy/rotate/mirror/scale/stretch, trim/extend, fillet/chamfer, offset and arrays. Added select-similar by visible entity type and layer. | Complete command parity, reliable previews, robust curve/ellipse workflows and acceptance tests for each command. |
+| View navigation | Wheel zoom, pointer-drag pan, fit-to-extents and viewport transforms exist. Browser coverage asserts drag-pan changes the SVG viewBox. | Confirm browser result on the latest branch; add touch-gesture and pointer-capture cancellation coverage. |
+| Object snaps | Endpoint/midpoint/center/quadrant/nearest/intersection/perpendicular/tangent candidates, deterministic priority, configurable running snap modes and isometric grid/axis constraints exist. | Arc/ellipse intersections, snap cycling and complete tangent/perpendicular golden cases; finish browser coverage. |
+| Layers and styles | Filter, add, safe rename, empty-layer delete, show/hide/isolate, lock, plot, color, linetype and lineweight controls exist. Seven authored ISO/BS/ANSI/ASME/DIN/GB/JIS drafting profiles now apply dimension styles, lineweight conventions, display units and missing annotation layers. | Layer naming-scheme translation (ISO 13567/AIA-NCS/BS 1192/custom), richer layer states/filters, and saved/reopened style round-trip acceptance. The authored profiles are not a claim of formal standards compliance. |
+| Sheet templates and index | A0–A4, ANSI A–E and Architectural A–E sheet dimensions; water site-plan, pipeline detail, water isometric, civil site-plan and mechanical detail templates; drawing index, searchable sheet list, automatic sheet numbering and SHEET X OF Y title-block field. | Revision table, border zone references, fuller title-block field templates and index search across the complete project set. |
+| Scale assistant | Standard-scale best-fit calculation accounts for model extents, printable margins and title-block area; unit tests cover fit/no-fit and invalid inputs. | Add end-to-end workflow coverage and custom-scale recommendation. |
+| Water engineering symbols | Added original valve, strainer, hydrant, flanged-joint, flexible-coupling, pipe-support, thrust-block and instrument symbols with named ports and default tag/spec/size properties. | Remaining reducer/tee/plug/needle, pump variants and complete dynamic attribute editing/connection behaviour. Library definitions are not a substitute for licensed manufacturer dimensions. |
+| Isometric drafting | Isometric grid snap, active-axis constraints, LEFT/TOP/RIGHT isoplanes, F5 cycling, plane-oriented text and dimension text rotation are implemented and unit-tested. | True isocircle/ellipse entities, iso hatch, isoplane-aware pipe glyphs, weld/flow/break/continuation symbols and plotted iso-dimension extension geometry. |
+| Dimensions and annotation | Linear/aligned/angular/radial/diameter/ordinate/baseline/chain annotations and associative anchor resolution exist; iso text rotation is retained in screen drawing and DXF. | Grip-edit/reassociation coverage, complete dimension-style round-trip and iso plotted-label verification. |
+| Pre-issue audit and revisions | Added checks for missing title-block fields, low text height, unassociated dimensions, duplicate geometry, invalid sheet scales and empty/out-of-viewport viewports. Revision history and status fields exist. | Revision clouds/triangles/transmittal, overlapping-dimension checks, unresolved xref and open-hatch checks, and full pre-issue acceptance fixtures. |
+| DXF exchange | ASCII DXF import/export and unit/layer/style mapping tests exist. Browser test now imports a small independent ASCII DXF fixture and exports a DXF download. | Run the latest browser test; verify files in independent external CAD applications and expand entity/style conversion reports. DWG remains outside this milestone without a licensed SDK. |
 
-### Milestone 2 changes started
-- Added DEFAULT_SNAP_PRIORITY and chooseSnapCandidate to the shared geometry module. The helper validates candidate distances and tie tolerance, selects the nearest candidate, and resolves near-equal candidates deterministically by snap priority.
-- Connected the CAD canvas snap resolver to the shared priority helper and added user-selectable running snap modes.
-- Added same-type and same-layer selection commands for visible drawing entities.
-- Added browser assertions for isoplane controls, snap-mode controls and drag-pan viewport movement; latest browser workflow is still running.
-- Added unit coverage for nearest-candidate selection, tie-breaking and invalid inputs.
-- Added isometric grid projection, active-plane axis constraint and LEFT/TOP/RIGHT plane cycling; connected the mode to the canvas and added F5 cycling plus browser coverage. CI verification is pending for the latest commits.
+### Milestone 2 implementation evidence
+- Shared snap-priority helper and configurable running object snap modes are wired into the canvas.
+- Layer manager includes filter, safe rename/delete, show-all/hide-all/isolate and same-type/same-layer selection.
+- Standards Manager has seven authored profiles with before/after summary, line conventions, units and dimension style application.
+- Sheet-size catalogue and five shipped engineering templates are integrated; sheet index and numbering are exposed in the drafting workspace.
+- Added best-fit plot-scale assistant and unit tests.
+- Expanded the original water symbol library and added port/default-property regression coverage.
+- Isometric drafting now supports grid/axis snapping, F5 isoplane cycling and rotated text/dimension labels.
+- Pre-issue audit has expanded issue codes and regression coverage.
+- Browser coverage is being extended for snap modes, isoplanes, layer operations/locks, standards, sheet templates/index, external DXF import/export and pan. Latest end-to-end results are still pending.
 
-**Milestone 2 is not complete until** the drawing, snapping, layer/style, DXF round-trip and browser interaction acceptance checks pass. No preview or production deployment is authorized before all milestones are complete.
+**Milestone 2 exit gate:** typecheck, unit tests, production build, all drafting browser tests and DXF import/export acceptance must pass on the same latest commit. Independent external CAD verification and the explicitly listed Volume 3 production gaps remain tracked separately. No preview or production deployment is authorized before all milestones are complete.
 
 ## Milestone 1 completion record
 
