@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createHistory, pushHistory, undoHistory, redoHistory, objectSnapCandidates, constrainPointToAngle, DEFAULT_SNAP_PRIORITY } from './cad-geometry';
-import { snapToIsometricGrid, constrainToIsoplaneAxis, nextIsoPlane, type IsoPlane } from './cad-isometric';
+import { snapToIsometricGrid, constrainToIsoplaneAxis, isoplaneTextRotationDeg, nextIsoPlane, type IsoPlane } from './cad-isometric';
 import { moveEntities, copyEntities, rotateEntities, mirrorEntities, stretchEntities, rectangularArray, trimLine, extendLine, offsetLine, offsetPolyline, selectEntitiesInWindow, chamferPolylineCorner, filletPolylineCorner, editEntityGrip, scaleEntities, validateCadEntities, trimPolylineSegment, extendPolylineSegment } from './cad-editing';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -639,7 +639,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
       const point = resolveDraftPoint(event.currentTarget, raw).point;
       const metres = { x: point.x * (calibratedMetresPerUnit || 1), y: point.y * (calibratedMetresPerUnit || 1) };
       if (draftTool === 'text') {
-        const item: DraftAnnotation = { id: makeId(), kind: 'text', layer: 'TEXT', at: metres, text: annotationText || 'Note', heightMm: 2.5, rotationDeg: 0 };
+        const item: DraftAnnotation = { id: makeId(), kind: 'text', layer: 'TEXT', at: metres, text: annotationText || 'Note', heightMm: 2.5, rotationDeg: isometricEnabled ? isoplaneTextRotationDeg(isoplane) : 0 };
         setDrafting(current => ({ ...current, annotations: [...current.annotations, item] }));
         setDraftTool('none'); setAnnotationDraft([]);
         setMessage('Text annotation placed.'); return;
@@ -654,6 +654,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
             const item = dimensionKind === 'linear' ? makeLinearDimension(makeId(), next[0], next[1], dimensionOffset * scale, 'DIMENSIONS', dimensionStyle.precision) : makeAlignedDimension(makeId(), next[0], next[1], dimensionOffset * scale, 'DIMENSIONS', dimensionStyle.precision);
             const measured = dimensionKind === 'linear' ? Math.abs(next[1].x-next[0].x) : Math.hypot(next[1].x-next[0].x,next[1].y-next[0].y);
             item.textOverride = formatStyledDimension(measured, dimensionStyle);
+            if (isometricEnabled) item.textRotationDeg = Math.atan2(next[1].y-next[0].y,next[1].x-next[0].x)*180/Math.PI;
             const anchorA = findAssociativeAnchor(next[0], shapes, 0.002, scale);
             const anchorB = findAssociativeAnchor(next[1], shapes, 0.002, scale);
             if (anchorA || anchorB) item.association = { a: anchorA, b: anchorB };
@@ -1901,7 +1902,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
     const scale = Number(drafting.sheet.scale.split(':')[1]) || 100;
     const paperHeight = (mm: number) => mm * scale / 1000 / (calibratedMetresPerUnit || 1);
     const toDrawing = (p: Point2D) => ({ x: p.x / (calibratedMetresPerUnit || 1), y: p.y / (calibratedMetresPerUnit || 1) });
-    if (item.kind === 'text') { const at = toDrawing(item.at); return <text key={item.id} x={at.x} y={at.y} fontSize={paperHeight(item.heightMm)} fill={color}>{item.text}</text>; }
+    if (item.kind === 'text') { const at = toDrawing(item.at); return <text key={item.id} x={at.x} y={at.y} transform={item.rotationDeg ? `rotate(${item.rotationDeg} ${at.x} ${at.y})` : undefined} fontSize={paperHeight(item.heightMm)} fill={color}>{item.text}</text>; }
     if (item.kind === 'leader') { const pts = item.points.map(toDrawing); const last = pts[pts.length - 1]; return <g key={item.id}><polyline points={pts.map(p => p.x + ',' + p.y).join(' ')} fill='none' stroke={color}/><text x={last.x + paperHeight(1.5)} y={last.y - paperHeight(1)} fontSize={paperHeight(item.textHeightMm)} fill={color}>{item.text}</text></g>; }
     if (item.kind === 'radial') {
       const resolved = resolveAssociativeRadialDimension(item, shapes, calibratedMetresPerUnit || 1), center = toDrawing(resolved.center), radius = resolved.radiusM / (calibratedMetresPerUnit || 1);
@@ -1922,7 +1923,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
     const p1 = { x: a.x + nx * off, y: a.y + ny * off }, p2 = { x: b.x + nx * off, y: b.y + ny * off };
     const label = item.association ? formatStyledDimension(measureDimension(resolved), dimensionStyle) : item.textOverride || formatDimension(measureDimension(resolved), item.precision, drafting.sheet.units);
     const h = paperHeight(dimensionStyle.textHeightMm), mid = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
-    return <g key={item.id} fill='none' stroke={color} strokeWidth={Math.max(viewBox.width / 1800, 0.45)}><line x1={a.x} y1={a.y} x2={p1.x} y2={p1.y}/><line x1={b.x} y1={b.y} x2={p2.x} y2={p2.y}/><line x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y}/><text x={mid.x} y={mid.y - h * 0.2} textAnchor='middle' fontSize={h} fill={color} stroke='none'>{label}</text></g>;
+    return <g key={item.id} fill='none' stroke={color} strokeWidth={Math.max(viewBox.width / 1800, 0.45)}><line x1={a.x} y1={a.y} x2={p1.x} y2={p1.y}/><line x1={b.x} y1={b.y} x2={p2.x} y2={p2.y}/><line x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y}/><text x={mid.x} y={mid.y - h * 0.2} transform={item.textRotationDeg ? `rotate(${item.textRotationDeg} ${mid.x} ${mid.y - h * 0.2})` : undefined} textAnchor='middle' fontSize={h} fill={color} stroke='none'>{label}</text></g>;
   });
   const renderedShapes = visibleShapes.map(shape => {
     const layerStyle = drafting.layers.find(item => item.name === (shape.layer || '0'));
