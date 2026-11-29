@@ -60,3 +60,42 @@ export function snapToIsometricGrid(
 export function nextIsoPlane(plane: IsoPlane): IsoPlane {
   return plane === 'LEFT' ? 'TOP' : plane === 'TOP' ? 'RIGHT' : 'LEFT';
 }
+
+/** Constrain a cursor point to the nearest of the two active isoplane axes. */
+export function constrainToIsoplaneAxis(
+  point: IsoPoint,
+  origin: IsoPoint,
+  spacing: number,
+  plane: IsoPlane,
+): IsoPoint {
+  if (![point.x, point.y, origin.x, origin.y].every(Number.isFinite)) {
+    throw new Error('Isometric axis coordinates must be finite.');
+  }
+  if (!Number.isFinite(spacing) || spacing <= 0) {
+    throw new Error('Isometric axis spacing must be greater than zero.');
+  }
+  if (!(plane in AXES)) throw new Error('Unsupported isometric plane.');
+  const [angleU, angleV] = AXES[plane];
+  const axes = [angleU, angleV].map(angle => ({
+    x: Math.cos(angle * Math.PI / 180),
+    y: Math.sin(angle * Math.PI / 180),
+  }));
+  const dx = point.x - origin.x;
+  const dy = point.y - origin.y;
+  let best: IsoPoint | null = null;
+  let bestDistance = Number.POSITIVE_INFINITY;
+  for (const axis of axes) {
+    const projected = dx * axis.x + dy * axis.y;
+    const steps = Math.round(projected / spacing);
+    const candidate = {
+      x: origin.x + steps * spacing * axis.x,
+      y: origin.y + steps * spacing * axis.y,
+    };
+    const distance = Math.hypot(candidate.x - point.x, candidate.y - point.y);
+    if (distance < bestDistance - 1e-12) {
+      best = candidate;
+      bestDistance = distance;
+    }
+  }
+  return best!;
+}
