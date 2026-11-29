@@ -17,7 +17,7 @@ import { fitViewportScale, pointInsideViewport, validatePaperLayout, type PaperL
 import { suggestPlotScale } from './cad-scale-assistant';
 import { applyDrawingSheetTemplate, DRAWING_SHEET_TEMPLATES, type SheetTemplateId } from './cad-sheet-templates';
 import { applyDraftingStandardPreset } from './cad-standard-presets';
-import { fitCadViewport } from './cad-viewport';
+import { fitCadViewport, type CadViewportShape } from './cad-viewport';
 import { calculateAngularDimension, calculateRadiusDimension, calculateDiameterDimension, calculateOrdinateDimension, calculateBaselineDimensions, calculateChainDimensions } from './cad-dimension-geometry';
 import { circleFromCenterRadius, circleFromCenterDiameter, circleFromDiameter, circleFromThreePoints, ellipseFromBounds, ellipseFromAxisEndpoints, arcFromThreePoints, arcFromCenterStartAngle } from './cad-primitives';
 import { buildBendCentreline, buildPipeLongitudinalProfile, buildPreliminaryBoq, buildReducerCentreline, buildTeeCentreline, connectWaterPorts, exportWaterNetworkToEpanet, getWaterPorts, validateWaterNetworkTopology } from './water-network-engineering';
