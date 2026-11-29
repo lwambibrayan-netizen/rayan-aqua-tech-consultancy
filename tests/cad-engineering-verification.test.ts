@@ -1,6 +1,6 @@
 import{describe,it,expect}from'vitest';
 import{auditEngineeringDrawing}from'../cad-engineering-verification';
-import{createDraftingDocument,DEFAULT_DRAWING_SHEET}from'../cad-drafting';
+import{createDraftingDocument}from'../cad-drafting';
 import{DIMENSION_STYLES}from'../cad-dimension-standards';
 import{synchronizeLayerTemplate}from'../cad-layer-standards';
 import{createWaterComponent}from'../water-cad';
@@ -33,6 +33,8 @@ describe('integrated engineering drawing audit',()=>{
   const style=DIMENSION_STYLES.ISO;
   const drafting=createDraftingDocument({layers,dimensionStyle:style});
   drafting.sheet.designer='Test Engineer';
+  drafting.sheet.checker='Test Checker';
+  drafting.sheet.approver='Test Approver';
   const result=auditEngineeringDrawing({drafting,waterCad:water,shapes:[],metresPerDrawingUnit:1,layerStandard:'WATER_UTILITY',dimensionStyle:style});
   expect(result.status).toBe('PASS');
   expect(result.errors).toBe(0);
