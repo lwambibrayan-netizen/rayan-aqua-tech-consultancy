@@ -1,0 +1,38 @@
+import { describe, expect, it } from 'vitest';
+import {
+  add3, bounds3, bounds3Intersect, identityMatrix4, invertMatrix4,
+  multiplyMatrix4, normalize3, quaternionFromAxisAngle, quaternionRotateVector,
+  transformPoint3, type Matrix4,
+} from '../cad-math';
+
+describe('AquaCAD 3D math foundation', () => {
+  it('performs guarded vector arithmetic and normalization', () => {
+    expect(add3({x:1,y:2,z:3},{x:2,y:3,z:4})).toEqual({x:3,y:5,z:7});
+    expect(normalize3({x:0,y:3,z:4})).toEqual({x:0,y:0.6,z:0.8});
+    expect(() => normalize3({x:0,y:0,z:0})).toThrow(/zero-length/);
+  });
+  it('rotates vectors using normalized axis-angle quaternions', () => {
+    const q=quaternionFromAxisAngle({x:0,y:0,z:2},Math.PI/2);
+    const rotated=quaternionRotateVector(q,{x:1,y:0,z:0});
+    expect(rotated.x).toBeCloseTo(0,12);
+    expect(rotated.y).toBeCloseTo(1,12);
+    expect(rotated.z).toBeCloseTo(0,12);
+  });
+  it('multiplies, inverts and applies column-major matrices', () => {
+    const translate=[...identityMatrix4()];translate[12]=10;translate[13]=-2;translate[14]=3;
+    const point=transformPoint3(translate,{x:1,y:2,z:3});
+    expect(point).toEqual({x:11,y:0,z:6});
+    const inverse=invertMatrix4(translate);
+    expect(transformPoint3(inverse,point)).toEqual({x:1,y:2,z:3});
+    expect(multiplyMatrix4(translate,inverse)).toEqual(identityMatrix4());
+    expect(() => invertMatrix4(Array(16).fill(0) as Matrix4)).toThrow(/singular/);
+  });
+  it('computes and intersects axis-aligned 3D bounds', () => {
+    const a=bounds3([{x:0,y:0,z:0},{x:2,y:3,z:4}])!;
+    const b=bounds3([{x:1,y:2,z:3},{x:5,y:5,z:5}])!;
+    const c=bounds3([{x:6,y:6,z:6}])!;
+    expect(bounds3Intersect(a,b)).toBe(true);
+    expect(bounds3Intersect(a,c)).toBe(false);
+    expect(bounds3([])).toBeNull();
+  });
+});
