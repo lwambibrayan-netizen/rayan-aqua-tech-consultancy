@@ -99,3 +99,9 @@ export function constrainToIsoplaneAxis(
   }
   return best!;
 }
+
+/** Recommended text baseline angle for the selected manual isoplane. */
+export function isoplaneTextRotationDeg(plane: IsoPlane): number {
+  if (!(plane in AXES)) throw new Error('Unsupported isoplane.');
+  return plane === 'LEFT' ? 150 : plane === 'TOP' ? 30 : 90;
+}
