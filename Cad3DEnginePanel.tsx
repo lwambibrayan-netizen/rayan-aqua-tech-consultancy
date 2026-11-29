@@ -495,7 +495,6 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
   const [isometricEnabled, setIsometricEnabled] = useState(false);
   const [isoplane, setIsoplane] = useState<IsoPlane>('TOP');
   const [gridSize, setGridSize] = useState(10);
-  const [hiddenLayers, setHiddenLayers] = useState<string[]>([]);
   const [snapMarker, setSnapMarker] = useState<SnapPoint | null>(null);
   const [selectedShapeId, setSelectedShapeId] = useState('');
   const [selectedShapeIds, setSelectedShapeIds] = useState<string[]>([]);
@@ -1852,8 +1851,8 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
   })() : '';
   const waterLayerName = (kind: WaterComponentKind) => kind === 'pipe' ? 'WATER_PIPE' : kind === 'valve' ? 'WATER_VALVE' : kind === 'chamber' ? 'WATER_CHAMBER' : ['tank','reservoir','source'].includes(kind) ? 'WATER_STRUCTURE' : 'WATER_FITTING';
   const layerNames = Array.from(new Set([...drafting.layers.map(item => item.name), ...shapes.map(shape => shape.layer || '0')])).sort();
-  const visibleShapes = shapes.filter(shape => !hiddenLayers.includes(shape.layer || '0') && drafting.layers.find(item => item.name === (shape.layer || '0'))?.visible !== false);
-  const renderedWaterComponents = waterCad.components.filter(component => drafting.layers.find(item => item.name === waterLayerName(component.kind))?.visible !== false && !hiddenLayers.includes(waterLayerName(component.kind))).map(component => {
+  const visibleShapes = shapes.filter(shape => drafting.layers.find(item => item.name === (shape.layer || '0'))?.visible !== false);
+  const renderedWaterComponents = waterCad.components.filter(component => drafting.layers.find(item => item.name === waterLayerName(component.kind))?.visible !== false).map(component => {
     const pts = component.geometry.map(point => ({ x: point.x / (calibratedMetresPerUnit || 1), y: point.y / (calibratedMetresPerUnit || 1) }));
     const p = pts[0] || {x:0,y:0};
     const selected = selectedWaterId === component.id;
@@ -2280,7 +2279,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
         {drafting.annotations.length > 0 && <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>{drafting.annotations.map(item => <button key={item.id} className="secondary-button" onClick={() => removeAnnotation(item.id)}>Delete {item.kind} · {item.id.slice(0,6)}</button>)}</div>}
         <div style={{display:'flex',flexWrap:'wrap',gap:7,alignItems:'center',borderTop:'1px solid #d8e1df',paddingTop:9,marginTop:9}}>
           <strong style={{fontSize:12}}>Layer visibility</strong>
-          {layerNames.map(name=><button key={name} className={hiddenLayers.includes(name)?'secondary-button':'primary-button'} onClick={()=>setHiddenLayers(current=>current.includes(name)?current.filter(item=>item!==name):[...current,name])} style={{padding:'6px 9px',fontSize:11}}>{hiddenLayers.includes(name)?'Show':'Hide'} {name}</button>)}
+          {layerNames.map(name=>{const visible=drafting.layers.find(item=>item.name===name)?.visible!==false;return <button key={name} className={visible?'primary-button':'secondary-button'} onClick={()=>setDrafting(current=>({...current,layers:current.layers.map(item=>item.name===name?{...item,visible:!visible}:item)}))} style={{padding:'6px 9px',fontSize:11}}>{visible?'Hide':'Show'} {name}</button>;})}
         </div>
       </div>
         </div>}
