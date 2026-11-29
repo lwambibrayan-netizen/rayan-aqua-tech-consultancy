@@ -1,6 +1,6 @@
 import{describe,it,expect}from'vitest';
 import{auditEngineeringDrawing}from'../cad-engineering-verification';
-import{createDraftingDocument}from'../cad-drafting';
+import{createDraftingDocument,DEFAULT_DRAWING_SHEET}from'../cad-drafting';
 import{DIMENSION_STYLES}from'../cad-dimension-standards';
 import{synchronizeLayerTemplate}from'../cad-layer-standards';
 import{createWaterComponent}from'../water-cad';
