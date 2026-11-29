@@ -206,6 +206,8 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await layerPanel.getByRole('button', { name: 'Hide all' }).click();
   await expect(page.getByLabel('Toggle visibility WATER_PIPE')).toContainText('○');
   await layerPanel.getByRole('button', { name: 'Show all' }).click();
+  await circleEntity.dispatchEvent('click', { bubbles: true });
+  await expect(page.locator('.aquacad-shell .alert').first()).toContainText('Entity selected.');
   await page.getByLabel('Lock WATER_PIPE').check();
   await ribbon.getByRole('tab', { name: 'Modify' }).click();
   await ribbonContent.getByRole('button', { name: 'Erase' }).click();
