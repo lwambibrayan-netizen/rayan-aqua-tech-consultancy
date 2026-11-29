@@ -18,7 +18,7 @@ const finiteCurve=(curve:CadCurve2D)=>{
 };
 const clamp=(t:number)=>Math.max(0,Math.min(1,t));
 const point=(center:Point2D,radius:number,angle:number):Point2D=>({x:center.x+radius*Math.cos(angle),y:center.y+radius*Math.sin(angle)});
-const angleOnSweep=(angle:number,start:number,sweep:number,tolerance=1e-10)=>{
+const angleOnSweep=(angle:number,start:number,sweep:number,tolerance=CAD_ANGULAR_TOLERANCE_RAD)=>{
   const tau=Math.PI*2,positive=(value:number)=>((value%tau)+tau)%tau;
   return sweep>0?positive(angle-start)<=sweep+tolerance:positive(start-angle)<=-sweep+tolerance;
 };
