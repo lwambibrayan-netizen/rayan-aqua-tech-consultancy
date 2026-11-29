@@ -1034,6 +1034,25 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
     setMessage(ids.length + ' selected CAD entity/entities deleted.');
   }
 
+  function selectSimilarByType() {
+    if (!selectedShape) { setMessage('Select an entity first.'); return; }
+    const ids = shapes.filter(shape => shape.type === selectedShape.type &&
+      drafting.layers.find(item => item.name === shape.layer)?.visible !== false).map(shape => shape.id);
+    setSelectedShapeIds(ids);
+    setSelectedShapeId(selectedShape.id);
+    setMessage('Selected ' + ids.length + ' visible ' + selectedShape.type.toUpperCase() + ' entities.');
+  }
+
+  function selectSimilarByLayer() {
+    if (!selectedShape) { setMessage('Select an entity first.'); return; }
+    const targetLayer = selectedShape.layer;
+    const ids = shapes.filter(shape => shape.layer === targetLayer &&
+      drafting.layers.find(item => item.name === shape.layer)?.visible !== false).map(shape => shape.id);
+    setSelectedShapeIds(ids);
+    setSelectedShapeId(selectedShape.id);
+    setMessage('Selected ' + ids.length + ' visible entities on layer ' + targetLayer + '.');
+  }
+
   function insertEngineeringBlock(atDrawingPoint?: Point2D) {
     if (!calibratedMetresPerUnit) { setMessage('Calibrate the drawing from a verified real length before inserting engineering objects at true scale.'); return; }
     try {
@@ -1860,6 +1879,8 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
                 <button title="Redo" onClick={()=>setHistory(current=>redoHistory(current))} disabled={!history.future.length}><i>↷</i><span>Redo</span></button>
                 <button title="Delete all selected entities" onClick={deleteSelectedShape} disabled={!selectedShapeIds.length}><i>⌫</i><span>Erase</span></button>
                 <button title="Clear selection" onClick={()=>setSelectedShapeIds([])}><i>⊡</i><span>Deselect</span></button>
+                <button title="Select all visible entities with the same type" onClick={selectSimilarByType} disabled={!selectedShape}><i>▤</i><span>Same Type</span></button>
+                <button title="Select all visible entities on the same layer" onClick={selectSimilarByLayer} disabled={!selectedShape}><i>▥</i><span>Same Layer</span></button>
               </div></div>
               <div className="aquacad-ribbon-group"><strong>Precision</strong><div className="aquacad-tool-grid">
                 <button className={snapEnabled?'selected':''} onClick={()=>setSnapEnabled(v=>!v)}><i>✣</i><span>Object Snap</span></button>
