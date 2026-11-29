@@ -101,18 +101,29 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange}:Props
     const rendered=new THREE.Mesh(geometry,material);scene.add(rendered);activeMeshRef.current=rendered;
   },[mesh]);
   useEffect(()=>{
-    if(!signature.replaceAll('\u0000',''))return;
     if(signature===lastRestoredRef.current)return;
     let cancelled=false;
-    void run(async()=>{
-      const a=initialModels?.a?await importOcctStep(initialModels.a):null;
-      const b=initialModels?.b?await importOcctStep(initialModels.b):null;
-      if(cancelled){if(a)await releaseOcctShape(a);if(b)await releaseOcctShape(b);return;}
-      setShapeA(a);setShapeB(b);setActive(initialModels?.active??'a');
-      const selected=(initialModels?.active??'a')==='b'?(b??a):(a??b);
-      if(selected)await showShape(selected);
+    if(!initialModels?.a&&!initialModels?.b){
+      const previousA=shapeA,previousB=shapeB;
+      setShapeA(null);setShapeB(null);setMesh(null);setInfo(null);
       lastRestoredRef.current=signature;
-      setMessage('Saved STEP solids restored into the OpenCascade kernel.');
+      void (async()=>{if(previousA)await releaseOcctShape(previousA);if(previousB)await releaseOcctShape(previousB);})();
+      return;
+    }
+    void run(async()=>{
+      let a:ShapeHandle|null=null,b:ShapeHandle|null=null;
+      try{
+        a=initialModels?.a?await importOcctStep(initialModels.a):null;
+        b=initialModels?.b?await importOcctStep(initialModels.b):null;
+        if(cancelled){if(a)await releaseOcctShape(a);if(b)await releaseOcctShape(b);return;}
+        const previousA=shapeA,previousB=shapeB;
+        setShapeA(a);setShapeB(b);setActive(initialModels?.active??'a');
+        const selected=(initialModels?.active??'a')==='b'?(b??a):(a??b);
+        if(selected)await showShape(selected);else{setMesh(null);setInfo(null);}
+        if(previousA)await releaseOcctShape(previousA);if(previousB)await releaseOcctShape(previousB);
+        lastRestoredRef.current=signature;
+        setMessage('Saved STEP solids restored into the OpenCascade kernel.');
+      }catch(error){if(a)await releaseOcctShape(a);if(b)await releaseOcctShape(b);throw error;}
     });
     return ()=>{cancelled=true;};
   // The signature represents persisted model content; local changes update the ref before notifying the parent.
