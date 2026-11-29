@@ -3,6 +3,7 @@ import {
   boundsOfPoints,
   createHistory,
   objectSnapCandidates,
+  chooseSnapCandidate,
   constrainPointToAngle,
   panViewport,
   pixelsPerMetreAtScale,
@@ -113,8 +114,7 @@ describe('CAD metric geometry foundation', () => {
 
 
 describe('CAD viewport, object snapping and edit history', () => {
-  it('chooses the closest snap and resolves near-equal distances by deterministic priority', async () => {
-    const { chooseSnapCandidate } = await import('../cad-geometry');
+  it('chooses the closest snap and resolves near-equal distances by deterministic priority', () => {
     const candidates = [
       { kind: 'NEAREST', distance: 4.1, point: { x: 4, y: 0 } },
       { kind: 'INTERSECTION', distance: 4.0, point: { x: 5, y: 0 } },
