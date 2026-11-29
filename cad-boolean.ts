@@ -170,7 +170,7 @@ export function cadPolygonSection(
   const dx=lineEnd.x-lineStart.x,dy=lineEnd.y-lineStart.y,length=Math.hypot(dx,dy);
   if(length<=tolerance)throw new Error('Section line must have non-zero length.');
   const direction={x:dx/length,y:dy/length};
-  const rings=source.geometry.coordinates;
+  const rings=[normalizeRing(subject.outer,tolerance),...(subject.holes??[]).map(ring=>normalizeRing(ring,tolerance))];
   const reach=[...subject.outer,...(subject.holes??[]).flat()].reduce((maximum,p)=>Math.max(maximum,Math.hypot(p.x-lineStart.x,p.y-lineStart.y)),1)*4+length*4+1;
   const a={x:lineStart.x-direction.x*reach,y:lineStart.y-direction.y*reach};
   const b={x:lineStart.x+direction.x*reach,y:lineStart.y+direction.y*reach};
