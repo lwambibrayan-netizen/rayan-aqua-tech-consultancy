@@ -387,6 +387,81 @@ export function objectSnapCandidates(
   return unique;
 }
 
+export type CircularArc2D = { start: Point2D; end: Point2D; bulge: number };
+
+/** Exact circular-arc snaps for bulged polyline segments. */
+export function circularArcSnapCandidates(
+  cursor: Point2D,
+  arcs: CircularArc2D[],
+  segments: Array<[Point2D, Point2D]> = [],
+  circles: Array<{ center: Point2D; radius: number }> = [],
+  referencePoint?: Point2D,
+  tolerance = CAD_PRECISION.tight.absolute,
+): SnapCandidate[] {
+  const candidates: SnapCandidate[] = [];
+  const arcData = arcs.flatMap(arc => {
+    const dx=arc.end.x-arc.start.x,dy=arc.end.y-arc.start.y,chord=Math.hypot(dx,dy),b=arc.bulge;
+    if (![arc.start.x,arc.start.y,arc.end.x,arc.end.y,b].every(Number.isFinite) || chord<=tolerance || Math.abs(b)<=1e-12) return [];
+    const offset=chord*(1-b*b)/(4*b);
+    const center={x:(arc.start.x+arc.end.x)/2-dy/chord*offset,y:(arc.start.y+arc.end.y)/2+dx/chord*offset};
+    const radius=chord*(1+b*b)/(4*Math.abs(b));
+    const start=Math.atan2(arc.start.y-center.y,arc.start.x-center.x),sweep=4*Math.atan(b);
+    const contains=(angle:number)=>{
+      const tau=Math.PI*2;
+      const delta=sweep>=0?(angle-start+tau)%tau:(start-angle+tau)%tau;
+      return delta<=Math.abs(sweep)+tolerance/Math.max(radius,1);
+    };
+    return [{...arc,center,radius,start,sweep,contains}];
+  });
+  const pushOnArc=(arc:typeof arcData[number],angle:number,kind:SnapCandidate['kind'])=>{
+    if(arc.contains(angle))candidates.push({point:{x:arc.center.x+arc.radius*Math.cos(angle),y:arc.center.y+arc.radius*Math.sin(angle)},kind});
+  };
+  for(const arc of arcData){
+    candidates.push({point:{...arc.start},kind:'ENDPOINT'},{point:{...arc.end},kind:'ENDPOINT'},{point:{...arc.center},kind:'CENTER'});
+    pushOnArc(arc,arc.start+arc.sweep/2,'MIDPOINT');
+    const cursorAngle=Math.atan2(cursor.y-arc.center.y,cursor.x-arc.center.x);
+    pushOnArc(arc,cursorAngle,'NEAREST');
+    [0,Math.PI/2,Math.PI,Math.PI*1.5].forEach(angle=>pushOnArc(arc,angle,'QUADRANT'));
+    if(referencePoint){
+      const vx=referencePoint.x-arc.center.x,vy=referencePoint.y-arc.center.y,d2=vx*vx+vy*vy;
+      if(d2>arc.radius*arc.radius+tolerance){
+        const base=Math.atan2(vy,vx),delta=Math.acos(Math.min(1,arc.radius/Math.sqrt(d2)));
+        pushOnArc(arc,base+delta,'TANGENT');pushOnArc(arc,base-delta,'TANGENT');
+      }
+      const referenceAngle=Math.atan2(vy,vx);
+      pushOnArc(arc,referenceAngle,'PERPENDICULAR');
+    }
+    for(const [a,b] of segments){
+      const dx=b.x-a.x,dy=b.y-a.y,fx=a.x-arc.center.x,fy=a.y-arc.center.y;
+      const A=dx*dx+dy*dy,B=2*(fx*dx+fy*dy),C=fx*fx+fy*fy-arc.radius*arc.radius;
+      if(A<=tolerance*tolerance)continue;
+      const discriminant=B*B-4*A*C;
+      if(discriminant < -tolerance)continue;
+      const root=Math.sqrt(Math.max(0,discriminant));
+      for(const t of [(-B-root)/(2*A),(-B+root)/(2*A)]){
+        if(t < -tolerance || t > 1+tolerance)continue;
+        const point={x:a.x+t*dx,y:a.y+t*dy},angle=Math.atan2(point.y-arc.center.y,point.x-arc.center.x);
+        if(arc.contains(angle))candidates.push({point,kind:'INTERSECTION'});
+      }
+    }
+    for(const circle of circles){
+      const dx=circle.center.x-arc.center.x,dy=circle.center.y-arc.center.y,d=Math.hypot(dx,dy);
+      if(d<=tolerance||d>arc.radius+circle.radius+tolerance||d<Math.abs(arc.radius-circle.radius)-tolerance)continue;
+      const along=(arc.radius*arc.radius-circle.radius*circle.radius+d*d)/(2*d);
+      const height=Math.sqrt(Math.max(0,arc.radius*arc.radius-along*along));
+      const base={x:arc.center.x+along*dx/d,y:arc.center.y+along*dy/d};
+      const offset={x:-dy*height/d,y:dx*height/d};
+      for(const point of [{x:base.x+offset.x,y:base.y+offset.y},{x:base.x-offset.x,y:base.y-offset.y}]){
+        const angle=Math.atan2(point.y-arc.center.y,point.x-arc.center.x);
+        if(arc.contains(angle))candidates.push({point,kind:'INTERSECTION'});
+      }
+    }
+  }
+  const unique:SnapCandidate[]=[];
+  for(const candidate of candidates)if(!unique.some(item=>item.kind===candidate.kind&&distance(item.point,candidate.point)<=tolerance))unique.push(candidate);
+  return unique;
+}
+
 export type HistoryState<T> = {
   past: T[];
   present: T;
