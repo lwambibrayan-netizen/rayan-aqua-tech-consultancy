@@ -305,9 +305,12 @@ function segmentIntersection(a: Point2D, b: Point2D, c: Point2D, d: Point2D): Po
 function getSegments(shapes: Shape[]): Array<[Point2D, Point2D]> {
   const segments: Array<[Point2D, Point2D]> = [];
   shapes.forEach(shape => {
-    if (shape.type === 'line' || shape.type === 'polyline') {
-      const expanded=shape.type==='polyline'?expandedPolylinePoints(shape):shape.points;
-      for (let i = 0; i < expanded.length - 1; i++) segments.push([expanded[i], expanded[i + 1]]);
+    if (shape.type === 'line') {
+      for (let i = 0; i < shape.points.length - 1; i++) segments.push([shape.points[i], shape.points[i + 1]]);
+    } else if (shape.type === 'polyline') {
+      for (let i = 0; i < shape.points.length - 1; i++) {
+        if (Math.abs(shape.bulges?.[i] || 0) <= 1e-12) segments.push([shape.points[i], shape.points[i + 1]]);
+      }
     } else if (shape.type === 'rect') {
       const [a, b] = shape.points;
       const corners = [a, { x: b.x, y: a.y }, b, { x: a.x, y: b.y }];
