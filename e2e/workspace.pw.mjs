@@ -128,7 +128,7 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await ribbonContent.getByRole('button', { name: 'Place text' }).click();
   await cadCanvas.click({ position: { x: 180, y: 160 } });
   const isoText = cadCanvas.locator('text').filter({ hasText: 'ISO TEXT CHECK' });
-  await expect(isoText).toHaveAttribute('transform', /rotate\\(30/);
+  await expect(isoText).toHaveAttribute('transform', /rotate\(30/);
   await ribbon.getByRole('tab', { name: 'Home' }).click();
   await isometricToggle.click();
   await expect(isometricToggle).not.toHaveClass(/selected/);
