@@ -43,6 +43,7 @@ type Props = {
   onSave: (data: any) => Promise<void> | void;
 };
 type SnapPoint = { point: Point2D; kind: string; distance: number };
+const RUNNING_SNAP_MODES = ['ENDPOINT','MIDPOINT','CENTER','QUADRANT','INTERSECTION','PERPENDICULAR','TANGENT','NEAREST'] as const;
 type SelectedShape = Shape | null;
 
 const makeId = () => Math.random().toString(36).slice(2, 10);
@@ -311,7 +312,7 @@ function getSegments(shapes: Shape[]): Array<[Point2D, Point2D]> {
   return segments;
 }
 
-function findSnap(svg: SVGSVGElement, cursor: Point2D, shapes: Shape[], enabled: boolean, waterCad?: WaterCadDocument, metresPerDrawingUnit = 1, referencePoint?: Point2D): SnapPoint | null {
+function findSnap(svg: SVGSVGElement, cursor: Point2D, shapes: Shape[], enabled: boolean, waterCad?: WaterCadDocument, metresPerDrawingUnit = 1, referencePoint?: Point2D, enabledKinds: ReadonlySet<string> = new Set(RUNNING_SNAP_MODES)): SnapPoint | null {
   if (!enabled) return null;
   let best: SnapPoint | null = null;
   const candidates = getSnapCandidates(shapes, cursor);
@@ -344,6 +345,7 @@ function findSnap(svg: SVGSVGElement, cursor: Point2D, shapes: Shape[], enabled:
     }
   }
   const eligible = candidates.flatMap(candidate => {
+    if (!enabledKinds.has(candidate.kind) && !candidate.kind.startsWith('PORT ')) return [];
     const distance = screenDistance(svg, cursor, candidate.point);
     return distance <= SNAP_PIXELS ? [{ ...candidate, distance }] : [];
   });
@@ -467,6 +469,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
       ? initialData.calibratedMetresPerUnit : null
   );
   const [snapEnabled, setSnapEnabled] = useState(true);
+  const [snapModes, setSnapModes] = useState<Record<string, boolean>>(() => Object.fromEntries(RUNNING_SNAP_MODES.map(kind => [kind, true])));
   const [orthoEnabled, setOrthoEnabled] = useState(false);
   const [polarEnabled, setPolarEnabled] = useState(false);
   const [polarIncrement, setPolarIncrement] = useState(15);
@@ -541,7 +544,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
   const activePaperViewport = activePaperLayout?.viewports[0];
 
   function resolveDraftPoint(svg: SVGSVGElement, raw: Point2D) {
-    const objectSnap = findSnap(svg, raw, shapes, snapEnabled, waterCad, calibratedMetresPerUnit || 1, draft.length ? draft[draft.length - 1] : waterDraft.length ? waterDraft[waterDraft.length - 1] : undefined);
+    const objectSnap = findSnap(svg, raw, shapes, snapEnabled, waterCad, calibratedMetresPerUnit || 1, draft.length ? draft[draft.length - 1] : waterDraft.length ? waterDraft[waterDraft.length - 1] : undefined, new Set(Object.keys(snapModes).filter(kind => snapModes[kind])));
     let point = objectSnap?.point || raw;
     if (!objectSnap && gridSnapEnabled && gridSize > 0) {
       point = { x: Math.round(point.x / gridSize) * gridSize, y: Math.round(point.y / gridSize) * gridSize };
@@ -1858,7 +1861,16 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
                 <button className={orthoEnabled?'selected':''} onClick={()=>setOrthoEnabled(v=>!v)}><i>⊥</i><span>Ortho</span></button>
                 <button className={gridSnapEnabled?'selected':''} onClick={()=>setGridSnapEnabled(v=>!v)}><i>▦</i><span>Grid Snap</span></button>
                 <button className={polarEnabled?'selected':''} onClick={()=>setPolarEnabled(v=>!v)}><i>∠</i><span>Polar</span></button>
-              </div></div>
+              </div>
+              <details className="aquacad-snap-options">
+                <summary>Configure running object snaps</summary>
+                <div style={{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:'6px 10px',padding:'8px 2px'}}>
+                  {RUNNING_SNAP_MODES.map(kind=><label key={kind} style={{display:'flex',alignItems:'center',gap:5,fontSize:11}}>
+                    <input type="checkbox" checked={Boolean(snapModes[kind])} onChange={event=>setSnapModes(current=>({...current,[kind]:event.target.checked}))}/>{kind}
+                  </label>)}
+                </div>
+              </details>
+              </div>
               <div className="aquacad-ribbon-group"><strong>Clipboard & Files</strong><div className="aquacad-tool-grid">
                 <button onClick={saveDrawing} disabled={busy}><i>▣</i><span>Save</span></button>
                 <button onClick={()=>fileRef.current?.click()}><i>⇩</i><span>Open / Import</span></button>
