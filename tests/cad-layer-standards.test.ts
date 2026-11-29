@@ -39,6 +39,12 @@ describe('professional drawing standards', () => {
     expect(LAYER_STANDARD_TEMPLATES.CIVIL_SITE.some(layer => layer.name === 'C-CONTOUR-MAJOR')).toBe(true);
     expect(LAYER_STANDARD_TEMPLATES.MECHANICAL.some(layer => layer.name === 'M-EQUIPMENT')).toBe(true);
   });
+  it('calculates metric, ANSI and architectural paper dimensions in millimetres', () => {
+    const base = createDraftingDocument().sheet;
+    expect(sheetDimensionsMm({ ...base, size: 'ANSI_A', orientation: 'landscape' })).toEqual({ widthMm: 279.4, heightMm: 215.9 });
+    expect(sheetDimensionsMm({ ...base, size: 'ANSI_E', orientation: 'portrait' })).toEqual({ widthMm: 863.6, heightMm: 1117.6 });
+    expect(sheetDimensionsMm({ ...base, size: 'ARCH_D', orientation: 'landscape' })).toEqual({ widthMm: 914.4, heightMm: 609.6 });
+  });
   it('supports validated custom paper sizes', () => {
     const doc = createDraftingDocument({ sheet: { ...createDraftingDocument().sheet, size: 'CUSTOM', widthMm: 500, heightMm: 700 } });
     expect(sheetDimensionsMm(doc.sheet)).toEqual({ widthMm: 500, heightMm: 700 });
