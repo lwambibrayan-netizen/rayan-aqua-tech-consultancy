@@ -34,6 +34,7 @@ export function quaternionFromAxisAngle(axis:Vec3,angleRadians:number):Quaternio
 }
 export function normalizeQuaternion(q:Quaternion,tolerance=1e-12):Quaternion {
   if(![q.x,q.y,q.z,q.w].every(Number.isFinite))throw new Error('Quaternion components must be finite.');
+  if(!Number.isFinite(tolerance)||tolerance<0)throw new Error('Quaternion tolerance must be finite and non-negative.');
   const length=Math.hypot(q.x,q.y,q.z,q.w);
   if(length<=tolerance)throw new Error('Cannot normalize a zero-length quaternion.');
   return {x:q.x/length,y:q.y/length,z:q.z/length,w:q.w/length};
@@ -115,7 +116,7 @@ function validateObb(box:OrientedBounds3,tolerance:number):void {
   }
 }
 /** Separating-axis test over the 3+3 face normals and 9 edge cross-products. */
-export function orientedBounds3Intersect(a:OrientedBounds3,b:OrientedBounds3,tolerance=1e-10):boolean {
+export function orientedBounds3Intersect(a:OrientedBounds3,b:OrientedBounds3,tolerance: number=1e-10):boolean {
   if(!Number.isFinite(tolerance)||tolerance<0)throw new Error('OBB tolerance must be finite and non-negative.');
   validateObb(a,Math.max(tolerance,1e-12));validateObb(b,Math.max(tolerance,1e-12));
   const candidates:Vec3[]=[...a.axes,...b.axes];
