@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createHistory, pushHistory, undoHistory, redoHistory, objectSnapCandidates, constrainPointToAngle, chooseSnapCandidate } from './cad-geometry';
-import { snapToIsometricGrid, nextIsoPlane, type IsoPlane } from './cad-isometric';
+import { snapToIsometricGrid, constrainToIsoplaneAxis, nextIsoPlane, type IsoPlane } from './cad-isometric';
 import { moveEntities, copyEntities, rotateEntities, mirrorEntities, stretchEntities, rectangularArray, trimLine, extendLine, offsetLine, offsetPolyline, selectEntitiesInWindow, chamferPolylineCorner, filletPolylineCorner, editEntityGrip, scaleEntities, validateCadEntities, trimPolylineSegment, extendPolylineSegment } from './cad-editing';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -551,7 +551,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
     let point = objectSnap?.point || raw;
     const anchor = draft.length ? draft[draft.length - 1] : waterDraft.length ? waterDraft[waterDraft.length - 1] : null;
     if (!objectSnap && anchor && isometricEnabled) {
-      point = snapToIsometricGrid(point, anchor, gridSize, isoplane);
+      point = snapToIsometricGrid(constrainToIsoplaneAxis(point, anchor, gridSize, isoplane), anchor, gridSize, isoplane);
     } else if (!objectSnap && gridSnapEnabled && gridSize > 0) {
       point = { x: Math.round(point.x / gridSize) * gridSize, y: Math.round(point.y / gridSize) * gridSize };
     }
