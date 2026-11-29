@@ -48,14 +48,27 @@ export function checkTopology(topology:CadTopology):TopologyIssue[] {
   for(const edge of topology.edges){
     if(!vertexIds.has(edge.startVertex)||!vertexIds.has(edge.endVertex))issues.push({code:'MISSING_VERTEX',message:'Edge references a missing endpoint vertex.',entityId:edge.id});
     if(edge.startVertex===edge.endVertex)issues.push({code:'DEGENERATE_EDGE',message:'Edge endpoints must be distinct.',entityId:edge.id});
-    for(const faceId of edge.adjacentFaces)if(!faceIds.has(faceId))issues.push({code:'MISSING_FACE',message:'Edge references a missing adjacent face.',entityId:edge.id});
+    for(const faceId of edge.adjacentFaces){
+      if(!faceIds.has(faceId))issues.push({code:'MISSING_FACE',message:'Edge references a missing adjacent face.',entityId:edge.id});
+      else if(!topology.faces.find(face=>face.id===faceId)?.edgeIds.includes(edge.id))issues.push({code:'ADJACENCY_MISMATCH',message:'Edge-to-face adjacency is not reciprocated by the face boundary.',entityId:edge.id});
+    }
   }
-  for(const face of topology.faces)for(const edgeId of face.edgeIds)if(!edgeIds.has(edgeId))
-    issues.push({code:'MISSING_EDGE',message:'Face references a missing boundary edge.',entityId:face.id});
+  for(const face of topology.faces)for(const edgeId of face.edgeIds){
+    if(!edgeIds.has(edgeId))issues.push({code:'MISSING_EDGE',message:'Face references a missing boundary edge.',entityId:face.id});
+    else if(!topology.edges.find(edge=>edge.id===edgeId)?.adjacentFaces.includes(face.id))issues.push({code:'ADJACENCY_MISMATCH',message:'Face-to-edge adjacency is not reciprocated by the edge.',entityId:face.id});
+  }
   for(const shell of topology.shells){
+    if(duplicates(shell.faceIds).length)issues.push({code:'DUPLICATE_FACE_REFERENCE',message:'Shell contains duplicate face references.',entityId:shell.id});
     const faceSet=new Set(shell.faceIds);
     if(shell.faceIds.some(id=>!faceIds.has(id)))issues.push({code:'MISSING_FACE',message:'Shell references a missing face.',entityId:shell.id});
     const shellEdges=topology.edges.filter(edge=>edge.adjacentFaces.some(id=>faceSet.has(id)));
+    if(shell.faceIds.length>1){
+      const visited=new Set<string>(),queue=[shell.faceIds[0]];
+      while(queue.length){const current=queue.shift()!;if(visited.has(current))continue;visited.add(current);
+        for(const edge of shellEdges)if(edge.adjacentFaces.includes(current))for(const adjacent of edge.adjacentFaces)if(faceSet.has(adjacent)&&!visited.has(adjacent))queue.push(adjacent);
+      }
+      if(visited.size!==faceSet.size)issues.push({code:'DISCONNECTED_SHELL',message:'Shell faces do not form one connected component.',entityId:shell.id});
+    }
     for(const edge of shellEdges){
       const count=edge.adjacentFaces.filter(id=>faceSet.has(id)).length;
       if(count===1)issues.push({code:'OPEN_SHELL',message:'Shell has a boundary edge with only one adjacent face.',entityId:edge.id});
