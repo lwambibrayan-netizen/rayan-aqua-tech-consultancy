@@ -315,7 +315,7 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await page.getByLabel('Toggle visibility WATER_PIPE').click();
   await ribbon.getByRole('tab', { name: 'Home' }).click();
   await page.getByRole('button', { name: 'Save', exact: true }).first().click();
-  await expect(page.getByText(/Saved to Voi Water Supply E2E/)).toBeVisible();
+  await expect(page.getByText(/Drawing, water network and drafting annotations saved to this project/)).toBeVisible();
   expect(workspace.getSavedCadDocument()?.drafting?.layers?.find(layer => layer.name === 'WATER_PIPE')?.visible).toBe(false);
 
   await page.getByRole('tab', { name: '3D Modeling' }).click();
