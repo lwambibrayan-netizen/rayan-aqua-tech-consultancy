@@ -264,7 +264,8 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await cadCanvas.click({ position: { x: 300, y: 240 } });
   await ribbonContent.getByRole('button', { name: 'Finish Polyline' }).click();
   await expect(page.getByText(/Polyline finished/).first()).toBeVisible();
-  await expect(cadCanvas.locator('path[data-shape-id]').last()).toHaveAttribute('stroke', '#087e83');
+  await expect(currentLayer).toHaveValue('0');
+  await expect(cadCanvas.locator('path[data-shape-id]').last()).toHaveAttribute('stroke', '#ffffff');
 
   await ribbonContent.getByRole('button', { name: 'Circle' }).click();
   await ribbonContent.getByLabel('Circle method').selectOption('center-radius');
