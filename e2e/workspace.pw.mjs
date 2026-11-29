@@ -70,17 +70,20 @@ async function prepareWorkspace(page) {
         await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ document: savedCadDocument ? { data: savedCadDocument, version: 1, updatedAt: new Date().toISOString() } : null }) });
       } else {
         const body = request.postDataJSON();
-        savedCadDocument = body?.data ?? {};
+        savedCadDocument = body?.data ?? body?.document?.data ?? body;
+        console.log('E2E CAD save payload keys:', Object.keys(body ?? {}).join(','), 'document keys:', Object.keys(savedCadDocument ?? {}).join(','));
         await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ document: { data: savedCadDocument, version: 1, updatedAt: new Date().toISOString() } }) });
       }
       return;
     }
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) });
   });
+  return { getSavedCadDocument: () => savedCadDocument };
 }
 
 test('engineer opens a project, verifies precision drafting, saves and opens 3D', async ({ page }) => {
-  await prepareWorkspace(page);
+  test.setTimeout(180_000);
+  const workspace = await prepareWorkspace(page);
   await page.goto('/');
   await expect(page.getByRole('button', { name: /Projects/ }).first()).toBeVisible();
   await page.getByRole('button', { name: /Projects/ }).first().click();
@@ -200,6 +203,7 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await expect(kernelPanel.getByText(/STEP model imported, checked and saved/)).toBeVisible({ timeout: 60_000 });
   await page.getByRole('button', { name: 'Save', exact: true }).first().click();
   await expect(page.getByText(/Saved to Voi Water Supply E2E/)).toBeVisible();
+  await expect.poll(() => workspace.getSavedCadDocument()?.occtStepModels?.a, { timeout: 60_000 }).toBeTruthy();
 
   await page.reload();
   await page.getByRole('button', { name: /Projects/ }).first().click();
