@@ -160,6 +160,17 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await ribbon.getByRole('tab', { name: 'Drafting' }).click();
   await expect(page.locator('.aquacad-shell [data-cad-ribbon-panel="drafting"]')).toBeVisible();
   await expect(page.locator('.aquacad-shell [data-cad-ribbon-panel="drafting"]')).toContainText('Dimensions, annotations, layers & drawing sheets');
+  const draftingPanel = page.locator('.aquacad-shell [data-cad-ribbon-panel="drafting"]');
+  await draftingPanel.getByLabel('Drawing sheet template').selectOption('WATER_ISOMETRIC');
+  await draftingPanel.getByRole('button', { name: 'Apply sheet template' }).click();
+  await expect(draftingPanel.getByLabel('Drawing title')).toHaveValue('Water Pipe Isometric');
+  await expect(draftingPanel.getByLabel('Plot scale')).toHaveValue('1:20');
+  await draftingPanel.getByRole('button', { name: 'Add sheet' }).click();
+  await draftingPanel.locator('details').filter({ hasText: 'Drawing index' }).locator('summary').click();
+  await expect(draftingPanel.getByLabel('Search drawing index')).toBeVisible();
+  await draftingPanel.getByLabel('Search drawing index').fill('RA-WTR-002');
+  await expect(draftingPanel.getByRole('button', { name: 'RA-WTR-002' })).toBeVisible();
+  await draftingPanel.getByLabel('Search drawing index').fill('');
   await page.getByLabel('New layer name').fill('QA_TEMP');
   await page.locator('.aquacad-shell [data-cad-ribbon-panel="drafting"]').getByRole('button', { name: 'Add layer' }).click();
   await expect(page.locator('.aquacad-shell [data-cad-ribbon-panel="drafting"] [data-layer-name="QA_TEMP"]')).toBeVisible();
