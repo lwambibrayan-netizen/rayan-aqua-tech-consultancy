@@ -12,7 +12,7 @@ export type DraftLayer = {
 export type DraftPoint = { x: number; y: number };
 export type DraftAnchorReference = { entityId: string; pointIndex: number };
 export type DraftAnnotation =
-  | { id: string; kind: 'linear' | 'aligned'; layer: string; a: DraftPoint; b: DraftPoint; offsetM: number; textOverride?: string; precision: number; association?: { a?: DraftAnchorReference; b?: DraftAnchorReference } }
+  | { id: string; kind: 'linear' | 'aligned'; layer: string; a: DraftPoint; b: DraftPoint; offsetM: number; textOverride?: string; precision: number; textRotationDeg?: number; association?: { a?: DraftAnchorReference; b?: DraftAnchorReference } }
   | { id: string; kind: 'radial'; layer: string; circleId?: string; center: DraftPoint; radiusM: number; dimensionType: 'radius' | 'diameter'; leaderAngleRad: number; precision: number }
   | { id: string; kind: 'angular'; layer: string; vertex: DraftPoint; rayA: DraftPoint; rayB: DraftPoint; offsetM: number; precision: number; association?: { vertex?: DraftAnchorReference; rayA?: DraftAnchorReference; rayB?: DraftAnchorReference } }
   | { id: string; kind: 'text'; layer: string; at: DraftPoint; text: string; heightMm: number; rotationDeg: number }
