@@ -192,6 +192,10 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await expect(pan).toHaveAttribute('aria-pressed', 'false');
   await pan.click();
   await expect(pan).toHaveAttribute('aria-pressed', 'true');
+  const viewBeforePan = await cadCanvas.getAttribute('viewBox');
+  await cadCanvas.dragTo(cadCanvas, { sourcePosition: { x: 500, y: 300 }, targetPosition: { x: 540, y: 330 } });
+  const viewAfterPan = await cadCanvas.getAttribute('viewBox');
+  expect(viewAfterPan).not.toBe(viewBeforePan);
   await page.getByRole('button', { name: 'Zoom Extents' }).click();
 
   await page.getByRole('button', { name: 'Save', exact: true }).first().click();
