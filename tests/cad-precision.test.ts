@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CAD_PRECISION,
   classifySegmentIntersection,
+  findSelfIntersections,
   toleranceAtScale,
   type Segment2D,
 } from '../cad-precision';
@@ -46,5 +47,22 @@ describe('AquaCAD precision policy', () => {
       kind: 'point', point: { x: 0, y: 0 },
     });
     expect(classifySegmentIntersection(segment(0, 0, 1000, 0), segment(0, 1e-4, 1000, 1.0001))).toEqual({ kind: 'none' });
+  });
+});
+
+describe('CAD polyline validity predicates', () => {
+  it('detects non-adjacent crossings but ignores adjacent and closing edges', () => {
+    expect(findSelfIntersections([
+      {x:0,y:0},{x:2,y:2},{x:0,y:2},{x:2,y:0},{x:0,y:0},
+    ], true)).toEqual([{firstSegment:0,secondSegment:2,kind:'point'}]);
+    expect(findSelfIntersections([
+      {x:0,y:0},{x:2,y:0},{x:2,y:2},{x:0,y:2},{x:0,y:0},
+    ], true)).toEqual([]);
+  });
+
+  it('reports overlapping non-adjacent segments as invalid geometry', () => {
+    expect(findSelfIntersections([
+      {x:0,y:0},{x:4,y:0},{x:4,y:2},{x:1,y:0},{x:0,y:0},
+    ], true).some(hit => hit.kind === 'overlap')).toBe(true);
   });
 });
