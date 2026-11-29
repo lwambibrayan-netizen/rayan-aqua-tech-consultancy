@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  chamferPolylineCorner, copyEntities, editEntityGrip, extendLine, extendPolylineSegment, filletPolylineCorner,
+  applyCadEditSafely, chamferPolylineCorner, copyEntities, editEntityGrip, extendLine, extendPolylineSegment, filletPolylineCorner,
   mirrorEntities, moveEntities, offsetLine, offsetPolyline, rectangularArray, rotateEntities,
   stretchEntities, trimLine, trimPolylineSegment, selectEntitiesInWindow, scaleEntities, validateCadEntities, type CadEditableEntity,
 } from '../cad-editing';
@@ -8,6 +8,23 @@ import {
 const line: CadEditableEntity = { id: 'l1', type: 'line', points: [{ x: 0, y: 0 }, { x: 10, y: 0 }], layer: 'WATER' };
 
 describe('CAD editing geometry operations', () => {
+  it('applies valid edits atomically and leaves source unchanged on failure', () => {
+    const valid = applyCadEditSafely([line], snapshot => moveEntities(snapshot, {x:1,y:2}));
+    expect(valid.ok).toBe(true);
+    if (valid.ok) expect(valid.entities[0].points[0]).toEqual({x:1,y:2});
+    expect(line.points[0]).toEqual({x:0,y:0});
+
+    const invalid = applyCadEditSafely([line], snapshot => {
+      snapshot[0].points[1] = {x:0,y:0};
+      return snapshot;
+    });
+    expect(invalid.ok).toBe(false);
+    expect(line.points[1]).toEqual({x:10,y:0});
+
+    const thrown = applyCadEditSafely([line], () => { throw new Error('edit rejected'); });
+    expect(thrown).toEqual({ok:false,issues:['edit rejected']});
+  });
+
   it('moves and copies entities without mutating originals', () => {
     expect(moveEntities([line], { x: 2, y: 3 })[0].points).toEqual([{ x: 2, y: 3 }, { x: 12, y: 3 }]);
     const copied = copyEntities([line], { x: 0, y: 5 }, () => 'copy-1');
