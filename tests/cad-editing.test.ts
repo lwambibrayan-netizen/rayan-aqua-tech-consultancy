@@ -130,6 +130,12 @@ describe('CAD editing geometry operations', () => {
   });
 
 
+  it('counts collinear edge overlap as a crossing-window contact', () => {
+    const alongBottom: CadEditableEntity = { id: 'edge-overlap', type: 'line', points: [{x:-2,y:0},{x:12,y:0}], layer: 'WATER' };
+    expect(selectEntitiesInWindow([alongBottom], {minX:0,minY:0,maxX:10,maxY:10}, true)).toHaveLength(1);
+    expect(selectEntitiesInWindow([alongBottom], {minX:0,minY:0,maxX:10,maxY:10}, false)).toHaveLength(0);
+  });
+
   it('uses the circular arc rather than the tangent chord for crossing selection', () => {
     const poly:CadEditableEntity={id:'arc',type:'polyline',points:[{x:0,y:0},{x:10,y:0},{x:10,y:10}],layer:'WATER'};
     const fillet=filletPolylineCorner(poly,1,2);
