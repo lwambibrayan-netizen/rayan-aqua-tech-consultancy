@@ -62,7 +62,6 @@ export function curveSplit(curve:CadCurve2D,t:number):[CadCurve2D,CadCurve2D] {
   finiteCurve(curve);if(!Number.isFinite(t)||t<=0||t>=1)throw new Error('Curve split parameter must be strictly inside (0,1).');
   if(curve.kind==='line'){const middle=curvePointAt(curve,t);return [{...curve,end:middle},{...curve,start:middle}];}
   if(curve.kind==='circle'){
-    const start=curvePointAt(curve,0),middle=curvePointAt(curve,t);
     return [{kind:'arc',center:curve.center,radius:curve.radius,startAngle:0,sweep:Math.PI*2*t},
       {kind:'arc',center:curve.center,radius:curve.radius,startAngle:Math.PI*2*t,sweep:Math.PI*2*(1-t)}];
   }
