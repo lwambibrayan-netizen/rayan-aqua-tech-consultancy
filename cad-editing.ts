@@ -588,7 +588,7 @@ export type CadGeometryRepairResult<T extends CadEditableEntity> =
  */
 export function repairCadPolyline<T extends CadEditableEntity>(
   entity: T,
-  tolerance = CAD_PRECISION.tight.absolute,
+  tolerance: number = CAD_PRECISION.tight.absolute,
 ): CadGeometryRepairResult<T> {
   if (entity.type !== 'polyline') return { ok: false, issues: ['Only polyline entities can be repaired by this operation.'] };
   if (!Number.isFinite(tolerance) || tolerance <= 0) return { ok: false, issues: ['Repair tolerance must be a finite positive value.'] };
