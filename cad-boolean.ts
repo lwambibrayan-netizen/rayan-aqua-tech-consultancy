@@ -9,7 +9,7 @@
 import { difference, featureCollection, intersect, polygon, union } from '@turf/turf';
 import type { Feature, MultiPolygon, Polygon } from 'geojson';
 import type { Point2D } from './cad-geometry';
-import { CAD_PRECISION, toleranceAtScale } from './cad-precision';
+import { CAD_PRECISION, classifySegmentIntersection, toleranceAtScale } from './cad-precision';
 
 export type CadLinearRing = readonly Point2D[];
 export type CadPolygonInput = Readonly<{ outer: CadLinearRing; holes?: readonly CadLinearRing[] }>;
