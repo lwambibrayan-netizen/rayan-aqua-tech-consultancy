@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyCadPolygonBooleanSafely, cadPolygonBoolean, type CadPolygonInput } from '../cad-boolean';
+import { applyCadPolygonBooleanSafely, cadPolygonBoolean, cadPolygonSplit, type CadPolygonInput } from '../cad-boolean';
 
 const square = (x: number, y: number, size: number): CadPolygonInput => ({
   outer: [{x,y},{x:x+size,y},{x:x+size,y:y+size},{x,y:y+size},{x,y}],
@@ -81,6 +81,19 @@ describe('AquaCAD planar polygon booleans', () => {
       expect(subtracted?geometryArea(subtracted):0).toBeCloseTo(areaA-intersection,6);
       expect(intersected?geometryArea(intersected):0).toBeCloseTo(intersection,6);
     }
+  });
+
+
+  it('splits a polygon into two area-preserving sides', () => {
+    const result=cadPolygonSplit(square(0,0,10),{x:5,y:-1},{x:5,y:11});
+    expect(result.positive).not.toBeNull();
+    expect(result.negative).not.toBeNull();
+    expect(geometryArea(result.positive!)+geometryArea(result.negative!)).toBeCloseTo(100,8);
+  });
+  it('handles tangent split lines and rejects degenerate split lines', () => {
+    const tangent=cadPolygonSplit(square(0,0,10),{x:0,y:-2},{x:0,y:12});
+    expect(geometryArea(tangent.positive!)+geometryArea(tangent.negative!)).toBeCloseTo(100,8);
+    expect(() => cadPolygonSplit(square(0,0,10),{x:1,y:1},{x:1,y:1})).toThrow(/non-zero length/);
   });
 
 });
