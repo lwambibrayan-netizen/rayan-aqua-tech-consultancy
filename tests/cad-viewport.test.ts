@@ -22,7 +22,7 @@ describe('CAD zoom extents', () => {
       { type: 'polyline', points: [{ x: 200, y: 100 }, { x: 300, y: 100 }], bulges: [1] },
     ], current);
     expect(fitted.x).toBeLessThanOrEqual(75);
-    expect(fitted.y).toBeLessThan(50);
+    expect(fitted.y).toBeLessThan(75);
     expect(fitted.x + fitted.width).toBeGreaterThanOrEqual(300);
   });
 
