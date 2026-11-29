@@ -178,16 +178,17 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await page.getByRole('tab', { name: '3D Modeling' }).click();
   await page.getByRole('button', { name: /Open 3D View/ }).click();
   await expect(page.getByText('Interactive 3D model viewport')).toBeVisible();
-  await expect(page.getByText('OpenCascade solid kernel')).toBeVisible();
-  await page.getByRole('button', { name: 'Create 2 m box' }).click();
-  await expect(page.getByText(/Valid OpenCascade solid/)).toBeVisible();
-  await page.getByRole('button', { name: 'Create cylinder' }).click();
-  await expect(page.getByText(/Operand B loaded/)).toBeVisible();
-  await page.getByRole('button', { name: 'Cut', exact: true }).click();
-  await expect(page.getByText(/Valid OpenCascade solid/)).toBeVisible();
+  const kernelPanel = page.locator('section.panel').filter({ hasText: 'OpenCascade solid kernel' });
+  await expect(kernelPanel).toBeVisible();
+  await kernelPanel.getByRole('button', { name: 'Create 2 m box' }).click();
+  await expect(kernelPanel.getByText(/Valid OpenCascade solid/)).toBeVisible();
+  await kernelPanel.getByRole('button', { name: 'Create cylinder' }).click();
+  await expect(kernelPanel.getByText(/Operand B loaded/)).toBeVisible();
+  await kernelPanel.getByRole('button', { name: 'Cut', exact: true }).click();
+  await expect(kernelPanel.getByText(/Valid OpenCascade solid/)).toBeVisible();
   const [stepDownload] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('button', { name: 'Export STEP' }).click(),
+    kernelPanel.getByRole('button', { name: 'Export STEP' }).click(),
   ]);
   expect(stepDownload.suggestedFilename()).toMatch(/\\.step$/i);
   await page.getByRole('button', { name: 'Save', exact: true }).first().click();
