@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { createHistory, pushHistory, undoHistory, redoHistory, objectSnapCandidates, constrainPointToAngle, chooseSnapCandidate } from './cad-geometry';
+import { createHistory, pushHistory, undoHistory, redoHistory, objectSnapCandidates, constrainPointToAngle, DEFAULT_SNAP_PRIORITY } from './cad-geometry';
 import { snapToIsometricGrid, constrainToIsoplaneAxis, nextIsoPlane, type IsoPlane } from './cad-isometric';
 import { moveEntities, copyEntities, rotateEntities, mirrorEntities, stretchEntities, rectangularArray, trimLine, extendLine, offsetLine, offsetPolyline, selectEntitiesInWindow, chamferPolylineCorner, filletPolylineCorner, editEntityGrip, scaleEntities, validateCadEntities, trimPolylineSegment, extendPolylineSegment } from './cad-editing';
 import * as THREE from 'three';
@@ -314,7 +314,7 @@ function getSegments(shapes: Shape[]): Array<[Point2D, Point2D]> {
   return segments;
 }
 
-function findSnap(svg: SVGSVGElement, cursor: Point2D, shapes: Shape[], enabled: boolean, waterCad?: WaterCadDocument, metresPerDrawingUnit = 1, referencePoint?: Point2D, enabledKinds: ReadonlySet<string> = new Set(RUNNING_SNAP_MODES)): SnapPoint | null {
+function findSnap(svg: SVGSVGElement, cursor: Point2D, shapes: Shape[], enabled: boolean, waterCad?: WaterCadDocument, metresPerDrawingUnit = 1, referencePoint?: Point2D, enabledKinds: ReadonlySet<string> = new Set(RUNNING_SNAP_MODES), cycleIndex = 0): SnapPoint | null {
   if (!enabled) return null;
   let best: SnapPoint | null = null;
   const candidates = getSnapCandidates(shapes, cursor);
@@ -351,7 +351,14 @@ function findSnap(svg: SVGSVGElement, cursor: Point2D, shapes: Shape[], enabled:
     const distance = screenDistance(svg, cursor, candidate.point);
     return distance <= SNAP_PIXELS ? [{ ...candidate, distance }] : [];
   });
-  best = chooseSnapCandidate(eligible);
+  const ranked = eligible.sort((a, b) => {
+    const delta = a.distance - b.distance;
+    if (Math.abs(delta) > 0.25) return delta;
+    const priorityA = DEFAULT_SNAP_PRIORITY[a.kind] ?? Number.MAX_SAFE_INTEGER;
+    const priorityB = DEFAULT_SNAP_PRIORITY[b.kind] ?? Number.MAX_SAFE_INTEGER;
+    return priorityA - priorityB || a.kind.localeCompare(b.kind);
+  });
+  best = ranked.length ? ranked[((cycleIndex % ranked.length) + ranked.length) % ranked.length] : null;
   return best;
 }
 
@@ -475,6 +482,8 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
   );
   const [snapEnabled, setSnapEnabled] = useState(true);
   const [snapModes, setSnapModes] = useState<Record<string, boolean>>(() => Object.fromEntries(RUNNING_SNAP_MODES.map(kind => [kind, true])));
+  const [snapCycleIndex, setSnapCycleIndex] = useState(0);
+  const snapCursorRef = useRef<Point2D | null>(null);
   const [orthoEnabled, setOrthoEnabled] = useState(false);
   const [polarEnabled, setPolarEnabled] = useState(false);
   const [polarIncrement, setPolarIncrement] = useState(15);
@@ -560,8 +569,8 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
     }
   }
 
-  function resolveDraftPoint(svg: SVGSVGElement, raw: Point2D) {
-    const objectSnap = findSnap(svg, raw, shapes, snapEnabled, waterCad, calibratedMetresPerUnit || 1, draft.length ? draft[draft.length - 1] : waterDraft.length ? waterDraft[waterDraft.length - 1] : undefined, new Set(Object.keys(snapModes).filter(kind => snapModes[kind])));
+  function resolveDraftPoint(svg: SVGSVGElement, raw: Point2D, cycleIndex = snapCycleIndex) {
+    const objectSnap = findSnap(svg, raw, shapes, snapEnabled, waterCad, calibratedMetresPerUnit || 1, draft.length ? draft[draft.length - 1] : waterDraft.length ? waterDraft[waterDraft.length - 1] : undefined, new Set(Object.keys(snapModes).filter(kind => snapModes[kind])), cycleIndex);
     let point = objectSnap?.point || raw;
     const anchor = draft.length ? draft[draft.length - 1] : waterDraft.length ? waterDraft[waterDraft.length - 1] : null;
     if (!objectSnap && anchor && isometricEnabled) {
@@ -599,13 +608,21 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
       setViewBox({ ...start.viewBox, x: start.viewBox.x - dx, y: start.viewBox.y - dy });
       return;
     }
-    const { point, snapped } = pointerPosition(event);
-    setCursorPoint(point);
-    setSnapMarker(snapped);
+    const raw = toSvgPoint(event.currentTarget, event.clientX, event.clientY);
+    const previous = snapCursorRef.current;
+    const moved = !previous || Math.hypot(raw.x - previous.x, raw.y - previous.y) > 0.5;
+    const cycleIndex = moved ? 0 : snapCycleIndex;
+    if (moved) setSnapCycleIndex(0);
+    snapCursorRef.current = raw;
+    const resolved = resolveDraftPoint(event.currentTarget, raw, cycleIndex);
+    setCursorPoint(resolved.point);
+    setSnapMarker(resolved.snapped);
   }
 
   function handlePointerLeave() {
     if (!panRef.current) setSnapMarker(null);
+    snapCursorRef.current = null;
+    setSnapCycleIndex(0);
     setCursorPoint(null);
   }
 
@@ -2455,7 +2472,17 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
               const target = event.target as HTMLElement;
               if (target.closest('input,textarea,select,button,[contenteditable="true"]')) return;
               const key = event.key.toLowerCase();
-              if (key === 'f5') {
+              if (key === 'tab' && snapEnabled && snapCursorRef.current) {
+                event.preventDefault();
+                const nextIndex = snapCycleIndex + 1;
+                const resolved = resolveDraftPoint(event.currentTarget as SVGSVGElement, snapCursorRef.current, nextIndex);
+                if (resolved.snapped) {
+                  setSnapCycleIndex(nextIndex);
+                  setCursorPoint(resolved.point);
+                  setSnapMarker(resolved.snapped);
+                  setMessage('Snap cycled to ' + resolved.snapped.kind + '.');
+                }
+              } else if (key === 'f5') {
                 event.preventDefault();
                 setIsometricEnabled(true);
                 setIsoplane(current => nextIsoPlane(current));
