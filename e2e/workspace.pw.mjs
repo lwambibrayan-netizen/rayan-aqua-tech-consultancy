@@ -210,7 +210,9 @@ test('engineer opens the GIS workspace and sees terrain-to-CAD tools', async ({ 
   await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
   await page.getByRole('button', { name: 'GIS workspace', exact: true }).click();
 
+  await page.getByRole('button', { name: 'Terrain', exact: true }).click();
   await expect(page.getByRole('button', { name: /Pipeline ground profile/ })).toBeVisible();
+  await page.getByRole('button', { name: /Pipeline ground profile/ }).click();
   await expect(page.getByRole('button', { name: /Check PyQGIS \/ DEM coverage/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /Send DEM surface to CAD \/ 3D/ })).toHaveCount(0);
 });
