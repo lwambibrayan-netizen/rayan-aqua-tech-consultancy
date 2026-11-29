@@ -87,3 +87,22 @@ export function cadPolygonBoolean(
   else throw new Error(`Unsupported polygon boolean operation: ${String(operation)}`);
   return result?.geometry ?? null;
 }
+
+
+export type CadBooleanResult =
+  | { ok: true; geometry: CadAreaGeometry | null }
+  | { ok: false; error: string };
+
+/** Non-throwing command boundary; source polygon inputs remain untouched on failure. */
+export function applyCadPolygonBooleanSafely(
+  operation: CadBooleanOperation,
+  subject: CadPolygonInput,
+  tool: CadPolygonInput,
+  tolerance = CAD_PRECISION.engineering.absolute,
+): CadBooleanResult {
+  try {
+    return { ok: true, geometry: cadPolygonBoolean(operation, subject, tool, tolerance) };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : 'CAD boolean operation failed.' };
+  }
+}
