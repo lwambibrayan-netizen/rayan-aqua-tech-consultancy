@@ -243,11 +243,10 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await page.getByRole('button', { name: 'Zoom Extents' }).click();
   const viewAfterExtents = await cadCanvas.getAttribute('viewBox');
   expect(viewAfterExtents).not.toBe(viewAfterPan);
-  const fittedView = viewAfterExtents.split(/\\s+/).map(Number);
+  const fittedView = viewAfterExtents.split(/\s+/).map(Number);
   expect(fittedView).toHaveLength(4);
   expect(fittedView[2]).toBeGreaterThan(0);
   expect(fittedView[3]).toBeGreaterThan(0);
-  await page.getByRole('button', { name: 'Zoom Extents' }).click();
 
   await page.getByRole('button', { name: 'Save', exact: true }).first().click();
   await expect(page.getByText(/Saved to Voi Water Supply E2E/)).toBeVisible();
