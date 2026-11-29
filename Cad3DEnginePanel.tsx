@@ -1356,7 +1356,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
     setNewLayerName('');
   }
   function renameDraftLayer(oldName: string, requestedName: string) {
-    const name = requestedName.trim().toUpperCase().replace(/\\s+/g, '_');
+    const name = requestedName.trim().toUpperCase().split(' ').filter(Boolean).join('_');
     if (!name || name === oldName) { setMessage('Enter a different, non-empty layer name.'); return; }
     if (oldName === '0') { setMessage('The default layer 0 cannot be renamed.'); return; }
     if (drafting.layers.some(item => item.name.toUpperCase() === name)) { setMessage('A layer with that name already exists.'); return; }
