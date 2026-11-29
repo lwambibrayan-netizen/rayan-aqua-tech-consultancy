@@ -62,7 +62,7 @@ describe('CAD polyline validity predicates', () => {
 
   it('reports overlapping non-adjacent segments as invalid geometry', () => {
     expect(findSelfIntersections([
-      {x:0,y:0},{x:4,y:0},{x:4,y:2},{x:1,y:0},{x:0,y:0},
+      {x:0,y:0},{x:4,y:0},{x:4,y:2},{x:2,y:0},{x:3,y:0},{x:0,y:0},
     ], true).some(hit => hit.kind === 'overlap')).toBe(true);
   });
 });
