@@ -25,10 +25,11 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange}:Props
     lastRestoredRef.current=(stepA??'')+'\u0000'+(stepB??'')+'\u0000'+nextActive;
     onModelsChange?.(next);
   }
-  async function showShape(shape:ShapeHandle) {
+  async function showShape(shape:ShapeHandle):Promise<KernelShapeInfo> {
     const [nextInfo,nextMesh]=await Promise.all([inspectOcctShape(shape),tessellateOcctShape(shape,{linearDeflection:0.002,angularDeflection:0.08})]);
     setInfo(nextInfo);setMesh(nextMesh);
     setMessage(nextInfo.valid?'Valid OpenCascade '+nextInfo.type+' · '+nextInfo.solidCount+' solid(s) · '+nextInfo.faceCount+' face(s).':'OpenCascade reports an invalid shape; review before export.');
+    return nextInfo;
   }
   async function run(action:()=>Promise<void>) {
     setBusy(true);
@@ -39,26 +40,44 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange}:Props
   function activeShape():ShapeHandle|null{return active==='a'?shapeA:shapeB;}
   async function makeBox() {
     const shape=await createOcctBox(2,2,2);
+    try{
+      const inspected=await showShape(shape);
+      if(!inspected.valid)throw new Error('OpenCascade rejected the new box; the previous operands were preserved.');
+      await persistModels(shape,shapeB,'a');
+    }catch(error){await releaseOcctShape(shape);if(shapeA)await showShape(shapeA);throw error;}
     if(shapeA)await releaseOcctShape(shapeA);
-    setShapeA(shape);setActive('a');await showShape(shape);await persistModels(shape,shapeB,'a');
+    setShapeA(shape);setActive('a');
   }
   async function makeCylinder() {
     const shape=await createOcctCylinder(0.65,2.5);
+    try{
+      const inspected=await showShape(shape);
+      if(!inspected.valid)throw new Error('OpenCascade rejected the new cylinder; the previous operands were preserved.');
+      await persistModels(shapeA,shape,'b');
+    }catch(error){await releaseOcctShape(shape);if(shapeA)await showShape(shapeA);throw error;}
     if(shapeB)await releaseOcctShape(shapeB);
-    setShapeB(shape);setActive('b');await showShape(shape);await persistModels(shapeA,shape,'b');
+    setShapeB(shape);setActive('b');
   }
   async function booleanOperation(operation:'fuse'|'cut'|'common') {
     if(!shapeA||!shapeB)throw new Error('Create or import both operand solids before running a boolean operation.');
     const result=await combineOcctShapes(operation,shapeA,shapeB);
+    try{
+      const inspected=await showShape(result);
+      if(!inspected.valid)throw new Error('OpenCascade boolean result failed validity checks; original operands were preserved.');
+      await persistModels(result,null,'a');
+    }catch(error){await releaseOcctShape(result);await showShape(active==='a'?shapeA:shapeB);throw error;}
     await releaseOcctShape(shapeA);await releaseOcctShape(shapeB);
-    setShapeA(result);setShapeB(null);setActive('a');await showShape(result);await persistModels(result,null,'a');
+    setShapeA(result);setShapeB(null);setActive('a');
   }
   async function importFile(file?:File) {
     if(!file)return;
     await run(async()=>{
       const shape=await importOcctStep(await file.arrayBuffer());
+      const inspected=await showShape(shape);
+      if(!inspected.valid){await releaseOcctShape(shape);if(shapeA)await showShape(shapeA);throw new Error('Imported STEP model failed B-rep validity checks and was not saved.');}
+      await persistModels(shape,null,'a');
       if(shapeA)await releaseOcctShape(shapeA);if(shapeB)await releaseOcctShape(shapeB);
-      setShapeA(shape);setShapeB(null);setActive('a');await showShape(shape);await persistModels(shape,null,'a');
+      setShapeA(shape);setShapeB(null);setActive('a');
       setMessage('STEP model imported, checked and saved into the drawing state. Save the drawing to persist it to this project.');
     });
   }
@@ -135,7 +154,7 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange}:Props
   return <section className="panel" style={{marginTop:14,padding:14,border:'1px solid #cbd9d5',borderRadius:12}}>
     <div style={{display:'flex',justifyContent:'space-between',gap:12,alignItems:'center',flexWrap:'wrap'}}>
       <div><strong>OpenCascade solid kernel</strong><div className="muted" style={{fontSize:11}}>B-rep · WebAssembly worker · project metres · STEP AP214</div></div>
-      <span style={{fontSize:11,padding:'4px 8px',borderRadius:20,background:info?.valid?'#e3f4ec':'#edf2f0',color:info?.valid?'#176b4d':'#53635f'}}>{info?.valid?'Shape valid':'Kernel on demand'}</span>
+      <span style={{fontSize:11,padding:'4px 8px',borderRadius:20,background:info?.valid?'#e3f4ec':'#edf2f0',color:info?.valid?'#176b4d':'#53635f'}}>{info?(info.valid?'Shape valid':'Shape invalid'):'Kernel on demand'}</span>
     </div>
     <div style={{display:'flex',gap:7,flexWrap:'wrap',margin:'12px 0'}}>
       <button className="secondary-button" disabled={busy} onClick={()=>void run(makeBox)}>Create 2 m box</button>
@@ -143,7 +162,7 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange}:Props
       <button className="secondary-button" disabled={busy||!shapeA||!shapeB} onClick={()=>void run(()=>booleanOperation('fuse'))}>Fuse</button>
       <button className="secondary-button" disabled={busy||!shapeA||!shapeB} onClick={()=>void run(()=>booleanOperation('cut'))}>Cut</button>
       <button className="secondary-button" disabled={busy||!shapeA||!shapeB} onClick={()=>void run(()=>booleanOperation('common'))}>Common</button>
-      <button className="secondary-button" disabled={busy||!activeShape()} onClick={()=>void downloadStep()}>Export STEP</button>
+      <button className="secondary-button" disabled={busy||!activeShape()||!info?.valid} onClick={()=>void downloadStep()}>Export STEP</button>
       <label className="secondary-button" style={{cursor:'pointer'}}>Import STEP<input type="file" accept=".step,.stp,application/step" hidden disabled={busy} onChange={event=>{void importFile(event.target.files?.[0]);event.currentTarget.value='';}}/></label>
     </div>
     <div ref={hostRef} style={{height:300,minHeight:240,width:'100%',overflow:'hidden',borderRadius:8,border:'1px solid #d6e0dc'}}/>
