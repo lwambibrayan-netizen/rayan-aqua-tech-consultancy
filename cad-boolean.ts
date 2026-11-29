@@ -65,7 +65,7 @@ export function cadPolygonBoolean(
   operation: CadBooleanOperation,
   subject: CadPolygonInput,
   tool: CadPolygonInput,
-  tolerance = CAD_PRECISION.engineering.absolute,
+  tolerance: number = CAD_PRECISION.engineering.absolute,
 ): CadAreaGeometry | null {
   if (!Number.isFinite(tolerance) || tolerance <= 0) {
     throw new Error('Boolean tolerance must be a finite positive model-space value.');
