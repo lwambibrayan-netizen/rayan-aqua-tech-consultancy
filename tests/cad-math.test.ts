@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   add3, bounds3, bounds3Intersect, identityMatrix4, invertMatrix4,
-  multiplyMatrix4, normalize3, quaternionFromAxisAngle, quaternionRotateVector,
+  multiplyMatrix4, normalize3, orientedBounds3Intersect, quaternionFromAxisAngle, quaternionRotateVector,
   transformPoint3, type Matrix4,
 } from '../cad-math';
 
@@ -35,4 +35,16 @@ describe('AquaCAD 3D math foundation', () => {
     expect(bounds3Intersect(a,c)).toBe(false);
     expect(bounds3([])).toBeNull();
   });
+
+  it('intersects oriented boxes using the separating-axis theorem', () => {
+    const unit={center:{x:0,y:0,z:0},axes:[{x:1,y:0,z:0},{x:0,y:1,z:0},{x:0,y:0,z:1}] as const,halfExtents:{x:1,y:1,z:1}};
+    const touching={...unit,center:{x:2,y:0,z:0}};
+    const separated={...unit,center:{x:2.1,y:0,z:0}};
+    const rotated={...unit,center:{x:1.5,y:1.5,z:0},axes:[{x:Math.SQRT1_2,y:Math.SQRT1_2,z:0},{x:-Math.SQRT1_2,y:Math.SQRT1_2,z:0},{x:0,y:0,z:1}] as const};
+    expect(orientedBounds3Intersect(unit,touching)).toBe(true);
+    expect(orientedBounds3Intersect(unit,separated)).toBe(false);
+    expect(orientedBounds3Intersect(unit,rotated)).toBe(true);
+    expect(() => orientedBounds3Intersect({...unit,axes:[{x:2,y:0,z:0},unit.axes[1],unit.axes[2]]},unit)).toThrow(/unit length/);
+  });
+
 });
