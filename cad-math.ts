@@ -131,3 +131,59 @@ export function orientedBounds3Intersect(a:OrientedBounds3,b:OrientedBounds3,tol
   return !candidates.some(axis=>
     Math.abs(dot3(separation,axis))>radius(a,axis)+radius(b,axis)+tolerance);
 }
+
+
+export type RootResult = Readonly<{ root:number; iterations:number; residual:number; converged:boolean }>;
+/** Bracketed bisection solver; refuses unbracketed roots rather than guessing. */
+export function bisectRoot(
+  fn:(value:number)=>number,left:number,right:number,tolerance=1e-10,maxIterations=100,
+):RootResult {
+  if(!Number.isFinite(left)||!Number.isFinite(right)||left>=right)throw new Error('Root interval must be finite and ordered.');
+  if(!Number.isFinite(tolerance)||tolerance<=0||!Number.isInteger(maxIterations)||maxIterations<1)throw new Error('Root solver tolerance and iteration limit must be positive.');
+  let a=left,b=right,fa=fn(a),fb=fn(b);
+  if(!Number.isFinite(fa)||!Number.isFinite(fb))throw new Error('Root function must return finite values at the interval endpoints.');
+  if(fa===0)return {root:a,iterations:0,residual:0,converged:true};
+  if(fb===0)return {root:b,iterations:0,residual:0,converged:true};
+  if(Math.sign(fa)===Math.sign(fb))throw new Error('Root is not bracketed: endpoint values must have opposite signs.');
+  for(let iteration=1;iteration<=maxIterations;iteration++){
+    const mid=a+(b-a)/2,fm=fn(mid);
+    if(!Number.isFinite(fm))throw new Error('Root function returned a non-finite value.');
+    if(Math.abs(fm)<=tolerance||Math.abs(b-a)/2<=tolerance)return {root:mid,iterations:iteration,residual:Math.abs(fm),converged:true};
+    if(Math.sign(fm)===Math.sign(fa)){a=mid;fa=fm;}else{b=mid;fb=fm;}
+  }
+  const root=a+(b-a)/2;
+  return {root,iterations:maxIterations,residual:Math.abs(fn(root)),converged:false};
+}
+
+/** Solve overdetermined A*x≈b by Householder QR; rejects rank-deficient systems. */
+export function solveLeastSquares(
+  matrix:readonly (readonly number[])[],rhs:readonly number[],tolerance=1e-12,
+):number[] {
+  const rows=matrix.length,columns=matrix[0]?.length??0;
+  if(rows===0||columns===0||rows<columns||rhs.length!==rows)throw new Error('Least-squares system dimensions are invalid.');
+  if(!Number.isFinite(tolerance)||tolerance<=0)throw new Error('Least-squares tolerance must be finite and positive.');
+  if(matrix.some(row=>row.length!==columns||!row.every(Number.isFinite))||!rhs.every(Number.isFinite))throw new Error('Least-squares inputs must be rectangular and finite.');
+  const a=matrix.map(row=>[...row]),b=[...rhs];
+  for(let k=0;k<columns;k++){
+    const norm=Math.hypot(...a.slice(k).map(row=>row[k]));
+    if(norm<=tolerance)throw new Error('Least-squares matrix is rank deficient.');
+    const alpha=a[k][k]>=0?-norm:norm;
+    const v=a.slice(k).map((row,index)=>row[k]-(index===0?alpha:0));
+    const vNormSquared=v.reduce((sum,value)=>sum+value*value,0);
+    if(vNormSquared<=tolerance*tolerance)throw new Error('Least-squares matrix is rank deficient.');
+    const beta=2/vNormSquared;
+    for(let column=k;column<columns;column++){
+      const projection=beta*v.reduce((sum,value,index)=>sum+value*a[k+index][column],0);
+      for(let row=k;row<rows;row++)a[row][column]-=projection*v[row-k];
+    }
+    const projection=beta*v.reduce((sum,value,index)=>sum+value*b[k+index],0);
+    for(let row=k;row<rows;row++)b[row]-=projection*v[row-k];
+  }
+  const solution=Array(columns).fill(0);
+  for(let row=columns-1;row>=0;row--){
+    let value=b[row];for(let column=row+1;column<columns;column++)value-=a[row][column]*solution[column];
+    if(Math.abs(a[row][row])<=tolerance)throw new Error('Least-squares matrix is rank deficient.');
+    solution[row]=value/a[row][row];
+  }
+  return solution;
+}
