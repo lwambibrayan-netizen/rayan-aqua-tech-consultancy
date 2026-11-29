@@ -2362,7 +2362,11 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
               const target = event.target as HTMLElement;
               if (target.closest('input,textarea,select,button,[contenteditable="true"]')) return;
               const key = event.key.toLowerCase();
-              if ((event.ctrlKey || event.metaKey) && key === 'z') {
+              if (key === 'f5') {
+                event.preventDefault();
+                setIsometricEnabled(true);
+                setIsoplane(current => nextIsoPlane(current));
+              } else if ((event.ctrlKey || event.metaKey) && key === 'z') {
                 event.preventDefault();
                 setHistory(current => event.shiftKey ? redoHistory(current) : undoHistory(current));
               } else if ((event.ctrlKey || event.metaKey) && key === 'y') {
