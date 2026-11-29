@@ -208,7 +208,7 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await page.getByRole('button', { name: /Open 3D View/ }).click();
   const restoredKernelPanel = page.locator('section.panel').filter({ hasText: 'OpenCascade solid kernel' });
   await expect(restoredKernelPanel.getByText(/Saved STEP solids restored/)).toBeVisible();
-  await expect(restoredKernelPanel.getByText(/Valid OpenCascade solid/)).toBeVisible();
+  await expect(restoredKernelPanel.getByText('Shape valid')).toBeVisible();
 
   await page.getByRole('button', { name: 'Engineering tools', exact: true }).click();
   await expect(page.getByText('CAD / 3D coordination')).toHaveCount(0);
