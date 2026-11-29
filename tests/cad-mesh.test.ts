@@ -23,6 +23,8 @@ describe('AquaCAD triangle mesh foundation',()=>{
   it('detects invalid indices, open boundaries and non-manifold edges',()=>{
     const open:CadTriangleMesh={vertices:[{x:0,y:0,z:0},{x:1,y:0,z:0},{x:0,y:1,z:0}],triangles:[[0,1,2],[0,4,2]]};
     expect(validateTriangleMesh(open).some(issue=>issue.code==='INVALID_INDEX')).toBe(true);
+    const nonFinite:CadTriangleMesh={vertices:[{x:0,y:0,z:0},{x:1,y:0,z:0},{x:NaN,y:1,z:0}],triangles:[[0,1,2]]};
+    expect(validateTriangleMesh(nonFinite).some(issue=>issue.code==='NON_FINITE_VERTEX')).toBe(true);
     expect(validateTriangleMesh({vertices:open.vertices,triangles:[[0,1,2]]},true).some(issue=>issue.code==='OPEN_BOUNDARY')).toBe(true);
     const nonManifold:CadTriangleMesh={vertices:[...open.vertices,{x:0,y:-1,z:0},{x:0,y:0,z:1}],triangles:[[0,1,2],[1,0,3],[0,1,4]]};
     expect(validateTriangleMesh(nonManifold).some(issue=>issue.code==='NON_MANIFOLD_EDGE')).toBe(true);
