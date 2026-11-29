@@ -103,15 +103,41 @@ export default function EpanetRibbonWorkspace(props:Props){
  const tabMap:Record<(typeof tabs)[number],Tab>={Home:'Home',Network:'Draw',Hydraulics:'Hydraulics',Analysis:'Simulation',Output:'Results',GIS:'GIS & CAD'};
  const [commandInput,setCommandInput]=useState('');
  const [statusToggles,setStatusToggles]=useState({SNAP:true,GRID:true,ORTHO:false});
- const active=useMemo<Command[]>(()=>commands[tabMap[tab]],[tab,tabMap]);
+ const active=useMemo<Command[]>(()=>{
+  if(tab==='Analysis')return [...commands.Simulation,...commands.Results];
+  if(tab==='Output')return [...commands.Results,...commands.Reports];
+  return commands[tabMap[tab]];
+ },[tab,tabMap]);
  const ribbonGroups=useMemo(()=>{
-  const draw=['Junction','Reservoir','Tank','Pipe','Pump','Valve','Check valve'];
-  const modify=['Select','Select component','Delete selection','Properties'];
-  const view=['Network canvas','Drawing area','Zoom in','Zoom out','Fit drawing','Properties panel'];
-  const layers=['Import GIS network','Import EPANET .inp','Export EPANET .inp','Import .inp','Export .inp'];
-  const classify=(item:Command)=>draw.includes(item.label)?'Draw':modify.includes(item.label)?'Modify':view.includes(item.label)?'View':layers.includes(item.label)?'Layers':'Analysis';
-  const names=(tab==='Home'||tab==='Network')?['Draw','Modify','View','Layers','Analysis']:[tab];
-  return names.map(name=>({name,items:active.filter(item=>(tab==='Home'||tab==='Network')?classify(item)===name:true)})).filter(group=>group.items.length>0);
+  const groupFor=(item:Command):string=>{
+   const label=item.label;
+   if(tab==='Home'){
+    if(['Save design','New blank model','Load example','Import .inp','Export .inp'].includes(label))return 'File';
+    if(['Network canvas','Model settings'].includes(label))return 'Workspace';
+    return 'Analysis';
+   }
+   if(tab==='Network'){
+    if(['Junction','Reservoir','Tank','Pipe','Pump','Valve','Check valve'].includes(label))return 'Draw';
+    if(['Select','Select component','Properties','Delete selection','Node data','Link data'].includes(label))return 'Modify';
+    if(['Zoom in','Zoom out','Fit drawing','Drawing canvas','Properties panel'].includes(label))return 'View';
+    return 'Layers & Data';
+   }
+   if(tab==='Hydraulics'){
+    if(['Model settings','Demand patterns'].includes(label))return 'Project Data';
+    if(['Pressure criteria','Velocity criteria','Headloss formula','Water quality','Leakage model'].includes(label))return 'Options';
+    return 'Pump / Valve';
+   }
+   if(tab==='Analysis'){
+    if(['Pre-run checks','Run hydraulics','Simulation settings','Clear model'].includes(label))return 'Simulation';
+    if(['Simulation results','Pressure compliance','Velocity & flow','Pump energy report','Water quality results','Native EPANET report'].includes(label))return 'Results Map';
+    return 'Review';
+   }
+   if(tab==='Output')return ['Simulation results','Pressure compliance','Velocity & flow','Pump energy report','Water quality results','Design diagnostics','Native EPANET report','Design report','Compliance CSV'].includes(label)?'Results':'Project';
+   if(tab==='GIS')return ['Import GIS network','Import EPANET .inp','Import .inp'].includes(label)?'Import':['Export EPANET .inp','Export .inp'].includes(label)?'Export':'Layers';
+   return tab;
+  };
+  const names=Array.from(new Set(active.map(groupFor)));
+  return names.map(name=>({name,items:active.filter(item=>groupFor(item)===name)}));
  },[active,tab]);
  const execute=(item:Command)=>{
   const root=document.getElementById('rayan-epanet-workspace');if(!root)return;
