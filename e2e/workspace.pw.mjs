@@ -93,6 +93,7 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   const ribbon = page.getByRole('tablist', { name: 'AquaCAD ribbon' });
   const cadShell = page.locator('.aquacad-shell');
   const drawingArea = cadShell.locator('.aquacad-canvas-layout');
+  const cadCanvas = page.getByRole('application', { name: /AquaCAD drawing canvas/ });
   await expect(drawingArea).toBeVisible();
 
   await ribbon.getByRole('tab', { name: 'Modify' }).click();
@@ -126,7 +127,6 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await expect(isometricToggle).not.toHaveClass(/selected/);
   const currentLayer = ribbonContent.getByLabel('Current drawing layer');
   await expect(currentLayer).toHaveValue('0');
-  const cadCanvas = page.getByRole('application', { name: /AquaCAD drawing canvas/ });
   await ribbonContent.locator('button[title="Line"]').click();
   await cadCanvas.click({ position: { x: 70, y: 80 } });
   await cadCanvas.click({ position: { x: 110, y: 80 } });
