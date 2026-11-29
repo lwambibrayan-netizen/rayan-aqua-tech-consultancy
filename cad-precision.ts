@@ -155,3 +155,30 @@ export function findSelfIntersections(
   }
   return found;
 }
+
+/** Exact orientation sign for finite IEEE-754 coordinates (BigInt fallback).
+ * Returns -1 for clockwise, +1 for counter-clockwise and 0 for collinear.
+ * Unlike a fixed epsilon test, this predicate is scale-independent.
+ */
+function exactBinary(value: number): { mantissa: bigint; exponent: number } {
+  const buffer = new ArrayBuffer(8);
+  const view = new DataView(buffer);
+  view.setFloat64(0, value, false);
+  const bits = view.getBigUint64(0, false);
+  const negative = (bits >> 63n) !== 0n;
+  const exponentBits = Number((bits >> 52n) & 0x7ffn);
+  const fraction = bits & ((1n << 52n) - 1n);
+  if (exponentBits === 0x7ff) throw new Error('Orientation coordinates must be finite.');
+  const mantissa = exponentBits === 0 ? fraction : (1n << 52n) | fraction;
+  return { mantissa: negative ? -mantissa : mantissa, exponent: exponentBits === 0 ? -1074 : exponentBits - 1023 - 52 };
+}
+
+export function exactOrientationSign(a: Point2D, b: Point2D, c: Point2D): -1 | 0 | 1 {
+  [a, b, c].forEach((point, index) => finitePoint(point, `Orientation point ${index + 1}`));
+  const values = [a.x, a.y, b.x, b.y, c.x, c.y].map(exactBinary);
+  const minExponent = Math.min(...values.map(value => value.exponent));
+  const scaled = values.map(value => value.mantissa << BigInt(value.exponent - minExponent));
+  const [ax, ay, bx, by, cx, cy] = scaled;
+  const determinant = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+  return determinant > 0n ? 1 : determinant < 0n ? -1 : 0;
+}
