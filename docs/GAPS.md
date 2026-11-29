@@ -13,7 +13,7 @@ This file tracks implementation against Rayan_aquaCAD_COMPLETE_Spec_V1-V2-V3.md.
 | §3.3 surfaces | PARTIAL | Analytic plane, cylinder, cone, sphere and ring-torus point/normal/curvature/closest-point operations exist with validation and tests. Elliptical, spline, ruled, extrusion/revolution, offset and blend surfaces plus surface intersections and trimming are missing. |
 | §3.4 topology / B-rep | PARTIAL | Added a topology incidence graph for vertices, edges, faces, shells, solids and compounds; adjacency queries, reciprocal-reference checks, connected-shell checks, edge manifoldness and optional Euler characteristic checks are tested. Geometric B-rep curve/surface attachment, face-loop orientation, true geometric healing and production kernel integration remain missing. |
 | §3.5 boolean and modeling | PARTIAL | Linear planar polygon union/subtract/intersect and infinite-line split are implemented through the existing Turf dependency and return GeoJSON with holes/disconnected regions. Deterministic rectangle boolean fuzz tests are added. Planar section extraction now returns separate line spans around holes. This is not a B-rep solid boolean kernel; robust 3D tangent/coincident cases remain missing. |
-| §3.6 meshing / tessellation | MISSING | No B-rep mesher, mesh repair, decimation, LOD or STL/OBJ/3MF pipeline in the kernel. |
+| §3.6 meshing / tessellation | PARTIAL | Analytic surfaces can be tessellated to triangle grids; mesh bounds, normals, index/degeneracy/manifold checks, conservative face cleanup and ASCII STL/OBJ export are implemented and tested. Chordal/angular-error adaptive meshing, B-rep meshing, robust orientation/repair, decimation, LOD and 3MF export remain missing. |
 
 ## Current branch additions
 
