@@ -517,6 +517,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
   const [arraySpacing, setArraySpacing] = useState(20);
   const [previewShapes, setPreviewShapes] = useState<Shape[]|null>(null);
   const [cursorPoint, setCursorPoint] = useState<Point2D | null>(null);
+  const [gripTargetPoint, setGripTargetPoint] = useState<Point2D | null>(null);
   const [viewBox, setViewBox] = useState({ x: 0, y: 0, width: WIDTH, height: HEIGHT });
   const [panMode, setPanMode] = useState(false);
   const panRef = useRef<{ pointerId: number; x: number; y: number; viewBox: typeof viewBox } | null>(null);
@@ -619,6 +620,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
     snapCursorRef.current = raw;
     const resolved = resolveDraftPoint(event.currentTarget, raw, cycleIndex);
     setCursorPoint(resolved.point);
+    setGripTargetPoint(resolved.point);
     setSnapMarker(resolved.snapped);
   }
 
@@ -2055,7 +2057,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
               <div className="aquacad-ribbon-group"><strong>Grip & Preview</strong>
                 <div className="aquacad-tool-grid">
                   <label>Grip index <input type="number" min="0" step="1" value={gripIndex} onChange={e=>setGripIndex(Math.max(0,Math.floor(Number(e.target.value)||0)))} style={{width:52}}/></label>
-                  <button disabled={selectedShapes.length!==1||!cursorPoint||!Number.isFinite(cursorPoint.x)||!Number.isFinite(cursorPoint.y)} onClick={()=>{try{const target=selectedShapes[0];previewDrawing(shapes.map(x=>x.id===target.id?editEntityGrip(x,gripIndex,cursorPoint!):x),'GRIP EDIT');}catch(e){setMessage(e instanceof Error?e.message:'Grip edit failed.')}}}><i>✥</i><span>Move Grip</span></button>
+                  <button disabled={selectedShapes.length!==1||!gripTargetPoint||!Number.isFinite(gripTargetPoint.x)||!Number.isFinite(gripTargetPoint.y)} onClick={()=>{try{const target=selectedShapes[0];previewDrawing(shapes.map(x=>x.id===target.id?editEntityGrip(x,gripIndex,gripTargetPoint!):x),'GRIP EDIT');}catch(e){setMessage(e instanceof Error?e.message:'Grip edit failed.')}}}><i>✥</i><span>Move Grip</span></button>
                   <button className="primary" disabled={!previewShapes} onClick={commitPreview}><i>✓</i><span>Apply Preview</span></button>
                   <button disabled={!previewShapes} onClick={()=>{setPreviewShapes(null);setMessage('Preview cancelled.')}}><i>×</i><span>Cancel Preview</span></button>
                   <button disabled={!selectedShapeIds.length} onClick={deleteSelectedShape}><i>⌫</i><span>Erase Selection</span></button>
