@@ -215,6 +215,10 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await cadCanvas.click({ position: { x: 160, y: 120 } });
   await expect(page.getByText(/Circle created using center-radius/).first()).toBeVisible();
   const circleEntity = cadCanvas.locator('circle[data-shape-id]').last();
+  await cadCanvas.hover({ position: { x: 120, y: 120 } });
+  await cadCanvas.focus();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('.aquacad-shell .alert').first()).toContainText(/Snap cycled to/);
   await circleEntity.dispatchEvent('click', { bubbles: true });
   await expect(page.getByText(/Entity selected/).first()).toBeVisible();
   await expect(page.getByText(/Radius: .*Diameter:/).first()).toBeVisible();
