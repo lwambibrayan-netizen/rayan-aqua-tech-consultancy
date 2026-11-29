@@ -87,7 +87,10 @@ export function curveBounds(curve:CadCurve2D):CurveBounds2D {
   const angles=curve.kind==='circle'?[0,Math.PI/2,Math.PI,Math.PI*1.5]:[
     curve.startAngle,curve.startAngle+curve.sweep,...[0,Math.PI/2,Math.PI,Math.PI*1.5].filter(angle=>angleOnSweep(angle,curve.startAngle,curve.sweep)),
   ];
-  const points=angles.map(angle=>point(curve.center,curve.radius,angle));
+  const points=angles.map(angle=>({
+    x:Math.abs(Math.cos(angle))<=CAD_ANGULAR_TOLERANCE_RAD?curve.center.x:curve.center.x+curve.radius*Math.cos(angle),
+    y:Math.abs(Math.sin(angle))<=CAD_ANGULAR_TOLERANCE_RAD?curve.center.y:curve.center.y+curve.radius*Math.sin(angle),
+  }));
   return {minX:Math.min(...points.map(p=>p.x)),minY:Math.min(...points.map(p=>p.y)),maxX:Math.max(...points.map(p=>p.x)),maxY:Math.max(...points.map(p=>p.y))};
 }
 export function curveIsClosed(curve:CadCurve2D):boolean {
