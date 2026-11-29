@@ -57,6 +57,7 @@ async function prepareWorkspace(page) {
     await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ project }) });
   });
 
+  let savedCadDocument = null;
   await page.route('**/api/projects/**', async route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -66,10 +67,11 @@ async function prepareWorkspace(page) {
     }
     if (url.pathname.includes('/docs/')) {
       if (request.method() === 'GET') {
-        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ document: null }) });
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ document: savedCadDocument ? { data: savedCadDocument, version: 1, updatedAt: new Date().toISOString() } : null }) });
       } else {
         const body = request.postDataJSON();
-        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ document: { data: body?.data ?? {}, version: 1, updatedAt: new Date().toISOString() } }) });
+        savedCadDocument = body?.data ?? {};
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ document: { data: savedCadDocument, version: 1, updatedAt: new Date().toISOString() } }) });
       }
       return;
     }
@@ -197,6 +199,16 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await expect(kernelPanel.getByText(/STEP model imported, checked and saved/)).toBeVisible();
   await page.getByRole('button', { name: 'Save', exact: true }).first().click();
   await expect(page.getByText(/Saved to Voi Water Supply E2E/)).toBeVisible();
+
+  await page.reload();
+  await page.getByRole('button', { name: /Projects/ }).first().click();
+  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
+  await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
+  await page.getByRole('tab', { name: '3D Modeling' }).click();
+  await page.getByRole('button', { name: /Open 3D View/ }).click();
+  const restoredKernelPanel = page.locator('section.panel').filter({ hasText: 'OpenCascade solid kernel' });
+  await expect(restoredKernelPanel.getByText(/Saved STEP solids restored/)).toBeVisible();
+  await expect(restoredKernelPanel.getByText(/Valid OpenCascade solid/)).toBeVisible();
 
   await page.getByRole('button', { name: 'Engineering tools', exact: true }).click();
   await expect(page.getByText('CAD / 3D coordination')).toHaveCount(0);
