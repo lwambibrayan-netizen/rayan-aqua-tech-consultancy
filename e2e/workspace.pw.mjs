@@ -169,8 +169,8 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   const externalDxf = ['0','SECTION','2','HEADER','9','$ACADVER','1','AC1018','9','$INSUNITS','70','4','0','ENDSEC',
     '0','SECTION','2','ENTITIES','0','LINE','8','EXT_PIPE','10','0','20','0','11','1000','21','0',
     '0','CIRCLE','8','EXT_VALVE','10','1000','20','500','40','100',
-    '0','TEXT','8','EXT_LABEL','10','1000','20','500','40','100','1','External valve','0','ENDSEC','0','EOF'].join('\\n');
-  await page.locator('input[accept=".dxf,.json"]').setInputFiles({ name: 'external-engineering.dxf', mimeType: 'application/dxf', buffer: Buffer.from(externalDxf) });
+    '0','CIRCLE','8','EXT_VALVE','10','1000','20','500','40','100',
+    '0','TEXT','8','EXT_LABEL','10','1000','20','500','40','100','1','External valve','0','ENDSEC','0','EOF'].join('\n');
   await expect(page.locator('.aquacad-shell .alert').first()).toContainText('Imported 2 geometry entities and 1 text annotations.');
   expect(await cadCanvas.locator('[data-shape-id]').count()).toBeGreaterThan(beforeExternalDxf);
   await ribbon.getByRole('tab', { name: 'Output' }).click();
