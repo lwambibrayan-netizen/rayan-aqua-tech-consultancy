@@ -1,4 +1,5 @@
 import type { Point2D } from './cad-geometry';
+import { classifySegmentIntersection, CAD_PRECISION } from './cad-precision';
 
 export type CadEditableEntity = {
   id: string;
@@ -92,15 +93,8 @@ function infiniteLineIntersection(a: Point2D, b: Point2D, c: Point2D, d: Point2D
 const dist = (a: Point2D, b: Point2D) => Math.hypot(a.x - b.x, a.y - b.y);
 
 function segmentIntersection(a: Point2D, b: Point2D, c: Point2D, d: Point2D): Point2D | null {
-  const r = { x: b.x - a.x, y: b.y - a.y }, s = { x: d.x - c.x, y: d.y - c.y };
-  const cross = (u: Point2D, v: Point2D) => u.x * v.y - u.y * v.x;
-  const den = cross(r, s);
-  if (Math.abs(den) < 1e-12) return null;
-  const q = { x: c.x - a.x, y: c.y - a.y };
-  const t = cross(q, s) / den, u = cross(q, r) / den;
-  const eps = 1e-9;
-  if (t < -eps || t > 1 + eps || u < -eps || u > 1 + eps) return null;
-  return { x: a.x + t * r.x, y: a.y + t * r.y };
+  const result = classifySegmentIntersection({ a, b }, { a: c, b: d }, CAD_PRECISION.tight);
+  return result.kind === 'point' ? result.point : null;
 }
 
 function bulgeArcData(a:Point2D,b:Point2D,bulge:number) {
