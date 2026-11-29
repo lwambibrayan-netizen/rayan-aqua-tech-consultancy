@@ -130,3 +130,28 @@ export function classifySegmentIntersection(
   const point = { x: first.a.x + clampedT * r.x, y: first.a.y + clampedT * r.y };
   return { kind: 'point', point };
 }
+
+export type SelfIntersection = Readonly<{ firstSegment: number; secondSegment: number; kind: 'point' | 'overlap' }>;
+
+/**
+ * Find non-adjacent segment contacts in a polyline. For closed rings, the
+ * first/last segments are treated as adjacent. Segment indices are zero-based.
+ */
+export function findSelfIntersections(
+  points: readonly Point2D[],
+  closed = false,
+  precision: CadPrecision = CAD_PRECISION.tight,
+): SelfIntersection[] {
+  points.forEach((point, index) => finitePoint(point, `Polyline vertex ${index + 1}`));
+  const count = Math.max(0, points.length - 1);
+  const found: SelfIntersection[] = [];
+  for (let i = 0; i < count; i++) {
+    const first = { a: points[i], b: points[i + 1] };
+    for (let j = i + 1; j < count; j++) {
+      if (j === i + 1 || (closed && i === 0 && j === count - 1)) continue;
+      const result = classifySegmentIntersection(first, { a: points[j], b: points[j + 1] }, precision);
+      if (result.kind !== 'none') found.push({ firstSegment: i, secondSegment: j, kind: result.kind });
+    }
+  }
+  return found;
+}
