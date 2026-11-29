@@ -154,6 +154,7 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await cadCanvas.click({ position: { x: 140, y: 120 } });
   await cadCanvas.click({ position: { x: 190, y: 120 } });
   const waterPipeLine = cadCanvas.locator('line[data-shape-id]').last();
+  await expect(waterPipeLine).toHaveAttribute('stroke', '#087e83');
   await waterPipeLine.dispatchEvent('click', { bubbles: true });
   await ribbonContent.getByRole('button', { name: 'Circle' }).click();
   const circleMethod = ribbonContent.getByLabel('Circle method');
@@ -256,7 +257,6 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await ribbon.getByRole('tab', { name: '3D Modeling' }).click();
   await expect(page.locator('.aquacad-shell .aquacad-ribbon-content').getByRole('button', { name: /Fetch DEM from GIS/ })).toBeVisible();
   await ribbon.getByRole('tab', { name: 'Home' }).click();
-  await currentLayer.selectOption('WATER_PIPE');
 
   await ribbonContent.getByRole('button', { name: 'Polyline' }).click();
   await cadCanvas.click({ position: { x: 260, y: 200 } });
