@@ -290,6 +290,23 @@ export default function EpanetEnginePanel({projectTitle,initialData,gisFeatures=
      <small style={{fontSize:10,color:'#6c8185',display:'block',marginTop:8}}>This is EPANET emitter-based leakage estimation, not live acoustic leak-location detection or SCADA telemetry.</small>
     </div>:null}
    </div>
+   <div style={{borderTop:'1px solid #dce7e2',marginTop:14,paddingTop:12}}>
+    <strong style={{display:'block',fontSize:13,color:'#145c55',marginBottom:8}}>Hydraulic simulation criteria</strong>
+    <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(150px,1fr))',gap:8}}>
+     <label style={lab}>Duration (hours){numInput(net.settings.duration,v=>setNet(n=>({...n,settings:{...n.settings,duration:v}})))} </label>
+     <label style={lab}>Hydraulic timestep (hours){numInput(net.settings.step,v=>setNet(n=>({...n,settings:{...n.settings,step:v}})))}</label>
+     <label style={lab}>Demand pattern timestep (hours){numInput(net.settings.patternStep,v=>setNet(n=>({...n,settings:{...n.settings,patternStep:v}})))}</label>
+     <label style={lab}>Minimum pressure (m){numInput(net.settings.minPressure,v=>setNet(n=>({...n,settings:{...n.settings,minPressure:v}})))}</label>
+     <label style={lab}>Maximum pressure (m){numInput(net.settings.maxPressure,v=>setNet(n=>({...n,settings:{...n.settings,maxPressure:v}})))}</label>
+     <label style={lab}>Minimum pipe velocity (m/s){numInput(net.settings.minVelocity,v=>setNet(n=>({...n,settings:{...n.settings,minVelocity:v}})))}</label>
+     <label style={lab}>Maximum pipe velocity (m/s){numInput(net.settings.maxVelocity,v=>setNet(n=>({...n,settings:{...n.settings,maxVelocity:v}})))}</label>
+     <label style={lab}>Headloss formula<select value={net.settings.headloss} onChange={e=>setNet(n=>({...n,settings:{...n.settings,headloss:e.target.value as any}}))} style={css}><option value="H-W">Hazen–Williams</option><option value="D-W">Darcy–Weisbach</option><option value="C-M">Chezy–Manning</option></select></label>
+     <label style={lab}>Pump efficiency (%) {numInput(net.settings.pumpEfficiency??75,v=>setNet(n=>({...n,settings:{...n.settings,pumpEfficiency:v}})))}</label>
+     <label style={lab}>Energy tariff (KES/kWh) {numInput(net.settings.energyTariff??30,v=>setNet(n=>({...n,settings:{...n.settings,energyTariff:v}})))}</label>
+     <label style={lab}>Pump operating hours/day {numInput(net.settings.operatingHoursPerDay??12,v=>setNet(n=>({...n,settings:{...n.settings,operatingHoursPerDay:v}})))}</label>
+     <label style={{...lab,gridColumn:'1/-1'}}>Shared demand pattern multipliers {txt(net.settings.demandPattern||'',v=>setNet(n=>({...n,settings:{...n.settings,demandPattern:v}})))}<small style={{fontWeight:400,color:'#6c8185'}}>Comma- or space-separated non-negative multipliers; individual junction patterns override this shared fallback.</small></label>
+    </div>
+   </div>
   </div>
   <div data-epanet-region="drawing" style={{...card,overflowX:'auto'}}><div style={{display:'flex',justifyContent:'space-between',gap:8,marginBottom:8}}><strong style={{fontSize:13}}>Network drawing · {net.nodes.length} nodes · {net.links.length} links</strong><small style={{color:'#72868a'}}>Sketch canvas</small></div>
    <svg viewBox="0 0 900 420" onClick={canvasClick} aria-label="Sketch your water distribution network" style={{width:'100%',minWidth:360,display:'block',border:0,borderRadius:0,backgroundColor:'#1c2128',backgroundImage:drawingAids.grid?'radial-gradient(#2a323d 1px, transparent 1px)':'none',backgroundSize:'18px 18px',touchAction:'pan-y'}}>
