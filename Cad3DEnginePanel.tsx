@@ -28,6 +28,7 @@ import { checkWaterPipeClashes, type WaterClashResult } from './water-clash-engi
 import { runEpanetHydraulicSimulation } from './water-epanet-runner';
 import { exportWaterPidSvg } from './water-pid';
 import { exportWaterIsometricSvg, exportWaterProfilesCsv } from './water-network-outputs';
+import { applyPipeCatalogueEntry, catalogueEntryFromPipe, savePipeCatalogueEntry } from './water-pipe-catalogue';
 import OcctKernelWorkbench, { type SavedOcctModels } from './OcctKernelWorkbench';
 import WaterEngineeringDesignPanel from './WaterEngineeringDesignPanel';
 
@@ -419,6 +420,10 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
   const [hydraulicOverlay, setHydraulicOverlay] = useState<HydraulicOverlay | null>(() => initialData?.hydraulicOverlay || null);
   const [pipeClashResults, setPipeClashResults] = useState<WaterClashResult[]>(() => initialData?.pipeClashResults || []);
   const [clashClearanceM, setClashClearanceM] = useState(0.3);
+  const [catalogueEntryName, setCatalogueEntryName] = useState('');
+  const [catalogueManufacturer, setCatalogueManufacturer] = useState('');
+  const [catalogueSourceReference, setCatalogueSourceReference] = useState('');
+  const [selectedCatalogueEntryId, setSelectedCatalogueEntryId] = useState('');
   useEffect(() => {
     if(!linkedEpanetInp.trim())return;
     const epanetTime=linkedEpanetUpdatedAt?Date.parse(linkedEpanetUpdatedAt):NaN;
@@ -2402,6 +2407,17 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
               <label style={{ fontSize: 12 }}>Hazen-Williams C<input type="number" min="1" step="any" value={selectedWaterComponent.properties.roughness ?? 140} onChange={e => updateWaterProperties({ roughness: Number(e.target.value) })} style={{ display: 'block', width: '100%' }} /></label>
               <label style={{ fontSize: 12 }}>Minor-loss coefficient K<input type="number" min="0" step="any" value={selectedWaterComponent.properties.minorLossCoefficient ?? 0} onChange={e => updateWaterProperties({ minorLossCoefficient: Number(e.target.value) })} style={{ display: 'block', width: '100%' }} /></label>
               <label style={{ fontSize: 12 }}>Pressure class<input value={selectedWaterComponent.properties.pressureClass || ''} onChange={e => updateWaterProperties({ pressureClass: e.target.value })} style={{ display: 'block', width: '100%' }} /></label>
+              <div style={{gridColumn:'1/-1',border:'1px solid #cbd5e1',borderRadius:8,padding:10,display:'grid',gap:7}}>
+                <strong style={{fontSize:12}}>Project pipe catalogue</strong>
+                <p className="muted" style={{fontSize:11,margin:0}}>Save manufacturer-specific dimensions and hydraulic data with a source reference. Entries are unverified until checked against the actual supplier datasheet or applicable standard.</p>
+                <label style={{fontSize:11}}>Catalogue description<input value={catalogueEntryName} onChange={e=>setCatalogueEntryName(e.target.value)} placeholder="e.g. HDPE 110 SDR11 PN16" style={{display:'block',width:'100%'}}/></label>
+                <label style={{fontSize:11}}>Manufacturer / supplier<input value={catalogueManufacturer} onChange={e=>setCatalogueManufacturer(e.target.value)} placeholder="Manufacturer name" style={{display:'block',width:'100%'}}/></label>
+                <label style={{fontSize:11}}>Datasheet / standard reference<input value={catalogueSourceReference} onChange={e=>setCatalogueSourceReference(e.target.value)} placeholder="Document title, revision or standard clause" style={{display:'block',width:'100%'}}/></label>
+                <button className="secondary-button" onClick={()=>{try{const entry=catalogueEntryFromPipe(selectedWaterComponent,'PIPE-'+Date.now(),catalogueEntryName,catalogueSourceReference,catalogueManufacturer);setWaterCad(current=>savePipeCatalogueEntry(current,entry));setSelectedCatalogueEntryId(entry.id);setMessage('Pipe specification saved to this project catalogue as unverified. Confirm all dimensions and pressure data against the referenced source before design issue.');}catch(error){setMessage(error instanceof Error?error.message:'Catalogue entry could not be saved.');}}} disabled={!catalogueEntryName.trim()||!catalogueSourceReference.trim()}>Save current pipe specification</button>
+                <label style={{fontSize:11}}>Apply saved specification<select value={selectedCatalogueEntryId} onChange={e=>setSelectedCatalogueEntryId(e.target.value)} style={{display:'block',width:'100%'}}><option value="">Select catalogue entry</option>{(waterCad.pipeCatalogue||[]).map(entry=><option key={entry.id} value={entry.id}>{entry.name} · {entry.material} DN{entry.nominalDiameterMm} · {entry.verified?'verified':'unverified'}</option>)}</select></label>
+                <button className="primary-button" disabled={!selectedCatalogueEntryId} onClick={()=>{try{setWaterCad(current=>applyPipeCatalogueEntry(current,selectedWaterId,selectedCatalogueEntryId));setMessage('Pipe catalogue properties applied. Re-run hydraulic analysis and validation; applying a specification does not certify suitability.');}catch(error){setMessage(error instanceof Error?error.message:'Catalogue application failed.');}}}>Apply catalogue specification</button>
+                <small className="muted">{(waterCad.pipeCatalogue||[]).length} saved pipe specification(s) in this project</small>
+              </div>
             </> : null}
             <div style={{ display: 'grid', gap: 7, gridColumn: '1 / -1' }}>
               <strong style={{ fontSize: 12 }}>Survey / route geometry vertices · metres</strong>
