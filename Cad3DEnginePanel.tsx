@@ -32,6 +32,7 @@ import { applyPipeCatalogueEntry, catalogueEntryFromPipe, savePipeCatalogueEntry
 import { applyWaterComponentCatalogueEntry, componentCatalogueEntryFromComponent, saveWaterComponentCatalogueEntry } from './water-component-catalogue';
 import OcctKernelWorkbench, { type SavedOcctModels } from './OcctKernelWorkbench';
 import WaterEngineeringDesignPanel from './WaterEngineeringDesignPanel';
+import { CAD_TOOL_REGISTRY, findCadTool, searchCadTools, type CadToolAction } from './cad-tool-registry';
 
 type Point2D = { x: number; y: number };
 type Shape = {
@@ -614,6 +615,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
     structures: shapes.filter(shape => shape.type === 'rect').length,
     circles: shapes.filter(shape => shape.type === 'circle').length,
   }), [shapes]);
+  const commandMatches = useMemo(() => searchCadTools(commandLine, 7), [commandLine]);
   const activePaperLayout = paperLayouts.find(layout => layout.id === 'LAY-' + drafting.sheet.drawingNumber);
   const activePaperViewport = activePaperLayout?.viewports[0];
 
@@ -2027,6 +2029,76 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
     return <path data-shape-id={shape.id} key={shape.id} d={polylineSvgPath(shape)} fill="none" stroke={selectedShapeIds.includes(shape.id) ? '#d04d3f' : color} strokeWidth={selectedShapeIds.includes(shape.id) ? 5 : lineWeight} strokeDasharray={dashArray} />;
   });
 
+  function executeCadAction(action: CadToolAction) {
+    switch (action) {
+      case 'draw-line': setMode('line'); setDraft([]); setMessage('LINE: specify the first point in the drawing.'); break;
+      case 'draw-polyline': setMode('polyline'); setDraft([]); setMessage('PLINE: specify the start point. Enter or use Finish Polyline to commit.'); break;
+      case 'draw-rectangle': setMode('rect'); setDraft([]); setMessage('RECTANGLE: specify the first corner, then the opposite corner.'); break;
+      case 'draw-circle': setMode('circle'); setDraft([]); setCircleMethod('center-radius'); setMessage('CIRCLE: specify the centre, then the radius point. Change construction method in the Home ribbon for diameter or 2-/3-point construction.'); break;
+      case 'draw-ellipse': setMode('ellipse'); setDraft([]); setMessage('ELLIPSE: specify opposite bounding corners.'); break;
+      case 'draw-arc': setMode('arc'); setDraft([]); setArcMethod('three-point'); setMessage('ARC: specify start, point on arc, and end.'); break;
+      case 'select': setMode('select'); setDraft([]); setDraftTool('none'); setActiveWaterTool(null); setMessage('Selection mode active. Click an entity or drag a window.'); break;
+      case 'erase': deleteSelectedShape(); break;
+      case 'undo': setHistory(current => undoHistory(current)); setMessage('Undo applied.'); break;
+      case 'redo': setHistory(current => redoHistory(current)); setMessage('Redo applied.'); break;
+      case 'pan': setPanMode(value => !value); setMessage(panMode ? 'Pan mode disabled.' : 'Pan mode enabled. Drag the drawing to pan.'); break;
+      case 'zoom-extents': zoomToDrawingExtents(); break;
+      case 'toggle-osnap': setSnapEnabled(value => !value); setMessage('Object snap toggled.'); break;
+      case 'toggle-grid': setGridSnapEnabled(value => !value); setMessage('Grid snap toggled.'); break;
+      case 'toggle-ortho': setOrthoEnabled(value => !value); setMessage('Ortho toggled.'); break;
+      case 'toggle-polar': setPolarEnabled(value => !value); setMessage('Polar tracking toggled.'); break;
+      case 'dimension': setRibbonTab('Annotate'); setDraftTool('dimension'); setAnnotationDraft([]); setMessage('DIMENSION: choose the dimension type in Annotate, then pick its required points.'); break;
+      case 'text': setRibbonTab('Annotate'); setDraftTool('text'); setMessage('TEXT: click the drawing to place a text note.'); break;
+      case 'leader': setRibbonTab('Annotate'); setDraftTool('leader'); setAnnotationDraft([]); setMessage('LEADER: click the arrow point, then the text landing point.'); break;
+      case 'save': void saveDrawing(); break;
+      case 'open-dxf': fileRef.current?.click(); break;
+      case 'water-pipe': addWaterComponent('pipe'); break;
+      case 'water-bend': addWaterComponent('bend'); break;
+      case 'water-tee': addWaterComponent('tee'); break;
+      case 'water-reducer': addWaterComponent('reducer'); break;
+      case 'water-valve': addWaterComponent('valve'); break;
+      case 'water-pump': addWaterComponent('pump'); break;
+      case 'water-tank': addWaterComponent('tank'); break;
+      case 'run-epanet': setRibbonTab('Analyze'); void runProjectHydraulics(); break;
+      case 'import-epanet': setEpanetImportMode('replace'); epanetFileRef.current?.click(); break;
+      case 'export-epanet': downloadEpanetInput(); break;
+      case 'export-dxf': downloadDxf(); break;
+      case 'export-pid':
+        try { downloadWaterFile('RayanAqua-water-PID.svg', exportWaterPidSvg(waterCad, projectId + ' · Water P&ID'), 'image/svg+xml'); setMessage('P&ID SVG exported. Review topology, tags and open-end warnings before issue.'); }
+        catch (error) { setMessage(error instanceof Error ? error.message : 'P&ID export failed.'); }
+        break;
+      case 'export-profile':
+        try { downloadWaterFile('rayanaqua-pipeline-profiles.csv', exportWaterProfilesCsv(waterCad, terrainGrid || undefined, terrainProfileSpacingM), 'text/csv'); setMessage('Pipe profiles exported. Blank elevations indicate missing survey/terrain data.'); }
+        catch (error) { setMessage(error instanceof Error ? error.message : 'Profile export failed.'); }
+        break;
+      case 'export-isometric':
+        try { downloadWaterFile('rayanaqua-water-isometric.svg', exportWaterIsometricSvg(waterCad, projectId + ' · Water network isometric'), 'image/svg+xml'); setMessage('Water network isometric exported. Components without surveyed Z remain schematic.'); }
+        catch (error) { setMessage(error instanceof Error ? error.message : 'Isometric export failed.'); }
+        break;
+      case 'export-boq': downloadWaterBoq(); break;
+      case 'clash-check': setRibbonTab('Analyze'); runPipeClashCheck(); break;
+      case 'drawing-audit': setRibbonTab('Manage'); runEngineeringAudit(); break;
+      case 'open-modify': setRibbonTab('Modify'); setMessage('Modify tools opened. Select the target entities, set operation parameters and preview before applying.'); break;
+      case 'open-water-network': setRibbonTab('Water Network'); break;
+      case 'open-view': setRibbonTab('View'); break;
+      case 'open-output': setRibbonTab('Output'); break;
+      case 'open-annotate': setRibbonTab('Annotate'); break;
+      case 'open-insert': setRibbonTab('Insert'); break;
+    }
+  }
+
+  function executeCadCommand(rawCommand: string) {
+    const command = rawCommand.trim();
+    if (!command) return;
+    const tool = findCadTool(command);
+    if (tool) { executeCadAction(tool.action); setCommandLine(''); return; }
+    const matches = searchCadTools(command, 2);
+    if (matches.length === 1) { executeCadAction(matches[0].action); setCommandLine(''); return; }
+    setMessage(matches.length
+      ? 'More than one command matches "' + command + '". Choose the intended tool from the suggestions.'
+      : 'Unknown command: ' + command + '. Search by tool name, alias or engineering function.');
+  }
+
   return (
     <div className={`aquacad-shell ${isFullscreen ? 'aquacad-fullscreen' : ''}`}>
       <div className="aquacad-titlebar">
@@ -2822,29 +2894,17 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
           <span className="aquacad-status-count">{shapes.length} ENTITIES</span>
         </div>
         <div className="aquacad-command-history">{message || (snapMarker && mode !== 'select' ? 'Snap: ' + snapMarker.kind : 'Command ready. Select a ribbon tool or enter a command.')}</div>
-        <form className="aquacad-command-input" onSubmit={event => {
-          event.preventDefault();
-          const cmd = commandLine.trim().toLowerCase();
-          if (['l','line'].includes(cmd)) { setMode('line'); setDraft([]); setMessage('LINE: specify first point in drawing.'); }
-          else if (['pl','pline','polyline'].includes(cmd)) { setMode('polyline'); setDraft([]); setMessage('PLINE: specify first point in drawing.'); }
-          else if (['c','circle'].includes(cmd)) { setMode('circle'); setDraft([]); setMessage('CIRCLE: choose construction method, then specify its points.'); }
-          else if (['el','ellipse'].includes(cmd)) { setMode('ellipse'); setDraft([]); setMessage('ELLIPSE: specify opposite bounding corners.'); }
-          else if (['a','arc'].includes(cmd)) { setMode('arc'); setDraft([]); setMessage('ARC: choose 3-point or centre-start-angle construction.'); }
-          else if (['rec','rect','rectangle'].includes(cmd)) { setMode('rect'); setDraft([]); setMessage('RECTANGLE: specify first corner.'); }
-          else if (['e','erase','delete'].includes(cmd)) { deleteSelectedShape(); }
-          else if (cmd === 'u' || cmd === 'undo') { setHistory(current => undoHistory(current)); }
-          else if (cmd === 'redo') { setHistory(current => redoHistory(current)); }
-          else if (['z','zoom'].includes(cmd)) { setViewBox({x:0,y:0,width:WIDTH,height:HEIGHT}); }
-          else if (['osnap','snap'].includes(cmd)) { setSnapEnabled(v => !v); }
-          else if (cmd === 'ortho') { setOrthoEnabled(v => !v); }
-          else if (cmd === 'grid') { setGridSnapEnabled(v => !v); }
-          else if (cmd === 'save') { saveDrawing(); }
-          else if (cmd === 'help' || cmd === '?') { setMessage('Commands: LINE (L), PLINE (PL), CIRCLE (C), ELLIPSE (EL), ARC (A), RECTANGLE (REC), ERASE (E), UNDO (U), REDO, ZOOM (Z), OSNAP, ORTHO, GRID, SAVE.'); }
-          else if (cmd) { setMessage('Unknown command: ' + commandLine + '. Type HELP for available commands.'); }
-          setCommandLine('');
-        }}>
-          <span>⌕</span><input value={commandLine} onChange={event => setCommandLine(event.target.value)} placeholder="Search commands or type a command… (HELP)" aria-label="Search or enter CAD command"/><kbd>↵</kbd>
-        </form>
+        <div className="aquacad-command-search">
+          <form className="aquacad-command-input" onSubmit={event => { event.preventDefault(); executeCadCommand(commandLine); }}>
+            <span>⌕</span><input value={commandLine} onChange={event => setCommandLine(event.target.value)} placeholder="Search tools or type a command… (e.g. LINE, PAN, PIPE, EPANET)" aria-label="Search or enter CAD command" aria-autocomplete="list" aria-controls="aquacad-command-suggestions"/>
+            <kbd>↵</kbd>
+          </form>
+          {commandLine.trim() && commandMatches.length > 0 && <div className="aquacad-command-suggestions" id="aquacad-command-suggestions" role="listbox" aria-label="Matching CAD tools">
+            {commandMatches.map(tool => <button type="button" role="option" aria-selected="false" key={tool.id} onClick={() => { executeCadAction(tool.action); setCommandLine(''); }}>
+              <span><strong>{tool.label}</strong><small>{tool.tab} · {tool.group}</small></span><kbd>{tool.aliases[0]}</kbd>
+            </button>)}
+          </div>}
+        </div>
       </div>
     </div>
   );
