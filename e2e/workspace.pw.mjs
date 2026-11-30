@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 
 const userId = '00000000-0000-4000-8000-000000000001';
 const projectId = '00000000-0000-4000-8000-000000000002';
@@ -229,19 +230,22 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   const externalDxf = ['0','SECTION','2','HEADER','9','$ACADVER','1','AC1018','9','$INSUNITS','70','4','0','ENDSEC',
     '0','SECTION','2','ENTITIES','0','LINE','8','EXT_PIPE','10','0','20','0','11','1000','21','0',
     '0','CIRCLE','8','EXT_VALVE','10','1000','20','500','40','100',
+    '0','ELLIPSE','8','EXT_TANK','10','1500','20','500','11','400','21','200','40','0.5','41','0','42',String(Math.PI*2),
     '0','TEXT','8','EXT_LABEL','10','1000','20','500','40','100','1','External valve','0','ENDSEC','0','EOF'].join('\n');
   await page.locator('input[accept=".dxf,.json"]').setInputFiles({ name: 'external-engineering.dxf', mimeType: 'application/dxf', buffer: Buffer.from(externalDxf) });
-  await expect(page.locator('.aquacad-shell .alert').first()).toContainText('Imported 2 geometry entities and 1 text annotations.');
+  await expect(page.locator('.aquacad-shell .alert').first()).toContainText('Imported 3 geometry entities and 1 text annotations.');
   expect(await cadCanvas.locator('[data-shape-id]').count()).toBeGreaterThan(beforeExternalDxf);
   await ribbon.getByRole('tab', { name: 'Output' }).click();
   const dxfDownloadPromise = page.waitForEvent('download');
   await ribbonContent.getByRole('button', { name: 'Export DXF' }).click();
   const dxfDownload = await dxfDownloadPromise;
   expect(dxfDownload.suggestedFilename()).toBe('rayanaqua-drawing.dxf');
-  const beforeDxfRoundTrip = await cadCanvas.locator('[data-shape-id]').count();
   const exportedDxfPath = await dxfDownload.path();
   expect(exportedDxfPath).toBeTruthy();
-  await page.locator('input[accept=".dxf,.json"]').setInputFiles(exportedDxfPath);
+  const exportedDxfText = await readFile(exportedDxfPath!, 'utf8');
+  expect(exportedDxfText).toContain('ELLIPSE');
+  const beforeDxfRoundTrip = await cadCanvas.locator('[data-shape-id]').count();
+  await page.locator('input[accept=".dxf,.json"]').setInputFiles(exportedDxfPath!);
   await expect(page.locator('.aquacad-shell .alert').first()).toContainText('Imported');
   expect(await cadCanvas.locator('[data-shape-id]').count()).toBeGreaterThan(beforeDxfRoundTrip);
   await ribbon.getByRole('tab', { name: 'Insert' }).click();
