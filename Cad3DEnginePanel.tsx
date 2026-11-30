@@ -87,6 +87,14 @@ export function exportDxf(shapes: Shape[]) {
       }
       return;
     }
+    if (shape.type === 'polyline' && shape.ellipse) {
+      const ellipse=shape.ellipse, a=ellipse.majorRadius, rotation=ellipse.rotationRad;
+      output.push('0','ELLIPSE','8',shape.layer||'0',
+        '10',String(ellipse.center.x),'20',String(ellipse.center.y),
+        '11',String(a*Math.cos(rotation)),'21',String(a*Math.sin(rotation)),
+        '40',String(ellipse.minorRadius/a),'41','0','42',String(Math.PI*2));
+      return;
+    }
     output.push(
       '0',
       shape.type === 'line' ? 'LINE' : shape.type === 'circle' ? 'CIRCLE' : 'LWPOLYLINE',
@@ -145,6 +153,16 @@ export function importDxf(source: string): Shape[] {
         radius: number('40'), layer,
       });
     }
+    if (entity.type === 'ELLIPSE') {
+      const center={x:number('10'),y:number('20')}, majorX=number('11'), majorY=number('21');
+      const majorRadius=Math.hypot(majorX,majorY), ratio=number('40'), minorRadius=majorRadius*ratio;
+      const rotationRad=Math.atan2(majorY,majorX), startAngle=number('41'), endAngle=number('42');
+      if(majorRadius>0&&minorRadius>0&&ratio<=1&&Number.isFinite(startAngle)&&Number.isFinite(endAngle)&&Math.abs(endAngle-startAngle)>=Math.PI*2-1e-8){
+        const points=Array.from({length:65},(_,index)=>{const t=startAngle+(endAngle-startAngle)*index/64;return {x:center.x+majorRadius*Math.cos(t)*Math.cos(rotationRad)-minorRadius*Math.sin(t)*Math.sin(rotationRad),y:center.y+majorRadius*Math.cos(t)*Math.sin(rotationRad)+minorRadius*Math.sin(t)*Math.cos(rotationRad)};});
+        points[64]={...points[0]};
+        result.push({id:makeId(),type:'polyline',points,bulges:Array(65).fill(0),ellipse:{center,majorRadius,minorRadius,rotationRad},layer});
+      }
+    }
     if (entity.type === 'LWPOLYLINE') {
       const points: Point2D[] = [];
       const bulges: number[] = [];
@@ -168,7 +186,7 @@ export function importDxf(source: string): Shape[] {
     if (code === '0') {
       flush();
       if (value === 'ENDSEC') break;
-      if (['LINE', 'CIRCLE', 'LWPOLYLINE'].includes(value)) {
+      if (['LINE', 'CIRCLE', 'LWPOLYLINE', 'ELLIPSE'].includes(value)) {
         entity = { type: value, values: [] };
       }
     } else if (entity) {
