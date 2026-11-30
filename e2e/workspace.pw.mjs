@@ -13,7 +13,7 @@ const user = {
   created_at: '2026-01-01T00:00:00.000Z',
 };
 
-async function prepareWorkspace(page, initialDrawing = null) {
+async function prepareWorkspace(page, initialDrawing = null, initialDocuments = {}) {
   await page.addInitScript(() => {
     const now = Math.floor(Date.now() / 1000);
     localStorage.setItem('sb-crqvhmcnsktxlpteiryk-auth-token', JSON.stringify({
@@ -58,7 +58,7 @@ async function prepareWorkspace(page, initialDrawing = null) {
     await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ project }) });
   });
 
-  let savedCadDocument = initialDrawing;
+  const savedDocuments = { ...initialDocuments, drawing: initialDrawing ?? initialDocuments.drawing ?? null };
   await page.route('**/api/projects/**', async route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -66,20 +66,26 @@ async function prepareWorkspace(page, initialDrawing = null) {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ drafts: [] }) });
       return;
     }
-    if (url.pathname.includes('/docs/')) {
+    const docMatch = url.pathname.match(/\\/docs\\/([^/]+)$/);
+    if (docMatch) {
+      const kind = docMatch[1];
       if (request.method() === 'GET') {
-        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ document: savedCadDocument ? { data: savedCadDocument, version: 1, updatedAt: new Date().toISOString() } : null }) });
+        const data = savedDocuments[kind] ?? null;
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ document: data ? { data, version: 1, updatedAt: new Date().toISOString() } : null }) });
       } else {
         const body = request.postDataJSON();
-        savedCadDocument = body?.data ?? body?.document?.data ?? body;
-        console.log('E2E CAD save payload keys:', Object.keys(body ?? {}).join(','), 'document keys:', Object.keys(savedCadDocument ?? {}).join(','));
-        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ document: { data: savedCadDocument, version: 1, updatedAt: new Date().toISOString() } }) });
+        savedDocuments[kind] = body?.data ?? body?.document?.data ?? body;
+        console.log('E2E ' + kind + ' save payload keys:', Object.keys(body ?? {}).join(','));
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ document: { data: savedDocuments[kind], version: 1, updatedAt: new Date().toISOString() } }) });
       }
       return;
     }
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) });
   });
-  return { getSavedCadDocument: () => savedCadDocument };
+  return {
+    getSavedCadDocument: () => savedDocuments.drawing,
+    getSavedDocument: kind => savedDocuments[kind],
+  };
 }
 
 test('engineer opens a project, verifies precision drafting, saves and opens 3D', async ({ page }) => {
