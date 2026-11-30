@@ -377,6 +377,12 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
   const [waterCad, setWaterCad] = useState<WaterCadDocument>(() => initialData?.waterCad ? { ...initialData.waterCad, horizontalCrs: initialData.waterCad.horizontalCrs ?? 'LOCAL_METRIC', horizontalUnits: initialData.waterCad.horizontalUnits ?? 'm' } : { schemaVersion: 1, units: 'm', verticalDatum: 'Project datum - confirm before design', horizontalCrs: 'LOCAL_METRIC', horizontalUnits: 'm' as const, components: [] });
   const [terrainGrid, setTerrainGrid] = useState<TerrainGrid | null>(() => initialData?.terrainGrid || null);
   const [occtStepModels, setOcctStepModels] = useState<SavedOcctModels>(() => initialData?.occtStepModels || {a:null,b:null,active:'a'});
+  // The project document is loaded asynchronously after the workspace can mount.
+  // Hydrate the 3D STEP payload when that saved document arrives; useState's
+  // initializer alone would leave the workbench permanently empty after reload.
+  useEffect(() => {
+    if (initialData?.occtStepModels) setOcctStepModels(initialData.occtStepModels);
+  }, [initialData?.occtStepModels]);
   const [terrainTransferBusy, setTerrainTransferBusy] = useState(false);
   const [hydraulicResults, setHydraulicResults] = useState<HydraulicResults | null>(() => initialData?.hydraulicResults || null);
   const [hydraulicResultSeries, setHydraulicResultSeries] = useState<HydraulicResults[]>(() => initialData?.hydraulicResultSeries || []);
