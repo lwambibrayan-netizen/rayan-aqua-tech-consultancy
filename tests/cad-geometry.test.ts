@@ -224,6 +224,26 @@ describe('CAD viewport, object snapping and edit history', () => {
     expect(arcCircle).toHaveLength(2);
   });
 
+  it('snaps the finite intersection of two circular arcs and excludes parent-circle-only intersections', () => {
+    const arcA = { start: { x: -5, y: 0 }, end: { x: 5, y: 0 }, bulge: 1 };
+    const arcB = { start: { x: 1, y: 0 }, end: { x: 11, y: 0 }, bulge: 1 };
+    const intersections = circularArcSnapCandidates({ x: 3, y: -4 }, [arcA, arcB])
+      .filter(candidate => candidate.kind === 'INTERSECTION');
+    expect(intersections).toHaveLength(1);
+    expect(intersections[0].point.x).toBeCloseTo(3, 9);
+    expect(intersections[0].point.y).toBeCloseTo(-4, 9);
+  });
+
+  it('returns one tangent snap when two circular arcs touch at exactly one point', () => {
+    const arcA = { start: { x: -5, y: 0 }, end: { x: 5, y: 0 }, bulge: 1 };
+    const arcB = { start: { x: 5, y: 0 }, end: { x: 15, y: 0 }, bulge: 1 };
+    const intersections = circularArcSnapCandidates({ x: 5, y: 0 }, [arcA, arcB])
+      .filter(candidate => candidate.kind === 'INTERSECTION');
+    expect(intersections).toHaveLength(1);
+    expect(intersections[0].point.x).toBeCloseTo(5, 9);
+    expect(intersections[0].point.y).toBeCloseTo(0, 9);
+  });
+
   it('rejects invalid snap tolerances and invalid segment coordinates', () => {
     expect(() => objectSnapCandidates({x:0,y:0}, [], [], undefined, -1)).toThrow(/non-negative/);
     expect(() => objectSnapCandidates({x:0,y:0}, [[{x:NaN,y:0},{x:1,y:1}]] )).toThrow(/finite/);
