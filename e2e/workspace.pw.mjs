@@ -431,7 +431,7 @@ test('3D pipe clash review identifies intersecting pipes in the project browser 
       ],
     },
   };
-  await prepareWorkspace(page, initialDrawing);
+  const workspace = await prepareWorkspace(page, initialDrawing);
   await page.goto('/');
   await page.getByRole('button', { name: /Projects/ }).first().click();
   await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
@@ -445,4 +445,7 @@ test('3D pipe clash review identifies intersecting pipes in the project browser 
   await expect(results).toContainText('PIPE-B');
   await expect(results).toContainText('CLASH');
   await expect(results).toContainText('0.410 m');
+  await page.getByRole('button', { name: 'Save drawing' }).click();
+  await expect(page.locator('.aquacad-shell .alert').first()).toContainText('Drawing, water network and drafting annotations saved to this project.');
+  expect(workspace.getSavedCadDocument()?.pipeClashResults?.[0]?.status).toBe('clash');
 });
