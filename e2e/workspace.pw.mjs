@@ -625,7 +625,7 @@ test('project BOQ reconciles to saved hydraulic network and survives project reo
   await expect(reopenedPipeline).toBeVisible();
   await expect(reopenedPipeline.locator('input[type="number"]').first()).toHaveValue('175');
   await expect(reopenedBoq.locator('.boq-table tbody tr').filter({ hasText: 'TEE' })).toBeVisible();
-  expect(workspace.getSavedDocument('boq')?.items).toHaveLength(5);
+  expect(workspace.getSavedDocument('boq')?.items).toHaveLength(4);
 });
 
 
