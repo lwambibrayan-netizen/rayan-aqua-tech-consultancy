@@ -39,6 +39,18 @@ describe('3D water pipe clash checking',()=>{
     expect(checkWaterPipeClashes(doc,0.3)[0].status).toBe('indeterminate');
   });
 
+  it('refuses a definitive result when the project CRS or vertical datum is undeclared',()=>{
+    const doc=fixture(100,100);
+    doc.horizontalCrs='';
+    expect(checkWaterPipeClashes(doc,0.3)[0].status).toBe('indeterminate');
+    doc.horizontalCrs='EPSG:32737';
+    doc.verticalDatum='';
+    expect(checkWaterPipeClashes(doc,0.3)[0].status).toBe('indeterminate');
+    doc.verticalDatum='Project datum';
+    doc.horizontalUnits='ft';
+    expect(checkWaterPipeClashes(doc,0.3)[0].status).toBe('indeterminate');
+  });
+
   it('rejects invalid clearance and tolerance inputs',()=>{
     const doc=fixture(100,100);
     expect(()=>checkWaterPipeClashes(doc,-0.1)).toThrow(/non-negative/);
