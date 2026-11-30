@@ -29,7 +29,7 @@ This file tracks implementation against Rayan_aquaCAD_COMPLETE_Spec_V1-V2-V3.md.
 
 ## Uploaded AquaCAD shell + Volume 4 interaction specification (2026-11-30)
 
-The uploaded `Rayan aquaCAD — Workspace Shell.html` is retained as a UI/registry reference, not used as a replacement CAD runtime. Its canvas stores screen-pixel coordinates, its drawing state is in-memory only, and its handler table wires only a small subset of the listed tools; most commands explicitly run as stubs. Replacing the project React CAD workspace with this file would discard the current metre-based engineering model, project persistence, GIS/EPANET links, OpenCascade worker and existing drafting workflows.
+The uploaded `Rayan_aquaCAD_Volume4_Tool_Interaction_Spec.md` is now version-controlled as `docs/SPEC4.md`; the uploaded `Rayan aquaCAD — Workspace Shell.html` is preserved verbatim at `docs/reference/aquacad-workspace-shell-reference.html`. Both are retained as project references; the HTML is not used as a replacement CAD runtime. Its canvas stores screen-pixel coordinates, its drawing state is in-memory only, and its handler table wires only a small subset of the listed tools; most commands explicitly run as stubs. Replacing the project React CAD workspace with this file would discard the current metre-based engineering model, project persistence, GIS/EPANET links, OpenCascade worker and existing drafting workflows.
 
 **Integration added on this branch:**
 - `cad-tool-registry.ts` adds searchable command definitions using the uploaded shell's command IDs/aliases and groups, but lists only actions that route to existing real workspace controls or handlers.
