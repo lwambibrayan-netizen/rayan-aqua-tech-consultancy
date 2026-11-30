@@ -142,23 +142,44 @@ export function deriveWaterBoqItems(network: any, gisFeatures: any[] = []): { it
     String(feature?.properties?.category || feature?.category || '').toLowerCase() === 'pipeline' &&
     (feature?.geometry?.type === 'LineString' || feature?.type === 'LineString')
   );
-  const gisGroups = new Map<string, { quantity: number; diameter: string; material: string; count: number }>();
+  const gisGroups = new Map<string, { quantity: number; diameter: string; material: string; count: number; review: boolean; lengthSources: Set<string> }>();
   gisLines.forEach((feature: any) => {
     const properties = feature.properties || {};
     const coordinates = feature.geometry?.coordinates || feature.coordinates;
-    const length = safeNumber(properties.length_m || properties.length) || (Array.isArray(coordinates) ? lineLengthMetres(coordinates) : 0);
+    const crsName = String(
+      feature.crs?.properties?.name || feature.crs?.name ||
+      properties.crs || properties.coordinate_reference_system || ''
+    ).toUpperCase();
+    const explicitMetres = Number.isFinite(Number(properties.length_m)) && Number(properties.length_m) > 0
+      ? Number(properties.length_m)
+      : Number.isFinite(Number(properties.length)) && Number(properties.length) > 0 &&
+        ['M', 'METRE', 'METRES', 'METER', 'METERS'].includes(String(properties.length_unit || properties.unit || '').toUpperCase())
+        ? Number(properties.length) : 0;
+    const isGeographic = /EPSG:?\s*4326|CRS:?84|CRS84/.test(crsName);
+    const geodesicLength = !explicitMetres && isGeographic && Array.isArray(coordinates)
+      ? lineLengthMetres(coordinates) : 0;
+    const length = explicitMetres || geodesicLength;
+    const hasSafeLength = length > 0;
     const diameter = safeNumber(properties.diameter_mm || properties.diameter);
     const material = clean(properties.material);
     const key = [diameter || 'unknown', material].join('|');
-    const group = gisGroups.get(key) || { quantity: 0, diameter: diameter ? String(diameter) : 'Not specified', material, count: 0 };
-    group.quantity += Math.max(0, length); group.count += 1; gisGroups.set(key, group);
+    const group = gisGroups.get(key) || {
+      quantity: 0, diameter: diameter ? String(diameter) : 'Not specified',
+      material, count: 0, review: false, lengthSources: new Set<string>(),
+    };
+    group.quantity += Math.max(0, length);
+    group.count += 1;
+    group.review ||= !hasSafeLength || !diameter || material === 'Not specified';
+    group.lengthSources.add(explicitMetres ? 'explicit metre attribute' : geodesicLength ? 'EPSG:4326 geodesic' : 'unverified CRS/length');
+    gisGroups.set(key, group);
+    if (!hasSafeLength) notes.push(clean(properties.name || properties.id, 'GIS pipeline feature') + ': quantity withheld because no validated metre length or explicitly geographic CRS is available. Provide length_m (or length with length_unit=m) before using this feature for BOQ.');
   });
   gisGroups.forEach(group => items.push({
     id: id(), section: 'Pipelines', code: 'GIS-PIPE-' + group.diameter,
     description: (group.diameter === 'Not specified' ? 'Pipeline · diameter not specified' : group.diameter + ' mm pipeline') + ' · ' + group.material,
     unit: 'm', quantity: Number(group.quantity.toFixed(3)), rate: 0,
-    source: 'GIS saved LineString geometry (' + group.count + ' feature(s)); geodesic length',
-    review: group.diameter === 'Not specified' || group.material === 'Not specified',
+    source: 'GIS saved LineString geometry (' + group.count + ' feature(s)); ' + Array.from(group.lengthSources).join(', '),
+    review: group.review,
   }));
   if (gisLines.length) notes.push('Fittings cannot be reliably inferred from GIS line endpoints alone. Import or save a connected EPANET network to generate a topology-based fitting schedule.');
   return { items, notes, origin: gisLines.length ? 'GIS pipeline geometry (no EPANET network saved)' : 'No saved hydraulic or pipeline geometry' };
