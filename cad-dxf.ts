@@ -300,13 +300,16 @@ export function importDraftingDxf(source:string, metresPerDrawingUnit?:number, s
   if(start<0) throw new Error('DXF ENTITIES section not found.');
   const shapes:DxfShape[]=[],annotations:DraftAnnotation[]=[],layers=new Set<string>();
   let current:{type:string;values:Pair[]}|null=null,seq=0;
+  // Each import batch needs its own ID namespace: drawings may import several DXFs
+  // (including a round-trip export) into one document, so DXF-1 style IDs collide.
+  const importIdPrefix=`${Date.now().toString(36)}-${Math.random().toString(36).slice(2,8)}`;
   const flush=()=>{
     if(!current)return;
     const v=current.values;
     const get=(code:string)=>v.find(p=>p[0]===code)?.[1];
     const num=(code:string)=>Number(get(code)||0);
     const layer=get('8')||'0'; layers.add(layer);
-    const id='DXF-'+(++seq);
+    const id=`DXF-${importIdPrefix}-${++seq}`;
     if(current.type==='LINE') shapes.push({id,type:'line',points:[{x:num('10'),y:num('20')},{x:num('11'),y:num('21')}],layer});
     else if(current.type==='CIRCLE') shapes.push({id,type:'circle',points:[{x:num('10'),y:num('20')}],radius:num('40'),layer});
     else if(current.type==='LWPOLYLINE'){
