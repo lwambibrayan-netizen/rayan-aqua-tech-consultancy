@@ -416,6 +416,29 @@ export function circularArcSnapCandidates(
   const pushOnArc=(arc:typeof arcData[number],angle:number,kind:SnapCandidate['kind'])=>{
     if(arc.contains(angle))candidates.push({point:{x:arc.center.x+arc.radius*Math.cos(angle),y:arc.center.y+arc.radius*Math.sin(angle)},kind});
   };
+  // Intersections between two finite circular arcs (not merely their parent circles).
+  for (let i = 0; i < arcData.length; i++) {
+    for (let j = i + 1; j < arcData.length; j++) {
+      const a = arcData[i], b = arcData[j];
+      const dx = b.center.x - a.center.x, dy = b.center.y - a.center.y;
+      const d = Math.hypot(dx, dy);
+      if (d <= tolerance || d > a.radius + b.radius + tolerance || d < Math.abs(a.radius - b.radius) - tolerance) continue;
+      const along = (a.radius * a.radius - b.radius * b.radius + d * d) / (2 * d);
+      const heightSquared = a.radius * a.radius - along * along;
+      if (heightSquared < -tolerance * Math.max(a.radius, b.radius, 1)) continue;
+      const height = Math.sqrt(Math.max(0, heightSquared));
+      const base = { x: a.center.x + along * dx / d, y: a.center.y + along * dy / d };
+      const offset = { x: -dy * height / d, y: dx * height / d };
+      const points = height <= tolerance
+        ? [base]
+        : [{ x: base.x + offset.x, y: base.y + offset.y }, { x: base.x - offset.x, y: base.y - offset.y }];
+      for (const point of points) {
+        const angleA = Math.atan2(point.y - a.center.y, point.x - a.center.x);
+        const angleB = Math.atan2(point.y - b.center.y, point.x - b.center.x);
+        if (a.contains(angleA) && b.contains(angleB)) candidates.push({ point, kind: 'INTERSECTION' });
+      }
+    }
+  }
   for(const arc of arcData){
     candidates.push({point:{...arc.startPoint},kind:'ENDPOINT'},{point:{...arc.endPoint},kind:'ENDPOINT'},{point:{...arc.center},kind:'CENTER'});
     pushOnArc(arc,arc.startAngle+arc.sweep/2,'MIDPOINT');
