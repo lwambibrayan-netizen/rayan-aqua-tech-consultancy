@@ -33,6 +33,7 @@ import { applyWaterComponentCatalogueEntry, componentCatalogueEntryFromComponent
 import OcctKernelWorkbench, { type SavedOcctModels } from './OcctKernelWorkbench';
 import WaterEngineeringDesignPanel from './WaterEngineeringDesignPanel';
 import { findCadTool, searchCadTools, type CadToolAction } from './cad-tool-registry';
+import { parseCadPointInput } from './cad-command-input';
 
 type Point2D = { x: number; y: number };
 type Shape = {
@@ -2088,9 +2089,66 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
     }
   }
 
+  function acceptTypedCadPoint(rawPoint: string): boolean {
+    const previous = draft.length ? draft[draft.length - 1] : undefined;
+    const parsed = parseCadPointInput(rawPoint, previous, calibratedMetresPerUnit ?? undefined);
+    if (!parsed.ok) { setMessage(parsed.error); return false; }
+    const point = parsed.point;
+    try {
+      if (mode === 'line') {
+        if (!draft.length) { setDraft([point]); setMessage('LINE: first point set. Enter the next point as x,y or @dx,dy.'); }
+        else { setShapes(current => [...current, { id: makeId(), type: 'line', points: [draft[0], point], layer }]); setDraft([]); setMode('select'); setMessage('LINE created from typed coordinates.'); }
+      } else if (mode === 'polyline') {
+        setDraft(current => [...current, point]); setMessage('PLINE vertex accepted. Enter another point or type FINISH/CLOSE.');
+      } else if (mode === 'rect') {
+        if (!draft.length) { setDraft([point]); setMessage('RECTANGLE first corner set. Enter the opposite corner.'); }
+        else { setShapes(current => [...current, { id: makeId(), type: 'rect', points: [draft[0], point], layer }]); setDraft([]); setMode('select'); setMessage('RECTANGLE created from typed coordinates.'); }
+      } else if (mode === 'circle') {
+        const next = [...draft, point], required = circleMethod === 'three-point' ? 3 : 2;
+        if (next.length < required) { setDraft(next); setMessage('CIRCLE point ' + next.length + ' of ' + required + ' accepted.'); }
+        else {
+          const circle = circleMethod === 'three-point' ? circleFromThreePoints(next[0], next[1], next[2], makeId(), layer)
+            : circleMethod === 'two-point' ? circleFromDiameter(next[0], next[1], makeId(), layer)
+            : circleMethod === 'center-diameter' ? circleFromCenterDiameter(next[0], next[1], makeId(), layer)
+            : circleFromCenterRadius(next[0], next[1], makeId(), layer);
+          setShapes(current => [...current, circle]); setDraft([]); setMode('select'); setMessage('CIRCLE created from typed coordinates.');
+        }
+      } else if (mode === 'ellipse') {
+        const next = [...draft, point], required = ellipseMethod === 'axis-endpoints' ? 3 : 2;
+        if (next.length < required) { setDraft(next); setMessage('ELLIPSE point ' + next.length + ' of ' + required + ' accepted.'); }
+        else {
+          const ellipse = ellipseMethod === 'axis-endpoints' ? ellipseFromAxisEndpoints(next[0], next[1], next[2], makeId(), layer) : ellipseFromBounds(next[0], next[1], makeId(), layer);
+          setShapes(current => [...current, ellipse]); setDraft([]); setMode('select'); setMessage('ELLIPSE created from typed coordinates.');
+        }
+      } else if (mode === 'arc') {
+        const next = [...draft, point], required = arcMethod === 'three-point' ? 3 : 2;
+        if (next.length < required) { setDraft(next); setMessage('ARC point ' + next.length + ' of ' + required + ' accepted.'); }
+        else {
+          const arc = arcMethod === 'three-point' ? arcFromThreePoints(next[0], next[1], next[2], makeId(), layer) : arcFromCenterStartAngle(next[0], next[1], arcSweepDegrees, makeId(), layer);
+          setShapes(current => [...current, arc]); setDraft([]); setMode('select'); setMessage('ARC created from typed coordinates.');
+        }
+      } else return false;
+      return true;
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'CAD point could not be applied; the drawing was not changed.');
+      return false;
+    }
+  }
+
   function executeCadCommand(rawCommand: string) {
     const command = rawCommand.trim();
-    if (!command) return;
+    if (!command) {
+      if (mode === 'polyline' && draft.length > 1) finishPolyline(false);
+      else if (mode !== 'select' && draft.length) { setDraft([]); setMode('select'); setMessage('Active drawing command cancelled.'); }
+      return;
+    }
+    if (mode === 'polyline' && ['FINISH','CLOSE'].includes(command.toUpperCase())) {
+      finishPolyline(command.toUpperCase() === 'CLOSE'); setCommandLine(''); return;
+    }
+    if (mode !== 'select' && (command.includes(',') || command.startsWith('@') || command.startsWith('#') || command.includes('<'))) {
+      if (acceptTypedCadPoint(command)) setCommandLine('');
+      return;
+    }
     const tool = findCadTool(command);
     if (tool) { executeCadAction(tool.action, tool.label); setCommandLine(''); return; }
     const matches = searchCadTools(command, 2);
@@ -2897,7 +2955,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
         <div className="aquacad-command-history">{message || (snapMarker && mode !== 'select' ? 'Snap: ' + snapMarker.kind : 'Command ready. Select a ribbon tool or enter a command.')}</div>
         <div className="aquacad-command-search">
           <form className="aquacad-command-input" onSubmit={event => { event.preventDefault(); executeCadCommand(commandLine); }}>
-            <span>⌕</span><input value={commandLine} onChange={event => setCommandLine(event.target.value)} placeholder="Search tools or type a command… (e.g. LINE, PAN, PIPE, EPANET)" aria-label="Search or enter CAD command" aria-autocomplete="list" aria-controls="aquacad-command-suggestions"/>
+            <span>⌕</span><input value={commandLine} onChange={event => setCommandLine(event.target.value)} placeholder="Search commands or enter points (e.g. LINE, 10,20, @5<90, PAN)" aria-label="Search or enter CAD command" aria-autocomplete="list" aria-controls="aquacad-command-suggestions"/>
             <kbd>↵</kbd>
           </form>
           {commandLine.trim() && commandMatches.length > 0 && <div className="aquacad-command-suggestions" id="aquacad-command-suggestions" role="listbox" aria-label="Matching CAD tools">
