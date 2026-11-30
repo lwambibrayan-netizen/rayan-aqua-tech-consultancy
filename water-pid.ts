@@ -66,11 +66,12 @@ export function exportWaterPidSvg(document: WaterCadDocument, title = 'Water Net
     else lines.push(`<rect x="${p.x-10}" y="${p.y-8}" width="20" height="16" class="equipment"/>`);
     lines.push(`<text x="${p.x}" y="${p.y+25}" class="tag" text-anchor="middle">${tag} · ${xml(component.kind.toUpperCase())}</text>`);
   }
-  const legend = components.map(component => `<text x="24" y="${610 + (components.indexOf(component)%18)*13}" class="legend">${xml(label(component))} — ${xml(component.kind)} — ${xml(component.properties.description || 'No description')}</text>`).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="850" viewBox="0 0 1100 850" role="img" aria-label="${xml(title)}">
+  const legend = components.map((component, index) => `<text x="24" y="${630 + index*13}" class="legend">${xml(label(component))} — ${xml(component.kind)} — ${xml(component.properties.description || 'No description')}</text>`).join('');
+  const svgHeight = 660 + components.length * 13;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="${svgHeight}" viewBox="0 0 1100 ${svgHeight}" role="img" aria-label="${xml(title)}">
   <title>${xml(title)}</title><style>
   .pipe{fill:none;stroke:#155e75;stroke-width:3}.pipe-label{font:11px sans-serif;fill:#155e75}.tag{font:11px sans-serif;fill:#172b4d}.legend{font:10px sans-serif;fill:#334155}.vessel{fill:#e0f2fe;stroke:#0369a1;stroke-width:2}.waterline{stroke:#0284c7;stroke-width:2}.source{fill:#dcfce7;stroke:#15803d;stroke-width:2}.junction{fill:#fff;stroke:#155e75;stroke-width:2}.symbol{stroke:#15803d;stroke-width:2}.symbol-fill{fill:#fef3c7;stroke:#92400e;stroke-width:1.5}.equipment{fill:#fff7ed;stroke:#9a3412;stroke-width:2}.valve{fill:#fef3c7;stroke:#92400e;stroke-width:2}.open-end{fill:#fff;stroke:#dc2626;stroke-width:2}
   </style><rect width="1100" height="850" fill="#fff"/><text x="24" y="32" font="bold 20px sans-serif" fill="#0f172a">${xml(title)}</text><text x="24" y="52" font="11px sans-serif" fill="#475569">SCHEMATIC — NOT TO SCALE · Project CRS: ${xml(document.horizontalCrs || 'UNDECLARED')} · Vertical datum: ${xml(document.verticalDatum || 'UNDECLARED')}</text>
   <rect x="20" y="70" width="1060" height="500" fill="none" stroke="#cbd5e1"/>${lines.join('')}<path d="M20 590 H1080" stroke="#94a3b8"/><text x="24" y="608" font="bold 12px sans-serif" fill="#0f172a">MODEL REGISTER · ${components.length} COMPONENTS · ${pipes.length} PIPES · ${nodes.length} NETWORK NODES</text>${legend}
-  <text x="24" y="835" font="10px sans-serif" fill="#64748b">Open red endpoints indicate pipe ends without a linked network node. Verify topology, design data and project standards before issue.</text></svg>`;
+  <text x="24" y="${svgHeight-12}" font="10px sans-serif" fill="#64748b">Open red endpoints indicate pipe ends without a linked network node. Verify topology, design data and project standards before issue.</text></svg>`;
 }
