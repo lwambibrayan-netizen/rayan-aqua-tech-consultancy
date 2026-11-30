@@ -1860,3 +1860,107 @@ button:disabled {
   .aquacad-drawing-stage{min-width:0!important;width:100%!important;max-width:100%!important}
   .aquacad-drawing-stage>svg{width:100%!important;max-width:100%!important}
 }
+
+
+/* AquaCAD workspace shell parity pass — based on the supplied Workspace Shell.html. */
+.aquacad-shell{
+  --aq-shell-bg:#e9edf1;--aq-shell-panel:#f7f9fb;--aq-shell-line:#cbd3dc;
+  --aq-shell-ink:#263544;--aq-shell-muted:#657586;--aq-shell-accent:#1677a8;
+  display:flex;flex-direction:column;gap:0;min-width:0;overflow:hidden;
+  background:var(--aq-shell-bg);border:1px solid var(--aq-shell-line);
+  border-radius:8px;color:var(--aq-shell-ink);
+}
+.aquacad-titlebar{
+  min-height:48px;padding:6px 12px;display:flex;align-items:center;gap:12px;
+  background:var(--aq-shell-panel);border-bottom:1px solid var(--aq-shell-line);
+}
+.aquacad-titlelockup{gap:9px;min-width:155px}
+.aquacad-mark{width:29px;height:29px;border-radius:6px;background:#123b55;color:#fff;font-weight:800}
+.aquacad-titlelockup strong{font-size:14px;letter-spacing:.01em;color:#1b3447}
+.aquacad-titlelockup small{font-size:9px;color:var(--aq-shell-muted)}
+.aquacad-quick-access{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.aquacad-quick-access button,.aquacad-title-actions button{
+  min-height:28px;padding:4px 9px;border:1px solid transparent;border-radius:5px;
+  background:transparent;color:#425465;font-size:11px;font-weight:600;
+}
+.aquacad-quick-access button:hover,.aquacad-title-actions button:hover{
+  border-color:#c5d3dd;background:#eaf1f5;color:#123f5a;
+}
+.aquacad-title-actions{margin-left:auto;display:flex;align-items:center;gap:8px}
+.aquacad-project-label{font:700 9px ui-monospace,monospace;letter-spacing:1px;color:#718292}
+.aquacad-window-button{border:1px solid var(--aq-shell-line)!important;background:#fff!important}
+.aquacad-ribbon{background:#f3f6f8;border-bottom:1px solid var(--aq-shell-line)}
+.aquacad-ribbon-tabs{
+  min-height:34px;padding:0 8px;display:flex;align-items:stretch;gap:2px;
+  background:#e6ebef;border-bottom:1px solid #cbd3dc;overflow-x:auto;white-space:nowrap;
+}
+.aquacad-ribbon-tabs button{
+  flex:none;padding:7px 12px;border:0;border-radius:5px 5px 0 0;
+  background:transparent;color:#586a79;font-size:11px;font-weight:650;
+}
+.aquacad-ribbon-tabs button.active{
+  background:#f8fafb;color:#145b80;box-shadow:inset 0 2px #1684b5;
+}
+.aquacad-ribbon-content{padding:7px 9px;background:#f7f9fa}
+.aquacad-ribbon-groups{display:flex;align-items:stretch;gap:0;overflow-x:auto;min-height:90px}
+.aquacad-ribbon-group{
+  flex:none;min-width:max-content;padding:4px 11px 7px;border-right:1px solid #d8e0e6;
+  background:transparent;
+}
+.aquacad-ribbon-group>strong{
+  display:block;margin:0 0 5px;color:#7a8995;font-size:9px;font-weight:700;
+  letter-spacing:.07em;text-transform:uppercase;
+}
+.aquacad-tool-grid{gap:4px 5px}
+.aquacad-tool-grid button{
+  min-height:46px;min-width:54px;padding:4px 6px;border:1px solid transparent;
+  border-radius:5px;background:transparent;color:#354a5b;font-size:10px;
+}
+.aquacad-tool-grid button:hover{border-color:#c7d7e1;background:#eaf2f6}
+.aquacad-tool-grid button.selected{border-color:#91bfd4;background:#e0f0f7;color:#07577d}
+.aquacad-tool-grid button i{font-size:17px;font-style:normal}
+.aquacad-tool-grid button span{font-size:9px}
+.aquacad-drawing-stage{background:#202a32;min-width:0}
+.aquacad-dock{background:#f6f8fa;border-color:#cbd3dc;color:#33495a}
+.aquacad-dock-heading{color:#6a7c8a;letter-spacing:.07em}
+.aquacad-dock button{color:#415667}
+.aquacad-dock button.active,.aquacad-layer-list button.active{background:#e5f1f6;color:#075b83}
+.aquacad-commandbar{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,auto);
+  gap:0;background:#f5f7f9;border-top:1px solid #cbd3dc;
+}
+.aquacad-status-controls{
+  grid-column:1/-1;display:flex;align-items:center;gap:4px;flex-wrap:nowrap;
+  min-width:0;padding:5px 8px;border-bottom:1px solid #d5dde4;overflow-x:auto;
+}
+.aquacad-status-label{font:700 9px ui-monospace,monospace;color:#8493a0;letter-spacing:.08em}
+.aquacad-status-controls button{
+  padding:4px 7px;border:1px solid transparent;border-radius:4px;background:transparent;
+  color:#617282;font:600 9px ui-monospace,monospace;white-space:nowrap;
+}
+.aquacad-status-controls button.is-on{background:#dceef5;border-color:#a7cbdc;color:#075b83}
+.aquacad-command-history{
+  grid-column:1;padding:6px 10px;min-height:30px;background:#f8fafb;
+  color:#647586;font:11px ui-monospace,monospace;
+}
+.aquacad-command-search{grid-column:2;grid-row:2;align-self:stretch;min-width:240px;padding:4px 8px;background:#f8fafb}
+.aquacad-command-input{
+  min-height:30px;border:1px solid #bfcbd5;border-radius:5px;background:#fff;
+  box-shadow:inset 0 1px 2px #1a33400d;
+}
+.aquacad-command-input>span{color:#1677a8}
+.aquacad-command-input input{color:#233746;font:11px ui-monospace,monospace}
+.aquacad-command-input input::placeholder{color:#8997a3}
+@media(max-width:760px){
+  .aquacad-titlebar{flex-wrap:wrap;gap:6px;padding:7px}
+  .aquacad-titlelockup{min-width:0;flex:1}
+  .aquacad-title-actions{margin-left:0}
+  .aquacad-quick-access{order:3;width:100%;overflow-x:auto;flex-wrap:nowrap}
+  .aquacad-ribbon-content{padding:5px}
+  .aquacad-ribbon-groups{min-height:78px}
+  .aquacad-ribbon-group{padding:3px 7px 5px}
+  .aquacad-commandbar{display:flex;flex-direction:column}
+  .aquacad-status-controls{order:1}
+  .aquacad-command-history{order:2}
+  .aquacad-command-search{order:3;width:100%;min-width:0;padding:5px 7px}
+}
