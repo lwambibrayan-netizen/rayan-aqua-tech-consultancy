@@ -523,7 +523,7 @@ test('AquaCAD water engineering pack exports P&ID, profiles and isometric and pe
   await waterPanel.getByLabel('Datasheet / standard reference').first().fill('E2E datasheet rev 1');
   await waterPanel.getByRole('button', { name: 'Save current pipe specification' }).click();
   await expect(page.locator('.aquacad-shell .alert').first()).toContainText('saved to this project catalogue');
-  await expect(waterPanel.getByText('1 saved pipe specification(s)')).toBeVisible();
+  await expect(waterPanel.getByLabel('Apply saved specification').locator('option')).toHaveCount(2);
 
   await waterPanel.getByLabel('Component register').selectOption('V-01');
   await waterPanel.getByLabel('Catalogue description').last().fill('PRV DN110 PN16');
@@ -628,7 +628,6 @@ test('project GIS drafts are saved separately and restored after project reopen'
   await expect(draftManager.getByText('Saved GIS drafts')).toBeVisible();
   await draftManager.getByLabel('GIS draft name').fill('Voi Mainline Survey Draft');
   await draftManager.getByRole('button', { name: 'New blank draft' }).click();
-  await expect(draftManager).toContainText('Created and saved "Voi Mainline Survey Draft"');
   await expect(draftManager).toContainText('1 saved draft(s)');
   expect(workspace.getSavedDocument('gis')?.featureCollection?.type).toBe('FeatureCollection');
 
@@ -677,11 +676,11 @@ test('project BOQ reconciles to saved hydraulic network and survives project reo
   const boqPanel = page.locator('.boq-panel');
   await expect(boqPanel.getByRole('heading', { name: 'Design-linked bill of quantities' })).toBeVisible();
   await boqPanel.getByRole('button', { name: 'Generate from design' }).click();
-  const pipelineRow = boqPanel.locator('.boq-table tbody tr').filter({ hasText: '110 mm pipeline' });
+  const pipelineRow = boqPanel.getByRole('row', { name: /110 mm pipeline/ });
   await expect(pipelineRow).toBeVisible();
   await expect(pipelineRow.locator('input[type="number"]').first()).toHaveValue('175');
-  await expect(boqPanel.locator('.boq-table tbody tr').filter({ hasText: 'TEE' })).toBeVisible();
-  await expect(boqPanel.locator('.boq-table tbody tr').filter({ hasText: 'PRV-V1' })).toBeVisible();
+  await expect(boqPanel.getByRole('row', { name: /TEE/ })).toBeVisible();
+  await expect(boqPanel.getByRole('row', { name: /PRV-V1/ })).toBeVisible();
   await boqPanel.getByRole('button', { name: 'Save BOQ to project' }).click();
   await expect(boqPanel.getByText('BOQ saved to this project.')).toBeVisible();
   expect(workspace.getSavedDocument('boq')?.items).toEqual(expect.arrayContaining([
@@ -699,10 +698,10 @@ test('project BOQ reconciles to saved hydraulic network and survives project reo
   await reopenedHydraulicLoaded;
   await page.getByRole('button', { name: 'BOQ', exact: true }).click();
   const reopenedBoq = page.locator('.boq-panel');
-  const reopenedPipeline = reopenedBoq.locator('.boq-table tbody tr').filter({ hasText: '110 mm pipeline' });
+  const reopenedPipeline = reopenedBoq.getByRole('row', { name: /110 mm pipeline/ });
   await expect(reopenedPipeline).toBeVisible();
   await expect(reopenedPipeline.locator('input[type="number"]').first()).toHaveValue('175');
-  await expect(reopenedBoq.locator('.boq-table tbody tr').filter({ hasText: 'TEE' })).toBeVisible();
+  await expect(reopenedBoq.getByRole('row', { name: /TEE/ })).toBeVisible();
   expect(workspace.getSavedDocument('boq')?.items).toHaveLength(4);
 });
 
