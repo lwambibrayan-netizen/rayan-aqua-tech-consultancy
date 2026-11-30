@@ -583,7 +583,7 @@ test('AquaCAD water engineering pack exports P&ID, profiles and isometric and pe
   await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
   await ribbon.getByRole('tab', { name: 'Water Network' }).click();
   await waterPanel.getByLabel('Component register').selectOption('P-01');
-  await expect(waterPanel.getByText('1 saved pipe specification(s)')).toBeVisible();
+  await expect(waterPanel.getByLabel('Apply saved specification').locator('option')).toHaveCount(2);
   await waterPanel.getByLabel('Component register').selectOption('V-02');
   await expect(waterPanel.getByLabel('Valve type')).toHaveValue('PRV');
   expect(workspace.getSavedCadDocument()?.waterCad?.pipeCatalogue?.[0]?.sourceReference).toBe('E2E datasheet rev 1');
