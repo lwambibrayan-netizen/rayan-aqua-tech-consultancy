@@ -66,7 +66,22 @@ export const CAD_TOOL_REGISTRY: CadToolDefinition[] = [
   {id:'aq.ribbon.view',label:'View Tools',aliases:['VIEW'],tab:'View',group:'Navigate',action:'open-view',keywords:['pan','zoom']},
   {id:'aq.ribbon.output',label:'Drawing Outputs',aliases:['OUTPUT'],tab:'Output',group:'Export',action:'open-output',keywords:['plot','pdf','reports']},
   {id:'aq.ribbon.annotate',label:'Annotation Tools',aliases:['ANNOTATE'],tab:'Annotate',group:'Dimensions',action:'open-annotate',keywords:['dimension','text']},
-  {id:'aq.ribbon.insert',label:'Insert Tools',aliases:['INSERT'],tab:'Insert',group:'Blocks & References',action:'open-insert',keywords:['block','terrain','dxf']},
+  {id:'aq.mod.move',label:'Move',aliases:['M'],tab:'Modify',group:'Transform',action:'open-modify',keywords:['translate','displace']},
+  {id:'aq.mod.copy',label:'Copy',aliases:['CO'],tab:'Modify',group:'Transform',action:'open-modify',keywords:['duplicate']},
+  {id:'aq.mod.rotate',label:'Rotate',aliases:['RO'],tab:'Modify',group:'Transform',action:'open-modify',keywords:['turn','angle']},
+  {id:'aq.mod.mirror',label:'Mirror',aliases:['MI'],tab:'Modify',group:'Transform',action:'open-modify',keywords:['reflect']},
+  {id:'aq.mod.scale',label:'Scale',aliases:['SC'],tab:'Modify',group:'Transform',action:'open-modify',keywords:['resize']},
+  {id:'aq.mod.stretch',label:'Stretch',aliases:['S'],tab:'Modify',group:'Grip & Preview',action:'open-modify',keywords:['deform']},
+  {id:'aq.mod.trim',label:'Trim',aliases:['TR'],tab:'Modify',group:'Geometry Editing',action:'open-modify',keywords:['cut']},
+  {id:'aq.mod.extend',label:'Extend',aliases:['EX'],tab:'Modify',group:'Geometry Editing',action:'open-modify',keywords:['lengthen']},
+  {id:'aq.mod.fillet',label:'Fillet',aliases:['F'],tab:'Modify',group:'Geometry Editing',action:'open-modify',keywords:['round corner']},
+  {id:'aq.mod.chamfer',label:'Chamfer',aliases:['CHA'],tab:'Modify',group:'Geometry Editing',action:'open-modify',keywords:['bevel corner']},
+  {id:'aq.mod.offset',label:'Offset',aliases:['O'],tab:'Modify',group:'Geometry Editing',action:'open-modify',keywords:['parallel copy']},
+  {id:'aq.mod.array',label:'Rectangular Array',aliases:['AR'],tab:'Modify',group:'Transform',action:'open-modify',keywords:['pattern','repeat']},
+  {id:'aq.ann.dimension-linear',label:'Linear Dimension',aliases:['DIMLINEAR'],tab:'Annotate',group:'Dimensions',action:'dimension',keywords:['horizontal','vertical','measurement']},
+  {id:'aq.ann.dimension-aligned',label:'Aligned Dimension',aliases:['DIMALIGNED'],tab:'Annotate',group:'Dimensions',action:'dimension',keywords:['parallel dimension']},
+  {id:'aq.layer.manager',label:'Layer Manager',aliases:['LA','LAYER'],tab:'Home',group:'Layers',action:'open-modify',keywords:['layer properties','visibility','lock']},
+  {id:'aq.block.insert',label:'Insert Engineering Block',aliases:['INSERTBLOCK'],tab:'Insert',group:'Blocks & References',action:'open-insert',keywords:['symbol library','component']},
 ];
 
 const normalize = (value:string) => value.trim().toUpperCase().replace(/\s+/g,' ');
