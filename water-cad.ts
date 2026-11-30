@@ -94,6 +94,20 @@ export type WaterPipeCatalogueEntry = {
   sourceReference: string;
   verified: boolean;
 };
+export type WaterComponentCatalogueEntry = {
+  id: string;
+  name: string;
+  kind: WaterComponentKind;
+  manufacturer?: string;
+  material?: string;
+  nominalDiameterMm?: number;
+  internalDiameterMm?: number;
+  externalDiameterMm?: number;
+  pressureClass?: string;
+  sourceReference: string;
+  verified: boolean;
+  properties: Partial<WaterEngineeringProperties>;
+};
 export type WaterCadDocument = {
   schemaVersion: 1;
   units: 'm';
@@ -104,6 +118,7 @@ export type WaterCadDocument = {
   components: WaterCadComponent[];
   /** User-managed manufacturer/standard data; entries are never assumed verified without a source. */
   pipeCatalogue?: WaterPipeCatalogueEntry[];
+  componentCatalogue?: WaterComponentCatalogueEntry[];
   epanetPatterns?: Array<{ id: string; multipliers: number[] }>;
   epanetHeadlossFormula?: 'H-W' | 'D-W' | 'C-M';
   epanetSpecificGravity?: number;
