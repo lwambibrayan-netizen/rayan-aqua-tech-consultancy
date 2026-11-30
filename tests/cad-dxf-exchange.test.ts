@@ -45,6 +45,44 @@ print(stream.getvalue(), end='')
     expect(validateCadEntities(imported.shapes)).toEqual([]);
   });
 
+  it('exports an R2000 drawing that passes an independent ezdxf audit', () => {
+    const drawing = createDraftingDocument();
+    drawing.annotations.push({ id:'AUDIT-TEXT', kind:'text', layer:'LABELS', at:{x:1500,y:2500}, text:'PIPE DN150', heightMm:2.5, rotationDeg:0 });
+    const dxf = exportDraftingDxf([
+      {id:'AUDIT-LINE',type:'line',points:[{x:0,y:0},{x:1500,y:2500}],layer:'WATER_PIPE'},
+      {id:'AUDIT-CIRCLE',type:'circle',points:[{x:1500,y:2500}],radius:100,layer:'VALVES'},
+      {id:'AUDIT-CLOSED',type:'polyline',points:[{x:0,y:0},{x:1000,y:0},{x:1000,y:1000},{x:0,y:0}],layer:'CHAMBERS'},
+    ], drawing, 0.001);
+    const audit = JSON.parse(execFileSync('python3', ['-c', `
+import ezdxf, io, json, sys
+doc = ezdxf.read(io.StringIO(sys.stdin.read()))
+auditor = doc.audit()
+msp = doc.modelspace()
+counts = {}
+for entity in msp:
+    counts[entity.dxftype()] = counts.get(entity.dxftype(), 0) + 1
+print(json.dumps({
+    'version': doc.dxfversion,
+    'units': doc.header.get('$INSUNITS'),
+    'errors': len(auditor.errors),
+    'fixes': len(auditor.fixes),
+    'counts': counts,
+    'layers': sorted(layer.dxf.name for layer in doc.layers),
+    'text': [entity.dxf.text for entity in msp if entity.dxftype() == 'TEXT'],
+}))
+`], { input:dxf, encoding:'utf8', maxBuffer:8*1024*1024 }));
+    expect(audit.version).toBe('AC1015');
+    expect(audit.units).toBe(4);
+    expect(audit.errors).toBe(0);
+    expect(audit.fixes).toBe(0);
+    expect(audit.counts.LINE).toBeGreaterThan(0);
+    expect(audit.counts.CIRCLE).toBe(1);
+    expect(audit.counts.LWPOLYLINE).toBe(1);
+    expect(audit.text).toContain('PIPE DN150');
+    expect(audit.layers).toContain('WATER_PIPE');
+    expect(audit.layers).toContain('VALVES');
+  });
+
   it('gives a clear message for unsupported binary DXF files', () => {
     expect(()=>importDraftingDxf('AutoCAD Binary DXF\r\n\u001a\u0000')).toThrow('Binary DXF is not supported');
   });
