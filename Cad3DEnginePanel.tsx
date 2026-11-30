@@ -27,6 +27,7 @@ import { buildHydraulicOverlay, type HydraulicOverlay, type HydraulicOverlayMetr
 import { checkWaterPipeClashes, type WaterClashResult } from './water-clash-engineering';
 import { runEpanetHydraulicSimulation } from './water-epanet-runner';
 import { exportWaterPidSvg } from './water-pid';
+import { exportWaterIsometricSvg, exportWaterProfilesCsv } from './water-network-outputs';
 import OcctKernelWorkbench, { type SavedOcctModels } from './OcctKernelWorkbench';
 import WaterEngineeringDesignPanel from './WaterEngineeringDesignPanel';
 
@@ -2479,6 +2480,10 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
           <button className="secondary-button" style={{ alignSelf: 'end' }} disabled={!portA || !portB} onClick={() => { try { setWaterCad(current => connectWaterPorts(current, portA, portB, 0.05)); setPortA(''); setPortB(''); setMessage('Network ports connected within 0.05 m tolerance.'); } catch(error) { setMessage(error instanceof Error ? error.message : 'Port connection failed.'); } }}>Connect ports</button>
         </div>
         <p className="muted" style={{ fontSize: 11, margin: '5px 0' }}>Direct port connection tolerance: 50 mm. Port coordinates are not moved automatically. Existing connections remain in the project document.</p>
+        <div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:10}}>
+          <button className="secondary-button" disabled={!waterCad.components.some(component=>component.kind==='pipe')} onClick={()=>{try{const csv=exportWaterProfilesCsv(waterCad,terrainGrid||undefined,terrainProfileSpacingM);downloadWaterFile('rayanaqua-pipeline-profiles.csv',csv,'text/csv');setMessage('Longitudinal profiles exported for all pipes. Blank levels indicate missing survey/terrain data; review datum and CRS before issue.');}catch(error){setMessage(error instanceof Error?error.message:'Profile export failed.');}}}>Export all pipe profiles CSV</button>
+          <button className="secondary-button" disabled={!waterCad.components.length} onClick={()=>{try{const svg=exportWaterIsometricSvg(waterCad,projectId+' · Water network isometric');downloadWaterFile('rayanaqua-water-isometric.svg',svg,'image/svg+xml');setMessage('Water network isometric exported. Components without surveyed Z are flagged and shown schematically.');}catch(error){setMessage(error instanceof Error?error.message:'Isometric export failed.');}}}>Export water isometric SVG</button>
+        </div>
         {selectedWaterComponent?.kind === 'pipe' && <div style={{ overflowX: 'auto', marginTop: 12 }}>
           <strong style={{ fontSize: 13 }}>Longitudinal profile · {selectedWaterComponent.id}</strong>
           <table style={{ width: '100%', fontSize: 11, borderCollapse: 'collapse', marginTop: 6 }}>
