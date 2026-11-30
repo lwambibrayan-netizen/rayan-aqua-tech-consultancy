@@ -354,7 +354,7 @@ print(json.dumps({
     const external = ['0','SECTION','2','HEADER','9','$INSUNITS','70','6','0','ENDSEC',
       '0','SECTION','2','ENTITIES','0','ELLIPSE','8','WATER_MAIN',
       '10','125','20','250','11','40','21','0','40','0.5','41','0','42','6.283185307179586',
-      '0','ENDSEC','0','EOF'].join('\\n');
+      '0','ENDSEC','0','EOF'].join('\n');
     const imported = importDraftingDxf(external);
     expect(imported.shapes).toHaveLength(1);
     expect(imported.shapes[0].type).toBe('polyline');
@@ -371,7 +371,7 @@ print(json.dumps({
   it('warns when a partial external ELLIPSE must be approximated for editing', () => {
     const external = ['0','SECTION','2','ENTITIES','0','ELLIPSE','8','WATER_MAIN',
       '10','0','20','0','11','10','21','0','40','0.5','41','0','42','3.141592653589793',
-      '0','ENDSEC','0','EOF'].join('\\n');
+      '0','ENDSEC','0','EOF'].join('\n');
     const imported = importDraftingDxf(external);
     expect(imported.shapes).toHaveLength(1);
     expect(imported.shapes[0].ellipse).toBeUndefined();
