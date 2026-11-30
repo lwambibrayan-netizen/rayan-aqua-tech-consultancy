@@ -706,7 +706,7 @@ test('project BOQ reconciles to saved hydraulic network and survives project reo
 
 
 test('mobile engineer can open AquaCAD and reach core drawing controls without page overflow', async ({ page }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(90_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await prepareWorkspace(page);
   await page.goto('/');
@@ -725,11 +725,12 @@ test('mobile engineer can open AquaCAD and reach core drawing controls without p
   await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
 
   const shell = page.locator('.aquacad-shell');
-  await expect(shell).toBeVisible();
-  await expect(shell.getByRole('application', { name: /AquaCAD drawing canvas/ })).toBeVisible();
+  await expect(shell).toBeVisible({ timeout: 30_000 });
+  console.log('MOBILE_STEP shell-visible');
+  const canvas = shell.getByRole('application', { name: /AquaCAD drawing canvas/ });
+  await expect(canvas).toBeVisible({ timeout: 30_000 });
   console.log('MOBILE_STEP canvas-visible');
   const pan = page.getByRole('button', { name: 'Pan drawing' });
-  const canvas = shell.getByRole('application', { name: /AquaCAD drawing canvas/ });
   await expect(pan).toBeVisible();
   await expect(page.getByRole('button', { name: 'Zoom Extents' })).toBeVisible();
   await pan.click();
