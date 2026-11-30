@@ -525,7 +525,7 @@ test('AquaCAD water engineering pack exports P&ID, profiles and isometric and pe
   const pidDownloadPromise = page.waitForEvent('download');
   await outputPanel.getByRole('button', { name: 'Export P&ID SVG' }).click();
   const pidDownload = await pidDownloadPromise;
-  expect(pidDownload.suggestedFilename()).toBe('rayanaqua-water-PID.svg');
+  expect(pidDownload.suggestedFilename()).toBe('RayanAqua-water-PID.svg');
   const pidPath = await pidDownload.path();
   const pidText = await readFile(pidPath, 'utf8');
   expect(pidText).toContain('SRC-01');
