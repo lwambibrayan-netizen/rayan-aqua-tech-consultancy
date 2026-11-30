@@ -481,9 +481,9 @@ test('AquaCAD water engineering pack exports P&ID, profiles and isometric and pe
   const waterPanel = page.locator('.aquacad-shell [data-cad-ribbon-panel="water-network"]');
   await ribbon.getByRole('tab', { name: 'Water Network' }).click();
   await waterPanel.getByLabel('Component register').selectOption('P-01');
-  await waterPanel.getByLabel('Catalogue description').fill('HDPE DN110 PN16 E2E');
-  await waterPanel.getByLabel('Manufacturer / supplier').fill('Test supplier');
-  await waterPanel.getByLabel('Datasheet / standard reference').fill('E2E datasheet rev 1');
+  await waterPanel.getByLabel('Catalogue description').first().fill('HDPE DN110 PN16 E2E');
+  await waterPanel.getByLabel('Manufacturer / supplier').first().fill('Test supplier');
+  await waterPanel.getByLabel('Datasheet / standard reference').first().fill('E2E datasheet rev 1');
   await waterPanel.getByRole('button', { name: 'Save current pipe specification' }).click();
   await expect(page.locator('.aquacad-shell .alert').first()).toContainText('saved to this project catalogue');
   await expect(waterPanel.getByText('1 saved pipe specification(s)')).toBeVisible();
