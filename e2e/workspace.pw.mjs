@@ -59,11 +59,35 @@ async function prepareWorkspace(page, initialDrawing = null, initialDocuments = 
   });
 
   const savedDocuments = { ...initialDocuments, drawing: initialDrawing ?? initialDocuments.drawing ?? null };
+  const savedGisDrafts = [...(initialDocuments.gisDrafts ?? [])];
   await page.route('**/api/projects/**', async route => {
     const request = route.request();
     const url = new URL(request.url());
     if (url.pathname.endsWith('/gis-drafts')) {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ drafts: [] }) });
+      if (request.method() === 'GET') {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ drafts: savedGisDrafts }) });
+      } else {
+        const body = request.postDataJSON();
+        const now = new Date().toISOString();
+        const draft = { id: 'gis-draft-e2e-' + (savedGisDrafts.length + 1), draftId: 'gis-draft-e2e-' + (savedGisDrafts.length + 1), projectId, ownerUserId: userId, name: body.name, data: body.data, version: 1, createdAt: now, updatedAt: now };
+        savedGisDrafts.unshift(draft);
+        await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ draft }) });
+      }
+      return;
+    }
+    const draftMatch = url.pathname.match(/\\/gis-drafts\\/([^/]+)$/);
+    if (draftMatch) {
+      const index = savedGisDrafts.findIndex(draft => draft.draftId === draftMatch[1]);
+      if (request.method() === 'PUT' && index >= 0) {
+        const body = request.postDataJSON();
+        savedGisDrafts[index] = { ...savedGisDrafts[index], data: body.data, version: savedGisDrafts[index].version + 1, updatedAt: new Date().toISOString() };
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ draft: savedGisDrafts[index] }) });
+      } else if (request.method() === 'DELETE' && index >= 0) {
+        savedGisDrafts.splice(index, 1);
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ deleted: true }) });
+      } else {
+        await route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'GIS draft not found' }) });
+      }
       return;
     }
     const docMatch = url.pathname.match(/\/docs\/([^/]+)$/);
