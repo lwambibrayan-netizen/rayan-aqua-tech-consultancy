@@ -22,6 +22,8 @@ const sub = (a: ReturnType<typeof xyz>, b: ReturnType<typeof xyz>) => ({x:a.x-b.
 
 /** Minimum distance between two finite 3D line segments, in metres. */
 export function segmentSeparation3d(p1: WaterPoint, q1: WaterPoint, p2: WaterPoint, q2: WaterPoint): number {
+  const coordinates = [p1, q1, p2, q2].flatMap(point => [point.x, point.y, point.z]);
+  if (!coordinates.every(finite)) throw new Error('3D segment separation requires finite X, Y and Z coordinates in metres.');
   const u=sub(xyz(q1),xyz(p1)), v=sub(xyz(q2),xyz(p2)), w=sub(xyz(p1),xyz(p2));
   const a=dot(u,u), b=dot(u,v), c=dot(v,v), d=dot(u,w), e=dot(v,w);
   const denominator=a*c-b*b;
@@ -45,16 +47,19 @@ export function checkWaterPipeClashes(document: WaterCadDocument, minimumClearan
   if(!finite(minimumClearanceM)||minimumClearanceM<0||!finite(toleranceM)||toleranceM<0) throw new Error('Clearance and tolerance must be finite non-negative metre values.');
   const pipes=document.components.filter(component=>component.kind==='pipe');
   const results:WaterClashResult[]=[];
+  const referenceIsValid = document.units === 'm' && document.horizontalUnits === 'm' && Boolean(document.horizontalCrs?.trim()) && Boolean(document.verticalDatum?.trim());
+  const referenceWarning = 'Cannot verify 3D clearance: declare a shared horizontal CRS in metres and the project vertical datum before comparing pipe elevations.';
   for(let i=0;i<pipes.length;i++) for(let j=i+1;j<pipes.length;j++){
     const a=pipes[i],b=pipes[j],odA=diameterM(a),odB=diameterM(b);
     if(a.geometry.length<2||b.geometry.length<2) continue;
     const required=(odA??0)/2+(odB??0)/2+minimumClearanceM;
     for(let ai=1;ai<a.geometry.length;ai++) for(let bi=1;bi<b.geometry.length;bi++){
       const a0=a.geometry[ai-1],a1=a.geometry[ai],b0=b.geometry[bi-1],b1=b.geometry[bi];
-      const hasZ=[a0,a1,b0,b1].every(point=>finite(point.z));
+      const hasZ=[a0,a1,b0,b1].every(point=>finite(point.x)&&finite(point.y)&&finite(point.z));
       const base={componentAId:a.id,componentBId:b.id,segmentAIndex:ai-1,segmentBIndex:bi-1,requiredSeparationM:required};
-      if(!hasZ||odA===null||odB===null){
-        results.push({...base,status:'indeterminate',measuredSeparationM:null,message:'Cannot verify 3D pipe clearance: every segment endpoint needs a surveyed/design Z elevation and both pipes need a verified outside diameter.'});
+      if(!referenceIsValid||!hasZ||odA===null||odB===null){
+        const reason = !referenceIsValid ? referenceWarning : !hasZ ? 'Cannot verify 3D pipe clearance: every segment endpoint needs finite X, Y and surveyed/design Z coordinates in metres.' : 'Cannot verify 3D pipe clearance: both pipes need a verified outside diameter.';
+        results.push({...base,status:'indeterminate',measuredSeparationM:null,message:reason});
         continue;
       }
       const separation=segmentSeparation3d(a0,a1,b0,b1);
