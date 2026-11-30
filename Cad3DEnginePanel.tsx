@@ -29,6 +29,7 @@ import { runEpanetHydraulicSimulation } from './water-epanet-runner';
 import { exportWaterPidSvg } from './water-pid';
 import { exportWaterIsometricSvg, exportWaterProfilesCsv } from './water-network-outputs';
 import { applyPipeCatalogueEntry, catalogueEntryFromPipe, savePipeCatalogueEntry } from './water-pipe-catalogue';
+import { applyWaterComponentCatalogueEntry, componentCatalogueEntryFromComponent, saveWaterComponentCatalogueEntry } from './water-component-catalogue';
 import OcctKernelWorkbench, { type SavedOcctModels } from './OcctKernelWorkbench';
 import WaterEngineeringDesignPanel from './WaterEngineeringDesignPanel';
 
@@ -425,6 +426,11 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
   const [catalogueSourceReference, setCatalogueSourceReference] = useState('');
   const [catalogueVerified, setCatalogueVerified] = useState(false);
   const [selectedCatalogueEntryId, setSelectedCatalogueEntryId] = useState('');
+  const [componentCatalogueName, setComponentCatalogueName] = useState('');
+  const [componentCatalogueManufacturer, setComponentCatalogueManufacturer] = useState('');
+  const [componentCatalogueSource, setComponentCatalogueSource] = useState('');
+  const [componentCatalogueVerified, setComponentCatalogueVerified] = useState(false);
+  const [selectedComponentCatalogueId, setSelectedComponentCatalogueId] = useState('');
   useEffect(() => {
     if(!linkedEpanetInp.trim())return;
     const epanetTime=linkedEpanetUpdatedAt?Date.parse(linkedEpanetUpdatedAt):NaN;
@@ -2474,6 +2480,19 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
               <label style={{ fontSize: 12 }}>Width (m)<input type="number" min="0" step="any" value={selectedWaterComponent.properties.chamberWidthM ?? ''} onChange={e => updateWaterProperties({ chamberWidthM: Number(e.target.value) })} style={{ display: 'block', width: '100%' }} /></label>
               <label style={{ fontSize: 12 }}>Depth (m)<input type="number" min="0" step="any" value={selectedWaterComponent.properties.chamberDepthM ?? ''} onChange={e => updateWaterProperties({ chamberDepthM: Number(e.target.value) })} style={{ display: 'block', width: '100%' }} /></label>
             </> : null}
+            <div style={{gridColumn:'1/-1',border:'1px solid #cbd5e1',borderRadius:8,padding:10,display:'grid',gap:7}}>
+              <strong style={{fontSize:12}}>Fittings, valves, pumps, tanks & instrument catalogue</strong>
+              <p className="muted" style={{fontSize:11,margin:0}}>Save reusable component specifications and custom connection ports with a source reference. Instance tags and descriptions remain unique when a specification is applied.</p>
+              <label style={{fontSize:11}}>Catalogue description<input value={componentCatalogueName} onChange={e=>setComponentCatalogueName(e.target.value)} placeholder={'e.g. '+selectedWaterComponent.kind+' manufacturer model'} style={{display:'block',width:'100%'}}/></label>
+              <label style={{fontSize:11}}>Manufacturer / supplier<input value={componentCatalogueManufacturer} onChange={e=>setComponentCatalogueManufacturer(e.target.value)} placeholder="Manufacturer name" style={{display:'block',width:'100%'}}/></label>
+              <label style={{fontSize:11}}>Datasheet / standard reference<input value={componentCatalogueSource} onChange={e=>setComponentCatalogueSource(e.target.value)} placeholder="Document title, revision or standard clause" style={{display:'block',width:'100%'}}/></label>
+              <label style={{fontSize:11,display:'flex',gap:6,alignItems:'center'}}><input type="checkbox" checked={componentCatalogueVerified} onChange={e=>setComponentCatalogueVerified(e.target.checked)}/> I have checked this component against the cited source</label>
+              <button className="secondary-button" disabled={!componentCatalogueName.trim()||!componentCatalogueSource.trim()} onClick={()=>{try{const entry=componentCatalogueEntryFromComponent(selectedWaterComponent,'COMP-'+makeId(),componentCatalogueName,componentCatalogueSource,componentCatalogueManufacturer);entry.verified=componentCatalogueVerified;setWaterCad(current=>saveWaterComponentCatalogueEntry(current,entry));setSelectedComponentCatalogueId(entry.id);setMessage(selectedWaterComponent.kind+' specification saved to this project catalogue. '+(entry.verified?'Marked as source-checked by the engineer.':'Saved as unverified; check the cited manufacturer data before design issue.'));}catch(error){setMessage(error instanceof Error?error.message:'Component catalogue save failed.');}}}>Save component specification</button>
+              <label style={{fontSize:11}}>Apply saved specification<select value={selectedComponentCatalogueId} onChange={e=>setSelectedComponentCatalogueId(e.target.value)} style={{display:'block',width:'100%'}}><option value="">Select component specification</option>{(waterCad.componentCatalogue||[]).filter(entry=>entry.kind===selectedWaterComponent.kind).map(entry=><option key={entry.id} value={entry.id}>{entry.name} · {entry.manufacturer||'No manufacturer'} · {entry.verified?'source checked':'unverified'}</option>)}</select></label>
+              <button className="primary-button" disabled={!selectedComponentCatalogueId} onClick={()=>{try{setWaterCad(current=>applyWaterComponentCatalogueEntry(current,selectedWaterId,selectedComponentCatalogueId));setMessage('Component catalogue specification applied. Confirm its dimensions, ports and ratings against the project design basis.');}catch(error){setMessage(error instanceof Error?error.message:'Component specification could not be applied.');}}}>Apply component specification</button>
+              <button className="secondary-button" disabled={!selectedComponentCatalogueId} onClick={()=>{setWaterCad(current=>({...current,componentCatalogue:(current.componentCatalogue||[]).filter(entry=>entry.id!==selectedComponentCatalogueId)}));setSelectedComponentCatalogueId('');setMessage('Component catalogue entry deleted from this project.');}}>Delete component specification</button>
+              <small className="muted">{(waterCad.componentCatalogue||[]).length} component specification(s) saved across this project</small>
+            </div>
             <label style={{ fontSize: 12 }}>Notes<input value={selectedWaterComponent.properties.notes || ''} onChange={e => updateWaterProperties({ notes: e.target.value })} style={{ display: 'block', width: '100%' }} /></label>
             <button className="secondary-button" onClick={() => { setWaterCad(current => ({ ...current, components: current.components.filter(item => item.id !== selectedWaterId) })); setSelectedWaterId(''); }}>Delete component</button>
           </div> : <p className="muted" style={{ fontSize: 12 }}>Select an object to edit its engineering schedule. Additional object-specific properties will be added in the next implementation pass.</p>}
