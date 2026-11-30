@@ -549,6 +549,26 @@ test('AquaCAD water engineering pack exports P&ID, profiles and isometric and pe
   await waterPanel.getByLabel('Component register').selectOption('V-02');
   await expect(waterPanel.getByLabel('Valve type')).toHaveValue('PRV');
   expect(workspace.getSavedCadDocument()?.waterCad?.pipeCatalogue?.[0]?.sourceReference).toBe('E2E datasheet rev 1');
+  expect(workspace.getSavedCadDocument()?.waterCad?.components?.map(component => component.id)).toEqual(
+    expect.arrayContaining(['SRC-01', 'J-01', 'P-01', 'V-01', 'V-02'])
+  );
+
+  const reopenedProfilePromise = page.waitForEvent('download');
+  await waterPanel.getByRole('button', { name: 'Export all pipe profiles CSV' }).click();
+  const reopenedProfile = await reopenedProfilePromise;
+  const reopenedProfileText = await readFile(await reopenedProfile.path(), 'utf8');
+  expect(reopenedProfileText).toContain('P-01');
+  expect(reopenedProfileText).toContain('120.000');
+
+  await ribbon.getByRole('tab', { name: 'Output' }).click();
+  const reopenedOutputPanel = page.locator('.aquacad-shell .aquacad-ribbon-content');
+  const reopenedPidPromise = page.waitForEvent('download');
+  await reopenedOutputPanel.getByRole('button', { name: 'Export P&ID SVG' }).click();
+  const reopenedPid = await reopenedPidPromise;
+  const reopenedPidText = await readFile(await reopenedPid.path(), 'utf8');
+  expect(reopenedPidText).toContain('SRC-01');
+  expect(reopenedPidText).toContain('P-01');
+  expect(reopenedPidText).toContain('V-01');
 });
 
 
