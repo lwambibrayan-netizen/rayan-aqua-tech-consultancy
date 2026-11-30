@@ -25,6 +25,8 @@ describe('AquaCAD command registry', () => {
 
   it('searches command labels, aliases, tabs and engineering keywords', () => {
     expect(searchCadTools('pipeline').some(tool => tool.action === 'water-pipe')).toBe(true);
+    expect(searchCadTools('MOVE')[0]?.label).toBe('Move');
+    expect(searchCadTools('LINE')[0]?.label).toBe('Line');
     expect(searchCadTools('hydraulic simulation').some(tool => tool.action === 'run-epanet')).toBe(true);
     expect(searchCadTools('view').some(tool => tool.action === 'open-view')).toBe(true);
     expect(searchCadTools('')).toEqual([]);
