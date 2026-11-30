@@ -578,6 +578,57 @@ test('AquaCAD water engineering pack exports P&ID, profiles and isometric and pe
 });
 
 
+test('project BOQ reconciles to saved hydraulic network and survives project reopen', async ({ page }) => {
+  test.setTimeout(180_000);
+  const network = {
+    nodes: [
+      { id: 'N1', kind: 'R', x: 0, y: 0 },
+      { id: 'N2', kind: 'J', x: 100, y: 0 },
+      { id: 'N3', kind: 'J', x: 200, y: 0 },
+      { id: 'N4', kind: 'J', x: 100, y: 100 },
+    ],
+    links: [
+      { id: 'P1', kind: 'pipe', from: 'N1', to: 'N2', length: 100, diameter: 110, material: 'HDPE', pressureClass: 'PN16' },
+      { id: 'P2', kind: 'pipe', from: 'N2', to: 'N3', length: 50, diameter: 110, material: 'HDPE', pressureClass: 'PN16' },
+      { id: 'P3', kind: 'pipe', from: 'N2', to: 'N4', length: 25, diameter: 110, material: 'HDPE', pressureClass: 'PN16' },
+      { id: 'V1', kind: 'valve', valveType: 'PRV' },
+      { id: 'PU1', kind: 'pump' },
+    ],
+  };
+  const workspace = await prepareWorkspace(page, null, { hydraulic: { network } });
+  await page.goto('/');
+  await page.getByRole('button', { name: /Projects/ }).first().click();
+  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
+  await page.getByRole('button', { name: 'BOQ', exact: true }).click();
+  const boqPanel = page.locator('.boq-panel');
+  await expect(boqPanel.getByRole('heading', { name: 'Design-linked bill of quantities' })).toBeVisible();
+  await boqPanel.getByRole('button', { name: 'Generate from design' }).click();
+  const pipelineRow = boqPanel.locator('.boq-table tbody tr').filter({ hasText: '110 mm pipeline' });
+  await expect(pipelineRow).toBeVisible();
+  await expect(pipelineRow.locator('input[type="number"]').first()).toHaveValue('175');
+  await expect(boqPanel.locator('.boq-table tbody tr').filter({ hasText: 'TEE' })).toBeVisible();
+  await expect(boqPanel.locator('.boq-table tbody tr').filter({ hasText: 'PRV-V1' })).toBeVisible();
+  await boqPanel.getByRole('button', { name: 'Save BOQ to project' }).click();
+  await expect(boqPanel.getByText('BOQ saved to this project.')).toBeVisible();
+  expect(workspace.getSavedDocument('boq')?.items).toEqual(expect.arrayContaining([
+    expect.objectContaining({ unit: 'm', quantity: 175, description: '110 mm pipeline · HDPE · PN16' }),
+    expect.objectContaining({ code: 'TEE', quantity: 1 }),
+    expect.objectContaining({ code: 'PRV-V1', quantity: 1 }),
+  ]));
+
+  await page.reload();
+  await page.getByRole('button', { name: /Projects/ }).first().click();
+  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
+  await page.getByRole('button', { name: 'BOQ', exact: true }).click();
+  const reopenedBoq = page.locator('.boq-panel');
+  const reopenedPipeline = reopenedBoq.locator('.boq-table tbody tr').filter({ hasText: '110 mm pipeline' });
+  await expect(reopenedPipeline).toBeVisible();
+  await expect(reopenedPipeline.locator('input[type="number"]').first()).toHaveValue('175');
+  await expect(reopenedBoq.locator('.boq-table tbody tr').filter({ hasText: 'TEE' })).toBeVisible();
+  expect(workspace.getSavedDocument('boq')?.items).toHaveLength(5);
+});
+
+
 test('mobile engineer can open AquaCAD and reach core drawing controls without page overflow', async ({ page }) => {
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 390, height: 844 });
