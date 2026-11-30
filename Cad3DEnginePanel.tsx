@@ -2029,7 +2029,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
     return <path data-shape-id={shape.id} key={shape.id} d={polylineSvgPath(shape)} fill="none" stroke={selectedShapeIds.includes(shape.id) ? '#d04d3f' : color} strokeWidth={selectedShapeIds.includes(shape.id) ? 5 : lineWeight} strokeDasharray={dashArray} />;
   });
 
-  function executeCadAction(action: CadToolAction) {
+  function executeCadAction(action: CadToolAction, toolLabel = '') {
     switch (action) {
       case 'draw-line': setMode('line'); setDraft([]); setMessage('LINE: specify the first point in the drawing.'); break;
       case 'draw-polyline': setMode('polyline'); setDraft([]); setMessage('PLINE: specify the start point. Enter or use Finish Polyline to commit.'); break;
@@ -2047,7 +2047,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
       case 'toggle-grid': setGridSnapEnabled(value => !value); setMessage('Grid snap toggled.'); break;
       case 'toggle-ortho': setOrthoEnabled(value => !value); setMessage('Ortho toggled.'); break;
       case 'toggle-polar': setPolarEnabled(value => !value); setMessage('Polar tracking toggled.'); break;
-      case 'dimension': setRibbonTab('Annotate'); setDraftTool('dimension'); setAnnotationDraft([]); setMessage('DIMENSION: choose the dimension type in Annotate, then pick its required points.'); break;
+      case 'dimension': setRibbonTab('Annotate'); if (toolLabel === 'Linear Dimension') setDimensionKind('linear'); else if (toolLabel === 'Aligned Dimension') setDimensionKind('aligned'); setDraftTool('dimension'); setAnnotationDraft([]); setMessage((toolLabel || 'DIMENSION') + ': choose/confirm the dimension type in Annotate, then pick its required points.'); break;
       case 'text': setRibbonTab('Annotate'); setDraftTool('text'); setMessage('TEXT: click the drawing to place a text note.'); break;
       case 'leader': setRibbonTab('Annotate'); setDraftTool('leader'); setAnnotationDraft([]); setMessage('LEADER: click the arrow point, then the text landing point.'); break;
       case 'save': void saveDrawing(); break;
@@ -2078,7 +2078,8 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
       case 'export-boq': downloadWaterBoq(); break;
       case 'clash-check': setRibbonTab('Analyze'); runPipeClashCheck(); break;
       case 'drawing-audit': setRibbonTab('Manage'); runEngineeringAudit(); break;
-      case 'open-modify': setRibbonTab('Modify'); setMessage('Modify tools opened. Select the target entities, set operation parameters and preview before applying.'); break;
+      case 'open-modify': setRibbonTab('Modify'); setMessage((toolLabel || 'Modify tool') + ' is available in the Modify ribbon. Select the required entities, set operation parameters and preview before applying.'); break;
+      case 'open-manage': setRibbonTab('Manage'); setMessage('Layer and drawing management controls opened.'); break;
       case 'open-water-network': setRibbonTab('Water Network'); break;
       case 'open-view': setRibbonTab('View'); break;
       case 'open-output': setRibbonTab('Output'); break;
@@ -2091,9 +2092,9 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
     const command = rawCommand.trim();
     if (!command) return;
     const tool = findCadTool(command);
-    if (tool) { executeCadAction(tool.action); setCommandLine(''); return; }
+    if (tool) { executeCadAction(tool.action, tool.label); setCommandLine(''); return; }
     const matches = searchCadTools(command, 2);
-    if (matches.length === 1) { executeCadAction(matches[0].action); setCommandLine(''); return; }
+    if (matches.length === 1) { executeCadAction(matches[0].action, matches[0].label); setCommandLine(''); return; }
     setMessage(matches.length
       ? 'More than one command matches "' + command + '". Choose the intended tool from the suggestions.'
       : 'Unknown command: ' + command + '. Search by tool name, alias or engineering function.');
@@ -2900,7 +2901,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
             <kbd>↵</kbd>
           </form>
           {commandLine.trim() && commandMatches.length > 0 && <div className="aquacad-command-suggestions" id="aquacad-command-suggestions" role="listbox" aria-label="Matching CAD tools">
-            {commandMatches.map(tool => <button type="button" role="option" aria-selected="false" key={tool.id} onClick={() => { executeCadAction(tool.action); setCommandLine(''); }}>
+            {commandMatches.map(tool => <button type="button" role="option" aria-selected="false" key={tool.id} onClick={() => { executeCadAction(tool.action, tool.label); setCommandLine(''); }}>
               <span><strong>{tool.label}</strong><small>{tool.tab} · {tool.group}</small></span><kbd>{tool.aliases[0]}</kbd>
             </button>)}
           </div>}
