@@ -349,4 +349,33 @@ print(json.dumps({
     expect(dxf).toContain('40\n0.3');
     expect((dxf.match(/\nLINE\n/g) || []).length).toBeGreaterThanOrEqual(7);
   });
+
+  it('round-trips external full ELLIPSE entities without degrading them to polylines', () => {
+    const external = ['0','SECTION','2','HEADER','9','$INSUNITS','70','6','0','ENDSEC',
+      '0','SECTION','2','ENTITIES','0','ELLIPSE','8','WATER_MAIN',
+      '10','125','20','250','11','40','21','0','40','0.5','41','0','42','6.283185307179586',
+      '0','ENDSEC','0','EOF'].join('\\n');
+    const imported = importDraftingDxf(external);
+    expect(imported.shapes).toHaveLength(1);
+    expect(imported.shapes[0].type).toBe('polyline');
+    expect(imported.shapes[0].ellipse).toMatchObject({
+      center: { x: 125, y: 250 }, majorRadius: 40, minorRadius: 20,
+    });
+    const exported = exportDraftingDxf(imported.shapes, createDraftingDocument(), 1);
+    expect(exported).toContain('0\\nELLIPSE');
+    expect(exported).toContain('10\\n125');
+    expect(exported).toContain('20\\n250');
+    expect(exported).toContain('40\\n0.5');
+  });
+
+  it('warns when a partial external ELLIPSE must be approximated for editing', () => {
+    const external = ['0','SECTION','2','ENTITIES','0','ELLIPSE','8','WATER_MAIN',
+      '10','0','20','0','11','10','21','0','40','0.5','41','0','42','3.141592653589793',
+      '0','ENDSEC','0','EOF'].join('\\n');
+    const imported = importDraftingDxf(external);
+    expect(imported.shapes).toHaveLength(1);
+    expect(imported.shapes[0].ellipse).toBeUndefined();
+    expect(imported.warnings.some(warning => warning.toLowerCase().includes('partial ellipse'))).toBe(true);
+  });
+
 });
