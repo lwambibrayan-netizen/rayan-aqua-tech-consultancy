@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { createHistory, pushHistory, undoHistory, redoHistory, objectSnapCandidates, circularArcSnapCandidates, constrainPointToAngle, DEFAULT_SNAP_PRIORITY } from './cad-geometry';
+import { createHistory, pushHistory, undoHistory, redoHistory, objectSnapCandidates, circularArcSnapCandidates, ellipticalCurveSnapCandidates, constrainPointToAngle, DEFAULT_SNAP_PRIORITY } from './cad-geometry';
 import { snapToIsometricGrid, constrainToIsoplaneAxis, isoplaneTextRotationDeg, nextIsoPlane, type IsoPlane } from './cad-isometric';
 import { moveEntities, copyEntities, rotateEntities, mirrorEntities, stretchEntities, rectangularArray, trimLine, extendLine, offsetLine, offsetPolyline, selectEntitiesInWindow, chamferPolylineCorner, filletPolylineCorner, editEntityGrip, scaleEntities, validateCadEntities, trimPolylineSegment, extendPolylineSegment } from './cad-editing';
 import * as THREE from 'three';
@@ -36,6 +36,7 @@ type Shape = {
   points: Point2D[];
   radius?: number;
   bulges?: number[];
+  ellipse?: { center: Point2D; majorRadius: number; minorRadius: number; rotationRad: number };
   layer: string;
 };
 type Props = {
@@ -346,6 +347,8 @@ function findSnap(svg: SVGSVGElement, cursor: Point2D, shapes: Shape[], enabled:
   });
   candidates.push(...objectSnapCandidates(cursor,straightSegments,circles,referencePoint).map(candidate=>({point:candidate.point,kind:candidate.kind})));
   candidates.push(...circularArcSnapCandidates(cursor,circularArcs,straightSegments,circles,referencePoint).map(candidate=>({point:candidate.point,kind:candidate.kind})));
+  const ellipses=shapes.flatMap(shape=>shape.type==='polyline'&&shape.ellipse?[shape.ellipse]:[]);
+  candidates.push(...ellipticalCurveSnapCandidates(cursor,ellipses,straightSegments).map(candidate=>({point:candidate.point,kind:candidate.kind})));
   if (waterCad && Number.isFinite(metresPerDrawingUnit) && metresPerDrawingUnit > 0) {
     waterCad.components.forEach(component => getWaterPorts(component).forEach(port => candidates.push({
       point: { x: port.point.x / metresPerDrawingUnit, y: port.point.y / metresPerDrawingUnit }, kind: 'PORT ' + port.role.toUpperCase(),
