@@ -16,8 +16,21 @@ export function exportWaterProfilesCsv(document:WaterCadDocument,terrain?:Terrai
   const aligned=!!terrain&&document.horizontalUnits==='m'&&document.horizontalCrs===terrain.crs&&document.verticalDatum===terrain.verticalDatum;
   const rows=[['Pipe ID','Tag','Chainage (m)','Ground RL (m)','Invert RL (m)','Crown RL (m)','Cover (m)','Horizontal CRS','Vertical datum','Ground source']];
   for(const pipe of pipes){
-    const profile=aligned&&terrain?buildTerrainAwarePipeProfile(pipe,terrain,spacingM):buildPipeLongitudinalProfile(pipe);
-    for(const point of profile) rows.push([pipe.id,tag(pipe),point.chainageM.toFixed(3),point.groundLevelM?.toFixed(3)??'',point.invertLevelM?.toFixed(3)??'',point.crownLevelM?.toFixed(3)??'',point.coverDepthM?.toFixed(3)??'',document.horizontalCrs||'UNDECLARED',document.verticalDatum,aligned?'Aligned terrain grid':'Entered endpoint levels only']);
+    const sourceProfile=aligned&&terrain?buildTerrainAwarePipeProfile(pipe,terrain,spacingM):buildPipeLongitudinalProfile(pipe);
+    const end=sourceProfile[sourceProfile.length-1].chainageM;
+    const chainages:number[]=[];
+    for(let chainage=0;chainage<end;chainage+=spacingM) chainages.push(chainage);
+    if(!chainages.length||Math.abs(chainages[chainages.length-1]-end)>1e-6) chainages.push(end);
+    const interpolate=(key:'groundLevelM'|'invertLevelM'|'crownLevelM'|'coverDepthM',chainage:number):number|null=>{
+      let right=sourceProfile.findIndex(point=>point.chainageM>=chainage-1e-9);
+      if(right<0)right=sourceProfile.length-1;
+      if(Math.abs(sourceProfile[right].chainageM-chainage)<1e-8)return sourceProfile[right][key];
+      const left=Math.max(0,right-1),a=sourceProfile[left],b=sourceProfile[right];
+      if(a[key]===null||b[key]===null)return null;
+      const span=b.chainageM-a.chainageM;if(span<=0)return a[key];
+      return a[key]!+(b[key]!-a[key]!)*(chainage-a.chainageM)/span;
+    };
+    for(const chainage of chainages) rows.push([pipe.id,tag(pipe),chainage.toFixed(3),interpolate('groundLevelM',chainage)?.toFixed(3)??'',interpolate('invertLevelM',chainage)?.toFixed(3)??'',interpolate('crownLevelM',chainage)?.toFixed(3)??'',interpolate('coverDepthM',chainage)?.toFixed(3)??'',document.horizontalCrs||'UNDECLARED',document.verticalDatum,aligned?'Aligned terrain grid':'Entered vertex/endpoint levels interpolated; ground not surveyed']);
   }
   return rows.map(row=>row.map(csv).join(',')).join('\r\n');
 }
