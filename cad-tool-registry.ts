@@ -94,8 +94,16 @@ export function searchCadTools(query:string, limit=8): CadToolDefinition[] {
   const value=normalize(query);
   if(!value)return [];
   const tokens=value.split(' ');
-  return CAD_TOOL_REGISTRY.filter(tool=>{
+  const matches = CAD_TOOL_REGISTRY.filter(tool=>{
     const haystack=[tool.label,tool.id,tool.tab,tool.group,...tool.aliases,...tool.keywords].join(' ').toUpperCase();
     return tokens.every(token=>haystack.includes(token));
-  }).slice(0,Math.max(1,limit));
+  });
+  const score = (tool:CadToolDefinition) => {
+    const label=normalize(tool.label), id=normalize(tool.id), aliases=tool.aliases.map(normalize);
+    if(label===value||id===value||aliases.includes(value))return 0;
+    if(label.startsWith(value)||aliases.some(alias=>alias.startsWith(value)))return 1;
+    return 2;
+  };
+  return matches.map((tool,index)=>({tool,index})).sort((a,b)=>score(a.tool)-score(b.tool)||a.index-b.index)
+    .slice(0,Math.max(1,limit)).map(item=>item.tool);
 }
