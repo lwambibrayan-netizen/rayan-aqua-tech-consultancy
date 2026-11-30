@@ -15,7 +15,7 @@ describe('water engineering outputs',()=>{
   expect(csv).toContain('P-001');
   expect(csv).toContain('vertex/endpoint levels interpolated');
   expect(csv).toContain('50.000');
-  expect(csv.split('\\r\\n')).toHaveLength(12);
+  expect(csv.split('\r\n')).toHaveLength(12);
   expect(csv).toContain('15.000');
  });
  it('rejects empty networks and invalid profile spacing',()=>{
