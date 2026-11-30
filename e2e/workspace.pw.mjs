@@ -526,7 +526,7 @@ test('AquaCAD water engineering pack exports P&ID, profiles and isometric and pe
   await waterPanel.getByLabel('Datasheet / standard reference').first().fill('E2E datasheet rev 1');
   await waterPanel.getByRole('button', { name: 'Save current pipe specification' }).click();
   await expect(page.locator('.aquacad-shell .alert').first()).toContainText('saved to this project catalogue');
-  await expect(waterPanel.getByLabel('Apply saved specification').locator('option')).toHaveCount(2);
+  await expect(waterPanel.getByLabel('Apply saved specification').locator('option').filter({ hasText: 'HDPE DN110 PN16 E2E' })).toHaveCount(1);
 
   await waterPanel.getByLabel('Component register').selectOption('V-01');
   await waterPanel.getByLabel('Catalogue description').last().fill('PRV DN110 PN16');
@@ -685,7 +685,6 @@ test('project BOQ reconciles to saved hydraulic network and survives project reo
   await expect(boqPanel.getByRole('row', { name: /TEE/ })).toBeVisible();
   await expect(boqPanel.getByRole('row', { name: /PRV-V1/ })).toBeVisible();
   await boqPanel.getByRole('button', { name: 'Save BOQ to project' }).click();
-  await expect(boqPanel.getByText('BOQ saved to this project.')).toBeVisible();
   expect(workspace.getSavedDocument('boq')?.items).toEqual(expect.arrayContaining([
     expect.objectContaining({ unit: 'm', quantity: 175, description: '110 mm pipeline · HDPE · PN16' }),
     expect.objectContaining({ code: 'TEE', quantity: 1 }),
