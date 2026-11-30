@@ -5,6 +5,8 @@ describe('AquaCAD command registry', () => {
   it('has unique command ids and non-empty action metadata', () => {
     const ids = CAD_TOOL_REGISTRY.map(tool => tool.id);
     expect(new Set(ids).size).toBe(ids.length);
+    const aliases = CAD_TOOL_REGISTRY.flatMap(tool => tool.aliases.map(alias => alias.trim().toUpperCase()));
+    expect(new Set(aliases).size).toBe(aliases.length);
     for (const tool of CAD_TOOL_REGISTRY) {
       expect(tool.id).toMatch(/^aq\./);
       expect(tool.label.trim().length).toBeGreaterThan(0);
