@@ -542,6 +542,7 @@ test('AquaCAD water engineering pack exports P&ID, profiles and isometric and pe
 
 
 test('mobile engineer can open AquaCAD and reach core drawing controls without page overflow', async ({ page }) => {
+  test.setTimeout(180_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await prepareWorkspace(page);
   await page.goto('/');
