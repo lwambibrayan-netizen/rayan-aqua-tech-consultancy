@@ -121,7 +121,10 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
   console.log('MOBILE_STEP project-opened');
   const projectTools = page.locator('.project-launch-grid');
-  await projectTools.getByRole('button', { name: /CAD & 3D engineering workspace/ }).click();
+  const cadToolCard = projectTools.getByRole('button', { name: /CAD & 3D engineering workspace/ });
+  await expect(cadToolCard).toBeVisible();
+  await cadToolCard.click({ force: true });
+  await expect(page.getByRole('heading', { name: 'CAD & 3D workspace' })).toBeVisible();
   console.log('MOBILE_STEP cad-opened');
 
   const ribbon = page.getByRole('tablist', { name: 'AquaCAD ribbon' });
