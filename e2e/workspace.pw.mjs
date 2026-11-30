@@ -86,14 +86,8 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   test.setTimeout(180_000);
   const workspace = await prepareWorkspace(page);
   await page.goto('/');
-  const mobileMenu = page.getByRole('button', { name: 'Open navigation' });
-  await expect(mobileMenu).toBeVisible();
-  await mobileMenu.click();
-  await expect(page.locator('.sidebar.sidebar-open')).toBeVisible();
-  const projectsNav = page.locator('.sidebar.sidebar-open').getByRole('button', { name: /Projects/ });
-  await expect(projectsNav).toBeVisible();
-  await projectsNav.click();
-  await expect(page.getByRole('button', { name: /Voi Water Supply E2E/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Projects/ }).first()).toBeVisible();
+  await page.getByRole('button', { name: /Projects/ }).first().click();
   await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
   await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
 
@@ -563,8 +557,14 @@ test('mobile engineer can open AquaCAD and reach core drawing controls without p
   await page.setViewportSize({ width: 390, height: 844 });
   await prepareWorkspace(page);
   await page.goto('/');
-  await expect(page.getByRole('button', { name: /Projects/ }).first()).toBeVisible();
-  await page.getByRole('button', { name: /Projects/ }).first().click();
+  const mobileMenu = page.getByRole('button', { name: 'Open navigation' });
+  await expect(mobileMenu).toBeVisible();
+  await mobileMenu.click();
+  await expect(page.locator('.sidebar.sidebar-open')).toBeVisible();
+  const projectsNav = page.locator('.sidebar.sidebar-open').getByRole('button', { name: /Projects/ });
+  await expect(projectsNav).toBeVisible();
+  await projectsNav.click();
+  await expect(page.getByRole('button', { name: /Voi Water Supply E2E/ })).toBeVisible();
   await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
   await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
 
