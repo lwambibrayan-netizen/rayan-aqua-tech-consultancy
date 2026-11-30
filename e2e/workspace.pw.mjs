@@ -598,7 +598,11 @@ test('project BOQ reconciles to saved hydraulic network and survives project reo
   const workspace = await prepareWorkspace(page, null, { hydraulic: { network } });
   await page.goto('/');
   await page.getByRole('button', { name: /Projects/ }).first().click();
+  const hydraulicLoaded = page.waitForResponse(response =>
+    response.url().includes('/docs/hydraulic') && response.request().method() === 'GET' && response.status() === 200
+  );
   await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
+  await hydraulicLoaded;
   await page.getByRole('button', { name: 'BOQ', exact: true }).click();
   const boqPanel = page.locator('.boq-panel');
   await expect(boqPanel.getByRole('heading', { name: 'Design-linked bill of quantities' })).toBeVisible();
@@ -618,7 +622,11 @@ test('project BOQ reconciles to saved hydraulic network and survives project reo
 
   await page.reload();
   await page.getByRole('button', { name: /Projects/ }).first().click();
+  const reopenedHydraulicLoaded = page.waitForResponse(response =>
+    response.url().includes('/docs/hydraulic') && response.request().method() === 'GET' && response.status() === 200
+  );
   await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
+  await reopenedHydraulicLoaded;
   await page.getByRole('button', { name: 'BOQ', exact: true }).click();
   const reopenedBoq = page.locator('.boq-panel');
   const reopenedPipeline = reopenedBoq.locator('.boq-table tbody tr').filter({ hasText: '110 mm pipeline' });
