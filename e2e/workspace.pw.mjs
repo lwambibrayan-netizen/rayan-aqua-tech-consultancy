@@ -538,6 +538,17 @@ test('AquaCAD water engineering pack exports P&ID, profiles and isometric and pe
   expect(workspace.getSavedCadDocument()?.waterCad?.pipeCatalogue?.[0]?.sourceReference).toBe('E2E datasheet rev 1');
   expect(workspace.getSavedCadDocument()?.waterCad?.componentCatalogue).toHaveLength(1);
   expect(workspace.getSavedCadDocument()?.waterCad?.components?.find(component => component.id === 'V-02')?.properties?.valveType).toBe('PRV');
+
+  // Reopen the project through its document GET route and verify the saved engineering data hydrates.
+  await page.reload();
+  await page.getByRole('button', { name: /Projects/ }).first().click();
+  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
+  await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
+  await ribbon.getByRole('tab', { name: 'Water Network' }).click();
+  await expect(waterPanel.getByText('1 saved pipe specification(s)')).toBeVisible();
+  await waterPanel.getByLabel('Component register').selectOption('V-02');
+  await expect(waterPanel.getByLabel('Valve type')).toHaveValue('PRV');
+  expect(workspace.getSavedCadDocument()?.waterCad?.pipeCatalogue?.[0]?.sourceReference).toBe('E2E datasheet rev 1');
 });
 
 
