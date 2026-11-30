@@ -206,7 +206,7 @@ describe('structured DXF exchange', () => {
     const source = ['0','SECTION','2','ENTITIES',
       '0','LINE','8','WATER_PIPE','10','0','20','0','11','10','21','0',
       '0','CIRCLE','8','VALVES','10','10','20','10','40','2',
-      '0','ENDSEC','0','EOF'].join('\\n');
+      '0','ENDSEC','0','EOF'].join('\n');
     const firstImport = importDraftingDxf(source);
     const secondImport = importDraftingDxf(source);
     const combined = [...firstImport.shapes, ...secondImport.shapes];
