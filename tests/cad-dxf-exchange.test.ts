@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createDraftingDocument } from '../cad-drafting';
 import { exportDraftingDxf, importDraftingDxf } from '../cad-dxf';
 import { getEngineeringBlock, instantiateEngineeringBlock } from '../cad-object-library';
+import { validateCadEntities } from '../cad-editing';
 
 describe('structured DXF exchange', () => {
   it('gives a clear message for unsupported binary DXF files', () => {
@@ -195,11 +196,23 @@ describe('structured DXF exchange', () => {
     expect(dxf).toContain('11\n2500');
     expect(dxf).toContain('40\n125');
     const imported = importDraftingDxf(dxf);
-    expect(imported.shapes.find(shape=>shape.id==='DXF-1')?.points[1].x).toBeCloseTo(2500);
+    expect(imported.shapes.find(shape=>shape.type==='line')?.points[1].x).toBeCloseTo(2500);
     expect(imported.shapes.find(shape=>shape.type==='circle')?.radius).toBeCloseTo(125);
     expect(imported.shapes.find(shape=>shape.type==='polyline')?.points[2].y).toBeCloseTo(1000);
   });
 
+
+  it('assigns collision-free IDs when multiple DXF files are imported into one drawing', () => {
+    const source = ['0','SECTION','2','ENTITIES',
+      '0','LINE','8','WATER_PIPE','10','0','20','0','11','10','21','0',
+      '0','CIRCLE','8','VALVES','10','10','20','10','40','2',
+      '0','ENDSEC','0','EOF'].join('\\n');
+    const firstImport = importDraftingDxf(source);
+    const secondImport = importDraftingDxf(source);
+    const combined = [...firstImport.shapes, ...secondImport.shapes];
+    expect(new Set(combined.map(shape => shape.id)).size).toBe(combined.length);
+    expect(validateCadEntities(combined)).toEqual([]);
+  });
 
   it('preserves closed polyline topology in an export/import round trip', () => {
     const closed = { id:'CLOSED', type:'polyline' as const, points:[{x:0,y:0},{x:4,y:0},{x:2,y:3},{x:0,y:0}], layer:'CHAMBERS' };
