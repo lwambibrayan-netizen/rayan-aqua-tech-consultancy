@@ -107,6 +107,7 @@ export type WaterComponentCatalogueEntry = {
   sourceReference: string;
   verified: boolean;
   properties: Partial<WaterEngineeringProperties>;
+  customPorts?: WaterCadComponent['customPorts'];
 };
 export type WaterCadDocument = {
   schemaVersion: 1;
