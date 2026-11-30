@@ -24,6 +24,7 @@ import { buildBendCentreline, buildPipeLongitudinalProfile, buildPreliminaryBoq,
 import { applyTerrainToPipe, buildTerrainAwarePipeProfile, buildTerrainIssues, sampleGroundProfile, sampleTerrainElevation, samplePipeCentrelineElevation, type TerrainGrid } from './water-terrain-engineering';
 import { epanetSimulationToHydraulicSeries, importEpanetInp, mergeEpanetRoundTrip, type HydraulicResults } from './water-epanet-bridge';
 import { buildHydraulicOverlay, type HydraulicOverlay, type HydraulicOverlayMetric } from './water-hydraulic-overlays';
+import { checkWaterPipeClashes, type WaterClashResult } from './water-clash-engineering';
 import { runEpanetHydraulicSimulation } from './water-epanet-runner';
 import OcctKernelWorkbench, { type SavedOcctModels } from './OcctKernelWorkbench';
 import WaterEngineeringDesignPanel from './WaterEngineeringDesignPanel';
@@ -393,6 +394,8 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
   const [epanetImportMode, setEpanetImportMode] = useState<'replace'|'merge'>('replace');
   const [hydraulicMetric, setHydraulicMetric] = useState<HydraulicOverlayMetric>('velocityMs');
   const [hydraulicOverlay, setHydraulicOverlay] = useState<HydraulicOverlay | null>(() => initialData?.hydraulicOverlay || null);
+  const [pipeClashResults, setPipeClashResults] = useState<WaterClashResult[]>(() => initialData?.pipeClashResults || []);
+  const [clashClearanceM, setClashClearanceM] = useState(0.3);
   useEffect(() => {
     if(!linkedEpanetInp.trim())return;
     const epanetTime=linkedEpanetUpdatedAt?Date.parse(linkedEpanetUpdatedAt):NaN;
@@ -1389,6 +1392,16 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
     setMessage(issues.length ? 'Network check: ' + errors + ' error(s), ' + warnings + ' warning(s). ' + issues.slice(0, 5).map(issue => issue.message).join(' ') : 'Network topology check passed: all defined ports are connected within tolerance.');
   }
 
+  function runPipeClashCheck() {
+    try {
+      const results = checkWaterPipeClashes(waterCad, clashClearanceM);
+      setPipeClashResults(results);
+      const clashes = results.filter(result => result.status === 'clash').length;
+      const indeterminate = results.filter(result => result.status === 'indeterminate').length;
+      setMessage('3D pipe clearance check complete: ' + clashes + ' confirmed clash(es), ' + indeterminate + ' indeterminate segment pair(s), ' + results.filter(result => result.status === 'clearance').length + ' borderline clearance(s). Save the drawing to retain this review.');
+    } catch (error) { setMessage(error instanceof Error ? error.message : '3D pipe clearance check failed.'); }
+  }
+
   function downloadWaterBoq() {
     const rows = buildPreliminaryBoq(waterCad);
     const csv = ['Code,Description,Unit,Quantity,Material,Nominal diameter (mm)', ...rows.map(row => [row.code, '"' + row.description.replace(/"/g, '""') + '"', row.unit, row.quantity.toFixed(3), row.material || '', row.nominalDiameterMm || ''].join(','))].join('\n');
@@ -2145,6 +2158,10 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
               <button onClick={()=>terrainFileRef.current?.click()}><i>⇩</i><span>Import Terrain Grid</span></button>
             </div><small className="muted">{terrainGrid ? 'Terrain loaded · '+terrainGrid.width+' × '+terrainGrid.height+' · '+terrainGrid.crs : 'Fetch a DEM clipped to the saved GIS project features.'}</small></div>}
             {ribbonTab==='Analyze' && <>
+              <div className="aquacad-ribbon-group"><strong>3D Pipe Clearance</strong><div className="aquacad-tool-grid">
+                <label>Minimum clearance (m)<input aria-label="Minimum pipe clearance metres" type="number" min="0" step="0.01" value={clashClearanceM} onChange={event=>setClashClearanceM(Number(event.target.value))}/></label>
+                <button onClick={runPipeClashCheck} disabled={!waterCad.components.some(component=>component.kind==='pipe')}><i>⚠</i><span>Check pipe clashes</span></button>
+              </div><small className="muted">Requires verified Z elevations, outside diameters, metre units and declared CRS/datum.</small></div>
               <div className="aquacad-ribbon-group"><strong>Hydraulic Analysis</strong><div className="aquacad-tool-grid">
                 <button className="primary" onClick={runProjectHydraulics} disabled={simulationBusy||!waterCad.components.length}><i>▶</i><span>{simulationBusy?'Running…':'Run EPANET'}</span></button>
                 <button onClick={()=>{setEpanetImportMode('replace');epanetFileRef.current?.click()}}><i>⇩</i><span>Import INP</span></button>
@@ -2712,6 +2729,13 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
         </div>
       )}
 
+      {pipeClashResults.length > 0 && <section className="panel" aria-label="3D pipe clearance results" style={{marginTop:12,padding:12}}>
+        <div style={{display:'flex',justifyContent:'space-between',gap:8,flexWrap:'wrap',alignItems:'center'}}><strong>3D pipe clearance results</strong><span className="muted">{pipeClashResults.length} flagged segment pair(s) · minimum clearance {clashClearanceM.toFixed(2)} m</span></div>
+        <div className="table-wrap"><table><thead><tr><th>Pipe A</th><th>Pipe B</th><th>Finding</th><th>Measured separation</th><th>Required</th></tr></thead><tbody>
+          {pipeClashResults.map((result,index)=><tr key={result.componentAId+'-'+result.componentBId+'-'+result.segmentAIndex+'-'+result.segmentBIndex+'-'+index}><td>{result.componentAId} / segment {result.segmentAIndex+1}</td><td>{result.componentBId} / segment {result.segmentBIndex+1}</td><td>{result.status.toUpperCase()}<div className="muted">{result.message}</div></td><td>{result.measuredSeparationM===null?'Not verifiable':result.measuredSeparationM.toFixed(3)+' m'}</td><td>{result.requiredSeparationM.toFixed(3)} m</td></tr>)}
+        </tbody></table></div>
+        <p className="muted" style={{fontSize:11}}>This is a centreline-segment clearance screen using circular outside-diameter envelopes. It does not replace full clash analysis against structures, fittings, cables, ground or construction tolerances.</p>
+      </section>}
       <WaterEngineeringDesignPanel />
       {message && <div className="alert">{message}</div>}
       <div className="aquacad-commandbar">
