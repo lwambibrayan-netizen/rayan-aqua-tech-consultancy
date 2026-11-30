@@ -26,6 +26,19 @@ This file tracks implementation against Rayan_aquaCAD_COMPLETE_Spec_V1-V2-V3.md.
 - Regression and browser tests added under tests/ and e2e/.
 
 
+
+## Uploaded AquaCAD shell + Volume 4 interaction specification (2026-11-30)
+
+The uploaded `Rayan aquaCAD — Workspace Shell.html` is retained as a UI/registry reference, not used as a replacement CAD runtime. Its canvas stores screen-pixel coordinates, its drawing state is in-memory only, and its handler table wires only a small subset of the listed tools; most commands explicitly run as stubs. Replacing the project React CAD workspace with this file would discard the current metre-based engineering model, project persistence, GIS/EPANET links, OpenCascade worker and existing drafting workflows.
+
+**Integration added on this branch:**
+- `cad-tool-registry.ts` adds searchable command definitions using the uploaded shell's command IDs/aliases and groups, but lists only actions that route to existing real workspace controls or handlers.
+- `Cad3DEnginePanel.tsx` now routes command names and aliases into actual drawing, selection, undo/redo, pan/zoom, snap toggles, annotation, water-network placement, EPANET, export, clash and audit actions. Modify commands (MOVE/COPY/ROTATE/MIRROR/SCALE/STRETCH/TRIM/EXTEND/FILLET/CHAMFER/OFFSET/ARRAY) open the existing Modify controls with an explicit instruction to select, configure and preview; they are not falsely presented as independent command-prompt implementations.
+- Command search suggestions are keyboard/screen-reader labelled and responsive; the existing React SVG drawing, project-scoped save model and engineering modules remain authoritative.
+- `tests/cad-tool-registry.test.ts` tests ID uniqueness, alias resolution and engineering-keyword search. A browser test exercises command search → LINE drawing and PAN activation.
+
+**Volume 4 compliance remains PARTIAL.** The upload defines detailed prompt state machines, dynamic input, preview, transactions, cancellation, error codes, selection filters, undo parity and per-tool acceptance tests. The new registry is a navigation/command-routing layer, not proof that all 1,000+ listed interactions have been implemented. Still required: full prompt-driven selection and typed coordinate parser, shared transaction/undo service, per-tool preview/cancel/invalid-input coverage, remaining command implementations and explicit G1–G10 acceptance. Do not claim the whole Volume 4 tool catalogue is wired or commercially complete until those gates pass.
+
 ## Milestone 2 — 2D drafting, layers, snapping and DXF
 
 **Status: IN PROGRESS.** This milestone is being implemented as the 2D drafting core and the Volume 3 §3 production gaps (2D-1 through 2D-6) are being tracked explicitly. Code presence is not equivalent to standards certification or external CAD interoperability certification.
