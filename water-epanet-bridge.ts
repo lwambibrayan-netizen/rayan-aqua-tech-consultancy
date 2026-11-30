@@ -225,6 +225,7 @@ export function mergeEpanetRoundTrip(base:WaterCadDocument,imported:WaterCadDocu
     // Project-managed manufacturer specifications are CAD metadata, not EPANET
     // sections. Keep them when the hydraulic model is round-tripped.
     pipeCatalogue: base.pipeCatalogue ?? imported.pipeCatalogue,
+    componentCatalogue: base.componentCatalogue ?? imported.componentCatalogue,
     horizontalCrs:matchedNetwork&&base.horizontalCrs?base.horizontalCrs:imported.horizontalCrs,
     horizontalUnits:matchedNetwork&&base.horizontalUnits?base.horizontalUnits:imported.horizontalUnits,
     verticalDatum:matchedNetwork?base.verticalDatum:imported.verticalDatum,
