@@ -10,7 +10,7 @@ export type CadToolAction =
   | 'water-pipe' | 'water-bend' | 'water-tee' | 'water-reducer' | 'water-valve' | 'water-pump' | 'water-tank'
   | 'run-epanet' | 'import-epanet' | 'export-epanet' | 'export-dxf' | 'export-pid'
   | 'export-profile' | 'export-isometric' | 'export-boq' | 'clash-check' | 'drawing-audit'
-  | 'open-modify' | 'open-water-network' | 'open-view' | 'open-output' | 'open-annotate' | 'open-insert';
+  | 'open-modify' | 'open-manage' | 'open-water-network' | 'open-view' | 'open-output' | 'open-annotate' | 'open-insert';
 
 export type CadToolDefinition = {
   id: string;
@@ -34,7 +34,7 @@ export const CAD_TOOL_REGISTRY: CadToolDefinition[] = [
   {id:'aq.edit.undo',label:'Undo',aliases:['U','UNDO'],tab:'Home',group:'Modify',action:'undo',keywords:['revert']},
   {id:'aq.edit.redo',label:'Redo',aliases:['REDO'],tab:'Home',group:'Modify',action:'redo',keywords:['restore']},
   {id:'aq.view.pan',label:'Pan',aliases:['P','PAN'],tab:'View',group:'Navigate',action:'pan',keywords:['move view','hand']},
-  {id:'aq.view.zoom-extents',label:'Zoom Extents',aliases:['ZE','Z E','ZOOM EXTENTS'],tab:'View',group:'Navigate',action:'zoom-extents',keywords:['fit drawing','fit all']},
+  {id:'aq.view.zoom-extents',label:'Zoom Extents',aliases:['Z','ZE','Z E','ZOOM EXTENTS'],tab:'View',group:'Navigate',action:'zoom-extents',keywords:['fit drawing','fit all']},
   {id:'aq.settings.osnap',label:'Object Snap',aliases:['OSNAP','F3'],tab:'Home',group:'Precision',action:'toggle-osnap',keywords:['endpoint','midpoint','intersection']},
   {id:'aq.settings.grid',label:'Grid Snap',aliases:['GRID','F9'],tab:'Home',group:'Precision',action:'toggle-grid',keywords:['grid']},
   {id:'aq.settings.ortho',label:'Ortho',aliases:['ORTHO','F8'],tab:'Home',group:'Precision',action:'toggle-ortho',keywords:['horizontal','vertical']},
@@ -80,7 +80,7 @@ export const CAD_TOOL_REGISTRY: CadToolDefinition[] = [
   {id:'aq.mod.array',label:'Rectangular Array',aliases:['AR'],tab:'Modify',group:'Transform',action:'open-modify',keywords:['pattern','repeat']},
   {id:'aq.ann.dimension-linear',label:'Linear Dimension',aliases:['DIMLINEAR'],tab:'Annotate',group:'Dimensions',action:'dimension',keywords:['horizontal','vertical','measurement']},
   {id:'aq.ann.dimension-aligned',label:'Aligned Dimension',aliases:['DIMALIGNED'],tab:'Annotate',group:'Dimensions',action:'dimension',keywords:['parallel dimension']},
-  {id:'aq.layer.manager',label:'Layer Manager',aliases:['LA','LAYER'],tab:'Home',group:'Layers',action:'open-modify',keywords:['layer properties','visibility','lock']},
+  {id:'aq.layer.manager',label:'Layer Manager',aliases:['LA','LAYER'],tab:'Home',group:'Layers',action:'open-manage',keywords:['layer properties','visibility','lock']},
   {id:'aq.block.insert',label:'Insert Engineering Block',aliases:['INSERTBLOCK'],tab:'Insert',group:'Blocks & References',action:'open-insert',keywords:['symbol library','component']},
 ];
 
