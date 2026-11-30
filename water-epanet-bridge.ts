@@ -222,6 +222,9 @@ export function mergeEpanetRoundTrip(base:WaterCadDocument,imported:WaterCadDocu
   const matchedNetwork=matchedNodes.length>0&&matchedNodes.length===importedNodes.length;
   return {
     ...base,...imported,components,connections,
+    // Project-managed manufacturer specifications are CAD metadata, not EPANET
+    // sections. Keep them when the hydraulic model is round-tripped.
+    pipeCatalogue: base.pipeCatalogue ?? imported.pipeCatalogue,
     horizontalCrs:matchedNetwork&&base.horizontalCrs?base.horizontalCrs:imported.horizontalCrs,
     horizontalUnits:matchedNetwork&&base.horizontalUnits?base.horizontalUnits:imported.horizontalUnits,
     verticalDatum:matchedNetwork?base.verticalDatum:imported.verticalDatum,
