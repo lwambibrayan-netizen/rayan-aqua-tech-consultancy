@@ -120,7 +120,8 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await page.getByRole('button', { name: /Projects/ }).first().click();
   await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
   console.log('MOBILE_STEP project-opened');
-  await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
+  const projectTools = page.locator('.project-launch-grid');
+  await projectTools.getByRole('button', { name: /CAD & 3D engineering workspace/ }).click();
   console.log('MOBILE_STEP cad-opened');
 
   const ribbon = page.getByRole('tablist', { name: 'AquaCAD ribbon' });
@@ -581,6 +582,7 @@ test('AquaCAD water engineering pack exports P&ID, profiles and isometric and pe
   await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
   await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
   await ribbon.getByRole('tab', { name: 'Water Network' }).click();
+  await waterPanel.getByLabel('Component register').selectOption('P-01');
   await expect(waterPanel.getByText('1 saved pipe specification(s)')).toBeVisible();
   await waterPanel.getByLabel('Component register').selectOption('V-02');
   await expect(waterPanel.getByLabel('Valve type')).toHaveValue('PRV');
