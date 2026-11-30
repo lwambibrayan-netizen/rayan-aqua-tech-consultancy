@@ -13,7 +13,9 @@ describe('water engineering outputs',()=>{
   const csv=exportWaterProfilesCsv(makeDoc(),undefined,10);
   expect(csv).toContain('Chainage (m)');
   expect(csv).toContain('P-001');
-  expect(csv).toContain('Entered endpoint levels only');
+  expect(csv).toContain('vertex/endpoint levels interpolated');
+  expect(csv).toContain('50.000');
+  expect(csv.split('\\r\\n')).toHaveLength(12);
   expect(csv).toContain('15.000');
  });
  it('rejects empty networks and invalid profile spacing',()=>{
