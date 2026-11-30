@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createWaterComponent, type WaterCadDocument } from '../water-cad';
-import { exportWaterPidSvg } from '../water-pid';
+import { auditWaterPid, exportWaterPidSvg } from '../water-pid';
 
 describe('water P&ID export', () => {
   it('exports a traceable schematic with model IDs, symbols, units and open-end warnings', () => {
@@ -29,4 +29,15 @@ describe('water P&ID export', () => {
     pipe.geometry[0].x = Number.NaN;
     expect(() => exportWaterPidSvg({schemaVersion:1,units:'m',verticalDatum:'test',components:[pipe]})).toThrow(/invalid geometry/);
   });
+  it('audits missing line-class data, open ends and invalid node references', () => {
+    const pipe = createWaterComponent('pipe', 'P-OPEN', 0, 0);
+    pipe.properties.material = undefined;
+    pipe.properties.pressureClass = undefined;
+    pipe.fromNodeId = 'MISSING';
+    const issues = auditWaterPid({schemaVersion:1,units:'m',verticalDatum:'test',components:[pipe]});
+    expect(issues.some(issue=>issue.code==='OPEN_END')).toBe(true);
+    expect(issues.some(issue=>issue.code==='INCOMPLETE_PIPE_CLASS')).toBe(true);
+    expect(issues.some(issue=>issue.code==='INVALID_NODE_REFERENCE')).toBe(true);
+  });
+
 });
