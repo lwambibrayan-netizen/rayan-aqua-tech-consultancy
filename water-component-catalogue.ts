@@ -28,5 +28,5 @@ export function applyWaterComponentCatalogueEntry(document:WaterCadDocument,comp
  const target=document.components.find(item=>item.id===componentId);
  if(!target)throw new Error('Select an existing network component before applying a catalogue entry.');
  if(target.kind!==entry.kind)throw new Error('Catalogue component type '+entry.kind+' cannot be applied to '+target.kind+'.');
- return {...document,components:document.components.map(item=>item.id===componentId?{...item,properties:{...item.properties,...entry.properties},customPorts:entry.customPorts?.map(port=>({...port,point:{...port.point}}))??item.customPorts}:item)};
+ return {...document,components:document.components.map(item=>item.id===componentId?{...item,properties:{...item.properties,...entry.properties,tag:item.properties.tag,description:item.properties.description},customPorts:entry.customPorts?.map(port=>({...port,point:{...port.point}}))??item.customPorts}:item)};
 }
