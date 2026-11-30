@@ -2079,7 +2079,60 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
       case 'export-boq': downloadWaterBoq(); break;
       case 'clash-check': setRibbonTab('Analyze'); runPipeClashCheck(); break;
       case 'drawing-audit': setRibbonTab('Manage'); runEngineeringAudit(); break;
-      case 'open-modify': setRibbonTab('Modify'); setMessage((toolLabel || 'Modify tool') + ' is available in the Modify ribbon. Select the required entities, set operation parameters and preview before applying.'); break;
+      case 'open-modify': {
+        setRibbonTab('Modify');
+        const operation = toolLabel.trim().toUpperCase();
+        if (!selectedShapes.length) {
+          setMessage(operation + ': select the required drawing entities first, then repeat the command.');
+          break;
+        }
+        try {
+          if (operation === 'MOVE') {
+            previewDrawing(shapes.map(shape => selectedShapeIds.includes(shape.id) ? moveEntities([shape], { x: moveDeltaX, y: moveDeltaY })[0] : shape), 'MOVE');
+          } else if (operation === 'COPY') {
+            previewDrawing([...shapes, ...copyEntities(selectedShapes, { x: moveDeltaX, y: moveDeltaY })], 'COPY');
+          } else if (operation === 'ROTATE') {
+            const pivot = selectedShapes[0].points[0];
+            previewDrawing(shapes.map(shape => selectedShapeIds.includes(shape.id) ? rotateEntities([shape], pivot, commandAngle)[0] : shape), 'ROTATE');
+          } else if (operation === 'MIRROR') {
+            const axisStart = selectedShapes[0].points[0];
+            const axisEnd = { x: axisStart.x, y: axisStart.y + 1 };
+            previewDrawing(shapes.map(shape => selectedShapeIds.includes(shape.id) ? mirrorEntities([shape], axisStart, axisEnd)[0] : shape), 'MIRROR');
+          } else if (operation === 'SCALE') {
+            if (!Number.isFinite(scaleFactor) || scaleFactor <= 0) throw new Error('Scale factor must be greater than zero.');
+            const pivot = selectedShapes[0].points[0];
+            const transformed = scaleEntities(selectedShapes, pivot, scaleFactor);
+            const byId = new Map(transformed.map(item => [item.id, item]));
+            previewDrawing(shapes.map(shape => byId.get(shape.id) || shape), 'SCALE');
+          } else if (operation === 'RECTANGULAR ARRAY') {
+            previewDrawing([...shapes, ...rectangularArray(selectedShapes, arrayRows, arrayColumns, arraySpacing, arraySpacing)], 'ARRAY');
+          } else if (operation === 'OFFSET') {
+            if (selectedShapes.length !== 1 || !['line', 'polyline'].includes(selectedShapes[0].type)) throw new Error('OFFSET requires one selected line or polyline.');
+            const entity = selectedShapes[0];
+            previewDrawing([...shapes, entity.type === 'line' ? offsetLine(entity, commandDistance, offsetSide) : offsetPolyline(entity, commandDistance, offsetSide)], 'OFFSET');
+          } else if (operation === 'FILLET' || operation === 'CHAMFER') {
+            if (selectedShapes.length !== 1 || selectedShapes[0].type !== 'polyline') throw new Error(operation + ' requires one selected polyline.');
+            const target = selectedShapes[0];
+            previewDrawing(shapes.map(shape => shape.id === target.id ? (operation === 'FILLET' ? filletPolylineCorner(target, cornerIndex, commandDistance) : chamferPolylineCorner(target, cornerIndex, commandDistance)) : shape), operation);
+          } else if (operation === 'TRIM' || operation === 'EXTEND') {
+            if (selectedShapes.length !== 2 || !selectedShapes.some(shape => shape.id === selectedShapeId && ['line', 'polyline'].includes(shape.type)) || !selectedShapes.some(shape => shape.id !== selectedShapeId && shape.type === 'line')) {
+              throw new Error(operation + ' requires a cutting/boundary line and a selected target line or polyline. Select the target last.');
+            }
+            const target = selectedShapes.find(shape => shape.id === selectedShapeId)!;
+            const boundary = selectedShapes.find(shape => shape.id !== selectedShapeId)!;
+            const pick = target.type === 'polyline' ? target.points[Math.min(segmentIndex + (commandEndpoint === 0 ? 0 : 1), target.points.length - 1)] : target.points[commandEndpoint];
+            previewDrawing(shapes.map(shape => shape.id === selectedShapeId ? (operation === 'TRIM' ? (shape.type === 'line' ? trimLine(shape, boundary, pick) : trimPolylineSegment(shape, boundary, pick, segmentIndex)) : (shape.type === 'line' ? extendLine(shape, boundary, commandEndpoint) : extendPolylineSegment(shape, boundary, commandEndpoint, segmentIndex))) : shape), operation);
+          } else if (operation === 'STRETCH') {
+            if (!lastSelectionWindow) throw new Error('STRETCH requires a crossing/window selection before the command.');
+            previewDrawing(shapes.map(shape => selectedShapeIds.includes(shape.id) ? stretchEntities([shape], lastSelectionWindow, { x: commandDistance, y: 0 })[0] : shape), 'STRETCH');
+          } else {
+            setMessage(operation + ' tools opened. Choose an operation in the Modify ribbon, set its parameters and preview before applying.');
+          }
+        } catch (error) {
+          setMessage(error instanceof Error ? error.message : operation + ' failed; the drawing was not changed.');
+        }
+        break;
+      }
       case 'open-manage': setRibbonTab('Manage'); setMessage('Layer and drawing management controls opened.'); break;
       case 'open-water-network': setRibbonTab('Water Network'); break;
       case 'open-view': setRibbonTab('View'); break;
