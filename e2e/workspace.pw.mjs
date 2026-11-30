@@ -604,6 +604,41 @@ test('AquaCAD water engineering pack exports P&ID, profiles and isometric and pe
 });
 
 
+test('project GIS drafts are saved separately and restored after project reopen', async ({ page }) => {
+  test.setTimeout(180_000);
+  const workspace = await prepareWorkspace(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: /Projects/ }).first().click();
+  const draftsLoaded = page.waitForResponse(response =>
+    response.url().endsWith('/gis-drafts') && response.request().method() === 'GET' && response.status() === 200
+  );
+  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
+  await draftsLoaded;
+  await page.getByRole('button', { name: 'GIS workspace', exact: true }).click();
+  const draftManager = page.locator('.gis-draft-manager');
+  await expect(draftManager.getByText('Saved GIS drafts')).toBeVisible();
+  await draftManager.getByLabel('GIS draft name').fill('Voi Mainline Survey Draft');
+  await draftManager.getByRole('button', { name: 'New blank draft' }).click();
+  await expect(draftManager).toContainText('Created and saved "Voi Mainline Survey Draft"');
+  await expect(draftManager).toContainText('1 saved draft(s)');
+  expect(workspace.getSavedDocument('gis')?.featureCollection?.type).toBe('FeatureCollection');
+
+  await page.reload();
+  await page.getByRole('button', { name: /Projects/ }).first().click();
+  const reopenedDraftsLoaded = page.waitForResponse(response =>
+    response.url().endsWith('/gis-drafts') && response.request().method() === 'GET' && response.status() === 200
+  );
+  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
+  await reopenedDraftsLoaded;
+  await page.getByRole('button', { name: 'GIS workspace', exact: true }).click();
+  const reopenedDraftManager = page.locator('.gis-draft-manager');
+  await expect(reopenedDraftManager).toContainText('1 saved draft(s)');
+  await expect(reopenedDraftManager.getByRole('button', { name: /Open: Voi Mainline Survey Draft/ })).toBeVisible();
+  expect(workspace.getSavedDocument('gis')?.format).toBe('GeoJSON');
+  expect(workspace.getSavedDocument('gis')?.featureCollection?.type).toBe('FeatureCollection');
+});
+
+
 test('project BOQ reconciles to saved hydraulic network and survives project reopen', async ({ page }) => {
   test.setTimeout(180_000);
   const network = {
