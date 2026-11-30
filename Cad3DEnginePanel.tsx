@@ -26,6 +26,7 @@ import { epanetSimulationToHydraulicSeries, importEpanetInp, mergeEpanetRoundTri
 import { buildHydraulicOverlay, type HydraulicOverlay, type HydraulicOverlayMetric } from './water-hydraulic-overlays';
 import { runEpanetHydraulicSimulation } from './water-epanet-runner';
 import OcctKernelWorkbench, { type SavedOcctModels } from './OcctKernelWorkbench';
+import WaterEngineeringDesignPanel from './WaterEngineeringDesignPanel';
 
 type Point2D = { x: number; y: number };
 type Shape = {
@@ -2711,6 +2712,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
         </div>
       )}
 
+      <WaterEngineeringDesignPanel />
       {message && <div className="alert">{message}</div>}
       <div className="aquacad-commandbar">
         <div className="aquacad-status-controls">
