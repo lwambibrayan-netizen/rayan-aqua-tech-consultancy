@@ -12,6 +12,9 @@ export type PipeMaterial = 'DI' | 'HDPE' | 'uPVC' | 'steel' | 'concrete' | 'GRP'
 export type WaterEngineeringProperties = {
   tag: string;
   description: string;
+  /** Optional project-defined P&ID service and line-class identifiers. */
+  service?: string;
+  lineClass?: string;
   material?: PipeMaterial;
   nominalDiameterMm?: number;
   internalDiameterMm?: number;
