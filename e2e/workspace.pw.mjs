@@ -242,10 +242,10 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   expect(dxfDownload.suggestedFilename()).toBe('rayanaqua-drawing.dxf');
   const exportedDxfPath = await dxfDownload.path();
   expect(exportedDxfPath).toBeTruthy();
-  const exportedDxfText = await readFile(exportedDxfPath!, 'utf8');
+  const exportedDxfText = await readFile(exportedDxfPath, 'utf8');
   expect(exportedDxfText).toContain('ELLIPSE');
   const beforeDxfRoundTrip = await cadCanvas.locator('[data-shape-id]').count();
-  await page.locator('input[accept=".dxf,.json"]').setInputFiles(exportedDxfPath!);
+  await page.locator('input[accept=".dxf,.json"]').setInputFiles(exportedDxfPath);
   await expect(page.locator('.aquacad-shell .alert').first()).toContainText('Imported');
   expect(await cadCanvas.locator('[data-shape-id]').count()).toBeGreaterThan(beforeDxfRoundTrip);
   await ribbon.getByRole('tab', { name: 'Insert' }).click();
