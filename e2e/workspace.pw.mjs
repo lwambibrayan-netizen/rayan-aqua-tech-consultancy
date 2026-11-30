@@ -453,3 +453,72 @@ test('3D pipe clash review identifies intersecting pipes in the project browser 
   await expect(page.locator('.aquacad-shell .alert').first()).toContainText('Drawing, water network and drafting annotations saved to this project.');
   expect(workspace.getSavedCadDocument()?.pipeClashResults?.[0]?.status).toBe('clash');
 });
+
+
+test('AquaCAD water engineering pack exports P&ID, profiles and isometric and persists pipe catalogue', async ({ page }) => {
+  test.setTimeout(180_000);
+  const initialDrawing = {
+    waterCad: {
+      schemaVersion: 1, units: 'm', horizontalUnits: 'm',
+      horizontalCrs: 'EPSG:32737', verticalDatum: 'EGM2008',
+      components: [
+        { id: 'SRC-01', kind: 'source', geometry: [{ x: 0, y: 0, z: 120 }], properties: { tag: 'SRC-01', description: 'Test source', hydraulicHeadM: 120 } },
+        { id: 'J-01', kind: 'junction', geometry: [{ x: 100, y: 0, z: 110 }], properties: { tag: 'J-01', description: 'Test junction', hydraulicElevationM: 110 } },
+        { id: 'P-01', kind: 'pipe', fromNodeId: 'SRC-01', toNodeId: 'J-01',
+          geometry: [{ x: 0, y: 0, z: 108, groundLevelM: 120, invertLevelM: 108 }, { x: 100, y: 0, z: 98, groundLevelM: 110, invertLevelM: 98 }],
+          properties: { tag: 'P-01', description: 'Test HDPE main', material: 'HDPE', nominalDiameterMm: 110, internalDiameterMm: 96, externalDiameterMm: 110, pressureClass: 'PN16', roughness: 140, invertInletM: 108, invertOutletM: 98, velocityMinMs: 0.3, velocityMaxMs: 2.0 } },
+      ],
+    },
+  };
+  const workspace = await prepareWorkspace(page, initialDrawing);
+  await page.goto('/');
+  await page.getByRole('button', { name: /Projects/ }).first().click();
+  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
+  await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
+  const ribbon = page.getByRole('tablist', { name: 'AquaCAD ribbon' });
+  const waterPanel = page.locator('.aquacad-shell [data-cad-ribbon-panel="water-network"]');
+  await ribbon.getByRole('tab', { name: 'Water Network' }).click();
+  await waterPanel.getByLabel('Component register').selectOption('P-01');
+  await waterPanel.getByLabel('Catalogue description').fill('HDPE DN110 PN16 E2E');
+  await waterPanel.getByLabel('Manufacturer / supplier').fill('Test supplier');
+  await waterPanel.getByLabel('Datasheet / standard reference').fill('E2E datasheet rev 1');
+  await waterPanel.getByRole('button', { name: 'Save current pipe specification' }).click();
+  await expect(page.locator('.aquacad-shell .alert').first()).toContainText('saved to this project catalogue');
+  await expect(waterPanel.getByText('1 saved pipe specification(s)')).toBeVisible();
+
+  const profileDownloadPromise = page.waitForEvent('download');
+  await waterPanel.getByRole('button', { name: 'Export all pipe profiles CSV' }).click();
+  const profileDownload = await profileDownloadPromise;
+  expect(profileDownload.suggestedFilename()).toBe('rayanaqua-pipeline-profiles.csv');
+  const profilePath = await profileDownload.path();
+  const profileText = await readFile(profilePath, 'utf8');
+  expect(profileText).toContain('Ground RL (m)');
+  expect(profileText).toContain('P-01');
+  expect(profileText).toContain('120.000');
+
+  const isoDownloadPromise = page.waitForEvent('download');
+  await waterPanel.getByRole('button', { name: 'Export water isometric SVG' }).click();
+  const isoDownload = await isoDownloadPromise;
+  expect(isoDownload.suggestedFilename()).toBe('rayanaqua-water-isometric.svg');
+  const isoPath = await isoDownload.path();
+  const isoText = await readFile(isoPath, 'utf8');
+  expect(isoText).toContain('P-01');
+  expect(isoText).toContain('AXONOMETRIC SCHEMATIC');
+
+  await ribbon.getByRole('tab', { name: 'Output' }).click();
+  const outputPanel = page.locator('.aquacad-shell .aquacad-ribbon-content');
+  const pidDownloadPromise = page.waitForEvent('download');
+  await outputPanel.getByRole('button', { name: 'Export P&ID SVG' }).click();
+  const pidDownload = await pidDownloadPromise;
+  expect(pidDownload.suggestedFilename()).toBe('rayanaqua-water-PID.svg');
+  const pidPath = await pidDownload.path();
+  const pidText = await readFile(pidPath, 'utf8');
+  expect(pidText).toContain('SRC-01');
+  expect(pidText).toContain('P-01');
+  expect(pidText).toContain('MODEL REGISTER');
+
+  await page.locator('button[title="Save drawing"]').click();
+  await expect(page.locator('.aquacad-shell .alert').first()).toContainText('Drawing, water network and drafting annotations saved to this project.');
+  expect(workspace.getSavedCadDocument()?.waterCad?.pipeCatalogue).toHaveLength(1);
+  expect(workspace.getSavedCadDocument()?.waterCad?.pipeCatalogue?.[0]?.sourceReference).toBe('E2E datasheet rev 1');
+});
