@@ -8,6 +8,7 @@
 - Exported entity records include R2000 subclass markers, unique handles, table-record handles, and a handseed.
 - Layer export includes colour, linetype, lineweight, visibility, lock and plot state. Supported linetypes are CONTINUOUS, DASHED, CENTER, HIDDEN and PHANTOM.
 - Closed polylines are exported with the closed flag; polyline bulges are retained.
+- Every imported entity receives a batch-unique ID, so importing multiple external files into one project does not create duplicate CAD entity identifiers.
 
 ## Supported import/export behavior
 
@@ -41,4 +42,4 @@ The development branch was tested using the independent ezdxf 1.4.5 implementati
 2. A separate R2010 (AC1024) DXF created by ezdxf with millimetre units, line, circle, closed polyline, text and a nested, transformed block INSERT was imported by AquaCAD. It produced five editable shapes, one text annotation, detected 0.001 metres per drawing unit, and no import warnings.
 3. The imported external drawing was exported again by AquaCAD and reopened/audited by ezdxf; the round-trip file had zero audit errors and zero audit fixes.
 
-This is independent parser-level interoperability evidence. A final visual open/save check in AutoCAD, QCAD or LibreCAD is still required before declaring full desktop-CAD compatibility.
+The R2000 export audit and external R2010 import are also exercised in CI using ezdxf 1.4.5: the export must have zero audit errors/fixes, and the external drawing must produce valid editable geometry with the expected units and transformed block content. This is independent parser-level interoperability evidence. A final visual open/save check in AutoCAD, QCAD or LibreCAD is still required before declaring full desktop-CAD compatibility.
