@@ -5,6 +5,29 @@ const xml = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, char => 
 const label = (component: WaterCadComponent) => component.properties.tag?.trim() || component.id;
 const centre = (component: WaterCadComponent) => component.geometry.reduce((point, vertex) => ({ x: point.x + vertex.x / component.geometry.length, y: point.y + vertex.y / component.geometry.length }), { x: 0, y: 0 });
 
+export type WaterPidIssue={componentId:string;severity:'error'|'warning';code:string;message:string};
+export function auditWaterPid(document:WaterCadDocument):WaterPidIssue[]{
+ const issues:WaterPidIssue[]=[];
+ const ids=new Set<string>();
+ for(const component of document.components){
+  const add=(severity:WaterPidIssue['severity'],code:string,message:string)=>issues.push({componentId:component.id,severity,code,message});
+  if(!component.id?.trim()||ids.has(component.id))add('error','DUPLICATE_ID','P&ID component IDs must be unique and non-empty.');
+  ids.add(component.id);
+  if(!component.properties.tag?.trim())add('warning','MISSING_TAG','Component has no equipment tag.');
+  if(component.kind==='pipe'){
+   if(!component.fromNodeId)add('warning','OPEN_START','Pipe start is not linked to a network node.');
+   if(!component.toNodeId)add('warning','OPEN_END','Pipe end is not linked to a network node.');
+   if(!component.properties.nominalDiameterMm||!component.properties.material||!component.properties.pressureClass)add('warning','INCOMPLETE_PIPE_CLASS','Pipe needs nominal diameter, material and pressure class for a complete line designation.');
+  }
+  if(component.kind==='valve'&&!component.properties.valveType)add('warning','VALVE_TYPE_MISSING','Valve type is not specified.');
+  for(const nodeId of [component.fromNodeId,component.toNodeId].filter(Boolean) as string[])if(!document.components.some(item=>item.id===nodeId&&['junction','source','tank','reservoir'].includes(item.kind)))add('error','INVALID_NODE_REFERENCE','Pipe/equipment endpoint references missing or non-node component '+nodeId+'.');
+ }
+ return issues;
+}
+function lineDesignation(component:WaterCadComponent):string{
+ const p=component.properties;
+ return p.lineClass?.trim()||[p.service?.trim()||'WTR',p.material||'MAT?',p.nominalDiameterMm?'DN'+p.nominalDiameterMm:'DN?',p.pressureClass||'PN?'].join('-');
+}
 /**
  * Creates a vector P&ID review sheet from the saved water-network model.
  * It is a schematic, not a scaled plan: every symbol and link is traceable to a model ID.
@@ -39,7 +62,7 @@ export function exportWaterPidSvg(document: WaterCadDocument, title = 'Water Net
     if (!start || !end) continue;
     lines.push(`<path d="M ${start.x} ${start.y} L ${end.x} ${end.y}" class="pipe"/>`);
     const mid = { x:(start.x+end.x)/2, y:(start.y+end.y)/2 };
-    lines.push(`<text x="${mid.x}" y="${mid.y-8}" class="pipe-label">${xml(label(pipe))} · DN${xml(pipe.properties.nominalDiameterMm ?? '?')}</text>`);
+    lines.push(`<text x="${mid.x}" y="${mid.y-8}" class="pipe-label">${xml(label(pipe))} · ${xml(lineDesignation(pipe))}</text>`);
     if (!from) lines.push(`<circle cx="${start.x}" cy="${start.y}" r="4" class="open-end"/>`);
     if (!to) lines.push(`<circle cx="${end.x}" cy="${end.y}" r="4" class="open-end"/>`);
   }
@@ -66,12 +89,14 @@ export function exportWaterPidSvg(document: WaterCadDocument, title = 'Water Net
     else lines.push(`<rect x="${p.x-10}" y="${p.y-8}" width="20" height="16" class="equipment"/>`);
     lines.push(`<text x="${p.x}" y="${p.y+25}" class="tag" text-anchor="middle">${tag} · ${xml(component.kind.toUpperCase())}</text>`);
   }
+  const audit=auditWaterPid(document);
+  const auditRows=audit.map((issue,index)=>`<text x="560" y="${630 + index*13}" class="audit ${issue.severity}">${xml(issue.severity.toUpperCase())} · ${xml(issue.componentId)} · ${xml(issue.code)} · ${xml(issue.message)}</text>`).join('');
   const legend = components.map((component, index) => `<text x="24" y="${630 + index*13}" class="legend">${xml(label(component))} — ${xml(component.kind)} — ${xml(component.properties.description || 'No description')}</text>`).join('');
-  const svgHeight = 660 + components.length * 13;
+  const svgHeight = 660 + Math.max(components.length,audit.length)*13;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="${svgHeight}" viewBox="0 0 1100 ${svgHeight}" role="img" aria-label="${xml(title)}">
   <title>${xml(title)}</title><style>
-  .pipe{fill:none;stroke:#155e75;stroke-width:3}.pipe-label{font:11px sans-serif;fill:#155e75}.tag{font:11px sans-serif;fill:#172b4d}.legend{font:10px sans-serif;fill:#334155}.vessel{fill:#e0f2fe;stroke:#0369a1;stroke-width:2}.waterline{stroke:#0284c7;stroke-width:2}.source{fill:#dcfce7;stroke:#15803d;stroke-width:2}.junction{fill:#fff;stroke:#155e75;stroke-width:2}.symbol{stroke:#15803d;stroke-width:2}.symbol-fill{fill:#fef3c7;stroke:#92400e;stroke-width:1.5}.equipment{fill:#fff7ed;stroke:#9a3412;stroke-width:2}.valve{fill:#fef3c7;stroke:#92400e;stroke-width:2}.open-end{fill:#fff;stroke:#dc2626;stroke-width:2}
+  .pipe{fill:none;stroke:#155e75;stroke-width:3}.pipe-label{font:11px sans-serif;fill:#155e75}.tag{font:11px sans-serif;fill:#172b4d}.legend{font:10px sans-serif;fill:#334155}.audit{font:9px sans-serif}.audit.error{fill:#b42318}.audit.warning{fill:#9a6700}.vessel{fill:#e0f2fe;stroke:#0369a1;stroke-width:2}.waterline{stroke:#0284c7;stroke-width:2}.source{fill:#dcfce7;stroke:#15803d;stroke-width:2}.junction{fill:#fff;stroke:#155e75;stroke-width:2}.symbol{stroke:#15803d;stroke-width:2}.symbol-fill{fill:#fef3c7;stroke:#92400e;stroke-width:1.5}.equipment{fill:#fff7ed;stroke:#9a3412;stroke-width:2}.valve{fill:#fef3c7;stroke:#92400e;stroke-width:2}.open-end{fill:#fff;stroke:#dc2626;stroke-width:2}
   </style><rect width="1100" height="850" fill="#fff"/><text x="24" y="32" font="bold 20px sans-serif" fill="#0f172a">${xml(title)}</text><text x="24" y="52" font="11px sans-serif" fill="#475569">SCHEMATIC — NOT TO SCALE · Project CRS: ${xml(document.horizontalCrs || 'UNDECLARED')} · Vertical datum: ${xml(document.verticalDatum || 'UNDECLARED')}</text>
-  <rect x="20" y="70" width="1060" height="500" fill="none" stroke="#cbd5e1"/>${lines.join('')}<path d="M20 590 H1080" stroke="#94a3b8"/><text x="24" y="608" font="bold 12px sans-serif" fill="#0f172a">MODEL REGISTER · ${components.length} COMPONENTS · ${pipes.length} PIPES · ${nodes.length} NETWORK NODES</text>${legend}
+  <rect x="20" y="70" width="1060" height="500" fill="none" stroke="#cbd5e1"/>${lines.join('')}<path d="M20 590 H1080" stroke="#94a3b8"/><text x="24" y="608" font="bold 12px sans-serif" fill="#0f172a">MODEL REGISTER · ${components.length} COMPONENTS · ${pipes.length} PIPES · ${nodes.length} NETWORK NODES</text>${legend}${auditRows}
   <text x="24" y="${svgHeight-12}" font="10px sans-serif" fill="#64748b">Open red endpoints indicate pipe ends without a linked network node. Verify topology, design data and project standards before issue.</text></svg>`;
 }
