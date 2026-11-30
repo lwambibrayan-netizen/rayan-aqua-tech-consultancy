@@ -4,7 +4,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { Mesh, ShapeHandle } from 'occt-wasm';
 import {
   combineOcctShapes, createOcctBox, createOcctCylinder, exportOcctStep,
-  importOcctStep, inspectOcctShape, releaseOcctShape, terminateOcctWorker,
+  importOcctStep, inspectOcctShape, releaseOcctShape,
   tessellateOcctShape, type KernelShapeInfo,
 } from './occt-kernel';
 
@@ -156,7 +156,6 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange}:Props
   // The signature represents persisted model content; local changes update the ref before notifying the parent.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[signature]);
-  useEffect(()=>()=>{terminateOcctWorker();},[]);
 
   return <section className="panel" style={{marginTop:14,padding:14,border:'1px solid #cbd9d5',borderRadius:12}}>
     <div style={{display:'flex',justifyContent:'space-between',gap:12,alignItems:'center',flexWrap:'wrap'}}>
