@@ -112,6 +112,33 @@ async function prepareWorkspace(page, initialDrawing = null, initialDocuments = 
   };
 }
 
+test('uploaded AquaCAD shell command search activates real React CAD tools', async ({ page }) => {
+  test.setTimeout(180_000);
+  await prepareWorkspace(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: /Projects/ }).first().click();
+  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
+  await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
+
+  const shell = page.locator('.aquacad-shell');
+  const command = shell.getByRole('textbox', { name: 'Search or enter CAD command' });
+  await command.fill('LINE');
+  const suggestions = shell.getByRole('listbox', { name: 'Matching CAD tools' });
+  await expect(suggestions.getByRole('option').first()).toContainText('Line');
+  await suggestions.getByRole('option').first().click();
+  await expect(shell.locator('.aquacad-command-history')).toContainText('LINE: specify the first point');
+
+  const canvas = shell.getByRole('application', { name: /AquaCAD drawing canvas/ });
+  await canvas.click({ position: { x: 120, y: 120 } });
+  await canvas.click({ position: { x: 260, y: 120 } });
+  await expect(canvas.locator('[data-shape-id]')).toHaveCount(1);
+
+  await command.fill('PAN');
+  await shell.getByRole('listbox', { name: 'Matching CAD tools' }).getByRole('option').click();
+  await expect(shell.getByRole('button', { name: 'Pan drawing' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+
 test('engineer opens a project, verifies precision drafting, saves and opens 3D', async ({ page }) => {
   test.setTimeout(180_000);
   const workspace = await prepareWorkspace(page);
