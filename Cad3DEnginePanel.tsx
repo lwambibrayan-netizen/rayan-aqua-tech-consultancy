@@ -1352,6 +1352,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
         hydraulicResultSeries,
         hydraulicReport,
         hydraulicOverlay,
+        pipeClashResults,
         drafting: { ...drafting, dimensionStyle },
         paperLayouts,
         units,
