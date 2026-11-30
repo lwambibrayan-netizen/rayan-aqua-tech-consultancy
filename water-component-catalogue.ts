@@ -1,5 +1,5 @@
 import { createWaterComponent,validateWaterCad,type WaterCadDocument,type WaterCadComponent,type WaterComponentCatalogueEntry } from './water-cad';
-const positive=(n:unknown)=>typeof n==='number'&&Number.isFinite(n)&&n>0;
+const positive=(n:unknown):n is number=>typeof n==='number'&&Number.isFinite(n)&&n>0;
 export function validateWaterComponentCatalogueEntry(entry:WaterComponentCatalogueEntry):string[]{
  const issues:string[]=[];
  if(!entry.id?.trim())issues.push('Catalogue entry ID is required.');
