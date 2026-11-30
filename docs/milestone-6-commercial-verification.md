@@ -36,9 +36,9 @@ This milestone follows the six-stage roadmap image saved in the Library. Its sco
 - **M5 full acceptance is not yet signed off:** the green run verifies representative engineering workflows, but the current automated suite does not include a dedicated BOQ-to-saved-network reconciliation test or a complete save/reopen assertion covering network + terrain references + catalogues + P&ID + profiles + BOQ together. These must be closed before commercial engineering sign-off.
 - Real AutoCAD/QCAD/LibreCAD visual open-save round-trip remains external and unverified.
 - A real two-engineer Supabase integration test must attempt cross-tenant reads/writes/deletes against a deployed test project; static RLS contract checks are not a substitute.
-- The newly added mobile acceptance test must pass on CI, then touch interaction should be manually reviewed on an Android device.
+- The newly added mobile acceptance test initially timed out at the default 45-second Playwright limit while loading the full workspace; seven other browser tests passed. The test now allows 180 seconds to distinguish slow startup from a functional failure. A fresh CI run is still required to validate this correction, then touch interaction should be manually reviewed on an Android device.
 - Production deployment, real project data migration/recovery, backup restore and production security testing remain unverified until performed in an approved non-production environment.
 
 ## Current status
 
-**IN PROGRESS.** The baseline CI is green. The mobile E2E test has been added and is awaiting its first result. Remaining gates above are open until backed by evidence; no commercial certification or deployment is claimed.
+**IN PROGRESS.** Baseline commit `b2ae650` CI is green. The first mobile run on `0c21fcc` completed with 7 browser tests passing and the new mobile test timing out at 45 seconds; no mobile layout assertion result was reached. The test timeout was raised to 180 seconds in `e10dcb0`, but this change has not yet been validated by a new workflow run. Remaining gates above are open until backed by evidence; no commercial certification or deployment is claimed.
