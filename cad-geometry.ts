@@ -227,6 +227,63 @@ export function panViewport(viewport: CadViewport, deltaScreen: Point2D): CadVie
 }
 
 export type SnapKind = 'ENDPOINT' | 'MIDPOINT' | 'CENTER' | 'QUADRANT' | 'NEAREST' | 'INTERSECTION' | 'PERPENDICULAR' | 'TANGENT';
+
+export type EllipseSnapGeometry = { center: Point2D; majorRadius: number; minorRadius: number; rotationRad: number };
+
+/** Exact line/ellipse intersections and analytic axis/nearest snaps for authored ellipses. */
+export function ellipticalCurveSnapCandidates(
+  cursor: Point2D,
+  ellipses: EllipseSnapGeometry[],
+  segments: Array<[Point2D, Point2D]> = [],
+  tolerance = CAD_PRECISION.tight.absolute,
+): SnapCandidate[] {
+  const finite = (v: number) => Number.isFinite(v);
+  if (![cursor.x,cursor.y,tolerance].every(finite) || tolerance < 0) throw new Error('Ellipse snap coordinates and tolerance must be finite; tolerance must be non-negative.');
+  const candidates: SnapCandidate[] = [];
+  for (const ellipse of ellipses) {
+    const {center,majorRadius:a,minorRadius:b,rotationRad:rotation} = ellipse;
+    if (![center.x,center.y,a,b,rotation].every(finite) || a <= 0 || b <= 0) throw new Error('Ellipse snap geometry requires finite centre, positive radii and finite rotation.');
+    const c=Math.cos(rotation), sn=Math.sin(rotation);
+    const toLocal=(p:Point2D)=>{const x=p.x-center.x,y=p.y-center.y;return {x:x*c+y*sn,y:-x*sn+y*c};};
+    const toWorld=(p:Point2D)=>({x:center.x+p.x*c-p.y*sn,y:center.y+p.x*sn+p.y*c});
+    const localCursor=toLocal(cursor);
+    // Newton minimization of squared distance; multiple seeds avoid choosing the wrong stationary point.
+    let nearest:Point2D|undefined, nearestDistance=Infinity;
+    for(let seed=0;seed<16;seed++){
+      let t=seed*Math.PI/8;
+      for(let iteration=0;iteration<24;iteration++){
+        const ct=Math.cos(t),st=Math.sin(t);
+        const x=a*ct,y=b*st,dx=-a*st,dy=b*ct,ddx=-a*ct,ddy=-b*st;
+        const f=(x-localCursor.x)*dx+(y-localCursor.y)*dy;
+        const fp=dx*dx+dy*dy+(x-localCursor.x)*ddx+(y-localCursor.y)*ddy;
+        if(Math.abs(fp)<1e-14)break;
+        const step=f/fp;t-=Math.max(-0.5,Math.min(0.5,step));
+        if(Math.abs(step)<1e-12)break;
+      }
+      const point={x:a*Math.cos(t),y:b*Math.sin(t)};
+      const d=Math.hypot(point.x-localCursor.x,point.y-localCursor.y);
+      if(d<nearestDistance){nearestDistance=d;nearest=point;}
+    }
+    if(nearest)candidates.push({point:toWorld(nearest),kind:'NEAREST'});
+    for(const point of [{x:a,y:0},{x:-a,y:0},{x:0,y:b},{x:0,y:-b}])candidates.push({point:toWorld(point),kind:'QUADRANT'});
+    for(const [worldA,worldB] of segments){
+      const p=toLocal(worldA),q=toLocal(worldB),dx=q.x-p.x,dy=q.y-p.y;
+      const A=dx*dx/(a*a)+dy*dy/(b*b);
+      const B=2*(p.x*dx/(a*a)+p.y*dy/(b*b));
+      const C=p.x*p.x/(a*a)+p.y*p.y/(b*b)-1;
+      if(A<=1e-24)continue;
+      const discriminant=B*B-4*A*C;
+      if(discriminant < -tolerance)continue;
+      const root=Math.sqrt(Math.max(0,discriminant));
+      const roots=discriminant<=tolerance?[(-B)/(2*A)]:[(-B-root)/(2*A),(-B+root)/(2*A)];
+      for(const t of roots)if(t>=-tolerance&&t<=1+tolerance)candidates.push({point:toWorld({x:p.x+t*dx,y:p.y+t*dy}),kind:'INTERSECTION'});
+    }
+  }
+  const unique:SnapCandidate[]=[];
+  for(const candidate of candidates)if(!unique.some(item=>item.kind===candidate.kind&&distance(item.point,candidate.point)<=tolerance))unique.push(candidate);
+  return unique;
+}
+
 export type SnapCandidate = { point: Point2D; kind: SnapKind };
 
 /** Stable default snap priority used only when candidates are effectively equidistant. */
