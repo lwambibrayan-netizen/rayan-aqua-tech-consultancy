@@ -145,10 +145,15 @@ test('uploaded AquaCAD shell command search activates real React CAD tools', asy
   await shell.getByRole('listbox', { name: 'Matching CAD tools' }).getByRole('option').first().click();
   await expect(shell.getByRole('button', { name: 'Pan drawing' })).toHaveAttribute('aria-pressed', 'true');
 
+  await canvas.click({ position: { x: 190, y: 120 } });
   await command.fill('MOVE');
   await shell.getByRole('listbox', { name: 'Matching CAD tools' }).getByRole('option', { name: /^Move Modify/ }).click();
   await expect(shell.getByRole('tab', { name: 'Modify' })).toHaveAttribute('aria-selected', 'true');
-  await expect(shell.locator('.aquacad-command-history')).toContainText('Move is available in the Modify ribbon');
+  await expect(shell.locator('.aquacad-command-history')).toContainText('MOVE preview ready');
+  const applyPreview = shell.getByRole('button', { name: 'Apply Preview' });
+  await expect(applyPreview).toBeEnabled();
+  await applyPreview.click();
+  await expect(shell.locator('.aquacad-command-history')).toContainText('Preview committed to the drawing.');
 });
 
 
