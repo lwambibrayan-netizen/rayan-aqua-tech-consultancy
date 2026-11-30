@@ -49,3 +49,14 @@ Standalone report-editor polish, generic title-block styling and general drawing
 
 ## Current status
 This document corrects a previous scope/numbering mismatch. It does not claim that the engineering pack is complete. Each required module must be audited against the current repository and implemented with evidence before this milestone can pass.
+
+
+## Acceptance work added during Milestone 6 verification (2026-11-30)
+
+- Exported the pure BOQ derivation function as `deriveWaterBoqItems` so the quantity schedule can be tested directly against saved hydraulic-network data.
+- Added `tests/water-boq-engine.test.ts` covering pipe-length reconciliation by specification, topology-derived tee/valve/pump counts, missing-length/specification review flags and reducer review items.
+- Corrected GIS BOQ quantity safety: projected coordinates are no longer passed to a longitude/latitude haversine calculation. GIS lengths now require an explicit metre value (`length_m`, or `length` with `length_unit=m`) or a declared EPSG:4326/CRS84 geometry. Missing/unknown CRS and length are quantity-withheld and flagged for review.
+- Added tests for projected-CRS rejection, geographic GeoJSON geodesic measurement and explicit metre-length acceptance.
+- Extended the AquaCAD browser workflow to reload the project and verify that the saved pipe catalogue and valve specification are restored. This is a focused persistence test, not yet the complete linked recovery gate for all network, terrain, P&ID, profiles and BOQ data.
+
+The changes are awaiting the current CI runs. Milestone 5 remains **IN PROGRESS** until the new tests pass and the complete linked-data persistence and all other acceptance gates have evidence.
