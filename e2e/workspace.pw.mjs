@@ -539,3 +539,28 @@ test('AquaCAD water engineering pack exports P&ID, profiles and isometric and pe
   expect(workspace.getSavedCadDocument()?.waterCad?.componentCatalogue).toHaveLength(1);
   expect(workspace.getSavedCadDocument()?.waterCad?.components?.find(component => component.id === 'V-02')?.properties?.valveType).toBe('PRV');
 });
+
+
+test('mobile engineer can open AquaCAD and reach core drawing controls without page overflow', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await prepareWorkspace(page);
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: /Projects/ }).first()).toBeVisible();
+  await page.getByRole('button', { name: /Projects/ }).first().click();
+  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
+  await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
+
+  const shell = page.locator('.aquacad-shell');
+  await expect(shell).toBeVisible();
+  await expect(shell.getByRole('application', { name: /AquaCAD drawing canvas/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Pan drawing' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Zoom Extents' })).toBeVisible();
+
+  const dimensions = await page.evaluate(() => ({
+    viewport: document.documentElement.clientWidth,
+    document: document.documentElement.scrollWidth,
+    body: document.body.scrollWidth,
+  }));
+  expect(dimensions.document).toBeLessThanOrEqual(dimensions.viewport + 1);
+  expect(dimensions.body).toBeLessThanOrEqual(dimensions.viewport + 1);
+});
