@@ -466,6 +466,10 @@ test('3D pipe clash review identifies intersecting pipes in the project browser 
         { id: 'PIPE-B', kind: 'pipe', geometry: [{ x: 0, y: 10, z: 100 }, { x: 10, y: 0, z: 100 }], properties: { tag: 'PIPE-B', description: 'Test crossing', externalDiameterMm: 110, nominalDiameterMm: 110 } },
       ],
     },
+    terrainGrid: {
+      width: 2, height: 2, originX: 0, originY: 0, cellSizeX: 10, cellSizeY: 10,
+      elevationsM: [120, 119, 118, 117], crs: 'EPSG:32737', verticalDatum: 'EGM2008',
+    },
   };
   const workspace = await prepareWorkspace(page, initialDrawing);
   await page.goto('/');
@@ -581,6 +585,9 @@ test('AquaCAD water engineering pack exports P&ID, profiles and isometric and pe
   await waterPanel.getByLabel('Component register').selectOption('V-02');
   await expect(waterPanel.getByLabel('Valve type')).toHaveValue('PRV');
   expect(workspace.getSavedCadDocument()?.waterCad?.pipeCatalogue?.[0]?.sourceReference).toBe('E2E datasheet rev 1');
+  expect(workspace.getSavedCadDocument()?.terrainGrid).toMatchObject({
+    width: 2, height: 2, crs: 'EPSG:32737', verticalDatum: 'EGM2008',
+  });
   expect(workspace.getSavedCadDocument()?.waterCad?.components?.map(component => component.id)).toEqual(
     expect.arrayContaining(['SRC-01', 'J-01', 'P-01', 'V-01', 'V-02'])
   );
