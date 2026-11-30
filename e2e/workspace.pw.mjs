@@ -495,7 +495,7 @@ test('AquaCAD water engineering pack exports P&ID, profiles and isometric and pe
   await waterPanel.getByRole('button', { name: 'Save component specification' }).click();
   await expect(page.locator('.aquacad-shell .alert').first()).toContainText('valve specification saved');
   await waterPanel.getByLabel('Component register').selectOption('V-02');
-  await waterPanel.getByLabel('Apply saved specification').selectOption({ label: /PRV DN110 PN16/ });
+  await waterPanel.getByLabel('Apply saved specification').last().selectOption({ label: 'PRV DN110 PN16 · Valve supplier · unverified' });
   await waterPanel.getByRole('button', { name: 'Apply component specification' }).click();
   await expect(waterPanel.getByLabel('Tag')).toHaveValue('V-02');
   await expect(waterPanel.getByLabel('Valve type')).toHaveValue('PRV');
