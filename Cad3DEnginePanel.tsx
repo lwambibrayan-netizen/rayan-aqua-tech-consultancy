@@ -2214,7 +2214,8 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
   return (
     <div className={`aquacad-shell ${isFullscreen ? 'aquacad-fullscreen' : ''}`}>
       <div className="aquacad-titlebar">
-        <div className="aquacad-titlelockup"><span className="aquacad-mark">A</span><div><strong>AquaCAD</strong><small>RayanAqua · Project drawing environment</small></div></div>
+        <div className="aquacad-titlelockup"><span className="aquacad-mark">R</span><div><strong>Rayan aquaCAD</strong><small>RayanAqua · Project drawing environment</small></div></div>
+        <form className="aquacad-shell-search" role="search" onSubmit={event=>{event.preventDefault();executeCadCommand(commandLine);}}><span aria-hidden="true">⌕</span><input value={commandLine} onChange={event=>setCommandLine(event.target.value)} placeholder="Search commands…  (Ctrl+K)" aria-label="Search commands" autoComplete="off"/><kbd>↵</kbd>{commandLine.trim()&&commandMatches.length>0&&<div className="aquacad-shell-search-results" role="listbox">{commandMatches.slice(0,9).map(tool=><button type="button" role="option" key={tool.id} onClick={()=>{executeCadAction(tool.action,tool.label);setCommandLine('');}}><span>{tool.label}</span><small>{tool.tab} · {tool.group}</small></button>)}</div>}</form>
         <div className="aquacad-quick-access" aria-label="Quick access toolbar">
           <button title="Open / import drawing" onClick={()=>fileRef.current?.click()}>Open</button>
           <button title="Save drawing" onClick={saveDrawing} disabled={busy}>Save</button>
