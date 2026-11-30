@@ -1,10 +1,50 @@
 import { describe, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
 import { createDraftingDocument } from '../cad-drafting';
 import { exportDraftingDxf, importDraftingDxf } from '../cad-dxf';
 import { getEngineeringBlock, instantiateEngineeringBlock } from '../cad-object-library';
 import { validateCadEntities } from '../cad-editing';
 
 describe('structured DXF exchange', () => {
+  it('imports an independently generated ezdxf R2010 drawing with transformed blocks', () => {
+    let externalDxf = '';
+    try {
+      externalDxf = execFileSync('python3', ['-c', `
+import ezdxf, io
+doc = ezdxf.new('R2010', setup=True)
+doc.header['$INSUNITS'] = 4
+msp = doc.modelspace()
+doc.layers.new('WATER_PIPE', dxfattribs={'color': 4})
+doc.layers.new('VALVES', dxfattribs={'color': 1})
+doc.layers.new('LABELS', dxfattribs={'color': 2})
+msp.add_line((0, 0), (1500, 2500), dxfattribs={'layer': 'WATER_PIPE'})
+msp.add_circle((1500, 2500), 100, dxfattribs={'layer': 'VALVES'})
+msp.add_lwpolyline([(0, 0), (1000, 0), (1000, 1000), (0, 0)], close=True, dxfattribs={'layer': 'WATER_PIPE'})
+msp.add_text('EXTERNAL R2010', dxfattribs={'insert': (1500, 2500), 'height': 100, 'layer': 'LABELS'})
+block = doc.blocks.new(name='VALVE_SYMBOL')
+block.add_circle((0, 0), 25)
+block.add_line((0, 0), (100, 0))
+msp.add_blockref('VALVE_SYMBOL', (3000, 4000), dxfattribs={'xscale': 2, 'yscale': 2, 'rotation': 90, 'layer': 'VALVES'})
+stream = io.StringIO()
+doc.write(stream)
+print(stream.getvalue(), end='')
+`], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (message.includes('No module named') && message.includes('ezdxf')) {
+        return; // Local environments may omit the optional independent CAD reader.
+      }
+      throw error;
+    }
+    const imported = importDraftingDxf(externalDxf);
+    expect(imported.shapes).toHaveLength(5);
+    expect(imported.annotations.some(annotation => annotation.kind === 'text')).toBe(true);
+    expect(imported.metresPerDrawingUnit).toBeCloseTo(0.001);
+    expect(imported.layerNames).toContain('WATER_PIPE');
+    expect(imported.layerNames).toContain('VALVES');
+    expect(validateCadEntities(imported.shapes)).toEqual([]);
+  });
+
   it('gives a clear message for unsupported binary DXF files', () => {
     expect(()=>importDraftingDxf('AutoCAD Binary DXF\r\n\u001a\u0000')).toThrow('Binary DXF is not supported');
   });
