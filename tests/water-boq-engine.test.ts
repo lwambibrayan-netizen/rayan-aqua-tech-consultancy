@@ -53,6 +53,38 @@ describe('water BOQ reconciliation against saved hydraulic network', () => {
     expect(result.notes.join(' ')).toMatch(/zero or missing length/);
   });
 
+  it('does not treat projected GIS coordinates as longitude/latitude metres', () => {
+    const feature = {
+      type: 'Feature',
+      crs: { type: 'name', properties: { name: 'EPSG:32737' } },
+      properties: { category: 'pipeline', diameter_mm: 110, material: 'HDPE' },
+      geometry: { type: 'LineString', coordinates: [[500000, 9000000], [500100, 9000000]] },
+    };
+    const result = deriveWaterBoqItems(null, [feature]);
+    expect(result.items[0]).toMatchObject({ quantity: 0, review: true, unit: 'm' });
+    expect(result.notes.join(' ')).toMatch(/validated metre length or explicitly geographic CRS/);
+  });
+
+  it('accepts explicitly geographic GeoJSON or a declared metre length for GIS quantities', () => {
+    const geographic = {
+      type: 'Feature',
+      crs: { type: 'name', properties: { name: 'EPSG:4326' } },
+      properties: { category: 'pipeline', diameter_mm: 110, material: 'HDPE' },
+      geometry: { type: 'LineString', coordinates: [[39, -3], [39.001, -3]] },
+    };
+    const measured = {
+      type: 'Feature',
+      crs: { type: 'name', properties: { name: 'EPSG:32737' } },
+      properties: { category: 'pipeline', diameter_mm: 110, material: 'HDPE', length: 42, length_unit: 'm' },
+      geometry: { type: 'LineString', coordinates: [[500000, 9000000], [500042, 9000000]] },
+    };
+    const geographicResult = deriveWaterBoqItems(null, [geographic]);
+    const measuredResult = deriveWaterBoqItems(null, [measured]);
+    expect(geographicResult.items[0].quantity).toBeGreaterThan(100);
+    expect(geographicResult.items[0].quantity).toBeLessThan(120);
+    expect(measuredResult.items[0]).toMatchObject({ quantity: 42, review: false });
+  });
+
   it('derives a reducer review item where a two-pipe node changes nominal diameter', () => {
     const reducerNetwork = {
       nodes: [{ id: 'A', kind: 'R', x: 0, y: 0 }, { id: 'B', kind: 'J', x: 10, y: 0 }, { id: 'C', kind: 'J', x: 20, y: 0 }],
