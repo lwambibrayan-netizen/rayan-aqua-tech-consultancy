@@ -99,6 +99,8 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await ribbon.getByRole('tab', { name: 'Modify' }).click();
   await expect(page.locator('.aquacad-shell .aquacad-ribbon-content').getByText('Move', { exact: true })).toBeVisible();
   await expect(drawingArea.getByRole('button', { name: /Move/ })).toHaveCount(0);
+  await ribbon.getByRole('tab', { name: 'Analyze' }).click();
+  await expect(page.locator('.aquacad-shell .aquacad-ribbon-content').getByRole('button', { name: /Check pipe clashes/ })).toBeVisible();
   await ribbon.getByRole('tab', { name: 'Home' }).click();
   await expect(page.locator('.aquacad-shell .aquacad-ribbon-content').getByText('Line', { exact: true })).toBeVisible();
   const ribbonContent = page.locator('.aquacad-shell .aquacad-ribbon-content');
