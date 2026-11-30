@@ -119,13 +119,7 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await expect(page.getByRole('button', { name: /Projects/ }).first()).toBeVisible();
   await page.getByRole('button', { name: /Projects/ }).first().click();
   await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
-  console.log('MOBILE_STEP project-opened');
-  const projectTools = page.locator('.project-launch-grid');
-  const cadToolCard = projectTools.getByRole('button', { name: /CAD & 3D engineering workspace/ });
-  await expect(cadToolCard).toBeVisible();
-  await cadToolCard.click({ force: true });
-  await expect(page.getByRole('heading', { name: 'CAD & 3D workspace' })).toBeVisible();
-  console.log('MOBILE_STEP cad-opened');
+  await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
 
   const ribbon = page.getByRole('tablist', { name: 'AquaCAD ribbon' });
   const cadShell = page.locator('.aquacad-shell');
@@ -470,10 +464,6 @@ test('3D pipe clash review identifies intersecting pipes in the project browser 
         { id: 'PIPE-B', kind: 'pipe', geometry: [{ x: 0, y: 10, z: 100 }, { x: 10, y: 0, z: 100 }], properties: { tag: 'PIPE-B', description: 'Test crossing', externalDiameterMm: 110, nominalDiameterMm: 110 } },
       ],
     },
-    terrainGrid: {
-      width: 2, height: 2, originX: 0, originY: 0, cellSizeX: 10, cellSizeY: 10,
-      elevationsM: [120, 119, 118, 117], crs: 'EPSG:32737', verticalDatum: 'EGM2008',
-    },
   };
   const workspace = await prepareWorkspace(page, initialDrawing);
   await page.goto('/');
@@ -510,6 +500,10 @@ test('AquaCAD water engineering pack exports P&ID, profiles and isometric and pe
         { id: 'V-01', kind: 'valve', geometry: [{ x: 40, y: 0, z: 105 }], properties: { tag: 'V-01', description: 'Test PRV', valveType: 'PRV', valveSetting: 3.5, nominalDiameterMm: 110, pressureClass: 'PN16' } },
         { id: 'V-02', kind: 'valve', geometry: [{ x: 60, y: 0, z: 103 }], properties: { tag: 'V-02', description: 'Second valve', valveType: 'gate', valveSetting: 100, nominalDiameterMm: 110 } },
       ],
+    },
+    terrainGrid: {
+      width: 2, height: 2, originX: 0, originY: 0, cellSizeX: 10, cellSizeY: 10,
+      elevationsM: [120, 119, 118, 117], crs: 'EPSG:32737', verticalDatum: 'EGM2008',
     },
   };
   const workspace = await prepareWorkspace(page, initialDrawing);
@@ -725,7 +719,11 @@ test('mobile engineer can open AquaCAD and reach core drawing controls without p
   console.log('MOBILE_STEP projects-opened');
   await expect(page.getByRole('button', { name: /Voi Water Supply E2E/ })).toBeVisible();
   await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
-  await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
+  const projectTools = page.locator('.project-launch-grid');
+  const cadToolCard = projectTools.getByRole('button', { name: /CAD & 3D engineering workspace/ });
+  await expect(cadToolCard).toBeVisible();
+  await cadToolCard.evaluate(element => (element as HTMLElement).click());
+  await expect(page.getByRole('heading', { name: 'CAD & 3D workspace' })).toBeVisible();
 
   const shell = page.locator('.aquacad-shell');
   await expect(shell).toBeVisible({ timeout: 30_000 });
