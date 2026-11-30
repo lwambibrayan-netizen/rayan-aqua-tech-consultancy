@@ -26,6 +26,7 @@ import { epanetSimulationToHydraulicSeries, importEpanetInp, mergeEpanetRoundTri
 import { buildHydraulicOverlay, type HydraulicOverlay, type HydraulicOverlayMetric } from './water-hydraulic-overlays';
 import { checkWaterPipeClashes, type WaterClashResult } from './water-clash-engineering';
 import { runEpanetHydraulicSimulation } from './water-epanet-runner';
+import { exportWaterPidSvg } from './water-pid';
 import OcctKernelWorkbench, { type SavedOcctModels } from './OcctKernelWorkbench';
 import WaterEngineeringDesignPanel from './WaterEngineeringDesignPanel';
 
@@ -2202,12 +2203,14 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
               <button onClick={toggleCadFullscreen}><i>⛶</i><span>{isFullscreen?'Restore':'Maximize'}</span></button>
 
             </div></div>}
-            {ribbonTab==='Output' && <div className="aquacad-ribbon-group"><strong>Plot, Export & Reports</strong><div className="aquacad-tool-grid">
-              <button onClick={()=>exportSheetSvg(true)}><i>⎙</i><span>Plot / PDF</span></button>
-              <button onClick={downloadDxf}><i>DXF</i><span>Export DXF</span></button>
-              <button onClick={downloadEpanetInput}><i>INP</i><span>Export EPANET</span></button>
-
-            </div></div>}
+            {ribbonTab==='Output' && <>
+              <div className="aquacad-ribbon-group"><strong>Plot, Export & Reports</strong><div className="aquacad-tool-grid">
+                <button onClick={()=>exportSheetSvg(true)}><i>⎙</i><span>Plot / PDF</span></button>
+                <button onClick={downloadDxf}><i>DXF</i><span>Export DXF</span></button>
+                <button onClick={downloadEpanetInput}><i>INP</i><span>Export EPANET</span></button>
+                <button disabled={!waterCad.components.length} onClick={()=>{try{const svg=exportWaterPidSvg(waterCad,projectId+' · Water P&ID');downloadWaterFile('RayanAqua-water-PID.svg',svg,'image/svg+xml');setMessage('P&ID SVG exported from the current saved-model state. Review open pipe ends and the model register before issue.');}catch(error){setMessage(error instanceof Error?error.message:'P&ID export failed.');}}}><i>PID</i><span>Export P&amp;ID SVG</span></button>
+              </div><small className="muted">P&amp;ID is schematic and not to scale. Pipe endpoints without linked nodes are marked open; verify topology and design data before issue.</small></div>
+            </>}
             {ribbonTab==='Manage' && <div className="aquacad-ribbon-group"><strong>Drawing Standards & Settings</strong><div className="aquacad-tool-grid">
               <label>Layer <select value={layer} onChange={e=>setLayer(e.target.value)}>{drafting.layers.map(item=><option key={item.name} value={item.name}>{item.name}</option>)}</select></label>
               <label>Standard <select value={layerTemplate} onChange={e=>setLayerTemplate(e.target.value as LayerStandard)}><option value="WATER_UTILITY">Water utility</option><option value="CIVIL_SITE">Civil / site</option><option value="MECHANICAL">Mechanical</option></select></label>
