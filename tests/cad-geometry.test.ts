@@ -4,6 +4,7 @@ import {
   createHistory,
   objectSnapCandidates,
   circularArcSnapCandidates,
+  ellipticalCurveSnapCandidates,
   chooseSnapCandidate,
   constrainPointToAngle,
   panViewport,
@@ -242,6 +243,27 @@ describe('CAD viewport, object snapping and edit history', () => {
     expect(intersections).toHaveLength(1);
     expect(intersections[0].point.x).toBeCloseTo(5, 9);
     expect(intersections[0].point.y).toBeCloseTo(0, 9);
+  });
+
+  it('snaps exact line-ellipse intersections and the nearest point on a rotated ellipse', () => {
+    const ellipse = { center: { x: 0, y: 0 }, majorRadius: 5, minorRadius: 3, rotationRad: 0 };
+    const intersections = ellipticalCurveSnapCandidates(
+      { x: 0, y: 0 },
+      [ellipse],
+      [[{ x: -10, y: 0 }, { x: 10, y: 0 }]],
+    ).filter(candidate => candidate.kind === 'INTERSECTION');
+    expect(intersections).toHaveLength(2);
+    expect(intersections.map(candidate => candidate.point.x).sort((a,b)=>a-b)).toEqual([-5,5]);
+    const rotated = ellipticalCurveSnapCandidates(
+      { x: 0, y: 10 },
+      [{ ...ellipse, rotationRad: Math.PI / 2 }],
+    ).find(candidate => candidate.kind === 'NEAREST');
+    expect(rotated).toBeDefined();
+    expect(Math.hypot(rotated!.point.x, rotated!.point.y)).toBeGreaterThan(2.9);
+  });
+
+  it('rejects invalid ellipse snap geometry', () => {
+    expect(() => ellipticalCurveSnapCandidates({x:0,y:0}, [{center:{x:0,y:0},majorRadius:0,minorRadius:2,rotationRad:0}])).toThrow(/positive radii/);
   });
 
   it('rejects invalid snap tolerances and invalid segment coordinates', () => {
