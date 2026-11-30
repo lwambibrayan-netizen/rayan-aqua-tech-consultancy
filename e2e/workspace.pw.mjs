@@ -12,7 +12,7 @@ const user = {
   created_at: '2026-01-01T00:00:00.000Z',
 };
 
-async function prepareWorkspace(page) {
+async function prepareWorkspace(page, initialDrawing = null) {
   await page.addInitScript(() => {
     const now = Math.floor(Date.now() / 1000);
     localStorage.setItem('sb-crqvhmcnsktxlpteiryk-auth-token', JSON.stringify({
@@ -57,7 +57,7 @@ async function prepareWorkspace(page) {
     await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ project }) });
   });
 
-  let savedCadDocument = null;
+  let savedCadDocument = initialDrawing;
   await page.route('**/api/projects/**', async route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -416,4 +416,33 @@ test('PyQGIS DEM-to-CAD endpoint is registered and requires authentication', asy
     data: { userId: 'e2e-user', projectId: 'e2e-project', bbox: { west: 38.5, south: -3.4, east: 38.51, north: -3.39 }, maxDimension: 32 },
   });
   expect(response.status()).toBe(401);
+});
+
+
+test('3D pipe clash review identifies intersecting pipes in the project browser workflow', async ({ page }) => {
+  test.setTimeout(180_000);
+  const initialDrawing = {
+    waterCad: {
+      schemaVersion: 1, units: 'm', horizontalUnits: 'm',
+      horizontalCrs: 'EPSG:32737', verticalDatum: 'EGM2008',
+      components: [
+        { id: 'PIPE-A', kind: 'pipe', geometry: [{ x: 0, y: 0, z: 100 }, { x: 10, y: 10, z: 100 }], properties: { tag: 'PIPE-A', description: 'Test main', externalDiameterMm: 110, nominalDiameterMm: 110 } },
+        { id: 'PIPE-B', kind: 'pipe', geometry: [{ x: 0, y: 10, z: 100 }, { x: 10, y: 0, z: 100 }], properties: { tag: 'PIPE-B', description: 'Test crossing', externalDiameterMm: 110, nominalDiameterMm: 110 } },
+      ],
+    },
+  };
+  await prepareWorkspace(page, initialDrawing);
+  await page.goto('/');
+  await page.getByRole('button', { name: /Projects/ }).first().click();
+  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
+  await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
+  const ribbon = page.getByRole('tablist', { name: 'AquaCAD ribbon' });
+  await ribbon.getByRole('tab', { name: 'Analyze' }).click();
+  await page.getByRole('button', { name: /Check pipe clashes/ }).click();
+  const results = page.getByRole('region', { name: '3D pipe clearance results' });
+  await expect(results).toBeVisible();
+  await expect(results).toContainText('PIPE-A');
+  await expect(results).toContainText('PIPE-B');
+  await expect(results).toContainText('CLASH');
+  await expect(results).toContainText('0.410 m');
 });
