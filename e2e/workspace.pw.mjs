@@ -66,7 +66,7 @@ async function prepareWorkspace(page, initialDrawing = null, initialDocuments = 
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ drafts: [] }) });
       return;
     }
-    const docMatch = url.pathname.match(/\\/docs\\/([^/]+)$/);
+    const docMatch = url.pathname.match(/\/docs\/([^/]+)$/);
     if (docMatch) {
       const kind = docMatch[1];
       if (request.method() === 'GET') {
