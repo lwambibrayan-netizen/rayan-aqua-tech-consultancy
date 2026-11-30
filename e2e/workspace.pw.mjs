@@ -722,7 +722,7 @@ test('mobile engineer can open AquaCAD and reach core drawing controls without p
   const projectTools = page.locator('.project-launch-grid');
   const cadToolCard = projectTools.getByRole('button', { name: /CAD & 3D engineering workspace/ });
   await expect(cadToolCard).toBeVisible();
-  await cadToolCard.evaluate(element => (element as HTMLElement).click());
+  await cadToolCard.evaluate(element => element.click());
   await expect(page.getByRole('heading', { name: 'CAD & 3D workspace' })).toBeVisible();
 
   const shell = page.locator('.aquacad-shell');
