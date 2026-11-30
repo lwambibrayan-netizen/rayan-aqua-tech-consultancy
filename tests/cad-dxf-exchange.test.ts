@@ -362,10 +362,10 @@ print(json.dumps({
       center: { x: 125, y: 250 }, majorRadius: 40, minorRadius: 20,
     });
     const exported = exportDraftingDxf(imported.shapes, createDraftingDocument(), 1);
-    expect(exported).toContain('0\\nELLIPSE');
-    expect(exported).toContain('10\\n125');
-    expect(exported).toContain('20\\n250');
-    expect(exported).toContain('40\\n0.5');
+    expect(exported).toContain('0\nELLIPSE');
+    expect(exported).toContain('10\n125');
+    expect(exported).toContain('20\n250');
+    expect(exported).toContain('40\n0.5');
   });
 
   it('warns when a partial external ELLIPSE must be approximated for editing', () => {
