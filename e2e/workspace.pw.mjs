@@ -467,6 +467,8 @@ test('AquaCAD water engineering pack exports P&ID, profiles and isometric and pe
         { id: 'P-01', kind: 'pipe', fromNodeId: 'SRC-01', toNodeId: 'J-01',
           geometry: [{ x: 0, y: 0, z: 108, groundLevelM: 120, invertLevelM: 108 }, { x: 100, y: 0, z: 98, groundLevelM: 110, invertLevelM: 98 }],
           properties: { tag: 'P-01', description: 'Test HDPE main', material: 'HDPE', nominalDiameterMm: 110, internalDiameterMm: 96, externalDiameterMm: 110, pressureClass: 'PN16', roughness: 140, invertInletM: 108, invertOutletM: 98, velocityMinMs: 0.3, velocityMaxMs: 2.0 } },
+        { id: 'V-01', kind: 'valve', geometry: [{ x: 40, y: 0, z: 105 }], properties: { tag: 'V-01', description: 'Test PRV', valveType: 'PRV', valveSetting: 3.5, nominalDiameterMm: 110, pressureClass: 'PN16' } },
+        { id: 'V-02', kind: 'valve', geometry: [{ x: 60, y: 0, z: 103 }], properties: { tag: 'V-02', description: 'Second valve', valveType: 'gate', valveSetting: 100, nominalDiameterMm: 110 } },
       ],
     },
   };
@@ -486,6 +488,19 @@ test('AquaCAD water engineering pack exports P&ID, profiles and isometric and pe
   await expect(page.locator('.aquacad-shell .alert').first()).toContainText('saved to this project catalogue');
   await expect(waterPanel.getByText('1 saved pipe specification(s)')).toBeVisible();
 
+  await waterPanel.getByLabel('Component register').selectOption('V-01');
+  await waterPanel.getByLabel('Catalogue description').last().fill('PRV DN110 PN16');
+  await waterPanel.getByLabel('Manufacturer / supplier').last().fill('Valve supplier');
+  await waterPanel.getByLabel('Datasheet / standard reference').last().fill('PRV datasheet rev 2');
+  await waterPanel.getByRole('button', { name: 'Save component specification' }).click();
+  await expect(page.locator('.aquacad-shell .alert').first()).toContainText('valve specification saved');
+  await waterPanel.getByLabel('Component register').selectOption('V-02');
+  await waterPanel.getByLabel('Apply saved specification').selectOption({ label: /PRV DN110 PN16/ });
+  await waterPanel.getByRole('button', { name: 'Apply component specification' }).click();
+  await expect(waterPanel.getByLabel('Tag')).toHaveValue('V-02');
+  await expect(waterPanel.getByLabel('Valve type')).toHaveValue('PRV');
+
+  await waterPanel.getByLabel('Component register').selectOption('P-01');
   const profileDownloadPromise = page.waitForEvent('download');
   await waterPanel.getByRole('button', { name: 'Export all pipe profiles CSV' }).click();
   const profileDownload = await profileDownloadPromise;
@@ -521,4 +536,6 @@ test('AquaCAD water engineering pack exports P&ID, profiles and isometric and pe
   await expect(page.locator('.aquacad-shell .alert').first()).toContainText('Drawing, water network and drafting annotations saved to this project.');
   expect(workspace.getSavedCadDocument()?.waterCad?.pipeCatalogue).toHaveLength(1);
   expect(workspace.getSavedCadDocument()?.waterCad?.pipeCatalogue?.[0]?.sourceReference).toBe('E2E datasheet rev 1');
+  expect(workspace.getSavedCadDocument()?.waterCad?.componentCatalogue).toHaveLength(1);
+  expect(workspace.getSavedCadDocument()?.waterCad?.components?.find(component => component.id === 'V-02')?.properties?.valveType).toBe('PRV');
 });
