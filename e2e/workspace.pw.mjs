@@ -571,14 +571,24 @@ test('mobile engineer can open AquaCAD and reach core drawing controls without p
   const shell = page.locator('.aquacad-shell');
   await expect(shell).toBeVisible();
   await expect(shell.getByRole('application', { name: /AquaCAD drawing canvas/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Pan drawing' })).toBeVisible();
+  const pan = page.getByRole('button', { name: 'Pan drawing' });
+  const canvas = shell.getByRole('application', { name: /AquaCAD drawing canvas/ });
+  await expect(pan).toBeVisible();
   await expect(page.getByRole('button', { name: 'Zoom Extents' })).toBeVisible();
+  await pan.click();
+  await expect(pan).toHaveAttribute('aria-pressed', 'true');
+  const beforePan = await canvas.getAttribute('viewBox');
+  await canvas.dragTo(canvas, { sourcePosition: { x: 150, y: 150 }, targetPosition: { x: 180, y: 175 } });
+  expect(await canvas.getAttribute('viewBox')).not.toBe(beforePan);
 
-  const dimensions = await page.evaluate(() => ({
-    viewport: document.documentElement.clientWidth,
-    document: document.documentElement.scrollWidth,
-    body: document.body.scrollWidth,
-  }));
-  expect(dimensions.document).toBeLessThanOrEqual(dimensions.viewport + 1);
-  expect(dimensions.body).toBeLessThanOrEqual(dimensions.viewport + 1);
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ width, height: 844 });
+    const dimensions = await page.evaluate(() => ({
+      viewport: document.documentElement.clientWidth,
+      document: document.documentElement.scrollWidth,
+      body: document.body.scrollWidth,
+    }));
+    expect(dimensions.document, `document overflow at ${width}px`).toBeLessThanOrEqual(dimensions.viewport + 1);
+    expect(dimensions.body, `body overflow at ${width}px`).toBeLessThanOrEqual(dimensions.viewport + 1);
+  }
 });
