@@ -95,7 +95,9 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await expect(page.getByRole('button', { name: /Projects/ }).first()).toBeVisible();
   await page.getByRole('button', { name: /Projects/ }).first().click();
   await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
+  console.log('MOBILE_STEP project-opened');
   await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
+  console.log('MOBILE_STEP cad-opened');
 
   const ribbon = page.getByRole('tablist', { name: 'AquaCAD ribbon' });
   const cadShell = page.locator('.aquacad-shell');
@@ -642,13 +644,16 @@ test('mobile engineer can open AquaCAD and reach core drawing controls without p
   await page.setViewportSize({ width: 390, height: 844 });
   await prepareWorkspace(page);
   await page.goto('/');
+  console.log('MOBILE_STEP page-ready');
   const mobileMenu = page.getByRole('button', { name: 'Open navigation' });
   await expect(mobileMenu).toBeVisible();
   await mobileMenu.click();
+  console.log('MOBILE_STEP drawer-clicked');
   await expect(page.locator('.sidebar.sidebar-open')).toBeVisible();
   const projectsNav = page.locator('.sidebar.sidebar-open').getByRole('button', { name: /Projects/ });
   await expect(projectsNav).toBeVisible();
   await projectsNav.click();
+  console.log('MOBILE_STEP projects-opened');
   await expect(page.getByRole('button', { name: /Voi Water Supply E2E/ })).toBeVisible();
   await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
   await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
@@ -656,6 +661,7 @@ test('mobile engineer can open AquaCAD and reach core drawing controls without p
   const shell = page.locator('.aquacad-shell');
   await expect(shell).toBeVisible();
   await expect(shell.getByRole('application', { name: /AquaCAD drawing canvas/ })).toBeVisible();
+  console.log('MOBILE_STEP canvas-visible');
   const pan = page.getByRole('button', { name: 'Pan drawing' });
   const canvas = shell.getByRole('application', { name: /AquaCAD drawing canvas/ });
   await expect(pan).toBeVisible();
