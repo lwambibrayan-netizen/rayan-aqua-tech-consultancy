@@ -38,7 +38,7 @@ function lineLengthMetres(coordinates: number[][]): number {
   }
   return total;
 }
-function deriveItems(network: any, gisFeatures: any[]): { items: Item[]; notes: string[]; origin: string } {
+export function deriveWaterBoqItems(network: any, gisFeatures: any[] = []): { items: Item[]; notes: string[]; origin: string } {
   const items: Item[] = [];
   const notes: string[] = [];
   const nodes = Array.isArray(network?.nodes) ? network.nodes : [];
@@ -183,7 +183,7 @@ export default function BoqEnginePanel({ projectTitle, initialData, hydraulicNet
   const total = subtotal + contingency;
 
   function generate() {
-    const result = deriveItems(hydraulicNetwork, gisFeatures);
+    const result = deriveWaterBoqItems(hydraulicNetwork, gisFeatures);
     setItems(result.items);
     setNotes(result.notes);
     setMessage('Generated ' + result.items.length + ' quantity line(s) from ' + result.origin + '. Enter verified local rates before treating this as a cost estimate.');
