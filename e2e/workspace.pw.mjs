@@ -75,7 +75,7 @@ async function prepareWorkspace(page, initialDrawing = null, initialDocuments = 
       }
       return;
     }
-    const draftMatch = url.pathname.match(/\\/gis-drafts\\/([^/]+)$/);
+    const draftMatch = url.pathname.match(/\/gis-drafts\/([^/]+)$/);
     if (draftMatch) {
       const index = savedGisDrafts.findIndex(draft => draft.draftId === draftMatch[1]);
       if (request.method() === 'PUT' && index >= 0) {
