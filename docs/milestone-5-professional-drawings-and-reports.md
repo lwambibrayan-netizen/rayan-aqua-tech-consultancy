@@ -60,3 +60,7 @@ This document corrects a previous scope/numbering mismatch. It does not claim th
 - Extended the AquaCAD browser workflow to reload the project and verify that the saved pipe catalogue and valve specification are restored. This is a focused persistence test, not yet the complete linked recovery gate for all network, terrain, P&ID, profiles and BOQ data.
 
 The changes are awaiting the current CI runs. Milestone 5 remains **IN PROGRESS** until the new tests pass and the complete linked-data persistence and all other acceptance gates have evidence.
+
+- Added project browser acceptance for GIS draft creation and restoration after project reopen. This test passed in CI run `46486625437`.
+- Added a BOQ browser acceptance that loads a saved hydraulic network, verifies 175 m of DN110 HDPE PN16 pipe plus topology-derived tee/valve quantities, saves the BOQ and reopens the project. Quantity generation and row rendering passed in the first run; the test was then corrected to avoid depending on a toast rendered outside the BOQ panel. Full save/reopen result is pending the latest CI.
+- Extended the AquaCAD reopen workflow to include a CRS- and vertical-datum-tagged terrain grid and to regenerate profile and P&ID exports from the reopened drawing. This extended browser gate is pending CI.
