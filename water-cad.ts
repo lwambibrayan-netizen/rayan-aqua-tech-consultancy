@@ -81,6 +81,19 @@ export type WaterCadComponent = {
   /** Exact transformed ports from inserted engineering-library symbols, in project metres. */
   customPorts?: Array<{ id: string; point: WaterPoint; role: 'inlet' | 'outlet' | 'run' | 'branch' | 'node'; diameterMm?: number }>;
 };
+export type WaterPipeCatalogueEntry = {
+  id: string;
+  name: string;
+  manufacturer?: string;
+  material: PipeMaterial;
+  nominalDiameterMm: number;
+  internalDiameterMm: number;
+  externalDiameterMm: number;
+  pressureClass?: string;
+  roughness?: number;
+  sourceReference: string;
+  verified: boolean;
+};
 export type WaterCadDocument = {
   schemaVersion: 1;
   units: 'm';
@@ -89,6 +102,8 @@ export type WaterCadDocument = {
   horizontalCrs?: string;
   horizontalUnits?: 'm' | 'ft' | 'unknown';
   components: WaterCadComponent[];
+  /** User-managed manufacturer/standard data; entries are never assumed verified without a source. */
+  pipeCatalogue?: WaterPipeCatalogueEntry[];
   epanetPatterns?: Array<{ id: string; multipliers: number[] }>;
   epanetHeadlossFormula?: 'H-W' | 'D-W' | 'C-M';
   epanetSpecificGravity?: number;
