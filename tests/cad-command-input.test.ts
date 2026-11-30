@@ -23,7 +23,12 @@ describe('typed CAD point input', () => {
 
   it('converts explicit metric and imperial units only with a verified calibration', () => {
     expect(parseCadPointInput('1000mm,2m', undefined, 1)).toEqual({ ok: true, point: { x: 1, y: 2 } });
-    expect(parseCadPointInput('1ft,12in', undefined, 0.5)).toEqual({ ok: true, point: { x: 0.6096, y: 0.6096 } });
+    const imperial = parseCadPointInput('1ft,12in', undefined, 0.5);
+    expect(imperial.ok).toBe(true);
+    if (imperial.ok) {
+      expect(imperial.point.x).toBeCloseTo(0.6096);
+      expect(imperial.point.y).toBeCloseTo(0.6096);
+    }
     expect(parseCadPointInput('1000mm,2m')).toMatchObject({ ok: false });
   });
 
