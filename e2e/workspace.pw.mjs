@@ -357,6 +357,25 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await expect(page.getByText('CAD / 3D coordination')).toHaveCount(0);
 });
 
+test('water engineering design assistant calculates demand, pipe sizing, pump power and storage', async ({ page }) => {
+  const workspace = await prepareWorkspace(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: /Projects/ }).first().click();
+  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
+  await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
+  const assistant = page.locator('details').filter({ hasText: 'Water engineering design assistant' });
+  await assistant.locator('summary').click();
+
+  await assistant.getByRole('button', { name: 'Calculate demand' }).click();
+  await expect(assistant.getByText('5625.00 m³/day')).toBeVisible();
+  await assistant.getByRole('button', { name: 'Screen pipe sizes' }).click();
+  await expect(assistant.getByText('Recommended candidate: DN 110')).toBeVisible();
+  await assistant.getByRole('button', { name: 'Calculate pump power' }).click();
+  await expect(assistant.getByText('2.18 kW')).toBeVisible();
+  await assistant.getByRole('button', { name: 'Size storage tank' }).click();
+  await expect(assistant.getByText('611.11 m³')).toBeVisible();
+});
+
 test('PyQGIS service exposes a healthy processor and passing self-test', async ({ request }) => {
   const base = 'https://rayanaqua-pyqgis-processing-api-production.up.railway.app';
   const health = await request.get(base + '/health');
