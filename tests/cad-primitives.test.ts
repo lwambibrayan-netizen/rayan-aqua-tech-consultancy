@@ -22,6 +22,7 @@ describe('CAD precision drawing primitives', () => {
   it('creates a closed ellipse polyline from opposite bounding corners', () => {
     const ellipse=ellipseFromBounds({x:0,y:0},{x:10,y:4},'e','0');
     expect(ellipse.points).toHaveLength(65);
+    expect(ellipse.ellipse).toEqual({center:{x:5,y:2},majorRadius:5,minorRadius:2,rotationRad:0});
     expect(ellipse.points[0]).toEqual(ellipse.points[64]);
     expect(Math.max(...ellipse.points.map(p=>p.x))).toBeCloseTo(10);
     expect(Math.max(...ellipse.points.map(p=>p.y))).toBeCloseTo(4);
