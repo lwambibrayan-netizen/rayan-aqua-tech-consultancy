@@ -2356,7 +2356,17 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         }
         break;
       }
-      case 'open-output': setRibbonTab('Output'); break;
+      case 'open-output': {
+        const operation=toolLabel.trim().toLowerCase();
+        setRibbonTab('Output');
+        if(operation==='plot'||operation==='preview'||operation==='print') {
+          setMessage('Preparing the active engineering sheet for print / Save as PDF.');
+          exportSheetSvg(true);
+        } else {
+          setMessage((toolLabel||'Drawing output')+' tools opened. Choose a configured sheet, export format or engineering report in Output.');
+        }
+        break;
+      }
       case 'open-annotate': setRibbonTab('Annotate'); break;
       case 'open-insert': setRibbonTab('Insert'); break;
     }
