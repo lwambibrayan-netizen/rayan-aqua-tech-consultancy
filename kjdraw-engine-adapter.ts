@@ -174,13 +174,13 @@ export function exportAquaCadShapes(document: KJDocument): AquaCad2DShape[] {
     const payload = entity.payload as Record<string, unknown>;
     const layer = document.getObject(String(payload.layerId ?? ''))?.name ?? '0';
     const id = entity.id;
-    const trueColor = Number(payload.trueColor);
+    const trueColor = payload.trueColor === null || payload.trueColor === undefined ? Number.NaN : Number(payload.trueColor);
     const colorIndex = Number(payload.color);
     const color = Number.isInteger(trueColor) && trueColor >= 0 && trueColor <= 0xffffff
       ? '#' + trueColor.toString(16).padStart(6, '0')
       : aciHex[colorIndex];
     const linetype = String(payload.linetypeName ?? document.getObject(String(payload.linetypeId ?? ''))?.name ?? '');
-    const lineWeight = Number(payload.lineweight);
+    const lineWeight = payload.lineweight === null || payload.lineweight === undefined ? Number.NaN : Number(payload.lineweight);
     const style = {
       ...(color ? { color } : {}),
       ...(linetype && linetype !== 'BYLAYER' && linetype !== 'BYBLOCK' ? { lineType: linetype } : {}),
