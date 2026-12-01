@@ -19,7 +19,7 @@ describe('AquaCAD KJDraw 2D document bridge', () => {
   it('round-trips supported legacy 2D primitives through native KJDraw entities', async () => {
     const project = createKJDrawProjectDocument('round-trip-project', 'meter');
     const input: AquaCad2DShape[] = [
-      { id: 'line-1', type: 'line', points: [{ x: 0, y: 0 }, { x: 12, y: 5 }], layer: '0' },
+      { id: 'line-1', type: 'line', points: [{ x: 0, y: 0 }, { x: 12, y: 5 }], layer: '0', color: '#e53935', lineType: 'DASHED', lineWeightMm: 0.35 },
       { id: 'circle-1', type: 'circle', points: [{ x: 20, y: 15 }], radius: 4, layer: 'PIPES' },
       { id: 'rect-1', type: 'rect', points: [{ x: 30, y: 10 }, { x: 40, y: 18 }], layer: 'STRUCTURES' },
       { id: 'poly-1', type: 'polyline', points: [{ x: 1, y: 1 }, { x: 4, y: 1 }, { x: 5, y: 3 }], closed: false, layer: '0' },
@@ -34,6 +34,9 @@ describe('AquaCAD KJDraw 2D document bridge', () => {
     expect(output.find(shape => shape.id === 'line-1')).toMatchObject({
       type: 'line',
       points: [{ x: 0, y: 0 }, { x: 12, y: 5 }],
+      color: '#e53935',
+      lineType: 'DASHED',
+      lineWeightMm: 0.35,
     });
     expect(output.find(shape => shape.id === 'circle-1')).toMatchObject({
       type: 'circle',
