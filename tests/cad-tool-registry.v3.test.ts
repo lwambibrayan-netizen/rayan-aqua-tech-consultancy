@@ -41,7 +41,7 @@ describe('AquaCAD Workspace Shell V3 command bridge', () => {
     }
   });
 
-  it('resolves shell command aliases when the shell label differs from the engine label', () => {
+  it('routes Layers Delete to layer management instead of deleting drawing entities', () => {\n    expect(findCadTool('aq.lay.delete')?.action).toBe('open-manage');\n  });\n\n  it('resolves shell command aliases when the shell label differs from the engine label', () => {
     expect(resolveCadTool('aq.mod.array', 'Array')?.action).toBe('open-modify');
     expect(resolveCadTool('aq.draw.revision-cloud', 'Revision Cloud')?.action).toBe('draw-revision-cloud');
   });
