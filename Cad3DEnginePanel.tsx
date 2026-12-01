@@ -4026,6 +4026,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
       <div className="aquacad-v3-shell-frame" style={{ width: '100%', height: '78vh', minHeight: 640, maxHeight: '1000px', overflow: 'hidden', border: '1px solid #415062', borderRadius: 4, position: 'relative' }}>
         <iframe ref={v3FrameRef} title="AquaCAD Workspace Shell V3" src="/aquacad-workspace-shell-v3.html" onLoad={() => v3FrameRef.current?.contentWindow?.postMessage({ type: 'AQUACAD_ENGINE_STATUS', message: message || 'Project CAD engine connected.' }, window.location.origin)} style={{ width: '100%', height: '100%', display: 'block', border: 0 }} />
         <style>{`
+          .aquacad-kjdraw-viewport .kjwb .appbar,
           .aquacad-kjdraw-viewport .workbench .command,
           .aquacad-kjdraw-viewport .workbench .hint,
           .aquacad-kjdraw-viewport .workbench .statusbar,
@@ -4041,7 +4042,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
           <KJDraw ref={kjdrawEditorRef} document={kjdrawProject.document} locale="en" theme="dark" layout="focus" toolbar={false} layers={false} properties={false} grid={true} title="AquaCAD 2D" style={{ width: '100%', height: '100%' }}
             onReady={editor => { kjdrawEditorRef.current = editor; editor.fit(); setKjdrawStats({ revision: editor.document?.revision ?? 0, entityCount: editor.document?.listEntities().length ?? 0 }); }}
             onChange={event => { const nextShapes = exportAquaCadShapes(event.document) as Shape[]; setShapes(nextShapes); setKjdrawStats({ revision: event.revision, entityCount: event.entityCount }); setMessage('KJDraw 2D drawing updated. Save the project to persist the native drawing.'); }}
-            onSelectionChange={event => v3FrameRef.current?.contentWindow?.postMessage({ type: 'AQUACAD_SELECTION_SYNC', selectedIds: [...event.ids] }, window.location.origin)}
+            onSelectionChange={event => { const ids = [...event.ids]; setSelectedShapeIds(ids); setSelectedShapeId(ids[0] || ''); }}
             onError={error => setMessage(error instanceof Error ? 'KJDraw error: ' + error.message : 'KJDraw drawing error.')} />
         </div>}
       </div>
