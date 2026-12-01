@@ -1602,7 +1602,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
       setTerrainGrid(grid);
       await onSave({
         shapes, waterCad, terrainGrid: grid, occtStepModels, hydraulicResults, hydraulicResultSeries, hydraulicReport, hydraulicOverlay,
-        drafting: { ...drafting, dimensionStyle }, paperLayouts, units, schemaVersion: 1,
+        drafting: { ...drafting, dimensionStyle }, blockDefinitions, blockInstances, layerStates, cadTables, tableStyle, annotationStyles, pdfUnderlay, paperLayouts, units, schemaVersion: 1,
         coordinateSystem: calibratedMetresPerUnit ? 'calibrated-local-grid' : 'legacy-unscaled-drawing-units',
         calibratedMetresPerUnit, viewport: viewBox, format: 'RayanAqua CAD v3', updatedAt: new Date().toISOString(),
       });
@@ -1718,6 +1718,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         hydraulicOverlay,
         pipeClashResults,
         drafting: { ...drafting, dimensionStyle },
+        blockDefinitions, blockInstances, layerStates, cadTables, tableStyle, annotationStyles, pdfUnderlay,
         paperLayouts,
         units,
         schemaVersion: 1,
