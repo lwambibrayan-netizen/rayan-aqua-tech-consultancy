@@ -913,6 +913,12 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
           return;
         }
         if (editor && id === 'aq.file.save') { void saveDrawing(); return; }
+        if (editor && id === 'aq.io.dxf-export') {
+          void editor.save({ format: 'DXF', download: true })
+            .then(() => setMessage('Exported the native KJDraw drawing as DXF. Review the exported file before issuing it for construction.'))
+            .catch(error => setMessage(error instanceof Error ? 'KJDraw DXF export failed: ' + error.message : 'KJDraw DXF export failed.'));
+          return;
+        }
         const nativeCommandById: Record<string, string> = {
           'aq.mod.rotate': 'ROTATE',
           'aq.mod.mirror': 'MIRROR',
