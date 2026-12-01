@@ -1453,21 +1453,44 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
     if (!file) return;
     try {
       const text = await file.text();
+      let importedShapes: Shape[] = [];
+      let importedAnnotations: DraftingAnnotation[] = [];
+      let importedLayers: DraftingLayer[] = [];
       if (file.name.toLowerCase().endsWith('.json')) {
         const data = JSON.parse(text).shapes;
         if (!Array.isArray(data) || !data.length) throw new Error('No supported drawing entities in this file.');
-        setShapes(current => [...current, ...data]);
-        setMessage('Imported ' + data.length + ' drawing entities from JSON.');
+        importedShapes = data.map((shape: Shape) => ({ ...shape, id: makeId() }));
       } else {
         const imported = importDraftingDxf(text, calibratedMetresPerUnit ?? undefined, Number(drafting.sheet.scale.split(':')[1]) || 100);
+        if (!imported.shapes.length && !imported.annotations.length) throw new Error('The DXF contains no supported drawing geometry or annotations.');
         if (!calibratedMetresPerUnit && imported.metresPerDrawingUnit !== null) setCalibratedMetresPerUnit(imported.metresPerDrawingUnit);
-        setShapes(current => [...current, ...imported.shapes]);
+        importedShapes = imported.shapes.map(shape => ({ ...shape, id: makeId() } as Shape));
+        importedAnnotations = imported.annotations;
+        importedLayers = imported.layers;
+        if (imported.warnings.length) setMessage('DXF import review: ' + imported.warnings.join(' '));
+      }
+
+      if (importedLayers.length) {
         setDrafting(current => {
           const known = new Set(current.layers.map(item => item.name.toUpperCase()));
-          const added = imported.layers.filter(item => !known.has(item.name.toUpperCase()));
-          return { ...current, layers: [...current.layers, ...added], annotations: [...current.annotations, ...imported.annotations] };
+          const added = importedLayers.filter(item => !known.has(item.name.toUpperCase()));
+          return { ...current, layers: [...current.layers, ...added], annotations: [...current.annotations, ...importedAnnotations] };
         });
-        setMessage('Imported ' + imported.shapes.length + ' geometry entities and ' + imported.annotations.length + ' text annotations.' + (imported.warnings.length ? ' ' + imported.warnings.join(' ') : ''));
+      } else if (importedAnnotations.length) {
+        setDrafting(current => ({ ...current, annotations: [...current.annotations, ...importedAnnotations] }));
+      }
+
+      if (kjdrawProject && importedShapes.length) {
+        await importAquaCadShapes(kjdrawProject, importedShapes as Parameters<typeof importAquaCadShapes>[1]);
+        const nativeShapes = exportAquaCadShapes(kjdrawProject.document) as Shape[];
+        setShapes(nativeShapes);
+        setKjdrawStats({ revision: kjdrawProject.document.revision, entityCount: kjdrawProject.document.listEntities().length });
+        setMessage('Imported ' + importedShapes.length + ' geometry entities into the native KJDraw project drawing.' + (importedAnnotations.length ? ' ' + importedAnnotations.length + ' text annotations were retained in AquaCAD annotation storage.' : '') + ' Save the project to persist the imported drawing.');
+      } else if (importedShapes.length) {
+        setShapes(current => [...current, ...importedShapes]);
+        setMessage('Imported ' + importedShapes.length + ' drawing entities. KJDraw is not ready yet; the import remains in the project compatibility model.');
+      } else {
+        setMessage('Imported ' + importedAnnotations.length + ' text annotations. Save the project to persist them.');
       }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Drawing import failed.');
