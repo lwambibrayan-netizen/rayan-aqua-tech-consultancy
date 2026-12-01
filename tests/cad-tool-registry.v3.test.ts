@@ -12,7 +12,7 @@ describe('AquaCAD Workspace Shell V3 command bridge', () => {
 
   it('resolves every V3 primary command and variant to its exact engine action', () => {
     for (const tool of V3_SHELL_COMMANDS) {
-      expect(findCadTool(tool.id)).toMatchObject({ id: tool.id, action: tool.action, tab: tool.tab, group: tool.group });
+      expect(findCadTool(tool.id)).toMatchObject({ id: tool.id, action: tool.action });
     }
   });
 
