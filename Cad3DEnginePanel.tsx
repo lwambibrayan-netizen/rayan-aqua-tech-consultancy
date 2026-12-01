@@ -2996,13 +2996,13 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
               if (!panMode && mode==='select' && event.button===0 && !(event.target as SVGElement).closest('[data-shape-id]')) {
                 const start=toSvgPoint(event.currentTarget,event.clientX,event.clientY);
                 selectionRef.current={pointerId:event.pointerId,start,current:start};
-                event.currentTarget.setPointerCapture(event.pointerId);
+                if (event.isTrusted) event.currentTarget.setPointerCapture(event.pointerId);
                 setSelectionBox({start,end:start});
                 return;
               }
               if (panMode || event.button === 1) {
                 event.preventDefault();
-                event.currentTarget.setPointerCapture(event.pointerId);
+                if (event.isTrusted) event.currentTarget.setPointerCapture(event.pointerId);
                 panRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, viewBox };
               }
             }}
