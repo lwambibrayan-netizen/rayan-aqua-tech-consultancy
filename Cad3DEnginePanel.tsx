@@ -546,6 +546,9 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
       ? initialData.calibratedMetresPerUnit : null
   );
   const [snapEnabled, setSnapEnabled] = useState(true);
+  const [gridVisible, setGridVisible] = useState(true);
+  const [annotationsVisible, setAnnotationsVisible] = useState(true);
+  const [showLineweights, setShowLineweights] = useState(true);
   const [snapModes, setSnapModes] = useState<Record<string, boolean>>(() => Object.fromEntries(RUNNING_SNAP_MODES.map(kind => [kind, true])));
   const [snapCycleIndex, setSnapCycleIndex] = useState(0);
   const snapCursorRef = useRef<Point2D | null>(null);
@@ -608,11 +611,12 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         currentLayer: layer,
         projectName: projectName || 'Project Drawing',
         projectId,
+        settings: { OSNAP: snapEnabled, GRID: gridVisible, SNAP: gridSnapEnabled, ORTHO: orthoEnabled, POLAR: polarEnabled, ISO: isometricEnabled, ANNO: annotationsVisible, LWT: showLineweights },
         layers: [...drafting.layers.map(item => ({ name: item.name, color: item.color, visible: item.visible, locked: item.locked })), { name: 'Water Network', color: '#38a6a0', visible: true, locked: false }],
       }, window.location.origin);
     };
     sendSync();
-  }, [shapes, selectedShapeIds, layer, drafting.layers, waterCad.components]);
+  }, [shapes, selectedShapeIds, layer, drafting.layers, waterCad.components, snapEnabled, gridVisible, gridSnapEnabled, orthoEnabled, polarEnabled, isometricEnabled, annotationsVisible, showLineweights]);
 
   useEffect(() => {
     const onShellMessage = (event: MessageEvent) => {
@@ -627,9 +631,25 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
           currentLayer: layer,
           projectName: projectName || 'Project Drawing',
           projectId,
+          settings: { OSNAP: snapEnabled, GRID: gridVisible, SNAP: gridSnapEnabled, ORTHO: orthoEnabled, POLAR: polarEnabled, ISO: isometricEnabled, ANNO: annotationsVisible, LWT: showLineweights },
           layers: [...drafting.layers.map(item => ({ name: item.name, color: item.color, visible: item.visible, locked: item.locked })), { name: 'Water Network', color: '#38a6a0', visible: true, locked: false }],
         }, window.location.origin);
         v3FrameRef.current?.contentWindow?.postMessage({ type: 'AQUACAD_ENGINE_STATUS', message: message || 'Project CAD engine connected.' }, window.location.origin);
+        return;
+      }
+      if (data.type === 'AQUACAD_SETTING') {
+        const enabled=Boolean(data.value);
+        switch(String(data.key||'')) {
+          case 'OSNAP': setSnapEnabled(enabled); break;
+          case 'GRID': setGridVisible(enabled); break;
+          case 'SNAP': setGridSnapEnabled(enabled); break;
+          case 'ORTHO': setOrthoEnabled(enabled); break;
+          case 'POLAR': setPolarEnabled(enabled); break;
+          case 'ISO': setIsometricEnabled(enabled); break;
+          case 'ANNO': setAnnotationsVisible(enabled); break;
+          case 'LWT': setShowLineweights(enabled); break;
+          default: setMessage(String(data.key||'Setting')+' is currently a shell display/control option; the project engine does not yet apply it to model geometry.');
+        }
         return;
       }
       if (data.type === 'AQUACAD_COMMAND') {
@@ -2070,7 +2090,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
     return <g key={component.id} data-water-id={component.id} fill="none" stroke={stroke} strokeWidth={sw*2}>{symbol}<text x={p.x+13*sw} y={p.y} fontSize={Math.max(viewBox.width/90,8)} fill={stroke} stroke="none">{component.properties.tag}{resultText}</text></g>;
   });
 
-  const renderedAnnotations = drafting.annotations.filter(item => drafting.layers.find(l => l.name === item.layer)?.visible !== false).map(item => {
+  const renderedAnnotations = drafting.annotations.filter(item => annotationsVisible && drafting.layers.find(l => l.name === item.layer)?.visible !== false).map(item => {
     const layerStyle = drafting.layers.find(l => l.name === item.layer);
     const color = layerStyle?.color || '#202020';
     const scale = Number(drafting.sheet.scale.split(':')[1]) || 100;
@@ -2102,7 +2122,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
   const renderedShapes = visibleShapes.map(shape => {
     const layerStyle = drafting.layers.find(item => item.name === (shape.layer || '0'));
     const color = layerStyle?.color || '#ffffff';
-    const lineWeight = Math.max(0.7, (layerStyle?.lineWeightMm || 0.25) * 5);
+    const lineWeight = showLineweights ? Math.max(0.7, (layerStyle?.lineWeightMm || 0.25) * 5) : 1;
     const dashArray = layerStyle?.lineType === 'DASHED' || layerStyle?.lineType === 'HIDDEN' ? '8 5' : layerStyle?.lineType === 'CENTER' ? '12 4 2 4' : layerStyle?.lineType === 'PHANTOM' ? '12 4 2 4 2 4' : undefined;
     if (shape.type === 'circle') {
       return <circle data-shape-id={shape.id} key={shape.id} cx={shape.points[0].x} cy={shape.points[0].y} r={shape.radius || 12} fill="none" stroke={selectedShapeIds.includes(shape.id) ? '#d04d3f' : color} strokeWidth={selectedShapeIds.includes(shape.id) ? 4 : lineWeight} strokeDasharray={dashArray} />;
@@ -3461,7 +3481,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
             }}
           >
             <defs><pattern id="cad-grid" width={gridSize} height={gridSize} patternUnits="userSpaceOnUse"><path d={`M ${gridSize} 0 L 0 0 0 ${gridSize}`} fill="none" stroke="#e7ebf0" strokeWidth={Math.max(viewBox.width / 1000, 0.2)} /></pattern></defs>
-            <rect x={viewBox.x} y={viewBox.y} width={viewBox.width} height={viewBox.height} fill="url(#cad-grid)" pointerEvents="none" />
+            {gridVisible && <rect x={viewBox.x} y={viewBox.y} width={viewBox.width} height={viewBox.height} fill="url(#cad-grid)" pointerEvents="none" />}
             {renderedShapes}
             {selectedShapes.map(shape => <g key={'grips-'+shape.id} pointerEvents="none">
               {shape.type === 'circle' ? <>
