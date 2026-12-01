@@ -727,7 +727,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         v3FrameRef.current?.contentWindow?.postMessage({
           type: 'AQUACAD_ENGINE_SYNC',
           shapes: [...shapes, ...waterShapes],
-          selectedIds: selectedShapeIds,
+          selectedIds: selectedWaterId ? [...selectedShapeIds, 'water-' + selectedWaterId] : selectedShapeIds,
           currentLayer: layer,
           projectName: projectName || 'Project Drawing',
           projectId,
@@ -1068,7 +1068,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
     };
     window.addEventListener('message', onShellMessage);
     return () => window.removeEventListener('message', onShellMessage);
-  }, [onExitWorkspace, message, mode, shapes, selectedShapeIds, layer, drafting.layers, waterCad.components, projectId, units]);
+  }, [onExitWorkspace, message, mode, shapes, selectedShapeIds, selectedWaterId, layer, drafting.layers, waterCad.components, projectId, units]);
 
   useEffect(() => {
     kjdrawEditorRef.current?.setOptions({ grid: gridVisible });
