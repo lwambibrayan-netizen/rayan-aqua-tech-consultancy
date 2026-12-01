@@ -34,6 +34,9 @@ import OcctKernelWorkbench, { type SavedOcctModels } from './OcctKernelWorkbench
 import WaterEngineeringDesignPanel from './WaterEngineeringDesignPanel';
 import { ALL_CAD_TOOL_REGISTRY, findCadTool, resolveCadTool, searchCadTools, type CadToolAction } from './cad-tool-registry';
 import { parseCadPointInput } from './cad-command-input';
+import { importIgesWireframe, exportIgesWireframe } from './cad-iges';
+import { importSvgWireframe } from './cad-svg';
+import { createBlockDefinition, updateBlockDefinitionFromInstance, instantiateBlock, saveLayerState, restoreLayerState, translateLayerEntities, deleteLayerWithMigration, walkLayer, createCadTable, updateCadTableCell, identifyCadPoint, blendPolylineVertex, generateSpoolTakeoff, createOrthogonalRoute, type CadBlockDefinition, type CadBlockInstance, type CadLayerState, type CadTable } from './cad-advanced-operations';
 
 type Point2D = { x: number; y: number };
 type Shape = {
@@ -50,6 +53,10 @@ type Shape = {
   fill?: string;
   fillOpacity?: number;
   closed?: boolean;
+  blockDefinitionId?: string;
+  blockInstanceId?: string;
+  blockName?: string;
+  fillOpacity?: number;
 };
 type Props = {
   projectId: string;
@@ -487,6 +494,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
   const [terrainProfileSpacingM, setTerrainProfileSpacingM] = useState(5);
   const [drafting, setDrafting] = useState<DraftingDocument>(() => createDraftingDocument(initialData?.drafting));
   const [draftTool, setDraftTool] = useState<'none' | 'dimension' | 'text' | 'leader'>('none');
+  const [pointInquiryActive, setPointInquiryActive] = useState(false);
   const [annotationDraft, setAnnotationDraft] = useState<Point2D[]>([]);
   const [annotationText, setAnnotationText] = useState('');
   const [dimensionOffset, setDimensionOffset] = useState(2);
@@ -506,6 +514,22 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
   const [libraryProperties, setLibraryProperties] = useState<Record<string,string|number|boolean>>(() => ({ ...ENGINEERING_BLOCK_LIBRARY[0].defaultProperties }));
   const [libraryRotationDeg, setLibraryRotationDeg] = useState(0);
   const [libraryPlacementActive, setLibraryPlacementActive] = useState(false);
+  const [blockDefinitions, setBlockDefinitions] = useState<CadBlockDefinition[]>(() => initialData?.blockDefinitions || []);
+  const [blockInstances, setBlockInstances] = useState<CadBlockInstance[]>(() => initialData?.blockInstances || []);
+  const [blockNameDraft, setBlockNameDraft] = useState('NEW_BLOCK');
+  const [layerStates, setLayerStates] = useState<CadLayerState[]>(() => initialData?.layerStates || []);
+  const [layerStateName, setLayerStateName] = useState('Design State 1');
+  const [selectedLayerStateId,setSelectedLayerStateId]=useState('');
+  const previousLayerRef=useRef('0');
+  const currentLayerRef=useRef('0');
+  const isolationSnapshotRef=useRef<CadLayerState|null>(null);
+  const [cadTables, setCadTables] = useState<CadTable[]>(() => initialData?.cadTables || []);
+  const [tableNameDraft, setTableNameDraft] = useState('Water Pipe Schedule');
+  const [tableStyle, setTableStyle] = useState<{textHeightMm:number;borderWeightMm:number;headerBold:boolean}>(()=>initialData?.tableStyle||{textHeightMm:2.5,borderWeightMm:0.18,headerBold:true});
+  const [annotationStyles, setAnnotationStyles] = useState<{textHeightMm:number;leaderTextHeightMm:number;leaderArrowSizeMm:number}>(()=>initialData?.annotationStyles||{textHeightMm:2.5,leaderTextHeightMm:2.5,leaderArrowSizeMm:2.5});
+  const [autoRouteFromId,setAutoRouteFromId]=useState('');
+  const [autoRouteToId,setAutoRouteToId]=useState('');
+  const [pdfUnderlay,setPdfUnderlay]=useState<{name:string;dataUrl:string}|null>(()=>initialData?.pdfUnderlay||null);
   const [engineeringAudit, setEngineeringAudit] = useState<EngineeringDrawingAudit | null>(null);
   const [paperLayouts, setPaperLayouts] = useState<PaperLayout[]>(() => initialData?.paperLayouts || []);
   const [selectedWaterId, setSelectedWaterId] = useState('');
@@ -545,6 +569,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [commandLine, setCommandLine] = useState('');
   const [layer, setLayer] = useState('0');
+  useEffect(()=>{if(layer!==currentLayerRef.current){previousLayerRef.current=currentLayerRef.current;currentLayerRef.current=layer;}},[layer]);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [units, setUnits] = useState('m');
@@ -593,6 +618,9 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
   const [panMode, setPanMode] = useState(false);
   const panRef = useRef<{ pointerId: number; x: number; y: number; viewBox: typeof viewBox } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const igesFileRef = useRef<HTMLInputElement>(null);
+  const svgFileRef = useRef<HTMLInputElement>(null);
+  const pdfFileRef = useRef<HTMLInputElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const v3FrameRef = useRef<HTMLIFrameElement>(null);
   const useV3Shell = new URLSearchParams(window.location.search).get('cadShell') !== 'react';
@@ -799,6 +827,13 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
     setHydraulicOverlay(initialData?.hydraulicOverlay || null);
     setDrafting(createDraftingDocument(initialData?.drafting));
     setPaperLayouts(initialData?.paperLayouts || []);
+    setBlockDefinitions(initialData?.blockDefinitions || []);
+    setBlockInstances(initialData?.blockInstances || []);
+    setLayerStates(initialData?.layerStates || []);
+    setCadTables(initialData?.cadTables || []);
+    setTableStyle(initialData?.tableStyle || {textHeightMm:2.5,borderWeightMm:0.18,headerBold:true});
+    setAnnotationStyles(initialData?.annotationStyles || {textHeightMm:2.5,leaderTextHeightMm:2.5,leaderArrowSizeMm:2.5});
+    setPdfUnderlay(initialData?.pdfUnderlay || null);
     setEngineeringAudit(null);
     setDimensionStyle(initialData?.drafting?.dimensionStyle || DIMENSION_STYLES.ISO);
     setDraftTool('none');
@@ -910,6 +945,10 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
   function handleCanvasClick(event: React.MouseEvent<SVGSVGElement>) {
     if (suppressSelectionClick.current) { suppressSelectionClick.current=false; return; }
     if (panRef.current || panMode) return;
+    if(pointInquiryActive){
+      const raw=toSvgPoint(event.currentTarget,event.clientX,event.clientY),point=resolveDraftPoint(event.currentTarget,raw).point,result=identifyCadPoint(point,shapes as Shape[],0.02);
+      setMessage(result?'ID Point: entity '+result.entityId+' · layer '+result.layer+' · X '+result.nearest.x.toFixed(3)+' · Y '+result.nearest.y.toFixed(3)+' · distance '+result.distance.toFixed(4):'ID Point: no entity within 0.02 drawing units at X '+point.x.toFixed(3)+', Y '+point.y.toFixed(3)+'.');setPointInquiryActive(false);return;
+    }
     if (draftTool !== 'none') {
       const annotationLayer = draftTool === 'dimension' ? 'DIMENSIONS' : draftTool === 'text' ? 'TEXT' : 'ANNOTATION';
       if (drafting.layers.find(item => item.name === annotationLayer)?.locked) { setMessage('The annotation layer is locked. Unlock it before placing this annotation.'); return; }
@@ -917,7 +956,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
       const point = resolveDraftPoint(event.currentTarget, raw).point;
       const metres = { x: point.x * (calibratedMetresPerUnit || 1), y: point.y * (calibratedMetresPerUnit || 1) };
       if (draftTool === 'text') {
-        const item: DraftAnnotation = { id: makeId(), kind: 'text', layer: 'TEXT', at: metres, text: annotationText || 'Note', heightMm: 2.5, rotationDeg: isometricEnabled ? isoplaneTextRotationDeg(isoplane) : 0 };
+        const item: DraftAnnotation = { id: makeId(), kind: 'text', layer: 'TEXT', at: metres, text: annotationText || 'Note', heightMm: annotationStyles.textHeightMm, rotationDeg: isometricEnabled ? isoplaneTextRotationDeg(isoplane) : 0 };
         setDrafting(current => ({ ...current, annotations: [...current.annotations, item] }));
         setDraftTool('none'); setAnnotationDraft([]);
         setMessage('Text annotation placed.'); return;
@@ -993,7 +1032,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
           setMessage(dimensionKind.charAt(0).toUpperCase()+dimensionKind.slice(1)+' dimension placed. Snapped line/polyline endpoints are associative and remeasure when their source vertices move; free-picked points remain fixed.');
         } catch (error) { setMessage(error instanceof Error ? error.message : 'Dimension could not be placed.'); }
       } else {
-        const item: DraftAnnotation = { id: makeId(), kind: 'leader', layer: 'ANNOTATION', points: next, text: annotationText || 'Note', textHeightMm: 2.5 };
+        const item: DraftAnnotation = { id: makeId(), kind: 'leader', layer: 'ANNOTATION', points: next, text: annotationText || 'Note', textHeightMm: annotationStyles.leaderTextHeightMm, arrowSizeMm: annotationStyles.leaderArrowSizeMm };
         setDrafting(current => ({ ...current, annotations: [...current.annotations, item] }));
         setMessage('Leader annotation placed.');
       }
@@ -1199,6 +1238,25 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
       setMessage(error instanceof Error ? error.message : 'Drawing import failed.');
     }
     if (fileRef.current) fileRef.current.value = '';
+  }
+
+  async function importSvgFile(file?:File) {
+    if(!file)return;
+    try { const imported=importSvgWireframe(await file.text(),layer); if(!imported.entities.length)throw new Error(imported.warnings.join(' ')); setShapes(current=>[...current,...imported.entities.map(entity=>({...entity,id:makeId()} as Shape))]); setMessage('Imported '+imported.entities.length+' SVG geometry entities. '+imported.warnings.join(' ')); }
+    catch(error){setMessage(error instanceof Error?'SVG import failed: '+error.message:'SVG import failed.');}
+    if(svgFileRef.current)svgFileRef.current.value='';
+  }
+  async function importPdfUnderlay(file?:File) {
+    if(!file)return;
+    try { if(file.type!=='application/pdf'&&!file.name.toLowerCase().endsWith('.pdf'))throw new Error('Choose a PDF document.'); const dataUrl=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>typeof reader.result==='string'?resolve(reader.result):reject(new Error('PDF could not be read.'));reader.onerror=()=>reject(new Error('PDF file read failed.'));reader.readAsDataURL(file);}); setPdfUnderlay({name:file.name,dataUrl}); setMessage('Attached PDF reference "'+file.name+'" to this project. Open PDF Reference to inspect it; PDF pages are retained as a reference and are not converted into editable CAD geometry.'); }
+    catch(error){setMessage(error instanceof Error?error.message:'PDF attachment failed.');}
+    if(pdfFileRef.current)pdfFileRef.current.value='';
+  }
+  async function importIgesFile(file?:File) {
+    if(!file)return;
+    try { const imported=importIgesWireframe(await file.text(),layer); if(!imported.entities.length)throw new Error(imported.warnings.join(' ')); setShapes(current=>[...current,...imported.entities.map(entity=>({...entity,id:makeId()} as Shape))]); setMessage('Imported '+imported.entities.length+' planar IGES wireframe entities. '+imported.warnings.join(' ')); }
+    catch(error){setMessage(error instanceof Error?'IGES import failed: '+error.message:'IGES import failed.');}
+    if(igesFileRef.current)igesFileRef.current.value='';
   }
 
   async function importGisDraft() {
@@ -1499,7 +1557,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
       : layout));
   }
   function runEngineeringAudit() {
-    const result = auditEngineeringDrawing({ drafting: { ...drafting, dimensionStyle }, waterCad, shapes, metresPerDrawingUnit: calibratedMetresPerUnit, paperLayouts, layerStandard: layerTemplate, dimensionStyle });
+    const result = auditEngineeringDrawing({ drafting: { ...drafting, dimensionStyle }, blockDefinitions, blockInstances, layerStates, cadTables, tableStyle, annotationStyles, pdfUnderlay, waterCad, shapes, metresPerDrawingUnit: calibratedMetresPerUnit, paperLayouts, layerStandard: layerTemplate, dimensionStyle });
     setEngineeringAudit(result);
     setMessage('Engineering drawing audit completed: ' + result.status + ' · ' + result.errors + ' errors · ' + result.warnings + ' warnings.');
   }
@@ -2321,9 +2379,19 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
       case 'toggle-grid': setGridSnapEnabled(value => !value); setMessage('Grid snap toggled.'); break;
       case 'toggle-ortho': setOrthoEnabled(value => !value); setMessage('Ortho toggled.'); break;
       case 'toggle-polar': setPolarEnabled(value => !value); setMessage('Polar tracking toggled.'); break;
-      case 'dimension': { setRibbonTab('Annotate'); const label=toolLabel.toLowerCase(); const kind=label.includes('linear')?'linear':label.includes('aligned')?'aligned':label.includes('angular')?'angular':label.includes('radius')?'radius':label.includes('diameter')?'diameter':label.includes('ordinate')?'ordinate':label.includes('baseline')?'baseline':label.includes('chain')?'chain':dimensionKind; setDimensionKind(kind); setDraftTool('dimension'); setAnnotationDraft([]); setMessage((toolLabel || 'DIMENSION') + ': select the required geometry points for '+kind+' dimensioning.'); break; }
-      case 'text': setRibbonTab('Annotate'); setDraftTool('text'); setMessage('TEXT: click the drawing to place a text note.'); break;
-      case 'leader': setRibbonTab('Annotate'); setDraftTool('leader'); setAnnotationDraft([]); setMessage('LEADER: click the arrow point, then the text landing point.'); break;
+      case 'dimension': {
+        const inquiry=toolLabel.trim().toLowerCase();
+        if(inquiry==='dimension style'){setRibbonTab('Annotate');setMessage('Dimension Style settings are available in Annotate. New dimensions use the active ISO/BS/ANSI style and precision.');break;}
+        if(inquiry==='id point'||inquiry==='measure: point'){
+          if(selectedShape?.points[0]){const point=selectedShape.points[0],result=identifyCadPoint(point,shapes as Shape[],0.02);setMessage(result?'ID Point: entity '+result.entityId+' · layer '+result.layer+' · X '+result.nearest.x.toFixed(3)+' · Y '+result.nearest.y.toFixed(3)+' · distance '+result.distance.toFixed(4):'No entity found within the 0.02 drawing-unit inquiry tolerance.');}
+          else{setPointInquiryActive(true);setMessage('ID Point: click a point in the drawing to identify its nearest entity, layer and coordinates.');}break;
+        }
+        if(inquiry==='measure: volume'){setWorkspace('3D Modeling');setRibbonTab('3D Tools');setView('3d');setMessage('3D Volume inquiry requires a valid OpenCascade B-rep solid. Create or import a STEP solid; the inspector reports computed volume in cubic metres.');break;}
+        setRibbonTab('Annotate');const label=toolLabel.toLowerCase(),kind=label.includes('linear')?'linear':label.includes('aligned')?'aligned':label.includes('angular')?'angular':label.includes('radius')?'radius':label.includes('diameter')?'diameter':label.includes('ordinate')?'ordinate':label.includes('baseline')?'baseline':label.includes('chain')?'chain':dimensionKind;
+        setDimensionKind(kind);setDraftTool('dimension');setAnnotationDraft([]);setMessage((toolLabel||'DIMENSION')+': select the required geometry points for '+kind+' dimensioning.');break;
+      }
+      case 'text': setRibbonTab('Annotate'); if(toolLabel.trim().toLowerCase().includes('style'))setMessage('Text Style settings are available in Annotate. Existing annotations retain explicit text height.');else{setDraftTool('text');setMessage('TEXT: click the drawing to place a text note.');}break;
+      case 'leader': setRibbonTab('Annotate'); if(toolLabel.trim().toLowerCase().includes('style'))setMessage('Multileader Style settings are available in Annotate. New leaders use the active text height and arrow size.');else{setDraftTool('leader');setAnnotationDraft([]);setMessage('LEADER: click the arrow point, then the text landing point.');}break;
       case 'new-drawing': {
         if ((shapes.length || waterCad.components.length) && !window.confirm('Start a new drawing? Current CAD geometry and the linked water network will be cleared from this project drawing.')) break;
         setHistory(createHistory<Shape[]>([]));
@@ -2337,7 +2405,14 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         break;
       }
       case 'save': void saveDrawing(); break;
-      case 'open-dxf': fileRef.current?.click(); break;
+      case 'open-dxf': {
+        const operation=toolLabel.trim().toLowerCase();
+        if(operation.includes('iges')){igesFileRef.current?.click();setMessage('Choose an IGES file. The current importer supports planar line, point and circular-arc wireframe entities; 3D solids/surfaces require TKDEIGES in the OCCT build.');}
+        else if(operation.includes('svg')){svgFileRef.current?.click();setMessage('Choose an SVG file. Supported primitives are line, rect, circle, polyline, polygon and straight-segment paths.');}
+        else if(operation.includes('pdf')){pdfFileRef.current?.click();setMessage('Choose a PDF to attach as a project reference.');}
+        else fileRef.current?.click();
+        break;
+      }
       case 'water-pipe': addWaterComponent('pipe'); break;
       case 'water-bend': addWaterComponent('bend'); break;
       case 'water-tee': addWaterComponent('tee'); break;
@@ -2348,7 +2423,19 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
       case 'run-epanet': setRibbonTab('Analyze'); void runProjectHydraulics(); break;
       case 'import-epanet': setEpanetImportMode('replace'); epanetFileRef.current?.click(); break;
       case 'export-epanet': downloadEpanetInput(); break;
-      case 'export-dxf': downloadDxf(); break;
+      case 'export-dxf': {
+        const operation=toolLabel.trim().toLowerCase();
+        if(operation.includes('pdf'))exportSheetSvg(true);
+        else if(operation.includes('svg'))exportSheetSvg(false);
+        else if(operation.includes('image')){
+          const sheetSvg=exportSheetSvg(false,drafting.sheet,true) as string,url=URL.createObjectURL(new Blob([sheetSvg],{type:'image/svg+xml'})),image=new Image();
+          image.onload=()=>{const dimensions=sheetDimensionsMm(drafting.sheet),canvas=document.createElement('canvas');canvas.width=2400;canvas.height=Math.round(2400*dimensions.heightMm/dimensions.widthMm);const context=canvas.getContext('2d');if(!context){URL.revokeObjectURL(url);setMessage('Image export failed: canvas context unavailable.');return;}context.fillStyle='#ffffff';context.fillRect(0,0,canvas.width,canvas.height);context.drawImage(image,0,0,canvas.width,canvas.height);canvas.toBlob(blob=>{URL.revokeObjectURL(url);if(!blob){setMessage('Image export failed to encode PNG.');return;}const pngUrl=URL.createObjectURL(blob),anchor=document.createElement('a');anchor.href=pngUrl;anchor.download='rayanaqua-drawing.png';anchor.click();URL.revokeObjectURL(pngUrl);setMessage('Exported the current drawing sheet as a 2400-pixel-wide PNG image.');},'image/png');};image.onerror=()=>{URL.revokeObjectURL(url);setMessage('Image export failed to render the SVG sheet.');};image.src=url;
+        } else if(operation.includes('iges')){try{const entities=[...shapes,...waterCad.components.filter(c=>c.geometry.length>1).map(c=>({id:'water-'+c.id,type:'polyline' as const,points:c.geometry.map(p=>({x:p.x,y:p.y})),layer:'WATER_NETWORK'}))];downloadWaterFile('rayanaqua-drawing.igs',exportIgesWireframe(entities),'application/iges');setMessage('Exported planar IGES wireframe geometry. 3D solids, surfaces, elevations and unit metadata are not represented by this lightweight exporter.');}catch(error){setMessage(error instanceof Error?error.message:'IGES export failed.');}}
+        else if(operation.includes('dxf'))downloadDxf();
+        else if(operation.includes('step')||operation.includes('stl')){setWorkspace('3D Modeling');setRibbonTab('3D Tools');setView('3d');setOcctCommandRequest({name:operation.includes('stl')?'export-stl':'export-step',token:++occtCommandCounter.current});}
+        else setMessage(toolLabel+' export is not implemented; no file with a misleading format extension was generated.');
+        break;
+      }
       case 'export-pid':
         try { downloadWaterFile('RayanAqua-water-PID.svg', exportWaterPidSvg(waterCad, projectId + ' · Water P&ID'), 'image/svg+xml'); setMessage('P&ID SVG exported. Review topology, tags and open-end warnings before issue.'); }
         catch (error) { setMessage(error instanceof Error ? error.message : 'P&ID export failed.'); }
@@ -2551,21 +2638,57 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         } else if (operation==='lock' || operation==='unlock') {
           setDrafting(current=>({...current,layers:current.layers.map(item=>item.name===targetLayer?{...item,locked:operation==='lock'}:item)}));
           setMessage('Layer '+targetLayer+' '+(operation==='lock'?'locked against editing.':'unlocked for editing.'));
+        } else if(operation.includes('previous')) {
+          const previous=previousLayerRef.current;
+          if(!drafting.layers.some(item=>item.name===previous)||!drafting.layers.find(item=>item.name===previous)?.visible)setMessage('Previous Layer is not available or is currently hidden.');
+          else{const current=layer;currentLayerRef.current=previous;previousLayerRef.current=current;setLayer(previous);setMessage('Restored previous current layer '+previous+'.');}
         } else if (operation==='isolate') {
+          isolationSnapshotRef.current=saveLayerState('Auto isolate restore',drafting.layers,layer);
           setDrafting(current=>({...current,layers:current.layers.map(item=>({...item,visible:item.name===targetLayer}))}));
-          setMessage('Layer '+targetLayer+' isolated. Run Unisolate to restore all layers.');
+          setMessage('Layer '+targetLayer+' isolated. Unisolate restores exact previous visibility and lock settings.');
         } else if (operation==='unisolate') {
-          setDrafting(current=>({...current,layers:current.layers.map(item=>({...item,visible:true}))}));
-          setMessage('All drawing layers are visible again.');
+          const snapshot=isolationSnapshotRef.current;
+          if(snapshot){const restored=restoreLayerState(snapshot,drafting.layers);setDrafting(current=>({...current,layers:restored.layers}));isolationSnapshotRef.current=null;setMessage('Restored the previous layer visibility and lock state.');}
+          else setMessage('No active layer isolation snapshot exists.');
+        } else if(operation==='merge'||operation==='layer translator') {
+          const source=layerRenameTarget||selectedShape?.layer||targetLayer,target=layerRenameValue||layer;
+          if(!source||source===target)setMessage('Choose different source and target layers.');
+          else{setShapes(current=>translateLayerEntities(current,source,target));setDrafting(current=>({...current,annotations:current.annotations.map(item=>item.layer===source?{...item,layer:target}:item)}));setMessage('Translated drawing entities and annotations from '+source+' to '+target+'.');}
+        } else if(operation==='walk') {
+          try{const next=walkLayer(drafting.layers,layer);setLayer(next);setMessage('Layer Walk: now viewing '+next+'.');}catch(error){setMessage(error instanceof Error?error.message:'Layer Walk failed.');}
+        } else if(operation==='layer states') {
+          const state=saveLayerState(layerStateName,drafting.layers,layer);setLayerStates(current=>[...current.filter(item=>item.name!==state.name),state]);setSelectedLayerStateId(state.id);setMessage('Saved layer state "'+state.name+'" with visibility, lock, plot and current-layer settings.');
+        } else if(operation==='restore layer state') {
+          const state=layerStates.find(item=>item.id===selectedLayerStateId)||layerStates[layerStates.length-1];if(!state)setMessage('No saved layer states exist in this project.');else{const restored=restoreLayerState(state,drafting.layers);setDrafting(current=>({...current,layers:restored.layers}));setLayer(restored.currentLayer);setMessage('Restored layer state "'+state.name+'".');}
         } else if (operation==='delete') {
-          deleteDraftLayer(targetLayer);
+          const source=layerRenameTarget||targetLayer,target=layerRenameValue;
+          if(!target)deleteDraftLayer(source);
+          else try{const migrated=deleteLayerWithMigration(drafting.layers,shapes,source,target);setDrafting(current=>({...current,layers:migrated.layers,annotations:current.annotations.map(item=>item.layer===source?{...item,layer:target}:item)}));setShapes(migrated.entities as Shape[]);if(layer===source)setLayer(target);setMessage('Deleted '+source+' after migrating drawing entities and annotations to '+target+'.');}catch(error){setMessage(error instanceof Error?error.message:'Layer migration failed.');}
         } else {
           setRibbonTab('Manage');
           setMessage((toolLabel||'Layer and drawing management')+' controls opened. Select a layer or use the Manage panel to apply the operation.');
         }
         break;
       }
-      case 'open-water-network': setRibbonTab('Water Network'); break;
+      case 'open-water-network': {
+        const operation=toolLabel.trim().toLowerCase();
+        setWorkspace('Piping & Aqua');setRibbonTab('Aqua');
+        if(operation==='spool'){
+          try{const rows=generateSpoolTakeoff(waterCad.components);if(!rows.length)throw new Error('No water components exist in this project to generate a spool takeoff.');const header=['Component ID','Tag','Kind','Length (m)','Nominal Diameter (mm)','Material','Quantity'];const csv=[header,...rows.map(row=>[row.componentId,row.tag,row.kind,row.lengthM.toFixed(3),row.nominalDiameterMm,row.material,row.quantity])].map(row=>row.map(value=>'"'+String(value).replace(/"/g,'""')+'"').join(',')).join('\\n');downloadWaterFile('rayanaqua-spool-takeoff.csv',csv,'text/csv');setMessage('Generated spool takeoff for '+rows.length+' components using measured pipe lengths and component specifications. Review fitting/weld allowances separately.');}catch(error){setMessage(error instanceof Error?error.message:'Spool takeoff failed.');}
+        } else if(operation==='auto-route'||operation==='rack route'){
+          const from=waterCad.components.find(item=>item.id===autoRouteFromId),to=waterCad.components.find(item=>item.id===autoRouteToId);
+          if(!from||!to||from.id===to.id||!from.geometry[0]||!to.geometry[0])setMessage('Auto-Route: choose two distinct start/end network components in the route controls.');
+          else try{const obstacles=waterCad.components.filter(item=>item.id!==from.id&&item.id!==to.id&&item.kind!=='pipe'&&item.geometry[0]).map(item=>({x:item.geometry[0].x,y:item.geometry[0].y,clearanceM:0.5}));const geometry=createOrthogonalRoute(from.geometry[0],to.geometry[0],obstacles);const pipe=createWaterComponent('pipe','P-'+makeId(),geometry[0].x,geometry[0].y);pipe.geometry=geometry;pipe.fromNodeId=from.id;pipe.toNodeId=to.id;pipe.properties={...pipe.properties,tag:'AUTO-'+pipe.properties.tag,description:'Orthogonal auto-routed pipe; check design levels, diameter and hydraulics.',hydraulicLengthM:geometry.slice(1).reduce((sum,p,i)=>sum+Math.hypot(p.x-geometry[i].x,p.y-geometry[i].y),0)};setWaterCad(current=>({...current,components:[...current.components,pipe]}));setSelectedWaterId(pipe.id);setMessage('Auto-Route created a '+geometry.length+'-vertex orthogonal pipe from '+from.properties.tag+' to '+to.properties.tag+'. Validate clearance, terrain profile and hydraulic design before issue.');}catch(error){setMessage(error instanceof Error?error.message:'Auto-Route failed.');}
+        } else if(operation==='change spec'){
+          if(!selectedWaterId||!selectedCatalogueEntryId)setMessage('Change Spec: select a pipe and a saved pipe catalogue entry first.');
+          else try{setWaterCad(current=>applyPipeCatalogueEntry(current,selectedWaterId,selectedCatalogueEntryId));setMessage('Applied the selected manufacturer specification to the selected pipe. Re-run EPANET and design validation.');}catch(error){setMessage(error instanceof Error?error.message:'Specification change failed.');}
+        } else if(operation==='port definition'){
+          const component=waterCad.components.find(item=>item.id===selectedWaterId);
+          if(!component)setMessage('Port Definition: select a water-network component first.');
+          else{const diameter=Number(component.properties.nominalDiameterMm)||undefined;const ports=component.geometry.length>1?[{id:component.id+'-in',point:component.geometry[0],role:'inlet' as const,diameterMm:diameter},{id:component.id+'-out',point:component.geometry[component.geometry.length-1],role:'outlet' as const,diameterMm:diameter}]:[{id:component.id+'-node',point:component.geometry[0],role:'node' as const,diameterMm:diameter}];setWaterCad(current=>({...current,components:current.components.map(item=>item.id===component.id?{...item,customPorts:ports}:item)}));setMessage('Defined '+ports.length+' explicit connection port(s) on '+component.properties.tag+'. Port coordinates persist with the water model.');}
+        } else setMessage('Project specification editor opened. Use the pipe/component catalogue editor to add sourced entries; unverified manufacturer data is not marked verified automatically.');
+        break;
+      }
       case 'open-view': {
         const operation = toolLabel.trim().toLowerCase();
         const primitive = operation.match(/\\b(box|cube|cylinder|sphere|cone|torus|ellipsoid)\\b/);
@@ -2603,10 +2726,25 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         }
         break;
       }
-      case 'open-annotate': setRibbonTab('Annotate'); break;
+      case 'open-annotate': {
+        setRibbonTab('Annotate');
+        const operation=toolLabel.trim().toLowerCase();
+        if(operation==='table'){try{const rows=[['Tag','Component','DN (mm)','Material','Length (m)'],...waterCad.components.map(c=>[String(c.properties.tag??c.id),c.kind,String(c.properties.nominalDiameterMm??''),String(c.properties.material??'—'),c.kind==='pipe'?component3dLength(c).toFixed(3):'—'])];const table=createCadTable(tableNameDraft,{x:(viewBox.x+viewBox.width*0.08)*(calibratedMetresPerUnit||1),y:(viewBox.y+viewBox.height*0.08)*(calibratedMetresPerUnit||1)},rows);table.textHeightMm=tableStyle.textHeightMm;table.borderWeightMm=tableStyle.borderWeightMm;setCadTables(current=>[...current,table]);setDrafting(current=>current.layers.some(item=>item.name==='TABLES')?current:{...current,layers:[...current.layers,{name:'TABLES',color:'#202020',lineType:'CONTINUOUS',lineWeightMm:0.18,visible:true,locked:false,plot:true}]});setMessage('Created native editable water schedule "'+table.name+'" with '+rows.length+' rows. It is saved in this project drawing.');}catch(error){setMessage(error instanceof Error?error.message:'Table creation failed.');}}
+        else if(operation==='table style'){setCadTables(current=>current.map(table=>({...table,textHeightMm:tableStyle.textHeightMm,borderWeightMm:tableStyle.borderWeightMm})));setMessage('Applied current table text height and border weight to all saved native project tables.');}
+        break;
+      }
       case 'open-insert': {
         const operation=toolLabel.trim().toLowerCase();
         setRibbonTab('Insert');
+        if(operation==='create block'||operation==='block definition'||operation==='write block'){
+          try{const definition=createBlockDefinition(blockNameDraft,selectedShapes as Shape[]);if(operation!=='write block'&&blockDefinitions.some(item=>item.name.toLowerCase()===definition.name.toLowerCase()))throw new Error('A block with this name already exists.');setBlockDefinitions(current=>[...current.filter(item=>item.name.toLowerCase()!==definition.name.toLowerCase()),definition]);if(operation==='write block'){const url=URL.createObjectURL(new Blob([JSON.stringify(definition,null,2)],{type:'application/json'})),anchor=document.createElement('a');anchor.href=url;anchor.download=definition.name.replace(/[^a-z0-9_-]+/gi,'_')+'.rayanblock.json';anchor.click();URL.revokeObjectURL(url);}setMessage((operation==='write block'?'Wrote':'Created')+' project block definition "'+definition.name+'" from '+definition.entities.length+' selected entities. Save Drawing to persist it.');}catch(error){setMessage(error instanceof Error?error.message:'Block creation failed.');}break;
+        }
+        if(operation==='edit block'){
+          const definitionId=selectedShapes.find(shape=>shape.blockDefinitionId)?.blockDefinitionId,definition=blockDefinitions.find(item=>item.id===definitionId),instance=blockInstances.find(item=>item.id===selectedShapes.find(shape=>shape.blockInstanceId)?.blockInstanceId);
+          if(!definition||!instance)setMessage('Edit Block requires a complete selected inserted block instance.');
+          else try{const updated=updateBlockDefinitionFromInstance(definition,instance,selectedShapes as Shape[]),regenerated=instantiateBlock(updated,instance.insertion,instance.rotationDeg,instance.scaleX,instance.scaleY,selectedShapes[0].layer,instance.id);setBlockDefinitions(current=>current.map(item=>item.id===updated.id?updated:item));setBlockInstances(current=>current.map(item=>item.id===instance.id?regenerated.instance:item));setShapes(current=>[...current.filter(shape=>shape.blockInstanceId!==instance.id),...regenerated.entities as Shape[]]);setMessage('Updated block definition '+updated.name+' to revision '+updated.revision+' and regenerated its placed instance.');}catch(error){setMessage(error instanceof Error?error.message:'Block edit failed.');}break;
+        }
+        if(operation==='insert block'){const definition=blockDefinitions[blockDefinitions.length-1];if(!definition)setMessage('Create a block definition from selected geometry first.');else{const inserted=instantiateBlock(definition,{x:0,y:0},0,1,1,layer);setShapes(current=>[...current,...inserted.entities as Shape[]]);setBlockInstances(current=>[...current,inserted.instance]);setMessage('Inserted '+definition.name+' block instance at drawing origin.');}break;}
         if(operation==='new sheet') { addDrawingSheet(); break; }
         if(operation==='paper layout' || operation==='create paper layout') { createOrRefreshPaperLayout(); break; }
         if(operation==='plot' || operation==='print' || operation==='print / pdf') { exportSheetSvg(true); break; }
