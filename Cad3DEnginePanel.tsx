@@ -2225,7 +2225,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
             </select>
           </label>
           {onExitWorkspace && <button className="aquacad-window-button" onClick={onExitWorkspace} title="Return to project workspace">Exit CAD</button>}
-          <button className="aquacad-window-button" onClick={toggleCadFullscreen} title={isFullscreen ? 'Exit full screen' : 'Maximize CAD workspace'} aria-label={isFullscreen ? 'Restore CAD workspace' : 'Maximize CAD workspace'}>
+          <button className="aquacad-window-button" onClick={toggleCadFullscreen} title={isFullscreen ? 'Exit full screen' : 'Maximize CAD workspace'} aria-label={isFullscreen ? 'Restore drawing area' : 'Maximize drawing area'}>
             {isFullscreen ? <Minimize2 size={16}/> : <Maximize2 size={16}/>}<span>{isFullscreen ? 'Restore' : 'Maximize'}</span>
           </button>
         </div>
