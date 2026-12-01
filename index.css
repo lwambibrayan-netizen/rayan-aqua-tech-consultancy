@@ -2083,3 +2083,8 @@ button:disabled {
 .aquacad-ucs-overlay{position:absolute;z-index:3;left:12px;bottom:10px;padding:4px 7px;border:1px solid #d3d9e2;border-radius:5px;background:#fff;color:#566275;font-size:10px;pointer-events:none}
 .aquacad-ribbon-tabs button:disabled{opacity:.48;cursor:not-allowed;border-bottom-color:transparent!important}
 @media(max-width:820px){.aquacad-viewcube{top:44px}.aquacad-view-controls{max-width:calc(100% - 90px);overflow-x:auto}.aquacad-view-controls button{white-space:nowrap}}
+
+
+.aquacad-layout-tabs{flex:0 0 27px;display:flex;align-items:end;gap:3px;padding:3px 8px 0;background:#eef1f5;border-top:1px solid #d3d9e2;border-bottom:1px solid #d3d9e2;overflow-x:auto}
+.aquacad-layout-tabs button{height:23px;padding:3px 12px;border:1px solid #d3d9e2;border-bottom:0;border-radius:6px 6px 0 0;background:#fff;color:#566275;font-size:10px;white-space:nowrap}
+.aquacad-layout-tabs button.active{background:#fff;color:#18212d;font-weight:700}
