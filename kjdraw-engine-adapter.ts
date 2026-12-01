@@ -263,7 +263,7 @@ export function waterCadToAquaCadShapes(
   return document.components.flatMap(component => {
     const origin = component.geometry[0];
     if (!origin) return [];
-    const id = 'watercad-' + component.id;
+    const id = 'water-' + component.id;
     const layer = waterLayerName(component.kind);
     const color = component.kind === 'pipe' ? '#087e83' : component.kind === 'valve' ? '#d04d3f' : component.kind === 'pump' ? '#d97706' : '#397c9b';
     if (component.kind === 'pipe' && component.geometry.length > 1) {
@@ -305,7 +305,7 @@ export async function syncWaterCadShapes(
 ): Promise<void> {
   const expectedIds = new Set(shapes.map(shape => shape.id));
   const existingEntities = target.document.listEntities();
-  const existingWaterEntities = existingEntities.filter(entity => entity.id.startsWith('watercad-'));
+  const existingWaterEntities = existingEntities.filter(entity => entity.id.startsWith('water-'));
   const obsoleteIds = existingWaterEntities.filter(entity => !expectedIds.has(entity.id)).map(entity => entity.id);
   if (obsoleteIds.length) {
     await target.sdk.executeCommand('ERASE', { ids: obsoleteIds }, { document: target.document });
