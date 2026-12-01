@@ -2218,14 +2218,10 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
       <div className="aquacad-titlebar">
         <div className="aquacad-titlelockup"><span className="aquacad-mark">R</span><div><strong>Rayan aquaCAD</strong><small>RayanAqua · Project drawing environment</small></div></div>
         <form className="aquacad-shell-search" role="search" onSubmit={event=>{event.preventDefault();executeCadCommand(commandLine);}}><span aria-hidden="true">⌕</span><input value={commandLine} onChange={event=>setCommandLine(event.target.value)} placeholder="Search commands…  (Ctrl+K)" aria-label="Search commands" autoComplete="off"/><kbd>↵</kbd>{commandLine.trim()&&commandMatches.length>0&&<div className="aquacad-shell-search-results" role="listbox">{commandMatches.slice(0,9).map(tool=><button type="button" role="option" key={tool.id} onClick={()=>{executeCadAction(tool.action,tool.label);setCommandLine('');}}><span>{tool.label}</span><small>{tool.tab} · {tool.group}</small></button>)}</div>}</form>
-        <div className="aquacad-quick-access" aria-label="Quick access toolbar">
-          <button title="Open / import drawing" onClick={()=>fileRef.current?.click()}>Open</button>
-          <button title="Save drawing" onClick={saveDrawing} disabled={busy}>Save</button>
-          <button title="Undo (Ctrl+Z)" aria-label="Undo" onClick={()=>setHistory(current=>undoHistory(current))} disabled={!history.past.length}>↶</button>
-          <button title="Redo (Ctrl+Y)" aria-label="Redo" onClick={()=>setHistory(current=>redoHistory(current))} disabled={!history.future.length}>↷</button>
-          <button title={panMode ? "Exit Pan mode" : "Pan drawing (select, then drag)"} aria-label="Pan drawing" aria-pressed={panMode} className={panMode ? "selected" : ""} onClick={()=>setPanMode(value=>!value)}>✋ Pan</button>
-          <button title="Zoom Extents" aria-label="Zoom Extents" onClick={zoomToDrawingExtents}>Zoom Extents</button>
-          <button title="Plot / PDF" onClick={()=>exportSheetSvg(true)}>Plot</button>
+        <div className="aquacad-shell-reference-actions">
+          <details className="aquacad-shell-help"><summary>Wiring help</summary><div>Connected tools use the project CAD engine. Search by command name or alias, choose a ribbon tool, and use the command line for coordinates and numeric input. Escape cancels the active command; Ctrl+Z undoes and Ctrl+Y redoes.</div></details>
+          <button type="button" onClick={()=>{const payload=JSON.stringify(CAD_TOOL_REGISTRY,null,2);const url=URL.createObjectURL(new Blob([payload],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='rayanaqua-cad-tool-registry.json';a.click();URL.revokeObjectURL(url);}}>Export registry JSON</button>
+          <span className="aquacad-professional-chip">Professional</span>
         </div>
         <div className="aquacad-title-actions">
           <label className="aquacad-workspace-picker">Workspace
@@ -2789,7 +2785,6 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
       </div>
         </div>}
         </div>
-        <div className="aquacad-quickbar"><span>Model: {view.toUpperCase()}</span><span>{shapes.length} entities · {counts.routes} routes · {counts.structures} structures · {counts.circles} circular items</span><span>{waterCad.components.length} water objects</span><span>{units}</span><span>{snapEnabled?'OSNAP ON':'OSNAP OFF'}</span></div>
 
       </div>
 
@@ -2802,13 +2797,14 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
       {view === '2d' ? (
         <div className="panel aquacad-canvas-layout" style={{ padding: 12 }}>
           <div className="aquacad-dock aquacad-left-dock">
-            <div className="aquacad-dock-heading">Properties</div>
+            <div className="aquacad-dock-heading">Active tool</div>
             <div className="aquacad-property-list">
+              <div><span>Command</span><strong>{activeWaterTool ? 'PLACE '+activeWaterTool.toUpperCase() : draftTool !== 'none' ? draftTool.toUpperCase() : mode !== 'select' ? mode.toUpperCase() : 'SELECT'}</strong></div>
               <div><span>Selection</span><strong>{selectedShape ? selectedShape.type.toUpperCase() : selectedWaterComponent ? selectedWaterComponent.kind.toUpperCase() : 'None'}</strong></div>
               <div><span>Layer</span><strong>{selectedShape?.layer || layer}</strong></div>
               {selectedShape && <><div><span>Entity ID</span><strong>{selectedShape.id.slice(0,10)}</strong></div><div><span>Vertices</span><strong>{selectedShape.points.length}</strong></div></>}
               {selectedWaterComponent && <><div><span>Network ID</span><strong>{selectedWaterComponent.id}</strong></div><div><span>Type</span><strong>{selectedWaterComponent.kind}</strong></div></>}
-              {!selectedShape && !selectedWaterComponent && <p>Select a drawing entity or water-network object to inspect its properties.</p>}
+              {!selectedShape && !selectedWaterComponent && <p>Choose a command from the ribbon or command search, then pick points in the drawing.</p>}
             </div>
             {selectedShape && <div className="aquacad-property-editor" style={{display:'grid',gap:7,marginTop:10}}>
               <div className="aquacad-dock-heading">Selected entity · {selectedShape.type.toUpperCase()}</div>
@@ -2962,17 +2958,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
             )}
           </svg>
           </div>
-          <div className="aquacad-dock aquacad-right-dock">
-            <div className="aquacad-dock-heading">Project Explorer</div>
-            <div className="aquacad-project-tree">
-              <div className="aquacad-project-root">▾ Current drawing</div>
-              <button onClick={()=>setSelectedShapeIds([])}>CAD entities <small>{shapes.length}</small></button>
-              <button onClick={()=>setMessage('Water network components in this project')}>Water network <small>{waterCad.components.length}</small></button>
-              <div className="aquacad-project-root">▾ Network objects</div>
-              {waterCad.components.slice(0,80).map(component=><button key={component.id} className={selectedWaterId===component.id?'active':''} onClick={()=>setSelectedWaterId(component.id)}><span>{component.kind}</span><small>{component.id}</small></button>)}
-              {waterCad.components.length===0 && <p>No water components yet. Use the Water Network ribbon to add equipment.</p>}
-            </div>
-          </div>
+
 
         </div>
       ) : (
