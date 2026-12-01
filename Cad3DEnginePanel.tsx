@@ -2204,6 +2204,12 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
             previewDrawing(shapes.map(shape => byId.get(shape.id) || shape), 'SCALE');
           } else if (operation === 'RECTANGULAR ARRAY' || operation === 'ARRAY') {
             previewDrawing([...shapes, ...rectangularArray(selectedShapes, arrayRows, arrayColumns, arraySpacing, arraySpacing)], 'ARRAY');
+          } else if (operation === 'ARRAY: PATH') {
+            if(selectedShapes.length<2||selectedShapes[0].type!=='polyline')throw new Error('PATH ARRAY requires a polyline path selected first, then the objects to copy.');
+            const path=selectedShapes[0],objects=selectedShapes.slice(1),segments=path.points.slice(1).map((point,index)=>({a:path.points[index],b:point,length:Math.hypot(point.x-path.points[index].x,point.y-path.points[index].y)})),total=segments.reduce((sum,item)=>sum+item.length,0),count=Math.max(2,arrayColumns),copies:Shape[]=[];
+            if(total<=0)throw new Error('The selected array path has zero length.');
+            for(let index=1;index<count;index++){let remaining=total*index/count,point=segments[segments.length-1].b;for(const segment of segments){if(remaining<=segment.length){const t=segment.length?remaining/segment.length:0;point={x:segment.a.x+(segment.b.x-segment.a.x)*t,y:segment.a.y+(segment.b.y-segment.a.y)*t};break;}remaining-=segment.length;}const base=objects[0].points[0];copies.push(...copyEntities(objects,{x:point.x-base.x,y:point.y-base.y}));}
+            previewDrawing([...shapes,...copies],'PATH ARRAY');
           } else if (operation === 'ARRAY: POLAR') {
             const count = Math.max(2, arrayColumns);
             const pivot = selectedShapes[0].points[0];
@@ -2251,9 +2257,20 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
             const target=selectedShapes[0],[a,b]=target.points,base=commandEndpoint===0?b:a,tip=commandEndpoint===0?a:b,dx=tip.x-base.x,dy=tip.y-base.y,len=Math.hypot(dx,dy)||1;
             const next={x:tip.x+dx/len*commandDistance,y:tip.y+dy/len*commandDistance};
             previewDrawing(shapes.map(shape=>shape.id===target.id?{...shape,points:commandEndpoint===0?[next,b]:[a,next]}:shape),'LENGTHEN');
-          } else if (operation === 'REVERSE') {
+          } else if (operation === 'CLOSE POLYLINE') {
+            const target=selectedShapes[0];if(target.type!=='polyline'||target.points.length<3)throw new Error('CLOSE POLYLINE requires a polyline with at least three vertices.');
+            const first=target.points[0],last=target.points[target.points.length-1],points=Math.hypot(first.x-last.x,first.y-last.y)<1e-6?target.points:[...target.points,first];
+            previewDrawing(shapes.map(shape=>shape.id===target.id?{...shape,points}:shape),'CLOSE POLYLINE');
+          } else if (operation === 'REVERSE' || operation === 'REVERSE POLYLINE') {
             const target=selectedShapes[0];if(target.type!=='polyline')throw new Error('REVERSE requires a selected polyline.');
             previewDrawing(shapes.map(shape=>shape.id===target.id?{...shape,points:[...shape.points].reverse(),bulges:shape.bulges?[...shape.bulges].reverse():undefined}:shape),'REVERSE');
+          } else if (operation.startsWith('DRAW ORDER')) {
+            const selected=shapes.filter(shape=>selectedShapeIds.includes(shape.id)),others=shapes.filter(shape=>!selectedShapeIds.includes(shape.id));
+            if(!selected.length)throw new Error('DRAW ORDER requires selected entities.');
+            if(operation.includes('SEND TO BACK'))previewDrawing([...selected,...others],'DRAW ORDER');
+            else if(operation.includes('BRING FORWARD')){const next=[...shapes];selectedShapeIds.forEach(id=>{const index=next.findIndex(shape=>shape.id===id);if(index>=0&&index<next.length-1)[next[index],next[index+1]]=[next[index+1],next[index]];});previewDrawing(next,'DRAW ORDER');}
+            else if(operation.includes('SEND BACKWARD')){const next=[...shapes];selectedShapeIds.forEach(id=>{const index=next.findIndex(shape=>shape.id===id);if(index>0)[next[index],next[index-1]]=[next[index-1],next[index]];});previewDrawing(next,'DRAW ORDER');}
+            else previewDrawing([...others,...selected],'DRAW ORDER');
           } else if (operation === 'OVERKILL') {
             const targets=selectedShapes.length?selectedShapes:shapes,ids=new Set<string>(),seen=new Set<string>();
             targets.forEach(shape=>{const pts=shape.type==='line'?[...shape.points].sort((a,b)=>a.x-b.x||a.y-b.y):shape.points;const key=shape.type+':'+pts.map(point=>point.x.toFixed(6)+','+point.y.toFixed(6)).join(';');if(seen.has(key))ids.add(shape.id);else seen.add(key);});
@@ -2270,8 +2287,8 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
               return{id:makeId(),type:'polyline',points,layer:shape.layer};
             });
             previewDrawing([...shapes,...regions],operation);
-          } else if (operation === 'HATCH' || operation === 'GRADIENT') {
-            const spacing=Math.max(0.5,Math.abs(commandDistance)||10),lines:Shape[]=[];
+          } else if (operation.startsWith('HATCH') || operation.startsWith('GRADIENT') || operation === 'SOLID FILL') {
+            const baseSpacing=Math.max(0.5,Math.abs(commandDistance)||10),spacing=operation.startsWith('GRADIENT')?baseSpacing/3:operation==='SOLID FILL'?baseSpacing/10:baseSpacing,lines:Shape[]=[];
             selectedShapes.forEach(shape=>{
               let polygon=shape.points;
               if(shape.type==='rect'){const [a,b]=polygon;polygon=[a,{x:b.x,y:a.y},b,{x:a.x,y:b.y}];}
