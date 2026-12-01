@@ -325,10 +325,10 @@ export async function syncWaterCadShapes(
     const payload: Record<string, unknown> = { ...currentPayload };
     if (shape.type === 'circle') {
       if (!shape.points[0] || !(Number(shape.radius) > 0)) continue;
-      payload = { center: point3(shape.points[0]), radius: shape.radius };
+      Object.assign(payload, { center: point3(shape.points[0]), radius: shape.radius });
     } else if (shape.type === 'line') {
       if (shape.points.length < 2) continue;
-      payload = { start: point3(shape.points[0]), end: point3(shape.points[1]) };
+      Object.assign(payload, { start: point3(shape.points[0]), end: point3(shape.points[1]) });
     } else {
       const points = shape.type === 'rect' && shape.points.length >= 2
         ? [shape.points[0], { x: shape.points[1].x, y: shape.points[0].y }, shape.points[1], { x: shape.points[0].x, y: shape.points[1].y }]
