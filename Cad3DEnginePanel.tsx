@@ -1908,7 +1908,8 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
     const margin = 10, titleBlockHeight = 42, usableWidth = widthMm - margin * 2, usableHeight = heightMm - margin * 2 - titleBlockHeight;
     const allPoints = shapes.flatMap(shape => shape.points)
       .concat(waterCad.components.flatMap(item => item.geometry.map(p => ({ x: p.x / metresPerUnit, y: p.y / metresPerUnit }))))
-      .concat(drafting.annotations.flatMap(item => item.kind === 'text' ? [{x:item.at.x/metresPerUnit,y:item.at.y/metresPerUnit}] : item.kind === 'leader' ? item.points.map(p=>({x:p.x/metresPerUnit,y:p.y/metresPerUnit})) : item.kind === 'radial' ? [{x:item.center.x/metresPerUnit,y:item.center.y/metresPerUnit}] : item.kind === 'angular' ? [item.vertex,item.rayA,item.rayB].map(p=>({x:p.x/metresPerUnit,y:p.y/metresPerUnit})) : [{x:item.a.x/metresPerUnit,y:item.a.y/metresPerUnit},{x:item.b.x/metresPerUnit,y:item.b.y/metresPerUnit}]));
+      .concat(drafting.annotations.flatMap(item => item.kind === 'text' ? [{x:item.at.x/metresPerUnit,y:item.at.y/metresPerUnit}] : item.kind === 'leader' ? item.points.map(p=>({x:p.x/metresPerUnit,y:p.y/metresPerUnit})) : item.kind === 'radial' ? [{x:item.center.x/metresPerUnit,y:item.center.y/metresPerUnit}] : item.kind === 'angular' ? [item.vertex,item.rayA,item.rayB].map(p=>({x:p.x/metresPerUnit,y:p.y/metresPerUnit})) : [{x:item.a.x/metresPerUnit,y:item.a.y/metresPerUnit},{x:item.b.x/metresPerUnit,y:item.b.y/metresPerUnit}]))
+      .concat(cadTables.map(table=>({x:table.at.x/metresPerUnit,y:table.at.y/metresPerUnit})));
     const minX = allPoints.length ? Math.min(...allPoints.map(p=>p.x)) : 0;
     const maxX = allPoints.length ? Math.max(...allPoints.map(p=>p.x)) : 1;
     const minY = allPoints.length ? Math.min(...allPoints.map(p=>p.y)) : 0;
@@ -1990,7 +1991,13 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
     const hydraulicLegend=hydraulicOverlay?'<g><text x="'+(widthMm-88)+'" y="18" font-size="2.6" font-weight="bold">HYDRAULIC '+safe(hydraulicOverlay.metric.toUpperCase())+' · t='+hydraulicOverlay.timeSeconds+' s</text><line x1="'+(widthMm-88)+'" y1="23" x2="'+(widthMm-82)+'" y2="23" stroke="#15936d" stroke-width="1"/><text x="'+(widthMm-80)+'" y="24" font-size="2.2">Within limits</text><line x1="'+(widthMm-88)+'" y1="28" x2="'+(widthMm-82)+'" y2="28" stroke="#8a8f98" stroke-width="1"/><text x="'+(widthMm-80)+'" y="29" font-size="2.2">No result</text><line x1="'+(widthMm-88)+'" y1="33" x2="'+(widthMm-82)+'" y2="33" stroke="#d43b35" stroke-width="1"/><text x="'+(widthMm-80)+'" y="34" font-size="2.2">Outside limits</text></g>':'';
     const viewportClip = viewport ? '<defs><clipPath id="ra-model-viewport"><rect x="'+viewport.xMm+'" y="'+viewport.yMm+'" width="'+viewport.widthMm+'" height="'+viewport.heightMm+'"/></clipPath></defs>' : '';
     const viewportFrame = viewport ? '<rect x="'+viewport.xMm+'" y="'+viewport.yMm+'" width="'+viewport.widthMm+'" height="'+viewport.heightMm+'" fill="none" stroke="#333333" stroke-width="0.25"/>' : '';
-    const drawingGroup = viewport ? '<g clip-path="url(#ra-model-viewport)">'+drawing+water+annotations+'</g>' : '<g>'+drawing+water+annotations+'</g>';
+    const tableSvg=cadTables.filter(table=>allowed.has(table.layer)).map(table=>{
+      const origin=mapPoint({x:table.at.x/metresPerUnit,y:table.at.y/metresPerUnit}),rowHeight=Math.max(4,table.textHeightMm*2.5),columnWidths=table.columnWidths.map(width=>Math.max(12,width)),width=columnWidths.reduce((sum,value)=>sum+value,0),height=rowHeight*table.rows.length;
+      let cells='';
+      table.rows.forEach((row,ri)=>{let x=origin.x;row.forEach((cell,ci)=>{const w=columnWidths[ci]||30,y=origin.y+ri*rowHeight;cells+='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+rowHeight+'" fill="white" stroke="#333333" stroke-width="'+table.borderWeightMm+'"/><text x="'+(x+1)+'" y="'+(y+rowHeight*0.7)+'" font-size="'+table.textHeightMm+'" fill="#111111">'+safe(cell)+'</text>';x+=w;});});
+      return '<g data-cad-table="'+safe(table.name)+'">'+cells+'<title>'+safe(table.name)+' · '+width.toFixed(1)+' × '+height.toFixed(1)+' mm</title></g>';
+    }).join('');
+    const drawingGroup = viewport ? '<g clip-path="url(#ra-model-viewport)">'+drawing+water+annotations+tableSvg+'</g>' : '<g>'+drawing+water+annotations+tableSvg+'</g>';
     const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+widthMm+'mm" height="'+heightMm+'mm" viewBox="0 0 '+widthMm+' '+heightMm+'"><rect width="100%" height="100%" fill="white"/>'+border+titleBlock+viewportClip+drawingGroup+viewportFrame+'<g>'+keyPlan+northArrow+legend+hydraulicLegend+revisionTable+notes+scaleBar+'</g></svg>';
     if (batch) return svg;
     downloadWaterFile((sheet.drawingNumber||'drawing')+'.svg',svg,'image/svg+xml');
@@ -2874,6 +2881,9 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         </div>
         <div className="aquacad-ribbon-content">
           <input ref={fileRef} type="file" accept=".dxf,.json" hidden onChange={event => importFile(event.target.files?.[0])} />
+          <input ref={igesFileRef} type="file" accept=".igs,.iges,model/iges" hidden onChange={event=>importIgesFile(event.target.files?.[0])}/>
+          <input ref={svgFileRef} type="file" accept=".svg,image/svg+xml" hidden onChange={event=>importSvgFile(event.target.files?.[0])}/>
+          <input ref={pdfFileRef} type="file" accept=".pdf,application/pdf" hidden onChange={event=>importPdfUnderlay(event.target.files?.[0])}/
           <input ref={terrainFileRef} type="file" accept=".json,application/json" hidden onChange={event => importTerrainGridFile(event.target.files?.[0])} />
           <input ref={epanetFileRef} type="file" accept=".inp,.txt,text/plain" hidden onChange={event => importEpanetFile(event.target.files?.[0],epanetImportMode)} />
           <input ref={hydraulicResultsFileRef} type="file" accept=".json,application/json" hidden onChange={event => importHydraulicResultsFile(event.target.files?.[0])} />
@@ -2922,6 +2932,13 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
                 <button onClick={saveDrawing} disabled={busy}><i>▣</i><span>Save</span></button>
                 <button onClick={()=>fileRef.current?.click()}><i>⇩</i><span>Open / Import</span></button>
                 <button onClick={downloadDxf}><i>DXF</i><span>Export DXF</span></button>
+                <button onClick={()=>executeCadAction('export-dxf','Export SVG')}><i>SVG</i><span>Export SVG</span></button>
+                <button onClick={()=>executeCadAction('export-dxf','Export IGES')}><i>IGES</i><span>Export IGES Wireframe</span></button>
+                <button onClick={()=>executeCadAction('open-dxf','SVG Import')}><i>SVG</i><span>Import SVG</span></button>
+                <button onClick={()=>executeCadAction('open-dxf','IGES Import')}><i>IGES</i><span>Import IGES</span></button>
+                <button onClick={()=>executeCadAction('open-dxf','PDF Import')}><i>PDF</i><span>Attach PDF</span></button>
+                {pdfUnderlay&&<button onClick={()=>window.open(pdfUnderlay.dataUrl,'_blank','noopener,noreferrer')}><i>PDF</i><span>Open PDF Reference</span></button>}
+                <button onClick={()=>executeCadAction('export-dxf','Export Image')}><i>PNG</i><span>Export PNG</span></button>
               </div></div>
             </>}
             {ribbonTab==='Home' && <>
@@ -2974,6 +2991,14 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
                 <button onClick={importGisDraft}><i>⌖</i><span>GIS Draft</span></button>
                 <button onClick={()=>terrainFileRef.current?.click()}><i>▤</i><span>Terrain Grid</span></button>
               </div></div>
+              <div className="aquacad-ribbon-group"><strong>Project Blocks</strong><div className="aquacad-tool-grid">
+                <label>Block name <input aria-label="Project block name" value={blockNameDraft} onChange={e=>setBlockNameDraft(e.target.value)}/></label>
+                <label>Saved project block <select aria-label="Saved project block" value={blockDefinitions[blockDefinitions.length-1]?.id||''} onChange={e=>setBlockNameDraft(blockDefinitions.find(item=>item.id===e.target.value)?.name||blockNameDraft)}><option value="">Select block</option>{blockDefinitions.map(item=><option key={item.id} value={item.id}>{item.name} · r{item.revision}</option>)}</select></label>
+                <button onClick={()=>executeCadAction('open-insert','Create Block')}><i>▣</i><span>Create Block</span></button>
+                <button onClick={()=>executeCadAction('open-insert','Write Block')}><i>⇧</i><span>Write Block</span></button>
+                <button disabled={!blockDefinitions.length} onClick={()=>executeCadAction('open-insert','Insert Block')}><i>＋</i><span>Insert Block</span></button>
+                <button disabled={!selectedShapes.some(shape=>shape.blockInstanceId)} onClick={()=>executeCadAction('open-insert','Edit Block')}><i>✎</i><span>Edit Block</span></button>
+              </div></div>
               <div className="aquacad-ribbon-group"><strong>Drawing Sheets</strong><div className="aquacad-tool-grid">
                 <button onClick={addDrawingSheet}><i>▧</i><span>New Sheet</span></button>
                 <button onClick={createOrRefreshPaperLayout}><i>▤</i><span>Paper Layout</span></button>
@@ -2981,6 +3006,20 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
               </div></div>
             </>}
             {ribbonTab==='Annotate' && <>
+              <div className="aquacad-ribbon-group"><strong>Annotation Styles</strong><div className="aquacad-tool-grid">
+                <label>Text height (mm) <input aria-label="Text style height" type="number" min="0.5" step="0.1" value={annotationStyles.textHeightMm} onChange={e=>setAnnotationStyles(v=>({...v,textHeightMm:Number(e.target.value)}))}/></label>
+                <label>Leader text height (mm) <input aria-label="Leader text height" type="number" min="0.5" step="0.1" value={annotationStyles.leaderTextHeightMm} onChange={e=>setAnnotationStyles(v=>({...v,leaderTextHeightMm:Number(e.target.value)}))}/></label>
+                <label>Leader arrow size (mm) <input aria-label="Leader arrow size" type="number" min="0.5" step="0.1" value={annotationStyles.leaderArrowSizeMm} onChange={e=>setAnnotationStyles(v=>({...v,leaderArrowSizeMm:Number(e.target.value)}))}/></label>
+                <button onClick={()=>{setDrafting(current=>({...current,annotations:current.annotations.map(item=>item.kind==='text'?{...item,heightMm:annotationStyles.textHeightMm}:item.kind==='leader'?{...item,textHeightMm:annotationStyles.leaderTextHeightMm,arrowSizeMm:annotationStyles.leaderArrowSizeMm}:item)}));setMessage('Applied text and multileader heights and arrow size to existing annotations.');}}>Apply Styles to Existing Annotations</button>
+              </div></div>
+              <div className="aquacad-ribbon-group"><strong>Editable Project Tables</strong><div className="aquacad-tool-grid">
+                <label>Table name <input aria-label="Project table name" value={tableNameDraft} onChange={e=>setTableNameDraft(e.target.value)}/></label>
+                <label>Text height (mm) <input aria-label="Table text height" type="number" min="0.5" step="0.1" value={tableStyle.textHeightMm} onChange={e=>setTableStyle(v=>({...v,textHeightMm:Number(e.target.value)}))}/></label>
+                <label>Border weight (mm) <input aria-label="Table border weight" type="number" min="0.05" step="0.01" value={tableStyle.borderWeightMm} onChange={e=>setTableStyle(v=>({...v,borderWeightMm:Number(e.target.value)}))}/></label>
+                <button onClick={()=>executeCadAction('open-annotate','Table')}><i>▦</i><span>Create Water Schedule</span></button>
+                <button onClick={()=>executeCadAction('open-annotate','Table Style')}><i>⚙</i><span>Apply Table Style</span></button>
+                {cadTables.map(table=><div key={table.id} className="aquacad-table-editor"><strong>{table.name}</strong>{table.rows.map((row,ri)=><div key={ri} className="aquacad-table-row">{row.map((cell,ci)=><input key={ci} aria-label={table.name+' row '+(ri+1)+' column '+(ci+1)} value={cell} onChange={e=>setCadTables(current=>current.map(item=>item.id===table.id?updateCadTableCell(item,ri,ci,e.target.value):item))}/>)}</div>)}</div>)}
+              </div></div>
               <div className="aquacad-ribbon-group"><strong>Dimensions</strong><div className="aquacad-tool-grid">
                 {(['aligned','linear','angular','radius','diameter','ordinate'] as const).map(kind=><button key={kind} className={draftTool==='dimension'&&dimensionKind===kind?'selected':''} onClick={()=>{setDimensionKind(kind);setAnnotationDraft([]);if((kind==='radius'||kind==='diameter')&&placeRadialDimensionFromSelection(kind))return;setDraftTool('dimension');setMessage(kind==='radius'||kind==='diameter'?'Select circle centre, circle edge and leader landing point, or select a circle first for one-click dimensioning.':'Select the required points to place a '+kind+' dimension.')}}><i>↔</i><span>{kind[0].toUpperCase()+kind.slice(1)}</span></button>)}
               </div></div>
@@ -2990,7 +3029,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
                 <button onClick={()=>setDraftTool('none')}><i>×</i><span>Cancel</span></button>
               </div></div>
             </>}
-            {(ribbonTab==='Piping'||ribbonTab==='Water Network') && <>
+            {(ribbonTab==='Piping'||ribbonTab==='Aqua') && <>
               <div className="aquacad-ribbon-group"><strong>Pipes & Fittings</strong><div className="aquacad-tool-grid">
                 {([['━','Pipe','pipe'],['┐','Bend','bend'],['┬','Tee','tee'],['▷','Reducer','reducer']] as const).map(([icon,label,kind])=><button key={kind} onClick={()=>addWaterComponent(kind)}><i>{icon}</i><span>{label}</span></button>)}
               </div></div>
@@ -3004,6 +3043,16 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
                 <button onClick={()=>addWaterComponent('meter')}><i>◉</i><span>Meter</span></button>
                 <button onClick={()=>addWaterComponent('hydrant')}><i>●</i><span>Hydrant</span></button>
                 <button onClick={()=>addWaterComponent('chamber')}><i>▯</i><span>Chamber</span></button>
+              </div></div>
+              <div className="aquacad-ribbon-group"><strong>Automatic Pipe Routing</strong><div className="aquacad-tool-grid">
+                <label>Start component <select aria-label="Auto route start component" value={autoRouteFromId} onChange={e=>setAutoRouteFromId(e.target.value)}><option value="">Select start</option>{waterCad.components.map(item=><option key={item.id} value={item.id}>{item.properties.tag||item.id} · {item.kind}</option>)}</select></label>
+                <label>End component <select aria-label="Auto route end component" value={autoRouteToId} onChange={e=>setAutoRouteToId(e.target.value)}><option value="">Select end</option>{waterCad.components.map(item=><option key={item.id} value={item.id}>{item.properties.tag||item.id} · {item.kind}</option>)}</select></label>
+                <button disabled={!autoRouteFromId||!autoRouteToId||autoRouteFromId===autoRouteToId} onClick={()=>executeCadAction('open-water-network','Auto-Route')}>Generate Route</button>
+                <button disabled={!waterCad.components.some(item=>item.kind==='pipe')} onClick={()=>executeCadAction('open-water-network','Spool')}>Export Spool Takeoff</button>
+                <button onClick={()=>executeCadAction('open-water-network','Spec Editor')}>Spec Editor</button>
+                <button onClick={()=>executeCadAction('open-water-network','Catalog Builder')}>Catalog Builder</button>
+                <button onClick={()=>executeCadAction('open-water-network','Port Definition')}>Port Definition</button>
+                <button onClick={()=>executeCadAction('open-water-network','Change Spec')}>Change Spec</button>
               </div></div>
             </>}
             {(ribbonTab==='3D Tools'||ribbonTab==='3D Modeling') && <div className="aquacad-ribbon-group"><strong>3D workspace</strong><div className="aquacad-tool-grid">
@@ -3052,6 +3101,20 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
               <label>Standard <select value={layerTemplate} onChange={e=>setLayerTemplate(e.target.value as LayerStandard)}><option value="WATER_UTILITY">Water utility</option><option value="CIVIL_SITE">Civil / site</option><option value="MECHANICAL">Mechanical</option></select></label>
               <button onClick={applyLayerTemplate}><i>≡</i><span>Apply Standard</span></button>
               <button onClick={runEngineeringAudit}><i>✓</i><span>Audit</span></button>
+            </div></div>}
+            {ribbonTab==='Manage' && <div className="aquacad-ribbon-group"><strong>Layer States & Translation</strong><div className="aquacad-tool-grid">
+              <label>Source layer <select aria-label="Layer source" value={layerRenameTarget} onChange={e=>setLayerRenameTarget(e.target.value)}>{drafting.layers.map(item=><option key={item.name} value={item.name}>{item.name}</option>)}</select></label>
+              <label>Target layer <select aria-label="Layer migration target" value={layerRenameValue} onChange={e=>setLayerRenameValue(e.target.value)}>{drafting.layers.filter(item=>item.name!==layerRenameTarget).map(item=><option key={item.name} value={item.name}>{item.name}</option>)}</select></label>
+              <label>State name <input aria-label="Layer state name" value={layerStateName} onChange={e=>setLayerStateName(e.target.value)}/></label>
+              <label>Saved state <select aria-label="Saved layer state" value={selectedLayerStateId} onChange={e=>setSelectedLayerStateId(e.target.value)}><option value="">Latest / select state</option>{layerStates.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+              <button onClick={()=>executeCadAction('open-manage','Layer States')}>Save State</button>
+              <button disabled={!layerStates.length} onClick={()=>executeCadAction('open-manage','Restore Layer State')}>Restore Layer State</button>
+              <button onClick={()=>executeCadAction('open-manage','Previous Layer')}>Previous Layer</button>
+              <button onClick={()=>executeCadAction('open-manage','Layer Walk')}>Layer Walk</button>
+              <button onClick={()=>executeCadAction('open-manage','Layer Isolate Express')}>Layer Isolate Express</button>
+              <button onClick={()=>executeCadAction('open-manage','Unisolate')}>Unisolate</button>
+              <button onClick={()=>executeCadAction('open-manage','Layer Translator')}>Layer Translator</button>
+              <button onClick={()=>executeCadAction('open-manage','Delete')}>Migrate &amp; Delete</button>
             </div></div>}
             {ribbonTab==='Parametric' && <div className="aquacad-ribbon-group"><strong>Constraint-driven editing</strong><div className="aquacad-tool-grid">
               <label>Linear distance <input aria-label="Parametric linear distance" type="number" step="any" value={commandDistance} onChange={e=>setCommandDistance(Number(e.target.value))} style={{width:90}}/></label>
