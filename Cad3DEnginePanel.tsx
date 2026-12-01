@@ -2221,7 +2221,18 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
       }
       case 'open-manage': setRibbonTab('Manage'); setMessage('Layer and drawing management controls opened.'); break;
       case 'open-water-network': setRibbonTab('Piping'); break;
-      case 'open-view': setRibbonTab('View'); break;
+      case 'open-view': {
+        const operation = toolLabel.toLowerCase();
+        if (/orbit|extrude|revolve|sweep|loft|solid|surface|mesh|union|subtract|intersect|shell|3d/.test(operation)) {
+          setRibbonTab('3D Tools');
+          setView('3d');
+          setMessage((toolLabel || '3D modelling') + ' opened in the OCCT-backed 3D workspace.');
+        } else {
+          setRibbonTab('View');
+          setMessage((toolLabel || 'View') + ' controls opened.');
+        }
+        break;
+      }
       case 'open-output': setRibbonTab('Output'); break;
       case 'open-annotate': setRibbonTab('Annotate'); break;
       case 'open-insert': setRibbonTab('Insert'); break;
