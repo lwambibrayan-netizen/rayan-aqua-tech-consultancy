@@ -13,6 +13,38 @@ const user = {
   created_at: '2026-01-01T00:00:00.000Z',
 };
 
+test('master aquaCAD shell replaces legacy chrome and exposes only connected workspace tools', async ({ page }) => {
+  await prepareWorkspace(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: /Projects/ }).first().click();
+  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
+  await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
+
+  const shell = page.locator('.aquacad-shell');
+  await expect(shell).toHaveCount(1);
+  await expect(shell).toBeVisible();
+  await expect(shell.locator('.aquacad-right-dock')).toHaveCount(0);
+  await expect(shell.locator('.aquacad-quickbar')).toHaveCount(0);
+  await expect(shell.locator('.aquacad-layout-tabs')).toBeVisible();
+  await expect(shell.locator('.aquacad-viewcube')).toBeVisible();
+  await expect(shell.getByRole('button', { name: 'Pan drawing' })).toBeVisible();
+  await expect(shell.getByRole('button', { name: 'Zoom Extents' })).toBeVisible();
+  await expect(shell.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
+  await expect(shell.getByRole('button', { name: 'Open', exact: true })).toBeVisible();
+  const workspace = shell.getByLabel('CAD workspace');
+  await expect(workspace).toHaveValue('Drafting & Annotation');
+
+  const ribbon = shell.getByRole('tablist', { name: 'AquaCAD ribbon' });
+  await workspace.selectOption('3D Modeling');
+  await expect(ribbon.getByRole('tab', { name: '3D Tools' })).toBeVisible();
+  await expect(ribbon.getByRole('tab', { name: 'Analyze' })).toBeVisible();
+  await workspace.selectOption('Piping & Aqua');
+  await expect(ribbon.getByRole('tab', { name: 'Piping' })).toBeVisible();
+  await expect(ribbon.getByRole('tab', { name: 'Aqua' })).toBeVisible();
+  await expect(ribbon.getByRole('tab', { name: 'P&ID' })).toBeDisabled();
+  await expect(ribbon.getByRole('tab', { name: 'Output' })).toBeVisible();
+});
+
 async function prepareWorkspace(page, initialDrawing = null, initialDocuments = {}) {
   await page.addInitScript(() => {
     const now = Math.floor(Date.now() / 1000);
