@@ -44,6 +44,9 @@ type Shape = {
   bulges?: number[];
   ellipse?: { center: Point2D; majorRadius: number; minorRadius: number; rotationRad: number };
   layer: string;
+  color?: string;
+  lineType?: string;
+  lineWeightMm?: number;
 };
 type Props = {
   projectId: string;
@@ -652,6 +655,30 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
           case 'ANNO': setAnnotationsVisible(enabled); break;
           case 'LWT': setShowLineweights(enabled); break;
           default: setMessage(String(data.key||'Setting')+' is currently a shell display/control option; the project engine does not yet apply it to model geometry.');
+        }
+        return;
+      }
+      if (data.type === 'AQUACAD_PROPERTY') {
+        const key=String(data.key||'');
+        const value=String(data.value||'ByLayer');
+        const selectedIds=Array.isArray(data.selectedIds)?data.selectedIds.map(String):[];
+        const colors:Record<string,string>={Red:'#e53935',Yellow:'#fdd835',Green:'#43a047',Cyan:'#00acc1',Blue:'#1e88e5',Magenta:'#d81b60',White:'#ffffff'};
+        const patch:Partial<Shape>={};
+        if(key==='color')patch.color=value==='ByLayer'||value==='ByBlock'?undefined:(colors[value]||undefined);
+        else if(key==='lineType')patch.lineType=value==='ByLayer'||value==='ByBlock'?undefined:value.toUpperCase();
+        else if(key==='lineWeightMm'){const match=value.match(/([0-9]+(?:\\.[0-9]+)?)/);patch.lineWeightMm=match?Number(match[1]):undefined;}
+        else return;
+        if(selectedIds.length){
+          setShapes(current=>current.map(shape=>selectedIds.includes(shape.id)?{...shape,...patch}:shape));
+          setMessage(key+' applied to '+selectedIds.length+' selected drawing '+(selectedIds.length===1?'entity.':'entities.'));
+        }else{
+          setDrafting(current=>({...current,layers:current.layers.map(item=>item.name===(typeof data.currentLayer==='string'?data.currentLayer:layer)?{
+            ...item,
+            ...(key==='color'?{color:patch.color||'#ffffff'}:{}),
+            ...(key==='lineType'?{lineType:patch.lineType||'CONTINUOUS'}:{}),
+            ...(key==='lineWeightMm'?{lineWeightMm:patch.lineWeightMm||0.25}:{}),
+          }:item)}));
+          setMessage(key+' set as the current layer default.');
         }
         return;
       }
@@ -2202,9 +2229,10 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
   });
   const renderedShapes = visibleShapes.map(shape => {
     const layerStyle = drafting.layers.find(item => item.name === (shape.layer || '0'));
-    const color = layerStyle?.color || '#ffffff';
-    const lineWeight = showLineweights ? Math.max(0.7, (layerStyle?.lineWeightMm || 0.25) * 5) : 1;
-    const dashArray = layerStyle?.lineType === 'DASHED' || layerStyle?.lineType === 'HIDDEN' ? '8 5' : layerStyle?.lineType === 'CENTER' ? '12 4 2 4' : layerStyle?.lineType === 'PHANTOM' ? '12 4 2 4 2 4' : undefined;
+    const color = shape.color || layerStyle?.color || '#ffffff';
+    const lineWeight = showLineweights ? Math.max(0.7, (shape.lineWeightMm || layerStyle?.lineWeightMm || 0.25) * 5) : 1;
+    const lineType=shape.lineType||layerStyle?.lineType;
+    const dashArray = lineType === 'DASHED' || lineType === 'HIDDEN' ? '8 5' : lineType === 'CENTER' ? '12 4 2 4' : lineType === 'PHANTOM' ? '12 4 2 4 2 4' : undefined;
     if (shape.type === 'circle') {
       return <circle data-shape-id={shape.id} key={shape.id} cx={shape.points[0].x} cy={shape.points[0].y} r={shape.radius || 12} fill="none" stroke={selectedShapeIds.includes(shape.id) ? '#d04d3f' : color} strokeWidth={selectedShapeIds.includes(shape.id) ? 4 : lineWeight} strokeDasharray={dashArray} />;
     }
