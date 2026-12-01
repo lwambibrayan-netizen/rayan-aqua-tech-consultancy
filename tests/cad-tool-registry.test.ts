@@ -41,7 +41,7 @@ describe('AquaCAD Workspace Shell V3 command integration', () => {
     expect(new Set(V3_SHELL_COMMANDS.map(tool => tool.id)).size).toBe(V3_SHELL_COMMANDS.length);
     expect(ALL_CAD_TOOL_REGISTRY.length).toBeGreaterThanOrEqual(V3_SHELL_COMMANDS.length);
     for (const tool of V3_SHELL_COMMANDS) {
-      expect(tool.id).toMatch(/^aq\\./);
+      expect(tool.id).toMatch(/^aq\./);
       expect(tool.label.trim()).not.toBe('');
       expect(tool.action.trim()).not.toBe('');
     }
