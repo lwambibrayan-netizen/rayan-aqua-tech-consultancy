@@ -761,8 +761,11 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
           const nativeIds = new Set(editor.document.listEntities().map(entity => entity.id));
           void editor.setSelection(ids.filter(id => nativeIds.has(id))).catch(error => setMessage(error instanceof Error ? 'KJDraw selection sync failed: ' + error.message : 'KJDraw selection sync failed.'));
         }
-        setSelectedShapeIds(ids);
-        setSelectedShapeId(ids[0] || '');
+        const waterId = ids.find(id => id.startsWith('water-'));
+        const drawingIds = ids.filter(id => !id.startsWith('water-'));
+        setSelectedWaterId(waterId ? waterId.slice('water-'.length) : '');
+        setSelectedShapeIds(drawingIds);
+        setSelectedShapeId(drawingIds[0] || '');
         setMessage(ids.length ? 'Model Explorer selected ' + ids.length + ' drawing ' + (ids.length === 1 ? 'entity.' : 'entities.') : 'Model Explorer selection cleared.');
         return;
       }
@@ -4150,7 +4153,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
               setKjdrawStats({ revision: event.revision, entityCount: event.entityCount });
               setMessage('KJDraw 2D drawing updated. Save the project to persist the native drawing.');
             }}
-            onSelectionChange={event => { const ids = [...event.ids]; setSelectedShapeIds(ids); setSelectedShapeId(ids[0] || ''); }}
+            onSelectionChange={event => { const ids = [...event.ids]; const waterId = ids.find(id => id.startsWith('water-')); const drawingIds = ids.filter(id => !id.startsWith('water-')); setSelectedWaterId(waterId ? waterId.slice('water-'.length) : ''); setSelectedShapeIds(drawingIds); setSelectedShapeId(drawingIds[0] || ''); }}
             onError={error => setMessage(error instanceof Error ? 'KJDraw error: ' + error.message : 'KJDraw drawing error.')} />
         </div>}
       </div>
