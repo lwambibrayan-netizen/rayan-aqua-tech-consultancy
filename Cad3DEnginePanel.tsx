@@ -880,6 +880,19 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
       if (data.type === 'AQUACAD_COMMAND') {
         const id = String(data.id || '');
         const editor = kjdrawEditorRef.current;
+        if (editor && id === 'aq.file.new') {
+          if (window.confirm('Start a new blank KJDraw drawing? Unsaved 2D changes will be discarded.')) {
+            const next = createKJDrawProjectDocument(projectId, units === 'mm' ? 'millimeter' : 'meter');
+            setKjdrawProject(next);
+            setHistory(createHistory<Shape[]>([]));
+            setKjdrawStats({ revision: next.document.revision, entityCount: 0 });
+            setSelectedShapeIds([]);
+            setSelectedShapeId('');
+            setMessage('New blank KJDraw drawing created. Save the project to persist it.');
+          }
+          return;
+        }
+        if (editor && id === 'aq.file.save') { void saveDrawing(); return; }
         if (editor && (id === 'aq.file.undo' || id === 'aq.file.redo')) {
           void (id === 'aq.file.undo' ? editor.undo() : editor.redo());
           return;
@@ -897,11 +910,13 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         const kjTool = ({
           'aq.draw.line': 'line', 'aq.draw.polyline': 'polyline', 'aq.draw.circle': 'circle',
           'aq.draw.rectangle': 'rectangle', 'aq.draw.arc': 'arc', 'aq.draw.ellipse': 'ellipse',
-          'aq.draw.spline': 'spline', 'aq.draw.text': 'text', 'aq.ann.text': 'text',
+          'aq.draw.spline': 'spline', 'aq.draw.polygon': 'polygon', 'aq.draw.point': 'point',
+          'aq.draw.ray': 'ray', 'aq.draw.xline': 'xline', 'aq.draw.leader': 'leader',
+          'aq.draw.text': 'text', 'aq.ann.text': 'text',
           'aq.ann.single-line-text': 'text', 'aq.draw.hatch': 'hatch',
           'aq.draw.dimension': 'dimension', 'aq.mod.move': 'move', 'aq.mod.copy': 'copy',
           'aq.select': 'select', 'aq.nav.pan': 'pan', 'aq.inq.measure': 'measure',
-        } as Record<string, 'line'|'polyline'|'circle'|'rectangle'|'arc'|'ellipse'|'spline'|'text'|'hatch'|'dimension'|'move'|'copy'|'select'|'pan'|'measure'>)[id];
+        } as Record<string, 'line'|'polyline'|'circle'|'rectangle'|'arc'|'ellipse'|'spline'|'polygon'|'point'|'ray'|'xline'|'leader'|'text'|'hatch'|'dimension'|'move'|'copy'|'select'|'pan'|'measure'>)[id];
         if (kjTool && editor) {
           editor.setTool(kjTool);
           setMessage('KJDraw 2D engine: ' + String(data.label || kjTool) + ' tool active.');
@@ -921,18 +936,30 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         const commandTools: Record<string, 'line'|'polyline'|'circle'|'rectangle'|'arc'|'ellipse'|'spline'|'text'|'hatch'|'dimension'|'move'|'copy'|'select'|'pan'|'measure'> = {
           LINE: 'line', L: 'line', PLINE: 'polyline', POLYLINE: 'polyline', PL: 'polyline',
           CIRCLE: 'circle', C: 'circle', RECTANGLE: 'rectangle', RECTANG: 'rectangle', REC: 'rectangle',
+          POLYGON: 'polygon', POL: 'polygon', POINT: 'point', PO: 'point', RAY: 'ray', XLINE: 'xline',
           ARC: 'arc', A: 'arc', ELLIPSE: 'ellipse', EL: 'ellipse', SPLINE: 'spline', SPL: 'spline',
-          TEXT: 'text', MTEXT: 'text', HATCH: 'hatch', H: 'hatch', DIM: 'dimension',
+          TEXT: 'text', MTEXT: 'text', HATCH: 'hatch', H: 'hatch', DIM: 'dimension', LEADER: 'leader', MLEADER: 'leader',
           MOVE: 'move', M: 'move', COPY: 'copy', CO: 'copy', SELECT: 'select', PAN: 'pan', DIST: 'measure', MEASURE: 'measure',
         };
-        if ((command === 'ERASE' || command === 'E') && kjdrawEditorRef.current) {
+        if ((command === 'NEW' || command === 'N' || command === 'QNEW') && kjdrawEditorRef.current) {
+          if (window.confirm('Start a new blank KJDraw drawing? Unsaved 2D changes will be discarded.')) {
+            const next = createKJDrawProjectDocument(projectId, units === 'mm' ? 'millimeter' : 'meter');
+            setKjdrawProject(next);
+            setHistory(createHistory<Shape[]>([]));
+            setKjdrawStats({ revision: next.document.revision, entityCount: 0 });
+            setSelectedShapeIds([]);
+            setSelectedShapeId('');
+            setMessage('New blank KJDraw drawing created. Save the project to persist it.');
+          }
+        } else if ((command === 'ERASE' || command === 'E') && kjdrawEditorRef.current) {
           const ids = kjdrawEditorRef.current.getSelection();
           if (ids.length) void kjdrawEditorRef.current.execute('ERASE', { ids });
           else setMessage('Select one or more KJDraw objects before Erase.');
         } else if (command && kjdrawEditorRef.current && commandTools[command]) {
           kjdrawEditorRef.current.setTool(commandTools[command]);
           setMessage('KJDraw command active: ' + command + '.');
-        } else if (command === 'UNDO' && kjdrawEditorRef.current) void kjdrawEditorRef.current.undo();
+        } else if ((command === 'SAVE' || command === 'QSAVE') && kjdrawEditorRef.current) void saveDrawing();
+        else if (command === 'UNDO' && kjdrawEditorRef.current) void kjdrawEditorRef.current.undo();
         else if ((command === 'REDO' || command === 'U') && kjdrawEditorRef.current) void kjdrawEditorRef.current.redo();
         else if (value) executeCadCommand(value);
         else executeCadCommand('');
@@ -3963,10 +3990,10 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
     <>
       <div className="aquacad-v3-shell-frame" style={{ width: '100%', height: '78vh', minHeight: 640, maxHeight: '1000px', overflow: 'hidden', border: '1px solid #415062', borderRadius: 4, position: 'relative' }}>
         <iframe ref={v3FrameRef} title="AquaCAD Workspace Shell V3" src="/aquacad-workspace-shell-v3.html" onLoad={() => v3FrameRef.current?.contentWindow?.postMessage({ type: 'AQUACAD_ENGINE_STATUS', message: message || 'Project CAD engine connected.' }, window.location.origin)} style={{ width: '100%', height: '100%', display: 'block', border: 0 }} />
-        {kjdrawProject && kjdrawViewport.width > 0 && <div className="aquacad-kjdraw-viewport" style={{ position: 'absolute', left: kjdrawViewport.left, top: kjdrawViewport.top, width: kjdrawViewport.width, height: Math.max(0, kjdrawViewport.height - 90), zIndex: 4, pointerEvents: 'auto', overflow: 'hidden' }}>
+        {kjdrawProject && kjdrawViewport.width > 0 && <div className="aquacad-kjdraw-viewport" data-kjdraw-document-id={kjdrawProject.document.id} data-kjdraw-revision={kjdrawStats.revision} data-kjdraw-entity-count={kjdrawStats.entityCount} style={{ position: 'absolute', left: kjdrawViewport.left, top: kjdrawViewport.top, width: kjdrawViewport.width, height: Math.max(0, kjdrawViewport.height - 90), zIndex: 4, pointerEvents: 'auto', overflow: 'hidden' }}>
           <KJDraw ref={kjdrawEditorRef} document={kjdrawProject.document} locale="en" theme="dark" layout="focus" toolbar={false} layers={false} properties={false} grid={true} title="AquaCAD 2D" style={{ width: '100%', height: '100%' }}
-            onReady={editor => { kjdrawEditorRef.current = editor; editor.fit(); }}
-            onChange={event => { const nextShapes = exportAquaCadShapes(event.document) as Shape[]; setShapes(nextShapes); setMessage('KJDraw 2D drawing updated. Save the project to persist the native drawing.'); }}
+            onReady={editor => { kjdrawEditorRef.current = editor; editor.fit(); setKjdrawStats({ revision: editor.document?.revision ?? 0, entityCount: editor.document?.listEntities().length ?? 0 }); }}
+            onChange={event => { const nextShapes = exportAquaCadShapes(event.document) as Shape[]; setShapes(nextShapes); setKjdrawStats({ revision: event.revision, entityCount: event.entityCount }); setMessage('KJDraw 2D drawing updated. Save the project to persist the native drawing.'); }}
             onSelectionChange={event => v3FrameRef.current?.contentWindow?.postMessage({ type: 'AQUACAD_SELECTION_SYNC', selectedIds: [...event.ids] }, window.location.origin)}
             onError={error => setMessage(error instanceof Error ? 'KJDraw error: ' + error.message : 'KJDraw drawing error.')} />
         </div>}
