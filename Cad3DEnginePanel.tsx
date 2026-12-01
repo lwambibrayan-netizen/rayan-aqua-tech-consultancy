@@ -998,7 +998,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
     };
     window.addEventListener('message', onShellMessage);
     return () => window.removeEventListener('message', onShellMessage);
-  }, [onExitWorkspace, message, mode, shapes, selectedShapeIds, layer, drafting.layers, waterCad.components]);
+  }, [onExitWorkspace, message, mode, shapes, selectedShapeIds, layer, drafting.layers, waterCad.components, projectId, units]);
 
   useEffect(() => {
     v3FrameRef.current?.contentWindow?.postMessage({ type: 'AQUACAD_ENGINE_STATUS', message }, window.location.origin);
