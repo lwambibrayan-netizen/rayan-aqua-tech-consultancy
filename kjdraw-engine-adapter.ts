@@ -160,8 +160,8 @@ export function exportAquaCadShapes(document: KJDocument): AquaCad2DShape[] {
       if (points.length >= 2) {
         const closed = payload.closed === true;
         const isRectangle = closed && points.length === 4 &&
-          points[0].x === points[1].x && points[1].y === points[2].y &&
-          points[2].x === points[3].x && points[3].y === points[0].y;
+          points[0].y === points[1].y && points[1].x === points[2].x &&
+          points[2].y === points[3].y && points[3].x === points[0].x;
         shapes.push({
           id,
           type: isRectangle ? 'rect' : 'polyline',
