@@ -10,7 +10,7 @@ export type CadToolAction =
   | 'water-pipe' | 'water-bend' | 'water-tee' | 'water-reducer' | 'water-valve' | 'water-pump' | 'water-tank'
   | 'run-epanet' | 'import-epanet' | 'export-epanet' | 'export-dxf' | 'export-pid'
   | 'export-profile' | 'export-isometric' | 'export-boq' | 'clash-check' | 'drawing-audit' | 'new-drawing'
-  | 'open-modify' | 'open-manage' | 'open-water-network' | 'open-view' | 'open-output' | 'open-annotate' | 'open-insert';
+  | 'new-drawing' | 'open-modify' | 'open-manage' | 'open-water-network' | 'open-view' | 'open-output' | 'open-annotate' | 'open-insert';
 
 export type CadToolDefinition = {
   id: string;
@@ -9225,7 +9225,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "Home",
     "group": "Quick Access",
-    "action": "open-modify",
+    "action": "new-drawing",
     "keywords": [
       "file",
       "share",
