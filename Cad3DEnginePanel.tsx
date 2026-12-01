@@ -2239,7 +2239,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
 
       <div className="aquacad-ribbon">
         <div className="aquacad-ribbon-tabs" role="tablist" aria-label="AquaCAD ribbon">
-          {((workspace === 'Drafting & Annotation' ? ['Home','Modify','Insert','Annotate','Drafting','View','Manage','Output'] : workspace === '3D Modeling' ? ['Home','Insert','3D Modeling','Analyze','View','Output'] : workspace === 'Piping & Aqua' ? ['Home','Insert','Annotate','Water Network','3D Modeling','Analyze','View','Output'] : ['Home','View']) as Array<'Home'|'Modify'|'Insert'|'Annotate'|'Drafting'|'Water Network'|'3D Modeling'|'Analyze'|'View'|'Output'|'Manage'>).map(tab => <button key={tab} role="tab" aria-selected={ribbonTab===tab} className={ribbonTab===tab?'active':''} onClick={()=>setRibbonTab(tab)}>{tab}</button>)}
+          {(workspace === 'Drafting & Annotation' ? [{id:'Home',label:'Home'},{id:'Insert',label:'Insert'},{id:'Annotate',label:'Annotate'},{id:'Drafting',label:'Drafting'},{id:'Parametric',label:'Parametric',disabled:true},{id:'View',label:'View'},{id:'Manage',label:'Manage'},{id:'Output',label:'Output'},{id:'Collaborate',label:'Collaborate',disabled:true},{id:'Add-ins',label:'Add-ins',disabled:true}] : workspace === '3D Modeling' ? [{id:'Home',label:'Home'},{id:'3D Modeling',label:'3D Tools'},{id:'Insert',label:'Insert'},{id:'View',label:'View'},{id:'Manage',label:'Manage'},{id:'Output',label:'Output'}] : workspace === 'Piping & Aqua' ? [{id:'Home',label:'Home'},{id:'Insert',label:'Insert'},{id:'Annotate',label:'Annotate'},{id:'View',label:'View'},{id:'Water Network',label:'Piping'},{id:'Output',label:'P&ID'},{id:'Analyze',label:'Aqua'},{id:'Manage',label:'Manage'}] : [{id:'Home',label:'Home'},{id:'View',label:'View'}]).map(tab => <button key={tab.label} type="button" role="tab" aria-selected={ribbonTab===tab.id} aria-disabled={Boolean(tab.disabled)} disabled={Boolean(tab.disabled)} className={ribbonTab===tab.id?'active':''} onClick={()=>{if(!tab.disabled)setRibbonTab(tab.id as typeof ribbonTab);}}>{tab.label}</button>)}
         </div>
         <div className="aquacad-ribbon-content">
           <input ref={fileRef} type="file" accept=".dxf,.json" hidden onChange={event => importFile(event.target.files?.[0])} />
@@ -2824,6 +2824,13 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
             </div>
           </div>
           <div className="aquacad-drawing-stage">
+            <div className="aquacad-view-controls" aria-label="Viewport controls">
+              <button type="button" onClick={()=>setView('2d')} className={view==='2d'?'active':''}>[−] Top</button>
+              <button type="button" onClick={()=>setView('2d')}>2D Wireframe</button>
+              <button type="button" onClick={()=>setView('3d')}>3D View</button>
+            </div>
+            <button type="button" className="aquacad-viewcube" onClick={()=>setView(current=>current==='2d'?'3d':'2d')} aria-label="Toggle 2D and 3D view">ViewCube <small>{view==='2d'?'TOP':'3D'}</small></button>
+            <div className="aquacad-ucs-overlay">UCS&nbsp; X→&nbsp; Y↑</div>
 <svg
             ref={svgRef}
             tabIndex={0}
