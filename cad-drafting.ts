@@ -16,7 +16,7 @@ export type DraftAnnotation =
   | { id: string; kind: 'radial'; layer: string; circleId?: string; center: DraftPoint; radiusM: number; dimensionType: 'radius' | 'diameter'; leaderAngleRad: number; precision: number }
   | { id: string; kind: 'angular'; layer: string; vertex: DraftPoint; rayA: DraftPoint; rayB: DraftPoint; offsetM: number; precision: number; association?: { vertex?: DraftAnchorReference; rayA?: DraftAnchorReference; rayB?: DraftAnchorReference } }
   | { id: string; kind: 'text'; layer: string; at: DraftPoint; text: string; heightMm: number; rotationDeg: number }
-  | { id: string; kind: 'leader'; layer: string; points: DraftPoint[]; text: string; textHeightMm: number };
+  | { id: string; kind: 'leader'; layer: string; points: DraftPoint[]; text: string; textHeightMm: number; arrowSizeMm?: number };
 export type SheetSize = 'A0' | 'A1' | 'A2' | 'A3' | 'A4' | 'ANSI_A' | 'ANSI_B' | 'ANSI_C' | 'ANSI_D' | 'ANSI_E' | 'ARCH_A' | 'ARCH_B' | 'ARCH_C' | 'ARCH_D' | 'ARCH_E' | 'CUSTOM';
 export type DrawingSheet = {
   size: SheetSize; orientation: 'landscape' | 'portrait'; widthMm?: number; heightMm?: number;

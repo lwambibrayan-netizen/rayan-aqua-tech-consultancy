@@ -901,3 +901,94 @@ test('mobile engineer can open AquaCAD and reach core drawing controls without p
     expect(dimensions.body, `body overflow at ${width}px`).toBeLessThanOrEqual(dimensions.viewport + 1);
   }
 });
+
+test('advanced CAD command groups expose functional block, layer, table, inquiry, exchange and water workflows', async ({ page }) => {
+  test.setTimeout(180_000);
+  await prepareWorkspace(page);
+  await page.goto('/?cadShell=react');
+  await page.getByRole('button', { name: /Projects/ }).first().click();
+  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
+  await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
+
+  const shell=page.locator('.aquacad-shell');
+  const ribbon=shell.getByRole('tablist',{name:'AquaCAD ribbon'});
+  await ribbon.getByRole('tab',{name:'Insert'}).click();
+  await expect(shell.getByText('Project Blocks')).toBeVisible();
+  await expect(shell.getByRole('button',{name:'Create Block'})).toBeVisible();
+  await expect(shell.getByRole('button',{name:'Write Block'})).toBeVisible();
+
+  await ribbon.getByRole('tab',{name:'Manage'}).click();
+  await expect(shell.getByText('Layer States & Translation')).toBeVisible();
+  await expect(shell.getByRole('button',{name:'Save State'})).toBeVisible();
+  await expect(shell.getByRole('button',{name:'Migrate & Delete'})).toBeVisible();
+
+  await ribbon.getByRole('tab',{name:'Annotate'}).click();
+  await expect(shell.getByText('Annotation Styles')).toBeVisible();
+  await expect(shell.getByText('Editable Project Tables')).toBeVisible();
+  await expect(shell.getByRole('button',{name:'Create Water Schedule'})).toBeVisible();
+
+  await page.getByLabel('CAD workspace').selectOption('Piping & Aqua');
+  await ribbon.getByRole('tab',{name:'Aqua'}).click();
+  await expect(shell.getByText('Automatic Pipe Routing')).toBeVisible();
+  await expect(shell.getByRole('button',{name:'Generate Route'})).toBeDisabled();
+
+  await ribbon.getByRole('tab',{name:'Output'}).click();
+  await expect(shell.getByRole('button',{name:'Export IGES Wireframe'})).toBeVisible();
+  await expect(shell.getByRole('button',{name:'Import SVG'})).toBeVisible();
+  await expect(shell.getByRole('button',{name:'Attach PDF'})).toBeVisible();
+});
+
+
+test('Measure Volume opens the B-rep inspector and reports the computed volume of a solid', async ({ page }) => {
+  test.setTimeout(180_000);
+  await prepareWorkspace(page);
+  await page.goto('/?cadShell=react');
+  await page.getByRole('button', { name: /Projects/ }).first().click();
+  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
+  await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
+  const shell=page.locator('.aquacad-shell');
+  const command=shell.locator('input[placeholder^="Search commands…"]');
+  await command.fill('Measure: Volume');
+  await shell.locator('#aquacad-command-suggestions').getByRole('option',{name:/^Measure: Volume/}).click();
+  await expect(shell.getByText('OpenCascade solid kernel')).toBeVisible();
+  await shell.getByRole('button',{name:'Create 2 m box'}).click();
+  await expect(shell.getByText('8.0000 m³')).toBeVisible({timeout:60_000});
+});
+
+test('Aqua auto-route creates a clearance-checked pipe and spool export uses the saved network geometry', async ({ page }) => {
+  test.setTimeout(180_000);
+  const initialDrawing={
+    waterCad:{
+      schemaVersion:1,units:'m',horizontalUnits:'m',horizontalCrs:'EPSG:32737',verticalDatum:'EGM2008',
+      components:[
+        {id:'SRC-A',kind:'source',geometry:[{x:0,y:0,z:120}],properties:{tag:'SRC-A',hydraulicHeadM:120}},
+        {id:'J-A',kind:'junction',geometry:[{x:100,y:20,z:110}],properties:{tag:'J-A',hydraulicElevationM:110}},
+        {id:'V-A',kind:'valve',geometry:[{x:40,y:0,z:115}],properties:{tag:'V-A',valveType:'gate'}},
+        {id:'V-B',kind:'valve',geometry:[{x:60,y:0,z:114}],properties:{tag:'V-B',valveType:'gate'}},
+      ],
+    },
+  };
+  const workspace=await prepareWorkspace(page,initialDrawing);
+  await page.goto('/?cadShell=react');
+  await page.getByRole('button',{name:/Projects/}).first().click();
+  await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
+  await page.getByRole('button',{name:/CAD & 3D workspace/}).click();
+  await page.getByLabel('CAD workspace').selectOption('Piping & Aqua');
+  const ribbon=page.getByRole('tablist',{name:'AquaCAD ribbon'});
+  await ribbon.getByRole('tab',{name:'Aqua'}).click();
+  const waterPanel=page.locator('.aquacad-shell .aquacad-ribbon-content');
+  await waterPanel.getByLabel('Auto route start component').selectOption('SRC-A');
+  await waterPanel.getByLabel('Auto route end component').selectOption('J-A');
+  await waterPanel.getByRole('button',{name:'Generate Route'}).click();
+  await expect(page.locator('.aquacad-shell .alert').first()).toContainText('Auto-Route created');
+  const downloadPromise=page.waitForEvent('download');
+  await waterPanel.getByRole('button',{name:'Export Spool Takeoff'}).click();
+  const download=await downloadPromise;
+  expect(download.suggestedFilename()).toBe('rayanaqua-spool-takeoff.csv');
+  const content=await readFile(await download.path(),'utf8');
+  expect(content).toContain('AUTO-');
+  expect(content).toContain('Length (m)');
+  await page.locator('button[title="Save drawing"]').click();
+  await expect(page.locator('.aquacad-shell .alert').first()).toContainText('Drawing, water network and drafting annotations saved to this project.');
+  expect(workspace.getSavedCadDocument()?.waterCad?.components?.some(component=>component.kind==='pipe'&&component.fromNodeId==='SRC-A'&&component.toNodeId==='J-A')).toBe(true);
+});
