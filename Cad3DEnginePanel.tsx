@@ -408,6 +408,8 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
   const [waterCad, setWaterCad] = useState<WaterCadDocument>(() => initialData?.waterCad ? { ...initialData.waterCad, horizontalCrs: initialData.waterCad.horizontalCrs ?? 'LOCAL_METRIC', horizontalUnits: initialData.waterCad.horizontalUnits ?? 'm' } : { schemaVersion: 1, units: 'm', verticalDatum: 'Project datum - confirm before design', horizontalCrs: 'LOCAL_METRIC', horizontalUnits: 'm' as const, components: [] });
   const [terrainGrid, setTerrainGrid] = useState<TerrainGrid | null>(() => initialData?.terrainGrid || null);
   const [occtStepModels, setOcctStepModels] = useState<SavedOcctModels>(() => initialData?.occtStepModels || {a:null,b:null,active:'a'});
+  const [occtCommandRequest, setOcctCommandRequest] = useState<{name:string;token:number}|null>(null);
+  const occtCommandCounter = useRef(0);
   // The project document is loaded asynchronously after the workspace can mount.
   // Hydrate the 3D STEP payload when that saved document arrives; useState's
   // initializer alone would leave the workbench permanently empty after reload.
@@ -2158,7 +2160,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
       case 'water-valve': addWaterComponent('valve'); break;
       case 'water-pump': addWaterComponent('pump'); break;
       case 'water-tank': addWaterComponent('tank'); break;
-      case 'run-epanet': setRibbonTab('Aqua'); void runProjectHydraulics(); break;
+      case 'run-epanet': setRibbonTab('Analyze'); void runProjectHydraulics(); break;
       case 'import-epanet': setEpanetImportMode('replace'); epanetFileRef.current?.click(); break;
       case 'export-epanet': downloadEpanetInput(); break;
       case 'export-dxf': downloadDxf(); break;
@@ -2360,13 +2362,27 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         }
         break;
       }
-      case 'open-water-network': setRibbonTab('Piping'); break;
+      case 'open-water-network': setRibbonTab('Water Network'); break;
       case 'open-view': {
-        const operation = toolLabel.toLowerCase();
-        if (/orbit|extrude|revolve|sweep|loft|solid|surface|mesh|union|subtract|intersect|slice|interfere|clean|separate|shell|fillet|chamfer|hole|thread|rib|draft|pattern|mirror feature|direct edit|section|flatshot|3d/.test(operation)) {
-          setRibbonTab('3D Tools');
-          setView('3d');
-          setMessage((toolLabel || '3D modelling') + ' opened in the OCCT-backed 3D workspace.');
+        const operation = toolLabel.trim().toLowerCase();
+        const primitive = operation.match(/\\b(box|cube|cylinder|sphere|cone|torus|ellipsoid)\\b/);
+        if (primitive) {
+          const name=primitive[1]==='cube'?'box':primitive[1];
+          if(['box','cylinder','sphere','cone','torus','ellipsoid'].includes(name)) {
+            setRibbonTab('3D Modeling'); setView('3d');
+            setOcctCommandRequest({name,token:++occtCommandCounter.current});
+            setMessage('Creating '+name+' with the OpenCascade B-rep kernel. The model will be saved into this project drawing state.');
+          } else {
+            setRibbonTab('3D Modeling'); setView('3d');
+            setMessage(toolLabel+' is not yet available as a native OpenCascade primitive; no substitute geometry was created.');
+          }
+        } else if (/union|subtract|intersect/.test(operation)) {
+          setRibbonTab('3D Modeling'); setView('3d');
+          setOcctCommandRequest({name:operation.includes('union')?'fuse':operation.includes('subtract')?'cut':'common',token:++occtCommandCounter.current});
+          setMessage('Running the requested OpenCascade boolean operation on the loaded operand solids.');
+        } else if (/orbit|extrude|revolve|sweep|loft|solid|surface|mesh|slice|interfere|clean|separate|shell|fillet|chamfer|hole|thread|rib|draft|pattern|mirror feature|direct edit|section|flatshot|3d/.test(operation)) {
+          setRibbonTab('3D Modeling'); setView('3d');
+          setMessage((toolLabel || '3D modelling') + ' opened in the OCCT-backed 3D workspace. Choose a supported operation there.');
         } else {
           setRibbonTab('View');
           setMessage((toolLabel || 'View') + ' controls opened.');
@@ -3251,7 +3267,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
           <strong>Interactive 3D model viewport</strong>
           <span className="muted" style={{ fontSize: 12 }}> Drag to orbit · scroll/pinch to zoom</span>
           <div ref={hostRef} style={{ width: '100%', height: 'min(65vh, 620px)', minHeight: 350, marginTop: 10, borderRadius: 8, overflow: 'hidden' }} />
-          <OcctKernelWorkbench initialModels={occtStepModels} onModelsChange={setOcctStepModels} />
+          <OcctKernelWorkbench initialModels={occtStepModels} onModelsChange={setOcctStepModels} commandRequest={occtCommandRequest} />
           <p className="muted" style={{ fontSize: 12 }}>
             {waterCad.horizontalUnits==='unknown'
               ? 'Plan coordinates are unreferenced and their horizontal scale is provisional; terrain alignment is disabled until units and CRS are verified.'
