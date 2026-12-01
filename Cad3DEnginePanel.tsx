@@ -666,7 +666,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         const patch:Partial<Shape>={};
         if(key==='color')patch.color=value==='ByLayer'||value==='ByBlock'?undefined:(colors[value]||undefined);
         else if(key==='lineType')patch.lineType=value==='ByLayer'||value==='ByBlock'?undefined:value.toUpperCase();
-        else if(key==='lineWeightMm'){const match=value.match(/([0-9]+(?:\\.[0-9]+)?)/);patch.lineWeightMm=match?Number(match[1]):undefined;}
+        else if(key==='lineWeightMm'){const match=value.match(/([0-9]+(?:\.[0-9]+)?)/);patch.lineWeightMm=match?Number(match[1]):undefined;}
         else return;
         if(selectedIds.length){
           setShapes(current=>current.map(shape=>selectedIds.includes(shape.id)?{...shape,...patch}:shape));
