@@ -24,7 +24,7 @@ test('AquaCAD Workspace Shell V3 is the visible project CAD interface and dispat
   await expect(frame.locator('#si')).toBeDisabled();
   await expect(frame.locator('#exitCad')).toBeVisible();
 
-  await frame.locator('button[title="Line"]').click();
+  await frame.getByRole('button', { name: 'Line', exact: true }).first().click();
   const canvas = frame.locator('#cv');
   await canvas.click({ position: { x: 140, y: 140 } });
   await canvas.click({ position: { x: 300, y: 140 } });
