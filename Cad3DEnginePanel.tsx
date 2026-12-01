@@ -1535,7 +1535,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         const nativeShapes = exportAquaCadShapes(kjdrawProject.document) as Shape[];
         setShapes(nativeShapes);
         setKjdrawStats({ revision: kjdrawProject.document.revision, entityCount: kjdrawProject.document.listEntities().length });
-        setMessage('Imported ' + importedShapes.length + ' geometry entities into the native KJDraw project drawing.' + (importedAnnotations.length ? ' ' + importedAnnotations.length + ' text annotations were retained in AquaCAD annotation storage.' : '') + ' Save the project to persist the imported drawing.');
+        setMessage('Imported ' + importedShapes.length + ' geometry entities' + (importedAnnotations.length ? ' and ' + importedAnnotations.length + ' text annotations.' : '.') + ' into the native KJDraw project drawing. Save the project to persist the imported drawing.');
       } else if (importedShapes.length) {
         setShapes(current => [...current, ...importedShapes]);
         setMessage('Imported ' + importedShapes.length + ' drawing entities. KJDraw is not ready yet; the import remains in the project compatibility model.');
