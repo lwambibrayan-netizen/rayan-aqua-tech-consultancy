@@ -2231,6 +2231,8 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
         </div>
         <div className="aquacad-shell-reference-actions">
           <details className="aquacad-shell-help"><summary>Wiring help</summary><div>Connected tools use the project CAD engine. Search by command name or alias, choose a ribbon tool, and use the command line for coordinates and numeric input. Escape cancels the active command; Ctrl+Z undoes and Ctrl+Y redoes.</div></details>
+          <button type="button" title="Open / import drawing" onClick={()=>fileRef.current?.click()}>Open</button>
+          <button type="button" title="Save drawing" onClick={saveDrawing} disabled={busy}>Save</button>
           <button type="button" onClick={()=>{const payload=JSON.stringify(CAD_TOOL_REGISTRY,null,2);const url=URL.createObjectURL(new Blob([payload],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='rayanaqua-cad-tool-registry.json';a.click();URL.revokeObjectURL(url);}}>Export registry JSON</button>
           <span className="aquacad-professional-chip">Professional</span>
         </div>
@@ -2827,6 +2829,8 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
               <button type="button" onClick={()=>setView('2d')} className={view==='2d'?'active':''}>[−] Top</button>
               <button type="button" onClick={()=>setView('2d')}>2D Wireframe</button>
               <button type="button" onClick={()=>setView('3d')}>3D View</button>
+              <button type="button" title={panMode ? 'Exit Pan mode' : 'Pan drawing'} aria-label="Pan drawing" aria-pressed={panMode} className={panMode?'active':''} onClick={()=>setPanMode(value=>!value)}>Pan</button>
+              <button type="button" title="Zoom Extents" aria-label="Zoom Extents" onClick={zoomToDrawingExtents}>Zoom Extents</button>
             </div>
             <button type="button" className="aquacad-viewcube" onClick={()=>setView(current=>current==='2d'?'3d':'2d')} aria-label="Toggle 2D and 3D view">ViewCube <small>{view==='2d'?'TOP':'3D'}</small></button>
             <div className="aquacad-ucs-overlay">UCS&nbsp; X→&nbsp; Y↑</div>
