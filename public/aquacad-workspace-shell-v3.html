@@ -77,10 +77,10 @@ main{flex:1;display:flex;min-height:0}main[data-side=right] #pal{order:2;border-
 <symbol id="u" viewBox="0 0 24 24"><path d="M9 6L4 11l5 5M4 11h9a6 6 0 0 1 0 12"/></symbol><symbol id="r" viewBox="0 0 24 24"><path d="M15 6l5 5-5 5M20 11h-9a6 6 0 0 0 0 12"/></symbol>
 <symbol id="q" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="M15 15l6 6"/></symbol><symbol id="w" viewBox="0 0 24 24"><path d="M14 4a5 5 0 0 0-5 6l-6 6 5 5 6-6a5 5 0 0 0 6-5l-3 3-3-1-1-3z"/></symbol>
 </defs></svg>
-<div id="tt"><button id="am" aria-label="Application menu">a</button><span id="qat" style="display:flex;gap:1px"></span><button id="qd" aria-label="Customize Quick Access Toolbar">▾</button><span id="ttl">Rayan aquaCAD 1.0 &nbsp; Dealership.aqcad</span>
-<div id="qw"><input id="q" placeholder="Type a keyword or phrase" aria-label="Search commands"><svg class="i"><use href="#q"/></svg><div id="qr" hidden></div></div><button id="si" style="padding:0 8px">Sign In</button><button id="hq" aria-label="Help">?</button><button aria-label="Minimize">–</button><button aria-label="Restore">▢</button><button id="exitCad" aria-label="Exit CAD" title="Return to project workspace">✕</button></div>
+<div id="tt"><button id="am" aria-label="Application menu">a</button><span id="qat" style="display:flex;gap:1px"></span><button id="qd" aria-label="Customize Quick Access Toolbar">▾</button><span id="ttl">Rayan aquaCAD 1.0 &nbsp; Project Drawing.aqcad</span>
+<div id="qw"><input id="q" placeholder="Type a keyword or phrase" aria-label="Search commands"><svg class="i"><use href="#q"/></svg><div id="qr" hidden></div></div><button id="si" style="padding:0 8px" disabled title="Authenticated through the project workspace">PROJECT LINKED</button><button id="hq" aria-label="Help">?</button><button id="minimizeCad" aria-label="Minimize ribbon" title="Collapse ribbon">–</button><button id="restoreCad" aria-label="Restore ribbon" title="Restore ribbon">▢</button><button id="exitCad" aria-label="Exit CAD" title="Return to project workspace">✕</button></div>
 <div id="tabs" role="tablist"></div>
-<div id="help">Wire a tool: <code>H['aq.&lt;area&gt;.&lt;tool&gt;'] = { p0:'prompt', start(){}, click(p){}, enter(){}, num(n){}, now(){} }</code> (now = run immediately). IDs come from “Export registry JSON” (menu ≡ or the Wiring palette). Ribbon placement, dropdowns, slide-outs, contextual tabs, aliases, search, tooltips and active-tool state need no change; tools without a handler run as stubs.</div>
+<div id="help">Connected to the project CAD engine. Ribbon tools and command-line entries are dispatched to the active project drawing; use Esc to cancel and Ctrl+Z / Ctrl+Y for history.</div>
 <div id="rib"></div><div id="dt"></div>
 <main id="main" data-side="left"><aside id="pal" hidden></aside>
 <div id="vp"><canvas id="cv"></canvas><div class="ov" id="vl" style="left:10px;top:8px"></div><button class="ov" id="vc" aria-label="ViewCube">TOP</button><div id="nav"></div><div id="qp" hidden></div><div id="start" hidden></div>
@@ -338,7 +338,7 @@ function bar(){const b=$('bt');b.replaceChildren();D.lay.forEach(n=>{const x=el(
  const w=el('select');w.title='Workspace';w.setAttribute('aria-label','Workspace');w.style.width='150px';Object.keys(WS).forEach(k=>w.append(new Option(k,k)));w.value=ws;w.onchange=()=>{ws=w.value;tab=WS[ws].includes('Piping')?'Piping':'Home';tabs();ribbon()};
  const io=el('button',0,'ISOLATE');io.title='Isolate objects';io.onclick=()=>menu(io,['Isolate Objects','Hide Objects','End Object Isolation'].map(l=>({label:l})),i=>{push();const s=ents();if(i.label=='Isolate Objects')s.forEach(e=>e.hid=SEL.has(e.id)?0:1);else if(i.label=='Hide Objects')s.forEach(e=>{if(SEL.has(e.id))e.hid=1});else s.forEach(e=>e.hid=0);SEL.clear();draw();selChanged()});
  const cl=el('button',0,'CLEAN');cl.title='Clean screen (Ctrl+0)';cl.onclick=()=>document.body.classList.toggle('clean');const cm=el('button',0,'≡');cm.title='Customization';cm.setAttribute('aria-label','Customization');cm.onclick=()=>customMenu(cm);b.append(sc,un,w,io,cl,cm);coText()}
-async function dl(name,data){try{const d=window.claude&&await claude.use('downloads');if(!d)return log('Saving is not available in this view.');await d.save({filename:name,data});log('Saved '+name)}catch(e){log(e&&e.code=='declined'?'Save cancelled.':'Could not save the file.')}}
+async function dl(name,data){try{const blob=new Blob([data],{type:'application/octet-stream'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();URL.revokeObjectURL(url);log('Saved '+name)}catch(e){log('Could not save the file.')}}
 // ===== keyboard: function keys, shortcuts =====
 const FK={F3:'OSNAP',F4:'3DOS',F5:'ISO',F6:'DUCS',F7:'GRID',F8:'ORTHO',F9:'SNAP',F10:'POLAR',F11:'OTRACK',F12:'DYN'};
 addEventListener('keydown',e=>{const k=e.key,inp=/INPUT|SELECT/.test(e.target.tagName);
@@ -350,6 +350,12 @@ addEventListener('keydown',e=>{const k=e.key,inp=/INPUT|SELECT/.test(e.target.ta
 qat();docs();startPage();vlbl();tabs();ribbon();bar();$('start').hidden=true;draw();setTimeout(fit,50);log(`Shell ready: ${TOOLS.length} tools in ${Object.keys(TABS).length} tabs. Wired: ${wired()}. Try Line, Circle, Move, Erase; click Layout1 for paper space; right-click for menus.`);
 window.__AQUACAD_EXTERNAL_ENGINE__=window.parent!==window;
 if(window.__AQUACAD_EXTERNAL_ENGINE__){const exit=$('exitCad');if(exit)exit.addEventListener('click',()=>window.parent.postMessage({type:'AQUACAD_EXIT'},location.origin));}
+if(window.__AQUACAD_EXTERNAL_ENGINE__){
+ const sign=$('si');if(sign){sign.textContent='PROJECT LINKED';sign.disabled=true;}
+ $('hq').addEventListener('click',()=>{const help=$('help');help.classList.toggle('o');});
+ $('minimizeCad')?.addEventListener('click',()=>{rs=2;document.body.classList.remove('rs0','rs1','rs2','tmp');document.body.classList.add('rs2');tabs();ribbon();});
+ $('restoreCad')?.addEventListener('click',()=>{rs=0;document.body.classList.remove('rs0','rs1','rs2','tmp');document.body.classList.add('rs0');tabs();ribbon();});
+}
 if(window.__AQUACAD_EXTERNAL_ENGINE__){
  const commandInput=$('ci');
  commandInput.addEventListener('keydown',event=>{
@@ -374,7 +380,7 @@ if(window.__AQUACAD_EXTERNAL_ENGINE__){
  window.addEventListener('message',event=>{
   if(event.source!==window.parent)return;
   const data=event.data||{};
-  if(data.type==='AQUACAD_ENGINE_SYNC'){
+  if(data.type==='AQUACAD_ENGINE_SYNC'){if(data.projectName)$('ttl').textContent='Rayan aquaCAD 1.0 · '+data.projectName+'.aqcad';
    const source=Array.isArray(data.shapes)?data.shapes:[];
    D.E.Model=source.map((shape,index)=>{
     const id=index+1,layer=shape.layer||'0',points=Array.isArray(shape.points)?shape.points:[];
