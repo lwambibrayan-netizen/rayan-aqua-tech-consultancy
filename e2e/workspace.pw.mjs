@@ -68,7 +68,14 @@ test('master aquaCAD shell replaces legacy chrome and exposes only connected wor
   await expect(ribbon.getByRole('tab', { name: 'Drafting' })).toHaveCount(0);
   await workspace.selectOption('3D Modeling');
   await expect(ribbon.getByRole('tab', { name: '3D Tools' })).toBeVisible();
-  await expect(ribbon.getByRole('tab', { name: 'Analyze' })).toBeVisible();
+  await expect(ribbon.getByRole('tab', { name: 'Annotate' })).toBeVisible();
+  await expect(ribbon.getByRole('tab', { name: 'Express Tools' })).toBeVisible();
+  await expect(ribbon.getByRole('tab', { name: 'Featured Apps' })).toBeVisible();
+  await expect(ribbon.getByRole('tab', { name: 'Analyze' })).toHaveCount(0);
+  await ribbon.getByRole('tab', { name: 'Express Tools' }).click();
+  await expect(page.locator('.aquacad-shell .aquacad-ribbon-content').getByRole('button').first()).toBeVisible();
+  await ribbon.getByRole('tab', { name: 'Featured Apps' }).click();
+  await expect(page.locator('.aquacad-shell .aquacad-ribbon-content').getByRole('button', { name: /Run EPANET/ })).toBeVisible();
   await workspace.selectOption('Piping & Aqua');
   await expect(ribbon.getByRole('tab', { name: 'Piping' })).toBeVisible();
   await expect(ribbon.getByRole('tab', { name: 'Aqua' })).toBeVisible();
@@ -209,7 +216,7 @@ test('uploaded AquaCAD shell command search activates real React CAD tools', asy
   await command.fill('PAN');
   await shell.getByRole('listbox', { name: 'Matching CAD tools' }).getByRole('option').first().click();
   await expect(shell.getByRole('button', { name: 'Pan drawing' })).toHaveAttribute('aria-pressed', 'true');
-  await shell.getByRole('button', { name: 'Pan drawing' }).click();
+  await shell.getByRole('button', { name: 'Select', exact: true }).click();
   await expect(shell.getByRole('button', { name: 'Pan drawing' })).toHaveAttribute('aria-pressed', 'false');
 
   await canvas.locator('[data-shape-id]').first().click();
