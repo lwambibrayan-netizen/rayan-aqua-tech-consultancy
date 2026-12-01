@@ -581,10 +581,75 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
   const panRef = useRef<{ pointerId: number; x: number; y: number; viewBox: typeof viewBox } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
+  const v3FrameRef = useRef<HTMLIFrameElement>(null);
+  const useV3Shell = new URLSearchParams(window.location.search).get('cadShell') !== 'react';
   const hostRef = useRef<HTMLDivElement>(null);
   const terrainFileRef = useRef<HTMLInputElement>(null);
   const epanetFileRef = useRef<HTMLInputElement>(null);
   const hydraulicResultsFileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const sendSync = () => {
+      const target = v3FrameRef.current?.contentWindow;
+      if (!target) return;
+      const waterShapes = (waterCad.components || []).map(component => ({
+        id: 'water-' + component.id,
+        type: 'polyline',
+        points: (component.geometry || []).map(point => ({ x: point.x, y: point.y })),
+        layer: 'Water Network',
+      }));
+      target.postMessage({
+        type: 'AQUACAD_ENGINE_SYNC',
+        shapes: [...shapes, ...waterShapes],
+        selectedIds: selectedShapeIds,
+        currentLayer: layer,
+        layers: [...drafting.layers.map(item => ({ name: item.name, color: item.color, visible: item.visible, locked: item.locked })), { name: 'Water Network', color: '#38a6a0', visible: true, locked: false }],
+      }, window.location.origin);
+    };
+    sendSync();
+  }, [shapes, selectedShapeIds, layer, drafting.layers, waterCad.components]);
+
+  useEffect(() => {
+    const onShellMessage = (event: MessageEvent) => {
+      if (event.source !== v3FrameRef.current?.contentWindow || event.origin !== window.location.origin) return;
+      const data = event.data || {};
+      if (data.type === 'AQUACAD_SHELL_READY') {
+        v3FrameRef.current?.contentWindow?.postMessage({ type: 'AQUACAD_ENGINE_STATUS', message: message || 'Project CAD engine connected.' }, window.location.origin);
+        return;
+      }
+      if (data.type === 'AQUACAD_COMMAND') {
+        const tool = findCadTool(String(data.id || ''));
+        if (tool) executeCadAction(tool.action, tool.label);
+        else setMessage('The V3 shell command ' + String(data.id || '') + ' is not registered in the project engine.');
+        return;
+      }
+      if (data.type === 'AQUACAD_EXIT') {
+        onExitWorkspace?.();
+        return;
+      }
+      if (data.type === 'AQUACAD_POINTER') {
+        const svg = svgRef.current;
+        if (!svg) return;
+        const rect = svg.getBoundingClientRect();
+        const clientX = rect.left + Math.max(0, Math.min(1, Number(data.x) || 0)) * rect.width;
+        const clientY = rect.top + Math.max(0, Math.min(1, Number(data.y) || 0)) * rect.height;
+        const pointerInit = { bubbles: true, cancelable: true, clientX, clientY, button: Number(data.button) || 0, pointerId: Number(data.pointerId) || 1, pointerType: 'mouse' };
+        if (String(data.phase).startsWith('pointer')) {
+          svg.dispatchEvent(new PointerEvent(String(data.phase), pointerInit));
+        } else if (data.phase === 'click') {
+          svg.dispatchEvent(new MouseEvent('click', pointerInit));
+        } else if (data.phase === 'wheel') {
+          svg.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, clientX, clientY, deltaY: Number(data.deltaY) || 0 }));
+        }
+      }
+    };
+    window.addEventListener('message', onShellMessage);
+    return () => window.removeEventListener('message', onShellMessage);
+  }, [onExitWorkspace, message, mode, shapes, selectedShapeIds, layer, drafting.layers, waterCad.components]);
+
+  useEffect(() => {
+    v3FrameRef.current?.contentWindow?.postMessage({ type: 'AQUACAD_ENGINE_STATUS', message }, window.location.origin);
+  }, [message]);
 
   useEffect(() => {
     setHistory(createHistory<Shape[]>(initialData?.shapes || []));
@@ -2213,7 +2278,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
       : 'Unknown command: ' + command + '. Search by tool name, alias or engineering function.');
   }
 
-  return (
+  const engineWorkspace = (
     <div className={`aquacad-shell ${isFullscreen ? 'aquacad-fullscreen' : ''}`}>
       <div className="aquacad-titlebar">
         <div className="aquacad-titlelockup"><span className="aquacad-mark">R</span><div><strong>Rayan aquaCAD</strong><small>Drawing1.aqcad</small></div></div>
@@ -3063,5 +3128,16 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
         </div>
       </div>
     </div>
+  );
+  if (!useV3Shell) return engineWorkspace;
+  return (
+    <>
+      <div className="aquacad-v3-shell-frame" style={{ width: '100%', height: '78vh', minHeight: 640, maxHeight: '1000px', overflow: 'hidden', border: '1px solid #415062', borderRadius: 4 }}>
+        <iframe ref={v3FrameRef} title="AquaCAD Workspace Shell V3" src="/aquacad-workspace-shell-v3.html" onLoad={() => v3FrameRef.current?.contentWindow?.postMessage({ type: 'AQUACAD_ENGINE_STATUS', message: message || 'Project CAD engine connected.' }, window.location.origin)} style={{ width: '100%', height: '100%', display: 'block', border: 0 }} />
+      </div>
+      <div className="aquacad-engine-bridge" aria-hidden="true" style={{ position: 'fixed', left: -18000, top: 0, width: 1600, height: 1000, opacity: 0, pointerEvents: 'none', zIndex: -1, overflow: 'hidden' }}>
+        {engineWorkspace}
+      </div>
+    </>
   );
 }
