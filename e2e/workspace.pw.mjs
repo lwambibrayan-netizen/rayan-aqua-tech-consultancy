@@ -36,6 +36,10 @@ test('AquaCAD Workspace Shell V3 is the visible project CAD interface and dispat
   await frame.locator('#ci').fill('SAVE');
   await frame.locator('#ci').press('Enter');
   await expect.poll(() => workspace.getSavedCadDocument()?.shapes?.length ?? 0).toBe(1);
+  page.once('dialog', dialog => dialog.accept());
+  await frame.locator('#ci').fill('NEW');
+  await frame.locator('#ci').press('Enter');
+  await expect(page.locator('.aquacad-engine-bridge .aquacad-shell [data-shape-id]')).toHaveCount(0);
   await frame.locator('#exitCad').click();
   await expect(page.getByRole('button', { name: /CAD & 3D workspace/ })).toBeVisible();
 });
