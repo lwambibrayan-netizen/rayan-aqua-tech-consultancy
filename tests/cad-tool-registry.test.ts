@@ -32,3 +32,25 @@ describe('AquaCAD command registry', () => {
     expect(searchCadTools('')).toEqual([]);
   });
 });
+
+ 
+describe('AquaCAD Workspace Shell V3 command integration', () => {
+  it('registers every V3 shell command and construction variant with an engine action route', async () => {
+    const { V3_SHELL_COMMANDS, ALL_CAD_TOOL_REGISTRY } = await import('../cad-tool-registry');
+    expect(V3_SHELL_COMMANDS).toHaveLength(687);
+    expect(new Set(V3_SHELL_COMMANDS.map(tool => tool.id)).size).toBe(V3_SHELL_COMMANDS.length);
+    expect(ALL_CAD_TOOL_REGISTRY.length).toBeGreaterThanOrEqual(V3_SHELL_COMMANDS.length);
+    for (const tool of V3_SHELL_COMMANDS) {
+      expect(tool.id).toMatch(/^aq\\./);
+      expect(tool.label.trim()).not.toBe('');
+      expect(tool.action.trim()).not.toBe('');
+    }
+  });
+  it('resolves V3 commands and variants by name or canonical ID', async () => {
+    const { findCadTool, searchCadTools } = await import('../cad-tool-registry');
+    expect(findCadTool('Polygon')?.action).toBe('draw-polyline');
+    expect(findCadTool('aq.draw.circle.center.radius')?.action).toBe('draw-circle');
+    expect(searchCadTools('Hatch').length).toBeGreaterThan(0);
+    expect(searchCadTools('3D Modeling').length).toBeGreaterThan(0);
+  });
+});
