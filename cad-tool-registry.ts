@@ -3,7 +3,7 @@
  * and variants into native drawing operations or the appropriate engine workbench.
  */
 export type CadToolAction =
-  | 'draw-line' | 'draw-polyline' | 'draw-rectangle' | 'draw-circle' | 'draw-ellipse' | 'draw-arc'
+  | 'draw-line' | 'draw-polyline' | 'draw-polygon' | 'draw-spline' | 'draw-revision-cloud' | 'draw-rectangle' | 'draw-circle' | 'draw-ellipse' | 'draw-arc'
   | 'select' | 'erase' | 'undo' | 'redo' | 'pan' | 'zoom-extents'
   | 'toggle-osnap' | 'toggle-grid' | 'toggle-ortho' | 'toggle-polar'
   | 'dimension' | 'text' | 'leader' | 'save' | 'open-dxf'
@@ -414,7 +414,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     ],
     "tab": "Home",
     "group": "Draw",
-    "action": "draw-polyline",
+    "action": "draw-polygon",
     "keywords": [
       "draw",
       "polygon",
@@ -498,7 +498,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     ],
     "tab": "Home",
     "group": "Draw",
-    "action": "draw-polyline",
+    "action": "draw-spline",
     "keywords": [
       "draw",
       "spline",
@@ -511,7 +511,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "Home",
     "group": "Draw",
-    "action": "draw-polyline",
+    "action": "draw-spline",
     "keywords": [
       "draw",
       "spline",
@@ -524,7 +524,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "Home",
     "group": "Draw",
-    "action": "draw-polyline",
+    "action": "draw-spline",
     "keywords": [
       "draw",
       "spline",
@@ -629,7 +629,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     ],
     "tab": "Home",
     "group": "Draw",
-    "action": "draw-polyline",
+    "action": "draw-revision-cloud",
     "keywords": [
       "draw",
       "revision cloud",
@@ -3035,7 +3035,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     ],
     "tab": "Annotate",
     "group": "Markup",
-    "action": "draw-polyline",
+    "action": "draw-revision-cloud",
     "keywords": [
       "mark",
       "revision cloud",
