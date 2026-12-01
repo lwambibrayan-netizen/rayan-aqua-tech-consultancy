@@ -351,6 +351,16 @@ qat();docs();startPage();vlbl();tabs();ribbon();bar();$('start').hidden=true;dra
 window.__AQUACAD_EXTERNAL_ENGINE__=window.parent!==window;
 if(window.__AQUACAD_EXTERNAL_ENGINE__){const exit=$('exitCad');if(exit)exit.addEventListener('click',()=>window.parent.postMessage({type:'AQUACAD_EXIT'},location.origin));}
 if(window.__AQUACAD_EXTERNAL_ENGINE__){
+ const commandInput=$('ci');
+ commandInput.addEventListener('keydown',event=>{
+  if(event.key==='Enter'){
+   event.preventDefault();event.stopImmediatePropagation();
+   const value=commandInput.value.trim();commandInput.value='';
+   window.parent.postMessage({type:'AQUACAD_INPUT',value},location.origin);
+  }
+ },true);
+}
+if(window.__AQUACAD_EXTERNAL_ENGINE__){
  const canvas=$('cv');
  const forward=(phase,event)=>{
   event.preventDefault();event.stopImmediatePropagation();
