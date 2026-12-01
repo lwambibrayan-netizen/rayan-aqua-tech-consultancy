@@ -45,7 +45,9 @@ test('master aquaCAD shell replaces legacy chrome and exposes only connected wor
   await workspace.selectOption('Piping & Aqua');
   await expect(ribbon.getByRole('tab', { name: 'Piping' })).toBeVisible();
   await expect(ribbon.getByRole('tab', { name: 'Aqua' })).toBeVisible();
-  await expect(ribbon.getByRole('tab', { name: 'P&ID' })).toBeDisabled();
+  await expect(ribbon.getByRole('tab', { name: 'P&ID' })).toBeEnabled();
+  await ribbon.getByRole('tab', { name: 'P&ID' }).click();
+  await expect(page.locator('.aquacad-shell .aquacad-ribbon-content').getByRole('button', { name: 'Export P&ID SVG' })).toBeVisible();
   await expect(ribbon.getByRole('tab', { name: 'Output' })).toBeVisible();
 });
 
