@@ -334,7 +334,7 @@ function customMenu(a){menu(a,[{label:'Palette: Properties',f:()=>openPal('Prope
 function bar(){const b=$('bt');b.replaceChildren();D.lay.forEach(n=>{const x=el('button',n==space?'s':'',n);x.onclick=()=>setSpace(n);if(n!='Model')x.oncontextmenu=e=>{e.preventDefault();menu(at(e.clientX,e.clientY),['New Layout','Rename','Delete','Page Setup Manager','Plot'].map(l=>({label:l})),i=>{setSpace(n);({'New Layout':newLayout,Rename:()=>renameStart(n),Delete:()=>delLayout(n)})[i.label]?.()||log(i.label+' (stub)')})};b.append(x)});
  const pl=el('button',0,'+');pl.title='New layout';pl.onclick=newLayout;b.append(pl,el('span','sp2'));const co=el('button',0,'');co.id='co';co.title='Coordinates (click to cycle: absolute / relative / off)';co.style.minWidth='120px';co.style.fontFamily='ui-monospace,monospace';co.onclick=()=>{coordMode=(coordMode+1)%3;coText()};b.append(co);
  const ps=el('button',0,mvp?'MODEL':space=='Model'?'MODEL':'PAPER');ps.title='Model / paper space';ps.onclick=()=>{if(space=='Model')setSpace(D.lay[1]||'Model');else setSpace('Model')};b.append(ps);
- Object.keys(T).forEach(k=>{const x=el('button',T[k]?'on':'',k);x.title=TN[k];x.setAttribute('aria-pressed',!!T[k]);x.onclick=()=>{T[k]=T[k]?0:1;bar();draw();selChanged()};b.append(x)});
+ Object.keys(T).forEach(k=>{const x=el('button',T[k]?'on':'',k);x.title=TN[k];x.setAttribute('aria-pressed',!!T[k]);x.onclick=()=>{T[k]=T[k]?0:1;if(window.__AQUACAD_EXTERNAL_ENGINE__)window.parent.postMessage({type:'AQUACAD_SETTING',key:k,value:!!T[k]},location.origin);bar();draw();selChanged()};b.append(x)});
  const sc=el('button',0,scaleLbl+' ▾');sc.title='Annotation scale';sc.onclick=()=>menu(sc,['1:1','1:2','1:5','1:10','1:20','1:50','1:100'].map(l=>({label:l})),i=>{scaleLbl=i.label;bar()});const un=el('button',0,units+' ▾');un.title='Units';un.onclick=()=>menu(un,UN.map(l=>({label:l})),i=>{units=i.label;bar()});
  const w=el('select');w.title='Workspace';w.setAttribute('aria-label','Workspace');w.style.width='150px';Object.keys(WS).forEach(k=>w.append(new Option(k,k)));w.value=ws;w.onchange=()=>{ws=w.value;tab=WS[ws].includes('Piping')?'Piping':'Home';tabs();ribbon()};
  const io=el('button',0,'ISOLATE');io.title='Isolate objects';io.onclick=()=>menu(io,['Isolate Objects','Hide Objects','End Object Isolation'].map(l=>({label:l})),i=>{push();const s=ents();if(i.label=='Isolate Objects')s.forEach(e=>e.hid=SEL.has(e.id)?0:1);else if(i.label=='Hide Objects')s.forEach(e=>{if(SEL.has(e.id))e.hid=1});else s.forEach(e=>e.hid=0);SEL.clear();draw();selChanged()});
@@ -392,6 +392,7 @@ if(window.__AQUACAD_EXTERNAL_ENGINE__){
    });
    D.nid=D.E.Model.length+1;D.cur=data.currentLayer||'0';
    if(Array.isArray(data.layers)&&data.layers.length)D.LY=data.layers.map(layer=>({n:layer.name,c:layer.color||'#4aa3e0',on:layer.visible===false?0:1,lk:layer.locked?1:0}));
+   if(data.settings&&typeof data.settings==='object'){Object.keys(data.settings).forEach(key=>{if(key in T)T[key]=data.settings[key]?1:0});bar();}
    SEL.clear();(data.selectedIds||[]).forEach(id=>{const index=source.findIndex(shape=>shape.id===id);if(index>=0)SEL.add(index+1);});
    draw();selChanged();
   }
