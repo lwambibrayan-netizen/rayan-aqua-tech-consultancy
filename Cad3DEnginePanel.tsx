@@ -32,7 +32,7 @@ import { applyPipeCatalogueEntry, catalogueEntryFromPipe, savePipeCatalogueEntry
 import { applyWaterComponentCatalogueEntry, componentCatalogueEntryFromComponent, saveWaterComponentCatalogueEntry } from './water-component-catalogue';
 import OcctKernelWorkbench, { type SavedOcctModels } from './OcctKernelWorkbench';
 import WaterEngineeringDesignPanel from './WaterEngineeringDesignPanel';
-import { findCadTool, searchCadTools, type CadToolAction } from './cad-tool-registry';
+import { CAD_TOOL_REGISTRY, findCadTool, searchCadTools, type CadToolAction } from './cad-tool-registry';
 import { parseCadPointInput } from './cad-command-input';
 
 type Point2D = { x: number; y: number };
