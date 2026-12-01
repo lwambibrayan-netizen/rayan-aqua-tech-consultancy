@@ -2985,6 +2985,12 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
         </div>
       )}
 
+      <div className="aquacad-layout-tabs" role="tablist" aria-label="Model and drawing sheets">
+        <button type="button" role="tab" aria-selected={view==='2d'} className={view==='2d'?'active':''} onClick={()=>setView('2d')}>Model</button>
+        {drafting.sheets.slice(0,4).map((sheet,index)=><button type="button" role="tab" key={sheet.drawingNumber+'-'+index} aria-selected={drafting.activeSheetIndex===index} className={drafting.activeSheetIndex===index?'active':''} onClick={()=>{selectDrawingSheet(index);setRibbonTab('Drafting');}}>{sheet.drawingNumber || 'Layout '+(index+1)}</button>)}
+        <button type="button" title="Add drawing sheet" onClick={()=>{addDrawingSheet();setRibbonTab('Drafting');}}>＋</button>
+      </div>
+
       {pipeClashResults.length > 0 && <section className="panel" aria-label="3D pipe clearance results" style={{marginTop:12,padding:12}}>
         <div style={{display:'flex',justifyContent:'space-between',gap:8,flexWrap:'wrap',alignItems:'center'}}><strong>3D pipe clearance results</strong><span className="muted">{pipeClashResults.length} flagged segment pair(s) · minimum clearance {clashClearanceM.toFixed(2)} m</span></div>
         <div className="table-wrap"><table><thead><tr><th>Pipe A</th><th>Pipe B</th><th>Finding</th><th>Measured separation</th><th>Required</th></tr></thead><tbody>
