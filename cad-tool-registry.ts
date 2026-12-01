@@ -1621,7 +1621,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "Home",
     "group": "Layers",
-    "action": "erase",
+    "action": "open-manage",
     "keywords": [
       "lay",
       "delete",
