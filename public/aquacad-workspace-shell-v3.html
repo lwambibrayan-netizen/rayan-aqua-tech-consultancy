@@ -369,7 +369,7 @@ if(window.__AQUACAD_EXTERNAL_ENGINE__){
 if(window.__AQUACAD_EXTERNAL_ENGINE__){
  const canvas=$('cv');
  const forward=(phase,event)=>{
-  event.preventDefault();event.stopImmediatePropagation();
+  if(phase==='wheel')event.preventDefault();event.stopImmediatePropagation();
   const rect=canvas.getBoundingClientRect();
   if(!rect.width||!rect.height)return;
   window.parent.postMessage({type:'AQUACAD_POINTER',phase,x:(event.clientX-rect.left)/rect.width,y:(event.clientY-rect.top)/rect.height,button:event.button||0,pointerId:event.pointerId||1,deltaY:event.deltaY||0},location.origin);
