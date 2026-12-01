@@ -739,7 +739,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         return;
       }
       if (data.type === 'AQUACAD_SELECTION_SYNC') {
-        const ids = Array.isArray(data.selectedIds) ? data.selectedIds.map(String) : [];
+        const ids: string[] = Array.isArray(data.selectedIds) ? (data.selectedIds as unknown[]).map(String) : [];
         const editor = kjdrawEditorRef.current;
         if (editor?.document) {
           const nativeIds = new Set(editor.document.listEntities().map(entity => entity.id));
