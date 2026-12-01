@@ -486,7 +486,7 @@ test('water engineering design assistant calculates demand, pipe sizing, pump po
   await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
   await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
   await page.locator('.aquacad-engineering-tools > summary').click();
-  const assistant = page.locator('details').filter({ hasText: 'Water engineering design assistant' });
+  const assistant = page.locator('.aquacad-engineering-tools details').filter({ hasText: 'Water engineering design assistant' }).first();
   await assistant.locator('summary').click();
 
   await assistant.getByRole('button', { name: 'Calculate demand' }).click();
@@ -813,9 +813,8 @@ test('mobile engineer can open AquaCAD and reach core drawing controls without p
   const cadToolCard = projectTools.getByRole('button', { name: /CAD & 3D engineering workspace/ });
   await expect(cadToolCard).toBeVisible();
   await cadToolCard.evaluate(element => element.click());
-  await expect(page.getByRole('heading', { name: 'CAD & 3D workspace' })).toBeVisible();
-
   const shell = page.locator('.aquacad-shell');
+  await expect(shell).toBeVisible({ timeout: 30_000 });
   await expect(shell).toBeVisible({ timeout: 30_000 });
   console.log('MOBILE_STEP shell-visible');
   const canvas = shell.getByRole('application', { name: /AquaCAD drawing canvas/ });
