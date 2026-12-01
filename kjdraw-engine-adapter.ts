@@ -139,6 +139,25 @@ export async function importAquaCadShapes(
       };
     }
     if (layerId) payload.layerId = layerId;
+    if (shape.color && /^#[0-9a-f]{6}$/i.test(shape.color)) {
+      payload.color = 256;
+      payload.trueColor = Number.parseInt(shape.color.slice(1), 16);
+    }
+    if (shape.lineType) {
+      const name = shape.lineType.toUpperCase();
+      if (name === 'BYLAYER' || name === 'BYBLOCK') {
+        payload.linetypeName = name;
+      } else {
+        const patterns: Record<string, number[]> = { CONTINUOUS: [], DASHED: [4, -2], CENTER: [8, -1, 1, -1], HIDDEN: [2, -1], PHANTOM: [8, -1, 1, -1, 1, -1] };
+        let record = target.document.getTable('linetypes')?.records.find(item => item.name === name);
+        if (!record) {
+          await target.sdk.executeCommand('LINETYPE', { name, pattern: patterns[name] || [4, -2] }, { document: target.document });
+          record = target.document.getTable('linetypes')?.records.find(item => item.name === name);
+        }
+        if (record) { payload.linetypeId = record.id; payload.linetypeName = record.name; }
+      }
+    }
+    if (Number.isFinite(shape.lineWeightMm) && Number(shape.lineWeightMm) >= 0) payload.lineweight = Math.round(Number(shape.lineWeightMm) * 100);
     await target.sdk.executeCommand('CREATE', {
       type,
       payload,
@@ -150,10 +169,23 @@ export async function importAquaCadShapes(
 /** Project native KJDraw 2D primitives back to AquaCAD's compatibility model. */
 export function exportAquaCadShapes(document: KJDocument): AquaCad2DShape[] {
   const shapes: AquaCad2DShape[] = [];
+  const aciHex: Record<number, string> = { 1: '#e53935', 2: '#fdd835', 3: '#43a047', 4: '#00acc1', 5: '#1e88e5', 6: '#d81b60', 7: '#ffffff' };
   for (const entity of document.listEntities()) {
     const payload = entity.payload as Record<string, unknown>;
     const layer = document.getObject(String(payload.layerId ?? ''))?.name ?? '0';
     const id = entity.id;
+    const trueColor = Number(payload.trueColor);
+    const colorIndex = Number(payload.color);
+    const color = Number.isInteger(trueColor) && trueColor >= 0 && trueColor <= 0xffffff
+      ? '#' + trueColor.toString(16).padStart(6, '0')
+      : aciHex[colorIndex];
+    const linetype = String(payload.linetypeName ?? document.getObject(String(payload.linetypeId ?? ''))?.name ?? '');
+    const lineWeight = Number(payload.lineweight);
+    const style = {
+      ...(color ? { color } : {}),
+      ...(linetype && linetype !== 'BYLAYER' && linetype !== 'BYBLOCK' ? { lineType: linetype } : {}),
+      ...(Number.isFinite(lineWeight) && lineWeight >= 0 ? { lineWeightMm: lineWeight / 100 } : {}),
+    };
     if (entity.type === 'LINE') {
       const start = payload.start as number[] | undefined;
       const end = payload.end as number[] | undefined;
@@ -161,6 +193,7 @@ export function exportAquaCadShapes(document: KJDocument): AquaCad2DShape[] {
         id, type: 'line',
         points: [{ x: start[0], y: start[1] }, { x: end[0], y: end[1] }],
         layer,
+        ...style,
       });
     } else if (entity.type === 'CIRCLE') {
       const center = payload.center as number[] | undefined;
@@ -186,6 +219,7 @@ export function exportAquaCadShapes(document: KJDocument): AquaCad2DShape[] {
           bulges: (vertices ?? []).map(vertex => Array.isArray(vertex) ? 0 : Number(vertex.bulge ?? 0)),
           closed,
           layer,
+          ...style,
         });
       }
     } else if (entity.type === 'ELLIPSE') {
