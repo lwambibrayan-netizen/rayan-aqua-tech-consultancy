@@ -200,6 +200,7 @@ export function exportAquaCadShapes(document: KJDocument): AquaCad2DShape[] {
       const radius = Number(payload.radius);
       if (center && Number.isFinite(radius) && radius > 0) shapes.push({
         id, type: 'circle', points: [{ x: center[0], y: center[1] }], radius, layer,
+        ...style,
       });
     } else if (entity.type === 'LWPOLYLINE') {
       const vertices = payload.vertices as Array<{ point?: number[]; bulge?: number } | number[]> | undefined;
@@ -230,6 +231,7 @@ export function exportAquaCadShapes(document: KJDocument): AquaCad2DShape[] {
         const majorRadius = Math.hypot(majorAxis[0], majorAxis[1]);
         shapes.push({
           id, type: 'polyline', points: [], layer,
+          ...style,
           ellipse: {
             center: { x: center[0], y: center[1] },
             majorRadius,
