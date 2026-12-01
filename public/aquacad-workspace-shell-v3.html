@@ -308,7 +308,7 @@ Blocks(){const b=el('div');['Current drawing','Recent','Libraries'].forEach(h=>{
 'Model Explorer'(){const b=el('div');D.LY.forEach(L=>{const n=D.E.Model.filter(e=>e.l==L.n).length,x=el('button','bt2',L.n+' ('+n+')');x.onclick=()=>{setSpace('Model');SEL.clear();D.E.Model.forEach(e=>e.l==L.n&&SEL.add(e.id));selChanged();draw()};b.append(x)});return b},
 Wiring(){const b=el('div'),A=active?REG[base(active)]:null;
  if(window.__AQUACAD_EXTERNAL_ENGINE__){
-  b.append(kv('Project engine','Connected'),kv('V3 command IDs',String(D.engineCommandCount||0)+' / '+TOOLS.length),kv('Scope','Active project drawing'),el('div','mu','Commands are routed to the project CAD engine. Tool-specific options are shown in the React engine or command prompt; unsupported specialist operations report their limitation instead of silently editing a substitute.'));
+  b.append(kv('Project engine','Connected'),kv('V3 command IDs',String(D.engineCommandCount||0)+' registered'),kv('Scope','Active project drawing'),el('div','mu','Commands are routed to the project CAD engine. Tool-specific options are shown in the React engine or command prompt; unsupported specialist operations report their limitation instead of silently editing a substitute.'));
   if(A)b.append(kv('Selected tool',A.label),kv('Command ID',active),kv('Route','Project CAD engine'));
  }else{
   b.append(kv('Standalone handler coverage',`${wired()} of ${TOOLS.length} tools`));
