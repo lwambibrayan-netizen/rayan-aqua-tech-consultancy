@@ -21,6 +21,7 @@ test('AquaCAD Workspace Shell V3 is the visible project CAD interface and dispat
   await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
   const frame = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
   await expect(page.locator('iframe[title="AquaCAD Workspace Shell V3"]')).toBeVisible();
+  await expect(page.locator('.aquacad-shell')).toHaveCount(0);
   await expect(frame.locator('#tabs')).toBeVisible();
   await expect(frame.getByRole('tab', { name: 'Home' })).toBeVisible();
   await expect(frame.locator('#ttl')).toContainText('Voi Water Supply E2E');
