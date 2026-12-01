@@ -1,6 +1,6 @@
-/** Searchable command registry for the React AquaCAD workspace.
- * This registry intentionally lists only commands backed by real workspace actions.
- * The uploaded standalone shell is a navigation reference, not an engine.
+/** Searchable command registry for the project-scoped AquaCAD engine.
+ * The V3 shell is the visible command surface; this registry routes its commands
+ * and variants into native drawing operations or the appropriate engine workbench.
  */
 export type CadToolAction =
   | 'draw-line' | 'draw-polyline' | 'draw-rectangle' | 'draw-circle' | 'draw-ellipse' | 'draw-arc'
@@ -9,8 +9,7 @@ export type CadToolAction =
   | 'dimension' | 'text' | 'leader' | 'save' | 'open-dxf'
   | 'water-pipe' | 'water-bend' | 'water-tee' | 'water-reducer' | 'water-valve' | 'water-pump' | 'water-tank'
   | 'run-epanet' | 'import-epanet' | 'export-epanet' | 'export-dxf' | 'export-pid'
-  | 'export-profile' | 'export-isometric' | 'export-boq' | 'clash-check' | 'drawing-audit' | 'new-drawing'
-  | 'new-drawing' | 'open-modify' | 'open-manage' | 'open-water-network' | 'open-view' | 'open-output' | 'open-annotate' | 'open-insert';
+  | 'export-profile' | 'export-isometric' | 'export-boq' | 'clash-check' | 'drawing-audit' | 'new-drawing' | 'open-modify' | 'open-manage' | 'open-water-network' | 'open-view' | 'open-output' | 'open-annotate' | 'open-insert';
 
 export type CadToolDefinition = {
   id: string;
