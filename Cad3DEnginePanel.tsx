@@ -739,6 +739,9 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
       }
       if (data.type === 'AQUACAD_COMMAND') {
         const tool = findCadTool(String(data.id || ''));
+        const paletteByCommand:Record<string,string>={'aq.lay.layer-properties':'Layers','aq.pal.layers-palette':'Layers','aq.prop.properties':'Properties','aq.pal.properties-palette':'Properties','aq.cont.tool-palettes':'Tool Palettes','aq.pal.tool-palettes':'Tool Palettes','aq.cust.tool-palettes':'Tool Palettes','aq.pal.sheet-set-manager':'Sheet Sets','aq.pal.external-references':'External References','aq.pal.model-explorer':'Model Explorer','aq.cont.content-browser':'Blocks'};
+        const paletteName=paletteByCommand[String(data.id||'')];
+        if(paletteName){v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_PALETTE_OPEN',name:paletteName},window.location.origin);return;}
         if (tool) executeCadAction(tool.action, tool.label);
         else setMessage('The V3 shell command ' + String(data.id || '') + ' is not registered in the project engine.');
         return;
