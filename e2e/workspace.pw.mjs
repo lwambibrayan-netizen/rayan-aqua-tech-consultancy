@@ -176,8 +176,10 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await ribbon.getByRole('tab', { name: 'Modify' }).click();
   await expect(page.locator('.aquacad-shell .aquacad-ribbon-content').getByText('Move', { exact: true })).toBeVisible();
   await expect(drawingArea.getByRole('button', { name: /Move/ })).toHaveCount(0);
+  await page.getByLabel('CAD workspace').selectOption('3D Modeling');
   await ribbon.getByRole('tab', { name: 'Analyze' }).click();
   await expect(page.locator('.aquacad-shell .aquacad-ribbon-content').getByRole('button', { name: /Check pipe clashes/ })).toBeVisible();
+  await page.getByLabel('CAD workspace').selectOption('Drafting & Annotation');
   await ribbon.getByRole('tab', { name: 'Home' }).click();
   await expect(page.locator('.aquacad-shell .aquacad-ribbon-content').getByText('Line', { exact: true })).toBeVisible();
   const ribbonContent = page.locator('.aquacad-shell .aquacad-ribbon-content');
@@ -334,9 +336,11 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await objectLibrary.getByLabel('Block attribute spec').fill('PN25');
   await expect(objectLibrary.getByLabel('Block attribute nominalDiameterMm')).toHaveValue('150');
   await expect(objectLibrary.getByLabel('Block attribute spec')).toHaveValue('PN25');
-  await ribbon.getByRole('tab', { name: 'Water Network' }).click();
+  await page.getByLabel('CAD workspace').selectOption('Piping & Aqua');
+  await ribbon.getByRole('tab', { name: 'Piping' }).click();
   await expect(page.locator('.aquacad-shell [data-cad-ribbon-panel="water-network"]')).toContainText('Network component library');
-  await ribbon.getByRole('tab', { name: '3D Modeling' }).click();
+  await page.getByLabel('CAD workspace').selectOption('3D Modeling');
+  await ribbon.getByRole('tab', { name: '3D Tools' }).click();
   await expect(page.locator('.aquacad-shell .aquacad-ribbon-content').getByRole('button', { name: /Fetch DEM from GIS/ })).toBeVisible();
   await ribbon.getByRole('tab', { name: 'Home' }).click();
 
@@ -517,6 +521,7 @@ test('3D pipe clash review identifies intersecting pipes in the project browser 
   await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
   await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
   const ribbon = page.getByRole('tablist', { name: 'AquaCAD ribbon' });
+  await page.getByLabel('CAD workspace').selectOption('3D Modeling');
   await ribbon.getByRole('tab', { name: 'Analyze' }).click();
   await page.getByRole('button', { name: /Check pipe clashes/ }).click();
   const results = page.getByRole('region', { name: '3D pipe clearance results' });
@@ -559,7 +564,8 @@ test('AquaCAD water engineering pack exports P&ID, profiles and isometric and pe
   await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
   const ribbon = page.getByRole('tablist', { name: 'AquaCAD ribbon' });
   const waterPanel = page.locator('.aquacad-shell [data-cad-ribbon-panel="water-network"]');
-  await ribbon.getByRole('tab', { name: 'Water Network' }).click();
+  await page.getByLabel('CAD workspace').selectOption('Piping & Aqua');
+  await ribbon.getByRole('tab', { name: 'Piping' }).click();
   await waterPanel.getByLabel('Component register').selectOption('P-01');
   await waterPanel.getByLabel('Catalogue description').first().fill('HDPE DN110 PN16 E2E');
   await waterPanel.getByLabel('Manufacturer / supplier').first().fill('Test supplier');
@@ -624,7 +630,8 @@ test('AquaCAD water engineering pack exports P&ID, profiles and isometric and pe
   await page.getByRole('button', { name: /Projects/ }).first().click();
   await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
   await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
-  await ribbon.getByRole('tab', { name: 'Water Network' }).click();
+  await page.getByLabel('CAD workspace').selectOption('Piping & Aqua');
+  await ribbon.getByRole('tab', { name: 'Piping' }).click();
   await waterPanel.getByLabel('Component register').selectOption('P-01');
   await expect(waterPanel.getByLabel('Apply saved specification').locator('option').filter({ hasText: 'HDPE DN110 PN16 E2E' })).toHaveCount(1);
   await waterPanel.getByLabel('Component register').selectOption('V-02');
