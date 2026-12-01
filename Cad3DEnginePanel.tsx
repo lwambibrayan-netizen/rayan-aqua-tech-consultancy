@@ -3567,6 +3567,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         <iframe ref={v3FrameRef} title="AquaCAD Workspace Shell V3" src="/aquacad-workspace-shell-v3.html" onLoad={() => v3FrameRef.current?.contentWindow?.postMessage({ type: 'AQUACAD_ENGINE_STATUS', message: message || 'Project CAD engine connected.' }, window.location.origin)} style={{ width: '100%', height: '100%', display: 'block', border: 0 }} />
       </div>
       <div className="aquacad-engine-bridge" aria-hidden="true" style={{ position: 'fixed', left: -18000, top: 0, width: 1600, height: 1000, opacity: 0, pointerEvents: 'none', zIndex: -1, overflow: 'hidden' }}>
+        {engineWorkspace}
       </div>
     </>
   );

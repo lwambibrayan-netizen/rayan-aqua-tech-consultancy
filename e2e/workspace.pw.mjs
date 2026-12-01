@@ -21,7 +21,9 @@ test('AquaCAD Workspace Shell V3 is the visible project CAD interface and dispat
   await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
   const frame = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
   await expect(page.locator('iframe[title="AquaCAD Workspace Shell V3"]')).toBeVisible();
-  await expect(page.locator('.aquacad-shell')).toHaveCount(0);
+  await expect(page.locator('.aquacad-engine-bridge')).not.toBeInViewport();
+  await expect(page.locator('.aquacad-engine-bridge')).toHaveCSS('opacity', '0');
+  await expect(page.locator('.aquacad-engine-bridge .aquacad-shell')).toHaveCount(1);
   await expect(frame.locator('#tabs')).toBeVisible();
   await expect(frame.getByRole('tab', { name: 'Home' })).toBeVisible();
   await expect(frame.locator('#ttl')).toContainText('Voi Water Supply E2E');
@@ -237,7 +239,7 @@ test('uploaded AquaCAD shell command search activates real React CAD tools', asy
   await shell.getByRole('button', { name: /Select/ }).first().click();
   await expect(shell.getByRole('button', { name: 'Pan drawing' })).toHaveAttribute('aria-pressed', 'false');
 
-  await canvas.locator('[data-shape-id]').first().click();
+  await canvas.click({ position: { x: 180, y: 120 } });
   await expect(shell.locator('.aquacad-command-history')).toContainText('Entity selected');
   await command.fill('MOVE');
   await shell.getByRole('listbox', { name: 'Matching CAD tools' }).getByRole('option', { name: /^Move/ }).first().click();
@@ -507,7 +509,8 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await kernelPanel.getByRole('button', { name: 'Create cylinder' }).click();
   await expect(kernelPanel.getByText(/Operand B loaded/)).toBeVisible({ timeout: 60_000 });
   await kernelPanel.getByRole('button', { name: 'Cut', exact: true }).click();
-  await expect(kernelPanel.getByText(/Valid OpenCascade solid/)).toBeVisible();
+  await expect(kernelPanel.getByText(/Valid OpenCascade (?:solid|compound)/)).toBeVisible();
+  await expect(kernelPanel.getByText(/1 solid\(s\)/)).toBeVisible();
   const [stepDownload] = await Promise.all([
     page.waitForEvent('download'),
     kernelPanel.getByRole('button', { name: 'Export STEP' }).click(),
@@ -531,7 +534,7 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await expect(restoredKernelPanel.getByText(/Saved STEP solids restored/)).toBeVisible({ timeout: 60_000 });
   await expect(restoredKernelPanel.getByText('Shape valid')).toBeVisible({ timeout: 60_000 });
 
-  await page.getByRole('button', { name: 'Engineering tools', exact: true }).click();
+  await page.getByRole('button', { name: 'Exit CAD', exact: true }).click();
   await expect(page.getByText('CAD / 3D coordination')).toHaveCount(0);
 });
 
