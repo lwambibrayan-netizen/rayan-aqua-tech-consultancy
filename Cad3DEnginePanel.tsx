@@ -429,6 +429,7 @@ function findSnap(svg: SVGSVGElement, cursor: Point2D, shapes: Shape[], enabled:
 export default function Cad3DEnginePanel({ projectId, projectName, initialData, gisFeatures = [], linkedEpanetInp = '', linkedEpanetSimulation, linkedEpanetIdMap, linkedEpanetUpdatedAt, onSendToEpanet, onSave, onExitWorkspace }: Props) {
   const kjdrawEditorRef = useRef<KJDrawEditor | null>(null);
   const waterCadSyncBusyRef = useRef(false);
+  const waterCadSyncPendingRef = useRef(false);
   const [kjdrawProject, setKjdrawProject] = useState<KJDrawProjectDocument | null>(null);
   const [kjdrawStats, setKjdrawStats] = useState({ revision: 0, entityCount: 0 });
   const [kjdrawViewport, setKjdrawViewport] = useState({ left: 0, top: 0, width: 0, height: 0 });
@@ -674,6 +675,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
   }, [projectId, initialData?.kjdrawDocument, initialData?.shapes, initialData?.units]);
   useEffect(() => {
     if (!kjdrawProject) return;
+    if (waterCadSyncBusyRef.current) { waterCadSyncPendingRef.current = true; return; }
     let active = true;
     waterCadSyncBusyRef.current = true;
     const nativeWaterShapes = waterCadToAquaCadShapes(waterCad, calibratedMetresPerUnit || 1);
@@ -682,7 +684,11 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
     }).catch(error => {
       if (active) setMessage(error instanceof Error ? 'Water network to KJDraw synchronization failed: ' + error.message : 'Water network to KJDraw synchronization failed.');
     }).finally(() => {
-      if (active) waterCadSyncBusyRef.current = false;
+      waterCadSyncBusyRef.current = false;
+      if (waterCadSyncPendingRef.current) {
+        waterCadSyncPendingRef.current = false;
+        setWaterCadSyncRevision(revision => revision + 1);
+      }
     });
     return () => { active = false; };
   }, [kjdrawProject, waterCad.components, calibratedMetresPerUnit, waterCadSyncRevision]);
