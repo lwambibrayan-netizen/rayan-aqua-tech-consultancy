@@ -2911,7 +2911,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
           <input ref={fileRef} type="file" accept=".dxf,.json" hidden onChange={event => importFile(event.target.files?.[0])} />
           <input ref={igesFileRef} type="file" accept=".igs,.iges,model/iges" hidden onChange={event=>importIgesFile(event.target.files?.[0])}/>
           <input ref={svgFileRef} type="file" accept=".svg,image/svg+xml" hidden onChange={event=>importSvgFile(event.target.files?.[0])}/>
-          <input ref={pdfFileRef} type="file" accept=".pdf,application/pdf" hidden onChange={event=>importPdfUnderlay(event.target.files?.[0])}/
+          <input ref={pdfFileRef} type="file" accept=".pdf,application/pdf" hidden onChange={event=>importPdfUnderlay(event.target.files?.[0])}/>
           <input ref={terrainFileRef} type="file" accept=".json,application/json" hidden onChange={event => importTerrainGridFile(event.target.files?.[0])} />
           <input ref={epanetFileRef} type="file" accept=".inp,.txt,text/plain" hidden onChange={event => importEpanetFile(event.target.files?.[0],epanetImportMode)} />
           <input ref={hydraulicResultsFileRef} type="file" accept=".json,application/json" hidden onChange={event => importHydraulicResultsFile(event.target.files?.[0])} />
