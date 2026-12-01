@@ -2939,7 +2939,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
               touchAction: 'none',
             }}
           >
-            <defs><pattern id="cad-grid" width={gridSize} height={gridSize} patternUnits="userSpaceOnUse"><path d={`M ${gridSize} 0 L 0 0 0 ${gridSize}`} fill="none" stroke="#35414b" strokeWidth={Math.max(viewBox.width / 1000, 0.2)} /></pattern></defs>
+            <defs><pattern id="cad-grid" width={gridSize} height={gridSize} patternUnits="userSpaceOnUse"><path d={`M ${gridSize} 0 L 0 0 0 ${gridSize}`} fill="none" stroke="#e7ebf0" strokeWidth={Math.max(viewBox.width / 1000, 0.2)} /></pattern></defs>
             <rect x={viewBox.x} y={viewBox.y} width={viewBox.width} height={viewBox.height} fill="url(#cad-grid)" pointerEvents="none" />
             {renderedShapes}
             {selectedShapes.map(shape => <g key={'grips-'+shape.id} pointerEvents="none">
@@ -2997,7 +2997,10 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
         </tbody></table></div>
         <p className="muted" style={{fontSize:11}}>This is a centreline-segment clearance screen using circular outside-diameter envelopes. It does not replace full clash analysis against structures, fittings, cables, ground or construction tolerances.</p>
       </section>}
-      <WaterEngineeringDesignPanel />
+      <details className="aquacad-engineering-tools">
+        <summary>Water engineering tools &amp; calculators</summary>
+        <WaterEngineeringDesignPanel />
+      </details>
       {message && <div className="alert">{message}</div>}
       <div className="aquacad-commandbar">
         <div className="aquacad-status-controls">
