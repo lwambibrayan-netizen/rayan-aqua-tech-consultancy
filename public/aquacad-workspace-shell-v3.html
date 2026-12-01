@@ -280,7 +280,10 @@ cv.addEventListener('wheel',e=>{e.preventDefault();if(space!='Model')return;cons
 cv.addEventListener('contextmenu',e=>{e.preventDefault();const h=HH(),r=recent.map(l=>({label:'Recent: '+l,f:()=>run(ALIAS[l.toLowerCase()])}));
  const it=active?[{label:'Enter',f:()=>{h&&h.enter?h.enter():cancel()}},{label:'Cancel',f:()=>cancel()},{label:'Pan',f:()=>run('aq.nav.pan')},{label:'Zoom Extents',f:()=>fit()}]:[{label:lastRun?'Repeat '+REG[lastRun].label:'Repeat last (none)',f:()=>lastRun&&run(lastRun)},{label:'Select All',f:()=>{ents().forEach(x=>vis(x)&&SEL.add(x.id));selChanged();draw()}},{label:'Deselect All',f:()=>{SEL.clear();selChanged();draw()}},{label:'Erase Selected',f:()=>eraseSel()},{label:'Properties',f:()=>openPal('Properties')},{label:'Zoom Extents',f:()=>fit()},...r];
  menu(at(e.clientX,e.clientY),it,i=>i.f())});
-new ResizeObserver(draw).observe($('vp'));
+function reportViewportRect(){const r=cv.getBoundingClientRect();window.parent.postMessage({type:'AQUACAD_VIEWPORT_RECT',left:r.left,top:r.top,width:r.width,height:r.height},location.origin)}
+new ResizeObserver(()=>{draw();reportViewportRect()}).observe($('vp'));
+window.addEventListener('resize',reportViewportRect);
+setTimeout(reportViewportRect,0);
 // ===== viewport furniture: view controls, ViewCube, navigation bar, quick properties =====
 const VIEWS=['Top','Bottom','Left','Right','Front','Back','SW Isometric','SE Isometric','NE Isometric','NW Isometric'],VSTY=['2D Wireframe','Wireframe','Hidden','Realistic','Conceptual','Shaded','Shaded with Edges','Shades of Gray','Sketchy','X-ray'];
 function setViewportConfiguration(name){if(space==='Model'){log('Create or select a paper-space layout before changing its viewport arrangement.');return}push();const configs={Single:[[14,12,283,198]],'Two Vertical':[[14,12,140,198],[157,12,140,198]],'Four Equal':[[14,12,140,98],[157,12,140,98],[14,111,140,98],[157,111,140,98]]};D.E[space]=(configs[name]||configs.Single).map(([x,y,w,h])=>vp(D,x,y,w,h));draw();bar();log(name+' viewport configuration applied to '+space+'.')}
