@@ -740,7 +740,11 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
       }
       if (data.type === 'AQUACAD_SELECTION_SYNC') {
         const ids = Array.isArray(data.selectedIds) ? data.selectedIds.map(String) : [];
-        kjdrawEditorRef.current?.setSelection(ids);
+        const editor = kjdrawEditorRef.current;
+        if (editor?.document) {
+          const nativeIds = new Set(editor.document.listEntities().map(entity => entity.id));
+          void editor.setSelection(ids.filter(id => nativeIds.has(id))).catch(error => setMessage(error instanceof Error ? 'KJDraw selection sync failed: ' + error.message : 'KJDraw selection sync failed.'));
+        }
         setSelectedShapeIds(ids);
         setSelectedShapeId(ids[0] || '');
         setMessage(ids.length ? 'Model Explorer selected ' + ids.length + ' drawing ' + (ids.length === 1 ? 'entity.' : 'entities.') : 'Model Explorer selection cleared.');
