@@ -2216,24 +2216,23 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
   return (
     <div className={`aquacad-shell ${isFullscreen ? 'aquacad-fullscreen' : ''}`}>
       <div className="aquacad-titlebar">
-        <div className="aquacad-titlelockup"><span className="aquacad-mark">R</span><div><strong>Rayan aquaCAD</strong><small>RayanAqua · Project drawing environment</small></div></div>
+        <div className="aquacad-titlelockup"><span className="aquacad-mark">R</span><div><strong>Rayan aquaCAD</strong><small>Drawing1.aqcad</small></div></div>
         <form className="aquacad-shell-search" role="search" onSubmit={event=>{event.preventDefault();executeCadCommand(commandLine);}}><span aria-hidden="true">⌕</span><input value={commandLine} onChange={event=>setCommandLine(event.target.value)} placeholder="Search commands…  (Ctrl+K)" aria-label="Search commands" autoComplete="off"/><kbd>↵</kbd>{commandLine.trim()&&commandMatches.length>0&&<div className="aquacad-shell-search-results" role="listbox">{commandMatches.slice(0,9).map(tool=><button type="button" role="option" key={tool.id} onClick={()=>{executeCadAction(tool.action,tool.label);setCommandLine('');}}><span>{tool.label}</span><small>{tool.tab} · {tool.group}</small></button>)}</div>}</form>
-        <div className="aquacad-shell-reference-actions">
-          <details className="aquacad-shell-help"><summary>Wiring help</summary><div>Connected tools use the project CAD engine. Search by command name or alias, choose a ribbon tool, and use the command line for coordinates and numeric input. Escape cancels the active command; Ctrl+Z undoes and Ctrl+Y redoes.</div></details>
-          <button type="button" onClick={()=>{const payload=JSON.stringify(CAD_TOOL_REGISTRY,null,2);const url=URL.createObjectURL(new Blob([payload],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='rayanaqua-cad-tool-registry.json';a.click();URL.revokeObjectURL(url);}}>Export registry JSON</button>
-          <span className="aquacad-professional-chip">Professional</span>
-        </div>
         <div className="aquacad-title-actions">
           <label className="aquacad-workspace-picker">Workspace
             <select aria-label="CAD workspace" value={workspace} onChange={event=>{const next=event.target.value as typeof workspace;setWorkspace(next);const allowed=next==='Drafting & Annotation'?['Home','Modify','Insert','Annotate','Drafting','View','Manage','Output']:next==='3D Modeling'?['Home','Insert','3D Modeling','Analyze','View','Output']:next==='Piping & Aqua'?['Home','Insert','Annotate','Water Network','3D Modeling','Analyze','View','Output']:['Home','View'];if(!allowed.includes(ribbonTab))setRibbonTab('Home');}}>
               <option>Drafting &amp; Annotation</option><option>3D Modeling</option><option>Piping &amp; Aqua</option><option>Basics</option>
             </select>
           </label>
-          <span className="aquacad-project-label">PROJECT DRAWING</span>
           {onExitWorkspace && <button className="aquacad-window-button" onClick={onExitWorkspace} title="Return to project workspace">Exit CAD</button>}
           <button className="aquacad-window-button" onClick={toggleCadFullscreen} title={isFullscreen ? 'Exit full screen' : 'Maximize CAD workspace'} aria-label={isFullscreen ? 'Restore CAD workspace' : 'Maximize CAD workspace'}>
             {isFullscreen ? <Minimize2 size={16}/> : <Maximize2 size={16}/>}<span>{isFullscreen ? 'Restore' : 'Maximize'}</span>
           </button>
+        </div>
+        <div className="aquacad-shell-reference-actions">
+          <details className="aquacad-shell-help"><summary>Wiring help</summary><div>Connected tools use the project CAD engine. Search by command name or alias, choose a ribbon tool, and use the command line for coordinates and numeric input. Escape cancels the active command; Ctrl+Z undoes and Ctrl+Y redoes.</div></details>
+          <button type="button" onClick={()=>{const payload=JSON.stringify(CAD_TOOL_REGISTRY,null,2);const url=URL.createObjectURL(new Blob([payload],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='rayanaqua-cad-tool-registry.json';a.click();URL.revokeObjectURL(url);}}>Export registry JSON</button>
+          <span className="aquacad-professional-chip">Professional</span>
         </div>
       </div>
 
