@@ -670,6 +670,21 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         setMessage('V3 layer palette changes synchronized to the project CAD engine. Save the drawing to persist the changes.');
         return;
       }
+      if (data.type === 'AQUACAD_SETTING') {
+        const enabled = Boolean(data.value);
+        switch (String(data.key || '').toUpperCase()) {
+          case 'GRID': setGridVisible(enabled); setMessage('Grid display ' + (enabled ? 'enabled' : 'disabled') + '.'); break;
+          case 'SNAP': setGridSnapEnabled(enabled); setMessage('Grid snap ' + (enabled ? 'enabled' : 'disabled') + '.'); break;
+          case 'OSNAP': setSnapEnabled(enabled); setMessage('Object snap ' + (enabled ? 'enabled' : 'disabled') + '.'); break;
+          case 'ORTHO': setOrthoEnabled(enabled); setMessage('Orthographic mode ' + (enabled ? 'enabled' : 'disabled') + '.'); break;
+          case 'POLAR': setPolarEnabled(enabled); setMessage('Polar tracking ' + (enabled ? 'enabled' : 'disabled') + '.'); break;
+          case 'ISO': setIsometricEnabled(enabled); setMessage('Isometric drafting ' + (enabled ? 'enabled' : 'disabled') + '.'); break;
+          case 'GIZMO': if (enabled) setView('3d'); setMessage('3D transform gizmo ' + (enabled ? 'enabled' : 'disabled') + '.'); break;
+          case 'QP': setRibbonTab('Manage'); setMessage('Quick properties are available in the Manage workspace panel.'); break;
+          default: setMessage(String(data.key || 'CAD setting') + ' toggled in the V3 shell; this display preference is not persisted by the project engine yet.');
+        }
+        return;
+      }
       if (data.type === 'AQUACAD_COMMAND') {
         const tool = findCadTool(String(data.id || ''));
         if (tool) executeCadAction(tool.action, tool.label);
