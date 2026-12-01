@@ -430,6 +430,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
   const kjdrawEditorRef = useRef<KJDrawEditor | null>(null);
   const waterCadSyncBusyRef = useRef(false);
   const waterCadSyncPendingRef = useRef(false);
+  const lastWaterSyncFitProjectRef = useRef<KJDrawProjectDocument | null>(null);
   const [kjdrawProject, setKjdrawProject] = useState<KJDrawProjectDocument | null>(null);
   const [kjdrawStats, setKjdrawStats] = useState({ revision: 0, entityCount: 0 });
   const [kjdrawViewport, setKjdrawViewport] = useState({ left: 0, top: 0, width: 0, height: 0 });
@@ -677,10 +678,15 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
     if (!kjdrawProject) return;
     if (waterCadSyncBusyRef.current) { waterCadSyncPendingRef.current = true; return; }
     let active = true;
+    const shouldFitAfterSync = lastWaterSyncFitProjectRef.current !== kjdrawProject;
     waterCadSyncBusyRef.current = true;
     const nativeWaterShapes = waterCadToAquaCadShapes(waterCad, calibratedMetresPerUnit || 1);
     void syncWaterCadShapes(kjdrawProject, nativeWaterShapes).then(() => {
-      if (active) setKjdrawStats({ revision: kjdrawProject.document.revision, entityCount: kjdrawProject.document.listEntities().length });
+      if (active) {
+        setKjdrawStats({ revision: kjdrawProject.document.revision, entityCount: kjdrawProject.document.listEntities().length });
+        if (shouldFitAfterSync && nativeWaterShapes.length) kjdrawEditorRef.current?.fit();
+        lastWaterSyncFitProjectRef.current = kjdrawProject;
+      }
     }).catch(error => {
       if (active) setMessage(error instanceof Error ? 'Water network to KJDraw synchronization failed: ' + error.message : 'Water network to KJDraw synchronization failed.');
     }).finally(() => {
