@@ -36,7 +36,7 @@ import { ALL_CAD_TOOL_REGISTRY, findCadTool, resolveCadTool, searchCadTools, typ
 import { parseCadPointInput } from './cad-command-input';
 import { importIgesWireframe, exportIgesWireframe } from './cad-iges';
 import { importSvgWireframe } from './cad-svg';
-import { createBlockDefinition, updateBlockDefinitionFromInstance, instantiateBlock, saveLayerState, restoreLayerState, translateLayerEntities, deleteLayerWithMigration, walkLayer, createCadTable, updateCadTableCell, identifyCadPoint, blendPolylineVertex, generateSpoolTakeoff, createOrthogonalRoute, type CadBlockDefinition, type CadBlockInstance, type CadLayerState, type CadTable } from './cad-advanced-operations';
+import { createBlockDefinition, updateBlockDefinitionFromInstance, instantiateBlock, saveLayerState, restoreLayerState, translateLayerEntities, deleteLayerWithMigration, walkLayer, createCadTable, updateCadTableCell, identifyCadPoint, blendPolylineVertex, generateSpoolTakeoff, createOrthogonalRoute, clipLineOutsideBoundary, type CadBlockDefinition, type CadBlockInstance, type CadLayerState, type CadTable } from './cad-advanced-operations';
 
 type Point2D = { x: number; y: number };
 type Shape = {
@@ -1967,7 +1967,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         const vertex=mapPoint({x:resolved.vertex.x/metresPerUnit,y:resolved.vertex.y/metresPerUnit}),rayA=mapPoint({x:resolved.rayA.x/metresPerUnit,y:resolved.rayA.y/metresPerUnit}),rayB=mapPoint({x:resolved.rayB.x/metresPerUnit,y:resolved.rayB.y/metresPerUnit});
         return '<line x1="'+vertex.x+'" y1="'+vertex.y+'" x2="'+rayA.x+'" y2="'+rayA.y+'" stroke="'+color+'" stroke-width="0.18"/><line x1="'+vertex.x+'" y1="'+vertex.y+'" x2="'+rayB.x+'" y2="'+rayB.y+'" stroke="'+color+'" stroke-width="0.18"/><polyline points="'+pts.map(p=>p.x+','+p.y).join(' ')+'" fill="none" stroke="'+color+'" stroke-width="0.18"/><text x="'+at.x+'" y="'+at.y+'" font-size="2.5" fill="'+color+'">'+safe(label)+'</text>';
       }
-      if(item.kind==='leader'){const pts=item.points.map(p=>mapPoint({x:p.x/metresPerUnit,y:p.y/metresPerUnit}));const last=pts[pts.length-1];return '<polyline points="'+pts.map(p=>p.x+','+p.y).join(' ')+'" fill="none" stroke="'+color+'" stroke-width="0.18"/><text x="'+(last.x+1)+'" y="'+(last.y-1)+'" font-size="'+item.textHeightMm+'" fill="'+color+'">'+safe(item.text)+'</text>';}
+      if(item.kind==='leader'){const pts=item.points.map(p=>mapPoint({x:p.x/metresPerUnit,y:p.y/metresPerUnit})),first=pts[0],next=pts[1],last=pts[pts.length-1],angle=Math.atan2(next.y-first.y,next.x-first.x),size=item.arrowSizeMm??2.5,wing=size*0.45,base={x:first.x+Math.cos(angle)*size,y:first.y+Math.sin(angle)*size},left={x:base.x+Math.cos(angle+Math.PI/2)*wing,y:base.y+Math.sin(angle+Math.PI/2)*wing},right={x:base.x+Math.cos(angle-Math.PI/2)*wing,y:base.y+Math.sin(angle-Math.PI/2)*wing};return '<polyline points="'+pts.map(p=>p.x+','+p.y).join(' ')+'" fill="none" stroke="'+color+'" stroke-width="0.18"/><polygon points="'+first.x+','+first.y+' '+left.x+','+left.y+' '+right.x+','+right.y+'" fill="'+color+'"/><text x="'+(last.x+1)+'" y="'+(last.y-1)+'" font-size="'+item.textHeightMm+'" fill="'+color+'">'+safe(item.text)+'</text>';}
       const resolved=resolveAssociativeDimension(item,shapes,calibratedMetresPerUnit||1),a=mapPoint({x:resolved.a.x/metresPerUnit,y:resolved.a.y/metresPerUnit}),b=mapPoint({x:resolved.b.x/metresPerUnit,y:resolved.b.y/metresPerUnit});
       const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len,off=item.offsetM*1000/drawingScaleDenominator;
       const p1={x:a.x+nx*off,y:a.y+ny*off},p2={x:b.x+nx*off,y:b.y+ny*off};
@@ -2464,6 +2464,20 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         if(operation==='POINT'){setMode('point');setDraft([]);setMessage('POINT: click a location to place a drawing point marker.');break;}
         if(operation==='DONUT'){setMode('donut');setDraft([]);setMessage('DONUT: specify centre, outer radius and inner radius.');break;}
         if(operation==='WIPEOUT'){setMode('wipeout');setDraft([]);setMessage('WIPEOUT: specify opposite rectangle corners to create a masking boundary.');break;}
+        if(operation==='EDIT POLYLINE'||operation==='EDIT SPLINE'){
+          const target=selectedShapes.length===1?selectedShapes[0]:null;
+          if(!target||target.type!=='polyline'||target.points.length<2){setMessage(operation+': select exactly one polyline/spline with at least two vertices.');break;}
+          setGripIndex(0);setGripTargetPoint(target.points[0]);setRibbonTab('Home');
+          setMessage(operation+': vertex grip editing is ready. Change Grip index and target coordinates in the Grip & Preview panel, then Move Grip and Apply Preview.');
+          break;
+        }
+        if(operation==='EDIT HATCH'){
+          const targets=selectedShapes.filter(shape=>shape.fill!==undefined);
+          if(!targets.length){setMessage('EDIT HATCH: select one or more filled closed boundaries. Apply Hatch or Gradient first if the boundary has no fill.');break;}
+          setShapes(current=>current.map(shape=>selectedShapeIds.includes(shape.id)?{...shape,fillOpacity:Math.max(0.1,Math.min(1,(shape.fillOpacity??0.72)-0.1))}:shape));
+          setMessage('Edited hatch fill opacity for '+targets.length+' selected boundaries. Repeat Edit Hatch to step opacity down; use Hatch/Gradient to reapply a fill.');
+          break;
+        }
         if(operation==='HATCH'||operation==='GRADIENT'){
           if(!selectedShapes.length){setMessage(operation+': select a closed boundary, circle or rectangle first.');break;}
           const invalid=selectedShapes.filter(shape=>shape.type==='line'||(shape.type==='polyline'&&!shape.closed));
@@ -2607,6 +2621,10 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
             if (selectedShapes.length !== 1 || !['line', 'polyline'].includes(selectedShapes[0].type)) throw new Error('OFFSET requires one selected line or polyline.');
             const entity = selectedShapes[0];
             previewDrawing([...shapes, entity.type === 'line' ? offsetLine(entity, commandDistance, offsetSide) : offsetPolyline(entity, commandDistance, offsetSide)], 'OFFSET');
+          } else if (operation === 'BLEND') {
+            if(selectedShapes.length!==1||selectedShapes[0].type!=='polyline')throw new Error('BLEND requires one selected polyline with an interior corner.');
+            const target=selectedShapes[0],blended=blendPolylineVertex(target.points,cornerIndex,commandDistance);
+            previewDrawing(shapes.map(shape=>shape.id===target.id?{...shape,points:blended}:shape),'BLEND');
           } else if (operation === 'FILLET' || operation === 'CHAMFER') {
             if (selectedShapes.length !== 1 || selectedShapes[0].type !== 'polyline') throw new Error(operation + ' requires one selected polyline.');
             const target = selectedShapes[0];
@@ -2725,6 +2743,16 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
       case 'open-output': {
         const operation=toolLabel.trim().toLowerCase();
         setRibbonTab('Output');
+        if(operation==='layer walk express'){try{const next=walkLayer(drafting.layers,layer);setLayer(next);setMessage('Layer Walk Express: now viewing '+next+'.');}catch(error){setMessage(error instanceof Error?error.message:'Layer walk failed.');}break;}
+        if(operation==='layer isolate express'){const target=selectedShape?.layer||layer;isolationSnapshotRef.current=saveLayerState('Auto isolate restore',drafting.layers,layer);setDrafting(current=>({...current,layers:current.layers.map(item=>({...item,visible:item.name===target}))}));setMessage('Layer Isolate Express: '+target+' isolated. Run Unisolate to restore previous visibility.');break;}
+        if(operation==='layer match express'){if(selectedShape?.layer){setLayer(selectedShape.layer);setMessage('Layer Match Express: current layer set to '+selectedShape.layer+'.');}else setMessage('Layer Match Express: select an entity first.');break;}
+        if(operation==='rotate by object'){if(!selectedShapes.length){setMessage('Rotate by Object: select entities first.');break;}const pivot=selectedShapes[0].points[0],byId=new Map(rotateEntities(selectedShapes,pivot,commandAngle).map(shape=>[shape.id,shape]));previewDrawing(shapes.map(shape=>byId.get(shape.id)||shape),'ROTATE BY OBJECT');break;}
+        if(operation==='move copy rotate'){if(!selectedShapes.length){setMessage('Move Copy Rotate: select entities first.');break;}const copied=copyEntities(selectedShapes,{x:moveDeltaX,y:moveDeltaY}),pivot=copied[0].points[0];previewDrawing([...shapes,...rotateEntities(copied,pivot,commandAngle)],'MOVE COPY ROTATE');break;}
+        if(operation==='extended clip'){
+          const boundary=selectedShapes.find(shape=>shape.type==='rect'||shape.type==='circle'||(shape.type==='polyline'&&shape.closed)),targets=selectedShapes.filter(shape=>shape!==boundary);
+          if(!boundary||!targets.length){setMessage('Extended Clip: select a closed boundary and one or more line/polyline targets.');break;}
+          try{const clipped=targets.flatMap(target=>clipLineOutsideBoundary(target as Shape,boundary as Shape));if(!clipped.length)throw new Error('The selected geometry has no segments outside the clipping boundary.');previewDrawing([...shapes.filter(shape=>!targets.some(target=>target.id===shape.id)),...clipped as Shape[]],'EXTENDED CLIP');}catch(error){setMessage(error instanceof Error?error.message:'Extended Clip failed.');}break;
+        }
         if(operation==='plot'||operation==='preview'||operation==='print') {
           setMessage('Preparing the active engineering sheet for print / Save as PDF.');
           exportSheetSvg(true);
@@ -2977,6 +3005,8 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
               <div className="aquacad-ribbon-group"><strong>Grip & Preview</strong>
                 <div className="aquacad-tool-grid">
                   <label>Grip index <input type="number" min="0" step="1" value={gripIndex} onChange={e=>setGripIndex(Math.max(0,Math.floor(Number(e.target.value)||0)))} style={{width:52}}/></label>
+                  <label>Grip X <input aria-label="Grip target X" type="number" step="any" value={gripTargetPoint?.x??0} onChange={e=>setGripTargetPoint(point=>({x:Number(e.target.value),y:point?.y??0}))} style={{width:72}}/></label>
+                  <label>Grip Y <input aria-label="Grip target Y" type="number" step="any" value={gripTargetPoint?.y??0} onChange={e=>setGripTargetPoint(point=>({x:point?.x??0,y:Number(e.target.value)}))} style={{width:72}}/></label>
                   <button disabled={selectedShapes.length!==1||!gripTargetPoint||!Number.isFinite(gripTargetPoint.x)||!Number.isFinite(gripTargetPoint.y)} onClick={()=>{try{const target=selectedShapes[0];previewDrawing(shapes.map(x=>x.id===target.id?editEntityGrip(x,gripIndex,gripTargetPoint!):x),'GRIP EDIT');}catch(e){setMessage(e instanceof Error?e.message:'Grip edit failed.')}}}><i>✥</i><span>Move Grip</span></button>
                   <button className="primary" disabled={!previewShapes} onClick={commitPreview}><i>✓</i><span>Apply Preview</span></button>
                   <button disabled={!previewShapes} onClick={()=>{setPreviewShapes(null);setMessage('Preview cancelled.')}}><i>×</i><span>Cancel Preview</span></button>
