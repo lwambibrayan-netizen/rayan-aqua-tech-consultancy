@@ -65,6 +65,52 @@ describe('AquaCAD KJDraw 2D document bridge', () => {
     expect(() => openKJDrawProjectDocument('other-project', saved)).toThrow(/different AquaCAD project/i);
   });
 
+  it('projects and synchronizes water-network components into the native KJDraw document', async () => {
+    const waterCad = {
+      schemaVersion: 1 as const,
+      units: 'm' as const,
+      verticalDatum: 'Project datum',
+      components: [
+        { id: 'P-01', kind: 'pipe' as const, geometry: [{ x: 0, y: 0 }, { x: 10, y: 0 }], properties: { tag: 'P-01', description: '', nominalDiameterMm: 110 } },
+        { id: 'T-01', kind: 'tank' as const, geometry: [{ x: 20, y: 5 }], properties: { tag: 'T-01', description: '', tankDiameterM: 6 } },
+        { id: 'CH-01', kind: 'chamber' as const, geometry: [{ x: 30, y: 5 }], properties: { tag: 'CH-01', description: '', chamberLengthM: 2, chamberWidthM: 1 } },
+      ],
+    };
+    const shapes = waterCadToAquaCadShapes(waterCad, 0.001);
+    expect(shapes).toHaveLength(3);
+    expect(shapes.find(shape => shape.id === 'water-P-01')).toMatchObject({
+      type: 'polyline',
+      layer: 'WATER_PIPE',
+      points: [{ x: 0, y: 0 }, { x: 10000, y: 0 }],
+    });
+    expect(shapes.find(shape => shape.id === 'water-T-01')).toMatchObject({
+      type: 'circle',
+      radius: 3000,
+      layer: 'WATER_STRUCTURE',
+    });
+    expect(shapes.find(shape => shape.id === 'water-CH-01')).toMatchObject({
+      type: 'rect',
+      points: [{ x: 29000, y: 4500 }, { x: 31000, y: 5500 }],
+      layer: 'WATER_CHAMBER',
+    });
+
+    const project = createKJDrawProjectDocument('water-sync-project', 'millimeter');
+    await syncWaterCadShapes(project, shapes);
+    expect(project.document.listEntities().map(entity => entity.id).sort()).toEqual(['water-CH-01', 'water-P-01', 'water-T-01']);
+
+    const moved = waterCadToAquaCadShapes({
+      ...waterCad,
+      components: waterCad.components.map(component => component.id === 'P-01'
+        ? { ...component, geometry: [{ x: 0, y: 0 }, { x: 12, y: 0 }] }
+        : component),
+    }, 0.001);
+    await syncWaterCadShapes(project, moved);
+    expect(exportAquaCadShapes(project.document).find(shape => shape.id === 'water-P-01')?.points[1]).toEqual({ x: 12000, y: 0 });
+
+    await syncWaterCadShapes(project, []);
+    expect(project.document.listEntities().filter(entity => entity.id.startsWith('water-'))).toHaveLength(0);
+  });
+
   it('maps ACI colors when truecolor is null and does not invent zero lineweight', async () => {
     const project = createKJDrawProjectDocument('aci-color-project');
     await project.sdk.executeCommand('CREATE', {
