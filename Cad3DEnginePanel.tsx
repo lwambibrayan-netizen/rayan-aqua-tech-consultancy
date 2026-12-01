@@ -47,6 +47,9 @@ type Shape = {
   color?: string;
   lineType?: string;
   lineWeightMm?: number;
+  fill?: string;
+  fillOpacity?: number;
+  closed?: boolean;
 };
 type Props = {
   projectId: string;
@@ -123,7 +126,7 @@ export function exportDxf(shapes: Shape[]) {
         '40', String(shape.radius || 1)
       );
     } else {
-      output.push('90', String(shape.points.length), '70', '0');
+      output.push('90', String(shape.points.length), '70', shape.closed ? '1' : '0');
       shape.points.forEach((point,index) => {
         output.push('10', String(point.x), '20', String(point.y));
         const bulge=shape.bulges?.[index]||0;
@@ -268,7 +271,7 @@ function expandedPolylinePoints(shape:{points:Point2D[];bulges?:number[]}):Point
   }
   return result;
 }
-function polylineSvgPath(shape:{points:Point2D[];bulges?:number[]}):string {
+function polylineSvgPath(shape:{points:Point2D[];bulges?:number[];closed?:boolean}):string {
   if(!shape.points.length)return '';
   let path='M '+shape.points[0].x+' '+shape.points[0].y;
   for(let i=0;i<shape.points.length-1;i++){
@@ -278,7 +281,7 @@ function polylineSvgPath(shape:{points:Point2D[];bulges?:number[]}):string {
     const sweep=4*Math.atan(bulge),large=Math.abs(sweep)>Math.PI?1:0,flag=bulge>0?1:0;
     path+=' A '+radius+' '+radius+' 0 '+large+' '+flag+' '+b.x+' '+b.y;
   }
-  return path;
+  return shape.closed ? path+' Z' : path;
 }
 
 function getSnapCandidates(shapes: Shape[], cursor: Point2D): Array<{ point: Point2D; kind: string }> {
@@ -529,7 +532,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
   function setShapes(next: Shape[] | ((current: Shape[]) => Shape[])) {
     setHistory(current => pushHistory(current, typeof next === 'function' ? next(current.present) : next));
   }
-  const [mode, setMode] = useState<'select' | 'line' | 'polyline' | 'polygon' | 'spline' | 'revision-cloud' | 'rect' | 'circle' | 'ellipse' | 'arc'>('select');
+  const [mode, setMode] = useState<'select' | 'line' | 'polyline' | 'polygon' | 'spline' | 'revision-cloud' | 'rect' | 'circle' | 'ellipse' | 'arc' | 'point' | 'donut' | 'wipeout'>('select');
   const [circleMethod, setCircleMethod] = useState<'center-radius'|'center-diameter'|'two-point'|'three-point'>('center-radius');
   const [ellipseMethod, setEllipseMethod] = useState<'corner-corner'|'axis-endpoints'>('corner-corner');
   const [arcMethod, setArcMethod] = useState<'three-point'|'center-start-angle'>('three-point');
@@ -1014,6 +1017,24 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
     const snapped = resolved.snapped;
     const point = resolved.point;
 
+    if (mode === 'point') {
+      setShapes(current=>[...current,{id:makeId(),type:'circle',points:[point],radius:Math.max(1,viewBox.width/1200),layer}]);
+      setMode('select');setDraft([]);setMessage('POINT marker created on layer '+layer+'.');return;
+    }
+    if (mode === 'donut') {
+      const next=[...draft,point];
+      if(next.length<3){setDraft(next);setMessage('DONUT: centre and outer radius set. Choose the inner radius.');return;}
+      const outer=Math.hypot(next[1].x-next[0].x,next[1].y-next[0].y),inner=Math.hypot(next[2].x-next[0].x,next[2].y-next[0].y);
+      if(outer<=0||inner<=0||inner>=outer){setDraft([]);setMode('select');setMessage('DONUT requires a positive inner radius smaller than the outer radius.');return;}
+      setShapes(current=>[...current,{id:makeId(),type:'circle',points:[next[0]],radius:outer,layer},{id:makeId(),type:'circle',points:[next[0]],radius:inner,layer}]);
+      setDraft([]);setMode('select');setMessage('DONUT created with concentric inner and outer boundaries.');return;
+    }
+    if (mode === 'wipeout') {
+      const next=[...draft,point];
+      if(next.length<2){setDraft(next);setMessage('WIPEOUT: first corner set. Choose the opposite corner.');return;}
+      setShapes(current=>[...current,{id:makeId(),type:'rect',points:[next[0],point],layer,fill:'#ffffff',fillOpacity:1}]);
+      setDraft([]);setMode('select');setMessage('WIPEOUT mask created. It covers underlying geometry in this drawing view.');return;
+    }
     if (mode === 'circle') {
       const next=[...draft,point];
       const required=circleMethod==='three-point'?3:2;
@@ -2234,17 +2255,17 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
     const lineType=shape.lineType||layerStyle?.lineType;
     const dashArray = lineType === 'DASHED' || lineType === 'HIDDEN' ? '8 5' : lineType === 'CENTER' ? '12 4 2 4' : lineType === 'PHANTOM' ? '12 4 2 4 2 4' : undefined;
     if (shape.type === 'circle') {
-      return <circle data-shape-id={shape.id} key={shape.id} cx={shape.points[0].x} cy={shape.points[0].y} r={shape.radius || 12} fill="none" stroke={selectedShapeIds.includes(shape.id) ? '#d04d3f' : color} strokeWidth={selectedShapeIds.includes(shape.id) ? 4 : lineWeight} strokeDasharray={dashArray} />;
+      return <circle data-shape-id={shape.id} key={shape.id} cx={shape.points[0].x} cy={shape.points[0].y} r={shape.radius || 12} fill={shape.fill||'none'} fillOpacity={shape.fillOpacity??1} stroke={selectedShapeIds.includes(shape.id) ? '#d04d3f' : color} strokeWidth={selectedShapeIds.includes(shape.id) ? 4 : lineWeight} strokeDasharray={dashArray} />;
     }
     if (shape.type === 'rect') {
       const a = shape.points[0];
       const b = shape.points[1];
-      return <rect data-shape-id={shape.id} key={shape.id} x={Math.min(a.x, b.x)} y={Math.min(a.y, b.y)} width={Math.abs(b.x - a.x)} height={Math.abs(b.y - a.y)} fill="none" stroke={selectedShapeIds.includes(shape.id) ? '#d04d3f' : color} strokeWidth={selectedShapeIds.includes(shape.id) ? 4 : lineWeight} strokeDasharray={dashArray} />;
+      return <rect data-shape-id={shape.id} key={shape.id} x={Math.min(a.x, b.x)} y={Math.min(a.y, b.y)} width={Math.abs(b.x - a.x)} height={Math.abs(b.y - a.y)} fill={shape.fill||'none'} fillOpacity={shape.fillOpacity??1} stroke={selectedShapeIds.includes(shape.id) ? '#d04d3f' : color} strokeWidth={selectedShapeIds.includes(shape.id) ? 4 : lineWeight} strokeDasharray={dashArray} />;
     }
     if (shape.type === 'line') {
       return <line data-shape-id={shape.id} key={shape.id} x1={shape.points[0].x} y1={shape.points[0].y} x2={shape.points[1].x} y2={shape.points[1].y} stroke={selectedShapeIds.includes(shape.id) ? '#d04d3f' : color} strokeWidth={selectedShapeIds.includes(shape.id) ? 5 : lineWeight} strokeDasharray={dashArray} />;
     }
-    return <path data-shape-id={shape.id} key={shape.id} d={polylineSvgPath(shape)} fill="none" stroke={selectedShapeIds.includes(shape.id) ? '#d04d3f' : color} strokeWidth={selectedShapeIds.includes(shape.id) ? 5 : lineWeight} strokeDasharray={dashArray} />;
+    return <path data-shape-id={shape.id} key={shape.id} d={polylineSvgPath(shape)} fill={shape.fill||'none'} fillOpacity={shape.fillOpacity??1} stroke={selectedShapeIds.includes(shape.id) ? '#d04d3f' : color} strokeWidth={selectedShapeIds.includes(shape.id) ? 5 : lineWeight} strokeDasharray={dashArray} />;
   });
 
   function executeCadAction(action: CadToolAction, toolLabel = '') {
@@ -2314,6 +2335,24 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
       case 'open-modify': {
         setRibbonTab('Home');
         const operation = toolLabel.trim().toUpperCase();
+        if(operation==='POINT'){setMode('point');setDraft([]);setMessage('POINT: click a location to place a drawing point marker.');break;}
+        if(operation==='DONUT'){setMode('donut');setDraft([]);setMessage('DONUT: specify centre, outer radius and inner radius.');break;}
+        if(operation==='WIPEOUT'){setMode('wipeout');setDraft([]);setMessage('WIPEOUT: specify opposite rectangle corners to create a masking boundary.');break;}
+        if(operation==='HATCH'||operation==='GRADIENT'){
+          if(!selectedShapes.length){setMessage(operation+': select a closed boundary, circle or rectangle first.');break;}
+          const invalid=selectedShapes.filter(shape=>shape.type==='line'||(shape.type==='polyline'&&!shape.closed));
+          if(invalid.length){setMessage(operation+': selected boundaries must be closed polylines, circles or rectangles. No geometry was changed.');break;}
+          setShapes(current=>current.map(shape=>selectedShapeIds.includes(shape.id)?{...shape,fill:operation==='GRADIENT'?'url(#cad-gradient)':'#e7c98c',fillOpacity:0.72}:shape));
+          setMessage(operation==='HATCH'?'Solid hatch fill applied to selected closed boundaries.':'Gradient fill applied to selected closed boundaries.');break;
+        }
+        if(operation==='DIVIDE'){
+          if(selectedShapes.length!==1||(selectedShapes[0].type!=='line'&&selectedShapes[0].type!=='polyline')){setMessage('DIVIDE requires one selected line or polyline.');break;}
+          const target=selectedShapes[0],points=target.points,segments=points.slice(1).map((b,index)=>({a:points[index],b,length:Math.hypot(b.x-points[index].x,b.y-points[index].y)})),total=segments.reduce((sum,item)=>sum+item.length,0),count=Math.max(2,Math.floor(arrayColumns));
+          if(total<=0){setMessage('DIVIDE cannot split a zero-length entity.');break;}
+          const markers:Shape[]=[];
+          for(let index=1;index<count;index++){let remaining=total*index/count,at=segments[segments.length-1].b;for(const segment of segments){if(remaining<=segment.length){const t=segment.length?remaining/segment.length:0;at={x:segment.a.x+(segment.b.x-segment.a.x)*t,y:segment.a.y+(segment.b.y-segment.a.y)*t};break;}remaining-=segment.length;}markers.push({id:makeId(),type:'circle',points:[at],radius:Math.max(1,viewBox.width/1200),layer:target.layer});}
+          setShapes(current=>[...current,...markers]);setMessage('DIVIDE placed '+markers.length+' point markers across '+count+' equal segments.');break;
+        }
         if (!selectedShapes.length && operation !== 'OVERKILL') {
           setMessage(operation + ': select the required drawing entities first, then repeat the command.');
           break;
@@ -3398,7 +3437,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
               touchAction: 'none',
             }}
           >
-            <defs><pattern id="cad-grid" width={gridSize} height={gridSize} patternUnits="userSpaceOnUse"><path d={`M ${gridSize} 0 L 0 0 0 ${gridSize}`} fill="none" stroke="#e7ebf0" strokeWidth={Math.max(viewBox.width / 1000, 0.2)} /></pattern></defs>
+            <defs><linearGradient id="cad-gradient" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stopColor="#7fb8e6"/><stop offset="100%" stopColor="#e9f2fb"/></linearGradient><pattern id="cad-grid" width={gridSize} height={gridSize} patternUnits="userSpaceOnUse"><path d={`M ${gridSize} 0 L 0 0 0 ${gridSize}`} fill="none" stroke="#e7ebf0" strokeWidth={Math.max(viewBox.width / 1000, 0.2)} /></pattern></defs>
             {gridVisible && <rect x={viewBox.x} y={viewBox.y} width={viewBox.width} height={viewBox.height} fill="url(#cad-grid)" pointerEvents="none" />}
             {renderedShapes}
             {selectedShapes.map(shape => <g key={'grips-'+shape.id} pointerEvents="none">
