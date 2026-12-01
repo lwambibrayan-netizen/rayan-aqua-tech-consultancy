@@ -675,7 +675,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
           setDrafting(current=>({...current,layers:current.layers.map(item=>item.name===(typeof data.currentLayer==='string'?data.currentLayer:layer)?{
             ...item,
             ...(key==='color'?{color:patch.color||'#ffffff'}:{}),
-            ...(key==='lineType'?{lineType:patch.lineType||'CONTINUOUS'}:{}),
+            ...(key==='lineType'?{lineType:(patch.lineType||'CONTINUOUS') as 'CONTINUOUS'|'DASHED'|'CENTER'|'HIDDEN'|'PHANTOM'}:{}),
             ...(key==='lineWeightMm'?{lineWeightMm:patch.lineWeightMm||0.25}:{}),
           }:item)}));
           setMessage(key+' set as the current layer default.');
