@@ -646,7 +646,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
     };
     void loadKJDraw();
     return () => { active = false; };
-  }, [projectId]);
+  }, [projectId, initialData?.kjdrawDocument, initialData?.shapes, initialData?.units]);
   const useV3Shell = new URLSearchParams(window.location.search).get('cadShell') !== 'react';
   const hostRef = useRef<HTMLDivElement>(null);
   const terrainFileRef = useRef<HTMLInputElement>(null);
@@ -1671,7 +1671,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         shapes, waterCad, terrainGrid: grid, occtStepModels, hydraulicResults, hydraulicResultSeries, hydraulicReport, hydraulicOverlay,
         drafting: { ...drafting, dimensionStyle }, blockDefinitions, blockInstances, layerStates, cadTables, tableStyle, annotationStyles, pdfUnderlay, paperLayouts, units, schemaVersion: 1,
         coordinateSystem: calibratedMetresPerUnit ? 'calibrated-local-grid' : 'legacy-unscaled-drawing-units',
-        calibratedMetresPerUnit, viewport: viewBox, format: 'RayanAqua CAD v3', updatedAt: new Date().toISOString(),
+        calibratedMetresPerUnit, viewport: viewBox, kjdrawDocument: kjdrawProject?.document.serialize(), format: 'RayanAqua CAD v3', updatedAt: new Date().toISOString(),
       });
       setMessage('PyQGIS DEM surface saved into this CAD drawing: ' + grid.width + ' × ' + grid.height + ' samples · ' + grid.crs + ' · ' + grid.verticalDatum + '. Terrain alignment still requires matching network CRS, metre units and vertical datum.');
     } catch (error) {
@@ -3867,7 +3867,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
     <>
       <div className="aquacad-v3-shell-frame" style={{ width: '100%', height: '78vh', minHeight: 640, maxHeight: '1000px', overflow: 'hidden', border: '1px solid #415062', borderRadius: 4, position: 'relative' }}>
         <iframe ref={v3FrameRef} title="AquaCAD Workspace Shell V3" src="/aquacad-workspace-shell-v3.html" onLoad={() => v3FrameRef.current?.contentWindow?.postMessage({ type: 'AQUACAD_ENGINE_STATUS', message: message || 'Project CAD engine connected.' }, window.location.origin)} style={{ width: '100%', height: '100%', display: 'block', border: 0 }} />
-        {kjdrawProject && kjdrawViewport.width > 0 && <div className="aquacad-kjdraw-viewport" style={{ position: 'absolute', left: kjdrawViewport.left, top: kjdrawViewport.top, width: kjdrawViewport.width, height: kjdrawViewport.height, zIndex: 4, pointerEvents: 'none', overflow: 'hidden' }}>
+        {kjdrawProject && kjdrawViewport.width > 0 && <div className="aquacad-kjdraw-viewport" style={{ position: 'absolute', left: kjdrawViewport.left, top: kjdrawViewport.top, width: kjdrawViewport.width, height: kjdrawViewport.height, zIndex: 4, pointerEvents: 'auto', overflow: 'hidden' }}>
           <KJDraw ref={kjdrawEditorRef} document={kjdrawProject.document} locale="en" theme="dark" layout="focus" toolbar={false} layers={false} properties={false} grid={true} title="AquaCAD 2D" style={{ width: '100%', height: '100%' }}
             onReady={editor => { kjdrawEditorRef.current = editor; editor.fit(); }}
             onChange={event => { const nextShapes = exportAquaCadShapes(event.document) as Shape[]; setShapes(nextShapes); setMessage('KJDraw 2D drawing updated. Save the project to persist the native drawing.'); }}
