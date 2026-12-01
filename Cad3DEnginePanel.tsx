@@ -420,6 +420,7 @@ function findSnap(svg: SVGSVGElement, cursor: Point2D, shapes: Shape[], enabled:
 export default function Cad3DEnginePanel({ projectId, projectName, initialData, gisFeatures = [], linkedEpanetInp = '', linkedEpanetSimulation, linkedEpanetIdMap, linkedEpanetUpdatedAt, onSendToEpanet, onSave, onExitWorkspace }: Props) {
   const kjdrawEditorRef = useRef<KJDrawEditor | null>(null);
   const [kjdrawProject, setKjdrawProject] = useState<KJDrawProjectDocument | null>(null);
+  const [kjdrawStats, setKjdrawStats] = useState({ revision: 0, entityCount: 0 });
   const [kjdrawViewport, setKjdrawViewport] = useState({ left: 0, top: 0, width: 0, height: 0 });
   const [history, setHistory] = useState(() => createHistory<Shape[]>(initialData?.shapes || []));
   const [waterCad, setWaterCad] = useState<WaterCadDocument>(() => initialData?.waterCad ? { ...initialData.waterCad, horizontalCrs: initialData.waterCad.horizontalCrs ?? 'LOCAL_METRIC', horizontalUnits: initialData.waterCad.horizontalUnits ?? 'm' } : { schemaVersion: 1, units: 'm', verticalDatum: 'Project datum - confirm before design', horizontalCrs: 'LOCAL_METRIC', horizontalUnits: 'm' as const, components: [] });
@@ -638,6 +639,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         if (!initialData?.kjdrawDocument) await importAquaCadShapes(project, initialData?.shapes || []);
         if (!active) return;
         setHistory(createHistory<Shape[]>(exportAquaCadShapes(project.document) as Shape[]));
+        setKjdrawStats({ revision: project.document.revision, entityCount: project.document.listEntities().length });
         setKjdrawProject(project);
         if (project.warnings.length) setMessage('KJDraw migration warnings: ' + project.warnings.join(' '));
       } catch (error) {
@@ -729,7 +731,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         setShapes(current=>current.map(shape=>ids.includes(shape.id)?{...shape,layer:target}:shape));
         const editor = kjdrawEditorRef.current;
         const layerRecord = editor?.document?.listObjects({ type: 'LAYER' }).find(record => record.name === target);
-        if (editor && layerRecord) void editor.execute('PROPERTIES', { ids, patch: { layerId: layerRecord.id } }).catch(error => setMessage(error instanceof Error ? 'KJDraw layer assignment failed: ' + error.message : 'KJDraw layer assignment failed.'));
+        if (editor && layerRecord) void editor.execute('PROPERTIES', { ids, patch: { payload: { layerId: layerRecord.id } } }).catch(error => setMessage(error instanceof Error ? 'KJDraw layer assignment failed: ' + error.message : 'KJDraw layer assignment failed.'));
         setDrafting(current=>current.layers.some(item=>item.name===target)?current:{...current,layers:[...current.layers,{name:target,color:'#4aa3e0',lineType:'CONTINUOUS',lineWeightMm:0.25,visible:true,locked:false,plot:true}]});
         setMessage('Layer '+target+' assigned to '+ids.length+' selected drawing '+(ids.length===1?'entity.':'entities.')+' in AquaCAD and KJDraw.');
         return;
