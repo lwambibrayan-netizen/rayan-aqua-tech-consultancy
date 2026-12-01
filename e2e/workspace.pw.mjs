@@ -32,6 +32,9 @@ test('AquaCAD Workspace Shell V3 is the visible project CAD interface and dispat
   await canvas.click({ position: { x: 140, y: 140 } });
   await canvas.click({ position: { x: 300, y: 140 } });
   await expect(page.locator('.aquacad-engine-bridge .aquacad-shell [data-shape-id]')).toHaveCount(1);
+  await canvas.click({ position: { x: 220, y: 140 } });
+  await frame.getByLabel('Object color').selectOption('Red');
+  await expect(frame.locator('#pr')).toContainText('color applied to 1 selected drawing entity');
 
   await frame.locator('#ci').fill('SAVE');
   await frame.locator('#ci').press('Enter');
