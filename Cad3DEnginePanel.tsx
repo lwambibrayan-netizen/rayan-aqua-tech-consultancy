@@ -4034,16 +4034,17 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         <iframe ref={v3FrameRef} title="AquaCAD Workspace Shell V3" src="/aquacad-workspace-shell-v3.html" onLoad={() => v3FrameRef.current?.contentWindow?.postMessage({ type: 'AQUACAD_ENGINE_STATUS', message: message || 'Project CAD engine connected.' }, window.location.origin)} style={{ width: '100%', height: '100%', display: 'block', border: 0 }} />
         <style>{`
           .aquacad-kjdraw-viewport .kjwb .appbar,
-          .aquacad-kjdraw-viewport .workbench .command,
-          .aquacad-kjdraw-viewport .workbench .hint,
-          .aquacad-kjdraw-viewport .workbench .statusbar,
-          .aquacad-kjdraw-viewport .workbench .navigator,
-          .aquacad-kjdraw-viewport .workbench .draft-actions,
-          .aquacad-kjdraw-viewport .workbench .drawing-space,
-          .aquacad-kjdraw-viewport .workbench .side { display: none !important; }
-          .aquacad-kjdraw-viewport .workbench,
-          .aquacad-kjdraw-viewport .workbench .workspace,
-          .aquacad-kjdraw-viewport .workbench .canvas-wrap { width: 100% !important; height: 100% !important; min-height: 0 !important; }
+          .aquacad-kjdraw-viewport .kjwb .command,
+          .aquacad-kjdraw-viewport .kjwb .hint,
+          .aquacad-kjdraw-viewport .kjwb .statusbar,
+          .aquacad-kjdraw-viewport .kjwb .navigator,
+          .aquacad-kjdraw-viewport .kjwb .draft-actions,
+          .aquacad-kjdraw-viewport .kjwb .drawing-space,
+          .aquacad-kjdraw-viewport .kjwb .side { display: none !important; }
+          .aquacad-kjdraw-viewport .kjwb.no-toolbar { grid-template-rows: 0 0 minmax(0, 1fr) 0 !important; }
+          .aquacad-kjdraw-viewport .kjwb,
+          .aquacad-kjdraw-viewport .kjwb .workspace,
+          .aquacad-kjdraw-viewport .kjwb .canvas-wrap { width: 100% !important; height: 100% !important; min-height: 0 !important; }
         `}</style>
         {kjdrawProject && kjdrawViewport.width > 0 && <div className="aquacad-kjdraw-viewport" data-kjdraw-document-id={kjdrawProject.document.id} data-kjdraw-revision={kjdrawStats.revision} data-kjdraw-entity-count={kjdrawStats.entityCount} style={{ position: 'absolute', left: kjdrawViewport.left, top: kjdrawViewport.top, width: kjdrawViewport.width, height: Math.max(0, kjdrawViewport.height - 90), zIndex: 4, pointerEvents: 'auto', overflow: 'hidden' }}>
           <KJDraw ref={kjdrawEditorRef} document={kjdrawProject.document} locale="en" theme="dark" layout="focus" toolbar={false} layers={false} properties={false} grid={true} title="AquaCAD 2D" style={{ width: '100%', height: '100%' }}
