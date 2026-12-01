@@ -727,10 +727,11 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         return;
       }
       if (data.type === 'AQUACAD_SELECTION_SYNC') {
-        const ids=Array.isArray(data.selectedIds)?data.selectedIds.map(String):[];
+        const ids = Array.isArray(data.selectedIds) ? data.selectedIds.map(String) : [];
+        kjdrawEditorRef.current?.setSelection(ids);
         setSelectedShapeIds(ids);
-        setSelectedShapeId(ids[0]||'');
-        setMessage(ids.length?'Model Explorer selected '+ids.length+' drawing '+(ids.length===1?'entity.':'entities.'):'Model Explorer selection cleared.');
+        setSelectedShapeId(ids[0] || '');
+        setMessage(ids.length ? 'Model Explorer selected ' + ids.length + ' drawing ' + (ids.length === 1 ? 'entity.' : 'entities.') : 'Model Explorer selection cleared.');
         return;
       }
       if (data.type === 'AQUACAD_LAYER_ASSIGN') {
