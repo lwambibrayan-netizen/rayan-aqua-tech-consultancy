@@ -727,8 +727,11 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         const target=String(data.layer||'').trim();
         if(!ids.length||!target){setMessage('Select a drawing entity and a valid target layer.');return;}
         setShapes(current=>current.map(shape=>ids.includes(shape.id)?{...shape,layer:target}:shape));
+        const editor = kjdrawEditorRef.current;
+        const layerRecord = editor?.document?.listObjects({ type: 'LAYER' }).find(record => record.name === target);
+        if (editor && layerRecord) void editor.execute('PROPERTIES', { ids, patch: { layerId: layerRecord.id } }).catch(error => setMessage(error instanceof Error ? 'KJDraw layer assignment failed: ' + error.message : 'KJDraw layer assignment failed.'));
         setDrafting(current=>current.layers.some(item=>item.name===target)?current:{...current,layers:[...current.layers,{name:target,color:'#4aa3e0',lineType:'CONTINUOUS',lineWeightMm:0.25,visible:true,locked:false,plot:true}]});
-        setMessage('Layer '+target+' assigned to '+ids.length+' selected drawing '+(ids.length===1?'entity.':'entities.'));
+        setMessage('Layer '+target+' assigned to '+ids.length+' selected drawing '+(ids.length===1?'entity.':'entities.')+' in AquaCAD and KJDraw.');
         return;
       }
       if (data.type === 'AQUACAD_BLOCK_INSERT') {
@@ -778,7 +781,25 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
           return {...current,layers:layers.length?layers:current.layers};
         });
         if(typeof data.currentLayer==='string'&&data.currentLayer.trim())setLayer(data.currentLayer);
-        setMessage('V3 layer palette changes synchronized to the project CAD engine. Save the drawing to persist the changes.');
+        const editor = kjdrawEditorRef.current;
+        if (editor?.document) {
+          void (async () => {
+            for (const item of incoming as Array<{name:string;color?:string;visible?:boolean;locked?:boolean}>) {
+              const name = String(item.name || '').trim();
+              if (!name) continue;
+              const hex = /^#[0-9a-f]{6}$/i.test(String(item.color || '')) ? String(item.color).slice(1) : '4aa3e0';
+              const trueColor = Number.parseInt(hex, 16);
+              const layerRecord = editor.document?.listObjects({ type: 'LAYER' }).find(record => record.name === name);
+              const patch = { color: 7, trueColor, visible: item.visible !== false, locked: Boolean(item.locked) };
+              if (layerRecord) await editor.execute('LAYERUPDATE', { id: layerRecord.id, patch });
+              else await editor.execute('LAYERNEW', { name, ...patch });
+            }
+            const currentName = String(data.currentLayer || '').trim();
+            const currentRecord = editor.document?.listObjects({ type: 'LAYER' }).find(record => record.name === currentName);
+            if (currentRecord) await editor.execute('LAYERCURRENT', { id: currentRecord.id });
+          })().catch(error => setMessage(error instanceof Error ? 'KJDraw layer synchronization failed: ' + error.message : 'KJDraw layer synchronization failed.'));
+        }
+        setMessage('V3 layer palette changes synchronized to the project CAD and KJDraw engines. Save the drawing to persist the changes.');
         return;
       }
       if (data.type === 'AQUACAD_SETTING') {
