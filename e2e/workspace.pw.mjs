@@ -13,7 +13,7 @@ const user = {
   created_at: '2026-01-01T00:00:00.000Z',
 };
 
-test('AquaCAD Workspace Shell V3 is the visible project CAD interface and dispatches drawing work to the engine', async ({ page }) => {
+test('AquaCAD V3 shell routes real 2D drafting, properties, undo and persistence through KJDraw', async ({ page }) => {
   const workspace = await prepareWorkspace(page);
   await page.goto('/');
   await page.getByRole('button', { name: /Projects/ }).first().click();
@@ -30,31 +30,41 @@ test('AquaCAD Workspace Shell V3 is the visible project CAD interface and dispat
   await expect(frame.locator('#si')).toBeDisabled();
   await expect(frame.locator('#exitCad')).toBeVisible();
 
+  const kjCanvas = page.locator('.aquacad-kjdraw-viewport canvas[data-canvas]');
+  await expect(kjCanvas).toBeVisible();
+  await expect(page.locator('.aquacad-kjdraw-viewport')).toHaveAttribute('data-kjdraw-document-id', /voi|project|00000000/i);
+
   await frame.getByRole('button', { name: 'Line', exact: true }).first().click();
-  const canvas = frame.locator('#cv');
-  await canvas.click({ position: { x: 140, y: 140 } });
-  await canvas.click({ position: { x: 300, y: 140 } });
-  await expect(page.locator('.aquacad-engine-bridge .aquacad-shell [data-shape-id]')).toHaveCount(1);
+  await kjCanvas.click({ position: { x: 140, y: 140 } });
+  await kjCanvas.click({ position: { x: 300, y: 140 } });
+  await expect(page.locator('.aquacad-kjdraw-viewport')).toHaveAttribute('data-kjdraw-entity-count', '1');
+
   await frame.getByLabel('Object color').selectOption('Red');
-  await expect(frame.locator('#pr')).toContainText('color set as the current layer default');
+  await expect(frame.locator('#pr')).toContainText('color applied to 1 selected drawing entity');
   await frame.getByLabel('Linetype').selectOption('Dashed');
+  await expect(frame.locator('#pr')).toContainText('lineType applied');
   await frame.getByLabel('Lineweight').selectOption('0.35 mm');
-  await frame.locator('#ci').fill('POINT');
+  await expect(frame.locator('#pr')).toContainText('lineWeightMm applied');
+
+  await frame.locator('#ci').fill('CIRCLE');
   await frame.locator('#ci').press('Enter');
-  await expect(frame.locator('#pr')).toContainText('POINT: click a location');
-  await canvas.click({ position: { x: 440, y: 300 } });
-  await expect(page.locator('.aquacad-engine-bridge .aquacad-shell [data-shape-id]')).toHaveCount(2);
+  await expect(frame.locator('#pr')).toContainText('KJDraw command active: CIRCLE');
+  await kjCanvas.click({ position: { x: 440, y: 260 } });
+  await kjCanvas.click({ position: { x: 490, y: 260 } });
+  await expect(page.locator('.aquacad-kjdraw-viewport')).toHaveAttribute('data-kjdraw-entity-count', '2');
 
   await frame.locator('#ci').fill('SAVE');
   await frame.locator('#ci').press('Enter');
   await expect.poll(() => workspace.getSavedCadDocument()?.shapes?.length ?? 0).toBe(2);
-  await expect.poll(() => workspace.getSavedCadDocument()?.drafting?.layers?.find(layer => layer.name === '0')?.color).toBe('#e53935');
-  await expect.poll(() => workspace.getSavedCadDocument()?.drafting?.layers?.find(layer => layer.name === '0')?.lineType).toBe('DASHED');
-  await expect.poll(() => workspace.getSavedCadDocument()?.drafting?.layers?.find(layer => layer.name === '0')?.lineWeightMm).toBe(0.35);
+  await expect.poll(() => workspace.getSavedCadDocument()?.kjdrawDocument?.length ?? 0).toBeGreaterThan(100);
+  await expect.poll(() => workspace.getSavedCadDocument()?.shapes?.find(shape => shape.type === 'line')?.color).toBe('#e53935');
+  await expect.poll(() => workspace.getSavedCadDocument()?.shapes?.find(shape => shape.type === 'line')?.lineType).toBe('DASHED');
+  await expect.poll(() => workspace.getSavedCadDocument()?.shapes?.find(shape => shape.type === 'line')?.lineWeightMm).toBe(0.35);
+
   page.once('dialog', dialog => dialog.accept());
   await frame.locator('#ci').fill('NEW');
   await frame.locator('#ci').press('Enter');
-  await expect(page.locator('.aquacad-engine-bridge .aquacad-shell [data-shape-id]')).toHaveCount(0);
+  await expect(page.locator('.aquacad-kjdraw-viewport')).toHaveAttribute('data-kjdraw-entity-count', '0');
   await frame.locator('#exitCad').click();
   await expect(page.getByRole('button', { name: /CAD & 3D workspace/ })).toBeVisible();
 });
