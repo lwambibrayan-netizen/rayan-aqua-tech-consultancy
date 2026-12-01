@@ -2501,13 +2501,14 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
 
       <div className="aquacad-ribbon">
         <div className="aquacad-ribbon-tabs" role="tablist" aria-label="AquaCAD ribbon">
-          {((workspace === 'Drafting & Annotation'
-            ? ['Home','Insert','Annotate','Parametric','View','Manage','Output','Add-ins','Collaborate','Express Tools','Featured Apps']
+          {(workspace === 'Drafting & Annotation'
+            ? [{id:'Home',label:'Home'},{id:'Insert',label:'Insert'},{id:'Annotate',label:'Annotate'},{id:'Parametric',label:'Parametric'},{id:'View',label:'View'},{id:'Manage',label:'Manage'},{id:'Output',label:'Output'},{id:'Add-ins',label:'Add-ins'},{id:'Collaborate',label:'Collaborate'},{id:'Express Tools',label:'Express Tools'},{id:'Featured Apps',label:'Featured Apps'}]
             : workspace === '3D Modeling'
-              ? ['Home','3D Tools','Insert','Annotate','View','Manage','Output','Add-ins','Collaborate','Express Tools','Featured Apps']
+              ? [{id:'Home',label:'Home'},{id:'3D Modeling',label:'3D Tools'},{id:'Insert',label:'Insert'},{id:'Annotate',label:'Annotate'},{id:'View',label:'View'},{id:'Manage',label:'Manage'},{id:'Output',label:'Output'},{id:'Add-ins',label:'Add-ins'},{id:'Collaborate',label:'Collaborate'},{id:'Express Tools',label:'Express Tools'},{id:'Featured Apps',label:'Featured Apps'}]
               : workspace === 'Piping & Aqua'
-                ? ['Home','Insert','Annotate','Parametric','View','Piping','P&ID','Aqua','Manage','Output','Add-ins','Collaborate','Express Tools','Featured Apps']
-                : ['Home','Insert','Annotate','View','Manage','Output']).map((label:string) => ({id:label,label})) as Array<{id:string;label:string}>).map(tab => <button key={tab.label} type="button" role="tab" aria-selected={ribbonTab===tab.id} className={ribbonTab===tab.id?'active':''} onClick={()=>setRibbonTab(tab.id as typeof ribbonTab)}>{tab.label}</button>)}
+                ? [{id:'Home',label:'Home'},{id:'Insert',label:'Insert'},{id:'Annotate',label:'Annotate'},{id:'Parametric',label:'Parametric'},{id:'View',label:'View'},{id:'Water Network',label:'Piping'},{id:'P&ID',label:'P&ID'},{id:'Analyze',label:'Aqua'},{id:'Manage',label:'Manage'},{id:'Output',label:'Output'},{id:'Add-ins',label:'Add-ins'},{id:'Collaborate',label:'Collaborate'},{id:'Express Tools',label:'Express Tools'},{id:'Featured Apps',label:'Featured Apps'}]
+                : [{id:'Home',label:'Home'},{id:'Insert',label:'Insert'},{id:'Annotate',label:'Annotate'},{id:'View',label:'View'},{id:'Manage',label:'Manage'},{id:'Output',label:'Output'}]
+          ) as Array<{id:string;label:string}>).map(tab => <button key={tab.label} type="button" role="tab" aria-selected={ribbonTab===tab.id} className={ribbonTab===tab.id?'active':''} onClick={()=>setRibbonTab(tab.id as typeof ribbonTab)}>{tab.label}</button>)}
         </div>
         <div className="aquacad-ribbon-content">
           <input ref={fileRef} type="file" accept=".dxf,.json" hidden onChange={event => importFile(event.target.files?.[0])} />
