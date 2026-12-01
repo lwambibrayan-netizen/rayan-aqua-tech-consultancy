@@ -431,6 +431,18 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
   const [kjdrawProject, setKjdrawProject] = useState<KJDrawProjectDocument | null>(null);
   const [kjdrawStats, setKjdrawStats] = useState({ revision: 0, entityCount: 0 });
   const [kjdrawViewport, setKjdrawViewport] = useState({ left: 0, top: 0, width: 0, height: 0 });
+
+  async function startNewKJDrawDrawing() {
+    const next = createKJDrawProjectDocument(projectId, units === 'mm' ? 'millimeter' : 'meter');
+    const editor = kjdrawEditorRef.current;
+    if (editor) await editor.setDocument(next.document);
+    setKjdrawProject(next);
+    setHistory(createHistory<Shape[]>([]));
+    setKjdrawStats({ revision: next.document.revision, entityCount: next.document.listEntities().length });
+    setSelectedShapeIds([]);
+    setSelectedShapeId('');
+    setMessage('New blank KJDraw drawing created. Save the project to persist it.');
+  }
   const [history, setHistory] = useState(() => createHistory<Shape[]>(initialData?.shapes || []));
   const [waterCad, setWaterCad] = useState<WaterCadDocument>(() => initialData?.waterCad ? { ...initialData.waterCad, horizontalCrs: initialData.waterCad.horizontalCrs ?? 'LOCAL_METRIC', horizontalUnits: initialData.waterCad.horizontalUnits ?? 'm' } : { schemaVersion: 1, units: 'm', verticalDatum: 'Project datum - confirm before design', horizontalCrs: 'LOCAL_METRIC', horizontalUnits: 'm' as const, components: [] });
   const [terrainGrid, setTerrainGrid] = useState<TerrainGrid | null>(() => initialData?.terrainGrid || null);
@@ -892,13 +904,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         const editor = kjdrawEditorRef.current;
         if (editor && id === 'aq.file.new') {
           if (window.confirm('Start a new blank KJDraw drawing? Unsaved 2D changes will be discarded.')) {
-            const next = createKJDrawProjectDocument(projectId, units === 'mm' ? 'millimeter' : 'meter');
-            setKjdrawProject(next);
-            setHistory(createHistory<Shape[]>([]));
-            setKjdrawStats({ revision: next.document.revision, entityCount: 0 });
-            setSelectedShapeIds([]);
-            setSelectedShapeId('');
-            setMessage('New blank KJDraw drawing created. Save the project to persist it.');
+            void startNewKJDrawDrawing().catch(error => setMessage(error instanceof Error ? 'Could not create a new KJDraw drawing: ' + error.message : 'Could not create a new KJDraw drawing.'));
           }
           return;
         }
