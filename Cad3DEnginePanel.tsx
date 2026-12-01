@@ -619,6 +619,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         projectName: projectName || 'Project Drawing',
         projectId,
         commandCount: ALL_CAD_TOOL_REGISTRY.length,
+        blocks: ENGINEERING_BLOCK_LIBRARY.map(block=>({name:block.name,category:block.category,description:block.description})),
         settings: { OSNAP: snapEnabled, GRID: gridVisible, SNAP: gridSnapEnabled, ORTHO: orthoEnabled, POLAR: polarEnabled, ISO: isometricEnabled, ANNO: annotationsVisible, LWT: showLineweights },
         layers: [...drafting.layers.map(item => ({ name: item.name, color: item.color, visible: item.visible, locked: item.locked })), { name: 'Water Network', color: '#38a6a0', visible: true, locked: false }],
       }, window.location.origin);
@@ -640,6 +641,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
           projectName: projectName || 'Project Drawing',
           projectId,
           commandCount: ALL_CAD_TOOL_REGISTRY.length,
+        blocks: ENGINEERING_BLOCK_LIBRARY.map(block=>({name:block.name,category:block.category,description:block.description})),
           settings: { OSNAP: snapEnabled, GRID: gridVisible, SNAP: gridSnapEnabled, ORTHO: orthoEnabled, POLAR: polarEnabled, ISO: isometricEnabled, ANNO: annotationsVisible, LWT: showLineweights },
           layers: [...drafting.layers.map(item => ({ name: item.name, color: item.color, visible: item.visible, locked: item.locked })), { name: 'Water Network', color: '#38a6a0', visible: true, locked: false }],
         }, window.location.origin);
@@ -659,6 +661,26 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
           case 'LWT': setShowLineweights(enabled); break;
           default: setMessage(String(data.key||'Setting')+' is currently a shell display/control option; the project engine does not yet apply it to model geometry.');
         }
+        return;
+      }
+      if (data.type === 'AQUACAD_LAYER_ASSIGN') {
+        const ids=Array.isArray(data.selectedIds)?data.selectedIds.map(String):[];
+        const target=String(data.layer||'').trim();
+        if(!ids.length||!target){setMessage('Select a drawing entity and a valid target layer.');return;}
+        setShapes(current=>current.map(shape=>ids.includes(shape.id)?{...shape,layer:target}:shape));
+        setDrafting(current=>current.layers.some(item=>item.name===target)?current:{...current,layers:[...current.layers,{name:target,color:'#4aa3e0',lineType:'CONTINUOUS',lineWeightMm:0.25,visible:true,locked:false,plot:true}]});
+        setMessage('Layer '+target+' assigned to '+ids.length+' selected drawing '+(ids.length===1?'entity.':'entities.'));
+        return;
+      }
+      if (data.type === 'AQUACAD_BLOCK_INSERT') {
+        const blockName=String(data.blockName||'').trim();
+        const block=ENGINEERING_BLOCK_LIBRARY.find(item=>item.name===blockName);
+        if(!block){setMessage('The requested engineering block is not in the project block library.');return;}
+        setLibraryBlockName(block.name);
+        setLibraryProperties({...block.defaultProperties});
+        setLibraryPlacementActive(true);
+        setRibbonTab('Insert');
+        setMessage(block.name+' selected. Click the drawing to place it; calibrate the drawing first for true-scale placement.');
         return;
       }
       if (data.type === 'AQUACAD_PROPERTY') {
