@@ -2533,7 +2533,23 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         break;
       }
       case 'open-annotate': setRibbonTab('Annotate'); break;
-      case 'open-insert': setRibbonTab('Insert'); break;
+      case 'open-insert': {
+        const operation=toolLabel.trim().toLowerCase();
+        setRibbonTab('Insert');
+        if(operation==='new sheet') { addDrawingSheet(); break; }
+        if(operation==='paper layout' || operation==='create paper layout') { createOrRefreshPaperLayout(); break; }
+        if(operation==='plot' || operation==='print' || operation==='print / pdf') { exportSheetSvg(true); break; }
+        if(operation==='import dxf' || operation==='open' || operation==='attach' || operation==='attach: xref' || operation==='import: dxf') { fileRef.current?.click(); setMessage(toolLabel+' — choose a DXF drawing to import into this project.'); break; }
+        if(operation==='gis draft') { importGisDraft(); break; }
+        if(operation==='terrain grid') { terrainFileRef.current?.click(); break; }
+        if(operation.includes('insert') || operation==='block library') {
+          setLibraryPlacementActive(true);
+          setMessage('Insert workspace active. Choose an engineering object from the block library, then click the drawing to place it.');
+          break;
+        }
+        setMessage((toolLabel||'Insert')+' opened in the Insert workspace. Use the available project block library, drawing sheets, GIS draft and terrain import controls.');
+        break;
+      }
     }
   }
 
