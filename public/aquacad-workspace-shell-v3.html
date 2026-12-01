@@ -392,7 +392,7 @@ if(window.__AQUACAD_EXTERNAL_ENGINE__){
  window.addEventListener('message',event=>{
   if(event.source!==window.parent)return;
   const data=event.data||{};
-  if(data.type==='AQUACAD_ENGINE_SYNC'){if(data.projectName)$('ttl').textContent='Rayan aquaCAD 1.0 · '+data.projectName+'.aqcad';if(Number.isFinite(data.commandCount))D.engineCommandCount=data.commandCount;if(Array.isArray(data.blocks))D.blocks=data.blocks;
+  if(data.type==='AQUACAD_ENGINE_SYNC'){if(data.projectName)$('ttl').textContent='Rayan aquaCAD 1.0 · '+data.projectName+'.aqcad';if(Number.isFinite(data.commandCount))D.engineCommandCount=data.commandCount;if(Array.isArray(data.blocks)){D.blocks=data.blocks;renderPalIf('Blocks');}
    const source=Array.isArray(data.shapes)?data.shapes:[];
    D.E.Model=source.map((shape,index)=>{
     const id=index+1,layer=shape.layer||'0',points=Array.isArray(shape.points)?shape.points:[];
