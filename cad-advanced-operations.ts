@@ -100,3 +100,26 @@ export function createOrthogonalRoute(start:DraftPoint,end:DraftPoint,obstacles:
  if(!route)throw new Error('Both orthogonal route alternatives intersect an existing component clearance zone. Move the route endpoints or clear an obstruction.');
  return route;
 }
+
+export function clipLineOutsideBoundary(line:CadEntity,boundary:CadEntity):CadEntity[]{
+ if(line.type!=='line'&&line.type!=='polyline')throw new Error('Extended Clip target must be a line or polyline.');
+ let polygon=boundary.points;
+ if(boundary.type==='rect'&&polygon.length>=2){const[a,b]=polygon;polygon=[a,{x:b.x,y:a.y},b,{x:a.x,y:b.y}];}
+ else if(boundary.type==='circle'&&polygon[0]&&boundary.radius){const c=polygon[0],r=boundary.radius;polygon=Array.from({length:96},(_,i)=>({x:c.x+r*Math.cos(i/96*Math.PI*2),y:c.y+r*Math.sin(i/96*Math.PI*2)}));}
+ if(polygon.length<3)throw new Error('Extended Clip boundary must be a closed polyline, rectangle or circle.');
+ const inside=(p:DraftPoint)=>{let result=false;for(let i=0,j=polygon.length-1;i<polygon.length;j=i++){const a=polygon[i],b=polygon[j];if(((a.y>p.y)!==(b.y>p.y))&&(p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y||1e-12)+a.x))result=!result;}return result;};
+ const segments:CadEntity[]=[];
+ const points=line.type==='line'?line.points:line.points;
+ for(let index=1;index<points.length;index++){
+  const a=points[index-1],b=points[index],dx=b.x-a.x,dy=b.y-a.y,ts=[0,1];
+  for(let edge=0;edge<polygon.length;edge++){
+   const c=polygon[edge],d=polygon[(edge+1)%polygon.length],ex=d.x-c.x,ey=d.y-c.y,den=dx*ey-dy*ex;
+   if(Math.abs(den)<1e-10)continue;
+   const t=((c.x-a.x)*ey-(c.y-a.y)*ex)/den,u=((c.x-a.x)*dy-(c.y-a.y)*dx)/den;
+   if(t>1e-9&&t<1-1e-9&&u>=0&&u<=1)ts.push(t);
+  }
+  ts.sort((x,y)=>x-y);
+  for(let j=1;j<ts.length;j++){const t0=ts[j-1],t1=ts[j],mid=(t0+t1)/2,probe={x:a.x+dx*mid,y:a.y+dy*mid};if(!inside(probe)){const p0={x:a.x+dx*t0,y:a.y+dy*t0},p1={x:a.x+dx*t1,y:a.y+dy*t1};if(Math.hypot(p1.x-p0.x,p1.y-p0.y)>1e-8)segments.push({...clone(line),id:uid(),type:'line',points:[p0,p1]});}}
+ }
+ return segments;
+}
