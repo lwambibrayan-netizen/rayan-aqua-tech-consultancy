@@ -41,6 +41,15 @@ import { importSvgWireframe } from './cad-svg';
 import { createBlockDefinition, updateBlockDefinitionFromInstance, instantiateBlock, saveLayerState, restoreLayerState, translateLayerEntities, deleteLayerWithMigration, walkLayer, createCadTable, updateCadTableCell, identifyCadPoint, blendPolylineVertex, generateSpoolTakeoff, createOrthogonalRoute, clipLineOutsideBoundary, type CadBlockDefinition, type CadBlockInstance, type CadLayerState, type CadTable } from './cad-advanced-operations';
 
 type Point2D = { x: number; y: number };
+
+function dispatchKJDrawCommandInput(editor: KJDrawEditor, value: string): boolean {
+  const input = editor.element.querySelector<HTMLInputElement>('[data-command]');
+  if (!input) return false;
+  input.value = value;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  return true;
+}
 type Shape = {
   id: string;
   type: 'line' | 'polyline' | 'rect' | 'circle';
@@ -893,11 +902,34 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
           return;
         }
         if (editor && id === 'aq.file.save') { void saveDrawing(); return; }
-        if (editor && (id === 'aq.file.undo' || id === 'aq.file.redo')) {
+        const nativeCommandById: Record<string, string> = {
+          'aq.mod.rotate': 'ROTATE',
+          'aq.mod.mirror': 'MIRROR',
+          'aq.mod.scale': 'SCALE',
+          'aq.mod.stretch': 'STRETCH',
+          'aq.mod.trim': 'TRIM',
+          'aq.mod.extend': 'EXTEND',
+          'aq.mod.fillet': 'FILLET',
+          'aq.mod.chamfer': 'CHAMFER',
+          'aq.mod.offset': 'OFFSET',
+          'aq.mod.array': 'ARRAYRECT',
+          'aq.mod.array.rectangular': 'ARRAYRECT',
+          'aq.mod.array.polar': 'ARRAYPOLAR',
+          'aq.mod.explode': 'EXPLODE',
+          'aq.mod.break': 'BREAK',
+          'aq.mod.break.at.point': 'BREAK',
+          'aq.mod.join': 'JOIN',
+        };
+        if (editor && nativeCommandById[id]) {
+          if (dispatchKJDrawCommandInput(editor, nativeCommandById[id])) setMessage('KJDraw command active: ' + nativeCommandById[id] + '. Follow the prompts in the drawing command line.');
+          else setMessage('KJDraw command input is not available for ' + nativeCommandById[id] + '.');
+          return;
+        }
+        if (editor && (id === 'aq.edit.undo' || id === 'aq.file.undo' || id === 'aq.file.undo')) {
           void (id === 'aq.file.undo' ? editor.undo() : editor.redo());
           return;
         }
-        if (editor && (id === 'aq.nav.zoom.extents' || id === 'aq.nav.zoom.all')) {
+        if (editor && (id === 'aq.nav.zoom.extents' || id === 'aq.nav.zoom.all' || id === 'aq.view.zoom-extents')) {
           editor.fit();
           return;
         }
@@ -913,7 +945,8 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
           'aq.draw.spline': 'spline', 'aq.draw.text': 'text', 'aq.ann.text': 'text',
           'aq.ann.single-line-text': 'text', 'aq.draw.hatch': 'hatch',
           'aq.draw.dimension': 'dimension', 'aq.mod.move': 'move', 'aq.mod.copy': 'copy',
-          'aq.select': 'select', 'aq.nav.pan': 'pan', 'aq.inq.measure': 'measure',
+          'aq.select': 'select', 'aq.nav.pan': 'pan', 'aq.view.pan': 'pan', 'aq.inq.measure': 'measure',
+          'aq.ann.dimension': 'dimension', 'aq.ann.dimension-linear': 'dimension', 'aq.ann.dimension-aligned': 'dimension',
         } as Record<string, 'line'|'polyline'|'circle'|'rectangle'|'arc'|'ellipse'|'spline'|'text'|'hatch'|'dimension'|'move'|'copy'|'select'|'pan'|'measure'>)[id];
         if (kjTool && editor) {
           editor.setTool(kjTool);
@@ -959,13 +992,8 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         else if (command === 'UNDO' && kjdrawEditorRef.current) void kjdrawEditorRef.current.undo();
         else if ((command === 'REDO' || command === 'U') && kjdrawEditorRef.current) void kjdrawEditorRef.current.redo();
         else if (value && kjdrawEditorRef.current) {
-          const nativeCommandInput = kjdrawEditorRef.current.element.querySelector<HTMLInputElement>('[data-command]');
-          if (nativeCommandInput) {
-            nativeCommandInput.value = value;
-            nativeCommandInput.dispatchEvent(new Event('input', { bubbles: true }));
-            nativeCommandInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
-            setMessage('KJDraw command input: ' + value);
-          } else executeCadCommand(value);
+          if (dispatchKJDrawCommandInput(kjdrawEditorRef.current, value)) setMessage('KJDraw command input: ' + value);
+          else executeCadCommand(value);
         } else if (value) executeCadCommand(value);
         else executeCadCommand('');
         return;
