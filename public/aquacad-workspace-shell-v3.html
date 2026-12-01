@@ -306,8 +306,16 @@ Blocks(){const b=el('div');['Current drawing','Recent','Libraries'].forEach(h=>{
 'External References'(){const b=el('div'),a=el('button','bt2','Attach…');a.onclick=()=>log('Attach xref (stub)');b.append(a,el('div','mu','No external references attached.'));return b},
 'Sheet Sets'(){const b=el('div');D.lay.filter(n=>n!='Model').forEach(n=>{const x=el('button','bt2',n);x.onclick=()=>setSpace(n);b.append(x)});const a=el('button','bt2','+ New sheet');a.onclick=()=>newLayout();b.append(a);return b},
 'Model Explorer'(){const b=el('div');D.LY.forEach(L=>{const n=D.E.Model.filter(e=>e.l==L.n).length,x=el('button','bt2',L.n+' ('+n+')');x.onclick=()=>{setSpace('Model');SEL.clear();D.E.Model.forEach(e=>e.l==L.n&&SEL.add(e.id));selChanged();draw()};b.append(x)});return b},
-Wiring(){const b=el('div'),A=active?REG[base(active)]:null;b.append(kv('Coverage',`${wired()} of ${TOOLS.length} tools wired`));if(A){b.append(kv('Tool',A.label),kv('ID',active),kv('Alias',A.alias||'-'),kv('Placed in',A.locs.join('; ')),kv('Options',A.variants.length||'-'),kv('Wired',H[active]||H[A.id]?'Yes':'No (stub)'))}else b.append(el('div','mu','Pick a tool to inspect it.'));
- const e=el('button','bt2','Export registry JSON');e.onclick=exportReg;const s=el('button','bt2','Download source');s.onclick=()=>dl('aquacad-workspace-shell.html',SRC);b.append(e,s);return b}};
+Wiring(){const b=el('div'),A=active?REG[base(active)]:null;
+ if(window.__AQUACAD_EXTERNAL_ENGINE__){
+  b.append(kv('Project engine','Connected'),kv('V3 command IDs',String(D.engineCommandCount||0)+' / '+TOOLS.length),kv('Scope','Active project drawing'),el('div','mu','Commands are routed to the project CAD engine. Tool-specific options are shown in the React engine or command prompt; unsupported specialist operations report their limitation instead of silently editing a substitute.'));
+  if(A)b.append(kv('Selected tool',A.label),kv('Command ID',active),kv('Route','Project CAD engine'));
+ }else{
+  b.append(kv('Standalone handler coverage',`${wired()} of ${TOOLS.length} tools`));
+  if(A)b.append(kv('Tool',A.label),kv('ID',active),kv('Alias',A.alias||'-'),kv('Placed in',A.locs.join('; ')),kv('Options',A.variants.length||'-'),kv('Standalone handler',H[active]||H[A.id]?'Yes':'Not available'));
+  else b.append(el('div','mu','Pick a tool to inspect it.'));
+ }
+ const e=el('button','bt2','Export registry JSON');e.onclick=exportReg;const d=el('button','bt2',window.__AQUACAD_EXTERNAL_ENGINE__?'Download shell HTML':'Download source');d.onclick=()=>dl('aquacad-workspace-shell-v3.html',SRC);b.append(e,d);return b}};
 function openPal(n){pn=n;$('pal').hidden=false;renderPal()}
 function renderPal(){const p=$('pal');if(p.hidden)return;p.replaceChildren();const c=el('div','pc'),dk=el('button',0,pside=='left'?'Dock right':'Dock left');dk.onclick=()=>{pside=pside=='left'?'right':'left';$('main').dataset.side=pside;renderPal()};const x=el('button',0,'✕');x.setAttribute('aria-label','Close palette');x.onclick=()=>{p.hidden=true;draw()};c.append(dk,x);
  const h=el('div','ph');PN.forEach(n=>{const b=el('button',n==pn?'s':'',n);b.onclick=()=>{pn=n;renderPal()};h.append(b)});p.append(c,h,PALS[pn]());draw()}
@@ -381,7 +389,7 @@ if(window.__AQUACAD_EXTERNAL_ENGINE__){
  window.addEventListener('message',event=>{
   if(event.source!==window.parent)return;
   const data=event.data||{};
-  if(data.type==='AQUACAD_ENGINE_SYNC'){if(data.projectName)$('ttl').textContent='Rayan aquaCAD 1.0 · '+data.projectName+'.aqcad';
+  if(data.type==='AQUACAD_ENGINE_SYNC'){if(data.projectName)$('ttl').textContent='Rayan aquaCAD 1.0 · '+data.projectName+'.aqcad';if(Number.isFinite(data.commandCount))D.engineCommandCount=data.commandCount;
    const source=Array.isArray(data.shapes)?data.shapes:[];
    D.E.Model=source.map((shape,index)=>{
     const id=index+1,layer=shape.layer||'0',points=Array.isArray(shape.points)?shape.points:[];
