@@ -2511,11 +2511,583 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
 
       <div className="aquacad-ribbon">
         <div className="aquacad-ribbon-tabs" role="tablist" aria-label="AquaCAD ribbon">
-          {ribbonTabs.map(tab => <button key={tab.id} type="button" role="tab" aria-selected={ribbonTab===tab.id} className={ribbonTab===tab.id?'active':''} onClick={()=>setRibbonTab(tab.id as typeof ribbonTab)}>{tab.label}</button>)}</div>
+          {ribbonTabs.map(tab => <button key={tab.id} type="button" role="tab" aria-selected={ribbonTab===tab.id} className={ribbonTab===tab.id?'active':''} onClick={()=>setRibbonTab(tab.id as typeof ribbonTab)}>{tab.label}</button>)}
+        </div>
+        <div className="aquacad-ribbon-content">
+          <input ref={fileRef} type="file" accept=".dxf,.json" hidden onChange={event => importFile(event.target.files?.[0])} />
+          <input ref={terrainFileRef} type="file" accept=".json,application/json" hidden onChange={event => importTerrainGridFile(event.target.files?.[0])} />
+          <input ref={epanetFileRef} type="file" accept=".inp,.txt,text/plain" hidden onChange={event => importEpanetFile(event.target.files?.[0],epanetImportMode)} />
+          <input ref={hydraulicResultsFileRef} type="file" accept=".json,application/json" hidden onChange={event => importHydraulicResultsFile(event.target.files?.[0])} />
+          <div className="aquacad-ribbon-groups">
+            {ribbonTab==='Home' && <>
+              <div className="aquacad-ribbon-group"><strong>Draw</strong><div className="aquacad-tool-grid">
+                {([['↖','Select','select'],['╱','Line','line'],['⌁','Polyline','polyline'],['▭','Rectangle','rect'],['○','Circle','circle'],['⬭','Ellipse','ellipse'],['⌒','Arc','arc']] as const).map(([icon,label,tool])=><button key={tool} title={label} className={mode===tool?'selected':''} onClick={()=>{setMode(tool);setDraft([]);setMessage(label+' tool active. '+(tool==='circle'?'Choose a construction method below.':tool==='ellipse'?'Pick opposite bounding corners.':tool==='arc'?'Choose an arc construction method below.':'Specify points in the drawing.'));}}><i>{icon}</i><span>{label}</span></button>)}
+                <label>Layer <select aria-label="Current drawing layer" value={layer} onChange={e=>setLayer(e.target.value)}>{drafting.layers.map(item=><option key={item.name} value={item.name}>{item.name}</option>)}</select></label>
+                <button title="Create or edit drawing layers" onClick={()=>setRibbonTab('Manage')}><i>＋</i><span>Manage Layers</span></button>
+                {mode==='ellipse'&&<label>Ellipse method <select value={ellipseMethod} onChange={e=>{setEllipseMethod(e.target.value as typeof ellipseMethod);setDraft([]);}}><option value="corner-corner">Opposite corners</option><option value="axis-endpoints">Major axis + minor radius (3-point)</option></select></label>}
+                {mode==='circle'&&<label>Circle method <select value={circleMethod} onChange={e=>{setCircleMethod(e.target.value as typeof circleMethod);setDraft([]);}}><option value="center-radius">Centre + radius</option><option value="center-diameter">Centre + diameter</option><option value="two-point">2-point diameter</option><option value="three-point">3-point</option></select></label>}
+                {mode==='polyline'&&draft.length>1&&<><button onClick={()=>finishPolyline(false)}><i>✓</i><span>Finish Polyline</span></button>{draft.length>2&&<button onClick={()=>finishPolyline(true)}><i>□</i><span>Close Polyline</span></button>}</>}
+                {mode==='arc'&&<><label>Arc method <select value={arcMethod} onChange={e=>{setArcMethod(e.target.value as typeof arcMethod);setDraft([]);}}><option value="three-point">3-point arc</option><option value="center-start-angle">Centre + start + angle</option></select></label>{arcMethod==='center-start-angle'&&<label>Sweep ° <input type="number" min="-359.999" max="359.999" step="any" value={arcSweepDegrees} onChange={e=>setArcSweepDegrees(Number(e.target.value))} style={{width:72}}/></label>}</>}
+              </div></div>
+              <div className="aquacad-ribbon-group"><strong>Modify</strong><div className="aquacad-tool-grid">
+                <button title="Undo" onClick={()=>setHistory(current=>undoHistory(current))} disabled={!history.past.length}><i>↶</i><span>Undo</span></button>
+                <button title="Redo" onClick={()=>setHistory(current=>redoHistory(current))} disabled={!history.future.length}><i>↷</i><span>Redo</span></button>
+                <button title="Delete all selected entities" onClick={deleteSelectedShape} disabled={!selectedShapeIds.length}><i>⌫</i><span>Erase</span></button>
+                <button title="Clear selection" onClick={()=>setSelectedShapeIds([])}><i>⊡</i><span>Deselect</span></button>
+                <button title="Select all visible entities with the same type" onClick={selectSimilarByType} disabled={!selectedShape}><i>▤</i><span>Same Type</span></button>
+                <button title="Select all visible entities on the same layer" onClick={selectSimilarByLayer} disabled={!selectedShape}><i>▥</i><span>Same Layer</span></button>
+              </div></div>
+              <div className="aquacad-ribbon-group"><strong>Precision</strong><div className="aquacad-tool-grid">
+                <button className={snapEnabled?'selected':''} onClick={()=>setSnapEnabled(v=>!v)}><i>✣</i><span>Object Snap</span></button>
+                <button className={orthoEnabled?'selected':''} onClick={()=>setOrthoEnabled(v=>!v)}><i>⊥</i><span>Ortho</span></button>
+                <button className={gridSnapEnabled?'selected':''} onClick={()=>setGridSnapEnabled(v=>!v)}><i>▦</i><span>Grid Snap</span></button>
+                <button className={polarEnabled?'selected':''} onClick={()=>setPolarEnabled(v=>!v)}><i>∠</i><span>Polar</span></button>
+                <button className={isometricEnabled?'selected':''} onClick={()=>setIsometricEnabled(v=>!v)} title="Toggle isometric drafting grid"><i>◇</i><span>Isometric</span></button>
+              </div>
+              <div style={{display:'flex',alignItems:'center',gap:6,marginTop:6}}>
+                <label style={{fontSize:11}}>Isoplane <select aria-label="Isoplane" value={isoplane} onChange={event=>setIsoplane(event.target.value as IsoPlane)}><option value="LEFT">Left</option><option value="TOP">Top</option><option value="RIGHT">Right</option></select></label>
+                <button type="button" title="Cycle isoplane" onClick={()=>setIsoplane(current=>nextIsoPlane(current))}>F5 · Next</button>
+              </div>
+              <details className="aquacad-snap-options">
+                <summary>Configure running object snaps</summary>
+                <div style={{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:'6px 10px',padding:'8px 2px'}}>
+                  {RUNNING_SNAP_MODES.map(kind=><label key={kind} style={{display:'flex',alignItems:'center',gap:5,fontSize:11}}>
+                    <input type="checkbox" checked={Boolean(snapModes[kind])} onChange={event=>setSnapModes(current=>({...current,[kind]:event.target.checked}))}/>{kind}
+                  </label>)}
+                </div>
+              </details>
+              </div>
+              <div className="aquacad-ribbon-group"><strong>Clipboard & Files</strong><div className="aquacad-tool-grid">
+                <button onClick={saveDrawing} disabled={busy}><i>▣</i><span>Save</span></button>
+                <button onClick={()=>fileRef.current?.click()}><i>⇩</i><span>Open / Import</span></button>
+                <button onClick={downloadDxf}><i>DXF</i><span>Export DXF</span></button>
+              </div></div>
+            </>}
+            {ribbonTab==='Home' && <>
+              <div className="aquacad-ribbon-group"><strong>Transform</strong>
+                <div className="aquacad-tool-grid">
+                  <label>Distance <input type="number" step="any" value={commandDistance} onChange={e=>setCommandDistance(Number(e.target.value))} style={{width:76}}/></label>
+                  <label>Angle ° <input type="number" step="any" value={commandAngle} onChange={e=>setCommandAngle(Number(e.target.value))} style={{width:68}}/></label>
+                  <label>Scale × <input type="number" min="0.001" step="any" value={scaleFactor} onChange={e=>setScaleFactor(Number(e.target.value))} style={{width:68}}/></label>
+                  <label>ΔX <input type="number" step="any" value={moveDeltaX} onChange={e=>setMoveDeltaX(Number(e.target.value))} style={{width:58}}/></label>
+                  <label>ΔY <input type="number" step="any" value={moveDeltaY} onChange={e=>setMoveDeltaY(Number(e.target.value))} style={{width:58}}/></label>
+                  <label>Array spacing <input type="number" min="0.001" step="any" value={arraySpacing} onChange={e=>setArraySpacing(Math.max(0.001,Number(e.target.value)||0.001))} style={{width:66}}/></label>
+                  <button disabled={!selectedShapes.length} onClick={()=>{try{const pivot=selectedShapes[0].points[0];previewDrawing(shapes.map(x=>selectedShapeIds.includes(x.id)?moveEntities([x],{x:moveDeltaX,y:moveDeltaY})[0]:x),'MOVE');}catch(e){setMessage(e instanceof Error?e.message:'Move failed.')}}}><i>↔</i><span>Move</span></button>
+                  <button disabled={!selectedShapes.length} onClick={()=>{try{previewDrawing([...shapes,...copyEntities(selectedShapes,{x:moveDeltaX,y:moveDeltaY})],'COPY');}catch(e){setMessage(e instanceof Error?e.message:'Copy failed.')}}}><i>▣</i><span>Copy</span></button>
+                  <button disabled={!selectedShapes.length} onClick={()=>{try{const pivot=selectedShapes[0].points[0];previewDrawing(shapes.map(x=>selectedShapeIds.includes(x.id)?rotateEntities([x],pivot,commandAngle)[0]:x),'ROTATE');}catch(e){setMessage(e instanceof Error?e.message:'Rotate failed.')}}}><i>⟳</i><span>Rotate</span></button>
+                  <button disabled={!selectedShapes.length} onClick={()=>{try{const a=selectedShapes[0].points[0],b={x:a.x,y:a.y+1};previewDrawing(shapes.map(x=>selectedShapeIds.includes(x.id)?mirrorEntities([x],a,b)[0]:x),'MIRROR');}catch(e){setMessage(e instanceof Error?e.message:'Mirror failed.')}}}><i>⇋</i><span>Mirror</span></button>
+                  <button disabled={!selectedShapes.length||!Number.isFinite(scaleFactor)||scaleFactor<=0} onClick={()=>{try{const base=selectedShapes[0].points[0];const scaled=scaleEntities(selectedShapes,base,scaleFactor);const byId=new Map(scaled.map(item=>[item.id,item]));previewDrawing(shapes.map(x=>byId.get(x.id)||x),'SCALE');}catch(e){setMessage(e instanceof Error?e.message:'Scale failed.')}}}><i>⤢</i><span>Scale</span></button>
+                  <button disabled={!selectedShapes.length} onClick={()=>{try{previewDrawing([...shapes,...rectangularArray(selectedShapes,arrayRows,arrayColumns,arraySpacing,arraySpacing)],'ARRAY');}catch(e){setMessage(e instanceof Error?e.message:'Array failed.')}}}><i>▦</i><span>Rectangular Array</span></button>
+                  <label>Rows <input type="number" min="1" value={arrayRows} onChange={e=>setArrayRows(Math.max(1,Number(e.target.value)||1))} style={{width:48}}/></label>
+                  <label>Columns <input type="number" min="1" value={arrayColumns} onChange={e=>setArrayColumns(Math.max(1,Number(e.target.value)||1))} style={{width:48}}/></label>
+                </div>
+              </div>
+              <div className="aquacad-ribbon-group"><strong>Geometry Editing</strong>
+                <div className="aquacad-tool-grid">
+                  <label>Segment # <input type="number" min="0" value={segmentIndex} onChange={e=>setSegmentIndex(Math.max(0,Math.floor(Number(e.target.value)||0)))} style={{width:54}}/></label>
+                  <label>Endpoint <select value={commandEndpoint} onChange={e=>setCommandEndpoint(Number(e.target.value) as 0|1)}><option value={0}>Start</option><option value={1}>End</option></select></label>
+                  <label>Corner # <input type="number" min="1" value={cornerIndex} onChange={e=>setCornerIndex(Math.max(1,Number(e.target.value)||1))} style={{width:48}}/></label>
+                  <button title="Select the straight cutting edge first, then Shift-select the target entity last. Set its endpoint or polyline segment above, then preview Trim." disabled={selectedShapes.length!==2||!selectedShapes.some(x=>x.id===selectedShapeId&&['line','polyline'].includes(x.type))||!selectedShapes.some(x=>x.id!==selectedShapeId&&x.type==='line')} onClick={()=>{try{const target=selectedShapes.find(item=>item.id===selectedShapeId)!;const cutter=selectedShapes.find(item=>item.id!==selectedShapeId)!;const pick=target.type==='polyline'?target.points[Math.min(segmentIndex+(commandEndpoint===0?0:1),target.points.length-1)]:target.points[commandEndpoint];previewDrawing(shapes.map(x=>x.id===selectedShapeId?(x.type==='line'?trimLine(x,cutter,pick):trimPolylineSegment(x,cutter,pick,segmentIndex)):x),'TRIM');}catch(e){setMessage(e instanceof Error?e.message:'Trim failed.')}}}><i>✂</i><span>Trim</span></button>
+                  <button disabled={selectedShapes.length!==2||!selectedShapes.some(x=>x.id===selectedShapeId&&['line','polyline'].includes(x.type))||!selectedShapes.some(x=>x.id!==selectedShapeId&&x.type==='line')} onClick={()=>{try{const target=selectedShapes.find(item=>item.id===selectedShapeId)!;const boundary=selectedShapes.find(item=>item.id!==selectedShapeId)!;previewDrawing(shapes.map(x=>x.id===selectedShapeId?(x.type==='line'?extendLine(x,boundary,commandEndpoint):extendPolylineSegment(x,boundary,commandEndpoint,segmentIndex)):x),'EXTEND');}catch(e){setMessage(e instanceof Error?e.message:'Extend failed.')}}}><i>↗</i><span>Extend</span></button>
+                  <button disabled={selectedShapes.length!==1||selectedShapes[0].type!=='polyline'} onClick={()=>{try{previewDrawing(shapes.map(x=>x.id===selectedShapes[0].id?chamferPolylineCorner(x,cornerIndex,commandDistance):x),'CHAMFER');}catch(e){setMessage(e instanceof Error?e.message:'Chamfer failed.')}}}><i>⌜</i><span>Chamfer</span></button>
+                  <button disabled={selectedShapes.length!==1||selectedShapes[0].type!=='polyline'} onClick={()=>{try{previewDrawing(shapes.map(x=>x.id===selectedShapes[0].id?filletPolylineCorner(x,cornerIndex,commandDistance):x),'FILLET');}catch(e){setMessage(e instanceof Error?e.message:'Fillet failed.')}}}><i>⌒</i><span>Fillet</span></button>
+                  <button disabled={selectedShapes.length!==1||!['line','polyline'].includes(selectedShapes[0].type)} onClick={()=>{try{const entity=selectedShapes[0];previewDrawing([...shapes,entity.type==='line'?offsetLine(entity,commandDistance,offsetSide):offsetPolyline(entity,commandDistance,offsetSide)],'OFFSET');}catch(e){setMessage(e instanceof Error?e.message:'Offset failed.')}}}><i>⇉</i><span>Offset</span></button>
+                  <button onClick={()=>setOffsetSide(value=>value===1?-1:1)}><i>⇄</i><span>Offset: {offsetSide===1?'Left':'Right'}</span></button>
+                  <button disabled={!selectedShapes.length||!lastSelectionWindow} onClick={()=>{try{previewDrawing(shapes.map(x=>selectedShapeIds.includes(x.id)?stretchEntities([x],lastSelectionWindow!,{x:commandDistance,y:0})[0]:x),'STRETCH');}catch(e){setMessage(e instanceof Error?e.message:'Stretch failed.')}}}><i>↔</i><span>Stretch</span></button>
+                </div>
+              </div>
+              <div className="aquacad-ribbon-group"><strong>Grip & Preview</strong>
+                <div className="aquacad-tool-grid">
+                  <label>Grip index <input type="number" min="0" step="1" value={gripIndex} onChange={e=>setGripIndex(Math.max(0,Math.floor(Number(e.target.value)||0)))} style={{width:52}}/></label>
+                  <button disabled={selectedShapes.length!==1||!gripTargetPoint||!Number.isFinite(gripTargetPoint.x)||!Number.isFinite(gripTargetPoint.y)} onClick={()=>{try{const target=selectedShapes[0];previewDrawing(shapes.map(x=>x.id===target.id?editEntityGrip(x,gripIndex,gripTargetPoint!):x),'GRIP EDIT');}catch(e){setMessage(e instanceof Error?e.message:'Grip edit failed.')}}}><i>✥</i><span>Move Grip</span></button>
+                  <button className="primary" disabled={!previewShapes} onClick={commitPreview}><i>✓</i><span>Apply Preview</span></button>
+                  <button disabled={!previewShapes} onClick={()=>{setPreviewShapes(null);setMessage('Preview cancelled.')}}><i>×</i><span>Cancel Preview</span></button>
+                  <button disabled={!selectedShapeIds.length} onClick={deleteSelectedShape}><i>⌫</i><span>Erase Selection</span></button>
+                </div>
+              </div>
+            </>}
+            {ribbonTab==='Insert' && <>
+              <div className="aquacad-ribbon-group"><strong>Blocks & References</strong><div className="aquacad-tool-grid">
+                <button onClick={()=>{setLibraryPlacementActive(true);setMessage('Choose a parametric library object below, then click the drawing to place it.')}}><i>▣</i><span>Insert Block</span></button>
+                <button onClick={()=>fileRef.current?.click()}><i>⇩</i><span>Import DXF</span></button>
+                <button onClick={importGisDraft}><i>⌖</i><span>GIS Draft</span></button>
+                <button onClick={()=>terrainFileRef.current?.click()}><i>▤</i><span>Terrain Grid</span></button>
+              </div></div>
+              <div className="aquacad-ribbon-group"><strong>Drawing Sheets</strong><div className="aquacad-tool-grid">
+                <button onClick={addDrawingSheet}><i>▧</i><span>New Sheet</span></button>
+                <button onClick={createOrRefreshPaperLayout}><i>▤</i><span>Paper Layout</span></button>
+                <button onClick={()=>exportSheetSvg(true)}><i>⎙</i><span>Print / PDF</span></button>
+              </div></div>
+            </>}
+            {ribbonTab==='Annotate' && <>
+              <div className="aquacad-ribbon-group"><strong>Dimensions</strong><div className="aquacad-tool-grid">
+                {(['aligned','linear','angular','radius','diameter','ordinate'] as const).map(kind=><button key={kind} className={draftTool==='dimension'&&dimensionKind===kind?'selected':''} onClick={()=>{setDimensionKind(kind);setAnnotationDraft([]);if((kind==='radius'||kind==='diameter')&&placeRadialDimensionFromSelection(kind))return;setDraftTool('dimension');setMessage(kind==='radius'||kind==='diameter'?'Select circle centre, circle edge and leader landing point, or select a circle first for one-click dimensioning.':'Select the required points to place a '+kind+' dimension.')}}><i>↔</i><span>{kind[0].toUpperCase()+kind.slice(1)}</span></button>)}
+              </div></div>
+              <div className="aquacad-ribbon-group"><strong>Text & Leaders</strong><div className="aquacad-tool-grid">
+                <button onClick={()=>{setDraftTool('text');setMessage('Click the drawing to place text.')}}><i>A</i><span>Text</span></button>
+                <button onClick={()=>{setDraftTool('leader');setAnnotationDraft([]);setMessage('Click leader arrow point, then text landing point.')}}><i>↗</i><span>Leader</span></button>
+                <button onClick={()=>setDraftTool('none')}><i>×</i><span>Cancel</span></button>
+              </div></div>
+            </>}
+            {(ribbonTab==='Piping'||ribbonTab==='Water Network') && <>
+              <div className="aquacad-ribbon-group"><strong>Pipes & Fittings</strong><div className="aquacad-tool-grid">
+                {([['━','Pipe','pipe'],['┐','Bend','bend'],['┬','Tee','tee'],['▷','Reducer','reducer']] as const).map(([icon,label,kind])=><button key={kind} onClick={()=>addWaterComponent(kind)}><i>{icon}</i><span>{label}</span></button>)}
+              </div></div>
+              <div className="aquacad-ribbon-group"><strong>Valves</strong><div className="aquacad-tool-grid">
+                {([['⋈','Gate Valve','valve'],['◇','PRV','valve'],['▶','Check Valve','valve']] as const).map(([icon,label,kind])=><button key={label} onClick={()=>addWaterComponent(kind)}><i>{icon}</i><span>{label}</span></button>)}
+              </div></div>
+              <div className="aquacad-ribbon-group"><strong>Equipment</strong><div className="aquacad-tool-grid">
+                {(['pump','tank','chamber','hydrant','meter'] as WaterComponentKind[]).map(kind=><button key={kind} onClick={()=>addWaterComponent(kind)}><i>{kind==='pump'?'⚙':kind==='tank'?'▣':kind==='hydrant'?'●':'◉'}</i><span>{kind[0].toUpperCase()+kind.slice(1)}</span></button>)}
+              </div></div>
+              <div className="aquacad-ribbon-group"><strong>Network Nodes</strong><div className="aquacad-tool-grid">
+                <button onClick={()=>addWaterComponent('meter')}><i>◉</i><span>Meter</span></button>
+                <button onClick={()=>addWaterComponent('hydrant')}><i>●</i><span>Hydrant</span></button>
+                <button onClick={()=>addWaterComponent('chamber')}><i>▯</i><span>Chamber</span></button>
+              </div></div>
+            </>}
+            {(ribbonTab==='3D Tools'||ribbonTab==='3D Modeling') && <div className="aquacad-ribbon-group"><strong>3D workspace</strong><div className="aquacad-tool-grid">
+              <button className={view==='3d'?'selected':''} onClick={()=>setView('3d')}><i>▣</i><span>3D Model</span></button>
+              <button className={view==='2d'?'selected':''} onClick={()=>setView('2d')}><i>▱</i><span>2D Wireframe</span></button>
+              <button className={view==='3d'?'selected':''} onClick={()=>setView('3d')}><i>⤢</i><span>Open 3D View</span></button>
+              <button onClick={runPipeClashCheck} disabled={!waterCad.components.some(component=>component.kind==='pipe')}><i>⚠</i><span>Check pipe clashes</span></button>
+            </div></div>}
+            {(ribbonTab==='3D Tools'||ribbonTab==='3D Modeling') && <div className="aquacad-ribbon-group"><strong>Terrain & Elevation</strong><div className="aquacad-tool-grid">
+              <button onClick={()=>void fetchTerrainSurfaceFromGis()} disabled={terrainTransferBusy || !gisFeatures.length}><i>▤</i><span>{terrainTransferBusy?'Fetching DEM…':'Fetch DEM from GIS'}</span></button>
+              <button onClick={()=>terrainFileRef.current?.click()}><i>⇩</i><span>Import Terrain Grid</span></button>
+            </div><small className="muted">{terrainGrid ? 'Terrain loaded · '+terrainGrid.width+' × '+terrainGrid.height+' · '+terrainGrid.crs : 'Fetch a DEM clipped to the saved GIS project features.'}</small></div>}
+            {(ribbonTab==='Aqua'||ribbonTab==='Analyze') && <>
+              <div className="aquacad-ribbon-group"><strong>3D Pipe Clearance</strong><div className="aquacad-tool-grid">
+                <label>Minimum clearance (m)<input aria-label="Minimum pipe clearance metres" type="number" min="0" step="0.01" value={clashClearanceM} onChange={event=>setClashClearanceM(Number(event.target.value))}/></label>
+                <button onClick={runPipeClashCheck} disabled={!waterCad.components.some(component=>component.kind==='pipe')}><i>⚠</i><span>Check pipe clashes</span></button>
+              </div><small className="muted">Requires verified Z elevations, outside diameters, metre units and declared CRS/datum.</small></div>
+              <div className="aquacad-ribbon-group"><strong>Hydraulic Analysis</strong><div className="aquacad-tool-grid">
+                <button className="primary" onClick={runProjectHydraulics} disabled={simulationBusy||!waterCad.components.length}><i>▶</i><span>{simulationBusy?'Running…':'Run EPANET'}</span></button>
+                <button onClick={()=>{setEpanetImportMode('replace');epanetFileRef.current?.click()}}><i>⇩</i><span>Import INP</span></button>
+                <button onClick={downloadEpanetInput}><i>⇧</i><span>Export INP</span></button>
+                <button onClick={()=>hydraulicResultsFileRef.current?.click()}><i>▤</i><span>Load Results</span></button>
+              </div></div>
+              <div className="aquacad-ribbon-group"><strong>Review Results</strong><div className="aquacad-tool-grid">
+                <button onClick={()=>setMessage(hydraulicOverlay?'Overlay metric: '+hydraulicOverlay.metric:'Run a simulation to view hydraulic results.')}><i>▥</i><span>Results</span></button>
+                <button onClick={()=>{const issues=buildTerrainIssues(waterCad);setMessage(issues.map(x=>x.message).join(' · ')||'No terrain issues found.')}}><i>⚠</i><span>Warnings</span></button>
+                <button onClick={runEngineeringAudit}><i>✓</i><span>Drawing Audit</span></button>
+              </div></div>
+            </>}
+            {ribbonTab==='View' && <div className="aquacad-ribbon-group"><strong>Navigate & Display</strong><div className="aquacad-tool-grid">
+              <button onClick={()=>setPanMode(v=>!v)} className={panMode?'selected':''}><i>✋</i><span>Pan</span></button>
+              <button onClick={zoomToDrawingExtents}><i>⌕</i><span>Zoom Extents</span></button>
+              <button onClick={toggleCadFullscreen}><i>⛶</i><span>{isFullscreen?'Restore':'Maximize'}</span></button>
+
+            </div></div>}
+            {ribbonTab==='Output' && <>
+              <div className="aquacad-ribbon-group"><strong>Plot, Export & Reports</strong><div className="aquacad-tool-grid">
+                <button onClick={()=>exportSheetSvg(true)}><i>⎙</i><span>Plot / PDF</span></button>
+                <button onClick={downloadDxf}><i>DXF</i><span>Export DXF</span></button>
+                <button onClick={downloadEpanetInput}><i>INP</i><span>Export EPANET</span></button>
+                <button disabled={!waterCad.components.length} onClick={()=>{try{const svg=exportWaterPidSvg(waterCad,projectId+' · Water P&ID');downloadWaterFile('RayanAqua-water-PID.svg',svg,'image/svg+xml');setMessage('P&ID SVG exported from the current saved-model state. Review open pipe ends and the model register before issue.');}catch(error){setMessage(error instanceof Error?error.message:'P&ID export failed.');}}}><i>PID</i><span>Export P&amp;ID SVG</span></button>
+              </div><small className="muted">P&amp;ID is schematic and not to scale. Pipe endpoints without linked nodes are marked open; verify topology and design data before issue.</small></div>
+            </>}
+            {ribbonTab==='Manage' && <div className="aquacad-ribbon-group"><strong>Drawing Standards & Settings</strong><div className="aquacad-tool-grid">
+              <label>Layer <select value={layer} onChange={e=>setLayer(e.target.value)}>{drafting.layers.map(item=><option key={item.name} value={item.name}>{item.name}</option>)}</select></label>
+              <label>Standard <select value={layerTemplate} onChange={e=>setLayerTemplate(e.target.value as LayerStandard)}><option value="WATER_UTILITY">Water utility</option><option value="CIVIL_SITE">Civil / site</option><option value="MECHANICAL">Mechanical</option></select></label>
+              <button onClick={applyLayerTemplate}><i>≡</i><span>Apply Standard</span></button>
+              <button onClick={runEngineeringAudit}><i>✓</i><span>Audit</span></button>
+            </div></div>}
+            {ribbonTab==='Parametric' && <div className="aquacad-ribbon-group"><strong>Constraint-driven editing</strong><div className="aquacad-tool-grid">
+              <label>Linear distance <input aria-label="Parametric linear distance" type="number" step="any" value={commandDistance} onChange={e=>setCommandDistance(Number(e.target.value))} style={{width:90}}/></label>
+              <label>Rotation angle ° <input aria-label="Parametric rotation angle" type="number" step="any" value={commandAngle} onChange={e=>setCommandAngle(Number(e.target.value))} style={{width:80}}/></label>
+              <label>Scale factor <input aria-label="Parametric scale factor" type="number" min="0.001" step="any" value={scaleFactor} onChange={e=>setScaleFactor(Number(e.target.value))} style={{width:80}}/></label>
+              <button disabled={!selectedShapes.length} onClick={()=>executeCadAction('open-modify','Move')}><i>↔</i><span>Apply Move</span></button>
+              <button disabled={!selectedShapes.length} onClick={()=>executeCadAction('open-modify','Rotate')}><i>⟳</i><span>Apply Rotate</span></button>
+              <button disabled={!selectedShapes.length} onClick={()=>executeCadAction('open-modify','Scale')}><i>⤢</i><span>Apply Scale</span></button>
+              <button disabled={!previewShapes} onClick={commitPreview}><i>✓</i><span>Commit Preview</span></button>
+              <button disabled={!previewShapes} onClick={()=>{setPreviewShapes(null);setMessage('Preview cancelled.')}}><i>×</i><span>Cancel Preview</span></button>
+            </div><small className="muted">These controls drive the existing geometry and preview engine. Persistent geometric constraint equations are not yet implemented; this tab does not claim solver-based parametrics.</small></div>}
+            {ribbonTab==='Collaborate' && <div className="aquacad-ribbon-group"><strong>Project exchange & review</strong><div className="aquacad-tool-grid">
+              <button onClick={saveDrawing} disabled={busy}><i>▣</i><span>Save project drawing</span></button>
+              <button onClick={downloadDxf}><i>DXF</i><span>Export drawing</span></button>
+              <button onClick={()=>exportSheetSvg(true)}><i>PDF</i><span>Publish drawing sheet</span></button>
+              <button onClick={()=>setMessage('Drawing is saved to the active project. Live co-editing, comments and share links are not enabled in this workspace.') }><i>↗</i><span>Review sharing status</span></button>
+            </div><small className="muted">Project save and file publishing are connected. Live co-editing, comments and version comparison are not enabled.</small></div>}
+            {ribbonTab==='Add-ins' && <div className="aquacad-ribbon-group"><strong>Extensions & command registry</strong><div className="aquacad-tool-grid">
+              <button onClick={()=>{const payload=JSON.stringify(ALL_CAD_TOOL_REGISTRY,null,2);const url=URL.createObjectURL(new Blob([payload],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='rayanaqua-cad-tool-registry.json';a.click();URL.revokeObjectURL(url);setMessage('Current connected CAD command registry exported.');}}><i>⇩</i><span>Export command registry</span></button>
+              <button onClick={()=>setMessage(ALL_CAD_TOOL_REGISTRY.length+' registered commands are available. Search by command name or alias to run a connected command.') }><i>⌕</i><span>Inspect connected commands</span></button>
+            </div><small className="muted">Third-party plugin loading and script execution are not enabled.</small></div>}
+            {(ribbonTab==='Express Tools'||ribbonTab==='Featured Apps') && <div className="aquacad-ribbon-group"><strong>{ribbonTab==='Express Tools'?'Express drafting commands':'Engineering applications'}</strong><div className="aquacad-tool-grid">
+              {ALL_CAD_TOOL_REGISTRY.filter(tool => ribbonTab==='Express Tools' ? ['open-modify','draw-polyline','dimension','text','leader'].includes(tool.action) : ['run-epanet','water-pipe','water-valve','water-pump','water-tank','export-pid','export-boq','export-profile','clash-check','drawing-audit'].includes(tool.action)).slice(0,36).map(tool=><button key={tool.id} type="button" title={tool.id} onClick={()=>executeCadAction(tool.action,tool.label)}><i>◇</i><span>{tool.label}</span></button>)}
+            </div></div>}
+            {ribbonTab==='P&ID' && <div className="aquacad-ribbon-group"><strong>Water P&amp;ID documentation</strong><div className="aquacad-tool-grid">
+              <button disabled={!waterCad.components.length} onClick={()=>{try{const svg=exportWaterPidSvg(waterCad,projectId+' · Water P&ID');downloadWaterFile('RayanAqua-water-PID.svg',svg,'image/svg+xml');setMessage('P&ID SVG exported from the active project model. Verify tags, connected endpoints and open-end warnings before issue.');}catch(error){setMessage(error instanceof Error?error.message:'P&ID export failed.');}}}><i>PID</i><span>Export P&amp;ID SVG</span></button>
+              <button onClick={runEngineeringAudit}><i>✓</i><span>Validate drawing</span></button>
+              <button onClick={saveDrawing} disabled={busy}><i>▣</i><span>Save project model</span></button>
+            </div><small className="muted">Schematic export is connected to the active project network; it is not a scale drawing.</small></div>}
+
+          </div>
+        {ribbonTab==='Insert' && <div className="aquacad-ribbon-extra" data-cad-ribbon-panel="blocks">
+      <div className="panel" style={{ padding: 14, display: 'grid', gap: 9 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <div><strong>Engineering object library</strong><div className="muted" style={{ fontSize: 12 }}>Parametric water symbols with named connection ports and default schedules</div></div>
+          <span className="muted" style={{ fontSize: 11 }}>{ENGINEERING_BLOCK_LIBRARY.length} library objects</span>
+        </div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <select aria-label="Engineering object" value={libraryBlockName} onChange={event => { const name=event.target.value; setLibraryBlockName(name); setLibraryProperties({ ...getEngineeringBlock(name).defaultProperties }); }} style={{ minWidth: 210, padding: 7 }}>
+            {ENGINEERING_BLOCK_LIBRARY.map(block => <option key={block.name} value={block.name}>{block.name.replaceAll('_', ' ')} · {block.category}</option>)}
+          </select>
+          <div aria-label="Engineering object attributes" style={{display:'flex',gap:6,flexWrap:'wrap',maxWidth:520}}>
+            {Object.entries(getEngineeringBlock(libraryBlockName).defaultProperties).map(([key,defaultValue])=>{
+              const value=libraryProperties[key]??defaultValue;
+              return <label key={key} style={{fontSize:11,display:'grid',gap:2}}>{key}
+                {typeof defaultValue==='boolean'
+                  ? <input aria-label={'Block attribute '+key} type="checkbox" checked={Boolean(value)} onChange={event=>setLibraryProperties(current=>({...current,[key]:event.target.checked}))}/>
+                  : <input aria-label={'Block attribute '+key} type={typeof defaultValue==='number'?'number':'text'} value={String(value)} onChange={event=>setLibraryProperties(current=>({...current,[key]:typeof defaultValue==='number'?Number(event.target.value):event.target.value}))} style={{width:110}}/>}
+              </label>;
+            })}
+          </div>
+          <label>Rotation (degrees) <input type="number" step="1" value={libraryRotationDeg} onChange={event => setLibraryRotationDeg(Number(event.target.value)||0)} style={{width:75}}/></label>
+          <button className={libraryPlacementActive ? "primary-button" : "secondary-button"} onClick={() => { if (!calibratedMetresPerUnit) { setMessage('Calibrate the drawing before placing engineering objects.'); return; } setLibraryPlacementActive(value => !value); setMessage(libraryPlacementActive ? 'Object placement cancelled.' : 'Click a point in the drawing to place the selected engineering object.'); }} disabled={!calibratedMetresPerUnit}>{libraryPlacementActive ? 'Cancel placement' : 'Place object · click drawing'}</button>
+          <button className="secondary-button" onClick={() => insertEngineeringBlock()} disabled={!calibratedMetresPerUnit}>Insert at drawing centre</button>
+          {!calibratedMetresPerUnit && <span className="muted" style={{ fontSize: 11 }}>Scale calibration required</span>}
+        </div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <button className="secondary-button" onClick={createOrRefreshPaperLayout} disabled={!calibratedMetresPerUnit}>Create / refresh paper-space layout</button>
+          <button className="secondary-button" onClick={runEngineeringAudit}>Run engineering drawing audit</button>
+          {engineeringAudit && <strong style={{ fontSize: 12, color: engineeringAudit.status === 'FAIL' ? '#b42318' : engineeringAudit.status === 'PASS_WITH_WARNINGS' ? '#9a6700' : '#16794b' }}>{engineeringAudit.status} · {engineeringAudit.errors} errors · {engineeringAudit.warnings} warnings</strong>}
+        </div>
+        <div className="muted" style={{ fontSize: 11 }}>{paperLayouts.length} saved paper-space layouts · {paperLayouts.reduce((sum, layout) => sum + layout.viewports.length, 0)} viewports</div>
+        {activePaperViewport && <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(130px,1fr))',gap:8,borderTop:'1px solid #d7dfdc',paddingTop:10}}>
+          <strong style={{gridColumn:'1/-1',fontSize:12}}>Paper-space viewport · {activePaperViewport.name}</strong>
+          <label><input type="checkbox" checked={activePaperViewport.locked} onChange={e=>updatePaperViewport({locked:e.target.checked})}/> Lock viewport</label>
+          <label>Paper X (mm)<input type="number" min="10" step="1" value={activePaperViewport.xMm} disabled={activePaperViewport.locked} onChange={e=>updatePaperViewport({xMm:Number(e.target.value)})}/></label>
+          <label>Paper Y (mm)<input type="number" min="10" step="1" value={activePaperViewport.yMm} disabled={activePaperViewport.locked} onChange={e=>updatePaperViewport({yMm:Number(e.target.value)})}/></label>
+          <label>Width (mm)<input type="number" min="10" step="1" value={activePaperViewport.widthMm} disabled={activePaperViewport.locked} onChange={e=>updatePaperViewport({widthMm:Number(e.target.value)})}/></label>
+          <label>Height (mm)<input type="number" min="10" step="1" value={activePaperViewport.heightMm} disabled={activePaperViewport.locked} onChange={e=>updatePaperViewport({heightMm:Number(e.target.value)})}/></label>
+          <label>Scale denominator<input type="number" min="1" step="1" value={activePaperViewport.scaleDenominator} disabled={activePaperViewport.locked} onChange={e=>updatePaperViewport({scaleDenominator:Number(e.target.value)})}/></label>
+          <label>Rotation (degrees)<input type="number" step="1" value={activePaperViewport.rotationDeg} disabled={activePaperViewport.locked} onChange={e=>updatePaperViewport({rotationDeg:Number(e.target.value)})}/></label>
+          <label>Model centre X (m)<input type="number" step="any" value={activePaperViewport.modelCenter.x} disabled={activePaperViewport.locked} onChange={e=>updatePaperViewport({modelCenter:{...activePaperViewport.modelCenter,x:Number(e.target.value)}})}/></label>
+          <label>Model centre Y (m)<input type="number" step="any" value={activePaperViewport.modelCenter.y} disabled={activePaperViewport.locked} onChange={e=>updatePaperViewport({modelCenter:{...activePaperViewport.modelCenter,y:Number(e.target.value)}})}/></label>
+          <span className="muted" style={{fontSize:11,gridColumn:'1/-1'}}>Unlock to edit. Changes are saved with the drawing; run the engineering audit to validate sheet bounds.</span>
+        </div>}
+        {engineeringAudit && <div style={{ display: 'grid', gap: 4, fontSize: 12 }}>
+          <span>{engineeringAudit.summary.shapeCount} CAD entities · {engineeringAudit.summary.annotationCount} annotations · {engineeringAudit.summary.waterComponentCount} water components · {engineeringAudit.summary.layerCount} layers · {engineeringAudit.summary.sheetCount} sheets</span>
+          {engineeringAudit.issues.slice(0, 12).map((issue, index) => <div key={issue.code + '-' + index} style={{ color: issue.severity === 'error' ? '#b42318' : '#9a6700' }}>{issue.severity.toUpperCase()} · {issue.code}: {issue.message}</div>)}
+          {engineeringAudit.issues.length > 12 && <span className="muted">Showing first 12 of {engineeringAudit.issues.length} findings.</span>}
+        </div>}
+      </div>
+        </div>}
+        {ribbonTab==='Manage' && <div className="aquacad-ribbon-extra" data-cad-ribbon-panel="drafting">
+      <div className="panel" style={{ padding: 14 }}>
+        <span className="eyebrow muted">PROFESSIONAL DRAFTING</span>
+        <h3 style={{ margin: "5px 0" }}>Dimensions, annotations, layers & drawing sheets</h3>
+        <div style={{ display: "flex", gap: 7, flexWrap: "wrap", alignItems: "center" }}>
+          <button className={draftTool === "dimension" && dimensionKind === "aligned" ? "primary-button" : "secondary-button"} onClick={() => { setDimensionKind("aligned"); setDraftTool("dimension"); setAnnotationDraft([]); setMessage("Select two points for an aligned dimension."); }}>Aligned dimension</button>
+          <button className={draftTool === "dimension" && dimensionKind === "linear" ? "primary-button" : "secondary-button"} onClick={() => { setDimensionKind("linear"); setDraftTool("dimension"); setAnnotationDraft([]); setMessage("Select two points for a horizontal/vertical linear dimension."); }}>Linear dimension</button>
+          {(['angular','radius','diameter','ordinate'] as const).map(kind => <button key={kind} className={draftTool === 'dimension' && dimensionKind === kind ? 'primary-button' : 'secondary-button'} onClick={() => { setDimensionKind(kind); setDraftTool('dimension'); setAnnotationDraft([]); setMessage(kind === 'angular' ? 'Select vertex, first ray point and second ray point.' : kind === 'ordinate' ? 'Select datum origin, feature point and offset direction point.' : 'Select circle centre, circle edge and leader landing point.'); }}>{kind[0].toUpperCase()+kind.slice(1)} dimension</button>)}
+          {(['baseline','chain'] as const).map(kind => <button key={kind} className={draftTool === 'dimension' && dimensionKind === kind ? 'primary-button' : 'secondary-button'} onClick={() => { setDimensionKind(kind); setDraftTool('dimension'); setAnnotationDraft([]); setMessage(kind === 'baseline' ? 'Select datum origin, two feature points, then offset direction.' : 'Select three chain vertices, then offset direction.'); }}>{kind[0].toUpperCase()+kind.slice(1)} dimension</button>)}
+          <button className={draftTool === "text" ? "primary-button" : "secondary-button"} onClick={() => { setDraftTool("text"); setMessage("Click the drawing to place text."); }}>Place text</button>
+          <button className={draftTool === "leader" ? "primary-button" : "secondary-button"} onClick={() => { setDraftTool("leader"); setAnnotationDraft([]); setMessage("Click leader arrow point, then text landing point."); }}>Leader</button>
+          {draftTool !== "none" && <button className="secondary-button" onClick={() => { setDraftTool("none"); setAnnotationDraft([]); }}>Cancel annotation</button>}
+          <label>Text / note <input value={annotationText} onChange={e => setAnnotationText(e.target.value)} style={{ width: 180 }}/></label>
+          <label>Dimension offset / angular radius (m) <input type="number" step="any" value={dimensionOffset} onChange={e => setDimensionOffset(Number(e.target.value))} style={{ width: 95 }}/></label>
+          <label>Ordinate axis <select value={ordinateAxis} onChange={e => setOrdinateAxis(e.target.value as 'x'|'y')}><option value="x">X</option><option value="y">Y</option></select></label>
+          <label>Precision <select value={dimensionPrecision} onChange={e => { const precision = Number(e.target.value); setDimensionPrecision(precision); setDimensionStyle(current => ({ ...current, precision })); }}><option value={0}>0</option><option value={1}>0.0</option><option value={2}>0.00</option><option value={3}>0.000</option><option value={4}>0.0000</option></select></label>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 9, marginTop: 12 }}>
+          <label>Standard <select aria-label="Drafting standard" value={drafting.standard} onChange={e => { const standard = e.target.value as DraftingDocument["standard"]; const result = applyDraftingStandardPreset(drafting, standard); setDrafting(result.document); setDimensionStyle(DIMENSION_STYLES[standard]); setMessage(result.report); }}><option value="ISO">ISO / EN</option><option value="BS">BS 8888</option><option value="ANSI">ANSI</option><option value="ASME">ASME</option><option value="DIN">DIN</option><option value="GB">GB/T</option><option value="JIS">JIS</option></select></label>
+          <label>Sheet set <select value={drafting.activeSheetIndex} onChange={e => selectDrawingSheet(Number(e.target.value))}>{drafting.sheets.map((sheet,index) => <option key={index} value={index}>{sheet.drawingNumber} · {sheet.title}</option>)}</select></label><button className="secondary-button" onClick={addDrawingSheet}>Add sheet</button>
+          <label>Sheet <select value={drafting.sheet.size} onChange={e => updateDrawingSheet({ size: e.target.value as DraftingDocument["sheet"]["size"] })}>{["A0","A1","A2","A3","A4","ANSI_A","ANSI_B","ANSI_C","ANSI_D","ANSI_E","ARCH_A","ARCH_B","ARCH_C","ARCH_D","ARCH_E","CUSTOM"].map(x => <option key={x} value={x}>{x.replace('_',' ')}</option>)}</select></label><label>Template <select aria-label="Drawing sheet template" value={sheetTemplateId} onChange={event=>setSheetTemplateId(event.target.value as SheetTemplateId)}>{DRAWING_SHEET_TEMPLATES.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}</select></label><button className="secondary-button" onClick={applySelectedSheetTemplate}>Apply sheet template</button>
+          {drafting.sheet.size === "CUSTOM" && <><label>Custom width (mm) <input type="number" min="180" max="5000" value={drafting.sheet.widthMm ?? 297} onChange={e => updateDrawingSheet({ widthMm: Number(e.target.value) })}/></label><label>Custom height (mm) <input type="number" min="120" max="5000" value={drafting.sheet.heightMm ?? 420} onChange={e => updateDrawingSheet({ heightMm: Number(e.target.value) })}/></label></>}
+          {drafting.sheet.size !== "CUSTOM" && <label>Orientation <select value={drafting.sheet.orientation} onChange={e => updateDrawingSheet({ orientation: e.target.value as "landscape"|"portrait" })}><option value="landscape">Landscape</option><option value="portrait">Portrait</option></select></label>}
+          <label>Plot scale <select value={drafting.sheet.scale} onChange={e => updateDrawingSheet({ scale: e.target.value })}>{["1:20","1:25","1:50","1:75","1:100","1:150","1:200","1:250","1:500","1:750","1:1000","1:1500","1:2000","1:2500","1:5000"].map(x => <option key={x}>{x}</option>)}</select></label><button className="secondary-button" onClick={suggestScaleForDrawing}>Suggest best-fit scale</button>
+          <label>Units <select value={drafting.sheet.units} onChange={e => updateDrawingSheet({ units: e.target.value as "m"|"mm" })}><option value="m">metres</option><option value="mm">millimetres</option></select></label>
+          <label>Drawing number <input value={drafting.sheet.drawingNumber} onChange={e => updateDrawingSheet({ drawingNumber: e.target.value })}/></label>
+          <label>Drawing title <input value={drafting.sheet.title} onChange={e => updateDrawingSheet({ title: e.target.value })}/></label>
+          <label>Revision <input value={drafting.sheet.revision} onChange={e => updateDrawingSheet({ revision: e.target.value })}/></label>
+          <label>Status <select value={drafting.sheet.status} onChange={e => updateDrawingSheet({ status: e.target.value as DraftingDocument["sheet"]["status"] })}>{["PRELIMINARY","FOR REVIEW","FOR APPROVAL","FOR CONSTRUCTION","AS BUILT"].map(x => <option key={x}>{x}</option>)}</select></label>
+          <label>Designer <input value={drafting.sheet.designer} onChange={e => updateDrawingSheet({ designer: e.target.value })}/></label>
+          <label>Checker <input value={drafting.sheet.checker} onChange={e => updateDrawingSheet({ checker: e.target.value })}/></label>
+          <label>Approver <input value={drafting.sheet.approver} onChange={e => updateDrawingSheet({ approver: e.target.value })}/></label>
+          <label>Company <input value={drafting.sheet.company} onChange={e => updateDrawingSheet({ company: e.target.value })}/></label>
+          <label>Issue date <input type="date" value={drafting.sheet.date} onChange={e => updateDrawingSheet({ date: e.target.value })}/></label>
+          <label>General notes<textarea value={drafting.sheet.generalNotes || ''} onChange={e => updateDrawingSheet({ generalNotes: e.target.value })} rows={2}/></label>
+          <label>Key plan / location note<input value={drafting.sheet.keyPlanText || ''} onChange={e => updateDrawingSheet({ keyPlanText: e.target.value })} placeholder="e.g. Voi town distribution zone"/></label>
+          <label><input type="checkbox" checked={drafting.sheet.showNorthArrow !== false} onChange={e => updateDrawingSheet({ showNorthArrow: e.target.checked })}/> Show north arrow</label>
+          <label><input type="checkbox" checked={drafting.sheet.showScaleBar !== false} onChange={e => updateDrawingSheet({ showScaleBar: e.target.checked })}/> Show scale bar</label>
+        </div>
+        <details style={{marginTop:10}}>
+          <summary>Drawing index · {drafting.sheets.length} sheet(s)</summary>
+          <input aria-label="Search drawing index" placeholder="Search drawing number or title" value={sheetSearch} onChange={event=>setSheetSearch(event.target.value)} style={{margin:'8px 0',width:'min(100%,360px)'}}/>
+          <table style={{width:'100%',borderCollapse:'collapse',fontSize:12}}>
+            <thead><tr><th align="left">Drawing no.</th><th align="left">Title</th><th align="left">Scale</th><th align="left">Revision</th><th align="left">Status</th></tr></thead>
+            <tbody>{drafting.sheets.map((sheet,index)=>({sheet,index})).filter(({sheet})=>(sheet.drawingNumber+' '+sheet.title).toLowerCase().includes(sheetSearch.trim().toLowerCase())).map(({sheet,index})=><tr key={sheet.drawingNumber} aria-current={index===drafting.activeSheetIndex?'true':undefined}>
+              <td><button className="secondary-button" onClick={()=>selectDrawingSheet(index)}>{sheet.drawingNumber}</button></td><td>{sheet.title}</td><td>{sheet.scale}</td><td>{sheet.revision}</td><td>{sheet.status}</td>
+            </tr>)}</tbody>
+          </table>
+        </details>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+          <button className="secondary-button" onClick={validateDrafting}>Validate drafting</button>
+          <button className="secondary-button" onClick={() => exportSheetSvg()}>Export sheet SVG</button>
+          <button className="secondary-button" onClick={() => exportSheetSvg(true)}>Print / Save as PDF</button>
+          <button className="secondary-button" onClick={printAllDrawingSheets} disabled={drafting.sheets.length < 2}>Print complete sheet set</button>
+          <span className="muted" style={{ fontSize: 12 }}>{sheetDimensionsMm(drafting.sheet).widthMm} × {sheetDimensionsMm(drafting.sheet).heightMm} mm · {drafting.annotations.length} annotations</span>
+        </div>
+        <div style={{ display: "flex", gap: 7, flexWrap: "wrap", alignItems: "center", marginTop: 10 }}>
+          <label>Layer template <select value={layerTemplate} onChange={e => setLayerTemplate(e.target.value as LayerStandard)}><option value="WATER_UTILITY">Water utility</option><option value="CIVIL_SITE">Civil / site</option><option value="MECHANICAL">Mechanical</option></select></label><button className="secondary-button" onClick={applyLayerTemplate}>Apply / synchronize standards</button>
+          <input placeholder="New layer name" aria-label="New layer name" value={newLayerName} onChange={e => setNewLayerName(e.target.value)} style={{ width: 150 }}/><button className="secondary-button" onClick={addDraftLayer}>Add layer</button>
+          <input placeholder="Filter layers" aria-label="Filter layers" value={layerFilter} onChange={e => setLayerFilter(e.target.value)} style={{ width: 130 }}/>
+          <button className="secondary-button" onClick={() => setAllLayerVisibility(true)}>Show all</button><button className="secondary-button" onClick={() => setAllLayerVisibility(false)}>Hide all</button><button className="secondary-button" onClick={isolateCurrentLayer}>Isolate current</button>
+          {drafting.layers.filter(item => item.name.toLowerCase().includes(layerFilter.trim().toLowerCase())).map(item => <span key={item.name} data-layer-name={item.name} style={{ display: "inline-flex", alignItems: "center", gap: 4, border: "1px solid #ccd5d2", padding: 4, borderRadius: 5, fontSize: 11, flexWrap: "wrap" }}>
+            <input type="color" aria-label={item.name + ' color'} value={item.color} onChange={e => setDrafting(v => ({ ...v, layers: v.layers.map(l => l.name === item.name ? { ...l, color: e.target.value } : l) }))} style={{ width: 22, height: 20, padding: 0 }}/>
+            <button aria-label={'Toggle visibility ' + item.name} onClick={() => setDrafting(v => ({ ...v, layers: v.layers.map(l => l.name === item.name ? { ...l, visible: !l.visible } : l) }))}>{item.visible ? "●" : "○"} {item.name}</button>
+            <label><input aria-label={'Lock ' + item.name} type="checkbox" checked={item.locked} onChange={e => setDrafting(v => ({ ...v, layers: v.layers.map(l => l.name === item.name ? { ...l, locked: e.target.checked } : l) }))}/>Lock</label>
+            <label><input aria-label={'Plot ' + item.name} type="checkbox" checked={item.plot} onChange={e => setDrafting(v => ({ ...v, layers: v.layers.map(l => l.name === item.name ? { ...l, plot: e.target.checked } : l) }))}/>Plot</label>
+            <select aria-label={'Linetype ' + item.name} value={item.lineType} onChange={e => setDrafting(v => ({ ...v, layers: v.layers.map(l => l.name === item.name ? { ...l, lineType: e.target.value as typeof item.lineType } : l) }))}><option>CONTINUOUS</option><option>DASHED</option><option>CENTER</option><option>HIDDEN</option><option>PHANTOM</option></select>
+            <input aria-label={'Lineweight ' + item.name} type="number" min="0" max="2.11" step="0.05" value={item.lineWeightMm} onChange={e => setDrafting(v => ({ ...v, layers: v.layers.map(l => l.name === item.name ? { ...l, lineWeightMm: Number(e.target.value) } : l) }))} style={{ width: 48 }}/>
+            <button aria-label={'Rename ' + item.name} disabled={item.name === '0'} onClick={() => { setLayerRenameTarget(item.name); setLayerRenameValue(item.name); }}>Rename</button>
+            <button aria-label={'Delete ' + item.name} disabled={item.name === '0'} onClick={() => deleteDraftLayer(item.name)}>Delete</button>
+            {layerRenameTarget === item.name && <span style={{display:'inline-flex',gap:4}}><input aria-label="Rename layer to" value={layerRenameValue} onChange={e=>setLayerRenameValue(e.target.value)}/><button onClick={()=>renameDraftLayer(item.name,layerRenameValue)}>Apply</button><button onClick={()=>setLayerRenameTarget('')}>Cancel</button></span>}
+          </span>)}
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 8, marginTop: 10 }}>
+          <label>Dimension text height (mm)<input type="number" min="0.5" step="0.1" value={dimensionStyle.textHeightMm} onChange={e => setDimensionStyle(v => ({ ...v, textHeightMm: Number(e.target.value) }))}/></label>
+          <label>Arrow size (mm)<input type="number" min="0.5" step="0.1" value={dimensionStyle.arrowSizeMm} onChange={e => setDimensionStyle(v => ({ ...v, arrowSizeMm: Number(e.target.value) }))}/></label>
+          <label>Extension offset (mm)<input type="number" min="0" step="0.1" value={dimensionStyle.extensionOffsetMm} onChange={e => setDimensionStyle(v => ({ ...v, extensionOffsetMm: Number(e.target.value) }))}/></label>
+          <label>Extension beyond (mm)<input type="number" min="0.1" step="0.1" value={dimensionStyle.extensionBeyondMm} onChange={e => setDimensionStyle(v => ({ ...v, extensionBeyondMm: Number(e.target.value) }))}/></label>
+          <label>Dimension unit<select value={dimensionStyle.unit} onChange={e => setDimensionStyle(v => ({ ...v, unit: e.target.value as "m"|"mm" }))}><option value="m">metres</option><option value="mm">millimetres</option></select></label>
+          <label>Zero suppression<select value={dimensionStyle.zeroSuppress} onChange={e => setDimensionStyle(v => ({ ...v, zeroSuppress: e.target.value as DimensionStyle["zeroSuppress"] }))}><option value="none">None</option><option value="leading">Leading</option><option value="trailing">Trailing</option><option value="both">Both</option></select></label>
+          <label>Tolerance mode<select value={dimensionStyle.tolerance.mode} onChange={e => setDimensionStyle(v => ({ ...v, tolerance: { ...v.tolerance, mode: e.target.value as DimensionStyle["tolerance"]["mode"] } }))}><option value="none">None</option><option value="symmetric">Symmetric</option><option value="deviation">Deviation</option></select></label>
+          <label>Upper / symmetric tolerance<input type="number" min="0" step="any" value={dimensionStyle.tolerance.upper} onChange={e => setDimensionStyle(v => ({ ...v, tolerance: { ...v.tolerance, upper: Number(e.target.value), lower: v.tolerance.mode === "symmetric" ? Number(e.target.value) : v.tolerance.lower } }))}/></label>
+          <label>Lower tolerance<input type="number" min="0" step="any" value={dimensionStyle.tolerance.lower} onChange={e => setDimensionStyle(v => ({ ...v, tolerance: { ...v.tolerance, lower: Number(e.target.value) } }))}/></label>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 8, marginTop: 12 }}>
+          <label>New revision<input value={revisionDraft.revision} onChange={e => setRevisionDraft(v => ({ ...v, revision: e.target.value }))} placeholder="P02 / C01"/></label>
+          <label>Revision date<input type="date" value={revisionDraft.date} onChange={e => setRevisionDraft(v => ({ ...v, date: e.target.value }))}/></label>
+          <label>Change description<input value={revisionDraft.description} onChange={e => setRevisionDraft(v => ({ ...v, description: e.target.value }))} placeholder="Describe drawing changes"/></label>
+          <label>Drawn by<input value={revisionDraft.drawnBy} onChange={e => setRevisionDraft(v => ({ ...v, drawnBy: e.target.value }))}/></label>
+          <label>Checked by<input value={revisionDraft.checkedBy} onChange={e => setRevisionDraft(v => ({ ...v, checkedBy: e.target.value }))}/></label>
+          <label>Approved by<input value={revisionDraft.approvedBy} onChange={e => setRevisionDraft(v => ({ ...v, approvedBy: e.target.value }))}/></label>
+          <button className="secondary-button" onClick={addRevisionEntry}>Add revision record</button>
+        </div>
+        {drafting.revisionHistory?.length > 0 && <div style={{ overflowX: "auto", marginTop: 8 }}><strong>Revision history</strong><table style={{ width: "100%", fontSize: 11 }}><thead><tr>{["Rev","Date","Description","Drawn","Checked","Approved","Status"].map(x => <th key={x}>{x}</th>)}</tr></thead><tbody>{drafting.revisionHistory.map((r,i) => <tr key={r.revision+i}><td>{r.revision}</td><td>{r.date}</td><td>{r.description}</td><td>{r.drawnBy}</td><td>{r.checkedBy}</td><td>{r.approvedBy}</td><td>{r.status}</td></tr>)}</tbody></table></div>}
+        {drafting.annotations.length > 0 && <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>{drafting.annotations.map(item => <button key={item.id} className="secondary-button" onClick={() => removeAnnotation(item.id)}>Delete {item.kind} · {item.id.slice(0,6)}</button>)}</div>}
         <div style={{display:'flex',flexWrap:'wrap',gap:7,alignItems:'center',borderTop:'1px solid #d8e1df',paddingTop:9,marginTop:9}}>
           <strong style={{fontSize:12}}>Layer visibility</strong>
           {layerNames.map(name=>{const visible=drafting.layers.find(item=>item.name===name)?.visible!==false;return <button key={name} className={visible?'primary-button':'secondary-button'} onClick={()=>setDrafting(current=>({...current,layers:current.layers.map(item=>item.name===name?{...item,visible:!visible}:item)}))} style={{padding:'6px 9px',fontSize:11}}>{visible?'Hide':'Show'} {name}</button>;})}
         </div>
+      </div>
+        </div>}
+        {(ribbonTab==='Piping'||ribbonTab==='Water Network') && <div className="aquacad-ribbon-extra" data-cad-ribbon-panel="water-network">
+      <div className="panel" style={{ padding: 14 }}>
+        <span className="eyebrow muted">WATER ENGINEERING OBJECTS</span>
+        <h3 style={{ margin: '5px 0' }}>Network component library</h3>
+        <p className="muted" style={{ fontSize: 12, marginTop: 0 }}>Choose Place, then click in the drawing. Pipes need two snapped clicks; fittings and equipment need one. A verified CAD scale is required so plan coordinates are stored in metres. Confirm elevations against the project survey datum.</p>
+        <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
+          {(['pipe','bend','tee','reducer','valve','pump','tank','chamber','hydrant','meter','air-valve','washout','reservoir','source','junction'] as WaterComponentKind[]).map(kind => <button key={kind} className={activeWaterTool===kind?'primary-button':'secondary-button'} onClick={() => addWaterComponent(kind)}>Place {kind}</button>)}
+          {activeWaterTool === 'pipe' && waterDraft.length >= 2 && <button className="primary-button" onClick={() => commitWaterPlacement('pipe', waterDraft)}>Finish pipe route ({waterDraft.length} points)</button>}
+          {activeWaterTool && <button className="secondary-button" onClick={()=>{setActiveWaterTool(null);setWaterDraft([]);setMessage('Water component placement cancelled.');}}>Cancel placement</button>}
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(140px, 1fr) minmax(180px, 2fr)', gap: 10, marginTop: 12 }}>
+          <label style={{ fontSize: 12 }}>Component register
+            <select value={selectedWaterId} onChange={event => setSelectedWaterId(event.target.value)} style={{ display: 'block', width: '100%', marginTop: 4 }}>
+              <option value="">Select component</option>
+              {waterCad.components.map(item => <option key={item.id} value={item.id}>{item.id} · {item.kind}</option>)}
+            </select>
+            <span className="muted">{waterCad.components.length} water objects in this project</span>
+          </label>
+          {selectedWaterComponent ? <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(125px,1fr))', gap: 8 }}>
+            <label style={{ fontSize: 12 }}>Tag<input value={selectedWaterComponent.properties.tag} onChange={e => updateWaterProperties({ tag: e.target.value })} style={{ display: 'block', width: '100%' }} /></label>
+            <label style={{ fontSize: 12 }}>Nominal diameter (mm)<input type="number" min="1" value={selectedWaterComponent.properties.nominalDiameterMm ?? ''} onChange={e => updateWaterProperties({ nominalDiameterMm: Number(e.target.value) })} style={{ display: 'block', width: '100%' }} /></label>
+            {selectedWaterComponent.kind === 'pipe' ? <>
+              <label style={{ fontSize: 12 }}>Internal bore (mm)<input type="number" min="1" value={selectedWaterComponent.properties.internalDiameterMm ?? ''} onChange={e => updateWaterProperties({ internalDiameterMm: Number(e.target.value) })} style={{ display: 'block', width: '100%' }} /></label>
+              <label style={{ fontSize: 12 }}>Verified outside diameter / OD (mm)<input type="number" min="1" value={selectedWaterComponent.properties.externalDiameterMm ?? ''} onChange={e => updateWaterProperties({ externalDiameterMm: e.target.value === '' ? undefined : Number(e.target.value) })} style={{ display: 'block', width: '100%' }} /></label>
+              <label style={{ fontSize: 12 }}>Material<select value={selectedWaterComponent.properties.material || 'HDPE'} onChange={e => updateWaterProperties({ material: e.target.value as WaterCadComponent['properties']['material'] })} style={{ display: 'block', width: '100%' }}><option>HDPE</option><option>DI</option><option>uPVC</option><option>steel</option><option>concrete</option><option>GRP</option><option>other</option></select></label>
+              <label style={{ fontSize: 12 }}>Inlet invert (m)<input type="number" step="any" value={selectedWaterComponent.properties.invertInletM ?? ''} onChange={e => updateWaterProperties({ invertInletM: Number(e.target.value) })} style={{ display: 'block', width: '100%' }} /></label>
+              <label style={{ fontSize: 12 }}>Outlet invert (m)<input type="number" step="any" value={selectedWaterComponent.properties.invertOutletM ?? ''} onChange={e => updateWaterProperties({ invertOutletM: Number(e.target.value) })} style={{ display: 'block', width: '100%' }} /></label>
+              <label style={{ fontSize: 12 }}>Flow (m³/h)<input type="number" min="0" step="any" value={selectedWaterComponent.properties.flowM3h ?? ''} onChange={e => updateWaterProperties({ flowM3h: Number(e.target.value) })} style={{ display: 'block', width: '100%' }} /></label>
+              <label style={{ fontSize: 12 }}>Hazen-Williams C<input type="number" min="1" step="any" value={selectedWaterComponent.properties.roughness ?? 140} onChange={e => updateWaterProperties({ roughness: Number(e.target.value) })} style={{ display: 'block', width: '100%' }} /></label>
+              <label style={{ fontSize: 12 }}>Minor-loss coefficient K<input type="number" min="0" step="any" value={selectedWaterComponent.properties.minorLossCoefficient ?? 0} onChange={e => updateWaterProperties({ minorLossCoefficient: Number(e.target.value) })} style={{ display: 'block', width: '100%' }} /></label>
+              <label style={{ fontSize: 12 }}>Pressure class<input value={selectedWaterComponent.properties.pressureClass || ''} onChange={e => updateWaterProperties({ pressureClass: e.target.value })} style={{ display: 'block', width: '100%' }} /></label>
+              <label style={{ fontSize: 12 }}>P&amp;ID service<input value={selectedWaterComponent.properties.service || ''} onChange={e => updateWaterProperties({ service: e.target.value })} placeholder="e.g. RAW-WATER / POTABLE" style={{ display: 'block', width: '100%' }} /></label>
+              <label style={{ fontSize: 12 }}>P&amp;ID line class<input value={selectedWaterComponent.properties.lineClass || ''} onChange={e => updateWaterProperties({ lineClass: e.target.value })} placeholder="e.g. project-defined line class" style={{ display: 'block', width: '100%' }} /></label>
+              <div style={{gridColumn:'1/-1',border:'1px solid #cbd5e1',borderRadius:8,padding:10,display:'grid',gap:7}}>
+                <strong style={{fontSize:12}}>Project pipe catalogue</strong>
+                <p className="muted" style={{fontSize:11,margin:0}}>Save manufacturer-specific dimensions and hydraulic data with a source reference. Entries are unverified until checked against the actual supplier datasheet or applicable standard.</p>
+                <label style={{fontSize:11}}>Catalogue description<input value={catalogueEntryName} onChange={e=>setCatalogueEntryName(e.target.value)} placeholder="e.g. HDPE 110 SDR11 PN16" style={{display:'block',width:'100%'}}/></label>
+                <label style={{fontSize:11}}>Manufacturer / supplier<input value={catalogueManufacturer} onChange={e=>setCatalogueManufacturer(e.target.value)} placeholder="Manufacturer name" style={{display:'block',width:'100%'}}/></label>
+                <label style={{fontSize:11}}>Datasheet / standard reference<input value={catalogueSourceReference} onChange={e=>setCatalogueSourceReference(e.target.value)} placeholder="Document title, revision or standard clause" style={{display:'block',width:'100%'}}/></label>
+                <label style={{fontSize:11,display:'flex',gap:6,alignItems:'center'}}><input type="checkbox" checked={catalogueVerified} onChange={e=>setCatalogueVerified(e.target.checked)}/> I have checked these dimensions and ratings against the cited source</label>
+                <button className="secondary-button" onClick={()=>{try{const entry=catalogueEntryFromPipe(selectedWaterComponent,'PIPE-'+makeId(),catalogueEntryName,catalogueSourceReference,catalogueManufacturer);entry.verified=catalogueVerified;setWaterCad(current=>savePipeCatalogueEntry(current,entry));setSelectedCatalogueEntryId(entry.id);setMessage('Pipe specification saved to this project catalogue as unverified. Confirm all dimensions and pressure data against the referenced source before design issue.');}catch(error){setMessage(error instanceof Error?error.message:'Catalogue entry could not be saved.');}}} disabled={!catalogueEntryName.trim()||!catalogueSourceReference.trim()}>Save current pipe specification</button>
+                <label style={{fontSize:11}}>Apply saved specification<select value={selectedCatalogueEntryId} onChange={e=>setSelectedCatalogueEntryId(e.target.value)} style={{display:'block',width:'100%'}}><option value="">Select catalogue entry</option>{(waterCad.pipeCatalogue||[]).map(entry=><option key={entry.id} value={entry.id}>{entry.name} · {entry.material} DN{entry.nominalDiameterMm} · {entry.verified?'verified':'unverified'}</option>)}</select></label>
+                <button className="primary-button" disabled={!selectedCatalogueEntryId} onClick={()=>{try{setWaterCad(current=>applyPipeCatalogueEntry(current,selectedWaterId,selectedCatalogueEntryId));setMessage('Pipe catalogue properties applied. Re-run hydraulic analysis and validation; applying a specification does not certify suitability.');}catch(error){setMessage(error instanceof Error?error.message:'Catalogue application failed.');}}}>Apply catalogue specification</button>
+                <button className="secondary-button" disabled={!selectedCatalogueEntryId} onClick={()=>{setWaterCad(current=>({...current,pipeCatalogue:(current.pipeCatalogue||[]).filter(entry=>entry.id!==selectedCatalogueEntryId)}));setSelectedCatalogueEntryId('');setMessage('Pipe catalogue entry deleted from this project.');}}>Delete selected catalogue entry</button>
+                <small className="muted">{(waterCad.pipeCatalogue||[]).length} saved pipe specification(s) in this project</small>
+              </div>
+            </> : null}
+            <div style={{ display: 'grid', gap: 7, gridColumn: '1 / -1' }}>
+              <strong style={{ fontSize: 12 }}>Survey / route geometry vertices · metres</strong>
+              {selectedWaterComponent.geometry.map((point, index) => <div key={index} style={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(90px,1fr)) auto', gap: 6, alignItems: 'end' }}>
+                <label style={{ fontSize: 11 }}>V{index + 1} X<input type="number" step="any" value={point.x} onChange={e => setWaterCad(current => ({ ...current, components: current.components.map(item => item.id === selectedWaterId ? { ...item, geometry: item.geometry.map((vertex, vertexIndex) => vertexIndex === index ? { ...vertex, x: Number(e.target.value) } : vertex) } : item) }))} style={{ display: 'block', width: '100%' }} /></label>
+                <label style={{ fontSize: 11 }}>Y<input type="number" step="any" value={point.y} onChange={e => setWaterCad(current => ({ ...current, components: current.components.map(item => item.id === selectedWaterId ? { ...item, geometry: item.geometry.map((vertex, vertexIndex) => vertexIndex === index ? { ...vertex, y: Number(e.target.value) } : vertex) } : item) }))} style={{ display: 'block', width: '100%' }} /></label>
+                <label style={{ fontSize: 11 }}>Pipe Z (m)<input type="number" step="any" value={point.z ?? ''} onChange={e => setWaterCad(current => ({ ...current, components: current.components.map(item => item.id === selectedWaterId ? { ...item, geometry: item.geometry.map((vertex, vertexIndex) => vertexIndex === index ? { ...vertex, z: e.target.value === '' ? undefined : Number(e.target.value) } : vertex) } : item) }))} style={{ display: 'block', width: '100%' }} /></label>
+                <label style={{ fontSize: 11 }}>Ground RL<input type="number" step="any" value={point.groundLevelM ?? ''} onChange={e => setWaterCad(current => ({ ...current, components: current.components.map(item => item.id === selectedWaterId ? { ...item, geometry: item.geometry.map((vertex, vertexIndex) => vertexIndex === index ? { ...vertex, groundLevelM: e.target.value === '' ? undefined : Number(e.target.value) } : vertex) } : item) }))} style={{ display: 'block', width: '100%' }} /></label>
+                <label style={{ fontSize: 11 }}>Invert RL<input type="number" step="any" value={point.invertLevelM ?? ''} onChange={e => setWaterCad(current => ({ ...current, components: current.components.map(item => item.id === selectedWaterId ? { ...item, geometry: item.geometry.map((vertex, vertexIndex) => vertexIndex === index ? { ...vertex, invertLevelM: e.target.value === '' ? undefined : Number(e.target.value) } : vertex) } : item) }))} style={{ display: 'block', width: '100%' }} /></label>
+                {selectedWaterComponent.kind === 'pipe' && selectedWaterComponent.geometry.length > 2 && index > 0 && index < selectedWaterComponent.geometry.length - 1 ? <button className="secondary-button" onClick={() => setWaterCad(current => ({ ...current, components: current.components.map(item => item.id === selectedWaterId ? { ...item, geometry: item.geometry.filter((_, vertexIndex) => vertexIndex !== index) } : item) }))}>Remove</button> : <span />}
+              </div>)}
+              {selectedWaterComponent.kind === 'pipe' ? <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 12 }}>
+                <span>Plan length: <strong>{componentPlanLength(selectedWaterComponent).toFixed(3)} m</strong></span>
+                <span>3D length: <strong>{component3dLength(selectedWaterComponent).toFixed(3)} m</strong></span>
+              </div> : null}
+            </div>
+            {selectedWaterComponent.kind === 'pipe' ? <>
+              <label style={{ fontSize: 12 }}>From network node<select value={selectedWaterComponent.fromNodeId || ''} onChange={e => { const to = selectedWaterComponent.toNodeId || ''; if (e.target.value && to) { try { setWaterCad(current => connectPipeEndpoints(current, selectedWaterId, e.target.value, to)); } catch(error) { setMessage(error instanceof Error ? error.message : 'Connection failed.'); } } else setWaterCad(current => ({ ...current, components: current.components.map(item => item.id === selectedWaterId ? { ...item, fromNodeId: e.target.value || undefined } : item) })); }} style={{ display: 'block', width: '100%' }}><option value="">Unconnected</option>{waterCad.components.filter(item => ['junction','source','tank','reservoir'].includes(item.kind) && item.id !== selectedWaterId).map(item => <option key={item.id} value={item.id}>{item.id} · {item.kind}</option>)}</select></label>
+              <label style={{ fontSize: 12 }}>To network node<select value={selectedWaterComponent.toNodeId || ''} onChange={e => { const from = selectedWaterComponent.fromNodeId || ''; if (from && e.target.value) { try { setWaterCad(current => connectPipeEndpoints(current, selectedWaterId, from, e.target.value)); } catch(error) { setMessage(error instanceof Error ? error.message : 'Connection failed.'); } } else setWaterCad(current => ({ ...current, components: current.components.map(item => item.id === selectedWaterId ? { ...item, toNodeId: e.target.value || undefined } : item) })); }} style={{ display: 'block', width: '100%' }}><option value="">Unconnected</option>{waterCad.components.filter(item => ['junction','source','tank','reservoir'].includes(item.kind) && item.id !== selectedWaterId).map(item => <option key={item.id} value={item.id}>{item.id} · {item.kind}</option>)}</select></label>
+            </> : null}
+            {selectedWaterComponent.kind === 'pipe' ? <>
+              <label style={{ fontSize: 12 }}>Ground level at start (m RL)<input type="number" step="any" value={selectedWaterComponent.properties.groundStartM ?? ''} onChange={e => updateWaterProperties({ groundStartM: e.target.value === '' ? undefined : Number(e.target.value) })} style={{ display: 'block', width: '100%' }} /></label>
+              <label style={{ fontSize: 12 }}>Ground level at end (m RL)<input type="number" step="any" value={selectedWaterComponent.properties.groundEndM ?? ''} onChange={e => updateWaterProperties({ groundEndM: e.target.value === '' ? undefined : Number(e.target.value) })} style={{ display: 'block', width: '100%' }} /></label>
+              <label style={{ fontSize: 12 }}>Invert at inlet (m RL)<input type="number" step="any" value={selectedWaterComponent.properties.invertInletM ?? ''} onChange={e => updateWaterProperties({ invertInletM: e.target.value === '' ? undefined : Number(e.target.value) })} style={{ display: 'block', width: '100%' }} /></label>
+              <label style={{ fontSize: 12 }}>Invert at outlet (m RL)<input type="number" step="any" value={selectedWaterComponent.properties.invertOutletM ?? ''} onChange={e => updateWaterProperties({ invertOutletM: e.target.value === '' ? undefined : Number(e.target.value) })} style={{ display: 'block', width: '100%' }} /></label>
+              <label style={{ fontSize: 12 }}>External diameter (mm)<input type="number" min="1" step="any" value={selectedWaterComponent.properties.externalDiameterMm ?? selectedWaterComponent.properties.nominalDiameterMm ?? ''} onChange={e => updateWaterProperties({ externalDiameterMm: e.target.value === '' ? undefined : Number(e.target.value) })} style={{ display: 'block', width: '100%' }} /></label>
+            </> : null}
+            {['bend','tee','reducer'].includes(selectedWaterComponent.kind) ? <label style={{ fontSize: 12 }}>Fitting orientation (degrees from +X)<input type="number" step="any" value={selectedWaterComponent.properties.rotationDeg ?? 0} onChange={e => updateWaterProperties({ rotationDeg: Number(e.target.value) })} style={{ display: 'block', width: '100%' }} /></label> : null}
+            {selectedWaterComponent.kind === 'bend' ? <>
+              <label style={{ fontSize: 12 }}>Bend angle (degrees)<input type="number" min="0.1" max="179.9" step="any" value={selectedWaterComponent.properties.bendAngleDeg ?? 90} onChange={e => updateWaterProperties({ bendAngleDeg: Number(e.target.value) })} style={{ display: 'block', width: '100%' }} /></label>
+              <label style={{ fontSize: 12 }}>Bend radius (m)<input type="number" min="0" step="any" value={selectedWaterComponent.properties.bendRadiusM ?? 0.5} onChange={e => updateWaterProperties({ bendRadiusM: Number(e.target.value) })} style={{ display: 'block', width: '100%' }} /></label>
+            </> : null}
+            {selectedWaterComponent.kind === 'tee' ? <label style={{ fontSize: 12 }}>Branch diameter (mm)<input type="number" min="1" value={selectedWaterComponent.properties.branchDiameterMm ?? ''} onChange={e => updateWaterProperties({ branchDiameterMm: Number(e.target.value) })} style={{ display: 'block', width: '100%' }} /></label> : null}
+            {selectedWaterComponent.kind === 'reducer' ? <label style={{ fontSize: 12 }}>Outlet diameter (mm)<input type="number" min="1" value={selectedWaterComponent.properties.outletDiameterMm ?? ''} onChange={e => updateWaterProperties({ outletDiameterMm: Number(e.target.value) })} style={{ display: 'block', width: '100%' }} /></label> : null}
+            {selectedWaterComponent.kind === 'valve' ? <>
+              <label style={{ fontSize: 12 }}>Valve type<select value={selectedWaterComponent.properties.valveType || 'gate'} onChange={e => updateWaterProperties({ valveType: e.target.value as WaterCadComponent['properties']['valveType'] })} style={{ display: 'block', width: '100%' }}><option value="gate">Gate</option><option value="butterfly">Butterfly</option><option value="check">Check / non-return</option><option value="PRV">Pressure reducing (PRV)</option><option value="PSV">Pressure sustaining (PSV)</option><option value="air-release">Air release</option><option value="washout">Washout</option><option value="control">Control valve</option></select></label>
+              <label style={{ fontSize: 12 }}>Valve setting<input type="number" step="any" value={selectedWaterComponent.properties.valveSetting ?? 100} onChange={e => updateWaterProperties({ valveSetting: Number(e.target.value) })} style={{ display: 'block', width: '100%' }} /></label>
+            </> : null}
+            {selectedWaterComponent.kind === 'pump' ? <>
+              <label style={{ fontSize: 12 }}>Duty flow (m³/h)<input type="number" min="0" step="any" value={selectedWaterComponent.properties.pumpDutyFlowM3h ?? ''} onChange={e => updateWaterProperties({ pumpDutyFlowM3h: Number(e.target.value) })} style={{ display: 'block', width: '100%' }} /></label>
+              <label style={{ fontSize: 12 }}>Duty head (m)<input type="number" min="0" step="any" value={selectedWaterComponent.properties.pumpDutyHeadM ?? ''} onChange={e => updateWaterProperties({ pumpDutyHeadM: Number(e.target.value) })} style={{ display: 'block', width: '100%' }} /></label>
+              <label style={{ fontSize: 12 }}>Efficiency (%)<input type="number" min="1" max="100" step="any" value={selectedWaterComponent.properties.pumpEfficiencyPct ?? 75} onChange={e => updateWaterProperties({ pumpEfficiencyPct: Number(e.target.value) })} style={{ display: 'block', width: '100%' }} /></label>
+            </> : null}
+            {['tank','reservoir'].includes(selectedWaterComponent.kind) ? <>
+              <label style={{ fontSize: 12 }}>Capacity (m³)<input type="number" min="0" step="any" value={selectedWaterComponent.properties.tankCapacityM3 ?? ''} onChange={e => updateWaterProperties({ tankCapacityM3: Number(e.target.value) })} style={{ display: 'block', width: '100%' }} /></label>
+              <label style={{ fontSize: 12 }}>Operating level (m)<input type="number" step="any" value={selectedWaterComponent.properties.tankOperatingLevelM ?? ''} onChange={e => updateWaterProperties({ tankOperatingLevelM: Number(e.target.value) })} style={{ display: 'block', width: '100%' }} /></label>
+              <label style={{ fontSize: 12 }}>Tank diameter (m)<input type="number" min="0" step="any" value={selectedWaterComponent.properties.tankDiameterM ?? ''} onChange={e => updateWaterProperties({ tankDiameterM: Number(e.target.value) })} style={{ display: 'block', width: '100%' }} /></label>
+            </> : null}
+            {selectedWaterComponent.kind === 'chamber' ? <>
+              <label style={{ fontSize: 12 }}>Length (m)<input type="number" min="0" step="any" value={selectedWaterComponent.properties.chamberLengthM ?? ''} onChange={e => updateWaterProperties({ chamberLengthM: Number(e.target.value) })} style={{ display: 'block', width: '100%' }} /></label>
+              <label style={{ fontSize: 12 }}>Width (m)<input type="number" min="0" step="any" value={selectedWaterComponent.properties.chamberWidthM ?? ''} onChange={e => updateWaterProperties({ chamberWidthM: Number(e.target.value) })} style={{ display: 'block', width: '100%' }} /></label>
+              <label style={{ fontSize: 12 }}>Depth (m)<input type="number" min="0" step="any" value={selectedWaterComponent.properties.chamberDepthM ?? ''} onChange={e => updateWaterProperties({ chamberDepthM: Number(e.target.value) })} style={{ display: 'block', width: '100%' }} /></label>
+            </> : null}
+            <div style={{gridColumn:'1/-1',border:'1px solid #cbd5e1',borderRadius:8,padding:10,display:'grid',gap:7}}>
+              <strong style={{fontSize:12}}>Fittings, valves, pumps, tanks & instrument catalogue</strong>
+              <p className="muted" style={{fontSize:11,margin:0}}>Save reusable component specifications and custom connection ports with a source reference. Instance tags and descriptions remain unique when a specification is applied.</p>
+              <label style={{fontSize:11}}>Catalogue description<input value={componentCatalogueName} onChange={e=>setComponentCatalogueName(e.target.value)} placeholder={'e.g. '+selectedWaterComponent.kind+' manufacturer model'} style={{display:'block',width:'100%'}}/></label>
+              <label style={{fontSize:11}}>Manufacturer / supplier<input value={componentCatalogueManufacturer} onChange={e=>setComponentCatalogueManufacturer(e.target.value)} placeholder="Manufacturer name" style={{display:'block',width:'100%'}}/></label>
+              <label style={{fontSize:11}}>Datasheet / standard reference<input value={componentCatalogueSource} onChange={e=>setComponentCatalogueSource(e.target.value)} placeholder="Document title, revision or standard clause" style={{display:'block',width:'100%'}}/></label>
+              <label style={{fontSize:11,display:'flex',gap:6,alignItems:'center'}}><input type="checkbox" checked={componentCatalogueVerified} onChange={e=>setComponentCatalogueVerified(e.target.checked)}/> I have checked this component against the cited source</label>
+              <button className="secondary-button" disabled={!componentCatalogueName.trim()||!componentCatalogueSource.trim()} onClick={()=>{try{const entry=componentCatalogueEntryFromComponent(selectedWaterComponent,'COMP-'+makeId(),componentCatalogueName,componentCatalogueSource,componentCatalogueManufacturer);entry.verified=componentCatalogueVerified;setWaterCad(current=>saveWaterComponentCatalogueEntry(current,entry));setSelectedComponentCatalogueId(entry.id);setMessage(selectedWaterComponent.kind+' specification saved to this project catalogue. '+(entry.verified?'Marked as source-checked by the engineer.':'Saved as unverified; check the cited manufacturer data before design issue.'));}catch(error){setMessage(error instanceof Error?error.message:'Component catalogue save failed.');}}}>Save component specification</button>
+              <label style={{fontSize:11}}>Apply saved specification<select value={selectedComponentCatalogueId} onChange={e=>setSelectedComponentCatalogueId(e.target.value)} style={{display:'block',width:'100%'}}><option value="">Select component specification</option>{(waterCad.componentCatalogue||[]).filter(entry=>entry.kind===selectedWaterComponent.kind).map(entry=><option key={entry.id} value={entry.id}>{entry.name} · {entry.manufacturer||'No manufacturer'} · {entry.verified?'source checked':'unverified'}</option>)}</select></label>
+              <button className="primary-button" disabled={!selectedComponentCatalogueId} onClick={()=>{try{setWaterCad(current=>applyWaterComponentCatalogueEntry(current,selectedWaterId,selectedComponentCatalogueId));setMessage('Component catalogue specification applied. Confirm its dimensions, ports and ratings against the project design basis.');}catch(error){setMessage(error instanceof Error?error.message:'Component specification could not be applied.');}}}>Apply component specification</button>
+              <button className="secondary-button" disabled={!selectedComponentCatalogueId} onClick={()=>{setWaterCad(current=>({...current,componentCatalogue:(current.componentCatalogue||[]).filter(entry=>entry.id!==selectedComponentCatalogueId)}));setSelectedComponentCatalogueId('');setMessage('Component catalogue entry deleted from this project.');}}>Delete component specification</button>
+              <small className="muted">{(waterCad.componentCatalogue||[]).length} component specification(s) saved across this project</small>
+            </div>
+            <label style={{ fontSize: 12 }}>Notes<input value={selectedWaterComponent.properties.notes || ''} onChange={e => updateWaterProperties({ notes: e.target.value })} style={{ display: 'block', width: '100%' }} /></label>
+            <button className="secondary-button" onClick={() => { setWaterCad(current => ({ ...current, components: current.components.filter(item => item.id !== selectedWaterId) })); setSelectedWaterId(''); }}>Delete component</button>
+          </div> : <p className="muted" style={{ fontSize: 12 }}>Select an object to edit its engineering schedule. Additional object-specific properties will be added in the next implementation pass.</p>}
+        </div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
+          <button className="secondary-button" onClick={validateWaterTopology} disabled={!waterCad.components.length}>Validate network</button>
+          <button className="primary-button" onClick={downloadEpanetInput} disabled={!waterCad.components.length}>Export EPANET INP</button>
+          <button className="secondary-button" onClick={downloadWaterBoq} disabled={!waterCad.components.length}>Export preliminary BOQ CSV</button>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 8, marginTop: 12 }}>
+          <label style={{ fontSize: 12 }}>Connect port A
+            <select value={portA} onChange={e => setPortA(e.target.value)} style={{ display: 'block', width: '100%' }}>
+              <option value="">Select port</option>
+              {waterCad.components.flatMap(item => getWaterPorts(item)).map(port => <option key={port.id} value={port.id}>{port.id} · {port.role} · DN{port.diameterMm ?? '—'}</option>)}
+            </select>
+          </label>
+          <label style={{ fontSize: 12 }}>Connect port B
+            <select value={portB} onChange={e => setPortB(e.target.value)} style={{ display: 'block', width: '100%' }}>
+              <option value="">Select port</option>
+              {waterCad.components.flatMap(item => getWaterPorts(item)).map(port => <option key={port.id} value={port.id}>{port.id} · {port.role}</option>)}
+            </select>
+          </label>
+          <button className="secondary-button" style={{ alignSelf: 'end' }} disabled={!portA || !portB} onClick={() => { try { setWaterCad(current => connectWaterPorts(current, portA, portB, 0.05)); setPortA(''); setPortB(''); setMessage('Network ports connected within 0.05 m tolerance.'); } catch(error) { setMessage(error instanceof Error ? error.message : 'Port connection failed.'); } }}>Connect ports</button>
+        </div>
+        <p className="muted" style={{ fontSize: 11, margin: '5px 0' }}>Direct port connection tolerance: 50 mm. Port coordinates are not moved automatically. Existing connections remain in the project document.</p>
+        <div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:10}}>
+          <button className="secondary-button" disabled={!waterCad.components.some(component=>component.kind==='pipe')} onClick={()=>{try{const csv=exportWaterProfilesCsv(waterCad,terrainGrid||undefined,terrainProfileSpacingM);downloadWaterFile('rayanaqua-pipeline-profiles.csv',csv,'text/csv');setMessage('Longitudinal profiles exported for all pipes. Blank levels indicate missing survey/terrain data; review datum and CRS before issue.');}catch(error){setMessage(error instanceof Error?error.message:'Profile export failed.');}}}>Export all pipe profiles CSV</button>
+          <button className="secondary-button" disabled={!waterCad.components.length} onClick={()=>{try{const svg=exportWaterIsometricSvg(waterCad,projectId+' · Water network isometric');downloadWaterFile('rayanaqua-water-isometric.svg',svg,'image/svg+xml');setMessage('Water network isometric exported. Components without surveyed Z are flagged and shown schematically.');}catch(error){setMessage(error instanceof Error?error.message:'Isometric export failed.');}}}>Export water isometric SVG</button>
+        </div>
+        {selectedWaterComponent?.kind === 'pipe' && <div style={{ overflowX: 'auto', marginTop: 12 }}>
+          <strong style={{ fontSize: 13 }}>Longitudinal profile · {selectedWaterComponent.id}</strong>
+          <table style={{ width: '100%', fontSize: 11, borderCollapse: 'collapse', marginTop: 6 }}>
+            <thead><tr>{['Chainage (m)','Ground RL (m)','Invert RL (m)','Crown RL (m)','Cover (m)'].map(label => <th key={label} style={{ textAlign: 'right', padding: 5 }}>{label}</th>)}</tr></thead>
+            <tbody>{(terrainGrid && waterCad.horizontalCrs===terrainGrid.crs && waterCad.horizontalUnits==='m' ? buildTerrainAwarePipeProfile(selectedWaterComponent,terrainGrid,terrainProfileSpacingM) : buildPipeLongitudinalProfile(selectedWaterComponent)).map((point, index) => <tr key={index}>{[point.chainageM, point.groundLevelM, point.invertLevelM, point.crownLevelM, point.coverDepthM].map((value, i) => <td key={i} style={{ textAlign: 'right', padding: 5 }}>{value === null ? '—' : value.toFixed(3)}</td>)}</tr>)}</tbody>
+          </table>
+          <p className="muted" style={{ fontSize: 11 }}>{terrainGrid && waterCad.horizontalCrs===terrainGrid.crs && waterCad.horizontalUnits==='m' ? 'Ground RL is sampled from the aligned terrain grid at the selected spacing. Invert levels are interpolated between the specified pipe endpoint inverts.' : 'Without a CRS-aligned terrain grid, ground and invert values use only entered endpoint levels; unsurveyed intermediate ground is not inferred.'}</p>
+        </div>}
+        <div style={{ overflowX: 'auto', marginTop: 12 }}>
+          <strong style={{ fontSize: 13 }}>Preliminary material and fitting schedule</strong>
+          <table style={{ width: '100%', fontSize: 11, borderCollapse: 'collapse', marginTop: 6 }}>
+            <thead><tr><th style={{ textAlign: 'left', padding: 5 }}>Description</th><th style={{ textAlign: 'right', padding: 5 }}>Unit</th><th style={{ textAlign: 'right', padding: 5 }}>Quantity</th></tr></thead>
+            <tbody>{buildPreliminaryBoq(waterCad).map((row, index) => <tr key={row.code + index}><td style={{ padding: 5 }}>{row.description}</td><td style={{ textAlign: 'right', padding: 5 }}>{row.unit}</td><td style={{ textAlign: 'right', padding: 5 }}>{row.quantity.toFixed(2)}</td></tr>)}</tbody>
+          </table>
+          <p className="muted" style={{ fontSize: 11 }}>Excavation is a preliminary rectangular trench estimate using 0.6 m width × 1.2 m depth. It excludes bedding, shoring, fittings allowances, dewatering, reinstatement and wastage.</p>
+        </div>
+        <div style={{ borderTop: '1px solid #d8e1df', marginTop: 14, paddingTop: 12 }}>
+          <span className="eyebrow muted">TERRAIN + EPANET INTEGRATION</span>
+          <h4 style={{ margin: '5px 0' }}>Elevation-aware network and hydraulic results</h4>
+          <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
+            <button className="secondary-button" onClick={() => terrainFileRef.current?.click()}>Import terrain grid JSON</button>
+            <button className="secondary-button" onClick={() => downloadWaterFile('rayanaqua-terrain-grid-template.json',JSON.stringify({width:3,height:3,originX:0,originY:0,cellSizeX:10,cellSizeY:10,elevationsM:[100,101,102,99,100,101,98,99,100],crs:'LOCAL_METRIC',verticalDatum:'Project datum'},null,2),'application/json')}>Download terrain JSON template</button>
+            <button className="secondary-button" onClick={() => {setEpanetImportMode('replace');epanetFileRef.current?.click();}}>Import EPANET INP (replace)</button>
+            <button className="secondary-button" onClick={() => {setEpanetImportMode('merge');epanetFileRef.current?.click();}}>Merge EPANET back (preserve CAD)</button>
+            <button className="secondary-button" onClick={downloadEpanetInput}>Export CAD → EPANET INP</button>
+            <button className="primary-button" onClick={() => {if(!onSendToEpanet){setMessage('Project EPANET handoff is unavailable.');return;}const exported=exportWaterNetworkToEpanet(waterCad);if(exported.warnings.some(w=>w.startsWith('EPANET ID collision')||w.startsWith('EPANET node ID collision'))){setMessage('CAD-to-EPANET transfer blocked: resolve duplicate EPANET IDs first. '+exported.warnings.join(' '));return;}if(exported.warnings.length&&!window.confirm('The CAD network has '+exported.warnings.length+' export warning(s). Some objects may not transfer. Continue to EPANET?\n\n'+exported.warnings.slice(0,8).join('\n')))return;onSendToEpanet(exported.input,exported.idMap);setMessage('CAD network sent to the project EPANET editor. Review the imported network and save it to synchronize hydraulic results back to CAD/GIS.');}}>Send CAD network to EPANET</button>
+            <button className="primary-button" onClick={runProjectHydraulics} disabled={simulationBusy || !waterCad.components.length}>{simulationBusy ? 'Running EPANET…' : 'Run EPANET simulation'}</button>
+            <button className="secondary-button" onClick={() => hydraulicResultsFileRef.current?.click()}>Import hydraulic results JSON</button>
+            <button className="secondary-button" onClick={() => { const issues = buildTerrainIssues(waterCad); setMessage('Terrain check: ' + issues.length + ' issue(s). ' + issues.slice(0,5).map(issue => issue.componentId + ': ' + issue.message).join(' ')); }}>Check terrain cover</button>
+          </div>
+          <p className="muted" style={{ fontSize: 11, margin: '6px 0' }}>Terrain JSON requires width, height, originX/Y, cellSizeX/Y, row-major elevationsM (origin is the first sample; rows advance +Y), crs and verticalDatum. Values must be metres in the same projected CRS and vertical datum as this water network. {terrainGrid ? 'Terrain loaded · '+terrainGrid.width+' × '+terrainGrid.height+' · '+terrainGrid.crs+' · datum '+terrainGrid.verticalDatum : 'No terrain surface loaded. Import a regular-grid elevation JSON in project metres.'} {hydraulicResults ? ' · Hydraulic results at '+hydraulicResults.timeSeconds+' s' : ' · No hydraulic results loaded.'}</p>
+          <p className="muted" style={{fontSize:11}}>{waterCad.components.filter(component=>component.kind==='pipe'&&component.geometry.some(point=>!Number.isFinite(point.z)||!Number.isFinite(point.invertLevelM))).length} pipe(s) still lack full surveyed/terrain-derived centreline and invert levels. They are schematic at baseline in 3D; EPANET node elevations are not substituted for pipe inverts.</p>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'end', marginTop: 8 }}>
+            <label style={{ fontSize: 12 }}>Simulation duration (hours)<input type="number" min="0" step="1" value={(waterCad.epanetTimes?.durationSeconds??0)/3600} onChange={e=>setWaterCad(current=>({...current,epanetTimes:{...current.epanetTimes,durationSeconds:Math.max(0,Number(e.target.value))*3600}}))} style={{display:'block',width:110}} /></label>
+            <label style={{ fontSize: 12 }}>Hydraulic step (minutes)<input type="number" min="1" step="1" value={(waterCad.epanetTimes?.hydraulicStepSeconds??3600)/60} onChange={e=>setWaterCad(current=>({...current,epanetTimes:{...current.epanetTimes,hydraulicStepSeconds:Math.max(60,Number(e.target.value)*60)}}))} style={{display:'block',width:110}} /></label>
+            <label style={{ fontSize: 12 }}>Headloss formula<select value={waterCad.epanetHeadlossFormula??'H-W'} onChange={e=>setWaterCad(current=>({...current,epanetHeadlossFormula:e.target.value as WaterCadDocument['epanetHeadlossFormula']}))} style={{display:'block'}}><option value="H-W">Hazen-Williams</option><option value="D-W">Darcy-Weisbach</option><option value="C-M">Chezy-Manning</option></select></label>
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'end', marginTop: 8 }}>
+            <label style={{ fontSize: 12 }}>Target crown cover (m)<input type="number" min="0" step="0.05" value={terrainCoverM} onChange={e => setTerrainCoverM(Number(e.target.value))} style={{ display: 'block', width: 100 }}/></label>
+            <label style={{ fontSize: 12 }}>Profile sample spacing (m)<input type="number" min="0.1" step="0.5" value={terrainProfileSpacingM} onChange={e => setTerrainProfileSpacingM(Number(e.target.value))} style={{ display: 'block', width: 100 }}/></label>
+            <button className="primary-button" onClick={applyTerrainToSelectedPipe} disabled={!terrainGrid || selectedWaterComponent?.kind !== 'pipe'}>Route selected pipe to cover</button>
+            <label style={{ fontSize: 12 }}>Drawing overlay<select value={hydraulicMetric} onChange={e => changeHydraulicMetric(e.target.value as HydraulicOverlayMetric)} style={{ display: 'block' }}><option value="pressureM">Node pressure (m)</option><option value="flowLps">Link flow (L/s)</option><option value="velocityMs">Velocity (m/s)</option><option value="headlossM">Headloss (m)</option></select></label>
+          </div>
+          {hydraulicReport && <button className="secondary-button" onClick={() => downloadWaterFile('RayanAqua-EPANET-report.rpt',hydraulicReport,'text/plain')}>Download EPANET report</button>}
+          {hydraulicResultSeries.length>1 && <label style={{ fontSize: 12, display: 'block', marginTop: 8 }}>Simulation timestep
+            <select value={hydraulicTimeIndex} onChange={e=>selectHydraulicTime(Number(e.target.value))} style={{ display: 'block' }}>
+              {hydraulicResultSeries.map((result,index)=><option key={result.timeSeconds+'-'+index} value={index}>{result.timeSeconds} seconds</option>)}
+            </select>
+          </label>}
+          {hydraulicOverlay && <div style={{ overflowX: 'auto', marginTop: 8 }}>
+            <strong style={{ fontSize: 12 }}>Hydraulic overlay · {hydraulicOverlay.metric} · t={hydraulicOverlay.timeSeconds}s · range {hydraulicOverlay.min?.toFixed(2) ?? '—'} to {hydraulicOverlay.max?.toFixed(2) ?? '—'}</strong>
+            <table style={{ width: '100%', fontSize: 11 }}><thead><tr><th align="left">Network ID</th><th align="right">Value</th><th align="left">Status</th></tr></thead><tbody>{hydraulicOverlay.items.map(item => <tr key={item.componentId}><td>{item.componentId}</td><td align="right">{item.label}</td><td style={{ color: item.colour }}>{item.severity}</td></tr>)}</tbody></table>
+            <p className="muted" style={{ fontSize: 10 }}>Simulation is run locally by the bundled OWA-EPANET engine. Colours are applied to matching network components in the 2D and 3D drawings. Imported results JSON is also supported.</p>
+          </div>}
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 8, marginTop: 10 }}>
+        <label style={{ display: 'block', fontSize: 12 }}>Project horizontal CRS (declare only if verified)
+          <input value={waterCad.horizontalCrs || ''} onChange={e => setWaterCad(current => ({ ...current, horizontalCrs: e.target.value.trim() }))} placeholder="e.g. EPSG:32737 or LOCAL_METRIC" style={{ display: 'block', width: '100%' }} />
+          <span className="muted">Do not assign an EPSG code unless the stored coordinates already use it; no CRS transformation is performed here.</span>
+        </label>
+        <label style={{ display: 'block', fontSize: 12 }}>Horizontal coordinate units
+          <select value={waterCad.horizontalUnits || 'unknown'} onChange={e => setWaterCad(current => ({ ...current, horizontalUnits: e.target.value as WaterCadDocument['horizontalUnits'] }))} style={{ display: 'block', width: '100%' }}><option value="m">Metres</option><option value="ft">Feet</option><option value="unknown">Unknown / unreferenced</option></select>
+        </label>
+        <label style={{ display: 'block', fontSize: 12 }}>Project vertical datum / level reference
+          <input value={waterCad.verticalDatum} onChange={e => setWaterCad(current => ({ ...current, verticalDatum: e.target.value }))} style={{ display: 'block', width: '100%' }} />
+          <span className="muted">Must match the terrain datum; no vertical datum transformation is performed.</span>
+        </label>
+        </div>
+        {terrainGrid && <p className="muted" style={{fontSize:11}}>Terrain CRS: {terrainGrid.crs}. {waterCad.horizontalCrs===terrainGrid.crs && waterCad.horizontalUnits==='m' && waterCad.verticalDatum===terrainGrid.verticalDatum ? 'Horizontal CRS, metre units and vertical datum match.' : 'CRS, units or vertical datum do not match; terrain routing and co-registered 3D terrain are disabled until coordinates and levels are properly transformed.'}</p>}
+      </div>
+        </div>}
+        </div>
+
       </div>
         </div>}
         {(ribbonTab==='Piping'||ribbonTab==='Water Network') && <div className="aquacad-ribbon-extra" data-cad-ribbon-panel="water-network">
