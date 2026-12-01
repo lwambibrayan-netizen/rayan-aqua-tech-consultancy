@@ -188,6 +188,7 @@ H['aq.lay.isolate']={now(){const L=selLay();if(L){push();D.LY.forEach(x=>x.on=x=
 // ===== run / active tool / contextual tabs =====
 function run(id){const R=REG[id];if(!R)return;
  if(window.parent!==window&&window.__AQUACAD_EXTERNAL_ENGINE__){
+  if(id.startsWith('aq.close.')){window.parent.postMessage({type:'AQUACAD_EXIT'},location.origin);return;}
   const canonical=base(id),source=REG[canonical]||R,target=(source.locs||[])[0]?.split(' > ')[0];
   if(target&&WS[ws]?.includes(target)){tab=target;tabs();ribbon();}
   active=id;lastRun=id;recent=[R.label,...recent.filter(x=>x!=R.label)].slice(0,6);bar();pr(R.label+' · linked project CAD engine');
