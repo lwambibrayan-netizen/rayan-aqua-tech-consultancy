@@ -4,6 +4,8 @@ import {
   exportAquaCadShapes,
   importAquaCadShapes,
   openKJDrawProjectDocument,
+  syncWaterCadShapes,
+  waterCadToAquaCadShapes,
   type AquaCad2DShape,
 } from '../kjdraw-engine-adapter';
 
