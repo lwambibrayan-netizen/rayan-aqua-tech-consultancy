@@ -65,6 +65,18 @@ describe('AquaCAD KJDraw 2D document bridge', () => {
     expect(() => openKJDrawProjectDocument('other-project', saved)).toThrow(/different AquaCAD project/i);
   });
 
+  it('maps ACI colors when truecolor is null and does not invent zero lineweight', async () => {
+    const project = createKJDrawProjectDocument('aci-color-project');
+    await project.sdk.executeCommand('CREATE', {
+      type: 'LINE',
+      payload: { start: [0, 0, 0], end: [5, 0, 0], color: 1, trueColor: null, lineweight: null },
+      options: { id: 'aci-red-line' },
+    }, { document: project.document });
+    const [line] = exportAquaCadShapes(project.document);
+    expect(line.color).toBe('#e53935');
+    expect(line.lineWeightMm).toBeUndefined();
+  });
+
   it('reports unsupported or malformed legacy geometry instead of silently dropping it', async () => {
     const project = createKJDrawProjectDocument('warning-project');
     await importAquaCadShapes(project, [
