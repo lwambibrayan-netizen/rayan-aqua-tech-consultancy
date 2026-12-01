@@ -52,8 +52,10 @@ test('AquaCAD V3 shell routes real 2D drafting, properties, undo and persistence
   await frame.locator('#ci').fill('CIRCLE');
   await frame.locator('#ci').press('Enter');
   await expect(frame.locator('#pr')).toContainText('KJDraw command active: CIRCLE');
-  await kjCanvas.click({ position: { x: 440, y: 260 } });
-  await kjCanvas.click({ position: { x: 490, y: 260 } });
+  await frame.locator('#ci').fill('440,260');
+  await frame.locator('#ci').press('Enter');
+  await frame.locator('#ci').fill('490,260');
+  await frame.locator('#ci').press('Enter');
   await expect(page.locator('.aquacad-kjdraw-viewport')).toHaveAttribute('data-kjdraw-entity-count', '2');
 
   await frame.locator('#ci').fill('SAVE');
