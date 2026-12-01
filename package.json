@@ -24,7 +24,8 @@
     "react-dom": "^19.0.0",
     "react-leaflet": "^5.0.0",
     "three": "^0.180.0",
-    "occt-wasm": "5.18.6"
+    "occt-wasm": "5.18.6",
+    "@kanjieteam/kjdraw": "1.0.0"
   },
   "devDependencies": {
     "@types/leaflet": "^1.9.20",
