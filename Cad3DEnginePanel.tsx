@@ -526,12 +526,13 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
   function setShapes(next: Shape[] | ((current: Shape[]) => Shape[])) {
     setHistory(current => pushHistory(current, typeof next === 'function' ? next(current.present) : next));
   }
-  const [mode, setMode] = useState<'select' | 'line' | 'polyline' | 'rect' | 'circle' | 'ellipse' | 'arc'>('select');
+  const [mode, setMode] = useState<'select' | 'line' | 'polyline' | 'polygon' | 'spline' | 'revision-cloud' | 'rect' | 'circle' | 'ellipse' | 'arc'>('select');
   const [circleMethod, setCircleMethod] = useState<'center-radius'|'center-diameter'|'two-point'|'three-point'>('center-radius');
   const [ellipseMethod, setEllipseMethod] = useState<'corner-corner'|'axis-endpoints'>('corner-corner');
   const [arcMethod, setArcMethod] = useState<'three-point'|'center-start-angle'>('three-point');
   const [arcSweepDegrees, setArcSweepDegrees] = useState(90);
   const [draft, setDraft] = useState<Point2D[]>([]);
+  const [polygonSides, setPolygonSides] = useState(6);
   const [view, setView] = useState<'2d' | '3d'>('2d');
   const [workspace, setWorkspace] = useState<'Drafting & Annotation'|'3D Modeling'|'Piping & Aqua'|'Basics'>('Drafting & Annotation');
   const [ribbonTab, setRibbonTab] = useState<'Home'|'Modify'|'Insert'|'Annotate'|'Drafting'|'Water Network'|'3D Modeling'|'3D Tools'|'Piping'|'Aqua'|'Analyze'|'View'|'Output'|'Manage'|'Parametric'|'Collaborate'|'Add-ins'|'P&ID'|'Express Tools'|'Featured Apps'>('Home');
@@ -1003,6 +1004,36 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
       return;
     }
 
+    if(mode==='polygon') {
+      if(!draft.length){setDraft([point]);setMessage('Polygon centre set. Pick a vertex to define its radius.');return;}
+      const center=draft[0],radius=Math.hypot(point.x-center.x,point.y-center.y);
+      if(radius<=1e-9){setMessage('Polygon radius must be greater than zero.');return;}
+      const sides=Math.max(3,Math.min(128,Math.round(polygonSides)));
+      const start=Math.atan2(point.y-center.y,point.x-center.x);
+      const points=Array.from({length:sides},(_,index)=>({x:center.x+radius*Math.cos(start+index*2*Math.PI/sides),y:center.y+radius*Math.sin(start+index*2*Math.PI/sides)}));
+      setShapes(current=>[...current,{id:makeId(),type:'polyline',points,closed:true,layer}]);
+      setDraft([]);setMode('select');setMessage('Regular '+sides+'-sided polygon created on layer '+layer+'.');return;
+    }
+    if(mode==='revision-cloud') {
+      if(!draft.length){setDraft([point]);setMessage('Revision cloud first corner set. Pick the opposite corner.');return;}
+      const a=draft[0],b=point,left=Math.min(a.x,b.x),right=Math.max(a.x,b.x),top=Math.min(a.y,b.y),bottom=Math.max(a.y,b.y);
+      const width=right-left,height=bottom-top;
+      if(width<=1e-6||height<=1e-6){setMessage('Revision cloud requires two distinct opposite corners.');return;}
+      const corners=[{x:left,y:top},{x:right,y:top},{x:right,y:bottom},{x:left,y:bottom}],amp=Math.min(width,height)/18,points:Point2D[]=[];
+      for(let edge=0;edge<4;edge++){
+        const start=corners[edge],end=corners[(edge+1)%4],dx=end.x-start.x,dy=end.y-start.y,len=Math.hypot(dx,dy),count=Math.max(2,Math.round(len/(amp*3)));
+        const nx=dy/len,ny=-dx/len;
+        for(let scallop=0;scallop<count;scallop++)for(let step=0;step<8;step++){
+          const local=step/8,t=(scallop+local)/count,bulge=amp*Math.sin(Math.PI*local);
+          points.push({x:start.x+dx*t+nx*bulge,y:start.y+dy*t+ny*bulge});
+        }
+      }
+      setShapes(current=>[...current,{id:makeId(),type:'polyline',points,closed:true,layer}]);
+      setDraft([]);setMode('select');setMessage('Revision cloud boundary created with scalloped polyline geometry.');return;
+    }
+    if(mode==='spline') {
+      setDraft(current=>[...current,point]);setMessage('Spline fit point '+(draft.length+1)+' added. Add more points or press Enter to finish.');return;
+    }
     if (!draft.length) {
       setDraft([point]);
       setMessage(snapped ? 'Start point snapped to ' + snapped.kind + '.' : 'Start point set. Choose the next point.');
@@ -1029,6 +1060,24 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
     setDraft([]);
     setMode('select');
     setMessage(close ? 'Polyline closed.' : 'Polyline finished.');
+  }
+
+  function finishSpline() {
+    if (draft.length < 3) { setMessage('A spline requires at least three fit points. Add more points or cancel.'); return; }
+    const samples: Point2D[]=[];
+    for(let i=0;i<draft.length-1;i++){
+      const p0=draft[Math.max(0,i-1)],p1=draft[i],p2=draft[i+1],p3=draft[Math.min(draft.length-1,i+2)];
+      for(let step=0;step<8;step++){
+        const t=step/8,t2=t*t,t3=t2*t;
+        samples.push({
+          x:0.5*((2*p1.x)+(-p0.x+p2.x)*t+(2*p0.x-5*p1.x+4*p2.x-p3.x)*t2+(-p0.x+3*p1.x-3*p2.x+p3.x)*t3),
+          y:0.5*((2*p1.y)+(-p0.y+p2.y)*t+(2*p0.y-5*p1.y+4*p2.y-p3.y)*t2+(-p0.y+3*p1.y-3*p2.y+p3.y)*t3),
+        });
+      }
+    }
+    samples.push(draft[draft.length-1]);
+    setShapes(current=>[...current,{id:makeId(),type:'polyline',points:samples,layer}]);
+    setDraft([]);setMode('select');setMessage('Spline created from '+draft.length+' fit points using a Catmull–Rom curve.');
   }
 
   async function importFile(file?: File) {
@@ -2159,6 +2208,9 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
     switch (action) {
       case 'draw-line': setMode('line'); setDraft([]); setMessage('LINE: specify the first point in the drawing.'); break;
       case 'draw-polyline': setMode('polyline'); setDraft([]); setMessage('PLINE: specify the start point. Enter or use Finish Polyline to commit.'); break;
+      case 'draw-polygon': setMode('polygon'); setDraft([]); setMessage('POLYGON: specify the centre, then a vertex. Set the side count before placing.'); break;
+      case 'draw-spline': setMode('spline'); setDraft([]); setMessage('SPLINE: pick at least three fit points, then press Enter or double-click to finish.'); break;
+      case 'draw-revision-cloud': setMode('revision-cloud'); setDraft([]); setMessage('REVISION CLOUD: specify opposite rectangle corners to generate a scalloped cloud boundary.'); break;
       case 'draw-rectangle': setMode('rect'); setDraft([]); setMessage('RECTANGLE: specify the first corner, then the opposite corner.'); break;
       case 'draw-circle': { const label=toolLabel.toLowerCase(); const method=label.includes('diameter')?'center-diameter':label.includes('2-point')||label.includes('two-point')?'two-point':label.includes('3-point')||label.includes('three-point')?'three-point':'center-radius'; setMode('circle'); setDraft([]); setCircleMethod(method); setMessage('CIRCLE ('+method+'): specify the required construction points in the drawing or command line.'); break; }
       case 'draw-ellipse': setMode('ellipse'); setDraft([]); setEllipseMethod(toolLabel.toLowerCase().includes('axis')?'axis-endpoints':'corner-corner'); setMessage('ELLIPSE: '+(toolLabel.toLowerCase().includes('axis')?'specify major-axis endpoints, then the minor-axis point.':'specify opposite bounding corners.')); break;
@@ -2492,12 +2544,14 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
     const command = rawCommand.trim();
     if (!command) {
       if (mode === 'polyline' && draft.length > 1) finishPolyline(false);
+      else if (mode === 'spline' && draft.length >= 3) finishSpline();
       else if (mode !== 'select' && draft.length) { setDraft([]); setMode('select'); setMessage('Active drawing command cancelled.'); }
       return;
     }
     if (mode === 'polyline' && ['FINISH','CLOSE'].includes(command.toUpperCase())) {
       finishPolyline(command.toUpperCase() === 'CLOSE'); setCommandLine(''); return;
     }
+    if (mode === 'spline' && ['FINISH','CLOSE'].includes(command.toUpperCase())) { finishSpline(); setCommandLine(''); return; }
     if (mode !== 'select' && (command.includes(',') || command.startsWith('@') || command.startsWith('#') || command.includes('<'))) {
       if (acceptTypedCadPoint(command)) setCommandLine('');
       return;
@@ -2564,6 +2618,8 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
                 {mode==='ellipse'&&<label>Ellipse method <select value={ellipseMethod} onChange={e=>{setEllipseMethod(e.target.value as typeof ellipseMethod);setDraft([]);}}><option value="corner-corner">Opposite corners</option><option value="axis-endpoints">Major axis + minor radius (3-point)</option></select></label>}
                 {mode==='circle'&&<label>Circle method <select value={circleMethod} onChange={e=>{setCircleMethod(e.target.value as typeof circleMethod);setDraft([]);}}><option value="center-radius">Centre + radius</option><option value="center-diameter">Centre + diameter</option><option value="two-point">2-point diameter</option><option value="three-point">3-point</option></select></label>}
                 {mode==='polyline'&&draft.length>1&&<><button onClick={()=>finishPolyline(false)}><i>✓</i><span>Finish Polyline</span></button>{draft.length>2&&<button onClick={()=>finishPolyline(true)}><i>□</i><span>Close Polyline</span></button>}</>}
+                {mode==='polygon'&&<label>Sides <input aria-label="Polygon side count" type="number" min="3" max="128" step="1" value={polygonSides} onChange={e=>setPolygonSides(Math.max(3,Math.min(128,Math.round(Number(e.target.value)||3))))}/></label>}
+                {mode==='spline'&&draft.length>=3&&<button onClick={finishSpline}><i>✓</i><span>Finish Spline</span></button>}
                 {mode==='arc'&&<><label>Arc method <select value={arcMethod} onChange={e=>{setArcMethod(e.target.value as typeof arcMethod);setDraft([]);}}><option value="three-point">3-point arc</option><option value="center-start-angle">Centre + start + angle</option></select></label>{arcMethod==='center-start-angle'&&<label>Sweep ° <input type="number" min="-359.999" max="359.999" step="any" value={arcSweepDegrees} onChange={e=>setArcSweepDegrees(Number(e.target.value))} style={{width:72}}/></label>}</>}
               </div></div>
               <div className="aquacad-ribbon-group"><strong>Modify</strong><div className="aquacad-tool-grid">
@@ -3178,7 +3234,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
             aria-label="AquaCAD drawing canvas. Use Control or Command Z to undo, Shift Control or Command Z to redo, and Escape to cancel the active draft."
             viewBox={`${viewBox.x} ${viewBox.y} ${viewBox.width} ${viewBox.height}`}
             onClick={handleCanvasClick}
-            onDoubleClick={() => { if (mode === 'polyline' && draft.length > 1) finishPolyline(false); }}
+            onDoubleClick={() => { if (mode === 'polyline' && draft.length > 1) finishPolyline(false); else if(mode==='spline'&&draft.length>=3)finishSpline(); }}
             onKeyDown={event => {
               const target = event.target as HTMLElement;
               if (target.closest('input,textarea,select,button,[contenteditable="true"]')) return;
@@ -3209,6 +3265,9 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
               } else if (key === 'enter' && mode === 'polyline' && draft.length > 1) {
                 event.preventDefault();
                 finishPolyline(false);
+              } else if (key === 'enter' && mode === 'spline' && draft.length >= 3) {
+                event.preventDefault();
+                finishSpline();
               } else if (key === 'escape') {
                 event.preventDefault();
                 setDraft([]);
