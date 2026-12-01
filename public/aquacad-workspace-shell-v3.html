@@ -407,6 +407,7 @@ if(window.__AQUACAD_EXTERNAL_ENGINE__){
    SEL.clear();(data.selectedIds||[]).forEach(id=>{const index=source.findIndex(shape=>shape.id===id);if(index>=0)SEL.add(index+1);});
    draw();selChanged();
   }
+  if(data.type==='AQUACAD_PALETTE_OPEN'){openPal(String(data.name||'Properties'));return;}
   if(data.type==='AQUACAD_ENGINE_STATUS'){pr(data.message||'Linked CAD engine ready.');}
  });
  window.parent.postMessage({type:'AQUACAD_SHELL_READY'},location.origin);
