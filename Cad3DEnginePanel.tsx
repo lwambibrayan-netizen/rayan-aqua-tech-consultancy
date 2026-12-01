@@ -2082,7 +2082,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
       case 'clash-check': setRibbonTab('Analyze'); runPipeClashCheck(); break;
       case 'drawing-audit': setRibbonTab('Manage'); runEngineeringAudit(); break;
       case 'open-modify': {
-        setRibbonTab('Modify');
+        setRibbonTab('Home');
         const operation = toolLabel.trim().toUpperCase();
         if (!selectedShapes.length) {
           setMessage(operation + ': select the required drawing entities first, then repeat the command.');
@@ -2220,7 +2220,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
         <form className="aquacad-shell-search" role="search" onSubmit={event=>{event.preventDefault();executeCadCommand(commandLine);}}><span aria-hidden="true">⌕</span><input value={commandLine} onChange={event=>setCommandLine(event.target.value)} placeholder="Search commands…  (Ctrl+K)" aria-label="Search commands" autoComplete="off"/><kbd>↵</kbd>{commandLine.trim()&&commandMatches.length>0&&<div className="aquacad-shell-search-results" role="listbox">{commandMatches.slice(0,9).map(tool=><button type="button" role="option" key={tool.id} onClick={()=>{executeCadAction(tool.action,tool.label);setCommandLine('');}}><span>{tool.label}</span><small>{tool.tab} · {tool.group}</small></button>)}</div>}</form>
         <div className="aquacad-title-actions">
           <label className="aquacad-workspace-picker">Workspace
-            <select aria-label="CAD workspace" value={workspace} onChange={event=>{const next=event.target.value as typeof workspace;setWorkspace(next);const allowed=next==='Drafting & Annotation'?['Home','Modify','Insert','Annotate','Drafting','View','Manage','Output']:next==='3D Modeling'?['Home','Insert','3D Modeling','Analyze','View','Manage','Output']:next==='Piping & Aqua'?['Home','Insert','Annotate','Water Network','Analyze','View','Manage','Output']:['Home','View'];if(!allowed.includes(ribbonTab))setRibbonTab('Home');}}>
+            <select aria-label="CAD workspace" value={workspace} onChange={event=>{const next=event.target.value as typeof workspace;setWorkspace(next);const allowed=next==='Drafting & Annotation'?['Home','Insert','Annotate','View','Manage','Output']:next==='3D Modeling'?['Home','Insert','3D Modeling','Analyze','View','Manage','Output']:next==='Piping & Aqua'?['Home','Insert','Annotate','Water Network','Analyze','View','Manage','Output']:['Home','View'];if(!allowed.includes(ribbonTab))setRibbonTab('Home');}}>
               <option>Drafting &amp; Annotation</option><option>3D Modeling</option><option>Piping &amp; Aqua</option><option>Basics</option>
             </select>
           </label>
@@ -2240,7 +2240,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
 
       <div className="aquacad-ribbon">
         <div className="aquacad-ribbon-tabs" role="tablist" aria-label="AquaCAD ribbon">
-          {(workspace === 'Drafting & Annotation' ? [{id:'Home',label:'Home'},{id:'Modify',label:'Modify'},{id:'Insert',label:'Insert'},{id:'Annotate',label:'Annotate'},{id:'Drafting',label:'Drafting'},{id:'Parametric',label:'Parametric',disabled:true},{id:'View',label:'View'},{id:'Manage',label:'Manage'},{id:'Output',label:'Output'},{id:'Collaborate',label:'Collaborate',disabled:true},{id:'Add-ins',label:'Add-ins',disabled:true}] : workspace === '3D Modeling' ? [{id:'Home',label:'Home'},{id:'3D Modeling',label:'3D Tools'},{id:'Insert',label:'Insert'},{id:'View',label:'View'},{id:'Analyze',label:'Analyze'},{id:'Manage',label:'Manage'},{id:'Output',label:'Output'}] : workspace === 'Piping & Aqua' ? [{id:'Home',label:'Home'},{id:'Insert',label:'Insert'},{id:'Annotate',label:'Annotate'},{id:'View',label:'View'},{id:'Water Network',label:'Piping'},{id:'Output',label:'P&ID',disabled:true},{id:'Analyze',label:'Aqua'},{id:'Manage',label:'Manage'},{id:'Output',label:'Output'}] : [{id:'Home',label:'Home'},{id:'View',label:'View'}]).map(tab => <button key={tab.label} type="button" role="tab" aria-selected={ribbonTab===tab.id && !tab.disabled} aria-disabled={Boolean(tab.disabled)} disabled={Boolean(tab.disabled)} className={ribbonTab===tab.id && !tab.disabled?'active':''} onClick={()=>{if(!tab.disabled)setRibbonTab(tab.id as typeof ribbonTab);}}>{tab.label}</button>)}
+          {(workspace === 'Drafting & Annotation' ? [{id:'Home',label:'Home'},{id:'Insert',label:'Insert'},{id:'Annotate',label:'Annotate'},{id:'Parametric',label:'Parametric',disabled:true},{id:'View',label:'View'},{id:'Manage',label:'Manage'},{id:'Output',label:'Output'},{id:'Collaborate',label:'Collaborate',disabled:true},{id:'Add-ins',label:'Add-ins',disabled:true}] : workspace === '3D Modeling' ? [{id:'Home',label:'Home'},{id:'3D Modeling',label:'3D Tools'},{id:'Insert',label:'Insert'},{id:'View',label:'View'},{id:'Analyze',label:'Analyze'},{id:'Manage',label:'Manage'},{id:'Output',label:'Output'}] : workspace === 'Piping & Aqua' ? [{id:'Home',label:'Home'},{id:'Insert',label:'Insert'},{id:'Annotate',label:'Annotate'},{id:'View',label:'View'},{id:'Water Network',label:'Piping'},{id:'Output',label:'P&ID',disabled:true},{id:'Analyze',label:'Aqua'},{id:'Manage',label:'Manage'},{id:'Output',label:'Output'}] : [{id:'Home',label:'Home'},{id:'View',label:'View'}]).map(tab => <button key={tab.label} type="button" role="tab" aria-selected={ribbonTab===tab.id && !tab.disabled} aria-disabled={Boolean(tab.disabled)} disabled={Boolean(tab.disabled)} className={ribbonTab===tab.id && !tab.disabled?'active':''} onClick={()=>{if(!tab.disabled)setRibbonTab(tab.id as typeof ribbonTab);}}>{tab.label}</button>)}
         </div>
         <div className="aquacad-ribbon-content">
           <input ref={fileRef} type="file" accept=".dxf,.json" hidden onChange={event => importFile(event.target.files?.[0])} />
@@ -2252,7 +2252,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
               <div className="aquacad-ribbon-group"><strong>Draw</strong><div className="aquacad-tool-grid">
                 {([['↖','Select','select'],['╱','Line','line'],['⌁','Polyline','polyline'],['▭','Rectangle','rect'],['○','Circle','circle'],['⬭','Ellipse','ellipse'],['⌒','Arc','arc']] as const).map(([icon,label,tool])=><button key={tool} title={label} className={mode===tool?'selected':''} onClick={()=>{setMode(tool);setDraft([]);setMessage(label+' tool active. '+(tool==='circle'?'Choose a construction method below.':tool==='ellipse'?'Pick opposite bounding corners.':tool==='arc'?'Choose an arc construction method below.':'Specify points in the drawing.'));}}><i>{icon}</i><span>{label}</span></button>)}
                 <label>Layer <select aria-label="Current drawing layer" value={layer} onChange={e=>setLayer(e.target.value)}>{drafting.layers.map(item=><option key={item.name} value={item.name}>{item.name}</option>)}</select></label>
-                <button title="Create or edit drawing layers" onClick={()=>setRibbonTab('Drafting')}><i>＋</i><span>Manage Layers</span></button>
+                <button title="Create or edit drawing layers" onClick={()=>setRibbonTab('Manage')}><i>＋</i><span>Manage Layers</span></button>
                 {mode==='ellipse'&&<label>Ellipse method <select value={ellipseMethod} onChange={e=>{setEllipseMethod(e.target.value as typeof ellipseMethod);setDraft([]);}}><option value="corner-corner">Opposite corners</option><option value="axis-endpoints">Major axis + minor radius (3-point)</option></select></label>}
                 {mode==='circle'&&<label>Circle method <select value={circleMethod} onChange={e=>{setCircleMethod(e.target.value as typeof circleMethod);setDraft([]);}}><option value="center-radius">Centre + radius</option><option value="center-diameter">Centre + diameter</option><option value="two-point">2-point diameter</option><option value="three-point">3-point</option></select></label>}
                 {mode==='polyline'&&draft.length>1&&<><button onClick={()=>finishPolyline(false)}><i>✓</i><span>Finish Polyline</span></button>{draft.length>2&&<button onClick={()=>finishPolyline(true)}><i>□</i><span>Close Polyline</span></button>}</>}
@@ -2292,7 +2292,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
                 <button onClick={downloadDxf}><i>DXF</i><span>Export DXF</span></button>
               </div></div>
             </>}
-            {ribbonTab==='Modify' && <>
+            {ribbonTab==='Home' && <>
               <div className="aquacad-ribbon-group"><strong>Transform</strong>
                 <div className="aquacad-tool-grid">
                   <label>Distance <input type="number" step="any" value={commandDistance} onChange={e=>setCommandDistance(Number(e.target.value))} style={{width:76}}/></label>
@@ -2472,7 +2472,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
         </div>}
       </div>
         </div>}
-        {ribbonTab==='Drafting' && <div className="aquacad-ribbon-extra" data-cad-ribbon-panel="drafting">
+        {ribbonTab==='Manage' && <div className="aquacad-ribbon-extra" data-cad-ribbon-panel="drafting">
       <div className="panel" style={{ padding: 14 }}>
         <span className="eyebrow muted">PROFESSIONAL DRAFTING</span>
         <h3 style={{ margin: "5px 0" }}>Dimensions, annotations, layers & drawing sheets</h3>
