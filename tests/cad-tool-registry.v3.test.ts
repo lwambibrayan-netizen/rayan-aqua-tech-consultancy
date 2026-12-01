@@ -25,10 +25,14 @@ describe('AquaCAD Workspace Shell V3 command bridge', () => {
     const inventory = JSON.parse(runInNewContext(source) as string) as {tools:Array<{id:string;label:string}>;variants:Array<{id:string;label:string}>};
     const unresolvedTools = inventory.tools.filter(command => !resolveCadTool(command.id, command.label));
     const unresolvedVariants = inventory.variants.filter(command => !resolveCadTool(command.id, command.label));
+    const unmatchedTools = inventory.tools.filter(command => !findCadTool(command.id) && !findCadTool(command.label));
+    const unmatchedVariants = inventory.variants.filter(command => !findCadTool(command.id) && !findCadTool(command.label));
     expect(inventory.tools).toHaveLength(604);
     expect(inventory.variants).toHaveLength(83);
     expect(unresolvedTools).toEqual([]);
     expect(unresolvedVariants).toEqual([]);
+    expect(unmatchedTools).toEqual([]);
+    expect(unmatchedVariants).toEqual([]);
   });
 
   it('resolves every V3 primary command and variant to its exact engine action', () => {
