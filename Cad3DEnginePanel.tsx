@@ -32,7 +32,7 @@ import { applyPipeCatalogueEntry, catalogueEntryFromPipe, savePipeCatalogueEntry
 import { applyWaterComponentCatalogueEntry, componentCatalogueEntryFromComponent, saveWaterComponentCatalogueEntry } from './water-component-catalogue';
 import OcctKernelWorkbench, { type SavedOcctModels } from './OcctKernelWorkbench';
 import WaterEngineeringDesignPanel from './WaterEngineeringDesignPanel';
-import { CAD_TOOL_REGISTRY, findCadTool, searchCadTools, type CadToolAction } from './cad-tool-registry';
+import { ALL_CAD_TOOL_REGISTRY, findCadTool, searchCadTools, type CadToolAction } from './cad-tool-registry';
 import { parseCadPointInput } from './cad-command-input';
 
 type Point2D = { x: number; y: number };
@@ -2233,7 +2233,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
           <details className="aquacad-shell-help"><summary>Wiring help</summary><div>Connected tools use the project CAD engine. Search by command name or alias, choose a ribbon tool, and use the command line for coordinates and numeric input. Escape cancels the active command; Ctrl+Z undoes and Ctrl+Y redoes.</div></details>
           <button type="button" title="Open / import drawing" onClick={()=>fileRef.current?.click()}>Open</button>
           <button type="button" title="Save drawing" onClick={saveDrawing} disabled={busy}>Save</button>
-          <button type="button" onClick={()=>{const payload=JSON.stringify(CAD_TOOL_REGISTRY,null,2);const url=URL.createObjectURL(new Blob([payload],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='rayanaqua-cad-tool-registry.json';a.click();URL.revokeObjectURL(url);}}>Export registry JSON</button>
+          <button type="button" onClick={()=>{const payload=JSON.stringify(ALL_CAD_TOOL_REGISTRY,null,2);const url=URL.createObjectURL(new Blob([payload],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='rayanaqua-cad-tool-registry.json';a.click();URL.revokeObjectURL(url);}}>Export registry JSON</button>
           <span className="aquacad-professional-chip">Professional</span>
         </div>
       </div>
@@ -2437,8 +2437,8 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
               <button onClick={()=>setMessage('Drawing is saved to the active project. Live co-editing, comments and share links are not enabled in this workspace.') }><i>↗</i><span>Review sharing status</span></button>
             </div><small className="muted">Project save and file publishing are connected. Live co-editing, comments and version comparison are not enabled.</small></div>}
             {ribbonTab==='Add-ins' && <div className="aquacad-ribbon-group"><strong>Extensions & command registry</strong><div className="aquacad-tool-grid">
-              <button onClick={()=>{const payload=JSON.stringify(CAD_TOOL_REGISTRY,null,2);const url=URL.createObjectURL(new Blob([payload],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='rayanaqua-cad-tool-registry.json';a.click();URL.revokeObjectURL(url);setMessage('Current connected CAD command registry exported.');}}><i>⇩</i><span>Export command registry</span></button>
-              <button onClick={()=>setMessage(CAD_TOOL_REGISTRY.length+' registered commands are available. Search by command name or alias to run a connected command.') }><i>⌕</i><span>Inspect connected commands</span></button>
+              <button onClick={()=>{const payload=JSON.stringify(ALL_CAD_TOOL_REGISTRY,null,2);const url=URL.createObjectURL(new Blob([payload],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='rayanaqua-cad-tool-registry.json';a.click();URL.revokeObjectURL(url);setMessage('Current connected CAD command registry exported.');}}><i>⇩</i><span>Export command registry</span></button>
+              <button onClick={()=>setMessage(ALL_CAD_TOOL_REGISTRY.length+' registered commands are available. Search by command name or alias to run a connected command.') }><i>⌕</i><span>Inspect connected commands</span></button>
             </div><small className="muted">Third-party plugin loading and script execution are not enabled.</small></div>}
             {ribbonTab==='P&ID' && <div className="aquacad-ribbon-group"><strong>Water P&amp;ID documentation</strong><div className="aquacad-tool-grid">
               <button disabled={!waterCad.components.length} onClick={()=>{try{const svg=exportWaterPidSvg(waterCad,projectId+' · Water P&ID');downloadWaterFile('RayanAqua-water-PID.svg',svg,'image/svg+xml');setMessage('P&ID SVG exported from the active project model. Verify tags, connected endpoints and open-end warnings before issue.');}catch(error){setMessage(error instanceof Error?error.message:'P&ID export failed.');}}}><i>PID</i><span>Export P&amp;ID SVG</span></button>
