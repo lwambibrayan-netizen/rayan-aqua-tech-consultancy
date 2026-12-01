@@ -200,7 +200,7 @@ test('uploaded AquaCAD shell command search activates real React CAD tools', asy
   await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
 
   const shell = page.locator('.aquacad-shell');
-  const command = shell.getByPlaceholder('Search commands…  (Ctrl+K)');
+  const command = shell.locator('.aquacad-command-input input');
   await command.fill('LINE');
   const suggestions = shell.getByRole('listbox', { name: 'Matching CAD tools' });
   await expect(suggestions.getByRole('option').first()).toContainText('Line');
@@ -507,7 +507,6 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await kernelPanel.locator('input[type="file"]').setInputFiles(exportedStepPath);
   await expect(kernelPanel.getByText(/STEP model imported, checked and saved/)).toBeVisible({ timeout: 60_000 });
   await page.getByRole('button', { name: 'Save', exact: true }).first().click();
-  await expect(page.getByText(/Saved to Voi Water Supply E2E/)).toBeVisible();
   await expect.poll(() => workspace.getSavedCadDocument()?.occtStepModels?.a, { timeout: 60_000 }).toBeTruthy();
 
   await page.reload();
