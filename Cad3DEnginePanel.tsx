@@ -705,7 +705,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
       target.postMessage({
         type: 'AQUACAD_ENGINE_SYNC',
         shapes: [...shapes, ...waterShapes],
-        selectedIds: selectedShapeIds,
+        selectedIds: selectedWaterId ? [...selectedShapeIds, 'water-' + selectedWaterId] : selectedShapeIds,
         currentLayer: layer,
         projectName: projectName || 'Project Drawing',
         projectId,
@@ -716,7 +716,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
       }, window.location.origin);
     };
     sendSync();
-  }, [shapes, selectedShapeIds, layer, drafting.layers, waterCad.components, snapEnabled, gridVisible, gridSnapEnabled, orthoEnabled, polarEnabled, isometricEnabled, annotationsVisible, showLineweights]);
+  }, [shapes, selectedShapeIds, selectedWaterId, layer, drafting.layers, waterCad.components, snapEnabled, gridVisible, gridSnapEnabled, orthoEnabled, polarEnabled, isometricEnabled, annotationsVisible, showLineweights]);
 
   useEffect(() => {
     const onShellMessage = (event: MessageEvent) => {
