@@ -438,7 +438,17 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
   async function startNewKJDrawDrawing() {
     const next = createKJDrawProjectDocument(projectId, units === 'mm' ? 'millimeter' : 'meter');
     const editor = kjdrawEditorRef.current;
-    if (editor) await editor.setDocument(next.document);
+    if (editor) {
+      waterCadSyncBusyRef.current = true;
+      try { await editor.setDocument(next.document); }
+      finally {
+        waterCadSyncBusyRef.current = false;
+        if (waterCadSyncPendingRef.current) {
+          waterCadSyncPendingRef.current = false;
+          setWaterCadSyncRevision(revision => revision + 1);
+        }
+      }
+    }
     setKjdrawProject(next);
     setHistory(createHistory<Shape[]>([]));
     setKjdrawStats({ revision: next.document.revision, entityCount: next.document.listEntities().length });
