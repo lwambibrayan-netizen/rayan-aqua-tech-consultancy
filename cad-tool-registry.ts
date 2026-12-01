@@ -614,7 +614,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     ],
     "tab": "Home",
     "group": "Draw",
-    "action": "open-modify",
+    "action": "dimension",
     "keywords": [
       "draw",
       "measure points",
@@ -657,7 +657,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     ],
     "tab": "Home",
     "group": "Draw",
-    "action": "open-modify",
+    "action": "draw-line",
     "keywords": [
       "draw",
       "construction line",
@@ -670,7 +670,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "Home",
     "group": "Draw",
-    "action": "open-modify",
+    "action": "draw-line",
     "keywords": [
       "draw",
       "ray",
@@ -698,7 +698,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "Home",
     "group": "Draw",
-    "action": "open-modify",
+    "action": "open-view",
     "keywords": [
       "draw",
       "helix",
@@ -713,7 +713,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     ],
     "tab": "Home",
     "group": "Draw",
-    "action": "open-modify",
+    "action": "draw-polyline",
     "keywords": [
       "draw",
       "multiline",
@@ -726,7 +726,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "Home",
     "group": "Draw",
-    "action": "open-modify",
+    "action": "draw-rectangle",
     "keywords": [
       "draw",
       "slot",
@@ -741,7 +741,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     ],
     "tab": "Home",
     "group": "Draw",
-    "action": "open-modify",
+    "action": "open-annotate",
     "keywords": [
       "draw",
       "table",
@@ -1932,7 +1932,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "Home",
     "group": "Utilities",
-    "action": "open-modify",
+    "action": "dimension",
     "keywords": [
       "inq",
       "measure",
@@ -1945,7 +1945,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "Home",
     "group": "Utilities",
-    "action": "open-modify",
+    "action": "dimension",
     "keywords": [
       "inq",
       "measure",
@@ -1958,7 +1958,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "Home",
     "group": "Utilities",
-    "action": "open-modify",
+    "action": "dimension",
     "keywords": [
       "inq",
       "measure",
@@ -1971,7 +1971,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "Home",
     "group": "Utilities",
-    "action": "open-modify",
+    "action": "dimension",
     "keywords": [
       "inq",
       "measure",
@@ -1984,7 +1984,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "Home",
     "group": "Utilities",
-    "action": "open-modify",
+    "action": "dimension",
     "keywords": [
       "inq",
       "measure",
@@ -1997,7 +1997,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "Home",
     "group": "Utilities",
-    "action": "open-modify",
+    "action": "dimension",
     "keywords": [
       "inq",
       "measure",
@@ -2025,7 +2025,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "Home",
     "group": "Utilities",
-    "action": "open-modify",
+    "action": "dimension",
     "keywords": [
       "inq",
       "id point",
@@ -5594,7 +5594,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "View",
     "group": "Edit",
-    "action": "open-modify",
+    "action": "open-view",
     "keywords": [
       "3dedit",
       "union",
@@ -5607,7 +5607,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "View",
     "group": "Edit",
-    "action": "open-modify",
+    "action": "open-view",
     "keywords": [
       "3dedit",
       "subtract",
@@ -5620,7 +5620,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "View",
     "group": "Edit",
-    "action": "open-modify",
+    "action": "open-view",
     "keywords": [
       "3dedit",
       "intersect",
@@ -5633,7 +5633,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "View",
     "group": "Edit",
-    "action": "open-modify",
+    "action": "open-view",
     "keywords": [
       "3dedit",
       "slice",
@@ -5646,7 +5646,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "View",
     "group": "Edit",
-    "action": "open-modify",
+    "action": "open-view",
     "keywords": [
       "3dedit",
       "interfere",
@@ -5672,7 +5672,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "View",
     "group": "Edit",
-    "action": "open-modify",
+    "action": "open-view",
     "keywords": [
       "3dedit",
       "clean",
@@ -5685,7 +5685,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "View",
     "group": "Edit",
-    "action": "open-modify",
+    "action": "open-view",
     "keywords": [
       "3dedit",
       "separate",
@@ -5698,7 +5698,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "View",
     "group": "Edit",
-    "action": "open-modify",
+    "action": "open-view",
     "keywords": [
       "3dedit",
       "shell",
@@ -5724,7 +5724,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "View",
     "group": "Solid Editing",
-    "action": "open-modify",
+    "action": "open-view",
     "keywords": [
       "solid",
       "fillet edge",
@@ -5737,7 +5737,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "View",
     "group": "Solid Editing",
-    "action": "open-modify",
+    "action": "open-view",
     "keywords": [
       "solid",
       "chamfer edge",
@@ -5750,7 +5750,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "View",
     "group": "Solid Editing",
-    "action": "open-modify",
+    "action": "open-view",
     "keywords": [
       "solid",
       "extrude faces",
@@ -5763,7 +5763,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "View",
     "group": "Solid Editing",
-    "action": "open-modify",
+    "action": "open-view",
     "keywords": [
       "solid",
       "taper faces",
@@ -5776,7 +5776,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "View",
     "group": "Solid Editing",
-    "action": "open-modify",
+    "action": "open-view",
     "keywords": [
       "solid",
       "offset faces",
@@ -5789,7 +5789,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "View",
     "group": "Solid Editing",
-    "action": "open-modify",
+    "action": "open-view",
     "keywords": [
       "solid",
       "delete faces",
@@ -5802,7 +5802,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "View",
     "group": "Solid Editing",
-    "action": "open-modify",
+    "action": "open-view",
     "keywords": [
       "solid",
       "rotate faces",
@@ -5815,7 +5815,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "View",
     "group": "Solid Editing",
-    "action": "open-modify",
+    "action": "open-view",
     "keywords": [
       "solid",
       "copy faces",
@@ -5828,7 +5828,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "View",
     "group": "Solid Editing",
-    "action": "open-modify",
+    "action": "open-view",
     "keywords": [
       "solid",
       "color faces",
@@ -5841,7 +5841,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "View",
     "group": "3D Modify",
-    "action": "open-modify",
+    "action": "open-view",
     "keywords": [
       "3dmod",
       "3d move",
@@ -5854,7 +5854,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "View",
     "group": "3D Modify",
-    "action": "open-modify",
+    "action": "open-view",
     "keywords": [
       "3dmod",
       "3d rotate",
@@ -5867,7 +5867,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "View",
     "group": "3D Modify",
-    "action": "open-modify",
+    "action": "open-view",
     "keywords": [
       "3dmod",
       "3d scale",
@@ -5880,7 +5880,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "View",
     "group": "3D Modify",
-    "action": "open-modify",
+    "action": "open-view",
     "keywords": [
       "3dmod",
       "3d mirror",
@@ -5893,7 +5893,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "View",
     "group": "3D Modify",
-    "action": "open-modify",
+    "action": "open-view",
     "keywords": [
       "3dmod",
       "3d align",
@@ -5906,7 +5906,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "View",
     "group": "3D Modify",
-    "action": "open-modify",
+    "action": "open-view",
     "keywords": [
       "3dmod",
       "3d array",
@@ -5919,7 +5919,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "View",
     "group": "Features",
-    "action": "open-modify",
+    "action": "open-view",
     "keywords": [
       "feat",
       "hole wizard",
@@ -5932,7 +5932,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "View",
     "group": "Features",
-    "action": "open-modify",
+    "action": "open-view",
     "keywords": [
       "feat",
       "thread",
@@ -5945,7 +5945,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "View",
     "group": "Features",
-    "action": "open-modify",
+    "action": "open-view",
     "keywords": [
       "feat",
       "rib",
@@ -5958,7 +5958,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "View",
     "group": "Features",
-    "action": "open-modify",
+    "action": "open-view",
     "keywords": [
       "feat",
       "draft",
@@ -5971,7 +5971,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "View",
     "group": "Features",
-    "action": "open-modify",
+    "action": "open-view",
     "keywords": [
       "feat",
       "pattern",
@@ -5984,7 +5984,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "View",
     "group": "Features",
-    "action": "open-modify",
+    "action": "open-view",
     "keywords": [
       "feat",
       "mirror feature",
@@ -5997,7 +5997,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "View",
     "group": "Features",
-    "action": "open-modify",
+    "action": "open-view",
     "keywords": [
       "feat",
       "direct edit",
@@ -6010,7 +6010,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "View",
     "group": "Section",
-    "action": "open-modify",
+    "action": "open-view",
     "keywords": [
       "sec",
       "section plane",
@@ -6023,7 +6023,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "View",
     "group": "Section",
-    "action": "open-modify",
+    "action": "open-view",
     "keywords": [
       "sec",
       "live section",
@@ -6036,7 +6036,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "View",
     "group": "Section",
-    "action": "open-modify",
+    "action": "open-view",
     "keywords": [
       "sec",
       "generate section",
@@ -6049,7 +6049,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "View",
     "group": "Section",
-    "action": "open-modify",
+    "action": "open-view",
     "keywords": [
       "sec",
       "flatshot",
