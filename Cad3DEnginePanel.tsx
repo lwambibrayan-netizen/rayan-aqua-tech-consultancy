@@ -4077,10 +4077,12 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
           .aquacad-kjdraw-viewport .kjwb .draft-actions,
           .aquacad-kjdraw-viewport .kjwb .drawing-space,
           .aquacad-kjdraw-viewport .kjwb .side { display: none !important; }
+          .aquacad-kjdraw-viewport > [data-kjdraw-react] { width: 100% !important; height: 100% !important; min-height: 0 !important; }
           .aquacad-kjdraw-viewport .kjwb.no-toolbar { grid-template-rows: 0 0 minmax(0, 1fr) 0 !important; }
           .aquacad-kjdraw-viewport .kjwb,
           .aquacad-kjdraw-viewport .kjwb .workspace,
           .aquacad-kjdraw-viewport .kjwb .canvas-wrap { width: 100% !important; height: 100% !important; min-height: 0 !important; }
+          .aquacad-kjdraw-viewport .kjwb .workspace { grid-template-rows: minmax(0, 1fr) !important; }
         `}</style>
         {kjdrawProject && kjdrawViewport.width > 0 && <div className="aquacad-kjdraw-viewport" data-kjdraw-document-id={kjdrawProject.document.id} data-kjdraw-revision={kjdrawStats.revision} data-kjdraw-entity-count={kjdrawStats.entityCount} style={{ position: 'absolute', left: kjdrawViewport.left, top: kjdrawViewport.top, width: kjdrawViewport.width, height: Math.max(0, kjdrawViewport.height - 90), zIndex: 4, pointerEvents: 'auto', overflow: 'hidden' }}>
           <KJDraw ref={kjdrawEditorRef} document={kjdrawProject.document} locale="en" theme="dark" layout="focus" toolbar={false} layers={false} properties={false} grid={true} title="AquaCAD 2D" style={{ width: '100%', height: '100%' }}
