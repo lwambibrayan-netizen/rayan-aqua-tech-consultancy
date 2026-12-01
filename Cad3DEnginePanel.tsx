@@ -3111,12 +3111,6 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         </div>
 
       </div>
-        </div>}
-
-        </div>
-
-      </div>
-
 
       <div className="aquacad-document-tabs" role="tablist" aria-label="Open drawings">
         <button className="aquacad-document-tab active" role="tab" aria-selected="true">▧ {projectId ? 'Current project drawing' : 'Untitled drawing'} <span>×</span></button>
