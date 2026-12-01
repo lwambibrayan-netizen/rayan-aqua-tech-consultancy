@@ -906,7 +906,6 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
           'aq.mod.rotate': 'ROTATE',
           'aq.mod.mirror': 'MIRROR',
           'aq.mod.scale': 'SCALE',
-          'aq.mod.stretch': 'STRETCH',
           'aq.mod.trim': 'TRIM',
           'aq.mod.extend': 'EXTEND',
           'aq.mod.fillet': 'FILLET',
@@ -918,7 +917,6 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
           'aq.mod.explode': 'EXPLODE',
           'aq.mod.break': 'BREAK',
           'aq.mod.break.at.point': 'BREAK',
-          'aq.mod.join': 'JOIN',
         };
         if (editor && nativeCommandById[id]) {
           if (dispatchKJDrawCommandInput(editor, nativeCommandById[id])) setMessage('KJDraw command active: ' + nativeCommandById[id] + '. Follow the prompts in the drawing command line.');
