@@ -209,7 +209,8 @@ test('uploaded AquaCAD shell command search activates real React CAD tools', asy
   await command.fill('PAN');
   await shell.getByRole('listbox', { name: 'Matching CAD tools' }).getByRole('option').first().click();
   await expect(shell.getByRole('button', { name: 'Pan drawing' })).toHaveAttribute('aria-pressed', 'true');
-  await page.keyboard.press('Escape');
+  await shell.getByRole('button', { name: 'Pan drawing' }).click();
+  await expect(shell.getByRole('button', { name: 'Pan drawing' })).toHaveAttribute('aria-pressed', 'false');
 
   await canvas.locator('[data-shape-id]').first().click();
   await expect(shell.locator('.aquacad-command-history')).toContainText('Entity selected');
