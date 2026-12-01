@@ -181,7 +181,7 @@ test('uploaded AquaCAD shell command search activates real React CAD tools', asy
   await expect(shell.locator('.aquacad-command-history')).toContainText('Entity selected');
   await command.fill('MOVE');
   await shell.getByRole('listbox', { name: 'Matching CAD tools' }).getByRole('option', { name: /^Move Modify/ }).click();
-  await expect(shell.getByRole('tab', { name: 'Modify' })).toHaveAttribute('aria-selected', 'true');
+  await expect(shell.getByRole('tab', { name: 'Home' })).toHaveAttribute('aria-selected', 'true');
   await expect(shell.locator('.aquacad-command-history')).toContainText('MOVE preview ready');
   const applyPreview = shell.getByRole('button', { name: 'Apply Preview' });
   await expect(applyPreview).toBeEnabled();
@@ -205,7 +205,7 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   const cadCanvas = page.getByRole('application', { name: /AquaCAD drawing canvas/ });
   await expect(drawingArea).toBeVisible();
 
-  await ribbon.getByRole('tab', { name: 'Modify' }).click();
+  await ribbon.getByRole('tab', { name: 'Home' }).click();
   await expect(page.locator('.aquacad-shell .aquacad-ribbon-content').getByText('Move', { exact: true })).toBeVisible();
   await expect(drawingArea.getByRole('button', { name: /Move/ })).toHaveCount(0);
   await page.getByLabel('CAD workspace').selectOption('3D Modeling');
@@ -236,7 +236,7 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await cadCanvas.focus();
   await page.keyboard.press('F5');
   await expect(isoplane).toHaveValue('TOP');
-  await ribbon.getByRole('tab', { name: 'Drafting' }).click();
+  await ribbon.getByRole('tab', { name: 'Manage' }).click();
   await ribbonContent.getByLabel('Text / note').fill('ISO TEXT CHECK');
   await ribbonContent.getByRole('button', { name: 'Place text' }).click();
   await cadCanvas.click({ position: { x: 180, y: 160 } });
@@ -255,7 +255,7 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   const originalGripX = await gripLine.getAttribute('x2');
   await gripLine.dispatchEvent('click', { bubbles: true });
   await cadCanvas.hover({ position: { x: 150, y: 120 } });
-  await ribbon.getByRole('tab', { name: 'Modify' }).click();
+  await ribbon.getByRole('tab', { name: 'Home' }).click();
   await ribbonContent.getByLabel('Grip index').fill('1');
   await ribbonContent.getByRole('button', { name: 'Move Grip' }).click();
   await ribbonContent.getByRole('button', { name: 'Apply Preview' }).click();
@@ -282,11 +282,11 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   const arcMethod = ribbonContent.getByLabel('Arc method');
   await arcMethod.selectOption('center-start-angle');
   await expect(ribbonContent.getByLabel('Sweep °')).toHaveValue('90');
-  await ribbon.getByRole('tab', { name: 'Modify' }).click();
+  await ribbon.getByRole('tab', { name: 'Home' }).click();
   await expect(ribbonContent.getByRole('button', { name: 'Trim' })).toHaveAttribute('title', /cutting edge first, then Shift-select the target/);
   await ribbon.getByRole('tab', { name: 'Home' }).click();
   await expect(drawingArea.getByRole('button', { name: /Line/ })).toHaveCount(0);
-  await ribbon.getByRole('tab', { name: 'Drafting' }).click();
+  await ribbon.getByRole('tab', { name: 'Manage' }).click();
   await expect(page.locator('.aquacad-shell [data-cad-ribbon-panel="drafting"]')).toBeVisible();
   await expect(page.locator('.aquacad-shell [data-cad-ribbon-panel="drafting"]')).toContainText('Dimensions, annotations, layers & drawing sheets');
   const draftingPanel = page.locator('.aquacad-shell [data-cad-ribbon-panel="drafting"]');
@@ -331,9 +331,9 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await expect(page.locator('.aquacad-shell .alert').first()).toContainText('Entity selected.');
   await ribbon.getByRole('tab', { name: 'Home' }).click();
   await currentLayer.selectOption('0');
-  await ribbon.getByRole('tab', { name: 'Drafting' }).click();
+  await ribbon.getByRole('tab', { name: 'Manage' }).click();
   await page.getByLabel('Lock WATER_PIPE').check();
-  await ribbon.getByRole('tab', { name: 'Modify' }).click();
+  await ribbon.getByRole('tab', { name: 'Home' }).click();
   await ribbonContent.getByRole('button', { name: 'Erase' }).click();
   await expect(page.locator('.aquacad-shell .alert').first()).toContainText('locked-layer');
   const beforeExternalDxf = await cadCanvas.locator('[data-shape-id]').count();
@@ -429,7 +429,7 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   expect(fittedView[2]).toBeGreaterThan(0);
   expect(fittedView[3]).toBeGreaterThan(0);
 
-  await ribbon.getByRole('tab', { name: 'Drafting' }).click();
+  await ribbon.getByRole('tab', { name: 'Manage' }).click();
   await page.getByLabel('Toggle visibility WATER_PIPE').click();
   await ribbon.getByRole('tab', { name: 'Home' }).click();
   await page.getByRole('button', { name: 'Save', exact: true }).first().click();
