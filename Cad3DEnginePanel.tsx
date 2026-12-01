@@ -47,6 +47,7 @@ type Shape = {
 };
 type Props = {
   projectId: string;
+  projectName?: string;
   initialData?: any;
   gisFeatures?: any[];
   linkedEpanetInp?: string;
@@ -603,6 +604,8 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
         shapes: [...shapes, ...waterShapes],
         selectedIds: selectedShapeIds,
         currentLayer: layer,
+        projectName: projectName || 'Project Drawing',
+        projectId,
         layers: [...drafting.layers.map(item => ({ name: item.name, color: item.color, visible: item.visible, locked: item.locked })), { name: 'Water Network', color: '#38a6a0', visible: true, locked: false }],
       }, window.location.origin);
     };
@@ -614,6 +617,16 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
       if (event.source !== v3FrameRef.current?.contentWindow || event.origin !== window.location.origin) return;
       const data = event.data || {};
       if (data.type === 'AQUACAD_SHELL_READY') {
+        const waterShapes = (waterCad.components || []).map(component => ({ id: 'water-' + component.id, type: 'polyline', points: (component.geometry || []).map(point => ({ x: point.x, y: point.y })), layer: 'Water Network' }));
+        v3FrameRef.current?.contentWindow?.postMessage({
+          type: 'AQUACAD_ENGINE_SYNC',
+          shapes: [...shapes, ...waterShapes],
+          selectedIds: selectedShapeIds,
+          currentLayer: layer,
+          projectName: projectName || 'Project Drawing',
+          projectId,
+          layers: [...drafting.layers.map(item => ({ name: item.name, color: item.color, visible: item.visible, locked: item.locked })), { name: 'Water Network', color: '#38a6a0', visible: true, locked: false }],
+        }, window.location.origin);
         v3FrameRef.current?.contentWindow?.postMessage({ type: 'AQUACAD_ENGINE_STATUS', message: message || 'Project CAD engine connected.' }, window.location.origin);
         return;
       }
