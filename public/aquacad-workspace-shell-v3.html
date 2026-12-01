@@ -78,7 +78,7 @@ main{flex:1;display:flex;min-height:0}main[data-side=right] #pal{order:2;border-
 <symbol id="q" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="M15 15l6 6"/></symbol><symbol id="w" viewBox="0 0 24 24"><path d="M14 4a5 5 0 0 0-5 6l-6 6 5 5 6-6a5 5 0 0 0 6-5l-3 3-3-1-1-3z"/></symbol>
 </defs></svg>
 <div id="tt"><button id="am" aria-label="Application menu">a</button><span id="qat" style="display:flex;gap:1px"></span><button id="qd" aria-label="Customize Quick Access Toolbar">▾</button><span id="ttl">Rayan aquaCAD 1.0 &nbsp; Dealership.aqcad</span>
-<div id="qw"><input id="q" placeholder="Type a keyword or phrase" aria-label="Search commands"><svg class="i"><use href="#q"/></svg><div id="qr" hidden></div></div><button id="si" style="padding:0 8px">Sign In</button><button id="hq" aria-label="Help">?</button><button aria-label="Minimize">–</button><button aria-label="Restore">▢</button><button aria-label="Close">✕</button></div>
+<div id="qw"><input id="q" placeholder="Type a keyword or phrase" aria-label="Search commands"><svg class="i"><use href="#q"/></svg><div id="qr" hidden></div></div><button id="si" style="padding:0 8px">Sign In</button><button id="hq" aria-label="Help">?</button><button aria-label="Minimize">–</button><button aria-label="Restore">▢</button><button id="exitCad" aria-label="Exit CAD" title="Return to project workspace">✕</button></div>
 <div id="tabs" role="tablist"></div>
 <div id="help">Wire a tool: <code>H['aq.&lt;area&gt;.&lt;tool&gt;'] = { p0:'prompt', start(){}, click(p){}, enter(){}, num(n){}, now(){} }</code> (now = run immediately). IDs come from “Export registry JSON” (menu ≡ or the Wiring palette). Ribbon placement, dropdowns, slide-outs, contextual tabs, aliases, search, tooltips and active-tool state need no change; tools without a handler run as stubs.</div>
 <div id="rib"></div><div id="dt"></div>
@@ -349,6 +349,7 @@ addEventListener('keydown',e=>{const k=e.key,inp=/INPUT|SELECT/.test(e.target.ta
 // ===== init =====
 qat();docs();startPage();vlbl();tabs();ribbon();bar();$('start').hidden=true;draw();setTimeout(fit,50);log(`Shell ready: ${TOOLS.length} tools in ${Object.keys(TABS).length} tabs. Wired: ${wired()}. Try Line, Circle, Move, Erase; click Layout1 for paper space; right-click for menus.`);
 window.__AQUACAD_EXTERNAL_ENGINE__=window.parent!==window;
+if(window.__AQUACAD_EXTERNAL_ENGINE__){const exit=$('exitCad');if(exit)exit.addEventListener('click',()=>window.parent.postMessage({type:'AQUACAD_EXIT'},location.origin));}
 if(window.__AQUACAD_EXTERNAL_ENGINE__){
  const canvas=$('cv');
  const forward=(phase,event)=>{
