@@ -2346,7 +2346,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
       case 'open-water-network': setRibbonTab('Piping'); break;
       case 'open-view': {
         const operation = toolLabel.toLowerCase();
-        if (/orbit|extrude|revolve|sweep|loft|solid|surface|mesh|union|subtract|intersect|shell|3d/.test(operation)) {
+        if (/orbit|extrude|revolve|sweep|loft|solid|surface|mesh|union|subtract|intersect|slice|interfere|clean|separate|shell|fillet|chamfer|hole|thread|rib|draft|pattern|mirror feature|direct edit|section|flatshot|3d/.test(operation)) {
           setRibbonTab('3D Tools');
           setView('3d');
           setMessage((toolLabel || '3D modelling') + ' opened in the OCCT-backed 3D workspace.');
