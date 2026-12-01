@@ -36,10 +36,15 @@ test('AquaCAD Workspace Shell V3 is the visible project CAD interface and dispat
   await expect(frame.locator('#pr')).toContainText('color set as the current layer default');
   await frame.getByLabel('Linetype').selectOption('Dashed');
   await frame.getByLabel('Lineweight').selectOption('0.35 mm');
+  await frame.locator('#ci').fill('POINT');
+  await frame.locator('#ci').press('Enter');
+  await expect(frame.locator('#pr')).toContainText('POINT: click a location');
+  await canvas.click({ position: { x: 440, y: 300 } });
+  await expect(page.locator('.aquacad-engine-bridge .aquacad-shell [data-shape-id]')).toHaveCount(2);
 
   await frame.locator('#ci').fill('SAVE');
   await frame.locator('#ci').press('Enter');
-  await expect.poll(() => workspace.getSavedCadDocument()?.shapes?.length ?? 0).toBe(1);
+  await expect.poll(() => workspace.getSavedCadDocument()?.shapes?.length ?? 0).toBe(2);
   await expect.poll(() => workspace.getSavedCadDocument()?.drafting?.layers?.find(layer => layer.name === '0')?.color).toBe('#e53935');
   await expect.poll(() => workspace.getSavedCadDocument()?.drafting?.layers?.find(layer => layer.name === '0')?.lineType).toBe('DASHED');
   await expect.poll(() => workspace.getSavedCadDocument()?.drafting?.layers?.find(layer => layer.name === '0')?.lineWeightMm).toBe(0.35);
