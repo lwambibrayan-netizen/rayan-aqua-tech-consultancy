@@ -824,15 +824,31 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
       }
       if (data.type === 'AQUACAD_COMMAND') {
         const id = String(data.id || '');
+        const editor = kjdrawEditorRef.current;
+        if (editor && (id === 'aq.file.undo' || id === 'aq.file.redo')) {
+          void (id === 'aq.file.undo' ? editor.undo() : editor.redo());
+          return;
+        }
+        if (editor && (id === 'aq.nav.zoom.extents' || id === 'aq.nav.zoom.all')) {
+          editor.fit();
+          return;
+        }
+        if (editor && id === 'aq.mod.erase') {
+          const ids = editor.getSelection();
+          if (ids.length) void editor.execute('ERASE', { ids });
+          else setMessage('Select one or more KJDraw objects before Erase.');
+          return;
+        }
         const kjTool = ({
           'aq.draw.line': 'line', 'aq.draw.polyline': 'polyline', 'aq.draw.circle': 'circle',
           'aq.draw.rectangle': 'rectangle', 'aq.draw.arc': 'arc', 'aq.draw.ellipse': 'ellipse',
-          'aq.draw.spline': 'spline', 'aq.draw.text': 'text', 'aq.draw.hatch': 'hatch',
+          'aq.draw.spline': 'spline', 'aq.draw.text': 'text', 'aq.ann.text': 'text',
+          'aq.ann.single-line-text': 'text', 'aq.draw.hatch': 'hatch',
           'aq.draw.dimension': 'dimension', 'aq.mod.move': 'move', 'aq.mod.copy': 'copy',
           'aq.select': 'select', 'aq.nav.pan': 'pan', 'aq.inq.measure': 'measure',
         } as Record<string, 'line'|'polyline'|'circle'|'rectangle'|'arc'|'ellipse'|'spline'|'text'|'hatch'|'dimension'|'move'|'copy'|'select'|'pan'|'measure'>)[id];
-        if (kjTool && kjdrawEditorRef.current) {
-          kjdrawEditorRef.current.setTool(kjTool);
+        if (kjTool && editor) {
+          editor.setTool(kjTool);
           setMessage('KJDraw 2D engine: ' + String(data.label || kjTool) + ' tool active.');
           return;
         }
