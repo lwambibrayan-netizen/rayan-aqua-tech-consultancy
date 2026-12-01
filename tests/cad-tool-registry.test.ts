@@ -48,7 +48,7 @@ describe('AquaCAD Workspace Shell V3 command integration', () => {
   });
   it('resolves V3 commands and variants by name or canonical ID', async () => {
     const { findCadTool, searchCadTools } = await import('../cad-tool-registry');
-    expect(findCadTool('Polygon')?.action).toBe('draw-polyline');
+    expect(findCadTool('Polygon')?.action).toBe('draw-polygon');
     expect(findCadTool('aq.draw.circle.center.radius')?.action).toBe('draw-circle');
     expect(searchCadTools('Hatch').length).toBeGreaterThan(0);
     expect(searchCadTools('3D Tools').length).toBeGreaterThan(0);
