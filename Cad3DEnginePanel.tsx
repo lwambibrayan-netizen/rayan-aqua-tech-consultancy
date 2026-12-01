@@ -9,7 +9,7 @@ import { api } from './client';
 import { KJDraw, type KJDrawEditor } from '@kanjieteam/kjdraw/react';
 import { createKJDrawProjectDocument, openKJDrawProjectDocument, importAquaCadShapes, exportAquaCadShapes, type KJDrawProjectDocument } from './kjdraw-engine-adapter';
 import { connectPipeEndpoints, createWaterComponent, component3dLength, componentPlanLength, type WaterCadComponent, type WaterCadDocument, type WaterComponentKind } from './water-cad';
-import { createDraftingDocument, makeAlignedDimension, makeLinearDimension, measureDimension, formatDimension, sheetDimensionsMm, validateDraftingDocument, findAssociativeAnchor, findAssociativeCircle, resolveAssociativeDimension, resolveAssociativeRadialDimension, resolveAssociativeAngularDimension, measureAngularDimension, type DraftingDocument, type DraftAnnotation } from './cad-drafting';
+import { createDraftingDocument, makeAlignedDimension, makeLinearDimension, measureDimension, formatDimension, sheetDimensionsMm, validateDraftingDocument, findAssociativeAnchor, findAssociativeCircle, resolveAssociativeDimension, resolveAssociativeRadialDimension, resolveAssociativeAngularDimension, measureAngularDimension, type DraftingDocument, type DraftAnnotation, type DraftLayer } from './cad-drafting';
 import { exportDraftingDxf, importDraftingDxf, type DxfShape } from './cad-dxf';
 import { DIMENSION_STYLES, formatStyledDimension, validateDimensionStyle, appendDrawingRevision, type DimensionStyle } from './cad-dimension-standards';
 import { synchronizeLayerTemplate, validateLayerStandard, validatePlotConfiguration, type LayerStandard } from './cad-layer-standards';
@@ -1455,7 +1455,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
       const text = await file.text();
       let importedShapes: Shape[] = [];
       let importedAnnotations: DraftAnnotation[] = [];
-      let importedLayers: LayerStandard[] = [];
+      let importedLayers: DraftLayer[] = [];
       if (file.name.toLowerCase().endsWith('.json')) {
         const data = JSON.parse(text).shapes;
         if (!Array.isArray(data) || !data.length) throw new Error('No supported drawing entities in this file.');
