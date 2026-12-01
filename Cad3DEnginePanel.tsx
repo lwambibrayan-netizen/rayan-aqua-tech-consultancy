@@ -947,14 +947,14 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
       if (data.type === 'AQUACAD_COMMAND') {
         const id = String(data.id || '');
         const editor = kjdrawEditorRef.current;
-        if (editor && id === 'aq.file.new') {
+        if (editor && view === '2d' && id === 'aq.file.new') {
           if (window.confirm('Start a new blank KJDraw drawing? Unsaved 2D changes will be discarded.')) {
             void startNewKJDrawDrawing().catch(error => setMessage(error instanceof Error ? 'Could not create a new KJDraw drawing: ' + error.message : 'Could not create a new KJDraw drawing.'));
           }
           return;
         }
         if (editor && id === 'aq.file.save') { void saveDrawing(); return; }
-        if (editor && id === 'aq.io.dxf-export') {
+        if (editor && view === '2d' && id === 'aq.io.dxf-export') {
           void editor.save({ format: 'DXF', download: true })
             .then(() => setMessage('Exported the native KJDraw drawing as DXF. Review the exported file before issuing it for construction.'))
             .catch(error => setMessage(error instanceof Error ? 'KJDraw DXF export failed: ' + error.message : 'KJDraw DXF export failed.'));
@@ -979,20 +979,20 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         const nativeCommand = id === 'aq.mod.array'
           ? commandLabel.includes('polar') ? 'ARRAYPOLAR' : commandLabel.includes('path') ? undefined : 'ARRAYRECT'
           : nativeCommandById[id];
-        if (editor && nativeCommand) {
+        if (editor && view === '2d' && nativeCommand) {
           if (dispatchKJDrawCommandInput(editor, nativeCommand)) setMessage('KJDraw command active: ' + nativeCommand + '. Follow the prompts in the drawing command line.');
           else setMessage('KJDraw command input is not available for ' + nativeCommand + '.');
           return;
         }
-        if (editor && (id === 'aq.edit.undo' || id === 'aq.file.undo' || id === 'aq.edit.redo' || id === 'aq.file.redo')) {
+        if (editor && view === '2d' && (id === 'aq.edit.undo' || id === 'aq.file.undo' || id === 'aq.edit.redo' || id === 'aq.file.redo')) {
           void (id === 'aq.edit.undo' || id === 'aq.file.undo' ? editor.undo() : editor.redo());
           return;
         }
-        if (editor && (id === 'aq.nav.zoom.extents' || id === 'aq.nav.zoom.all' || id === 'aq.view.zoom-extents')) {
+        if (editor && view === '2d' && (id === 'aq.nav.zoom.extents' || id === 'aq.nav.zoom.all' || id === 'aq.view.zoom-extents')) {
           editor.fit();
           return;
         }
-        if (editor && id === 'aq.mod.erase') {
+        if (editor && view === '2d' && id === 'aq.mod.erase') {
           const ids = editor.getSelection();
           if (ids.length) void editor.execute('ERASE', { ids });
           else setMessage('Select one or more KJDraw objects before Erase.');
@@ -1007,7 +1007,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
           'aq.select': 'select', 'aq.nav.pan': 'pan', 'aq.view.pan': 'pan', 'aq.inq.measure': 'measure',
           'aq.ann.dimension': 'dimension', 'aq.ann.dimension-linear': 'dimension', 'aq.ann.dimension-aligned': 'dimension',
         } as Record<string, 'line'|'polyline'|'circle'|'rectangle'|'arc'|'ellipse'|'spline'|'text'|'hatch'|'dimension'|'move'|'copy'|'select'|'pan'|'measure'>)[id];
-        if (kjTool && editor) {
+        if (kjTool && editor && view === '2d') {
           editor.setTool(kjTool);
           setMessage('KJDraw 2D engine: ' + String(data.label || kjTool) + ' tool active.');
           return;
@@ -1030,7 +1030,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
           TEXT: 'text', MTEXT: 'text', HATCH: 'hatch', H: 'hatch', DIM: 'dimension',
           MOVE: 'move', M: 'move', COPY: 'copy', CO: 'copy', SELECT: 'select', PAN: 'pan', DIST: 'measure', MEASURE: 'measure',
         };
-        if ((command === 'NEW' || command === 'N' || command === 'QNEW') && kjdrawEditorRef.current) {
+        if (view === '2d' && (command === 'NEW' || command === 'N' || command === 'QNEW') && kjdrawEditorRef.current) {
           if (window.confirm('Start a new blank KJDraw drawing? Unsaved 2D changes will be discarded.')) {
             const next = createKJDrawProjectDocument(projectId, units === 'mm' ? 'millimeter' : 'meter');
             setKjdrawProject(next);
@@ -1040,11 +1040,11 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
             setSelectedShapeId('');
             setMessage('New blank KJDraw drawing created. Save the project to persist it.');
           }
-        } else if ((command === 'ERASE' || command === 'E') && kjdrawEditorRef.current) {
+        } else if (view === '2d' && (command === 'ERASE' || command === 'E') && kjdrawEditorRef.current) {
           const ids = kjdrawEditorRef.current.getSelection();
           if (ids.length) void kjdrawEditorRef.current.execute('ERASE', { ids });
           else setMessage('Select one or more KJDraw objects before Erase.');
-        } else if (command && kjdrawEditorRef.current && commandTools[command]) {
+        } else if (view === '2d' && command && kjdrawEditorRef.current && commandTools[command]) {
           kjdrawEditorRef.current.setTool(commandTools[command]);
           setMessage('KJDraw command active: ' + command + '.');
         } else if ((command === 'SAVE' || command === 'QSAVE') && kjdrawEditorRef.current) void saveDrawing();
