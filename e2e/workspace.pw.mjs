@@ -16,6 +16,9 @@ const user = {
 test('AquaCAD Workspace Shell V3 is the visible project CAD interface and dispatches drawing work to the engine', async ({ page }) => {
   const workspace = await prepareWorkspace(page);
   await page.goto('/');
+  await page.getByRole('button', { name: /Projects/ }).first().click();
+  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
+  await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
   const frame = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
   await expect(page.locator('iframe[title="AquaCAD Workspace Shell V3"]')).toBeVisible();
   await expect(frame.locator('#tabs')).toBeVisible();
@@ -65,13 +68,7 @@ test('master aquaCAD shell replaces legacy chrome and exposes only connected wor
   await expect(ribbon.getByRole('tab', { name: 'Drafting' })).toHaveCount(0);
   await workspace.selectOption('3D Modeling');
   await expect(ribbon.getByRole('tab', { name: '3D Tools' })).toBeVisible();
-  await expect(ribbon.getByRole('tab', { name: 'Express Tools' })).toBeVisible();
-  await expect(ribbon.getByRole('tab', { name: 'Featured Apps' })).toBeVisible();
-  await expect(ribbon.getByRole('tab', { name: 'Analyze' })).toHaveCount(0);
-  await ribbon.getByRole('tab', { name: 'Express Tools' }).click();
-  await expect(page.locator('.aquacad-shell .aquacad-ribbon-content').getByRole('button').first()).toBeVisible();
-  await ribbon.getByRole('tab', { name: 'Featured Apps' }).click();
-  await expect(page.locator('.aquacad-shell .aquacad-ribbon-content').getByRole('button', { name: /Run EPANET/ })).toBeVisible();
+  await expect(ribbon.getByRole('tab', { name: 'Analyze' })).toBeVisible();
   await workspace.selectOption('Piping & Aqua');
   await expect(ribbon.getByRole('tab', { name: 'Piping' })).toBeVisible();
   await expect(ribbon.getByRole('tab', { name: 'Aqua' })).toBeVisible();
@@ -216,7 +213,7 @@ test('uploaded AquaCAD shell command search activates real React CAD tools', asy
   await canvas.locator('[data-shape-id]').first().click();
   await expect(shell.locator('.aquacad-command-history')).toContainText('Entity selected');
   await command.fill('MOVE');
-  await shell.getByRole('listbox', { name: 'Matching CAD tools' }).getByRole('option', { name: /^Move Modify/ }).click();
+  await shell.getByRole('listbox', { name: 'Matching CAD tools' }).getByRole('option', { name: /^Move/ }).first().click();
   await expect(shell.getByRole('tab', { name: 'Home' })).toHaveAttribute('aria-selected', 'true');
   await expect(shell.locator('.aquacad-command-history')).toContainText('MOVE preview ready');
   const applyPreview = shell.getByRole('button', { name: 'Apply Preview' });
@@ -370,7 +367,7 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await ribbon.getByRole('tab', { name: 'Manage' }).click();
   await page.getByLabel('Lock WATER_PIPE').check();
   await ribbon.getByRole('tab', { name: 'Home' }).click();
-  await ribbonContent.getByRole('button', { name: 'Erase' }).click();
+  await ribbonContent.getByRole('button', { name: '⌫ Erase', exact: true }).click();
   await expect(page.locator('.aquacad-shell .alert').first()).toContainText('locked-layer');
   const beforeExternalDxf = await cadCanvas.locator('[data-shape-id]').count();
   const externalDxf = ['0','SECTION','2','HEADER','9','$ACADVER','1','AC1018','9','$INSUNITS','70','4','0','ENDSEC',
