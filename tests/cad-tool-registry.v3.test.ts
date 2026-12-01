@@ -59,7 +59,7 @@ describe('AquaCAD Workspace Shell V3 command bridge', () => {
   it('has an engine dispatcher case for every declared CAD action category', () => {
     const panel = readFileSync(new URL('../Cad3DEnginePanel.tsx', import.meta.url), 'utf8');
     const registry = readFileSync(new URL('../cad-tool-registry.ts', import.meta.url), 'utf8');
-    const actionType = registry.match(/export type CadToolAction =([\\s\\S]*?);/)?.[1] || '';
+    const actionType = registry.match(/export type CadToolAction =([\s\S]*?);/)?.[1] || '';
     const actions = [...actionType.matchAll(/'([^']+)'/g)].map(match => match[1]);
     expect(actions.length).toBeGreaterThan(0);
     for (const action of actions) expect(panel).toContain("case '" + action + "':");
