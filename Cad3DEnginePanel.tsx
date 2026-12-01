@@ -1048,9 +1048,9 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
           kjdrawEditorRef.current.setTool(commandTools[command]);
           setMessage('KJDraw command active: ' + command + '.');
         } else if ((command === 'SAVE' || command === 'QSAVE') && kjdrawEditorRef.current) void saveDrawing();
-        else if (command === 'UNDO' && kjdrawEditorRef.current) void kjdrawEditorRef.current.undo();
-        else if ((command === 'REDO' || command === 'U') && kjdrawEditorRef.current) void kjdrawEditorRef.current.redo();
-        else if (value && kjdrawEditorRef.current) {
+        else if (view === '2d' && (command === 'UNDO' || command === 'U') && kjdrawEditorRef.current) void kjdrawEditorRef.current.undo();
+        else if (view === '2d' && command === 'REDO' && kjdrawEditorRef.current) void kjdrawEditorRef.current.redo();
+        else if (value && view === '2d' && kjdrawEditorRef.current) {
           if (dispatchKJDrawCommandInput(kjdrawEditorRef.current, value)) setMessage('KJDraw command input: ' + value);
           else executeCadCommand(value);
         } else if (value) executeCadCommand(value);
