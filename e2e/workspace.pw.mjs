@@ -35,6 +35,10 @@ test('master aquaCAD shell replaces legacy chrome and exposes only connected wor
   await expect(workspace).toHaveValue('Drafting & Annotation');
 
   const ribbon = shell.getByRole('tablist', { name: 'AquaCAD ribbon' });
+  await expect(ribbon.getByRole('tab', { name: 'Home' })).toBeVisible();
+  await expect(ribbon.getByRole('tab', { name: 'Manage' })).toBeVisible();
+  await expect(ribbon.getByRole('tab', { name: 'Modify' })).toHaveCount(0);
+  await expect(ribbon.getByRole('tab', { name: 'Drafting' })).toHaveCount(0);
   await workspace.selectOption('3D Modeling');
   await expect(ribbon.getByRole('tab', { name: '3D Tools' })).toBeVisible();
   await expect(ribbon.getByRole('tab', { name: 'Analyze' })).toBeVisible();
