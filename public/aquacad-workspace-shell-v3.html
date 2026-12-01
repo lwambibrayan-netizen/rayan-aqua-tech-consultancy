@@ -208,7 +208,8 @@ function btn(t){const w=el('span','sp'+(t.big?' big':'')+(t.ic?' ico':''));w.dat
  if(t.variants){const c=el('button','cr','▾');c.setAttribute('aria-label',t.label+' options');c.setAttribute('aria-haspopup','menu');c.onclick=e=>{e.stopPropagation();menu(c,t.variants,v=>{LV[t.id]=v.id;run(v.id)})};w.append(c)}return w}
 function sel(opts,w,val,fn){const s=el('select');s.style.width=w+'px';opts.forEach(o=>s.append(new Option(o,o)));if(val)s.value=val;s.onchange=()=>fn?fn(s.value):log('Property set: '+s.value);return s}
 function stackL(t){const d=el('div','ls'),r=el('div','row');r.append(el('span','mu','◐ ☀ ▣'),sel(D.LY.map(l=>l.n),140,D.cur,v=>{D.cur=v;renderPal()}));d.append(r);t.tools.forEach(x=>{const q=el('div','row');q.append(btn(x));d.append(q)});return d}
-function stackP(){const d=el('div','ps');[['ByLayer','ByBlock','Red','Yellow','Green','Cyan','Blue','Magenta','White'],['ByLayer','ByBlock','Continuous','Dashed','Center','Hidden'],['ByLayer','ByBlock','Default','0.25 mm','0.35 mm','0.50 mm']].forEach(o=>{const r=el('div','row');r.append(sel(o,134));d.append(r)});return d}
+function notifyProperties(key,value){if(window.__AQUACAD_EXTERNAL_ENGINE__)window.parent.postMessage({type:'AQUACAD_PROPERTY',key,value,selectedIds:[...SEL].map(id=>byId(id)?.eid).filter(Boolean),currentLayer:D.cur},location.origin)}
+function stackP(){const d=el('div','ps');const groups=[{name:'Object color',key:'color',options:['ByLayer','ByBlock','Red','Yellow','Green','Cyan','Blue','Magenta','White']},{name:'Linetype',key:'lineType',options:['ByLayer','ByBlock','Continuous','Dashed','Center','Hidden']},{name:'Lineweight',key:'lineWeightMm',options:['ByLayer','ByBlock','Default','0.25 mm','0.35 mm','0.50 mm']}];groups.forEach(group=>{const r=el('div','row'),control=sel(group.options,134,'ByLayer',value=>notifyProperties(group.key,value));control.setAttribute('aria-label',group.name);control.title=group.name;r.append(control);d.append(r)});return d}
 function ribbon(){const r=$('rib');r.replaceChildren();$('slide').hidden=true;(TABS[tab]||[]).forEach(p=>{const pn=el('div','pn'),tl=el('div','tl'),sm=el('div','sm');p.inl.forEach(t=>{if(t.sp=='L')sm.append(stackL(t));else if(t.sp=='P')sm.append(stackP());else(t.big?tl:sm).append(btn(t))});if(sm.children.length)tl.append(sm);
  const more=p.ext.length||rs==1,g=el('div','gl'+(more?' x':''),p.name+(p.ext.length?' ▾':''));if(more)g.onclick=e=>{e.stopPropagation();slide(g,rs==1?p.inl.flatMap(t=>t.sp=='L'?t.tools:t.sp?[]:[t]).concat(p.ext):p.ext)};pn.append(tl,g);r.append(pn)});mark()}
 function tabs(){const b=$('tabs');b.replaceChildren();const L=[...WS[ws]];if(space!='Model')L.push('Layout');if(ctx&&!L.includes(ctx))L.push(ctx);if(!L.includes(tab))tab='Home';
@@ -395,10 +396,10 @@ if(window.__AQUACAD_EXTERNAL_ENGINE__){
    const source=Array.isArray(data.shapes)?data.shapes:[];
    D.E.Model=source.map((shape,index)=>{
     const id=index+1,layer=shape.layer||'0',points=Array.isArray(shape.points)?shape.points:[];
-    if(shape.type==='line')return{id,t:'Line',a:points[0],b:points[1],l:layer};
-    if(shape.type==='circle')return{id,t:'Circle',c:points[0],r:shape.radius||1,l:layer};
-    if(shape.type==='rect'){const a=points[0],b=points[1];return{id,t:'Rectangle',p:[a,{x:b.x,y:a.y},b,{x:a.x,y:b.y}],cl:1,l:layer};}
-    return{id,t:'Polyline',p:points,cl:shape.closed?1:0,l:layer};
+    if(shape.type==='line')return{id,eid:shape.id,t:'Line',a:points[0],b:points[1],l:layer,col:shape.color,lt:shape.lineType,lw:shape.lineWeightMm};
+    if(shape.type==='circle')return{id,eid:shape.id,t:'Circle',c:points[0],r:shape.radius||1,l:layer,col:shape.color,lt:shape.lineType,lw:shape.lineWeightMm};
+    if(shape.type==='rect'){const a=points[0],b=points[1];return{id,eid:shape.id,t:'Rectangle',p:[a,{x:b.x,y:a.y},b,{x:a.x,y:b.y}],cl:1,l:layer,col:shape.color,lt:shape.lineType,lw:shape.lineWeightMm};}
+    return{id,eid:shape.id,t:'Polyline',p:points,cl:shape.closed?1:0,l:layer,col:shape.color,lt:shape.lineType,lw:shape.lineWeightMm};
    });
    D.nid=D.E.Model.length+1;D.cur=data.currentLayer||'0';
    if(Array.isArray(data.layers)&&data.layers.length)D.LY=data.layers.map(layer=>({n:layer.name,c:layer.color||'#4aa3e0',on:layer.visible===false?0:1,lk:layer.locked?1:0}));
