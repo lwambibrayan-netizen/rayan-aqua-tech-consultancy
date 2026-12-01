@@ -513,7 +513,7 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await page.getByRole('button', { name: /Projects/ }).first().click();
   await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
   await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
-  await page.getByRole('tab', { name: '3D Modeling' }).click();
+  await page.getByRole('tab', { name: '3D Tools' }).click();
   await page.getByRole('button', { name: /Open 3D View/ }).click();
   const restoredKernelPanel = page.locator('section.panel').filter({ hasText: 'OpenCascade solid kernel' });
   await expect(restoredKernelPanel.getByText(/Saved STEP solids restored/)).toBeVisible({ timeout: 60_000 });
