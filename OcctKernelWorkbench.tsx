@@ -205,10 +205,6 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
       <button className="secondary-button" disabled={busy} onClick={()=>void run(()=>makePrimitive('cone'))}>Create cone</button>
       <button className="secondary-button" disabled={busy} onClick={()=>void run(()=>makePrimitive('torus'))}>Create torus</button>
       <button className="secondary-button" disabled={busy} onClick={()=>void run(()=>makePrimitive('ellipsoid'))}>Create ellipsoid</button>
-      <button className="secondary-button" disabled={busy} onClick={()=>void run(()=>makePrimitive('sphere'))}>Create sphere</button>
-      <button className="secondary-button" disabled={busy} onClick={()=>void run(()=>makePrimitive('cone'))}>Create cone</button>
-      <button className="secondary-button" disabled={busy} onClick={()=>void run(()=>makePrimitive('torus'))}>Create torus</button>
-      <button className="secondary-button" disabled={busy} onClick={()=>void run(()=>makePrimitive('ellipsoid'))}>Create ellipsoid</button>
       <button className="secondary-button" disabled={busy||!shapeA||!shapeB} onClick={()=>void run(()=>booleanOperation('fuse'))}>Fuse</button>
       <button className="secondary-button" disabled={busy||!shapeA||!shapeB} onClick={()=>void run(()=>booleanOperation('cut'))}>Cut</button>
       <button className="secondary-button" disabled={busy||!shapeA||!shapeB} onClick={()=>void run(()=>booleanOperation('common'))}>Common</button>
