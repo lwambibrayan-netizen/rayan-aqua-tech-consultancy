@@ -19,11 +19,9 @@ describe('AquaCAD Workspace Shell V3 command bridge', () => {
     const end = html.indexOf(marker, start) + marker.length;
     expect(start).toBeGreaterThanOrEqual(0);
     expect(end).toBeGreaterThan(marker.length);
-    const source = "const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
-" +
+    const source = "const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');\n" +
       html.slice(start, end) +
-      "
-JSON.stringify({tools:TOOLS.map(({id,label})=>({id,label})),variants:Object.values(REG).filter(r=>r.parent).map(({id,label})=>({id,label}))})";
+      "\nJSON.stringify({tools:TOOLS.map(({id,label})=>({id,label})),variants:Object.values(REG).filter(r=>r.parent).map(({id,label})=>({id,label}))})";
     const inventory = JSON.parse(runInNewContext(source) as string) as {tools:Array<{id:string;label:string}>;variants:Array<{id:string;label:string}>};
     const unresolvedTools = inventory.tools.filter(command => !resolveCadTool(command.id, command.label));
     const unresolvedVariants = inventory.variants.filter(command => !resolveCadTool(command.id, command.label));
