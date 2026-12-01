@@ -71,6 +71,33 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     setShapeA(shape);setActive('a');
     setMessage('OpenCascade '+name+' created as a valid B-rep solid and saved into the drawing state.');
   }
+  async function makePrimitive(name:string) {
+    const shape = name==='sphere' ? await createOcctSphere(1)
+      : name==='cone' ? await createOcctCone(1,0,2)
+      : name==='torus' ? await createOcctTorus(1,0.3)
+      : name==='ellipsoid' ? await createOcctEllipsoid(1.2,0.8,0.6)
+      : name==='box' ? await createOcctBox(2,2,2)
+      : name==='cylinder' ? await createOcctCylinder(0.65,2.5)
+      : null;
+    if(!shape)throw new Error('The requested 3D primitive is not implemented in the current OpenCascade workbench: '+name+'.');
+    try {
+      const inspected=await showShape(shape);
+      if(!inspected.valid)throw new Error('OpenCascade rejected the '+name+' primitive; the previous model was preserved.');
+      await persistModels(shape,shapeB,'a');
+    } catch(error) {
+      await releaseOcctShape(shape);
+      const previous=active==='a'?(shapeA??shapeB):(shapeB??shapeA);
+      if(previous)await showShape(previous);else{setInfo(null);setMesh(null);}
+      throw error;
+    }
+    if(shapeA)await releaseOcctShape(shapeA);
+    setShapeA(shape);setActive('a');
+    setMessage('OpenCascade '+name+' created as a valid B-rep solid and saved into the drawing state.');
+  }
+  async function executeCommand(name:string) {
+    if(name==='fuse'||name==='cut'||name==='common') { await booleanOperation(name); return; }
+    await makePrimitive(name);
+  }
   async function makeCylinder() {
     const shape=await createOcctCylinder(0.65,2.5);
     try{
@@ -125,6 +152,15 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     if(!commandRequest||commandRequest.token===handledCommandRef.current)return;
     handledCommandRef.current=commandRequest.token;
     void run(()=>makePrimitive(commandRequest.name));
+  // command token is the request identity; the workbench handles each request once.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[commandRequest?.token]);
+
+  const handledCommandRef=useRef(0);
+  useEffect(()=>{
+    if(!commandRequest||commandRequest.token===handledCommandRef.current)return;
+    handledCommandRef.current=commandRequest.token;
+    void run(()=>executeCommand(commandRequest.name));
   // command token is the request identity; the workbench handles each request once.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[commandRequest?.token]);
@@ -197,6 +233,10 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     <div style={{display:'flex',gap:7,flexWrap:'wrap',margin:'12px 0'}}>
       <button className="secondary-button" disabled={busy} onClick={()=>void run(makeBox)}>Create 2 m box</button>
       <button className="secondary-button" disabled={busy} onClick={()=>void run(makeCylinder)}>Create cylinder</button>
+      <button className="secondary-button" disabled={busy} onClick={()=>void run(()=>makePrimitive('sphere'))}>Create sphere</button>
+      <button className="secondary-button" disabled={busy} onClick={()=>void run(()=>makePrimitive('cone'))}>Create cone</button>
+      <button className="secondary-button" disabled={busy} onClick={()=>void run(()=>makePrimitive('torus'))}>Create torus</button>
+      <button className="secondary-button" disabled={busy} onClick={()=>void run(()=>makePrimitive('ellipsoid'))}>Create ellipsoid</button>
       <button className="secondary-button" disabled={busy} onClick={()=>void run(()=>makePrimitive('sphere'))}>Create sphere</button>
       <button className="secondary-button" disabled={busy} onClick={()=>void run(()=>makePrimitive('cone'))}>Create cone</button>
       <button className="secondary-button" disabled={busy} onClick={()=>void run(()=>makePrimitive('torus'))}>Create torus</button>
