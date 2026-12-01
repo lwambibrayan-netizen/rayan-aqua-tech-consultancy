@@ -661,7 +661,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
           : createKJDrawProjectDocument(projectId, initialData?.units === 'mm' ? 'millimeter' : 'meter');
         if (!initialData?.kjdrawDocument) await importAquaCadShapes(project, initialData?.shapes || []);
         if (!active) return;
-        setHistory(createHistory<Shape[]>(exportAquaCadShapes(project.document) as Shape[]));
+        setHistory(createHistory<Shape[]>(exportAquaCadShapes(project.document).filter(shape => !shape.id.startsWith('water-')) as Shape[]));
         setKjdrawStats({ revision: project.document.revision, entityCount: project.document.listEntities().length });
         setKjdrawProject(project);
         if (project.warnings.length) setMessage('KJDraw migration warnings: ' + project.warnings.join(' '));
@@ -4103,7 +4103,53 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         {kjdrawProject && kjdrawViewport.width > 0 && <div className="aquacad-kjdraw-viewport" data-kjdraw-document-id={kjdrawProject.document.id} data-kjdraw-revision={kjdrawStats.revision} data-kjdraw-entity-count={kjdrawStats.entityCount} style={{ position: 'absolute', left: kjdrawViewport.left, top: kjdrawViewport.top, width: kjdrawViewport.width, height: Math.max(0, kjdrawViewport.height - 90), zIndex: 4, pointerEvents: 'auto', overflow: 'hidden' }}>
           <KJDraw ref={kjdrawEditorRef} document={kjdrawProject.document} locale="en" theme="dark" layout="focus" toolbar={false} layers={false} properties={false} grid={true} title="AquaCAD 2D" style={{ width: '100%', height: '100%' }}
             onReady={editor => { kjdrawEditorRef.current = editor; editor.fit(); setKjdrawStats({ revision: editor.document?.revision ?? 0, entityCount: editor.document?.listEntities().length ?? 0 }); }}
-            onChange={event => { const nextShapes = exportAquaCadShapes(event.document) as Shape[]; setShapes(nextShapes); setKjdrawStats({ revision: event.revision, entityCount: event.entityCount }); setMessage('KJDraw 2D drawing updated. Save the project to persist the native drawing.'); }}
+            onChange={event => {
+              const allNativeShapes = exportAquaCadShapes(event.document);
+              const waterShapes = allNativeShapes.filter(shape => shape.id.startsWith('water-'));
+              const nextShapes = allNativeShapes.filter(shape => !shape.id.startsWith('water-')) as Shape[];
+              setShapes(nextShapes);
+              const metresPerDrawingUnit = calibratedMetresPerUnit || 1;
+              const waterById = new Map(waterShapes.map(shape => [shape.id, shape]));
+              setWaterCad(current => {
+                let changed = false;
+                const components = current.components.map(component => {
+                  const native = waterById.get('water-' + component.id);
+                  if (!native) return component;
+                  let geometry = component.geometry;
+                  let properties = component.properties;
+                  if (component.kind === 'pipe' && native.type === 'polyline' && native.points.length > 1) {
+                    geometry = native.points.map((point, index) => ({
+                      ...(component.geometry[index] || {}),
+                      x: point.x * metresPerDrawingUnit,
+                      y: point.y * metresPerDrawingUnit,
+                    }));
+                  } else if (native.type === 'circle' && native.points[0]) {
+                    const center = native.points[0];
+                    geometry = [{ ...(component.geometry[0] || {}), x: center.x * metresPerDrawingUnit, y: center.y * metresPerDrawingUnit }];
+                    if (component.kind === 'tank' || component.kind === 'reservoir') {
+                      properties = { ...properties, tankDiameterM: (native.radius || 0) * 2 * metresPerDrawingUnit };
+                    }
+                  } else if (native.type === 'rect' && native.points.length >= 2) {
+                    const a = native.points[0], b = native.points[1];
+                    geometry = [{ ...(component.geometry[0] || {}), x: (a.x + b.x) / 2 * metresPerDrawingUnit, y: (a.y + b.y) / 2 * metresPerDrawingUnit }];
+                    properties = { ...properties, chamberLengthM: Math.abs(b.x - a.x) * metresPerDrawingUnit, chamberWidthM: Math.abs(b.y - a.y) * metresPerDrawingUnit };
+                  }
+                  if (JSON.stringify(geometry) !== JSON.stringify(component.geometry) || JSON.stringify(properties) !== JSON.stringify(component.properties)) {
+                    changed = true;
+                    return { ...component, geometry, properties };
+                  }
+                  return component;
+                });
+                return changed ? { ...current, components } : current;
+              });
+              if (!waterCadSyncBusyRef.current) {
+                const expectedWaterIds = waterCadToAquaCadShapes(waterCad, metresPerDrawingUnit).map(shape => shape.id);
+                const presentWaterIds = new Set(waterShapes.map(shape => shape.id));
+                if (expectedWaterIds.some(id => !presentWaterIds.has(id))) setWaterCadSyncRevision(revision => revision + 1);
+              }
+              setKjdrawStats({ revision: event.revision, entityCount: event.entityCount });
+              setMessage('KJDraw 2D drawing updated. Save the project to persist the native drawing.');
+            }}
             onSelectionChange={event => { const ids = [...event.ids]; setSelectedShapeIds(ids); setSelectedShapeId(ids[0] || ''); }}
             onError={error => setMessage(error instanceof Error ? 'KJDraw error: ' + error.message : 'KJDraw drawing error.')} />
         </div>}
