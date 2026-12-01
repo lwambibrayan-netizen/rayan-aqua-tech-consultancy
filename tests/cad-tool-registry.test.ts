@@ -51,6 +51,6 @@ describe('AquaCAD Workspace Shell V3 command integration', () => {
     expect(findCadTool('Polygon')?.action).toBe('draw-polyline');
     expect(findCadTool('aq.draw.circle.center.radius')?.action).toBe('draw-circle');
     expect(searchCadTools('Hatch').length).toBeGreaterThan(0);
-    expect(searchCadTools('3D Modeling').length).toBeGreaterThan(0);
+    expect(searchCadTools('3D Tools').length).toBeGreaterThan(0);
   });
 });
