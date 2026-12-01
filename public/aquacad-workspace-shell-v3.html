@@ -338,7 +338,7 @@ function bar(){const b=$('bt');b.replaceChildren();D.lay.forEach(n=>{const x=el(
  const w=el('select');w.title='Workspace';w.setAttribute('aria-label','Workspace');w.style.width='150px';Object.keys(WS).forEach(k=>w.append(new Option(k,k)));w.value=ws;w.onchange=()=>{ws=w.value;tab=WS[ws].includes('Piping')?'Piping':'Home';tabs();ribbon()};
  const io=el('button',0,'ISOLATE');io.title='Isolate objects';io.onclick=()=>menu(io,['Isolate Objects','Hide Objects','End Object Isolation'].map(l=>({label:l})),i=>{push();const s=ents();if(i.label=='Isolate Objects')s.forEach(e=>e.hid=SEL.has(e.id)?0:1);else if(i.label=='Hide Objects')s.forEach(e=>{if(SEL.has(e.id))e.hid=1});else s.forEach(e=>e.hid=0);SEL.clear();draw();selChanged()});
  const cl=el('button',0,'CLEAN');cl.title='Clean screen (Ctrl+0)';cl.onclick=()=>document.body.classList.toggle('clean');const cm=el('button',0,'≡');cm.title='Customization';cm.setAttribute('aria-label','Customization');cm.onclick=()=>customMenu(cm);b.append(sc,un,w,io,cl,cm);coText()}
-async function dl(name,data){try{const blob=new Blob([data],{type:'application/octet-stream'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();URL.revokeObjectURL(url);log('Saved '+name)}catch(e){log('Could not save the file.')}}
+async function dl(name,data){try{const blob=new Blob([data],{type:'application/octet-stream'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);log('Saved '+name)}catch(e){log('Could not save the file.')}}
 // ===== keyboard: function keys, shortcuts =====
 const FK={F3:'OSNAP',F4:'3DOS',F5:'ISO',F6:'DUCS',F7:'GRID',F8:'ORTHO',F9:'SNAP',F10:'POLAR',F11:'OTRACK',F12:'DYN'};
 addEventListener('keydown',e=>{const k=e.key,inp=/INPUT|SELECT/.test(e.target.tagName);
@@ -352,7 +352,7 @@ window.__AQUACAD_EXTERNAL_ENGINE__=window.parent!==window;
 if(window.__AQUACAD_EXTERNAL_ENGINE__){const exit=$('exitCad');if(exit)exit.addEventListener('click',()=>window.parent.postMessage({type:'AQUACAD_EXIT'},location.origin));}
 if(window.__AQUACAD_EXTERNAL_ENGINE__){
  const sign=$('si');if(sign){sign.textContent='PROJECT LINKED';sign.disabled=true;}
- $('hq').addEventListener('click',()=>{const help=$('help');help.classList.toggle('o');});
+ $('hq').addEventListener('click',()=>{const help=$('help');help.hidden=!help.hidden;});
  $('minimizeCad')?.addEventListener('click',()=>{rs=2;document.body.classList.remove('rs0','rs1','rs2','tmp');document.body.classList.add('rs2');tabs();ribbon();});
  $('restoreCad')?.addEventListener('click',()=>{rs=0;document.body.classList.remove('rs0','rs1','rs2','tmp');document.body.classList.add('rs0');tabs();ribbon();});
 }
