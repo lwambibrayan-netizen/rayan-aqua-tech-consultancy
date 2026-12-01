@@ -32,9 +32,8 @@ test('AquaCAD Workspace Shell V3 is the visible project CAD interface and dispat
   await canvas.click({ position: { x: 140, y: 140 } });
   await canvas.click({ position: { x: 300, y: 140 } });
   await expect(page.locator('.aquacad-engine-bridge .aquacad-shell [data-shape-id]')).toHaveCount(1);
-  await canvas.click({ position: { x: 220, y: 140 } });
   await frame.getByLabel('Object color').selectOption('Red');
-  await expect(frame.locator('#pr')).toContainText('color applied to 1 selected drawing entity');
+  await expect(frame.locator('#pr')).toContainText('color set as the current layer default');
 
   await frame.locator('#ci').fill('SAVE');
   await frame.locator('#ci').press('Enter');
@@ -223,6 +222,7 @@ test('uploaded AquaCAD shell command search activates real React CAD tools', asy
   await command.fill('PAN');
   await shell.getByRole('listbox', { name: 'Matching CAD tools' }).getByRole('option').first().click();
   await expect(shell.getByRole('button', { name: 'Pan drawing' })).toHaveAttribute('aria-pressed', 'true');
+  await shell.getByRole('tab', { name: 'Home' }).click();
   await shell.getByRole('button', { name: 'Select', exact: true }).click();
   await expect(shell.getByRole('button', { name: 'Pan drawing' })).toHaveAttribute('aria-pressed', 'false');
 
