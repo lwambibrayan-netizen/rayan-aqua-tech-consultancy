@@ -2315,7 +2315,34 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         }
         break;
       }
-      case 'open-manage': setRibbonTab('Manage'); setMessage('Layer and drawing management controls opened.'); break;
+      case 'open-manage': {
+        const operation=toolLabel.trim().toLowerCase();
+        const targetLayer=selectedShape?.layer || layer;
+        if (operation==='make current' || operation==='match layer') {
+          if(selectedShape?.layer){setLayer(selectedShape.layer);setMessage('Current layer changed to '+selectedShape.layer+'.');}
+          else setMessage('Select an entity to identify its layer, then run '+toolLabel+'.');
+        } else if (operation==='off' || operation==='freeze') {
+          if(targetLayer==='0'){setMessage('Layer 0 cannot be turned off or frozen.');break;}
+          setDrafting(current=>({...current,layers:current.layers.map(item=>item.name===targetLayer?{...item,visible:false}:item)}));
+          if(layer===targetLayer)setLayer('0');
+          setMessage('Layer '+targetLayer+' hidden. Use Unisolate / Show All in Manage to restore visibility.');
+        } else if (operation==='lock' || operation==='unlock') {
+          setDrafting(current=>({...current,layers:current.layers.map(item=>item.name===targetLayer?{...item,locked:operation==='lock'}:item)}));
+          setMessage('Layer '+targetLayer+' '+(operation==='lock'?'locked against editing.':'unlocked for editing.'));
+        } else if (operation==='isolate') {
+          setDrafting(current=>({...current,layers:current.layers.map(item=>({...item,visible:item.name===targetLayer}))}));
+          setMessage('Layer '+targetLayer+' isolated. Run Unisolate to restore all layers.');
+        } else if (operation==='unisolate') {
+          setDrafting(current=>({...current,layers:current.layers.map(item=>({...item,visible:true}))}));
+          setMessage('All drawing layers are visible again.');
+        } else if (operation==='delete') {
+          deleteDraftLayer(targetLayer);
+        } else {
+          setRibbonTab('Manage');
+          setMessage((toolLabel||'Layer and drawing management')+' controls opened. Select a layer or use the Manage panel to apply the operation.');
+        }
+        break;
+      }
       case 'open-water-network': setRibbonTab('Piping'); break;
       case 'open-view': {
         const operation = toolLabel.toLowerCase();
