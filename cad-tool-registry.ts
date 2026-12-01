@@ -9,7 +9,7 @@ export type CadToolAction =
   | 'dimension' | 'text' | 'leader' | 'save' | 'open-dxf'
   | 'water-pipe' | 'water-bend' | 'water-tee' | 'water-reducer' | 'water-valve' | 'water-pump' | 'water-tank'
   | 'run-epanet' | 'import-epanet' | 'export-epanet' | 'export-dxf' | 'export-pid'
-  | 'export-profile' | 'export-isometric' | 'export-boq' | 'clash-check' | 'drawing-audit'
+  | 'export-profile' | 'export-isometric' | 'export-boq' | 'clash-check' | 'drawing-audit' | 'new-drawing'
   | 'open-modify' | 'open-manage' | 'open-water-network' | 'open-view' | 'open-output' | 'open-annotate' | 'open-insert';
 
 export type CadToolDefinition = {
@@ -4809,7 +4809,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "Output",
     "group": "Plot",
-    "action": "export-dxf",
+    "action": "open-output",
     "keywords": [
       "out",
       "plot",
@@ -4874,7 +4874,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "Output",
     "group": "Export",
-    "action": "export-dxf",
+    "action": "open-output",
     "keywords": [
       "exp",
       "export",
@@ -4978,7 +4978,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "Output",
     "group": "Publish",
-    "action": "export-dxf",
+    "action": "open-output",
     "keywords": [
       "pub",
       "publish",
@@ -9126,7 +9126,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     ],
     "tab": "Home",
     "group": "Quick Access",
-    "action": "open-modify",
+    "action": "new-drawing",
     "keywords": [
       "file",
       "new",
@@ -9184,7 +9184,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "Home",
     "group": "Quick Access",
-    "action": "export-dxf",
+    "action": "open-output",
     "keywords": [
       "file",
       "plot",
