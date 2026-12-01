@@ -174,7 +174,7 @@ export function importDxf(source: string): Shape[] {
       if(majorRadius>0&&minorRadius>0&&ratio<=1&&Number.isFinite(startAngle)&&Number.isFinite(endAngle)&&Math.abs(endAngle-startAngle)>=Math.PI*2-1e-8){
         const points=Array.from({length:65},(_,index)=>{const t=startAngle+(endAngle-startAngle)*index/64;return {x:center.x+majorRadius*Math.cos(t)*Math.cos(rotationRad)-minorRadius*Math.sin(t)*Math.sin(rotationRad),y:center.y+majorRadius*Math.cos(t)*Math.sin(rotationRad)+minorRadius*Math.sin(t)*Math.cos(rotationRad)};});
         points[64]={...points[0]};
-        result.push({id:makeId(),type:'polyline',points,bulges:Array(65).fill(0),ellipse:{center,majorRadius,minorRadius,rotationRad},layer});
+        result.push({id:makeId(),type:'polyline',points,bulges:Array(65).fill(0),ellipse:{center,majorRadius,minorRadius,rotationRad},layer,closed:true});
       }
     }
     if (entity.type === 'LWPOLYLINE') {
@@ -190,7 +190,7 @@ export function importDxf(source: string): Shape[] {
         }
         if (code === '42' && bulges.length) bulges[bulges.length-1]=Number(value);
       });
-      if (points.length > 1) result.push({ id: makeId(), type: 'polyline', points, bulges, layer });
+      if (points.length > 1) result.push({ id: makeId(), type: 'polyline', points, bulges, layer, closed: (number('70') & 1) === 1 });
     }
     entity = null;
   };
