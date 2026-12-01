@@ -2511,7 +2511,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
 
       <div className="aquacad-ribbon">
         <div className="aquacad-ribbon-tabs" role="tablist" aria-label="AquaCAD ribbon">
-          {ribbonTabs.map(tab => <button key={tab.id} type="button" role="tab" aria-selected={ribbonTab===tab.id} className={ribbonTab===tab.id?'active':''} onClick={()=>setRibbonTab(tab.id as typeof ribbonTab)}>{tab.label}</button>)}</div>}
+          {ribbonTabs.map(tab => <button key={tab.id} type="button" role="tab" aria-selected={ribbonTab===tab.id} className={ribbonTab===tab.id?'active':''} onClick={()=>setRibbonTab(tab.id as typeof ribbonTab)}>{tab.label}</button>)}</div>
         <div style={{display:'flex',flexWrap:'wrap',gap:7,alignItems:'center',borderTop:'1px solid #d8e1df',paddingTop:9,marginTop:9}}>
           <strong style={{fontSize:12}}>Layer visibility</strong>
           {layerNames.map(name=>{const visible=drafting.layers.find(item=>item.name===name)?.visible!==false;return <button key={name} className={visible?'primary-button':'secondary-button'} onClick={()=>setDrafting(current=>({...current,layers:current.layers.map(item=>item.name===name?{...item,visible:!visible}:item)}))} style={{padding:'6px 9px',fontSize:11}}>{visible?'Hide':'Show'} {name}</button>;})}
