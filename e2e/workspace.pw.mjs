@@ -485,6 +485,7 @@ test('water engineering design assistant calculates demand, pipe sizing, pump po
   await page.getByRole('button', { name: /Projects/ }).first().click();
   await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
   await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
+  await page.locator('.aquacad-engineering-tools > summary').click();
   const assistant = page.locator('details').filter({ hasText: 'Water engineering design assistant' });
   await assistant.locator('summary').click();
 
