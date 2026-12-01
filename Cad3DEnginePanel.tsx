@@ -928,16 +928,19 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
           'aq.mod.fillet': 'FILLET',
           'aq.mod.chamfer': 'CHAMFER',
           'aq.mod.offset': 'OFFSET',
-          'aq.mod.array': 'ARRAYRECT',
           'aq.mod.array.rectangular': 'ARRAYRECT',
           'aq.mod.array.polar': 'ARRAYPOLAR',
           'aq.mod.explode': 'EXPLODE',
           'aq.mod.break': 'BREAK',
           'aq.mod.break.at.point': 'BREAK',
         };
-        if (editor && nativeCommandById[id]) {
-          if (dispatchKJDrawCommandInput(editor, nativeCommandById[id])) setMessage('KJDraw command active: ' + nativeCommandById[id] + '. Follow the prompts in the drawing command line.');
-          else setMessage('KJDraw command input is not available for ' + nativeCommandById[id] + '.');
+        const commandLabel = String(data.label || '').toLowerCase();
+        const nativeCommand = id === 'aq.mod.array'
+          ? commandLabel.includes('polar') ? 'ARRAYPOLAR' : commandLabel.includes('path') ? undefined : 'ARRAYRECT'
+          : nativeCommandById[id];
+        if (editor && nativeCommand) {
+          if (dispatchKJDrawCommandInput(editor, nativeCommand)) setMessage('KJDraw command active: ' + nativeCommand + '. Follow the prompts in the drawing command line.');
+          else setMessage('KJDraw command input is not available for ' + nativeCommand + '.');
           return;
         }
         if (editor && (id === 'aq.edit.undo' || id === 'aq.file.undo' || id === 'aq.edit.redo' || id === 'aq.file.redo')) {
