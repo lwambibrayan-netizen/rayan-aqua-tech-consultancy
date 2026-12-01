@@ -197,7 +197,7 @@ test('uploaded AquaCAD shell command search activates real React CAD tools', asy
   await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
 
   const shell = page.locator('.aquacad-shell');
-  const command = shell.getByRole('textbox', { name: 'Search or enter CAD command' });
+  const command = shell.getByPlaceholder('Search commands…  (Ctrl+K)');
   await command.fill('LINE');
   const suggestions = shell.getByRole('listbox', { name: 'Matching CAD tools' });
   await expect(suggestions.getByRole('option').first()).toContainText('Line');
@@ -482,7 +482,7 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await expect(page.locator('.aquacad-shell .alert').first()).toContainText('Drawing, water network and drafting annotations saved to this project.');
   await expect.poll(() => workspace.getSavedCadDocument()?.drafting?.layers?.find(layer => layer.name === 'WATER_PIPE')?.visible).toBe(false);
 
-  await page.getByRole('tab', { name: '3D Modeling' }).click();
+  await ribbon.getByRole('tab', { name: '3D Tools' }).click();
   await page.getByRole('button', { name: /Open 3D View/ }).click();
   await expect(page.getByText('Interactive 3D model viewport')).toBeVisible();
   const kernelPanel = page.locator('section.panel').filter({ hasText: 'OpenCascade solid kernel' });
