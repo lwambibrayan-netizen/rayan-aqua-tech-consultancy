@@ -10,6 +10,12 @@ describe('AquaCAD Workspace Shell V3 command bridge', () => {
     expect(ids).toContain('aq.draw.circle.3.point');
   });
 
+  it('resolves every V3 primary command and variant to its exact engine action', () => {
+    for (const tool of V3_SHELL_COMMANDS) {
+      expect(findCadTool(tool.id)).toMatchObject({ id: tool.id, action: tool.action, tab: tool.tab, group: tool.group });
+    }
+  });
+
   it('exposes V3 commands through command lookup and search', () => {
     expect(findCadTool('aq.draw.circle.center.diameter')?.label).toBe('Circle: Center Diameter');
     expect(searchCadTools('Circle: Center Diameter', 3).some(tool => tool.id === 'aq.draw.circle.center.diameter')).toBe(true);
