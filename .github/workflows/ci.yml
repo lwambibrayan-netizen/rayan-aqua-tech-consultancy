@@ -76,3 +76,20 @@ jobs:
             playwright-report/
           if-no-files-found: ignore
           retention-days: 7
+
+  source-package:
+    name: Package full AquaCAD engine source
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out exact branch source
+        uses: actions/checkout@v4
+      - name: Create source archive
+        run: |
+          zip -r RayanAqua-CAD-Engine-Source.zip . \
+            -x ".git/*" "node_modules/*" "dist/*" "coverage/*" "test-results/*" "playwright-report/*"
+      - name: Upload downloadable source ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: RayanAqua-CAD-Engine-Source
+          path: RayanAqua-CAD-Engine-Source.zip
+          retention-days: 30
