@@ -108,6 +108,12 @@ export function searchCadTools(query:string, limit=8): CadToolDefinition[] {
 }
 
 
+/** Resolve commands emitted by the V3 shell, whose current IDs may differ from the engine catalogue. */
+export function resolveCadTool(id: string, label: string): CadToolDefinition | undefined {
+  return findCadTool(id) || findCadTool(label) || searchCadTools(label, 3)[0];
+}
+
+
 /** Exact command catalogue extracted from the user-supplied AquaCAD Workspace Shell V3. */
 export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
   {
