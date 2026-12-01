@@ -925,8 +925,8 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
           else setMessage('KJDraw command input is not available for ' + nativeCommandById[id] + '.');
           return;
         }
-        if (editor && (id === 'aq.edit.undo' || id === 'aq.file.undo' || id === 'aq.file.undo')) {
-          void (id === 'aq.file.undo' ? editor.undo() : editor.redo());
+        if (editor && (id === 'aq.edit.undo' || id === 'aq.file.undo' || id === 'aq.edit.redo' || id === 'aq.file.redo')) {
+          void (id === 'aq.edit.undo' || id === 'aq.file.undo' ? editor.undo() : editor.redo());
           return;
         }
         if (editor && (id === 'aq.nav.zoom.extents' || id === 'aq.nav.zoom.all' || id === 'aq.view.zoom-extents')) {
