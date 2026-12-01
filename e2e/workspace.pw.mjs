@@ -41,7 +41,9 @@ test('master aquaCAD shell replaces legacy chrome and exposes only connected wor
   await expect(ribbon.getByRole('tab', { name: 'Drafting' })).toHaveCount(0);
   await workspace.selectOption('3D Modeling');
   await expect(ribbon.getByRole('tab', { name: '3D Tools' })).toBeVisible();
-  await expect(ribbon.getByRole('tab', { name: 'Analyze' })).toBeVisible();
+  await expect(ribbon.getByRole('tab', { name: 'Express Tools' })).toBeVisible();
+  await expect(ribbon.getByRole('tab', { name: 'Featured Apps' })).toBeVisible();
+  await expect(ribbon.getByRole('tab', { name: 'Analyze' })).toHaveCount(0);
   await workspace.selectOption('Piping & Aqua');
   await expect(ribbon.getByRole('tab', { name: 'Piping' })).toBeVisible();
   await expect(ribbon.getByRole('tab', { name: 'Aqua' })).toBeVisible();
@@ -215,7 +217,7 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await expect(page.locator('.aquacad-shell .aquacad-ribbon-content').getByText('Move', { exact: true })).toBeVisible();
   await expect(drawingArea.getByRole('button', { name: /Move/ })).toHaveCount(0);
   await page.getByLabel('CAD workspace').selectOption('3D Modeling');
-  await ribbon.getByRole('tab', { name: 'Analyze' }).click();
+  await ribbon.getByRole('tab', { name: '3D Tools' }).click();
   await expect(page.locator('.aquacad-shell .aquacad-ribbon-content').getByRole('button', { name: /Check pipe clashes/ })).toBeVisible();
   await page.getByLabel('CAD workspace').selectOption('Drafting & Annotation');
   await ribbon.getByRole('tab', { name: 'Home' }).click();
