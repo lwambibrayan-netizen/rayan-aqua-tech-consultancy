@@ -49,6 +49,7 @@ async function resolveLayerId(
   cache: Map<string, string>,
 ): Promise<string | undefined> {
   const normalized = name.trim() || '0';
+  if (normalized === '0') return undefined;
   const cached = cache.get(normalized);
   if (cached) return cached;
   const existing = document.listObjects({ type: 'LAYER' }).find(record => record.name === normalized);
