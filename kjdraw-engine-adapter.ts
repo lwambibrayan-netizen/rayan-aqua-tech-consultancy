@@ -316,7 +316,8 @@ export async function syncWaterCadShapes(
     const entity = currentById.get(shape.id);
     if (!entity) { missing.push(shape); continue; }
     const layerId = await resolveLayerId(target.sdk, target.document, shape.layer || '0', new Map());
-    let payload: Record<string, unknown>;
+    const currentPayload = entity.payload as Record<string, unknown>;
+    const payload: Record<string, unknown> = { ...currentPayload };
     if (shape.type === 'circle') {
       if (!shape.points[0] || !(Number(shape.radius) > 0)) continue;
       payload = { center: point3(shape.points[0]), radius: shape.radius };
@@ -331,7 +332,6 @@ export async function syncWaterCadShapes(
       payload = { vertices: points.map(point => ({ point: point3(point), bulge: 0 })), closed: shape.type === 'rect' || !!shape.closed };
     }
     if (layerId) payload.layerId = layerId;
-    const currentPayload = entity.payload as Record<string, unknown>;
     const changed = Object.entries(payload).some(([key, value]) => JSON.stringify(currentPayload[key]) !== JSON.stringify(value));
     if (changed) {
       await target.sdk.executeCommand('PROPERTIES', { ids: [shape.id], patch: { payload } }, { document: target.document });
