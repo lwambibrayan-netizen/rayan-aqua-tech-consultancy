@@ -2560,7 +2560,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         }
       });
     };
-  }, [view, shapes, waterCad, terrainGrid, hydraulicOverlay, calibratedMetresPerUnit]);
+  }, [view, shapes, waterCad, terrainGrid, hydraulicOverlay, calibratedMetresPerUnit, kjdrawViewport.left, kjdrawViewport.top, kjdrawViewport.width, kjdrawViewport.height]);
 
   const formatLength = (drawingUnits: number) => calibratedMetresPerUnit
     ? ((drawingUnits * calibratedMetresPerUnit) * (units === 'mm' ? 1000 : 1)).toFixed(3) + ' ' + units
