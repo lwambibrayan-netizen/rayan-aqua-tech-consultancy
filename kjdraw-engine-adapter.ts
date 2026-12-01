@@ -38,7 +38,23 @@ export function createKJDrawProjectDocument(
     title: 'AquaCAD 2D Drawing',
     units,
     measurement: 'metric',
+    metadata: { aquaCadProjectId: projectId, application: 'RayanAqua AquaCAD' },
   });
+  return { sdk, document, warnings: [] };
+}
+
+
+/** Reopens the saved native KJD document only in the matching AquaCAD project. */
+export function openKJDrawProjectDocument(projectId: string, serialized: string): KJDrawProjectDocument {
+  if (!projectId.trim()) throw new Error('AquaCAD project ID is required.');
+  if (!serialized.trim()) throw new Error('Saved KJDraw document content is empty.');
+  const sdk = createKJDrawSDK();
+  const document = sdk.openDocument(serialized);
+  const owner = document.metadata.custom?.aquaCadProjectId;
+  if (owner !== projectId) {
+    sdk.closeDocument(document.id);
+    throw new Error('This KJDraw drawing belongs to a different AquaCAD project. Cross-project drawing reuse is blocked.');
+  }
   return { sdk, document, warnings: [] };
 }
 
