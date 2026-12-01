@@ -3,6 +3,7 @@ import {
   createKJDrawProjectDocument,
   exportAquaCadShapes,
   importAquaCadShapes,
+  openKJDrawProjectDocument,
   type AquaCad2DShape,
 } from '../kjdraw-engine-adapter';
 
@@ -50,6 +51,15 @@ describe('AquaCAD KJDraw 2D document bridge', () => {
       points: [{ x: 1, y: 1 }, { x: 4, y: 1 }, { x: 5, y: 3 }],
     });
     expect(project.warnings).toEqual([]);
+  });
+
+
+  it('reopens native drawings only for their owning AquaCAD project', () => {
+    const owner = createKJDrawProjectDocument('owner-project');
+    const saved = owner.document.serialize();
+    const reopened = openKJDrawProjectDocument('owner-project', saved);
+    expect(reopened.document.id).toBe(owner.document.id);
+    expect(() => openKJDrawProjectDocument('other-project', saved)).toThrow(/different AquaCAD project/i);
   });
 
   it('reports unsupported or malformed legacy geometry instead of silently dropping it', async () => {
