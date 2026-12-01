@@ -2121,9 +2121,9 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
       case 'draw-line': setMode('line'); setDraft([]); setMessage('LINE: specify the first point in the drawing.'); break;
       case 'draw-polyline': setMode('polyline'); setDraft([]); setMessage('PLINE: specify the start point. Enter or use Finish Polyline to commit.'); break;
       case 'draw-rectangle': setMode('rect'); setDraft([]); setMessage('RECTANGLE: specify the first corner, then the opposite corner.'); break;
-      case 'draw-circle': setMode('circle'); setDraft([]); setCircleMethod('center-radius'); setMessage('CIRCLE: specify the centre, then the radius point. Change construction method in the Home ribbon for diameter or 2-/3-point construction.'); break;
-      case 'draw-ellipse': setMode('ellipse'); setDraft([]); setMessage('ELLIPSE: specify opposite bounding corners.'); break;
-      case 'draw-arc': setMode('arc'); setDraft([]); setArcMethod('three-point'); setMessage('ARC: specify start, point on arc, and end.'); break;
+      case 'draw-circle': { const label=toolLabel.toLowerCase(); const method=label.includes('diameter')?'center-diameter':label.includes('2-point')||label.includes('two-point')?'two-point':label.includes('3-point')||label.includes('three-point')?'three-point':'center-radius'; setMode('circle'); setDraft([]); setCircleMethod(method); setMessage('CIRCLE ('+method+'): specify the required construction points in the drawing or command line.'); break; }
+      case 'draw-ellipse': setMode('ellipse'); setDraft([]); setEllipseMethod(toolLabel.toLowerCase().includes('axis')?'axis-endpoints':'corner-corner'); setMessage('ELLIPSE: '+(toolLabel.toLowerCase().includes('axis')?'specify major-axis endpoints, then the minor-axis point.':'specify opposite bounding corners.')); break;
+      case 'draw-arc': setMode('arc'); setDraft([]); setArcMethod(toolLabel.toLowerCase().includes('center')?'center-start-angle':'three-point'); setMessage('ARC: '+(toolLabel.toLowerCase().includes('center')?'specify centre, start point and sweep angle.':'specify start, point on arc, and end.')); break;
       case 'select': setMode('select'); setDraft([]); setDraftTool('none'); setActiveWaterTool(null); setMessage('Selection mode active. Click an entity or drag a window.'); break;
       case 'erase': deleteSelectedShape(); break;
       case 'undo': setHistory(current => undoHistory(current)); setMessage('Undo applied.'); break;
@@ -2134,7 +2134,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
       case 'toggle-grid': setGridSnapEnabled(value => !value); setMessage('Grid snap toggled.'); break;
       case 'toggle-ortho': setOrthoEnabled(value => !value); setMessage('Ortho toggled.'); break;
       case 'toggle-polar': setPolarEnabled(value => !value); setMessage('Polar tracking toggled.'); break;
-      case 'dimension': setRibbonTab('Annotate'); if (toolLabel === 'Linear Dimension') setDimensionKind('linear'); else if (toolLabel === 'Aligned Dimension') setDimensionKind('aligned'); setDraftTool('dimension'); setAnnotationDraft([]); setMessage((toolLabel || 'DIMENSION') + ': choose/confirm the dimension type in Annotate, then pick its required points.'); break;
+      case 'dimension': { setRibbonTab('Annotate'); const label=toolLabel.toLowerCase(); const kind=label.includes('linear')?'linear':label.includes('aligned')?'aligned':label.includes('angular')?'angular':label.includes('radius')?'radius':label.includes('diameter')?'diameter':label.includes('ordinate')?'ordinate':label.includes('baseline')?'baseline':label.includes('chain')?'chain':dimensionKind; setDimensionKind(kind); setDraftTool('dimension'); setAnnotationDraft([]); setMessage((toolLabel || 'DIMENSION') + ': select the required geometry points for '+kind+' dimensioning.'); break; }
       case 'text': setRibbonTab('Annotate'); setDraftTool('text'); setMessage('TEXT: click the drawing to place a text note.'); break;
       case 'leader': setRibbonTab('Annotate'); setDraftTool('leader'); setAnnotationDraft([]); setMessage('LEADER: click the arrow point, then the text landing point.'); break;
       case 'new-drawing': {
