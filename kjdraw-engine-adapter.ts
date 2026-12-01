@@ -331,11 +331,6 @@ export async function syncWaterCadShapes(
       payload = { vertices: points.map(point => ({ point: point3(point), bulge: 0 })), closed: shape.type === 'rect' || !!shape.closed };
     }
     if (layerId) payload.layerId = layerId;
-    if (shape.color && /^#[0-9a-f]{6}$/i.test(shape.color)) {
-      payload.color = 256;
-      payload.trueColor = Number.parseInt(shape.color.slice(1), 16);
-    }
-    if (Number.isFinite(shape.lineWeightMm) && Number(shape.lineWeightMm) >= 0) payload.lineweight = Math.round(Number(shape.lineWeightMm) * 100);
     const currentPayload = entity.payload as Record<string, unknown>;
     const changed = Object.entries(payload).some(([key, value]) => JSON.stringify(currentPayload[key]) !== JSON.stringify(value));
     if (changed) {
