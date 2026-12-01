@@ -6,6 +6,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Download, FileUp, Layers3, Save, Crosshair, Maximize2, Minimize2, ChevronDown } from 'lucide-react';
 import { api } from './client';
+import { KJDraw, type KJDrawEditor } from '@kanjieteam/kjdraw/react';
+import { createKJDrawProjectDocument, openKJDrawProjectDocument, importAquaCadShapes, exportAquaCadShapes, type KJDrawProjectDocument } from './kjdraw-engine-adapter';
 import { connectPipeEndpoints, createWaterComponent, component3dLength, componentPlanLength, type WaterCadComponent, type WaterCadDocument, type WaterComponentKind } from './water-cad';
 import { createDraftingDocument, makeAlignedDimension, makeLinearDimension, measureDimension, formatDimension, sheetDimensionsMm, validateDraftingDocument, findAssociativeAnchor, findAssociativeCircle, resolveAssociativeDimension, resolveAssociativeRadialDimension, resolveAssociativeAngularDimension, measureAngularDimension, type DraftingDocument, type DraftAnnotation } from './cad-drafting';
 import { exportDraftingDxf, importDraftingDxf, type DxfShape } from './cad-dxf';
@@ -416,6 +418,9 @@ function findSnap(svg: SVGSVGElement, cursor: Point2D, shapes: Shape[], enabled:
 }
 
 export default function Cad3DEnginePanel({ projectId, projectName, initialData, gisFeatures = [], linkedEpanetInp = '', linkedEpanetSimulation, linkedEpanetIdMap, linkedEpanetUpdatedAt, onSendToEpanet, onSave, onExitWorkspace }: Props) {
+  const kjdrawEditorRef = useRef<KJDrawEditor | null>(null);
+  const [kjdrawProject, setKjdrawProject] = useState<KJDrawProjectDocument | null>(null);
+  const [kjdrawViewport, setKjdrawViewport] = useState({ left: 0, top: 0, width: 0, height: 0 });
   const [history, setHistory] = useState(() => createHistory<Shape[]>(initialData?.shapes || []));
   const [waterCad, setWaterCad] = useState<WaterCadDocument>(() => initialData?.waterCad ? { ...initialData.waterCad, horizontalCrs: initialData.waterCad.horizontalCrs ?? 'LOCAL_METRIC', horizontalUnits: initialData.waterCad.horizontalUnits ?? 'm' } : { schemaVersion: 1, units: 'm', verticalDatum: 'Project datum - confirm before design', horizontalCrs: 'LOCAL_METRIC', horizontalUnits: 'm' as const, components: [] });
   const [terrainGrid, setTerrainGrid] = useState<TerrainGrid | null>(() => initialData?.terrainGrid || null);
@@ -622,6 +627,26 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
   const pdfFileRef = useRef<HTMLInputElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const v3FrameRef = useRef<HTMLIFrameElement>(null);
+
+  useEffect(() => {
+    let active = true;
+    const loadKJDraw = async () => {
+      try {
+        const project = initialData?.kjdrawDocument
+          ? openKJDrawProjectDocument(projectId, String(initialData.kjdrawDocument))
+          : createKJDrawProjectDocument(projectId, initialData?.units === 'mm' ? 'millimeter' : 'meter');
+        if (!initialData?.kjdrawDocument) await importAquaCadShapes(project, initialData?.shapes || []);
+        if (!active) return;
+        setHistory(createHistory<Shape[]>(exportAquaCadShapes(project.document) as Shape[]));
+        setKjdrawProject(project);
+        if (project.warnings.length) setMessage('KJDraw migration warnings: ' + project.warnings.join(' '));
+      } catch (error) {
+        if (active) setMessage(error instanceof Error ? 'KJDraw initialization failed: ' + error.message : 'KJDraw initialization failed.');
+      }
+    };
+    void loadKJDraw();
+    return () => { active = false; };
+  }, [projectId]);
   const useV3Shell = new URLSearchParams(window.location.search).get('cadShell') !== 'react';
   const hostRef = useRef<HTMLDivElement>(null);
   const terrainFileRef = useRef<HTMLInputElement>(null);
@@ -771,7 +796,25 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         }
         return;
       }
+      if (data.type === 'AQUACAD_VIEWPORT_RECT') {
+        const left = Number(data.left), top = Number(data.top), width = Number(data.width), height = Number(data.height);
+        if ([left, top, width, height].every(Number.isFinite) && width > 0 && height > 0) setKjdrawViewport({ left, top, width, height });
+        return;
+      }
       if (data.type === 'AQUACAD_COMMAND') {
+        const id = String(data.id || '');
+        const kjTool = ({
+          'aq.draw.line': 'line', 'aq.draw.polyline': 'polyline', 'aq.draw.circle': 'circle',
+          'aq.draw.rectangle': 'rectangle', 'aq.draw.arc': 'arc', 'aq.draw.ellipse': 'ellipse',
+          'aq.draw.spline': 'spline', 'aq.draw.text': 'text', 'aq.draw.hatch': 'hatch',
+          'aq.draw.dimension': 'dimension', 'aq.mod.move': 'move', 'aq.mod.copy': 'copy',
+          'aq.select': 'select', 'aq.nav.pan': 'pan', 'aq.inq.measure': 'measure',
+        } as Record<string, 'line'|'polyline'|'circle'|'rectangle'|'arc'|'ellipse'|'spline'|'text'|'hatch'|'dimension'|'move'|'copy'|'select'|'pan'|'measure'>)[id];
+        if (kjTool && kjdrawEditorRef.current) {
+          kjdrawEditorRef.current.setTool(kjTool);
+          setMessage('KJDraw 2D engine: ' + String(data.label || kjTool) + ' tool active.');
+          return;
+        }
         const tool = resolveCadTool(String(data.id || ''), String(data.label || ''));
         const paletteByCommand:Record<string,string>={'aq.lay.layer-properties':'Layers','aq.pal.layers-palette':'Layers','aq.prop.properties':'Properties','aq.pal.properties-palette':'Properties','aq.cont.tool-palettes':'Tool Palettes','aq.pal.tool-palettes':'Tool Palettes','aq.cust.tool-palettes':'Tool Palettes','aq.pal.sheet-set-manager':'Sheet Sets','aq.pal.external-references':'External References','aq.pal.model-explorer':'Model Explorer','aq.cont.content-browser':'Blocks'};
         const paletteName=paletteByCommand[String(data.id||'')];
@@ -782,7 +825,20 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
       }
       if (data.type === 'AQUACAD_INPUT') {
         const value = String(data.value || '').trim();
-        if (value) executeCadCommand(value);
+        const command = value.split(/[\\s,]+/)[0]?.toUpperCase();
+        const commandTools: Record<string, 'line'|'polyline'|'circle'|'rectangle'|'arc'|'ellipse'|'spline'|'text'|'hatch'|'dimension'|'move'|'copy'|'select'|'pan'|'measure'> = {
+          LINE: 'line', L: 'line', PLINE: 'polyline', POLYLINE: 'polyline', PL: 'polyline',
+          CIRCLE: 'circle', C: 'circle', RECTANGLE: 'rectangle', RECTANG: 'rectangle', REC: 'rectangle',
+          ARC: 'arc', A: 'arc', ELLIPSE: 'ellipse', EL: 'ellipse', SPLINE: 'spline', SPL: 'spline',
+          TEXT: 'text', MTEXT: 'text', HATCH: 'hatch', H: 'hatch', DIM: 'dimension',
+          MOVE: 'move', M: 'move', COPY: 'copy', CO: 'copy', SELECT: 'select', PAN: 'pan', DIST: 'measure', MEASURE: 'measure',
+        };
+        if (command && kjdrawEditorRef.current && commandTools[command]) {
+          kjdrawEditorRef.current.setTool(commandTools[command]);
+          setMessage('KJDraw command active: ' + command + '.');
+        } else if (command === 'UNDO' && kjdrawEditorRef.current) void kjdrawEditorRef.current.undo();
+        else if ((command === 'REDO' || command === 'U') && kjdrawEditorRef.current) void kjdrawEditorRef.current.redo();
+        else if (value) executeCadCommand(value);
         else executeCadCommand('');
         return;
       }
@@ -791,6 +847,17 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         return;
       }
       if (data.type === 'AQUACAD_POINTER') {
+        const kjCanvas = kjdrawEditorRef.current?.element.querySelector('canvas');
+        if (kjCanvas) {
+          const rect = kjCanvas.getBoundingClientRect();
+          const clientX = rect.left + Math.max(0, Math.min(1, Number(data.x) || 0)) * rect.width;
+          const clientY = rect.top + Math.max(0, Math.min(1, Number(data.y) || 0)) * rect.height;
+          const init = { bubbles: true, cancelable: true, clientX, clientY, button: Number(data.button) || 0, pointerId: Number(data.pointerId) || 1, pointerType: 'mouse' };
+          if (String(data.phase).startsWith('pointer')) kjCanvas.dispatchEvent(new PointerEvent(String(data.phase), init));
+          else if (data.phase === 'click') kjCanvas.dispatchEvent(new MouseEvent('click', init));
+          else if (data.phase === 'wheel') kjCanvas.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, clientX, clientY, deltaY: Number(data.deltaY) || 0 }));
+          return;
+        }
         const svg = svgRef.current;
         if (!svg) return;
         const rect = svg.getBoundingClientRect();
@@ -1725,6 +1792,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         coordinateSystem: calibratedMetresPerUnit ? 'calibrated-local-grid' : 'legacy-unscaled-drawing-units',
         calibratedMetresPerUnit,
         viewport: viewBox,
+        kjdrawDocument: kjdrawProject?.document.serialize(),
         format: 'RayanAqua CAD v3',
         updatedAt: new Date().toISOString(),
       });
@@ -3797,8 +3865,15 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
   if (!useV3Shell) return engineWorkspace;
   return (
     <>
-      <div className="aquacad-v3-shell-frame" style={{ width: '100%', height: '78vh', minHeight: 640, maxHeight: '1000px', overflow: 'hidden', border: '1px solid #415062', borderRadius: 4 }}>
+      <div className="aquacad-v3-shell-frame" style={{ width: '100%', height: '78vh', minHeight: 640, maxHeight: '1000px', overflow: 'hidden', border: '1px solid #415062', borderRadius: 4, position: 'relative' }}>
         <iframe ref={v3FrameRef} title="AquaCAD Workspace Shell V3" src="/aquacad-workspace-shell-v3.html" onLoad={() => v3FrameRef.current?.contentWindow?.postMessage({ type: 'AQUACAD_ENGINE_STATUS', message: message || 'Project CAD engine connected.' }, window.location.origin)} style={{ width: '100%', height: '100%', display: 'block', border: 0 }} />
+        {kjdrawProject && kjdrawViewport.width > 0 && <div className="aquacad-kjdraw-viewport" style={{ position: 'absolute', left: kjdrawViewport.left, top: kjdrawViewport.top, width: kjdrawViewport.width, height: kjdrawViewport.height, zIndex: 4, pointerEvents: 'none', overflow: 'hidden' }}>
+          <KJDraw ref={kjdrawEditorRef} document={kjdrawProject.document} locale="en" theme="dark" layout="focus" toolbar={false} layers={false} properties={false} grid={true} title="AquaCAD 2D" style={{ width: '100%', height: '100%' }}
+            onReady={editor => { kjdrawEditorRef.current = editor; editor.fit(); }}
+            onChange={event => { const nextShapes = exportAquaCadShapes(event.document) as Shape[]; setShapes(nextShapes); setMessage('KJDraw 2D drawing updated. Save the project to persist the native drawing.'); }}
+            onSelectionChange={event => v3FrameRef.current?.contentWindow?.postMessage({ type: 'AQUACAD_SELECTION_SYNC', selectedIds: [...event.ids] }, window.location.origin)}
+            onError={error => setMessage(error instanceof Error ? 'KJDraw error: ' + error.message : 'KJDraw drawing error.')} />
+        </div>}
       </div>
       <div className="aquacad-engine-bridge" aria-hidden="true" style={{ position: 'fixed', left: -18000, top: 0, width: 1600, height: 1000, opacity: 0, pointerEvents: 'none', zIndex: -1, overflow: 'hidden' }}>
         {engineWorkspace}
