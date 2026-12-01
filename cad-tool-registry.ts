@@ -16,7 +16,7 @@ export type CadToolDefinition = {
   id: string;
   label: string;
   aliases: string[];
-  tab: 'Home'|'Modify'|'Insert'|'Annotate'|'Water Network'|'Analyze'|'View'|'Output';
+  tab: string;
   group: string;
   action: CadToolAction;
   keywords: string[];
