@@ -672,6 +672,20 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
     void loadKJDraw();
     return () => { active = false; };
   }, [projectId, initialData?.kjdrawDocument, initialData?.shapes, initialData?.units]);
+  useEffect(() => {
+    if (!kjdrawProject) return;
+    let active = true;
+    waterCadSyncBusyRef.current = true;
+    const nativeWaterShapes = waterCadToAquaCadShapes(waterCad, calibratedMetresPerUnit || 1);
+    void syncWaterCadShapes(kjdrawProject, nativeWaterShapes).then(() => {
+      if (active) setKjdrawStats({ revision: kjdrawProject.document.revision, entityCount: kjdrawProject.document.listEntities().length });
+    }).catch(error => {
+      if (active) setMessage(error instanceof Error ? 'Water network to KJDraw synchronization failed: ' + error.message : 'Water network to KJDraw synchronization failed.');
+    }).finally(() => {
+      if (active) waterCadSyncBusyRef.current = false;
+    });
+    return () => { active = false; };
+  }, [kjdrawProject, waterCad.components, calibratedMetresPerUnit, waterCadSyncRevision]);
   const useV3Shell = new URLSearchParams(window.location.search).get('cadShell') !== 'react';
   const hostRef = useRef<HTMLDivElement>(null);
   const terrainFileRef = useRef<HTMLInputElement>(null);
