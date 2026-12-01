@@ -32,7 +32,7 @@ import { applyPipeCatalogueEntry, catalogueEntryFromPipe, savePipeCatalogueEntry
 import { applyWaterComponentCatalogueEntry, componentCatalogueEntryFromComponent, saveWaterComponentCatalogueEntry } from './water-component-catalogue';
 import OcctKernelWorkbench, { type SavedOcctModels } from './OcctKernelWorkbench';
 import WaterEngineeringDesignPanel from './WaterEngineeringDesignPanel';
-import { ALL_CAD_TOOL_REGISTRY, findCadTool, searchCadTools, type CadToolAction } from './cad-tool-registry';
+import { ALL_CAD_TOOL_REGISTRY, findCadTool, resolveCadTool, searchCadTools, type CadToolAction } from './cad-tool-registry';
 import { parseCadPointInput } from './cad-command-input';
 
 type Point2D = { x: number; y: number };
@@ -745,11 +745,11 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         return;
       }
       if (data.type === 'AQUACAD_COMMAND') {
-        const tool = findCadTool(String(data.id || ''));
+        const tool = resolveCadTool(String(data.id || ''), String(data.label || ''));
         const paletteByCommand:Record<string,string>={'aq.lay.layer-properties':'Layers','aq.pal.layers-palette':'Layers','aq.prop.properties':'Properties','aq.pal.properties-palette':'Properties','aq.cont.tool-palettes':'Tool Palettes','aq.pal.tool-palettes':'Tool Palettes','aq.cust.tool-palettes':'Tool Palettes','aq.pal.sheet-set-manager':'Sheet Sets','aq.pal.external-references':'External References','aq.pal.model-explorer':'Model Explorer','aq.cont.content-browser':'Blocks'};
         const paletteName=paletteByCommand[String(data.id||'')];
         if(paletteName){v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_PALETTE_OPEN',name:paletteName},window.location.origin);return;}
-        if (tool) executeCadAction(tool.action, tool.label);
+        if (tool) executeCadAction(tool.action, String(data.label || tool.label));
         else setMessage('The V3 shell command ' + String(data.id || '') + ' is not registered in the project engine.');
         return;
       }
