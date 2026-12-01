@@ -2287,7 +2287,6 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
             });
             if(!lines.length)throw new Error('No hatch lines were generated. Check that the selected boundary is closed and increase the hatch spacing.');
             previewDrawing([...shapes,...lines],operation);
-          }
           } else if (operation === 'OFFSET') {
             if (selectedShapes.length !== 1 || !['line', 'polyline'].includes(selectedShapes[0].type)) throw new Error('OFFSET requires one selected line or polyline.');
             const entity = selectedShapes[0];
