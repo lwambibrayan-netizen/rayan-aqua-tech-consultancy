@@ -56,7 +56,6 @@ type Shape = {
   blockDefinitionId?: string;
   blockInstanceId?: string;
   blockName?: string;
-  fillOpacity?: number;
 };
 type Props = {
   projectId: string;
@@ -1557,7 +1556,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
       : layout));
   }
   function runEngineeringAudit() {
-    const result = auditEngineeringDrawing({ drafting: { ...drafting, dimensionStyle }, blockDefinitions, blockInstances, layerStates, cadTables, tableStyle, annotationStyles, pdfUnderlay, waterCad, shapes, metresPerDrawingUnit: calibratedMetresPerUnit, paperLayouts, layerStandard: layerTemplate, dimensionStyle });
+    const result = auditEngineeringDrawing({ drafting: { ...drafting, dimensionStyle }, waterCad, shapes, metresPerDrawingUnit: calibratedMetresPerUnit, paperLayouts, layerStandard: layerTemplate, dimensionStyle });
     setEngineeringAudit(result);
     setMessage('Engineering drawing audit completed: ' + result.status + ' · ' + result.errors + ' errors · ' + result.warnings + ' warnings.');
   }
