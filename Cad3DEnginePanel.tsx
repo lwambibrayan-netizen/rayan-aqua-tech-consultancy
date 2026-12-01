@@ -4045,7 +4045,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         <div className="panel" style={{ padding: 12 }}>
           <strong>Interactive 3D model viewport</strong>
           <span className="muted" style={{ fontSize: 12 }}> Drag to orbit · scroll/pinch to zoom</span>
-          <div ref={hostRef} style={{ width: '100%', height: 'min(65vh, 620px)', minHeight: 350, marginTop: 10, borderRadius: 8, overflow: 'hidden' }} />
+          <p className="muted" style={{ fontSize: 12 }}>The Three.js engineering viewport is rendered in the visible V3 workspace.</p>
           <OcctKernelWorkbench initialModels={occtStepModels} onModelsChange={setOcctStepModels} commandRequest={occtCommandRequest} />
           <p className="muted" style={{ fontSize: 12 }}>
             {waterCad.horizontalUnits==='unknown'
@@ -4124,7 +4124,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
           .aquacad-kjdraw-viewport .kjwb .workspace { width: 100% !important; min-height: 0 !important; grid-template-rows: minmax(0, 1fr) !important; }
           .aquacad-kjdraw-viewport .kjwb .canvas-wrap { width: 100% !important; min-height: 0 !important; }
         `}</style>
-        {kjdrawProject && kjdrawViewport.width > 0 && <div className="aquacad-kjdraw-viewport" data-kjdraw-document-id={kjdrawProject.document.id} data-kjdraw-revision={kjdrawStats.revision} data-kjdraw-entity-count={kjdrawStats.entityCount} data-kjdraw-water-entity-count={waterCadToAquaCadShapes(waterCad, calibratedMetresPerUnit || 1).length} data-selected-water-id={selectedWaterId} style={{ position: 'absolute', left: kjdrawViewport.left, top: kjdrawViewport.top, width: kjdrawViewport.width, height: Math.max(0, kjdrawViewport.height - 90), zIndex: 4, pointerEvents: 'auto', overflow: 'hidden' }}>
+        {kjdrawProject && kjdrawViewport.width > 0 && <div className="aquacad-kjdraw-viewport" data-kjdraw-document-id={kjdrawProject.document.id} data-kjdraw-revision={kjdrawStats.revision} data-kjdraw-entity-count={kjdrawStats.entityCount} data-kjdraw-water-entity-count={waterCadToAquaCadShapes(waterCad, calibratedMetresPerUnit || 1).length} data-selected-water-id={selectedWaterId} style={{ position: 'absolute', left: kjdrawViewport.left, top: kjdrawViewport.top, width: kjdrawViewport.width, height: Math.max(0, kjdrawViewport.height - 90), zIndex: 4, pointerEvents: 'auto', overflow: 'hidden', display: view === '2d' ? 'block' : 'none' }}>
           <KJDraw ref={kjdrawEditorRef} document={kjdrawProject.document} locale="en" theme="dark" layout="focus" toolbar={false} layers={false} properties={false} grid={true} title="AquaCAD 2D" style={{ width: '100%', height: '100%' }}
             onReady={editor => { kjdrawEditorRef.current = editor; editor.fit(); setKjdrawStats({ revision: editor.document?.revision ?? 0, entityCount: editor.document?.listEntities().length ?? 0 }); }}
             onChange={event => {
@@ -4177,6 +4177,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
             onSelectionChange={event => { const ids = [...event.ids]; const waterId = ids.find(id => id.startsWith('water-')); const drawingIds = ids.filter(id => !id.startsWith('water-')); setSelectedWaterId(waterId ? waterId.slice('water-'.length) : ''); setSelectedShapeIds(drawingIds); setSelectedShapeId(drawingIds[0] || ''); }}
             onError={error => setMessage(error instanceof Error ? 'KJDraw error: ' + error.message : 'KJDraw drawing error.')} />
         </div>}
+        {view === '3d' && kjdrawViewport.width > 0 && <div className="aquacad-3d-engine-viewport" data-aquacad-3d-viewport="true" ref={hostRef} style={{ position: 'absolute', left: kjdrawViewport.left, top: kjdrawViewport.top, width: kjdrawViewport.width, height: Math.max(0, kjdrawViewport.height - 90), zIndex: 4, pointerEvents: 'auto', overflow: 'hidden', borderRadius: 4, background: '#edf3f1' }} />}
       </div>
       <div className="aquacad-engine-bridge" aria-hidden="true" style={{ position: 'fixed', left: -18000, top: 0, width: 1600, height: 1000, opacity: 0, pointerEvents: 'none', zIndex: -1, overflow: 'hidden' }}>
         {engineWorkspace}
