@@ -44,6 +44,10 @@ test('master aquaCAD shell replaces legacy chrome and exposes only connected wor
   await expect(ribbon.getByRole('tab', { name: 'Express Tools' })).toBeVisible();
   await expect(ribbon.getByRole('tab', { name: 'Featured Apps' })).toBeVisible();
   await expect(ribbon.getByRole('tab', { name: 'Analyze' })).toHaveCount(0);
+  await ribbon.getByRole('tab', { name: 'Express Tools' }).click();
+  await expect(page.locator('.aquacad-shell .aquacad-ribbon-content').getByRole('button').first()).toBeVisible();
+  await ribbon.getByRole('tab', { name: 'Featured Apps' }).click();
+  await expect(page.locator('.aquacad-shell .aquacad-ribbon-content').getByRole('button', { name: /Run EPANET/ })).toBeVisible();
   await workspace.selectOption('Piping & Aqua');
   await expect(ribbon.getByRole('tab', { name: 'Piping' })).toBeVisible();
   await expect(ribbon.getByRole('tab', { name: 'Aqua' })).toBeVisible();
@@ -563,7 +567,7 @@ test('3D pipe clash review identifies intersecting pipes in the project browser 
   await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
   const ribbon = page.getByRole('tablist', { name: 'AquaCAD ribbon' });
   await page.getByLabel('CAD workspace').selectOption('3D Modeling');
-  await ribbon.getByRole('tab', { name: 'Analyze' }).click();
+  await ribbon.getByRole('tab', { name: '3D Tools' }).click();
   await page.getByRole('button', { name: /Check pipe clashes/ }).click();
   const results = page.getByRole('region', { name: '3D pipe clearance results' });
   await expect(results).toBeVisible();
