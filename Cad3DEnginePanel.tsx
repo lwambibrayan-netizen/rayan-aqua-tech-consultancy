@@ -910,13 +910,11 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         const kjTool = ({
           'aq.draw.line': 'line', 'aq.draw.polyline': 'polyline', 'aq.draw.circle': 'circle',
           'aq.draw.rectangle': 'rectangle', 'aq.draw.arc': 'arc', 'aq.draw.ellipse': 'ellipse',
-          'aq.draw.spline': 'spline', 'aq.draw.polygon': 'polygon', 'aq.draw.point': 'point',
-          'aq.draw.ray': 'ray', 'aq.draw.xline': 'xline', 'aq.draw.leader': 'leader',
-          'aq.draw.text': 'text', 'aq.ann.text': 'text',
+          'aq.draw.spline': 'spline', 'aq.draw.text': 'text', 'aq.ann.text': 'text',
           'aq.ann.single-line-text': 'text', 'aq.draw.hatch': 'hatch',
           'aq.draw.dimension': 'dimension', 'aq.mod.move': 'move', 'aq.mod.copy': 'copy',
           'aq.select': 'select', 'aq.nav.pan': 'pan', 'aq.inq.measure': 'measure',
-        } as Record<string, 'line'|'polyline'|'circle'|'rectangle'|'arc'|'ellipse'|'spline'|'polygon'|'point'|'ray'|'xline'|'leader'|'text'|'hatch'|'dimension'|'move'|'copy'|'select'|'pan'|'measure'>)[id];
+        } as Record<string, 'line'|'polyline'|'circle'|'rectangle'|'arc'|'ellipse'|'spline'|'text'|'hatch'|'dimension'|'move'|'copy'|'select'|'pan'|'measure'>)[id];
         if (kjTool && editor) {
           editor.setTool(kjTool);
           setMessage('KJDraw 2D engine: ' + String(data.label || kjTool) + ' tool active.');
@@ -936,9 +934,8 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         const commandTools: Record<string, 'line'|'polyline'|'circle'|'rectangle'|'arc'|'ellipse'|'spline'|'text'|'hatch'|'dimension'|'move'|'copy'|'select'|'pan'|'measure'> = {
           LINE: 'line', L: 'line', PLINE: 'polyline', POLYLINE: 'polyline', PL: 'polyline',
           CIRCLE: 'circle', C: 'circle', RECTANGLE: 'rectangle', RECTANG: 'rectangle', REC: 'rectangle',
-          POLYGON: 'polygon', POL: 'polygon', POINT: 'point', PO: 'point', RAY: 'ray', XLINE: 'xline',
           ARC: 'arc', A: 'arc', ELLIPSE: 'ellipse', EL: 'ellipse', SPLINE: 'spline', SPL: 'spline',
-          TEXT: 'text', MTEXT: 'text', HATCH: 'hatch', H: 'hatch', DIM: 'dimension', LEADER: 'leader', MLEADER: 'leader',
+          TEXT: 'text', MTEXT: 'text', HATCH: 'hatch', H: 'hatch', DIM: 'dimension', MLEADER: 'leader',
           MOVE: 'move', M: 'move', COPY: 'copy', CO: 'copy', SELECT: 'select', PAN: 'pan', DIST: 'measure', MEASURE: 'measure',
         };
         if ((command === 'NEW' || command === 'N' || command === 'QNEW') && kjdrawEditorRef.current) {
