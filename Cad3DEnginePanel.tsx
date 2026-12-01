@@ -2507,7 +2507,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
               ? ['Home','3D Tools','Insert','Annotate','View','Manage','Output','Add-ins','Collaborate','Express Tools','Featured Apps']
               : workspace === 'Piping & Aqua'
                 ? ['Home','Insert','Annotate','Parametric','View','Piping','P&ID','Aqua','Manage','Output','Add-ins','Collaborate','Express Tools','Featured Apps']
-                : ['Home','Insert','Annotate','View','Manage','Output']).map((label:string) => ({id:label,label})) as Array<{id:string;label:string}>).map(tab => <button key={tab.label} type="button" role="tab" aria-selected={ribbonTab===tab.id && !tab.disabled} aria-disabled={Boolean(tab.disabled)} disabled={Boolean(tab.disabled)} className={ribbonTab===tab.id && !tab.disabled?'active':''} onClick={()=>{if(!tab.disabled)setRibbonTab(tab.id as typeof ribbonTab);}}>{tab.label}</button>)}
+                : ['Home','Insert','Annotate','View','Manage','Output']).map((label:string) => ({id:label,label})) as Array<{id:string;label:string}>).map(tab => <button key={tab.label} type="button" role="tab" aria-selected={ribbonTab===tab.id} className={ribbonTab===tab.id?'active':''} onClick={()=>setRibbonTab(tab.id as typeof ribbonTab)}>{tab.label}</button>)}
         </div>
         <div className="aquacad-ribbon-content">
           <input ref={fileRef} type="file" accept=".dxf,.json" hidden onChange={event => importFile(event.target.files?.[0])} />
