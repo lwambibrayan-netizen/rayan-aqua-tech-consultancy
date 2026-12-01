@@ -244,3 +244,103 @@ export function exportAquaCadShapes(document: KJDocument): AquaCad2DShape[] {
   }
   return shapes;
 }
+
+function waterLayerName(kind: WaterCadComponent['kind']): string {
+  if (kind === 'pipe') return 'WATER_PIPE';
+  if (kind === 'valve') return 'WATER_VALVE';
+  if (kind === 'chamber') return 'WATER_CHAMBER';
+  if (['tank', 'reservoir', 'source', 'hydrant'].includes(kind)) return 'WATER_STRUCTURE';
+  if (['junction'].includes(kind)) return 'WATER_NETWORK';
+  return 'WATER_FITTING';
+}
+
+/** Project water-network geometry into the native 2D drawing coordinate system. */
+export function waterCadToAquaCadShapes(
+  document: WaterCadDocument,
+  metresPerDrawingUnit = 1,
+): AquaCad2DShape[] {
+  const scale = 1 / (Number.isFinite(metresPerDrawingUnit) && metresPerDrawingUnit > 0 ? metresPerDrawingUnit : 1);
+  return document.components.flatMap(component => {
+    const origin = component.geometry[0];
+    if (!origin) return [];
+    const id = 'watercad-' + component.id;
+    const layer = waterLayerName(component.kind);
+    const color = component.kind === 'pipe' ? '#087e83' : component.kind === 'valve' ? '#d04d3f' : component.kind === 'pump' ? '#d97706' : '#397c9b';
+    if (component.kind === 'pipe' && component.geometry.length > 1) {
+      return [{
+        id, type: 'polyline' as const,
+        points: component.geometry.map(point => ({ x: point.x * scale, y: point.y * scale })),
+        layer, color, lineWeightMm: 0.35, closed: false,
+      }];
+    }
+    if (component.kind === 'chamber') {
+      const halfLength = Math.max(0.1, Number(component.properties.chamberLengthM ?? 1.2) / 2) * scale;
+      const halfWidth = Math.max(0.1, Number(component.properties.chamberWidthM ?? 1) / 2) * scale;
+      return [{
+        id, type: 'rect' as const,
+        points: [
+          { x: (origin.x * scale) - halfLength, y: (origin.y * scale) - halfWidth },
+          { x: (origin.x * scale) + halfLength, y: (origin.y * scale) + halfWidth },
+        ],
+        layer, color, lineWeightMm: 0.35, closed: true,
+      }];
+    }
+    const radiusM = component.kind === 'tank' || component.kind === 'reservoir'
+      ? Math.max(0.25, Number(component.properties.tankDiameterM ?? 7) / 2)
+      : component.kind === 'pump' ? 0.3
+      : Math.max(0.15, Number(component.properties.nominalDiameterMm ?? 100) / 2000);
+    return [{
+      id, type: 'circle' as const,
+      points: [{ x: origin.x * scale, y: origin.y * scale }],
+      radius: radiusM * scale,
+      layer, color, lineWeightMm: 0.35,
+    }];
+  });
+}
+
+/** Keep the native KJDraw project document aligned with the separate hydraulic component model. */
+export async function syncWaterCadShapes(
+  target: KJDrawProjectDocument,
+  shapes: readonly AquaCad2DShape[],
+): Promise<void> {
+  const expectedIds = new Set(shapes.map(shape => shape.id));
+  const existingEntities = target.document.listEntities();
+  const existingWaterEntities = existingEntities.filter(entity => entity.id.startsWith('watercad-'));
+  const obsoleteIds = existingWaterEntities.filter(entity => !expectedIds.has(entity.id)).map(entity => entity.id);
+  if (obsoleteIds.length) {
+    await target.sdk.executeCommand('ERASE', { ids: obsoleteIds }, { document: target.document });
+  }
+  const currentById = new Map(target.document.listEntities().map(entity => [entity.id, entity]));
+  const missing: AquaCad2DShape[] = [];
+  for (const shape of shapes) {
+    const entity = currentById.get(shape.id);
+    if (!entity) { missing.push(shape); continue; }
+    const layerId = await resolveLayerId(target.sdk, target.document, shape.layer || '0', new Map());
+    let payload: Record<string, unknown>;
+    if (shape.type === 'circle') {
+      if (!shape.points[0] || !(Number(shape.radius) > 0)) continue;
+      payload = { center: point3(shape.points[0]), radius: shape.radius };
+    } else if (shape.type === 'line') {
+      if (shape.points.length < 2) continue;
+      payload = { start: point3(shape.points[0]), end: point3(shape.points[1]) };
+    } else {
+      const points = shape.type === 'rect' && shape.points.length >= 2
+        ? [shape.points[0], { x: shape.points[1].x, y: shape.points[0].y }, shape.points[1], { x: shape.points[0].x, y: shape.points[1].y }]
+        : shape.points;
+      if (points.length < 2) continue;
+      payload = { vertices: points.map(point => ({ point: point3(point), bulge: 0 })), closed: shape.type === 'rect' || !!shape.closed };
+    }
+    if (layerId) payload.layerId = layerId;
+    if (shape.color && /^#[0-9a-f]{6}$/i.test(shape.color)) {
+      payload.color = 256;
+      payload.trueColor = Number.parseInt(shape.color.slice(1), 16);
+    }
+    if (Number.isFinite(shape.lineWeightMm) && Number(shape.lineWeightMm) >= 0) payload.lineweight = Math.round(Number(shape.lineWeightMm) * 100);
+    const currentPayload = entity.payload as Record<string, unknown>;
+    const changed = Object.entries(payload).some(([key, value]) => JSON.stringify(currentPayload[key]) !== JSON.stringify(value));
+    if (changed) {
+      await target.sdk.executeCommand('PROPERTIES', { ids: [shape.id], patch: { payload } }, { document: target.document });
+    }
+  }
+  if (missing.length) await importAquaCadShapes(target, missing);
+}
