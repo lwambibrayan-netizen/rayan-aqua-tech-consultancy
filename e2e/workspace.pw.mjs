@@ -14,7 +14,24 @@ const user = {
 };
 
 test('AquaCAD V3 shell routes real 2D drafting, properties, undo and persistence through KJDraw', async ({ page }) => {
-  const workspace = await prepareWorkspace(page);
+  const initialDrawing = {
+    shapes: [],
+    units: 'm',
+    waterCad: {
+      schemaVersion: 1,
+      units: 'm',
+      verticalDatum: 'E2E project datum',
+      horizontalCrs: 'LOCAL_METRIC',
+      horizontalUnits: 'm',
+      components: [{
+        id: 'PIPE-01',
+        kind: 'pipe',
+        geometry: [{ x: 0, y: 0, z: 0 }, { x: 10, y: 0, z: 0 }],
+        properties: { tag: 'PIPE-01', description: 'KJDraw linked water pipe', material: 'HDPE', nominalDiameterMm: 110, internalDiameterMm: 96, pressureClass: 'PN16' },
+      }],
+    },
+  };
+  const workspace = await prepareWorkspace(page, initialDrawing);
   await page.goto('/');
   await page.getByRole('button', { name: /Projects/ }).first().click();
   await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
@@ -32,12 +49,17 @@ test('AquaCAD V3 shell routes real 2D drafting, properties, undo and persistence
 
   const kjCanvas = page.locator('.aquacad-kjdraw-viewport canvas[data-canvas]');
   await expect(kjCanvas).toBeVisible();
-  await expect(page.locator('.aquacad-kjdraw-viewport')).toHaveAttribute('data-kjdraw-document-id', /voi|project|00000000/i);
+  const kjViewport = page.locator('.aquacad-kjdraw-viewport');
+  await expect(kjViewport).toHaveAttribute('data-kjdraw-document-id', /voi|project|00000000/i);
+  await expect(kjViewport).toHaveAttribute('data-kjdraw-water-entity-count', '1');
+  await expect(kjViewport).toHaveAttribute('data-kjdraw-entity-count', '1');
+  await kjCanvas.click({ position: { x: 638, y: 170 } });
+  await expect(kjViewport).toHaveAttribute('data-selected-water-id', 'PIPE-01');
 
   await frame.getByRole('button', { name: 'Line', exact: true }).first().click();
   await kjCanvas.click({ position: { x: 140, y: 140 } });
   await kjCanvas.click({ position: { x: 300, y: 140 } });
-  await expect(page.locator('.aquacad-kjdraw-viewport')).toHaveAttribute('data-kjdraw-entity-count', '1');
+  await expect(page.locator('.aquacad-kjdraw-viewport')).toHaveAttribute('data-kjdraw-entity-count', '2');
   await frame.locator('#ci').fill('SELECT');
   await frame.locator('#ci').press('Enter');
   await kjCanvas.click({ position: { x: 220, y: 140 } });
@@ -56,11 +78,12 @@ test('AquaCAD V3 shell routes real 2D drafting, properties, undo and persistence
   await frame.locator('#ci').press('Enter');
   await frame.locator('#ci').fill('490,260');
   await frame.locator('#ci').press('Enter');
-  await expect(page.locator('.aquacad-kjdraw-viewport')).toHaveAttribute('data-kjdraw-entity-count', '2');
+  await expect(page.locator('.aquacad-kjdraw-viewport')).toHaveAttribute('data-kjdraw-entity-count', '3');
 
   await frame.locator('#ci').fill('SAVE');
   await frame.locator('#ci').press('Enter');
   await expect.poll(() => workspace.getSavedCadDocument()?.shapes?.length ?? 0).toBe(2);
+  await expect.poll(() => workspace.getSavedCadDocument()?.waterCad?.components?.length ?? 0).toBe(1);
   await expect.poll(() => workspace.getSavedCadDocument()?.kjdrawDocument?.length ?? 0).toBeGreaterThan(100);
   await expect.poll(() => workspace.getSavedCadDocument()?.shapes?.find(shape => shape.type === 'line')?.color).toBe('#e53935');
   await expect.poll(() => workspace.getSavedCadDocument()?.shapes?.find(shape => shape.type === 'line')?.lineType).toBe('DASHED');
@@ -69,14 +92,16 @@ test('AquaCAD V3 shell routes real 2D drafting, properties, undo and persistence
   await frame.locator('#exitCad').click();
   await expect(page.getByRole('button', { name: /CAD & 3D workspace/ })).toBeVisible();
   await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
-  await expect(page.locator('.aquacad-kjdraw-viewport')).toHaveAttribute('data-kjdraw-entity-count', '2');
+  await expect(page.locator('.aquacad-kjdraw-viewport')).toHaveAttribute('data-kjdraw-entity-count', '3');
+  await expect(page.locator('.aquacad-kjdraw-viewport')).toHaveAttribute('data-kjdraw-water-entity-count', '1');
   await expect(page.locator('.aquacad-kjdraw-viewport')).toHaveAttribute('data-kjdraw-document-id', /00000000-0000-4000-8000-000000000002/);
 
   const reopenedFrame = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
   page.once('dialog', dialog => dialog.accept());
   await reopenedFrame.locator('#ci').fill('NEW');
   await reopenedFrame.locator('#ci').press('Enter');
-  await expect(page.locator('.aquacad-kjdraw-viewport')).toHaveAttribute('data-kjdraw-entity-count', '0');
+  await expect(page.locator('.aquacad-kjdraw-viewport')).toHaveAttribute('data-kjdraw-entity-count', '1');
+  await expect(page.locator('.aquacad-kjdraw-viewport')).toHaveAttribute('data-kjdraw-water-entity-count', '1');
   await reopenedFrame.locator('#exitCad').click();
   await expect(page.getByRole('button', { name: /CAD & 3D workspace/ })).toBeVisible();
 });
