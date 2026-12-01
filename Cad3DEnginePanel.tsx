@@ -2428,7 +2428,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
               <button disabled={!selectedShapes.length} onClick={()=>executeCadAction('open-modify','Rotate')}><i>⟳</i><span>Apply Rotate</span></button>
               <button disabled={!selectedShapes.length} onClick={()=>executeCadAction('open-modify','Scale')}><i>⤢</i><span>Apply Scale</span></button>
               <button disabled={!previewShapes} onClick={commitPreview}><i>✓</i><span>Commit Preview</span></button>
-              <button disabled={!previewShapes} onClick={cancelPreview}><i>×</i><span>Cancel Preview</span></button>
+              <button disabled={!previewShapes} onClick={()=>{setPreviewShapes(null);setMessage('Preview cancelled.')}}><i>×</i><span>Cancel Preview</span></button>
             </div><small className="muted">These controls drive the existing geometry and preview engine. Persistent geometric constraint equations are not yet implemented; this tab does not claim solver-based parametrics.</small></div>}
             {ribbonTab==='Collaborate' && <div className="aquacad-ribbon-group"><strong>Project exchange & review</strong><div className="aquacad-tool-grid">
               <button onClick={saveDrawing} disabled={busy}><i>▣</i><span>Save project drawing</span></button>
