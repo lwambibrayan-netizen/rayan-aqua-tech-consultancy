@@ -1454,8 +1454,8 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
     try {
       const text = await file.text();
       let importedShapes: Shape[] = [];
-      let importedAnnotations: DraftingAnnotation[] = [];
-      let importedLayers: DraftingLayer[] = [];
+      let importedAnnotations: DraftAnnotation[] = [];
+      let importedLayers: LayerStandard[] = [];
       if (file.name.toLowerCase().endsWith('.json')) {
         const data = JSON.parse(text).shapes;
         if (!Array.isArray(data) || !data.length) throw new Error('No supported drawing entities in this file.');
