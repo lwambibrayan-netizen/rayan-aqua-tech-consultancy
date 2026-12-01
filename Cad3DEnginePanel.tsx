@@ -531,7 +531,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
   const [draft, setDraft] = useState<Point2D[]>([]);
   const [view, setView] = useState<'2d' | '3d'>('2d');
   const [workspace, setWorkspace] = useState<'Drafting & Annotation'|'3D Modeling'|'Piping & Aqua'|'Basics'>('Drafting & Annotation');
-  const [ribbonTab, setRibbonTab] = useState<'Home'|'Modify'|'Insert'|'Annotate'|'Drafting'|'Water Network'|'3D Modeling'|'Analyze'|'View'|'Output'|'Manage'|'Parametric'|'Collaborate'|'Add-ins'|'P&ID'>('Home');
+  const [ribbonTab, setRibbonTab] = useState<'Home'|'Modify'|'Insert'|'Annotate'|'Drafting'|'Water Network'|'3D Modeling'|'3D Tools'|'Piping'|'Aqua'|'Analyze'|'View'|'Output'|'Manage'|'Parametric'|'Collaborate'|'Add-ins'|'P&ID'|'Express Tools'|'Featured Apps'>('Home');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [commandLine, setCommandLine] = useState('');
   const [layer, setLayer] = useState('0');
@@ -2062,7 +2062,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
       case 'water-valve': addWaterComponent('valve'); break;
       case 'water-pump': addWaterComponent('pump'); break;
       case 'water-tank': addWaterComponent('tank'); break;
-      case 'run-epanet': setRibbonTab('Analyze'); void runProjectHydraulics(); break;
+      case 'run-epanet': setRibbonTab('Aqua'); void runProjectHydraulics(); break;
       case 'import-epanet': setEpanetImportMode('replace'); epanetFileRef.current?.click(); break;
       case 'export-epanet': downloadEpanetInput(); break;
       case 'export-dxf': downloadDxf(); break;
@@ -2079,7 +2079,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
         catch (error) { setMessage(error instanceof Error ? error.message : 'Isometric export failed.'); }
         break;
       case 'export-boq': downloadWaterBoq(); break;
-      case 'clash-check': setRibbonTab('Analyze'); runPipeClashCheck(); break;
+      case 'clash-check': setRibbonTab('Aqua'); runPipeClashCheck(); break;
       case 'drawing-audit': setRibbonTab('Manage'); runEngineeringAudit(); break;
       case 'open-modify': {
         setRibbonTab('Home');
@@ -2136,7 +2136,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
         break;
       }
       case 'open-manage': setRibbonTab('Manage'); setMessage('Layer and drawing management controls opened.'); break;
-      case 'open-water-network': setRibbonTab('Water Network'); break;
+      case 'open-water-network': setRibbonTab('Piping'); break;
       case 'open-view': setRibbonTab('View'); break;
       case 'open-output': setRibbonTab('Output'); break;
       case 'open-annotate': setRibbonTab('Annotate'); break;
@@ -2220,7 +2220,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
         <form className="aquacad-shell-search" role="search" onSubmit={event=>{event.preventDefault();executeCadCommand(commandLine);}}><span aria-hidden="true">⌕</span><input value={commandLine} onChange={event=>setCommandLine(event.target.value)} placeholder="Search commands…  (Ctrl+K)" aria-label="Search commands" autoComplete="off"/><kbd>↵</kbd>{commandLine.trim()&&commandMatches.length>0&&<div className="aquacad-shell-search-results" role="listbox">{commandMatches.slice(0,9).map(tool=><button type="button" role="option" key={tool.id} onClick={()=>{executeCadAction(tool.action,tool.label);setCommandLine('');}}><span>{tool.label}</span><small>{tool.tab} · {tool.group}</small></button>)}</div>}</form>
         <div className="aquacad-title-actions">
           <label className="aquacad-workspace-picker">Workspace
-            <select aria-label="CAD workspace" value={workspace} onChange={event=>{const next=event.target.value as typeof workspace;setWorkspace(next);const allowed=next==='Drafting & Annotation'?['Home','Insert','Annotate','Parametric','View','Manage','Output','Collaborate','Add-ins']:next==='3D Modeling'?['Home','Insert','3D Modeling','Analyze','View','Manage','Output']:next==='Piping & Aqua'?['Home','Insert','Annotate','Water Network','Analyze','View','Manage','Output','P&ID']:['Home','View'];if(!allowed.includes(ribbonTab))setRibbonTab('Home');}}>
+            <select aria-label="CAD workspace" value={workspace} onChange={event=>{const next=event.target.value as typeof workspace;setWorkspace(next);const allowed=next==='Drafting & Annotation'?['Home','Insert','Annotate','Parametric','View','Manage','Output','Add-ins','Collaborate','Express Tools','Featured Apps']:next==='3D Modeling'?['Home','3D Tools','Insert','Annotate','View','Manage','Output','Add-ins','Collaborate','Express Tools','Featured Apps']:next==='Piping & Aqua'?['Home','Insert','Annotate','Parametric','View','Piping','P&ID','Aqua','Manage','Output','Add-ins','Collaborate','Express Tools','Featured Apps']:['Home','Insert','Annotate','View','Manage','Output'];if(!allowed.includes(ribbonTab))setRibbonTab('Home');}}>
               <option>Drafting &amp; Annotation</option><option>3D Modeling</option><option>Piping &amp; Aqua</option><option>Basics</option>
             </select>
           </label>
@@ -2358,7 +2358,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
                 <button onClick={()=>setDraftTool('none')}><i>×</i><span>Cancel</span></button>
               </div></div>
             </>}
-            {ribbonTab==='Water Network' && <>
+            {(ribbonTab==='Piping'||ribbonTab==='Water Network') && <>
               <div className="aquacad-ribbon-group"><strong>Pipes & Fittings</strong><div className="aquacad-tool-grid">
                 {([['━','Pipe','pipe'],['┐','Bend','bend'],['┬','Tee','tee'],['▷','Reducer','reducer']] as const).map(([icon,label,kind])=><button key={kind} onClick={()=>addWaterComponent(kind)}><i>{icon}</i><span>{label}</span></button>)}
               </div></div>
@@ -2374,16 +2374,16 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
                 <button onClick={()=>addWaterComponent('chamber')}><i>▯</i><span>Chamber</span></button>
               </div></div>
             </>}
-            {ribbonTab==='3D Modeling' && <div className="aquacad-ribbon-group"><strong>3D workspace</strong><div className="aquacad-tool-grid">
+            {(ribbonTab==='3D Tools'||ribbonTab==='3D Modeling') && <div className="aquacad-ribbon-group"><strong>3D workspace</strong><div className="aquacad-tool-grid">
               <button className={view==='3d'?'selected':''} onClick={()=>setView('3d')}><i>▣</i><span>3D Model</span></button>
               <button className={view==='2d'?'selected':''} onClick={()=>setView('2d')}><i>▱</i><span>2D Wireframe</span></button>
               <button className={view==='3d'?'selected':''} onClick={()=>setView('3d')}><i>⤢</i><span>Open 3D View</span></button>
             </div></div>}
-            {ribbonTab==='3D Modeling' && <div className="aquacad-ribbon-group"><strong>Terrain & Elevation</strong><div className="aquacad-tool-grid">
+            {(ribbonTab==='3D Tools'||ribbonTab==='3D Modeling') && <div className="aquacad-ribbon-group"><strong>Terrain & Elevation</strong><div className="aquacad-tool-grid">
               <button onClick={()=>void fetchTerrainSurfaceFromGis()} disabled={terrainTransferBusy || !gisFeatures.length}><i>▤</i><span>{terrainTransferBusy?'Fetching DEM…':'Fetch DEM from GIS'}</span></button>
               <button onClick={()=>terrainFileRef.current?.click()}><i>⇩</i><span>Import Terrain Grid</span></button>
             </div><small className="muted">{terrainGrid ? 'Terrain loaded · '+terrainGrid.width+' × '+terrainGrid.height+' · '+terrainGrid.crs : 'Fetch a DEM clipped to the saved GIS project features.'}</small></div>}
-            {ribbonTab==='Analyze' && <>
+            {(ribbonTab==='Aqua'||ribbonTab==='Analyze') && <>
               <div className="aquacad-ribbon-group"><strong>3D Pipe Clearance</strong><div className="aquacad-tool-grid">
                 <label>Minimum clearance (m)<input aria-label="Minimum pipe clearance metres" type="number" min="0" step="0.01" value={clashClearanceM} onChange={event=>setClashClearanceM(Number(event.target.value))}/></label>
                 <button onClick={runPipeClashCheck} disabled={!waterCad.components.some(component=>component.kind==='pipe')}><i>⚠</i><span>Check pipe clashes</span></button>
@@ -2440,6 +2440,9 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
               <button onClick={()=>{const payload=JSON.stringify(ALL_CAD_TOOL_REGISTRY,null,2);const url=URL.createObjectURL(new Blob([payload],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='rayanaqua-cad-tool-registry.json';a.click();URL.revokeObjectURL(url);setMessage('Current connected CAD command registry exported.');}}><i>⇩</i><span>Export command registry</span></button>
               <button onClick={()=>setMessage(ALL_CAD_TOOL_REGISTRY.length+' registered commands are available. Search by command name or alias to run a connected command.') }><i>⌕</i><span>Inspect connected commands</span></button>
             </div><small className="muted">Third-party plugin loading and script execution are not enabled.</small></div>}
+            {(ribbonTab==='Express Tools'||ribbonTab==='Featured Apps') && <div className="aquacad-ribbon-group"><strong>{ribbonTab==='Express Tools'?'Express drafting commands':'Engineering applications'}</strong><div className="aquacad-tool-grid">
+              {ALL_CAD_TOOL_REGISTRY.filter(tool => ribbonTab==='Express Tools' ? ['open-modify','draw-polyline','dimension','text','leader'].includes(tool.action) : ['run-epanet','water-pipe','water-valve','water-pump','water-tank','export-pid','export-boq','export-profile','clash-check','drawing-audit'].includes(tool.action)).slice(0,36).map(tool=><button key={tool.id} type="button" title={tool.id} onClick={()=>executeCadAction(tool.action,tool.label)}><i>◇</i><span>{tool.label}</span></button>)}
+            </div></div>}
             {ribbonTab==='P&ID' && <div className="aquacad-ribbon-group"><strong>Water P&amp;ID documentation</strong><div className="aquacad-tool-grid">
               <button disabled={!waterCad.components.length} onClick={()=>{try{const svg=exportWaterPidSvg(waterCad,projectId+' · Water P&ID');downloadWaterFile('RayanAqua-water-PID.svg',svg,'image/svg+xml');setMessage('P&ID SVG exported from the active project model. Verify tags, connected endpoints and open-end warnings before issue.');}catch(error){setMessage(error instanceof Error?error.message:'P&ID export failed.');}}}><i>PID</i><span>Export P&amp;ID SVG</span></button>
               <button onClick={runEngineeringAudit}><i>✓</i><span>Validate drawing</span></button>
@@ -2599,7 +2602,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
         </div>
       </div>
         </div>}
-        {ribbonTab==='Water Network' && <div className="aquacad-ribbon-extra" data-cad-ribbon-panel="water-network">
+        {(ribbonTab==='Piping'||ribbonTab==='Water Network') && <div className="aquacad-ribbon-extra" data-cad-ribbon-panel="water-network">
       <div className="panel" style={{ padding: 14 }}>
         <span className="eyebrow muted">WATER ENGINEERING OBJECTS</span>
         <h3 style={{ margin: '5px 0' }}>Network component library</h3>
