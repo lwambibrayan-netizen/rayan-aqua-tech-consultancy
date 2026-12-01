@@ -654,6 +654,21 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         }
         return;
       }
+      if (data.type === 'AQUACAD_LAYERS_SYNC') {
+        const incoming=Array.isArray(data.layers)?data.layers:[];
+        setDrafting(current=>{
+          const existing=new Map(current.layers.map(item=>[item.name,item]));
+          const template=current.layers[0];
+          const layers=incoming.map((item:{name:string;color?:string;visible?:boolean;locked?:boolean})=>{
+            const previous=existing.get(item.name)||template;
+            return {...previous,name:item.name,color:item.color||previous.color,visible:item.visible!==false,locked:Boolean(item.locked)};
+          });
+          return {...current,layers:layers.length?layers:current.layers};
+        });
+        if(typeof data.currentLayer==='string'&&data.currentLayer.trim())setLayer(data.currentLayer);
+        setMessage('V3 layer palette changes synchronized to the project CAD engine. Save the drawing to persist the changes.');
+        return;
+      }
       if (data.type === 'AQUACAD_COMMAND') {
         const tool = findCadTool(String(data.id || ''));
         if (tool) executeCadAction(tool.action, tool.label);
