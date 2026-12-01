@@ -944,6 +944,12 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         if ([left, top, width, height].every(Number.isFinite) && width > 0 && height > 0) setKjdrawViewport({ left, top, width, height });
         return;
       }
+      if (data.type === 'AQUACAD_VIEW_CHANGE') {
+        const requestedView = String(data.view || 'TOP').toUpperCase();
+        setView(requestedView === 'TOP' || requestedView === '2D' ? '2d' : '3d');
+        setMessage('AquaCAD viewport changed to ' + requestedView + '.');
+        return;
+      }
       if (data.type === 'AQUACAD_COMMAND') {
         const id = String(data.id || '');
         const editor = kjdrawEditorRef.current;
