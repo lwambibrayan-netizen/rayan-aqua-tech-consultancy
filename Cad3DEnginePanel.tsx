@@ -530,6 +530,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
   const [arcSweepDegrees, setArcSweepDegrees] = useState(90);
   const [draft, setDraft] = useState<Point2D[]>([]);
   const [view, setView] = useState<'2d' | '3d'>('2d');
+  const [workspace, setWorkspace] = useState<'Drafting & Annotation'|'3D Modeling'|'Piping & Aqua'|'Basics'>('Drafting & Annotation');
   const [ribbonTab, setRibbonTab] = useState<'Home'|'Modify'|'Insert'|'Annotate'|'Drafting'|'Water Network'|'3D Modeling'|'Analyze'|'View'|'Output'|'Manage'>('Home');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [commandLine, setCommandLine] = useState('');
@@ -2227,6 +2228,11 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
           <button title="Plot / PDF" onClick={()=>exportSheetSvg(true)}>Plot</button>
         </div>
         <div className="aquacad-title-actions">
+          <label className="aquacad-workspace-picker">Workspace
+            <select aria-label="CAD workspace" value={workspace} onChange={event=>{const next=event.target.value as typeof workspace;setWorkspace(next);const allowed=next==='Drafting & Annotation'?['Home','Modify','Insert','Annotate','Drafting','View','Manage','Output']:next==='3D Modeling'?['Home','Insert','3D Modeling','Analyze','View','Output']:next==='Piping & Aqua'?['Home','Insert','Annotate','Water Network','3D Modeling','Analyze','View','Output']:['Home','View'];if(!allowed.includes(ribbonTab))setRibbonTab('Home');}}>
+              <option>Drafting &amp; Annotation</option><option>3D Modeling</option><option>Piping &amp; Aqua</option><option>Basics</option>
+            </select>
+          </label>
           <span className="aquacad-project-label">PROJECT DRAWING</span>
           {onExitWorkspace && <button className="aquacad-window-button" onClick={onExitWorkspace} title="Return to project workspace">Exit CAD</button>}
           <button className="aquacad-window-button" onClick={toggleCadFullscreen} title={isFullscreen ? 'Exit full screen' : 'Maximize CAD workspace'} aria-label={isFullscreen ? 'Restore CAD workspace' : 'Maximize CAD workspace'}>
@@ -2237,7 +2243,7 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
 
       <div className="aquacad-ribbon">
         <div className="aquacad-ribbon-tabs" role="tablist" aria-label="AquaCAD ribbon">
-          {(['Home','Modify','Insert','Annotate','Drafting','Water Network','3D Modeling','Analyze','View','Output','Manage'] as const).map(tab => <button key={tab} role="tab" aria-selected={ribbonTab===tab} className={ribbonTab===tab?'active':''} onClick={()=>setRibbonTab(tab)}>{tab}</button>)}
+          {((workspace === 'Drafting & Annotation' ? ['Home','Modify','Insert','Annotate','Drafting','View','Manage','Output'] : workspace === '3D Modeling' ? ['Home','Insert','3D Modeling','Analyze','View','Output'] : workspace === 'Piping & Aqua' ? ['Home','Insert','Annotate','Water Network','3D Modeling','Analyze','View','Output'] : ['Home','View']) as Array<'Home'|'Modify'|'Insert'|'Annotate'|'Drafting'|'Water Network'|'3D Modeling'|'Analyze'|'View'|'Output'|'Manage'>).map(tab => <button key={tab} role="tab" aria-selected={ribbonTab===tab} className={ribbonTab===tab?'active':''} onClick={()=>setRibbonTab(tab)}>{tab}</button>)}
         </div>
         <div className="aquacad-ribbon-content">
           <input ref={fileRef} type="file" accept=".dxf,.json" hidden onChange={event => importFile(event.target.files?.[0])} />
