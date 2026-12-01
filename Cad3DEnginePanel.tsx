@@ -870,7 +870,11 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
           TEXT: 'text', MTEXT: 'text', HATCH: 'hatch', H: 'hatch', DIM: 'dimension',
           MOVE: 'move', M: 'move', COPY: 'copy', CO: 'copy', SELECT: 'select', PAN: 'pan', DIST: 'measure', MEASURE: 'measure',
         };
-        if (command && kjdrawEditorRef.current && commandTools[command]) {
+        if ((command === 'ERASE' || command === 'E') && kjdrawEditorRef.current) {
+          const ids = kjdrawEditorRef.current.getSelection();
+          if (ids.length) void kjdrawEditorRef.current.execute('ERASE', { ids });
+          else setMessage('Select one or more KJDraw objects before Erase.');
+        } else if (command && kjdrawEditorRef.current && commandTools[command]) {
           kjdrawEditorRef.current.setTool(commandTools[command]);
           setMessage('KJDraw command active: ' + command + '.');
         } else if (command === 'UNDO' && kjdrawEditorRef.current) void kjdrawEditorRef.current.undo();
