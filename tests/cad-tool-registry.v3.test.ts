@@ -19,9 +19,11 @@ describe('AquaCAD Workspace Shell V3 command bridge', () => {
     const end = html.indexOf(marker, start) + marker.length;
     expect(start).toBeGreaterThanOrEqual(0);
     expect(end).toBeGreaterThan(marker.length);
-    const source = "const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');\n" +
+    const source = "const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+" +
       html.slice(start, end) +
-      "\nJSON.stringify({tools:TOOLS.map(({id,label})=>({id,label})),variants:Object.values(REG).filter(r=>r.parent).map(({id,label})=>({id,label}))})";
+      "
+JSON.stringify({tools:TOOLS.map(({id,label})=>({id,label})),variants:Object.values(REG).filter(r=>r.parent).map(({id,label})=>({id,label}))})";
     const inventory = JSON.parse(runInNewContext(source) as string) as {tools:Array<{id:string;label:string}>;variants:Array<{id:string;label:string}>};
     const unresolvedTools = inventory.tools.filter(command => !resolveCadTool(command.id, command.label));
     const unresolvedVariants = inventory.variants.filter(command => !resolveCadTool(command.id, command.label));
@@ -41,7 +43,11 @@ describe('AquaCAD Workspace Shell V3 command bridge', () => {
     }
   });
 
-  it('routes Layers Delete to layer management instead of deleting drawing entities', () => {\n    expect(findCadTool('aq.lay.delete')?.action).toBe('open-manage');\n  });\n\n  it('resolves shell command aliases when the shell label differs from the engine label', () => {
+  it('routes Layers Delete to layer management instead of deleting drawing entities', () => {
+    expect(findCadTool('aq.lay.delete')?.action).toBe('open-manage');
+  });
+
+  it('resolves shell command aliases when the shell label differs from the engine label', () => {
     expect(resolveCadTool('aq.mod.array', 'Array')?.action).toBe('open-modify');
     expect(resolveCadTool('aq.draw.revision-cloud', 'Revision Cloud')?.action).toBe('draw-revision-cloud');
   });
