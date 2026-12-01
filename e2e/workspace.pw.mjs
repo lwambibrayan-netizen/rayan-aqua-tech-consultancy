@@ -66,11 +66,18 @@ test('AquaCAD V3 shell routes real 2D drafting, properties, undo and persistence
   await expect.poll(() => workspace.getSavedCadDocument()?.shapes?.find(shape => shape.type === 'line')?.lineType).toBe('DASHED');
   await expect.poll(() => workspace.getSavedCadDocument()?.shapes?.find(shape => shape.type === 'line')?.lineWeightMm).toBe(0.35);
 
-  page.once('dialog', dialog => dialog.accept());
-  await frame.locator('#ci').fill('NEW');
-  await frame.locator('#ci').press('Enter');
-  await expect(page.locator('.aquacad-kjdraw-viewport')).toHaveAttribute('data-kjdraw-entity-count', '0');
   await frame.locator('#exitCad').click();
+  await expect(page.getByRole('button', { name: /CAD & 3D workspace/ })).toBeVisible();
+  await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
+  await expect(page.locator('.aquacad-kjdraw-viewport')).toHaveAttribute('data-kjdraw-entity-count', '2');
+  await expect(page.locator('.aquacad-kjdraw-viewport')).toHaveAttribute('data-kjdraw-document-id', /00000000-0000-4000-8000-000000000002/);
+
+  const reopenedFrame = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  page.once('dialog', dialog => dialog.accept());
+  await reopenedFrame.locator('#ci').fill('NEW');
+  await reopenedFrame.locator('#ci').press('Enter');
+  await expect(page.locator('.aquacad-kjdraw-viewport')).toHaveAttribute('data-kjdraw-entity-count', '0');
+  await reopenedFrame.locator('#exitCad').click();
   await expect(page.getByRole('button', { name: /CAD & 3D workspace/ })).toBeVisible();
 });
 
