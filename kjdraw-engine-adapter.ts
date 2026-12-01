@@ -1,4 +1,5 @@
 import { createKJDrawSDK, type KJDocument, type KJDrawSDK } from '@kanjieteam/kjdraw';
+import type { WaterCadDocument, WaterCadComponent } from './water-cad';
 
 export type AquaCad2DShape = {
   id: string;
@@ -98,14 +99,14 @@ export async function importAquaCadShapes(
         continue;
       }
       type = 'LINE';
-      payload = { start: point3(shape.points[0]), end: point3(shape.points[1]) };
+      Object.assign(payload, { start: point3(shape.points[0]), end: point3(shape.points[1]) });
     } else if (shape.type === 'circle') {
       if (!shape.points[0] || !(Number(shape.radius) > 0)) {
         target.warnings.push(`Skipped circle ${shape.id}: a centre and positive radius are required.`);
         continue;
       }
       type = 'CIRCLE';
-      payload = { center: point3(shape.points[0]), radius: shape.radius };
+      Object.assign(payload, { center: point3(shape.points[0]), radius: shape.radius });
     } else if (shape.ellipse) {
       const ellipse = shape.ellipse;
       type = 'ELLIPSE';
@@ -329,7 +330,7 @@ export async function syncWaterCadShapes(
         ? [shape.points[0], { x: shape.points[1].x, y: shape.points[0].y }, shape.points[1], { x: shape.points[0].x, y: shape.points[1].y }]
         : shape.points;
       if (points.length < 2) continue;
-      payload = { vertices: points.map(point => ({ point: point3(point), bulge: 0 })), closed: shape.type === 'rect' || !!shape.closed };
+      Object.assign(payload, { vertices: points.map(point => ({ point: point3(point), bulge: 0 })), closed: shape.type === 'rect' || !!shape.closed });
     }
     if (layerId) payload.layerId = layerId;
     const changed = Object.entries(payload).some(([key, value]) => JSON.stringify(currentPayload[key]) !== JSON.stringify(value));
