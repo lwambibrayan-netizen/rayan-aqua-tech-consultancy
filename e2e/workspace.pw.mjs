@@ -38,6 +38,9 @@ test('AquaCAD V3 shell routes real 2D drafting, properties, undo and persistence
   await kjCanvas.click({ position: { x: 140, y: 140 } });
   await kjCanvas.click({ position: { x: 300, y: 140 } });
   await expect(page.locator('.aquacad-kjdraw-viewport')).toHaveAttribute('data-kjdraw-entity-count', '1');
+  await frame.locator('#ci').fill('SELECT');
+  await frame.locator('#ci').press('Enter');
+  await kjCanvas.click({ position: { x: 220, y: 140 } });
 
   await frame.getByLabel('Object color').selectOption('Red');
   await expect(frame.locator('#pr')).toContainText('color applied to 1 selected drawing entity');
