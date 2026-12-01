@@ -13,9 +13,33 @@ const user = {
   created_at: '2026-01-01T00:00:00.000Z',
 };
 
+test('AquaCAD Workspace Shell V3 is the visible project CAD interface and dispatches drawing work to the engine', async ({ page }) => {
+  const workspace = await prepareWorkspace(page);
+  await page.goto('/');
+  const frame = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  await expect(page.locator('iframe[title="AquaCAD Workspace Shell V3"]')).toBeVisible();
+  await expect(frame.locator('#tabs')).toBeVisible();
+  await expect(frame.getByRole('tab', { name: 'Home' })).toBeVisible();
+  await expect(frame.locator('#ttl')).toContainText('Voi Water Supply E2E');
+  await expect(frame.locator('#si')).toBeDisabled();
+  await expect(frame.locator('#exitCad')).toBeVisible();
+
+  await frame.locator('button[title="Line"]').click();
+  const canvas = frame.locator('#cv');
+  await canvas.click({ position: { x: 140, y: 140 } });
+  await canvas.click({ position: { x: 300, y: 140 } });
+  await expect(page.locator('.aquacad-engine-bridge .aquacad-shell [data-shape-id]')).toHaveCount(1);
+
+  await frame.locator('#ci').fill('SAVE');
+  await frame.locator('#ci').press('Enter');
+  await expect.poll(() => workspace.getSavedCadDocument()?.shapes?.length ?? 0).toBe(1);
+  await frame.locator('#exitCad').click();
+  await expect(page.getByRole('button', { name: /CAD & 3D workspace/ })).toBeVisible();
+});
+
 test('master aquaCAD shell replaces legacy chrome and exposes only connected workspace tools', async ({ page }) => {
   await prepareWorkspace(page);
-  await page.goto('/');
+  await page.goto('/?cadShell=react');
   await page.getByRole('button', { name: /Projects/ }).first().click();
   await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
   await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
@@ -159,7 +183,7 @@ async function prepareWorkspace(page, initialDrawing = null, initialDocuments = 
 test('uploaded AquaCAD shell command search activates real React CAD tools', async ({ page }) => {
   test.setTimeout(180_000);
   await prepareWorkspace(page);
-  await page.goto('/');
+  await page.goto('/?cadShell=react');
   await page.getByRole('button', { name: /Projects/ }).first().click();
   await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
   await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
@@ -205,7 +229,7 @@ test('uploaded AquaCAD shell command search activates real React CAD tools', asy
 test('engineer opens a project, verifies precision drafting, saves and opens 3D', async ({ page }) => {
   test.setTimeout(180_000);
   const workspace = await prepareWorkspace(page);
-  await page.goto('/');
+  await page.goto('/?cadShell=react');
   await expect(page.getByRole('button', { name: /Projects/ }).first()).toBeVisible();
   await page.getByRole('button', { name: /Projects/ }).first().click();
   await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
@@ -489,7 +513,7 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
 
 test('water engineering design assistant calculates demand, pipe sizing, pump power and storage', async ({ page }) => {
   const workspace = await prepareWorkspace(page);
-  await page.goto('/');
+  await page.goto('/?cadShell=react');
   await page.getByRole('button', { name: /Projects/ }).first().click();
   await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
   await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
@@ -529,7 +553,7 @@ test('PyQGIS service exposes a healthy processor and passing self-test', async (
 
 test('engineer opens the GIS workspace and sees terrain-to-CAD tools', async ({ page }) => {
   await prepareWorkspace(page);
-  await page.goto('/');
+  await page.goto('/?cadShell=react');
   await page.getByRole('button', { name: /Projects/ }).first().click();
   await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
   await page.getByRole('button', { name: 'GIS workspace', exact: true }).click();
@@ -561,7 +585,7 @@ test('3D pipe clash review identifies intersecting pipes in the project browser 
     },
   };
   const workspace = await prepareWorkspace(page, initialDrawing);
-  await page.goto('/');
+  await page.goto('/?cadShell=react');
   await page.getByRole('button', { name: /Projects/ }).first().click();
   await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
   await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
@@ -603,7 +627,7 @@ test('AquaCAD water engineering pack exports P&ID, profiles and isometric and pe
     },
   };
   const workspace = await prepareWorkspace(page, initialDrawing);
-  await page.goto('/');
+  await page.goto('/?cadShell=react');
   await page.getByRole('button', { name: /Projects/ }).first().click();
   await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
   await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
@@ -711,7 +735,7 @@ test('AquaCAD water engineering pack exports P&ID, profiles and isometric and pe
 test('project GIS drafts are saved separately and restored after project reopen', async ({ page }) => {
   test.setTimeout(180_000);
   const workspace = await prepareWorkspace(page);
-  await page.goto('/');
+  await page.goto('/?cadShell=react');
   await page.getByRole('button', { name: /Projects/ }).first().click();
   const draftsLoaded = page.waitForResponse(response =>
     response.url().endsWith('/gis-drafts') && response.request().method() === 'GET' && response.status() === 200
@@ -760,7 +784,7 @@ test('project BOQ reconciles to saved hydraulic network and survives project reo
     ],
   };
   const workspace = await prepareWorkspace(page, null, { hydraulic: { network } });
-  await page.goto('/');
+  await page.goto('/?cadShell=react');
   await page.getByRole('button', { name: /Projects/ }).first().click();
   const hydraulicLoaded = page.waitForResponse(response =>
     response.url().includes('/docs/hydraulic') && response.request().method() === 'GET' && response.status() === 200
@@ -804,7 +828,7 @@ test('mobile engineer can open AquaCAD and reach core drawing controls without p
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await prepareWorkspace(page);
-  await page.goto('/');
+  await page.goto('/?cadShell=react');
   console.log('MOBILE_STEP page-ready');
   const mobileMenu = page.getByRole('button', { name: 'Open navigation' });
   await expect(mobileMenu).toBeVisible();
