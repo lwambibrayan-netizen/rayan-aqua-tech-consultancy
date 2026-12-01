@@ -623,6 +623,12 @@ export default function Cad3DEnginePanel({ projectId, initialData, gisFeatures =
         else setMessage('The V3 shell command ' + String(data.id || '') + ' is not registered in the project engine.');
         return;
       }
+      if (data.type === 'AQUACAD_INPUT') {
+        const value = String(data.value || '').trim();
+        if (value) executeCadCommand(value);
+        else executeCadCommand('');
+        return;
+      }
       if (data.type === 'AQUACAD_EXIT') {
         onExitWorkspace?.();
         return;
