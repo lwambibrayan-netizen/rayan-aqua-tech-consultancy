@@ -92,7 +92,7 @@ export async function importAquaCadShapes(
   for (const shape of shapes) {
     const layerId = await resolveLayerId(target.sdk, target.document, shape.layer || '0', layerIds);
     let type: string;
-    let payload: Record<string, unknown>;
+    let payload: Record<string, unknown> = {};
     if (shape.type === 'line') {
       if (shape.points.length < 2) {
         target.warnings.push(`Skipped line ${shape.id}: two points are required.`);
@@ -261,42 +261,46 @@ export function waterCadToAquaCadShapes(
   metresPerDrawingUnit = 1,
 ): AquaCad2DShape[] {
   const scale = 1 / (Number.isFinite(metresPerDrawingUnit) && metresPerDrawingUnit > 0 ? metresPerDrawingUnit : 1);
-  return document.components.flatMap(component => {
+  const shapes: AquaCad2DShape[] = [];
+  for (const component of document.components) {
     const origin = component.geometry[0];
-    if (!origin) return [];
+    if (!origin) continue;
     const id = 'water-' + component.id;
     const layer = waterLayerName(component.kind);
     const color = component.kind === 'pipe' ? '#087e83' : component.kind === 'valve' ? '#d04d3f' : component.kind === 'pump' ? '#d97706' : '#397c9b';
     if (component.kind === 'pipe' && component.geometry.length > 1) {
-      return [{
-        id, type: 'polyline' as const,
+      shapes.push({
+        id, type: 'polyline',
         points: component.geometry.map(point => ({ x: point.x * scale, y: point.y * scale })),
         layer, color, lineWeightMm: 0.35, closed: false,
-      }];
+      });
+      continue;
     }
     if (component.kind === 'chamber') {
       const halfLength = Math.max(0.1, Number(component.properties.chamberLengthM ?? 1.2) / 2) * scale;
       const halfWidth = Math.max(0.1, Number(component.properties.chamberWidthM ?? 1) / 2) * scale;
-      return [{
-        id, type: 'rect' as const,
+      shapes.push({
+        id, type: 'rect',
         points: [
           { x: (origin.x * scale) - halfLength, y: (origin.y * scale) - halfWidth },
           { x: (origin.x * scale) + halfLength, y: (origin.y * scale) + halfWidth },
         ],
         layer, color, lineWeightMm: 0.35, closed: true,
-      }];
+      });
+      continue;
     }
     const radiusM = component.kind === 'tank' || component.kind === 'reservoir'
       ? Math.max(0.25, Number(component.properties.tankDiameterM ?? 7) / 2)
       : component.kind === 'pump' ? 0.3
       : Math.max(0.15, Number(component.properties.nominalDiameterMm ?? 100) / 2000);
-    return [{
-      id, type: 'circle' as const,
+    shapes.push({
+      id, type: 'circle',
       points: [{ x: origin.x * scale, y: origin.y * scale }],
       radius: radiusM * scale,
       layer, color, lineWeightMm: 0.35,
-    }];
-  });
+    });
+  }
+  return shapes;
 }
 
 /** Keep the native KJDraw project document aligned with the separate hydraulic component model. */
