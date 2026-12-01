@@ -958,7 +958,15 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         } else if ((command === 'SAVE' || command === 'QSAVE') && kjdrawEditorRef.current) void saveDrawing();
         else if (command === 'UNDO' && kjdrawEditorRef.current) void kjdrawEditorRef.current.undo();
         else if ((command === 'REDO' || command === 'U') && kjdrawEditorRef.current) void kjdrawEditorRef.current.redo();
-        else if (value) executeCadCommand(value);
+        else if (value && kjdrawEditorRef.current) {
+          const nativeCommandInput = kjdrawEditorRef.current.element.querySelector<HTMLInputElement>('[data-command]');
+          if (nativeCommandInput) {
+            nativeCommandInput.value = value;
+            nativeCommandInput.dispatchEvent(new Event('input', { bubbles: true }));
+            nativeCommandInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+            setMessage('KJDraw command input: ' + value);
+          } else executeCadCommand(value);
+        } else if (value) executeCadCommand(value);
         else executeCadCommand('');
         return;
       }
@@ -996,6 +1004,10 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
     window.addEventListener('message', onShellMessage);
     return () => window.removeEventListener('message', onShellMessage);
   }, [onExitWorkspace, message, mode, shapes, selectedShapeIds, layer, drafting.layers, waterCad.components, projectId, units]);
+
+  useEffect(() => {
+    kjdrawEditorRef.current?.setOptions({ grid: gridVisible });
+  }, [gridVisible, kjdrawProject]);
 
   useEffect(() => {
     v3FrameRef.current?.contentWindow?.postMessage({ type: 'AQUACAD_ENGINE_STATUS', message }, window.location.origin);
