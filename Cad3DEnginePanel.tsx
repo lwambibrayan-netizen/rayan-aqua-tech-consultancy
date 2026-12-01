@@ -2137,6 +2137,18 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
       case 'dimension': setRibbonTab('Annotate'); if (toolLabel === 'Linear Dimension') setDimensionKind('linear'); else if (toolLabel === 'Aligned Dimension') setDimensionKind('aligned'); setDraftTool('dimension'); setAnnotationDraft([]); setMessage((toolLabel || 'DIMENSION') + ': choose/confirm the dimension type in Annotate, then pick its required points.'); break;
       case 'text': setRibbonTab('Annotate'); setDraftTool('text'); setMessage('TEXT: click the drawing to place a text note.'); break;
       case 'leader': setRibbonTab('Annotate'); setDraftTool('leader'); setAnnotationDraft([]); setMessage('LEADER: click the arrow point, then the text landing point.'); break;
+      case 'new-drawing': {
+        if ((shapes.length || waterCad.components.length) && !window.confirm('Start a new drawing? Current CAD geometry and the linked water network will be cleared from this project drawing.')) break;
+        setHistory(createHistory<Shape[]>([]));
+        setWaterCad(current => ({ ...current, components: [] }));
+        setDrafting(createDraftingDocument());
+        setSelectedShapeIds([]); setSelectedShapeId('');
+        setDraft([]); setWaterDraft([]); setAnnotationDraft([]);
+        setDraftTool('none'); setActiveWaterTool(null); setPreviewShapes(null);
+        setMode('select'); setView('2d'); setViewBox({ x: 0, y: 0, width: WIDTH, height: HEIGHT });
+        setRibbonTab('Home'); setMessage('New project drawing created. Save when you are ready to persist it.');
+        break;
+      }
       case 'save': void saveDrawing(); break;
       case 'open-dxf': fileRef.current?.click(); break;
       case 'water-pipe': addWaterComponent('pipe'); break;
@@ -2168,7 +2180,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
       case 'open-modify': {
         setRibbonTab('Home');
         const operation = toolLabel.trim().toUpperCase();
-        if (!selectedShapes.length) {
+        if (!selectedShapes.length && operation !== 'OVERKILL') {
           setMessage(operation + ': select the required drawing entities first, then repeat the command.');
           break;
         }
@@ -2190,8 +2202,92 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
             const transformed = scaleEntities(selectedShapes, pivot, scaleFactor);
             const byId = new Map(transformed.map(item => [item.id, item]));
             previewDrawing(shapes.map(shape => byId.get(shape.id) || shape), 'SCALE');
-          } else if (operation === 'RECTANGULAR ARRAY') {
+          } else if (operation === 'RECTANGULAR ARRAY' || operation === 'ARRAY') {
             previewDrawing([...shapes, ...rectangularArray(selectedShapes, arrayRows, arrayColumns, arraySpacing, arraySpacing)], 'ARRAY');
+          } else if (operation === 'ARRAY: POLAR') {
+            const count = Math.max(2, arrayColumns);
+            const pivot = selectedShapes[0].points[0];
+            const copies = Array.from({ length: count - 1 }, (_, index) => {
+              const copy = copyEntities(selectedShapes, { x: 0, y: 0 });
+              return rotateEntities(copy, pivot, (360 / count) * (index + 1));
+            }).flat();
+            previewDrawing([...shapes, ...copies], 'POLAR ARRAY');
+          } else if (operation === 'EXPLODE') {
+            const exploded: Shape[] = [];
+            selectedShapes.forEach(shape => {
+              let points = shape.points;
+              if (shape.type === 'rect') { const [a,b]=points; points=[a,{x:b.x,y:a.y},b,{x:a.x,y:b.y},a]; }
+              if (shape.type === 'circle') {
+                const center=shape.points[0],radius=shape.radius||1;
+                points=Array.from({length:33},(_,index)=>({x:center.x+Math.cos(index/32*Math.PI*2)*radius,y:center.y+Math.sin(index/32*Math.PI*2)*radius}));
+              }
+              for(let index=0;index<points.length-1;index++) exploded.push({id:makeId(),type:'line',points:[points[index],points[index+1]],layer:shape.layer});
+            });
+            previewDrawing([...shapes.filter(shape=>!selectedShapeIds.includes(shape.id)),...exploded],'EXPLODE');
+          } else if (operation === 'JOIN') {
+            const remaining=selectedShapes.filter(shape=>shape.type==='line'||shape.type==='polyline').slice();
+            if(remaining.length<2)throw new Error('JOIN requires at least two connected lines or polylines.');
+            const joinedPoints=[...remaining.shift()!.points];
+            while(remaining.length){
+              const end=joinedPoints[joinedPoints.length-1],index=remaining.findIndex(shape=>{
+                const first=shape.points[0],last=shape.points[shape.points.length-1];
+                return Math.hypot(first.x-end.x,first.y-end.y)<1e-6||Math.hypot(last.x-end.x,last.y-end.y)<1e-6;
+              });
+              if(index<0)throw new Error('JOIN found disconnected endpoints. Select entities that touch end-to-end.');
+              const next=remaining.splice(index,1)[0],reverse=Math.hypot(next.points[next.points.length-1].x-end.x,next.points[next.points.length-1].y-end.y)<1e-6;
+              const pts=reverse?[...next.points].reverse():next.points;
+              joinedPoints.push(...pts.slice(1));
+            }
+            const joined:Shape={id:makeId(),type:'polyline',points:joinedPoints,layer:selectedShapes[0].layer};
+            previewDrawing([...shapes.filter(shape=>!selectedShapeIds.includes(shape.id)),joined],'JOIN');
+          } else if (operation === 'BREAK' || operation === 'BREAK AT POINT') {
+            if(selectedShapes.length!==1||selectedShapes[0].type!=='line')throw new Error('BREAK requires one selected line.');
+            const target=selectedShapes[0],a=target.points[0],b=target.points[1],pick=cursorPoint||{x:(a.x+b.x)/2,y:(a.y+b.y)/2},split=nearestPointOnSegment(pick,a,b);
+            if(Math.hypot(split.x-a.x,split.y-a.y)<1e-6||Math.hypot(split.x-b.x,split.y-b.y)<1e-6)throw new Error('Move the cursor to an interior break point and repeat BREAK.');
+            previewDrawing([...shapes.filter(shape=>shape.id!==target.id),{...target,id:makeId(),points:[a,split]},{...target,id:makeId(),points:[split,b]}],'BREAK');
+          } else if (operation === 'LENGTHEN') {
+            if(selectedShapes.length!==1||selectedShapes[0].type!=='line')throw new Error('LENGTHEN requires one selected line.');
+            if(!Number.isFinite(commandDistance)||commandDistance<=0)throw new Error('Set a positive length increment first.');
+            const target=selectedShapes[0],[a,b]=target.points,base=commandEndpoint===0?b:a,tip=commandEndpoint===0?a:b,dx=tip.x-base.x,dy=tip.y-base.y,len=Math.hypot(dx,dy)||1;
+            const next={x:tip.x+dx/len*commandDistance,y:tip.y+dy/len*commandDistance};
+            previewDrawing(shapes.map(shape=>shape.id===target.id?{...shape,points:commandEndpoint===0?[next,b]:[a,next]}:shape),'LENGTHEN');
+          } else if (operation === 'REVERSE') {
+            const target=selectedShapes[0];if(target.type!=='polyline')throw new Error('REVERSE requires a selected polyline.');
+            previewDrawing(shapes.map(shape=>shape.id===target.id?{...shape,points:[...shape.points].reverse(),bulges:shape.bulges?[...shape.bulges].reverse():undefined}:shape),'REVERSE');
+          } else if (operation === 'OVERKILL') {
+            const targets=selectedShapes.length?selectedShapes:shapes,ids=new Set<string>(),seen=new Set<string>();
+            targets.forEach(shape=>{const pts=shape.type==='line'?[...shape.points].sort((a,b)=>a.x-b.x||a.y-b.y):shape.points;const key=shape.type+':'+pts.map(point=>point.x.toFixed(6)+','+point.y.toFixed(6)).join(';');if(seen.has(key))ids.add(shape.id);else seen.add(key);});
+            previewDrawing(shapes.filter(shape=>!ids.has(shape.id)),'OVERKILL');
+          } else if (operation === 'ALIGN') {
+            const pivot=selectedShapes[0].points[0],rotated=rotateEntities(selectedShapes,pivot,commandAngle),moved=moveEntities(rotated,{x:moveDeltaX,y:moveDeltaY}),byId=new Map(moved.map(item=>[item.id,item]));
+            previewDrawing(shapes.map(shape=>byId.get(shape.id)||shape),'ALIGN');
+          } else if (operation === 'REGION' || operation === 'BOUNDARY') {
+            const regions:Shape[]=selectedShapes.map(shape=>{
+              let points=shape.points;
+              if(shape.type==='rect'){const [a,b]=points;points=[a,{x:b.x,y:a.y},b,{x:a.x,y:b.y},a];}
+              else if(shape.type==='circle'){const center=shape.points[0],radius=shape.radius||1;points=Array.from({length:49},(_,index)=>({x:center.x+Math.cos(index/48*Math.PI*2)*radius,y:center.y+Math.sin(index/48*Math.PI*2)*radius}));}
+              else if(points.length&&Math.hypot(points[0].x-points[points.length-1].x,points[0].y-points[points.length-1].y)>1e-6)points=[...points,points[0]];
+              return{id:makeId(),type:'polyline',points,layer:shape.layer};
+            });
+            previewDrawing([...shapes,...regions],operation);
+          } else if (operation === 'HATCH' || operation === 'GRADIENT') {
+            const spacing=Math.max(0.5,Math.abs(commandDistance)||10),lines:Shape[]=[];
+            selectedShapes.forEach(shape=>{
+              let polygon=shape.points;
+              if(shape.type==='rect'){const [a,b]=polygon;polygon=[a,{x:b.x,y:a.y},b,{x:a.x,y:b.y}];}
+              else if(shape.type==='circle'){const center=shape.points[0],radius=shape.radius||1;polygon=Array.from({length:48},(_,index)=>({x:center.x+Math.cos(index/48*Math.PI*2)*radius,y:center.y+Math.sin(index/48*Math.PI*2)*radius}));}
+              if(polygon.length<3)throw new Error(operation+' requires closed boundary geometry.');
+              const minY=Math.min(...polygon.map(point=>point.y)),maxY=Math.max(...polygon.map(point=>point.y));
+              for(let y=minY+spacing/2;y<maxY;y+=spacing){
+                const xs:number[]=[];
+                for(let index=0;index<polygon.length;index++){const a=polygon[index],b=polygon[(index+1)%polygon.length];if((a.y<=y&&b.y>y)||(b.y<=y&&a.y>y))xs.push(a.x+(y-a.y)*(b.x-a.x)/(b.y-a.y));}
+                xs.sort((a,b)=>a-b);
+                for(let index=0;index+1<xs.length;index+=2)lines.push({id:makeId(),type:'line',points:[{x:xs[index],y},{x:xs[index+1],y}],layer:'HATCH'});
+              }
+            });
+            if(!lines.length)throw new Error('No hatch lines were generated. Check that the selected boundary is closed and increase the hatch spacing.');
+            previewDrawing([...shapes,...lines],operation);
+          }
           } else if (operation === 'OFFSET') {
             if (selectedShapes.length !== 1 || !['line', 'polyline'].includes(selectedShapes[0].type)) throw new Error('OFFSET requires one selected line or polyline.');
             const entity = selectedShapes[0];
@@ -2212,7 +2308,8 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
             if (!lastSelectionWindow) throw new Error('STRETCH requires a crossing/window selection before the command.');
             previewDrawing(shapes.map(shape => selectedShapeIds.includes(shape.id) ? stretchEntities([shape], lastSelectionWindow, { x: commandDistance, y: 0 })[0] : shape), 'STRETCH');
           } else {
-            setMessage(operation + ' tools opened. Choose an operation in the Modify ribbon, set its parameters and preview before applying.');
+            setRibbonTab('Home');
+            setMessage(operation + ' requires a specific engine operation that is not available in this build. The drawing has not been changed.');
           }
         } catch (error) {
           setMessage(error instanceof Error ? error.message : operation + ' failed; the drawing was not changed.');
