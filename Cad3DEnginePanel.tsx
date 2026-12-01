@@ -748,27 +748,80 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         return;
       }
       if (data.type === 'AQUACAD_PROPERTY') {
-        const key=String(data.key||'');
-        const value=String(data.value||'ByLayer');
-        const selectedIds=Array.isArray(data.selectedIds)?data.selectedIds.map(String):[];
-        const colors:Record<string,string>={Red:'#e53935',Yellow:'#fdd835',Green:'#43a047',Cyan:'#00acc1',Blue:'#1e88e5',Magenta:'#d81b60',White:'#ffffff'};
-        const patch:Partial<Shape>={};
-        if(key==='color')patch.color=value==='ByLayer'||value==='ByBlock'?undefined:(colors[value]||undefined);
-        else if(key==='lineType')patch.lineType=value==='ByLayer'||value==='ByBlock'?undefined:value.toUpperCase();
-        else if(key==='lineWeightMm'){const match=value.match(/([0-9]+(?:\.[0-9]+)?)/);patch.lineWeightMm=match?Number(match[1]):undefined;}
-        else return;
-        if(selectedIds.length){
-          setShapes(current=>current.map(shape=>selectedIds.includes(shape.id)?{...shape,...patch}:shape));
-          setMessage(key+' applied to '+selectedIds.length+' selected drawing '+(selectedIds.length===1?'entity.':'entities.'));
-        }else{
-          setDrafting(current=>({...current,layers:current.layers.map(item=>item.name===(typeof data.currentLayer==='string'?data.currentLayer:layer)?{
-            ...item,
-            ...(key==='color'?{color:patch.color||'#ffffff'}:{}),
-            ...(key==='lineType'?{lineType:(patch.lineType||'CONTINUOUS') as 'CONTINUOUS'|'DASHED'|'CENTER'|'HIDDEN'|'PHANTOM'}:{}),
-            ...(key==='lineWeightMm'?{lineWeightMm:patch.lineWeightMm||0.25}:{}),
-          }:item)}));
-          setMessage(key+' set as the current layer default.');
-        }
+        const key = String(data.key || '');
+        const value = String(data.value || 'ByLayer');
+        const selectedIds = Array.isArray(data.selectedIds) ? data.selectedIds.map(String) : [];
+        const colors: Record<string, string> = { Red: '#e53935', Yellow: '#fdd835', Green: '#43a047', Cyan: '#00acc1', Blue: '#1e88e5', Magenta: '#d81b60', White: '#ffffff' };
+        const aciColors: Record<string, number> = { ByBlock: 0, Red: 1, Yellow: 2, Green: 3, Cyan: 4, Blue: 5, Magenta: 6, White: 7, ByLayer: 256 };
+        const lineTypes: Record<string, number[]> = { CONTINUOUS: [], DASHED: [4, -2], CENTER: [8, -1, 1, -1], HIDDEN: [2, -1], PHANTOM: [8, -1, 1, -1, 1, -1] };
+        const editor = kjdrawEditorRef.current;
+        const shapePatch: Partial<Shape> = {};
+        const nativePayload: Record<string, unknown> = {};
+        const nativeLayerPatch: Record<string, unknown> = {};
+        if (key === 'color') {
+          shapePatch.color = value === 'ByLayer' || value === 'ByBlock' ? undefined : colors[value];
+          nativePayload.color = aciColors[value] ?? 256;
+          nativePayload.trueColor = null;
+          nativeLayerPatch.color = aciColors[value] > 0 && aciColors[value] < 256 ? aciColors[value] : 7;
+          nativeLayerPatch.trueColor = null;
+        } else if (key === 'lineType') {
+          const name = value.toUpperCase();
+          shapePatch.lineType = value === 'ByLayer' || value === 'ByBlock' ? undefined : name;
+          nativePayload.linetypeName = name;
+          nativePayload.linetypeId = null;
+        } else if (key === 'lineWeightMm') {
+          const match = value.match(/([0-9]+(?:\\.[0-9]+)?)/);
+          shapePatch.lineWeightMm = match ? Number(match[1]) : undefined;
+          const weight = value === 'ByLayer' ? -1 : value === 'ByBlock' ? -2 : value === 'Default' ? -3 : match ? Math.round(Number(match[1]) * 100) : -1;
+          nativePayload.lineweight = weight;
+          nativeLayerPatch.lineweight = weight >= 0 ? weight : -1;
+        } else return;
+
+        const applyNativeProperty = async () => {
+          if (!editor?.document) {
+            if (selectedIds.length) setShapes(current => current.map(shape => selectedIds.includes(shape.id) ? { ...shape, ...shapePatch } : shape));
+            return;
+          }
+          if (selectedIds.length) {
+            if (key === 'lineType' && value !== 'ByLayer' && value !== 'ByBlock') {
+              const name = value.toUpperCase();
+              let record = editor.document.getTable('linetypes')?.records.find(item => item.name === name);
+              if (!record) {
+                await editor.execute('LINETYPE', { name, pattern: lineTypes[name] || [4, -2] });
+                record = editor.document.getTable('linetypes')?.records.find(item => item.name === name);
+              }
+              if (record) { nativePayload.linetypeId = record.id; nativePayload.linetypeName = record.name; }
+            }
+            await editor.execute('PROPERTIES', { ids: selectedIds, patch: { payload: nativePayload } });
+          } else {
+            const currentLayerName = typeof data.currentLayer === 'string' && data.currentLayer.trim() ? data.currentLayer : layer;
+            const record = editor.document.listObjects({ type: 'LAYER' }).find(item => item.name === currentLayerName);
+            if (!record) throw new Error('The current KJDraw layer could not be found: ' + currentLayerName);
+            if (key === 'lineType') {
+              const name = value === 'ByLayer' || value === 'ByBlock' ? 'CONTINUOUS' : value.toUpperCase();
+              let lineType = editor.document.getTable('linetypes')?.records.find(item => item.name === name);
+              if (!lineType) {
+                await editor.execute('LINETYPE', { name, pattern: lineTypes[name] || [4, -2] });
+                lineType = editor.document.getTable('linetypes')?.records.find(item => item.name === name);
+              }
+              if (!lineType) throw new Error('KJDraw could not create the ' + name + ' linetype.');
+              nativeLayerPatch.linetypeId = lineType.id;
+            }
+            await editor.execute('LAYERUPDATE', { id: record.id, patch: nativeLayerPatch });
+          }
+        };
+        void applyNativeProperty().then(() => {
+          if (selectedIds.length) setMessage(key + ' applied to ' + selectedIds.length + ' selected drawing ' + (selectedIds.length === 1 ? 'entity.' : 'entities.') + ' in KJDraw.');
+          else {
+            setDrafting(current => ({ ...current, layers: current.layers.map(item => item.name === (typeof data.currentLayer === 'string' ? data.currentLayer : layer) ? {
+              ...item,
+              ...(key === 'color' ? { color: shapePatch.color || '#ffffff' } : {}),
+              ...(key === 'lineType' ? { lineType: (shapePatch.lineType || 'CONTINUOUS') as 'CONTINUOUS' | 'DASHED' | 'CENTER' | 'HIDDEN' | 'PHANTOM' } : {}),
+              ...(key === 'lineWeightMm' ? { lineWeightMm: shapePatch.lineWeightMm || 0.25 } : {}),
+            } : item) }));
+            setMessage(key + ' set as the current layer default in AquaCAD and KJDraw.');
+          }
+        }).catch(error => setMessage(error instanceof Error ? 'KJDraw property update failed: ' + error.message : 'KJDraw property update failed.'));
         return;
       }
       if (data.type === 'AQUACAD_LAYERS_SYNC') {
