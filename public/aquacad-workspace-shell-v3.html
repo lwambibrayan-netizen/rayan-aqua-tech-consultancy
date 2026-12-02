@@ -367,6 +367,13 @@ addEventListener('keydown',e=>{const k=e.key,inp=/INPUT|SELECT/.test(e.target.ta
 // ===== init =====
 qat();docs();startPage();vlbl();tabs();ribbon();bar();$('start').hidden=true;draw();setTimeout(fit,50);log(`Shell ready: ${TOOLS.length} tools in ${Object.keys(TABS).length} tabs. Wired: ${wired()}. Try Line, Circle, Move, Erase; click Layout1 for paper space; right-click for menus.`);
 window.__AQUACAD_EXTERNAL_ENGINE__=window.parent!==window;
+if(window.__AQUACAD_EXTERNAL_ENGINE__){
+ const overlayNodes=['menu','slide','appm','qr','tip','sug'].map(id=>$(id)).filter(Boolean);
+ const syncOverlayStack=()=>window.parent.postMessage({type:'AQUACAD_OVERLAY_STATE',open:overlayNodes.some(node=>!node.hidden)},location.origin);
+ const overlayObserver=new MutationObserver(syncOverlayStack);
+ overlayNodes.forEach(node=>overlayObserver.observe(node,{attributes:true,attributeFilter:['hidden']}));
+ syncOverlayStack();
+}
 if(window.__AQUACAD_EXTERNAL_ENGINE__){const exit=$('exitCad');if(exit)exit.addEventListener('click',()=>window.parent.postMessage({type:'AQUACAD_EXIT'},location.origin));}
 if(window.__AQUACAD_EXTERNAL_ENGINE__){
  document.body.classList.add('kjdraw-active');
