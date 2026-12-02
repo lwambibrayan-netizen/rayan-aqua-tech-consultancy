@@ -332,4 +332,15 @@ J1 100 0
   const flow=buildHydraulicOverlay(document,{timeSeconds:0,nodes:[],links:[{id:'P1',flowLps:-4}]},'flowLps');
   expect(flow.items[0].direction).toBe('reverse');
  });
+ it('preserves the project pipe catalogue when hydraulic data is merged back from EPANET',()=>{
+  const pipe=createWaterComponent('pipe','P1',0,0);
+  const reservoir=createWaterComponent('reservoir','R1',0,0);
+  const junction=createWaterComponent('junction','J1',10,0);
+  const base:WaterCadDocument={schemaVersion:1,units:'m',verticalDatum:'AHD',horizontalCrs:'EPSG:32737',horizontalUnits:'m',components:[pipe,reservoir,junction],pipeCatalogue:[{id:'HDPE-110',name:'HDPE 110 SDR11',manufacturer:'Supplier',material:'HDPE',nominalDiameterMm:110,internalDiameterMm:90,externalDiameterMm:110,pressureClass:'PN16',roughness:140,sourceReference:'Supplier datasheet rev 1',verified:false}],componentCatalogue:[{id:'PRV-110',name:'PRV DN110',kind:'valve',manufacturer:'Supplier',sourceReference:'PRV datasheet rev 2',verified:true,properties:{valveType:'PRV',valveSetting:3,nominalDiameterMm:110,pressureClass:'PN16'}}]};
+  const imported=importEpanetInp('[JUNCTIONS]\\nJ1 10 1\\n[RESERVOIRS]\\nR1 20\\n[PIPES]\\nP1 R1 J1 10 90 140 0 OPEN\\n[COORDINATES]\\nR1 0 0\\nJ1 10 0\\n[END]').document;
+  const merged=mergeEpanetRoundTrip(base,imported);
+  expect(merged.pipeCatalogue).toEqual(base.pipeCatalogue);
+  expect(merged.componentCatalogue).toEqual(base.componentCatalogue);
+ });
+
 });
