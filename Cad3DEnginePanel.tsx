@@ -36,20 +36,13 @@ import OcctKernelWorkbench, { type SavedOcctModels } from './OcctKernelWorkbench
 import WaterEngineeringDesignPanel from './WaterEngineeringDesignPanel';
 import { ALL_CAD_TOOL_REGISTRY, findCadTool, resolveCadTool, searchCadTools, type CadToolAction } from './cad-tool-registry';
 import { parseCadPointInput } from './cad-command-input';
+import { acceptNumericDrawingInput, beginNumericDrawing, finishNumericDrawing, type NumericDrawingSession, type NumericDrawingTool } from './cad-numeric-command-bridge';
 import { importIgesWireframe, exportIgesWireframe } from './cad-iges';
 import { importSvgWireframe } from './cad-svg';
 import { createBlockDefinition, updateBlockDefinitionFromInstance, instantiateBlock, saveLayerState, restoreLayerState, translateLayerEntities, deleteLayerWithMigration, walkLayer, createCadTable, updateCadTableCell, identifyCadPoint, blendPolylineVertex, generateSpoolTakeoff, createOrthogonalRoute, clipLineOutsideBoundary, type CadBlockDefinition, type CadBlockInstance, type CadLayerState, type CadTable } from './cad-advanced-operations';
 
 type Point2D = { x: number; y: number };
 
-function dispatchKJDrawCommandInput(editor: KJDrawEditor, value: string): boolean {
-  const input = editor.element.querySelector<HTMLInputElement>('[data-command]');
-  if (!input) return false;
-  input.value = value;
-  input.dispatchEvent(new Event('input', { bubbles: true }));
-  input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
-  return true;
-}
 type Shape = {
   id: string;
   type: 'line' | 'polyline' | 'rect' | 'circle';
@@ -428,6 +421,7 @@ function findSnap(svg: SVGSVGElement, cursor: Point2D, shapes: Shape[], enabled:
 
 export default function Cad3DEnginePanel({ projectId, projectName, initialData, gisFeatures = [], linkedEpanetInp = '', linkedEpanetSimulation, linkedEpanetIdMap, linkedEpanetUpdatedAt, onSendToEpanet, onSave, onExitWorkspace }: Props) {
   const kjdrawEditorRef = useRef<KJDrawEditor | null>(null);
+  const numericDrawingSessionRef = useRef<NumericDrawingSession | null>(null);
   const waterCadSyncBusyRef = useRef(false);
   const waterCadSyncPendingRef = useRef(false);
   const lastWaterSyncFitProjectRef = useRef<KJDrawProjectDocument | null>(null);
@@ -1040,39 +1034,45 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
       }
       if (data.type === 'AQUACAD_INPUT') {
         const value = String(data.value || '').trim();
+        if (!value) { setMessage('Enter a command, coordinate or dimension.'); return; }
         const command = value.split(/[\\s,]+/)[0]?.toUpperCase();
-        const commandTools: Record<string, 'line'|'polyline'|'circle'|'rectangle'|'arc'|'ellipse'|'spline'|'text'|'hatch'|'dimension'|'move'|'copy'|'select'|'pan'|'measure'> = {
+        const editor = kjdrawEditorRef.current;
+        const numericCommands: Record<string, NumericDrawingTool> = {
           LINE: 'line', L: 'line', PLINE: 'polyline', POLYLINE: 'polyline', PL: 'polyline',
           CIRCLE: 'circle', C: 'circle', RECTANGLE: 'rectangle', RECTANG: 'rectangle', REC: 'rectangle',
-          ARC: 'arc', A: 'arc', ELLIPSE: 'ellipse', EL: 'ellipse', SPLINE: 'spline', SPL: 'spline',
-          TEXT: 'text', MTEXT: 'text', HATCH: 'hatch', H: 'hatch', DIM: 'dimension',
-          MOVE: 'move', M: 'move', COPY: 'copy', CO: 'copy', SELECT: 'select', PAN: 'pan', DIST: 'measure', MEASURE: 'measure',
+          ARC: 'arc', A: 'arc', ELLIPSE: 'ellipse', EL: 'ellipse', POLYGON: 'polygon', POL: 'polygon',
+          SPLINE: 'spline', SPL: 'spline',
         };
-        if (view === '2d' && (command === 'NEW' || command === 'N' || command === 'QNEW') && kjdrawEditorRef.current) {
-          if (window.confirm('Start a new blank KJDraw drawing? Unsaved 2D changes will be discarded.')) {
-            const next = createKJDrawProjectDocument(projectId, units === 'mm' ? 'millimeter' : 'meter');
-            setKjdrawProject(next);
-            setHistory(createHistory<Shape[]>([]));
-            setKjdrawStats({ revision: next.document.revision, entityCount: 0 });
-            setSelectedShapeIds([]);
-            setSelectedShapeId('');
-            setMessage('New blank KJDraw drawing created. Save the project to persist it.');
+        if (view === '2d' && numericCommands[command] && editor) {
+          const tool = numericCommands[command];
+          const method = tool === 'circle' && /DIAMETER/i.test(value) ? 'center-diameter' : 'center-radius';
+          startNumericDrawingCommand(tool, method);
+          return;
+        }
+        if (view === '2d' && numericDrawingSessionRef.current) {
+          if (command === 'CANCEL' || command === 'ESC') {
+            numericDrawingSessionRef.current = null;
+            editor?.setTool('select');
+            setMode('select');
+            setDraft([]);
+            setMessage('Drawing command cancelled. No geometry was committed.');
+            return;
           }
-        } else if (view === '2d' && (command === 'ERASE' || command === 'E') && kjdrawEditorRef.current) {
-          const ids = kjdrawEditorRef.current.getSelection();
-          if (ids.length) void kjdrawEditorRef.current.execute('ERASE', { ids });
+          processNumericDrawingInput(value);
+          return;
+        }
+        if (view === '2d' && (command === 'NEW' || command === 'N' || command === 'QNEW') && editor) {
+          if (window.confirm('Start a new blank KJDraw drawing? Unsaved 2D changes will be discarded.')) {
+            void startNewKJDrawDrawing().catch(error => setMessage(error instanceof Error ? error.message : 'Could not create a new drawing.'));
+          }
+        } else if (view === '2d' && (command === 'ERASE' || command === 'E') && editor) {
+          const ids = editor.getSelection();
+          if (ids.length) void editor.execute('ERASE', { ids }).catch(error => setMessage(error instanceof Error ? error.message : 'Erase failed.'));
           else setMessage('Select one or more KJDraw objects before Erase.');
-        } else if (view === '2d' && command && kjdrawEditorRef.current && commandTools[command]) {
-          kjdrawEditorRef.current.setTool(commandTools[command]);
-          setMessage('KJDraw command active: ' + command + '.');
-        } else if ((command === 'SAVE' || command === 'QSAVE') && kjdrawEditorRef.current) void saveDrawing();
-        else if (view === '2d' && (command === 'UNDO' || command === 'U') && kjdrawEditorRef.current) void kjdrawEditorRef.current.undo();
-        else if (view === '2d' && command === 'REDO' && kjdrawEditorRef.current) void kjdrawEditorRef.current.redo();
-        else if (value && view === '2d' && kjdrawEditorRef.current) {
-          if (dispatchKJDrawCommandInput(kjdrawEditorRef.current, value)) setMessage('KJDraw command input: ' + value);
-          else executeCadCommand(value);
-        } else if (value) executeCadCommand(value);
-        else executeCadCommand('');
+        } else if ((command === 'SAVE' || command === 'QSAVE') && editor) void saveDrawing();
+        else if (view === '2d' && (command === 'UNDO' || command === 'U') && editor) void editor.undo();
+        else if (view === '2d' && command === 'REDO' && editor) void editor.redo();
+        else if (value) executeCadCommand(value);
         return;
       }
       if (data.type === 'AQUACAD_EXIT') {
@@ -1108,7 +1108,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
     };
     window.addEventListener('message', onShellMessage);
     return () => window.removeEventListener('message', onShellMessage);
-  }, [onExitWorkspace, message, mode, shapes, selectedShapeIds, selectedWaterId, layer, drafting.layers, waterCad.components, projectId, units]);
+  }, [onExitWorkspace, message, mode, shapes, selectedShapeIds, selectedWaterId, layer, drafting.layers, waterCad.components, projectId, units, kjdrawProject, calibratedMetresPerUnit, polygonSides]);
 
   useEffect(() => {
     kjdrawEditorRef.current?.setOptions({ grid: gridVisible });
@@ -2694,6 +2694,27 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
   });
 
   function executeCadAction(action: CadToolAction, toolLabel = '') {
+    if (view === '2d' && kjdrawEditorRef.current) {
+      const drawingTools: Record<string, NumericDrawingTool> = {
+        'draw-line': 'line', 'draw-polyline': 'polyline', 'draw-rectangle': 'rectangle',
+        'draw-circle': 'circle', 'draw-ellipse': 'ellipse', 'draw-arc': 'arc',
+        'draw-polygon': 'polygon', 'draw-spline': 'spline',
+      };
+      const numericTool = drawingTools[action];
+      if (numericTool) {
+        const label = toolLabel.toLowerCase();
+        const method = numericTool === 'circle' && label.includes('diameter')
+          ? 'center-diameter'
+          : numericTool === 'circle' && (label.includes('2-point') || label.includes('two-point'))
+            ? 'two-point'
+            : numericTool === 'circle' && (label.includes('3-point') || label.includes('three-point'))
+              ? 'three-point' : 'center-radius';
+        startNumericDrawingCommand(numericTool, method);
+      } else if (action === 'select') {
+        numericDrawingSessionRef.current = null;
+        kjdrawEditorRef.current.setTool('select');
+      }
+    }
     switch (action) {
       case 'draw-line': setMode('line'); setDraft([]); setMessage('LINE: specify the first point in the drawing.'); break;
       case 'draw-polyline': setMode('polyline'); setDraft([]); setMessage('PLINE: specify the start point. Enter or use Finish Polyline to commit.'); break;
@@ -3123,6 +3144,70 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         break;
       }
     }
+  }
+
+  function startNumericDrawingCommand(tool: NumericDrawingTool, method: NumericDrawingSession['method'] = 'center-radius') {
+    numericDrawingSessionRef.current = beginNumericDrawing(tool, method);
+    const editor = kjdrawEditorRef.current;
+    if (editor) editor.setTool(tool);
+    const prompts: Record<NumericDrawingTool, string> = {
+      line: 'LINE: specify first point x,y.',
+      rectangle: 'RECTANGLE: specify first corner x,y.',
+      circle: method === 'center-diameter' ? 'CIRCLE: specify centre x,y, then diameter.' : 'CIRCLE: specify centre x,y, then radius.',
+      polyline: 'PLINE: specify first vertex x,y. Enter FINISH or CLOSE to commit.',
+      ellipse: 'ELLIPSE: specify centre x,y, then major radius and minor radius.',
+      arc: 'ARC: specify start, second and third points as x,y.',
+      polygon: 'POLYGON: specify centre x,y, then circumradius.',
+      spline: 'SPLINE: enter fit points as x,y; FINISH commits a polyline approximation.',
+    };
+    setMessage(prompts[tool]);
+  }
+
+  async function commitNumericDrawingShape(shape: import('./kjdraw-engine-adapter').AquaCad2DShape, confirmation: string) {
+    const project = kjdrawProject;
+    const editor = kjdrawEditorRef.current;
+    if (!project || !editor || !editor.document) {
+      setMessage('Numeric geometry is waiting for the KJDraw project document to finish loading. No geometry was changed.');
+      return;
+    }
+    try {
+      const activeProject = { ...project, document: editor.document };
+      await importAquaCadShapes(activeProject, [{ ...shape, id: makeId(), layer }]);
+      const nativeShapes = exportAquaCadShapes(editor.document).filter(item => !item.id.startsWith('water-')) as Shape[];
+      setHistory(current => pushHistory(current, nativeShapes));
+      setKjdrawStats({ revision: editor.document.revision, entityCount: editor.document.listEntities().length });
+      setSelectedShapeIds([]);
+      setSelectedShapeId('');
+      editor.setTool('select');
+      setMode('select');
+      setDraft([]);
+      setMessage(confirmation + ' Saved in the active KJDraw document; undo is available.');
+    } catch (error) {
+      setMessage(error instanceof Error ? 'Numeric drawing failed without committing geometry: ' + error.message : 'Numeric drawing failed without committing geometry.');
+    }
+  }
+
+  function processNumericDrawingInput(raw: string): boolean {
+    const session = numericDrawingSessionRef.current;
+    if (!session) return false;
+    const metresPerDrawingUnit = calibratedMetresPerUnit ?? (units === 'mm' ? 0.001 : 1);
+    const value = raw.trim().toUpperCase();
+    if ((value === 'FINISH' || value === 'CLOSE') && (session.tool === 'polyline' || session.tool === 'spline')) {
+      const result = finishNumericDrawing(session, value === 'CLOSE', layer, makeId());
+      if (result.error) { setMessage(result.error); return true; }
+      numericDrawingSessionRef.current = null;
+      if (result.shape) void commitNumericDrawingShape(result.shape, result.prompt);
+      else setMessage(result.prompt);
+      return true;
+    }
+    const result = acceptNumericDrawingInput(session, raw, metresPerDrawingUnit, layer, makeId(), polygonSides);
+    numericDrawingSessionRef.current = result.session;
+    if (result.error) { setMessage(result.error); return true; }
+    if (result.shape) {
+      numericDrawingSessionRef.current = null;
+      void commitNumericDrawingShape(result.shape, result.prompt);
+    } else setMessage(result.prompt);
+    return true;
   }
 
   function acceptTypedCadPoint(rawPoint: string): boolean {
