@@ -4141,7 +4141,16 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         `}</style>
         {kjdrawProject && kjdrawViewport.width > 0 && <div className="aquacad-kjdraw-viewport" data-kjdraw-document-id={kjdrawProject.document.id} data-kjdraw-revision={kjdrawStats.revision} data-kjdraw-entity-count={kjdrawStats.entityCount} data-kjdraw-water-entity-count={waterCadToAquaCadShapes(waterCad, calibratedMetresPerUnit || 1).length} data-selected-water-id={selectedWaterId} style={{ position: 'absolute', left: kjdrawViewport.left, top: kjdrawViewport.top, width: kjdrawViewport.width, height: kjdrawViewport.height, zIndex: 4, pointerEvents: 'auto', overflow: 'hidden', display: view === '2d' ? 'block' : 'none' }}>
           <KJDraw ref={kjdrawEditorRef} document={kjdrawProject.document} locale="en" theme="dark" layout="focus" toolbar={false} layers={false} properties={false} grid={true} title="AquaCAD 2D" style={{ width: '100%', height: '100%' }}
-            onReady={editor => { kjdrawEditorRef.current = editor; editor.fit(); setKjdrawStats({ revision: editor.document?.revision ?? 0, entityCount: editor.document?.listEntities().length ?? 0 }); }}
+            onReady={editor => {
+              kjdrawEditorRef.current = editor;
+              // KJDraw may become ready before imported water entities finish syncing.
+              // Fit again after the editor has painted its real canvas dimensions so
+              // the first imported network is visible and selectable on initial load.
+              requestAnimationFrame(() => requestAnimationFrame(() => {
+                if (kjdrawEditorRef.current === editor) editor.fit();
+              }));
+              setKjdrawStats({ revision: editor.document?.revision ?? 0, entityCount: editor.document?.listEntities().length ?? 0 });
+            }}
             onChange={event => {
               const allNativeShapes = exportAquaCadShapes(event.document);
               const waterShapes = allNativeShapes.filter(shape => shape.id.startsWith('water-'));
