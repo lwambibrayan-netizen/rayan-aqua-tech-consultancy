@@ -78,6 +78,20 @@ type SnapPoint = { point: Point2D; kind: string; distance: number };
 const RUNNING_SNAP_MODES = ['ENDPOINT','MIDPOINT','CENTER','QUADRANT','INTERSECTION','PERPENDICULAR','TANGENT','NEAREST'] as const;
 type SelectedShape = Shape | null;
 
+function dispatchKJDrawWorkbenchCommand(editor: KJDrawEditor, value: string): boolean {
+  // The public workbench root owns KJDraw's native command input and submit
+  // control. Keep this adapter scoped to that root; AquaCAD drawing dimensions
+  // are handled by the typed numeric state machine below.
+  const root = editor.workbench.root;
+  const input = root.querySelector<HTMLInputElement>('[data-command]');
+  const submit = root.querySelector<HTMLButtonElement>('[data-action="run-command"]');
+  if (!input || !submit) return false;
+  input.value = value;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  submit.click();
+  return true;
+}
+
 function installAquaCadMetricGrid(editor: KJDrawEditor, drawingUnits: string, visible: boolean): () => void {
   const renderer = editor.workbench.renderer as unknown as {
     canvas: HTMLCanvasElement;
@@ -1092,7 +1106,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
           ? commandLabel.includes('polar') ? 'ARRAYPOLAR' : commandLabel.includes('path') ? undefined : 'ARRAYRECT'
           : nativeCommandById[id];
         if (editor && view === '2d' && nativeCommand) {
-          if (dispatchKJDrawCommandInput(editor, nativeCommand)) setMessage('KJDraw command active: ' + nativeCommand + '. Follow the prompts in the drawing command line.');
+          if (dispatchKJDrawWorkbenchCommand(editor, nativeCommand)) setMessage('KJDraw command active: ' + nativeCommand + '. Follow the prompts in the drawing command line.');
           else setMessage('KJDraw command input is not available for ' + nativeCommand + '.');
           return;
         }
