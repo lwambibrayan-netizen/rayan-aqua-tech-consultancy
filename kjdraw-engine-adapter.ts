@@ -70,17 +70,28 @@ async function resolveLayerId(
   const cached = cache.get(normalized);
   if (cached) return cached;
   const existing = document.listObjects({ type: 'LAYER' }).find(record => record.name === normalized);
-  if (existing) {
-    cache.set(normalized, existing.id);
-    return existing.id;
+  let layerId = existing?.id;
+  if (!layerId) {
+    const created = await sdk.executeCommand<{ id: string }>(
+      'LAYERNEW',
+      { name: normalized, color: 7 },
+      { document },
+    );
+    layerId = created?.id;
   }
-  const created = await sdk.executeCommand<{ id: string }>(
-    'LAYERNEW',
-    { name: normalized, color: 7 },
+  if (!layerId) return undefined;
+
+  // Water-network entities must remain pickable in the host CAD editor.
+  // KJDraw correctly excludes locked, hidden and frozen layers from click
+  // selection, so normalize imported/previously-existing engineering layers
+  // before attaching or updating their entities.
+  await sdk.executeCommand(
+    'LAYERUPDATE',
+    { id: layerId, patch: { locked: false, frozen: false, visible: true } },
     { document },
   );
-  if (created?.id) cache.set(normalized, created.id);
-  return created?.id;
+  cache.set(normalized, layerId);
+  return layerId;
 }
 
 /** Import AquaCAD's supported legacy 2D primitives as native KJDraw entities. */
