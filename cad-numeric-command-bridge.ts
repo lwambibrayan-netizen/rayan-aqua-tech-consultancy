@@ -2,10 +2,10 @@ import type { AquaCad2DShape } from './kjdraw-engine-adapter';
 import type { CadCommandPoint } from './cad-command-input';
 import { parseCadPointInput } from './cad-command-input';
 
-export type NumericDrawingTool = 'line' | 'rectangle' | 'circle' | 'polyline' | 'ellipse' | 'arc' | 'polygon' | 'spline';
+export type NumericDrawingTool = 'line' | 'rectangle' | 'circle' | 'polyline' | 'ellipse' | 'arc' | 'polygon' | 'spline' | 'point' | 'ray' | 'xline' | 'text' | 'dimension' | 'hatch';
 export type NumericDrawingSession = {
   tool: NumericDrawingTool;
-  stage: 'first-point' | 'second-point' | 'line-angle' | 'rectangle-length' | 'rectangle-width' | 'circle-radius' | 'ellipse-major' | 'ellipse-minor' | 'polyline-points' | 'arc-third-point' | 'polygon-radius';
+  stage: 'first-point' | 'second-point' | 'line-angle' | 'rectangle-length' | 'rectangle-width' | 'circle-radius' | 'ellipse-major' | 'ellipse-minor' | 'polyline-points' | 'arc-third-point' | 'polygon-radius' | 'ray-direction' | 'text-height' | 'text-content' | 'dimension-second-point' | 'dimension-line-point';
   points: CadCommandPoint[];
   pendingLength?: number;
   method?: 'center-radius' | 'center-diameter' | 'two-point' | 'three-point';
@@ -15,6 +15,7 @@ export type NumericDrawingResult = {
   session: NumericDrawingSession | null;
   prompt: string;
   shape?: AquaCad2DShape;
+  nativeEntity?: { type: string; payload: Record<string, unknown> };
   error?: string;
 };
 
@@ -43,6 +44,10 @@ function fail(session: NumericDrawingSession, prompt: string, error: string): Nu
 
 function done(shape: AquaCad2DShape, prompt: string): NumericDrawingResult {
   return { handled: true, session: null, prompt, shape };
+}
+
+function doneNative(type: string, payload: Record<string, unknown>, prompt: string): NumericDrawingResult {
+  return { handled: true, session: null, prompt, nativeEntity: { type, payload } };
 }
 
 export function beginNumericDrawing(
@@ -149,6 +154,50 @@ export function acceptNumericDrawingInput(
     return { handled: true, session: { ...current, points, stage: 'polyline-points' }, prompt: current.tool.toUpperCase() + ': vertex ' + points.length + ' accepted. Enter next vertex or FINISH/CLOSE.' };
   }
 
+  if (current.tool === 'point') {
+    if (!parsedPoint) return fail(current, 'POINT: enter insertion coordinate x,y.', 'Invalid point coordinate.');
+    return doneNative('POINT', { position: [parsedPoint.x, parsedPoint.y, 0] }, 'POINT created at the typed coordinate.');
+  }
+
+  if (current.tool === 'ray' || current.tool === 'xline') {
+    if (current.stage === 'first-point') {
+      if (!parsedPoint) return fail(current, current.tool.toUpperCase() + ': enter origin x,y.', 'Invalid construction origin.');
+      return { handled: true, session: { ...current, points: [parsedPoint], stage: 'ray-direction' }, prompt: current.tool.toUpperCase() + ': enter a second point to define direction.' };
+    }
+    if (!parsedPoint || !last) return fail(current, current.tool.toUpperCase() + ': enter a direction point x,y.', 'Invalid direction point.');
+    const origin = current.points[0]!;
+    const dx = parsedPoint.x - origin.x, dy = parsedPoint.y - origin.y;
+    if (Math.hypot(dx, dy) < 1e-12) return fail(current, current.tool.toUpperCase() + ': direction point must differ from origin.', 'Zero-length direction.');
+    return doneNative(current.tool.toUpperCase(), { origin: [origin.x, origin.y, 0], direction: [dx, dy, 0] }, current.tool.toUpperCase() + ' created from origin and direction point.');
+  }
+
+  if (current.tool === 'text') {
+    if (current.stage === 'first-point') {
+      if (!parsedPoint) return fail(current, 'TEXT: enter insertion point x,y.', 'Invalid text insertion point.');
+      return { handled: true, session: { ...current, points: [parsedPoint], stage: 'text-height' }, prompt: 'TEXT: enter text height.' };
+    }
+    if (current.stage === 'text-height') {
+      if (length === null || length <= 0 || !last) return fail(current, 'TEXT: enter a positive text height.', 'Invalid text height.');
+      return { handled: true, session: { ...current, pendingLength: length, stage: 'text-content' }, prompt: 'TEXT: enter annotation text and press Enter.' };
+    }
+    if (current.stage === 'text-content' && last && value.length) return doneNative('TEXT', { position: [last.x, last.y, 0], text: raw.trim(), height: current.pendingLength ?? 2 }, 'TEXT annotation created.');
+    return fail(current, 'TEXT: enter annotation text.', 'Text content is required.');
+  }
+
+  if (current.tool === 'dimension') {
+    if (!parsedPoint) return fail(current, 'DIMENSION: enter the next definition point as x,y.', 'Invalid dimension point.');
+    const points = [...current.points, parsedPoint];
+    if (points.length === 1) return { handled: true, session: { ...current, points, stage: 'dimension-second-point' }, prompt: 'DIMENSION: enter second extension point.' };
+    if (points.length === 2) return { handled: true, session: { ...current, points, stage: 'dimension-line-point' }, prompt: 'DIMENSION: enter dimension-line location.' };
+    return doneNative('DIMENSION', { dimensionType: 'ALIGNED', definitionPoints: points.map(p => [p.x, p.y, 0]) }, 'Aligned dimension created from three definition points.');
+  }
+
+  if (current.tool === 'hatch') {
+    if (!parsedPoint) return fail(current, 'HATCH: enter boundary vertices as x,y; type CLOSE when complete.', 'Invalid hatch boundary vertex.');
+    const points = [...current.points, parsedPoint];
+    return { handled: true, session: { ...current, points, stage: 'polyline-points' }, prompt: 'HATCH: boundary vertex ' + points.length + ' accepted. Enter next vertex or CLOSE.' };
+  }
+
   if (current.tool === 'ellipse') {
     if (current.stage === 'first-point') {
       if (!parsedPoint) return fail(current, 'ELLIPSE: enter centre as x,y.', 'Invalid ellipse centre.');
@@ -204,6 +253,10 @@ export function finishNumericDrawing(
   layer = '0',
   id = 'typed-cad-entity',
 ): NumericDrawingResult {
+if (current.tool === 'hatch') {
+    if (current.points.length < 3) return fail(current, 'HATCH: enter at least three boundary vertices before CLOSE.', 'A hatch requires at least three boundary vertices.');
+    return doneNative('HATCH', { boundaryLoops: [{ vertices: current.points.map(p => [p.x, p.y, 0]) }], patternName: 'ANSI31', patternScale: 1 }, 'ANSI31 hatch created from the closed numeric boundary.');
+  }
   if (current.tool !== 'polyline' && current.tool !== 'spline') return fail(current, 'The active command is not a multi-point path.', 'Nothing to finish.');
   if (current.points.length < 2) return fail(current, current.tool.toUpperCase() + ': enter at least two vertices before finishing.', 'At least two vertices are required.');
   return done({ id, type: 'polyline', points: current.points, closed: close, layer }, current.tool === 'spline'
