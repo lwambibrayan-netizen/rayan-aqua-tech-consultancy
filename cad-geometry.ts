@@ -5,6 +5,8 @@
  * (X east/right, Y north/up). Screen coordinates are a separate presentation
  * space and must never be persisted as engineering coordinates.
  */
+import { classifySegmentIntersection, CAD_PRECISION } from './cad-precision';
+
 export type CadUnit = 'm' | 'mm';
 
 export type Point2D = { x: number; y: number };
@@ -150,26 +152,17 @@ export function boundsOfPoints(points: Point2D[]): CadBounds | null {
   });
 }
 
-/** Segment intersection, including endpoints. Parallel/collinear overlap returns null. */
+/** Segment intersection, including endpoints. Collinear overlap returns null for legacy callers. */
 export function segmentIntersection(
   a: Point2D, b: Point2D, c: Point2D, d: Point2D,
-  tolerance = 1e-9,
+  tolerance: number = CAD_PRECISION.tight.absolute,
 ): Point2D | null {
-  [a, b, c, d].forEach(point => {
-    assertFinite(point.x, 'Point X');
-    assertFinite(point.y, 'Point Y');
-  });
   if (!Number.isFinite(tolerance) || tolerance < 0) throw new Error('Tolerance must be non-negative.');
-  const denominator = (a.x - b.x) * (c.y - d.y) - (a.y - b.y) * (c.x - d.x);
-  if (Math.abs(denominator) <= tolerance) return null;
-  const determinantAB = a.x * b.y - a.y * b.x;
-  const determinantCD = c.x * d.y - c.y * d.x;
-  const x = (determinantAB * (c.x - d.x) - (a.x - b.x) * determinantCD) / denominator;
-  const y = (determinantAB * (c.y - d.y) - (a.y - b.y) * determinantCD) / denominator;
-  const within = (p: Point2D, q: Point2D) =>
-    x >= Math.min(p.x, q.x) - tolerance && x <= Math.max(p.x, q.x) + tolerance &&
-    y >= Math.min(p.y, q.y) - tolerance && y <= Math.max(p.y, q.y) + tolerance;
-  return within(a, b) && within(c, d) ? { x: x === 0 ? 0 : x, y: y === 0 ? 0 : y } : null;
+  const result = classifySegmentIntersection(
+    { a, b }, { a: c, b: d },
+    { absolute: tolerance, relative: 0 },
+  );
+  return result.kind === 'point' ? result.point : null;
 }
 
 
@@ -234,7 +227,111 @@ export function panViewport(viewport: CadViewport, deltaScreen: Point2D): CadVie
 }
 
 export type SnapKind = 'ENDPOINT' | 'MIDPOINT' | 'CENTER' | 'QUADRANT' | 'NEAREST' | 'INTERSECTION' | 'PERPENDICULAR' | 'TANGENT';
+
+export type EllipseSnapGeometry = { center: Point2D; majorRadius: number; minorRadius: number; rotationRad: number };
+
+/** Exact line/ellipse intersections and analytic axis/nearest snaps for authored ellipses. */
+export function ellipticalCurveSnapCandidates(
+  cursor: Point2D,
+  ellipses: EllipseSnapGeometry[],
+  segments: Array<[Point2D, Point2D]> = [],
+  tolerance = CAD_PRECISION.tight.absolute,
+): SnapCandidate[] {
+  const finite = (v: number) => Number.isFinite(v);
+  if (![cursor.x,cursor.y,tolerance].every(finite) || tolerance < 0) throw new Error('Ellipse snap coordinates and tolerance must be finite; tolerance must be non-negative.');
+  const candidates: SnapCandidate[] = [];
+  for (const ellipse of ellipses) {
+    const {center,majorRadius:a,minorRadius:b,rotationRad:rotation} = ellipse;
+    if (![center.x,center.y,a,b,rotation].every(finite) || a <= 0 || b <= 0) throw new Error('Ellipse snap geometry requires finite centre, positive radii and finite rotation.');
+    const c=Math.cos(rotation), sn=Math.sin(rotation);
+    const toLocal=(p:Point2D)=>{const x=p.x-center.x,y=p.y-center.y;return {x:x*c+y*sn,y:-x*sn+y*c};};
+    const toWorld=(p:Point2D)=>({x:center.x+p.x*c-p.y*sn,y:center.y+p.x*sn+p.y*c});
+    const localCursor=toLocal(cursor);
+    // Newton minimization of squared distance; multiple seeds avoid choosing the wrong stationary point.
+    let nearest:Point2D|undefined, nearestDistance=Infinity;
+    for(let seed=0;seed<16;seed++){
+      let t=seed*Math.PI/8;
+      for(let iteration=0;iteration<24;iteration++){
+        const ct=Math.cos(t),st=Math.sin(t);
+        const x=a*ct,y=b*st,dx=-a*st,dy=b*ct,ddx=-a*ct,ddy=-b*st;
+        const f=(x-localCursor.x)*dx+(y-localCursor.y)*dy;
+        const fp=dx*dx+dy*dy+(x-localCursor.x)*ddx+(y-localCursor.y)*ddy;
+        if(Math.abs(fp)<1e-14)break;
+        const step=f/fp;t-=Math.max(-0.5,Math.min(0.5,step));
+        if(Math.abs(step)<1e-12)break;
+      }
+      const point={x:a*Math.cos(t),y:b*Math.sin(t)};
+      const d=Math.hypot(point.x-localCursor.x,point.y-localCursor.y);
+      if(d<nearestDistance){nearestDistance=d;nearest=point;}
+    }
+    if(nearest)candidates.push({point:toWorld(nearest),kind:'NEAREST'});
+    for(const point of [{x:a,y:0},{x:-a,y:0},{x:0,y:b},{x:0,y:-b}])candidates.push({point:toWorld(point),kind:'QUADRANT'});
+    for(const [worldA,worldB] of segments){
+      const p=toLocal(worldA),q=toLocal(worldB),dx=q.x-p.x,dy=q.y-p.y;
+      const A=dx*dx/(a*a)+dy*dy/(b*b);
+      const B=2*(p.x*dx/(a*a)+p.y*dy/(b*b));
+      const C=p.x*p.x/(a*a)+p.y*p.y/(b*b)-1;
+      if(A<=1e-24)continue;
+      const discriminant=B*B-4*A*C;
+      if(discriminant < -tolerance)continue;
+      const root=Math.sqrt(Math.max(0,discriminant));
+      const roots=discriminant<=tolerance?[(-B)/(2*A)]:[(-B-root)/(2*A),(-B+root)/(2*A)];
+      for(const t of roots)if(t>=-tolerance&&t<=1+tolerance)candidates.push({point:toWorld({x:p.x+t*dx,y:p.y+t*dy}),kind:'INTERSECTION'});
+    }
+  }
+  const unique:SnapCandidate[]=[];
+  for(const candidate of candidates)if(!unique.some(item=>item.kind===candidate.kind&&distance(item.point,candidate.point)<=tolerance))unique.push(candidate);
+  return unique;
+}
+
 export type SnapCandidate = { point: Point2D; kind: SnapKind };
+
+/** Stable default snap priority used only when candidates are effectively equidistant. */
+export const DEFAULT_SNAP_PRIORITY: Readonly<Record<string, number>> = Object.freeze({
+  ENDPOINT: 0,
+  INTERSECTION: 1,
+  CENTER: 2,
+  MIDPOINT: 3,
+  QUADRANT: 4,
+  PERPENDICULAR: 5,
+  TANGENT: 6,
+  NEAREST: 7,
+  GRID: 8,
+});
+
+/**
+ * Choose the closest candidate inside the caller's aperture. Candidates within
+ * tieTolerancePixels are resolved by drafting priority, then by kind name so
+ * repeated runs produce the same result regardless of iteration order.
+ */
+export function chooseSnapCandidate<T extends { kind: string; distance: number }>(
+  candidates: readonly T[],
+  priorities: Readonly<Record<string, number>> = DEFAULT_SNAP_PRIORITY,
+  tieTolerancePixels = 0.25,
+): T | null {
+  if (!Number.isFinite(tieTolerancePixels) || tieTolerancePixels < 0) {
+    throw new Error('Snap tie tolerance must be a finite non-negative pixel value.');
+  }
+  let best: T | null = null;
+  for (const candidate of candidates) {
+    if (!Number.isFinite(candidate.distance) || candidate.distance < 0) {
+      throw new Error('Snap candidate distance must be finite and non-negative.');
+    }
+    if (!best || candidate.distance < best.distance - tieTolerancePixels) {
+      best = candidate;
+      continue;
+    }
+    if (Math.abs(candidate.distance - best.distance) <= tieTolerancePixels) {
+      const candidatePriority = priorities[candidate.kind] ?? Number.MAX_SAFE_INTEGER;
+      const bestPriority = priorities[best.kind] ?? Number.MAX_SAFE_INTEGER;
+      if (candidatePriority < bestPriority ||
+          (candidatePriority === bestPriority && candidate.kind.localeCompare(best.kind) < 0)) {
+        best = candidate;
+      }
+    }
+  }
+  return best;
+}
 
 /** Closest point on a finite segment, including endpoints. */
 export function nearestPointOnSegment(point: Point2D, a: Point2D, b: Point2D): Point2D {
@@ -260,7 +357,7 @@ export function objectSnapCandidates(
   segments: Array<[Point2D, Point2D]>,
   circles: Array<{ center: Point2D; radius: number }> = [],
   referencePoint?: Point2D,
-  tolerance = 1e-9,
+  tolerance: number = CAD_PRECISION.tight.absolute,
 ): SnapCandidate[] {
   assertFinite(cursor.x, 'Cursor X');
   assertFinite(cursor.y, 'Cursor Y');
@@ -344,6 +441,104 @@ export function objectSnapCandidates(
       unique.push(candidate);
     }
   });
+  return unique;
+}
+
+export type CircularArc2D = { start: Point2D; end: Point2D; bulge: number };
+
+/** Exact circular-arc snaps for bulged polyline segments. */
+export function circularArcSnapCandidates(
+  cursor: Point2D,
+  arcs: CircularArc2D[],
+  segments: Array<[Point2D, Point2D]> = [],
+  circles: Array<{ center: Point2D; radius: number }> = [],
+  referencePoint?: Point2D,
+  tolerance = CAD_PRECISION.tight.absolute,
+): SnapCandidate[] {
+  const candidates: SnapCandidate[] = [];
+  const arcData: Array<{ startPoint: Point2D; endPoint: Point2D; center: Point2D; radius: number; startAngle: number; sweep: number; contains: (angle: number) => boolean }> = arcs.flatMap(arc => {
+    const dx=arc.end.x-arc.start.x,dy=arc.end.y-arc.start.y,chord=Math.hypot(dx,dy),b=arc.bulge;
+    if (![arc.start.x,arc.start.y,arc.end.x,arc.end.y,b].every(Number.isFinite) || chord<=tolerance || Math.abs(b)<=1e-12) return [];
+    const offset=chord*(1-b*b)/(4*b);
+    const center={x:(arc.start.x+arc.end.x)/2-dy/chord*offset,y:(arc.start.y+arc.end.y)/2+dx/chord*offset};
+    const radius=chord*(1+b*b)/(4*Math.abs(b));
+    const start=Math.atan2(arc.start.y-center.y,arc.start.x-center.x),sweep=4*Math.atan(b);
+    const contains=(angle:number)=>{
+      const tau=Math.PI*2;
+      const delta=sweep>=0?(angle-start+tau)%tau:(start-angle+tau)%tau;
+      return delta<=Math.abs(sweep)+tolerance/Math.max(radius,1);
+    };
+    return [{startPoint:arc.start,endPoint:arc.end,center,radius,startAngle:start,sweep,contains}];
+  });
+  const pushOnArc=(arc:typeof arcData[number],angle:number,kind:SnapCandidate['kind'])=>{
+    if(arc.contains(angle))candidates.push({point:{x:arc.center.x+arc.radius*Math.cos(angle),y:arc.center.y+arc.radius*Math.sin(angle)},kind});
+  };
+  // Intersections between two finite circular arcs (not merely their parent circles).
+  for (let i = 0; i < arcData.length; i++) {
+    for (let j = i + 1; j < arcData.length; j++) {
+      const a = arcData[i], b = arcData[j];
+      const dx = b.center.x - a.center.x, dy = b.center.y - a.center.y;
+      const d = Math.hypot(dx, dy);
+      if (d <= tolerance || d > a.radius + b.radius + tolerance || d < Math.abs(a.radius - b.radius) - tolerance) continue;
+      const along = (a.radius * a.radius - b.radius * b.radius + d * d) / (2 * d);
+      const heightSquared = a.radius * a.radius - along * along;
+      if (heightSquared < -tolerance * Math.max(a.radius, b.radius, 1)) continue;
+      const height = Math.sqrt(Math.max(0, heightSquared));
+      const base = { x: a.center.x + along * dx / d, y: a.center.y + along * dy / d };
+      const offset = { x: -dy * height / d, y: dx * height / d };
+      const points = height <= tolerance
+        ? [base]
+        : [{ x: base.x + offset.x, y: base.y + offset.y }, { x: base.x - offset.x, y: base.y - offset.y }];
+      for (const point of points) {
+        const angleA = Math.atan2(point.y - a.center.y, point.x - a.center.x);
+        const angleB = Math.atan2(point.y - b.center.y, point.x - b.center.x);
+        if (a.contains(angleA) && b.contains(angleB)) candidates.push({ point, kind: 'INTERSECTION' });
+      }
+    }
+  }
+  for(const arc of arcData){
+    candidates.push({point:{...arc.startPoint},kind:'ENDPOINT'},{point:{...arc.endPoint},kind:'ENDPOINT'},{point:{...arc.center},kind:'CENTER'});
+    pushOnArc(arc,arc.startAngle+arc.sweep/2,'MIDPOINT');
+    const cursorAngle=Math.atan2(cursor.y-arc.center.y,cursor.x-arc.center.x);
+    pushOnArc(arc,cursorAngle,'NEAREST');
+    [0,Math.PI/2,Math.PI,Math.PI*1.5].forEach(angle=>pushOnArc(arc,angle,'QUADRANT'));
+    if(referencePoint){
+      const vx=referencePoint.x-arc.center.x,vy=referencePoint.y-arc.center.y,d2=vx*vx+vy*vy;
+      if(d2>arc.radius*arc.radius+tolerance){
+        const base=Math.atan2(vy,vx),delta=Math.acos(Math.min(1,arc.radius/Math.sqrt(d2)));
+        pushOnArc(arc,base+delta,'TANGENT');pushOnArc(arc,base-delta,'TANGENT');
+      }
+      const referenceAngle=Math.atan2(vy,vx);
+      pushOnArc(arc,referenceAngle,'PERPENDICULAR');
+    }
+    for(const [a,b] of segments){
+      const dx=b.x-a.x,dy=b.y-a.y,fx=a.x-arc.center.x,fy=a.y-arc.center.y;
+      const A=dx*dx+dy*dy,B=2*(fx*dx+fy*dy),C=fx*fx+fy*fy-arc.radius*arc.radius;
+      if(A<=tolerance*tolerance)continue;
+      const discriminant=B*B-4*A*C;
+      if(discriminant < -tolerance)continue;
+      const root=Math.sqrt(Math.max(0,discriminant));
+      for(const t of [(-B-root)/(2*A),(-B+root)/(2*A)]){
+        if(t < -tolerance || t > 1+tolerance)continue;
+        const point={x:a.x+t*dx,y:a.y+t*dy},angle=Math.atan2(point.y-arc.center.y,point.x-arc.center.x);
+        if(arc.contains(angle))candidates.push({point,kind:'INTERSECTION'});
+      }
+    }
+    for(const circle of circles){
+      const dx=circle.center.x-arc.center.x,dy=circle.center.y-arc.center.y,d=Math.hypot(dx,dy);
+      if(d<=tolerance||d>arc.radius+circle.radius+tolerance||d<Math.abs(arc.radius-circle.radius)-tolerance)continue;
+      const along=(arc.radius*arc.radius-circle.radius*circle.radius+d*d)/(2*d);
+      const height=Math.sqrt(Math.max(0,arc.radius*arc.radius-along*along));
+      const base={x:arc.center.x+along*dx/d,y:arc.center.y+along*dy/d};
+      const offset={x:-dy*height/d,y:dx*height/d};
+      for(const point of [{x:base.x+offset.x,y:base.y+offset.y},{x:base.x-offset.x,y:base.y-offset.y}]){
+        const angle=Math.atan2(point.y-arc.center.y,point.x-arc.center.x);
+        if(arc.contains(angle))candidates.push({point,kind:'INTERSECTION'});
+      }
+    }
+  }
+  const unique:SnapCandidate[]=[];
+  for(const candidate of candidates)if(!unique.some(item=>item.kind===candidate.kind&&distance(item.point,candidate.point)<=tolerance))unique.push(candidate);
   return unique;
 }
 

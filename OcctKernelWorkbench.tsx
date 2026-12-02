@@ -1,0 +1,220 @@
+import { useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import type { Mesh, ShapeHandle } from 'occt-wasm';
+import {
+  combineOcctShapes, createOcctBox, createOcctCylinder, createOcctSphere, createOcctCone, createOcctTorus, createOcctEllipsoid, exportOcctStep,
+  importOcctStep, inspectOcctShape, releaseOcctShape,
+  tessellateOcctShape, type KernelShapeInfo,
+} from './occt-kernel';
+
+export type SavedOcctModels = Readonly<{a:string|null;b:string|null;active:'a'|'b'}>;
+type Props = { initialModels?:SavedOcctModels|null; onModelsChange?:(models:SavedOcctModels)=>void; commandRequest?:{name:string;token:number}|null };
+
+export default function OcctKernelWorkbench({initialModels,onModelsChange,commandRequest}:Props) {
+  const hostRef=useRef<HTMLDivElement>(null),sceneRef=useRef<THREE.Scene|null>(null);
+  const activeMeshRef=useRef<THREE.Mesh|null>(null),lastRestoredRef=useRef('');
+  const [shapeA,setShapeA]=useState<ShapeHandle|null>(null),[shapeB,setShapeB]=useState<ShapeHandle|null>(null);
+  const [active,setActive]=useState<'a'|'b'>('a'),[mesh,setMesh]=useState<Mesh|null>(null);
+  const [info,setInfo]=useState<KernelShapeInfo|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState('OpenCascade B-rep kernel is ready to initialize on demand.');
+  const signature=(initialModels?.a??'')+'\u0000'+(initialModels?.b??'')+'\u0000'+(initialModels?.active??'a');
+
+  async function persistModels(a:ShapeHandle|null,b:ShapeHandle|null,nextActive:'a'|'b') {
+    const [stepA,stepB]=await Promise.all([a?exportOcctStep(a):Promise.resolve(null),b?exportOcctStep(b):Promise.resolve(null)]);
+    const next={a:stepA,b:stepB,active:nextActive} as const;
+    lastRestoredRef.current=(stepA??'')+'\u0000'+(stepB??'')+'\u0000'+nextActive;
+    onModelsChange?.(next);
+  }
+  async function showShape(shape:ShapeHandle):Promise<KernelShapeInfo> {
+    const [nextInfo,nextMesh]=await Promise.all([inspectOcctShape(shape),tessellateOcctShape(shape,{linearDeflection:0.002,angularDeflection:0.08})]);
+    setInfo(nextInfo);setMesh(nextMesh);
+    setMessage(nextInfo.valid?'Valid OpenCascade '+nextInfo.type+' · '+nextInfo.solidCount+' solid(s) · '+nextInfo.faceCount+' face(s).':'OpenCascade reports an invalid shape; review before export.');
+    return nextInfo;
+  }
+  async function run(action:()=>Promise<void>) {
+    setBusy(true);
+    try{await action();}
+    catch(error){setMessage(error instanceof Error?error.message:'OpenCascade operation failed.');}
+    finally{setBusy(false);}
+  }
+  function activeShape():ShapeHandle|null{return active==='a'?shapeA:shapeB;}
+  async function makeBox() {
+    const shape=await createOcctBox(2,2,2);
+    try{
+      const inspected=await showShape(shape);
+      if(!inspected.valid)throw new Error('OpenCascade rejected the new box; the previous operands were preserved.');
+      await persistModels(shape,shapeB,'a');
+    }catch(error){await releaseOcctShape(shape);const previous=active==='a'?(shapeA??shapeB):(shapeB??shapeA);if(previous)await showShape(previous);else{setInfo(null);setMesh(null);}throw error;}
+    if(shapeA)await releaseOcctShape(shapeA);
+    setShapeA(shape);setActive('a');
+  }
+  async function makePrimitive(name:string) {
+    const shape = name==='sphere' ? await createOcctSphere(1)
+      : name==='cone' ? await createOcctCone(1,0,2)
+      : name==='torus' ? await createOcctTorus(1,0.3)
+      : name==='ellipsoid' ? await createOcctEllipsoid(1.2,0.8,0.6)
+      : name==='box' ? await createOcctBox(2,2,2)
+      : name==='cylinder' ? await createOcctCylinder(0.65,2.5)
+      : null;
+    if(!shape)throw new Error('The requested 3D primitive is not implemented in the current OpenCascade workbench: '+name+'.');
+    try {
+      const inspected=await showShape(shape);
+      if(!inspected.valid)throw new Error('OpenCascade rejected the '+name+' primitive; the previous model was preserved.');
+      await persistModels(shape,shapeB,'a');
+    } catch(error) {
+      await releaseOcctShape(shape);
+      const previous=active==='a'?(shapeA??shapeB):(shapeB??shapeA);
+      if(previous)await showShape(previous);else{setInfo(null);setMesh(null);}
+      throw error;
+    }
+    if(shapeA)await releaseOcctShape(shapeA);
+    setShapeA(shape);setActive('a');
+    setMessage('OpenCascade '+name+' created as a valid B-rep solid and saved into the drawing state.');
+  }
+  async function executeCommand(name:string) {
+    if(name==='fuse'||name==='cut'||name==='common') { await booleanOperation(name); return; }
+    await makePrimitive(name);
+  }
+  async function makeCylinder() {
+    const shape=await createOcctCylinder(0.65,2.5);
+    try{
+      const inspected=await showShape(shape);
+      if(!inspected.valid)throw new Error('OpenCascade rejected the new cylinder; the previous operands were preserved.');
+      await persistModels(shapeA,shape,'b');
+    }catch(error){await releaseOcctShape(shape);const previous=active==='a'?(shapeA??shapeB):(shapeB??shapeA);if(previous)await showShape(previous);else{setInfo(null);setMesh(null);}throw error;}
+    if(shapeB)await releaseOcctShape(shapeB);
+    setShapeB(shape);setActive('b');
+  }
+  async function booleanOperation(operation:'fuse'|'cut'|'common') {
+    if(!shapeA||!shapeB)throw new Error('Create or import both operand solids before running a boolean operation.');
+    const result=await combineOcctShapes(operation,shapeA,shapeB);
+    try{
+      const inspected=await showShape(result);
+      if(!inspected.valid)throw new Error('OpenCascade boolean result failed validity checks; original operands were preserved.');
+      await persistModels(result,null,'a');
+    }catch(error){await releaseOcctShape(result);await showShape(active==='a'?shapeA:shapeB);throw error;}
+    await releaseOcctShape(shapeA);await releaseOcctShape(shapeB);
+    setShapeA(result);setShapeB(null);setActive('a');
+  }
+  async function importFile(file?:File) {
+    if(!file)return;
+    await run(async()=>{
+      const shape=await importOcctStep(await file.arrayBuffer());
+      try{
+        const inspected=await showShape(shape);
+        if(!inspected.valid)throw new Error('Imported STEP model failed B-rep validity checks and was not saved.');
+        await persistModels(shape,null,'a');
+      }catch(error){
+        await releaseOcctShape(shape);
+        const previous=active==='a'?(shapeA??shapeB):(shapeB??shapeA);
+        if(previous)await showShape(previous);else{setInfo(null);setMesh(null);}
+        throw error;
+      }
+      if(shapeA)await releaseOcctShape(shapeA);if(shapeB)await releaseOcctShape(shapeB);
+      setShapeA(shape);setShapeB(null);setActive('a');
+      setMessage('STEP model imported, checked and saved into the drawing state. Save the drawing to persist it to this project.');
+    });
+  }
+  async function downloadStep() {
+    const shape=activeShape();if(!shape){setMessage('Create or import a solid first.');return;}
+    await run(async()=>{
+      const step=await exportOcctStep(shape),url=URL.createObjectURL(new Blob([step],{type:'application/step'}));
+      const anchor=document.createElement('a');anchor.href=url;anchor.download='rayanaqua-solid-model.step';anchor.click();URL.revokeObjectURL(url);
+      setMessage('STEP AP214 exported in metres.');
+    });
+  }
+
+  const handledCommandRef=useRef(0);
+  useEffect(()=>{
+    if(!commandRequest||commandRequest.token===handledCommandRef.current)return;
+    handledCommandRef.current=commandRequest.token;
+    void run(()=>executeCommand(commandRequest.name));
+  // command token is the request identity; the workbench handles each request once.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[commandRequest?.token]);
+
+  useEffect(()=>{
+    const host=hostRef.current;if(!host)return;
+    const scene=new THREE.Scene();scene.background=new THREE.Color('#f2f6f5');sceneRef.current=scene;
+    const camera=new THREE.PerspectiveCamera(42,host.clientWidth/Math.max(host.clientHeight,1),0.01,10000);
+    camera.position.set(4,4,6);
+    const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));renderer.setSize(host.clientWidth,host.clientHeight);
+    host.appendChild(renderer.domElement);
+    scene.add(new THREE.HemisphereLight(0xffffff,0x66736f,2));
+    const light=new THREE.DirectionalLight(0xffffff,2);light.position.set(4,7,5);scene.add(light);
+    scene.add(new THREE.GridHelper(10,20,0x8b9c98,0xd6dfdc));
+    const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.target.set(1,1,1);
+    let frame=0;
+    const animate=()=>{frame=requestAnimationFrame(animate);controls.update();renderer.render(scene,camera);};animate();
+    const resize=()=>{if(!host.clientWidth||!host.clientHeight)return;camera.aspect=host.clientWidth/host.clientHeight;camera.updateProjectionMatrix();renderer.setSize(host.clientWidth,host.clientHeight);};
+    const observer=new ResizeObserver(resize);observer.observe(host);
+    return ()=>{cancelAnimationFrame(frame);observer.disconnect();controls.dispose();renderer.dispose();host.removeChild(renderer.domElement);sceneRef.current=null;};
+  },[]);
+  useEffect(()=>{
+    const scene=sceneRef.current;if(!scene)return;
+    if(activeMeshRef.current){scene.remove(activeMeshRef.current);activeMeshRef.current.geometry.dispose();(activeMeshRef.current.material as THREE.Material).dispose();activeMeshRef.current=null;}
+    if(!mesh)return;
+    const geometry=new THREE.BufferGeometry();
+    geometry.setAttribute('position',new THREE.BufferAttribute(mesh.positions,3));
+    geometry.setAttribute('normal',new THREE.BufferAttribute(mesh.normals,3));
+    geometry.setIndex(new THREE.BufferAttribute(mesh.indices,1));geometry.computeBoundingSphere();
+    const material=new THREE.MeshStandardMaterial({color:'#238b82',metalness:0.12,roughness:0.55,side:THREE.DoubleSide});
+    const rendered=new THREE.Mesh(geometry,material);scene.add(rendered);activeMeshRef.current=rendered;
+  },[mesh]);
+  useEffect(()=>{
+    if(signature===lastRestoredRef.current)return;
+    let cancelled=false;
+    if(!initialModels?.a&&!initialModels?.b){
+      const previousA=shapeA,previousB=shapeB;
+      setShapeA(null);setShapeB(null);setMesh(null);setInfo(null);
+      lastRestoredRef.current=signature;
+      void (async()=>{if(previousA)await releaseOcctShape(previousA);if(previousB)await releaseOcctShape(previousB);})();
+      return;
+    }
+    void run(async()=>{
+      let a:ShapeHandle|null=null,b:ShapeHandle|null=null;
+      try{
+        a=initialModels?.a?await importOcctStep(initialModels.a):null;
+        b=initialModels?.b?await importOcctStep(initialModels.b):null;
+        if(cancelled){if(a)await releaseOcctShape(a);if(b)await releaseOcctShape(b);return;}
+        const previousA=shapeA,previousB=shapeB;
+        const nextActive: 'a'|'b' = initialModels?.active==='b'&&b?'b':a?'a':b?'b':'a';
+        const selected=nextActive==='b'?(b??a):(a??b);
+        if(selected)await showShape(selected);else{setMesh(null);setInfo(null);}
+        setShapeA(a);setShapeB(b);setActive(nextActive);
+        if(previousA)await releaseOcctShape(previousA);if(previousB)await releaseOcctShape(previousB);
+        lastRestoredRef.current=signature;
+        setMessage('Saved STEP solids restored into the OpenCascade kernel.');
+      }catch(error){if(a)await releaseOcctShape(a);if(b)await releaseOcctShape(b);throw error;}
+    });
+    return ()=>{cancelled=true;};
+  // The signature represents persisted model content; local changes update the ref before notifying the parent.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[signature]);
+
+  return <section className="panel" style={{marginTop:14,padding:14,border:'1px solid #cbd9d5',borderRadius:12}}>
+    <div style={{display:'flex',justifyContent:'space-between',gap:12,alignItems:'center',flexWrap:'wrap'}}>
+      <div><strong>OpenCascade solid kernel</strong><div className="muted" style={{fontSize:11}}>B-rep · WebAssembly worker · project metres · STEP AP214 (mm exchange)</div></div>
+      <span style={{fontSize:11,padding:'4px 8px',borderRadius:20,background:info?.valid?'#e3f4ec':'#edf2f0',color:info?.valid?'#176b4d':'#53635f'}}>{info?(info.valid?'Shape valid':'Shape invalid'):'Kernel on demand'}</span>
+    </div>
+    <div style={{display:'flex',gap:7,flexWrap:'wrap',margin:'12px 0'}}>
+      <button className="secondary-button" disabled={busy} onClick={()=>void run(makeBox)}>Create 2 m box</button>
+      <button className="secondary-button" disabled={busy} onClick={()=>void run(makeCylinder)}>Create cylinder</button>
+      <button className="secondary-button" disabled={busy} onClick={()=>void run(()=>makePrimitive('sphere'))}>Create sphere</button>
+      <button className="secondary-button" disabled={busy} onClick={()=>void run(()=>makePrimitive('cone'))}>Create cone</button>
+      <button className="secondary-button" disabled={busy} onClick={()=>void run(()=>makePrimitive('torus'))}>Create torus</button>
+      <button className="secondary-button" disabled={busy} onClick={()=>void run(()=>makePrimitive('ellipsoid'))}>Create ellipsoid</button>
+      <button className="secondary-button" disabled={busy||!shapeA||!shapeB} onClick={()=>void run(()=>booleanOperation('fuse'))}>Fuse</button>
+      <button className="secondary-button" disabled={busy||!shapeA||!shapeB} onClick={()=>void run(()=>booleanOperation('cut'))}>Cut</button>
+      <button className="secondary-button" disabled={busy||!shapeA||!shapeB} onClick={()=>void run(()=>booleanOperation('common'))}>Common</button>
+      <button className="secondary-button" disabled={busy||!activeShape()||!info?.valid} onClick={()=>void downloadStep()}>Export STEP</button>
+      <label className="secondary-button" style={{cursor:'pointer'}}>Import STEP<input type="file" accept=".step,.stp,application/step" hidden disabled={busy} onChange={event=>{void importFile(event.target.files?.[0]);event.currentTarget.value='';}}/></label>
+    </div>
+    <div ref={hostRef} style={{height:300,minHeight:240,width:'100%',overflow:'hidden',borderRadius:8,border:'1px solid #d6e0dc'}}/>
+    {info&&<div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(115px,1fr))',gap:7,marginTop:10}}>
+      {[['Volume',info.volumeM3.toFixed(4)+' m³'],['Surface',info.surfaceAreaM2.toFixed(4)+' m²'],['Solids',String(info.solidCount)],['Faces',String(info.faceCount)],['Edges',String(info.edgeCount)],['Vertices',String(info.vertexCount)]].map(([label,value])=><div key={label} style={{background:'#f4f7f6',padding:8,borderRadius:7}}><div className="muted" style={{fontSize:10}}>{label}</div><strong style={{fontSize:12}}>{value}</strong></div>)}
+    </div>}
+    <p className="muted" style={{fontSize:11,margin:'8px 0 0'}}>{message} {shapeA?'Operand A loaded. ':''}{shapeB?'Operand B loaded. ':''}Save the CAD drawing after modeling to persist its STEP solids.</p>
+  </section>;
+}
