@@ -753,7 +753,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
       if (event.source !== v3FrameRef.current?.contentWindow || event.origin !== window.location.origin) return;
       const data = event.data || {};
       if (data.type === 'AQUACAD_OVERLAY_STATE') {
-        if (v3FrameRef.current) v3FrameRef.current.style.zIndex = data.open ? '6' : '0';
+        if (v3FrameRef.current) v3FrameRef.current.style.zIndex = '6';
         return;
       }
       if (data.type === 'AQUACAD_SHELL_READY') {
@@ -4126,7 +4126,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
   return (
     <>
       <div className="aquacad-v3-shell-frame" style={{ width: '100%', height: '78vh', minHeight: 640, maxHeight: '1000px', overflow: 'hidden', border: '1px solid #415062', borderRadius: 4, position: 'relative' }}>
-        <iframe ref={v3FrameRef} title="AquaCAD Workspace Shell V3" src="/aquacad-workspace-shell-v3.html" onLoad={() => v3FrameRef.current?.contentWindow?.postMessage({ type: 'AQUACAD_ENGINE_STATUS', message: message || 'Project CAD engine connected.' }, window.location.origin)} style={{ width: '100%', height: '100%', display: 'block', position: 'relative', zIndex: 0, border: 0 }} />
+        <iframe ref={v3FrameRef} title="AquaCAD Workspace Shell V3" src="/aquacad-workspace-shell-v3.html" onLoad={() => v3FrameRef.current?.contentWindow?.postMessage({ type: 'AQUACAD_ENGINE_STATUS', message: message || 'Project CAD engine connected.' }, window.location.origin)} style={{ width: '100%', height: '100%', display: 'block', position: 'relative', zIndex: 6, border: 0 }} />
         <style>{`
           .aquacad-kjdraw-viewport .kjwb .appbar,
           .aquacad-kjdraw-viewport .kjwb .command,
