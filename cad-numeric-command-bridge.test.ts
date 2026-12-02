@@ -55,8 +55,8 @@ describe('AquaCAD numeric drawing command bridge', () => {
     ellipse = acceptNumericDrawingInput(ellipse, '0,0').session!;
     ellipse = acceptNumericDrawingInput(ellipse, '8').session!;
     const ellipseResult = acceptNumericDrawingInput(ellipse, '3');
-    expect(ellipseResult.shape?.ellipse?.majorRadius).toBe(8);
-    expect(ellipseResult.shape?.ellipse?.minorRadius).toBe(3);
+    expect(ellipseResult.nativeEntity?.type).toBe('ELLIPSE');
+    expect(ellipseResult.nativeEntity?.payload.ratio).toBeCloseTo(3 / 8);
 
     let polygon = beginNumericDrawing('polygon');
     polygon = acceptNumericDrawingInput(polygon, '5,5').session!;
@@ -101,6 +101,23 @@ describe('AquaCAD numeric drawing command bridge', () => {
     expect(dimensionResult.nativeEntity?.type).toBe('DIMENSION');
     expect(dimensionResult.nativeEntity?.payload.dimensionType).toBe('ALIGNED');
     expect(dimensionResult.nativeEntity?.payload.definitionPoints).toEqual([[0, 0, 0], [20, 0, 0], [10, 5, 0]]);
+  });
+
+  it('creates native ARC and SPLINE geometry from numeric points', () => {
+    let arc = beginNumericDrawing('arc');
+    arc = acceptNumericDrawingInput(arc, '1,0').session!;
+    arc = acceptNumericDrawingInput(arc, '0,1').session!;
+    const arcResult = acceptNumericDrawingInput(arc, '-1,0');
+    expect(arcResult.nativeEntity?.type).toBe('ARC');
+    expect(arcResult.nativeEntity?.payload.radius).toBeCloseTo(1);
+
+    let spline = beginNumericDrawing('spline');
+    spline = acceptNumericDrawingInput(spline, '0,0').session!;
+    spline = acceptNumericDrawingInput(spline, '5,8').session!;
+    spline = acceptNumericDrawingInput(spline, '10,0').session!;
+    const splineResult = finishNumericDrawing(spline, false);
+    expect(splineResult.nativeEntity?.type).toBe('SPLINE');
+    expect(splineResult.nativeEntity?.payload.fitPoints).toHaveLength(3);
   });
 
   it('creates an ANSI31 hatch from a closed numeric boundary', () => {
