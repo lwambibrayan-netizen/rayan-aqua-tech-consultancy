@@ -19,7 +19,7 @@ export type NumericDrawingResult = {
   error?: string;
 };
 
-const NUMBER_WITH_UNIT = /^([+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:e[+-]?\\d+)?)(mm|cm|m|km|in|ft)?$/i;
+const NUMBER_WITH_UNIT = /^([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)(mm|cm|m|km|in|ft)?$/i;
 
 export function parseCadLength(raw: string, metresPerDrawingUnit = 1): number | null {
   const match = raw.trim().match(NUMBER_WITH_UNIT);
@@ -94,7 +94,7 @@ export function acceptNumericDrawingInput(
       return done({ id, type: 'line', points: [last, end], layer }, 'LINE created from numeric length and angle.');
     }
     if (parsedPoint && last) return done({ id, type: 'line', points: [last, parsedPoint], layer }, 'LINE created from typed coordinates.');
-    const polar = value.match(/^([+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:mm|cm|m|km|in|ft)?)<([+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+))$/i);
+    const polar = value.match(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:mm|cm|m|km|in|ft)?)<([+-]?(?:\d+(?:\.\d*)?|\.\d+))$/i);
     if (polar && last) {
       const distance = parseCadLength(polar[1], metresPerDrawingUnit);
       const angle = Number(polar[2]);
