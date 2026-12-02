@@ -209,8 +209,7 @@ export function acceptNumericDrawingInput(
     }
     if (length === null || length <= 0 || !last || current.pendingLength === undefined || length > current.pendingLength) return fail(current, 'ELLIPSE: enter a positive minor radius no greater than the major radius.', 'Invalid minor radius.');
     const major = current.pendingLength, minor = length;
-    const pts = Array.from({ length: 65 }, (_, i) => ({ x: last.x + major * Math.cos(i * Math.PI * 2 / 64), y: last.y + minor * Math.sin(i * Math.PI * 2 / 64) }));
-    return done({ id, type: 'polyline', points: pts, ellipse: { center: last, majorRadius: major, minorRadius: minor, rotationRad: 0 }, closed: true, layer }, 'ELLIPSE created from numeric major and minor radii.');
+    return doneNative('ELLIPSE', { center: [last.x, last.y, 0], majorAxis: [major, 0, 0], ratio: minor / major, startParameter: 0, endParameter: Math.PI * 2 }, 'Native ELLIPSE created from numeric major and minor radii.');
   }
 
   if (current.tool === 'arc') {
@@ -228,9 +227,7 @@ export function acceptNumericDrawingInput(
     const tau=Math.PI*2, mod=(v:number)=>(v%tau+tau)%tau;
     const ccw=mod(mid-start)<=mod(end-start);
     const sweep=ccw?mod(end-start):-mod(start-end);
-    const steps=Math.max(8,Math.ceil(Math.abs(sweep)/(Math.PI/24)));
-    const pointsOnArc=Array.from({length:steps+1},(_,i)=>{const angle=start+sweep*i/steps;return makePoint(center.x+radius*Math.cos(angle),center.y+radius*Math.sin(angle));});
-    return done({ id, type: 'polyline', points: pointsOnArc, closed: false, layer }, 'ARC created from three points.');
+    return doneNative('ARC', { center: [center.x, center.y, 0], radius, startAngle: start, endAngle: end, clockwise: !ccw }, 'Native ARC created from three points.');
   }
 
   if (current.tool === 'polygon') {
@@ -259,7 +256,10 @@ if (current.tool === 'hatch') {
   }
   if (current.tool !== 'polyline' && current.tool !== 'spline') return fail(current, 'The active command is not a multi-point path.', 'Nothing to finish.');
   if (current.points.length < 2) return fail(current, current.tool.toUpperCase() + ': enter at least two vertices before finishing.', 'At least two vertices are required.');
-  return done({ id, type: 'polyline', points: current.points, closed: close, layer }, current.tool === 'spline'
-    ? 'Spline fit points committed as a KJDraw polyline approximation.'
-    : close ? 'Polyline closed and committed.' : 'Polyline committed.');
+  if (current.tool === 'spline') return doneNative('SPLINE', {
+    degree: Math.min(3, current.points.length - 1),
+    fitPoints: current.points.map(point => [point.x, point.y, 0]),
+    closed: close,
+  }, 'Native SPLINE created from the typed fit points.');
+  return done({ id, type: 'polyline', points: current.points, closed: close, layer }, close ? 'Polyline closed and committed.' : 'Polyline committed.');
 }
