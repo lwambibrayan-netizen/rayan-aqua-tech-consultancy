@@ -66,6 +66,53 @@ describe('AquaCAD numeric drawing command bridge', () => {
     expect(polygonResult.shape?.points).toHaveLength(8);
   });
 
+  it('creates native POINT, RAY and XLINE entities from typed coordinates', () => {
+    let point = beginNumericDrawing('point');
+    const pointResult = acceptNumericDrawingInput(point, '4,9');
+    expect(pointResult.nativeEntity?.type).toBe('POINT');
+    expect(pointResult.nativeEntity?.payload.position).toEqual([4, 9, 0]);
+
+    let ray = beginNumericDrawing('ray');
+    ray = acceptNumericDrawingInput(ray, '1,2').session!;
+    const rayResult = acceptNumericDrawingInput(ray, '5,2');
+    expect(rayResult.nativeEntity?.type).toBe('RAY');
+    expect(rayResult.nativeEntity?.payload.direction).toEqual([4, 0, 0]);
+
+    let xline = beginNumericDrawing('xline');
+    xline = acceptNumericDrawingInput(xline, '2,3').session!;
+    const xlineResult = acceptNumericDrawingInput(xline, '2,8');
+    expect(xlineResult.nativeEntity?.type).toBe('XLINE');
+    expect(xlineResult.nativeEntity?.payload.direction).toEqual([0, 5, 0]);
+  });
+
+  it('creates editable native TEXT and aligned DIMENSION entities', () => {
+    let text = beginNumericDrawing('text');
+    text = acceptNumericDrawingInput(text, '10,20').session!;
+    text = acceptNumericDrawingInput(text, '2').session!;
+    const textResult = acceptNumericDrawingInput(text, 'Pump chamber');
+    expect(textResult.nativeEntity?.type).toBe('TEXT');
+    expect(textResult.nativeEntity?.payload.text).toBe('Pump chamber');
+    expect(textResult.nativeEntity?.payload.height).toBe(2);
+
+    let dimension = beginNumericDrawing('dimension');
+    dimension = acceptNumericDrawingInput(dimension, '0,0').session!;
+    dimension = acceptNumericDrawingInput(dimension, '20,0').session!;
+    const dimensionResult = acceptNumericDrawingInput(dimension, '10,5');
+    expect(dimensionResult.nativeEntity?.type).toBe('DIMENSION');
+    expect(dimensionResult.nativeEntity?.payload.dimensionType).toBe('ALIGNED');
+    expect(dimensionResult.nativeEntity?.payload.definitionPoints).toEqual([[0, 0, 0], [20, 0, 0], [10, 5, 0]]);
+  });
+
+  it('creates an ANSI31 hatch from a closed numeric boundary', () => {
+    let hatch = beginNumericDrawing('hatch');
+    hatch = acceptNumericDrawingInput(hatch, '0,0').session!;
+    hatch = acceptNumericDrawingInput(hatch, '10,0').session!;
+    hatch = acceptNumericDrawingInput(hatch, '10,10').session!;
+    const result = finishNumericDrawing(hatch, true);
+    expect(result.nativeEntity?.type).toBe('HATCH');
+    expect(result.nativeEntity?.payload.patternName).toBe('ANSI31');
+  });
+
   it('finishes a multi-vertex polyline', () => {
     let session = beginNumericDrawing('polyline');
     session = acceptNumericDrawingInput(session, '0,0').session!;
