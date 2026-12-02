@@ -4162,6 +4162,21 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
           <KJDraw ref={kjdrawEditorRef} document={kjdrawProject.document} locale="en" theme="dark" layout="focus" toolbar={false} layers={false} properties={false} grid={true} title="AquaCAD 2D" style={{ width: '100%', height: '100%' }}
             onReady={editor => {
               kjdrawEditorRef.current = editor;
+              editor.setTool('select');
+              const canvas = editor.element.querySelector<HTMLCanvasElement>('canvas[data-canvas]');
+              if (canvas) {
+                const pickWaterEntity = (event: PointerEvent) => {
+                  if (event.button !== 0) return;
+                  const tolerance = 8;
+                  const ids = editor.workbench.renderer.selectBox(
+                    [event.offsetX + tolerance, event.offsetY + tolerance],
+                    [event.offsetX - tolerance, event.offsetY - tolerance],
+                  );
+                  if (ids.length) void editor.setSelection(ids);
+                };
+                canvas.addEventListener('pointerup', pickWaterEntity);
+                editor.on('dispose', () => canvas.removeEventListener('pointerup', pickWaterEntity));
+              }
               // KJDraw may become ready before imported water entities finish syncing.
               // Fit again after the editor has painted its real canvas dimensions so
               // the first imported network is visible and selectable on initial load.
