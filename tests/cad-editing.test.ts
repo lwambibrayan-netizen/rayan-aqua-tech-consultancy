@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  chamferPolylineCorner, copyEntities, editEntityGrip, extendLine, extendPolylineSegment, filletPolylineCorner,
+  applyCadEditSafely, repairCadPolyline, chamferPolylineCorner, copyEntities, editEntityGrip, extendLine, extendPolylineSegment, filletPolylineCorner,
   mirrorEntities, moveEntities, offsetLine, offsetPolyline, rectangularArray, rotateEntities,
   stretchEntities, trimLine, trimPolylineSegment, selectEntitiesInWindow, scaleEntities, validateCadEntities, type CadEditableEntity,
 } from '../cad-editing';
@@ -8,6 +8,49 @@ import {
 const line: CadEditableEntity = { id: 'l1', type: 'line', points: [{ x: 0, y: 0 }, { x: 10, y: 0 }], layer: 'WATER' };
 
 describe('CAD editing geometry operations', () => {
+  it('repairs duplicate consecutive polyline vertices without mutating source', () => {
+    const damaged: CadEditableEntity = {
+      id:'repair-me',type:'polyline',
+      points:[{x:0,y:0},{x:0,y:0},{x:4,y:0},{x:4,y:4}],
+      bulges:[0,0,0],layer:'WATER',
+    };
+    const repaired = repairCadPolyline(damaged);
+    expect(repaired.ok).toBe(true);
+    if (repaired.ok) {
+      expect(repaired.changed).toBe(true);
+      expect(repaired.entity.points).toEqual([{x:0,y:0},{x:4,y:0},{x:4,y:4}]);
+      expect(repaired.entity.bulges).toEqual([0,0]);
+    }
+    expect(damaged.points).toHaveLength(4);
+  });
+
+  it('refuses to guess repairs for curved polylines', () => {
+    const curved: CadEditableEntity = {
+      id:'curved-repair',type:'polyline',points:[{x:0,y:0},{x:2,y:0},{x:4,y:0}],
+      bulges:[0.5,0],layer:'WATER',
+    };
+    const result = repairCadPolyline(curved);
+    expect(result.ok).toBe(false);
+    expect(curved.points).toHaveLength(3);
+  });
+
+  it('applies valid edits atomically and leaves source unchanged on failure', () => {
+    const valid = applyCadEditSafely([line], snapshot => moveEntities(snapshot, {x:1,y:2}));
+    expect(valid.ok).toBe(true);
+    if (valid.ok) expect(valid.entities[0].points[0]).toEqual({x:1,y:2});
+    expect(line.points[0]).toEqual({x:0,y:0});
+
+    const invalid = applyCadEditSafely([line], snapshot => {
+      snapshot[0].points[1] = {x:0,y:0};
+      return snapshot;
+    });
+    expect(invalid.ok).toBe(false);
+    expect(line.points[1]).toEqual({x:10,y:0});
+
+    const thrown = applyCadEditSafely([line], () => { throw new Error('edit rejected'); });
+    expect(thrown).toEqual({ok:false,issues:['edit rejected']});
+  });
+
   it('moves and copies entities without mutating originals', () => {
     expect(moveEntities([line], { x: 2, y: 3 })[0].points).toEqual([{ x: 2, y: 3 }, { x: 12, y: 3 }]);
     const copied = copyEntities([line], { x: 0, y: 5 }, () => 'copy-1');
@@ -119,6 +162,21 @@ describe('CAD editing geometry operations', () => {
     expect(()=>chamferPolylineCorner(curved,1,1)).toThrow(/straight adjacent/);
   });
 
+  it('flags self-intersecting closed polylines during geometry validation', () => {
+    const bowtie: CadEditableEntity = {
+      id: 'bowtie', type: 'polyline',
+      points: [{x:0,y:0},{x:4,y:4},{x:0,y:4},{x:4,y:0},{x:0,y:0}],
+      layer: 'WATER',
+    };
+    expect(validateCadEntities([bowtie]).some(issue => issue.includes('self-intersects'))).toBe(true);
+    const square: CadEditableEntity = {
+      id: 'square', type: 'polyline',
+      points: [{x:0,y:0},{x:4,y:0},{x:4,y:4},{x:0,y:4},{x:0,y:0}],
+      layer: 'WATER',
+    };
+    expect(validateCadEntities([square])).toEqual([]);
+  });
+
   it('selects crossing geometry by exact segment/window intersection, not bounding boxes', () => {
     const cross:CadEditableEntity={id:'cross',type:'line',points:[{x:-5,y:5},{x:15,y:5}],layer:'0'};
     const falseHit:CadEditableEntity={id:'false',type:'line',points:[{x:-5,y:-5},{x:-1,y:-1}],layer:'0'};
@@ -129,6 +187,12 @@ describe('CAD editing geometry operations', () => {
     expect(selectEntitiesInWindow([cross,falseHit,inside,circle],w,false).map(x=>x.id)).toEqual(['inside']);
   });
 
+
+  it('counts collinear edge overlap as a crossing-window contact', () => {
+    const alongBottom: CadEditableEntity = { id: 'edge-overlap', type: 'line', points: [{x:-2,y:0},{x:12,y:0}], layer: 'WATER' };
+    expect(selectEntitiesInWindow([alongBottom], {minX:0,minY:0,maxX:10,maxY:10}, true)).toHaveLength(1);
+    expect(selectEntitiesInWindow([alongBottom], {minX:0,minY:0,maxX:10,maxY:10}, false)).toHaveLength(0);
+  });
 
   it('uses the circular arc rather than the tangent chord for crossing selection', () => {
     const poly:CadEditableEntity={id:'arc',type:'polyline',points:[{x:0,y:0},{x:10,y:0},{x:10,y:10}],layer:'WATER'};
@@ -240,6 +304,14 @@ describe('CAD editing geometry operations', () => {
     expect(validateCadEntities([importedDxf])).toEqual([]);
   });
 
+  it('rejects closed polylines that enclose no area', () => {
+    const collapsed: CadEditableEntity = {
+      id:'collapsed-ring',type:'polyline',
+      points:[{x:0,y:0},{x:2,y:0},{x:4,y:0},{x:0,y:0}],layer:'WATER',
+    };
+    expect(validateCadEntities([collapsed]).some(issue => issue.includes('non-zero area'))).toBe(true);
+  });
+
   it('blocks zero-length lines, zero-area rectangles, duplicate polyline vertices and blank layers', () => {
     const invalid: CadEditableEntity[] = [
       {id:'zero-line',type:'line',points:[{x:1,y:1},{x:1,y:1}],layer:'0'},
@@ -260,4 +332,14 @@ describe('CAD editing geometry operations', () => {
     expect(() => offsetLine({ ...line, points: [{ x: 0, y: 0 }, { x: 0, y: 0 }] }, 2)).toThrow(/zero-length/);
     expect(() => stretchEntities([line], { minX: -Infinity, minY: -Infinity, maxX: Infinity, maxY: Infinity }, { x: 1, y: 0 })).toThrow(/finite/);
   });
+
+  it('validates closed polyline area independently of its world-coordinate offset', () => {
+    const shifted: CadEditableEntity = {
+      id:'shifted-square',type:'polyline',
+      points:[{x:1e12,y:1e12},{x:1e12+4,y:1e12},{x:1e12+4,y:1e12+4},{x:1e12,y:1e12+4},{x:1e12,y:1e12}],
+      layer:'WATER',
+    };
+    expect(validateCadEntities([shifted])).toEqual([]);
+  });
+
 });

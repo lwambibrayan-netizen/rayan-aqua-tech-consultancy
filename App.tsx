@@ -565,6 +565,46 @@ function App() {
     );
   }
 
+if (section === 'CAD & 3D workspace') {
+    return (
+      <div className="aquacad-standalone-workspace">
+        {activeProject ? (
+          <Suspense fallback={<EngineeringModuleLoading label="Rayan aquaCAD workspace" />}>
+            <Cad3DEnginePanel
+              projectId={activeProject.id}
+              projectName={activeProject.title}
+              initialData={drawingDoc?.data}
+              gisFeatures={gisDoc?.data?.featureCollection?.features ?? []}
+              linkedEpanetInp={hydraulicDoc?.data?.inp ?? ''}
+              linkedEpanetSimulation={hydraulicDoc?.data?.simulation}
+              linkedEpanetIdMap={hydraulicDoc?.data?.cadIdMap}
+              linkedEpanetUpdatedAt={hydraulicDoc?.data?.generatedAt}
+              onSendToEpanet={openEpanetFromCad}
+              onSave={data => saveDocument('drawing', data)}
+              onExitWorkspace={() => setSection('Project workspace')}
+            />
+          </Suspense>
+        ) : (
+          <div className="aquacad-project-gate">
+            <header><strong>Rayan aquaCAD</strong><span>Project drawing environment</span></header>
+            <section>
+              <h1>Open a project drawing</h1>
+              <p>Select a project to open its saved CAD document. Drawings remain isolated within their project.</p>
+              {projects.length ? projects.map(project => (
+                <button key={project.id} onClick={() => openProject(project.id)}>
+                  <span><strong>{project.title}</strong><small>{project.location || 'Location not specified'} · {project.projectType}</small></span>
+                  <span>Open drawing →</span>
+                </button>
+              )) : <p>Create a project to continue.</p>}
+              <button className="aquacad-return-dashboard" onClick={() => setSection('Overview')}>Return to dashboard</button>
+            </section>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+
   return (
     <div className="app-shell">
       <aside className={'sidebar ' + (mobileNav ? 'sidebar-open' : '')}>

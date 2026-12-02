@@ -1,1 +1,4 @@
 Flask>=3.0,<4
+
+# DXF interoperability audit used by the CAD exchange test suite
+ezdxf>=1.4,<2

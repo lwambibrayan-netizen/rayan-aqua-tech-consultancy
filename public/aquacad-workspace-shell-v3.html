@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rayan aquaCAD — Workspace Shell</title>
+<style>
+:root{--tt:#1c2530;--tx:#e8edf3;--mu:#a9b4c2;--tb:#243140;--rb:#2c3a4a;--ln:#415062;--hv:#3b4c60;--ac:#4aa3e0;--sel:#1f5f8f;--ctx:#3a86c8;--vb:#1e2530;--pb:#7f8791;--gr:#2a3340;--cmd:#222c38;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--tt:#e9edf2;--tx:#1b2430;--mu:#4a586a;--tb:#dfe5ec;--rb:#f2f5f8;--ln:#c2ccd8;--hv:#dde4ec;--ac:#1473b8;--sel:#cfe4f6;--ctx:#2f7fc1;--vb:#f4f6f8;--pb:#9aa2ac;--gr:#e4e8ee;--cmd:#fff}}
+:root[data-theme="light"]{--tt:#e9edf2;--tx:#1b2430;--mu:#4a586a;--tb:#dfe5ec;--rb:#f2f5f8;--ln:#c2ccd8;--hv:#dde4ec;--ac:#1473b8;--sel:#cfe4f6;--ctx:#2f7fc1;--vb:#f4f6f8;--pb:#9aa2ac;--gr:#e4e8ee;--cmd:#fff}
+html,body{height:100%;margin:0}
+body{background:var(--tt);color:var(--tx);font:12px/1.3 "Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden;position:relative}
+button,input,select{font:inherit;color:var(--tx)}button{background:none;border:0;cursor:pointer;padding:0}
+svg.i{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.mu{color:var(--mu)}[hidden]{display:none!important}
+body.clean #tt,body.clean #tabs,body.clean #rib,body.clean #dt,body.clean #bt,body.clean #pal{display:none}
+#tt{display:flex;align-items:center;gap:4px;height:30px;padding:0 6px;background:var(--tt);border-bottom:1px solid var(--ln);flex:none}
+#tt button,.tb:hover,.cr:hover{border-radius:4px}#tt button{display:grid;place-items:center;min-width:24px;height:24px}
+#tt button:hover,.tb:hover,.cr:hover,#bt button:hover,#nav button:hover,.ph button:hover{background:var(--hv)}
+#am{background:var(--ctx)!important;color:#fff;font-weight:700;border-radius:5px!important;width:26px}
+#ttl{flex:1;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--mu)}
+#qw{position:relative;width:200px;flex:none}#q{width:100%;box-sizing:border-box;background:var(--tb);border:1px solid var(--ln);border-radius:3px;padding:3px 24px 3px 8px}
+#qw svg{position:absolute;right:6px;top:7px;color:var(--mu)}
+#qr{position:absolute;top:100%;right:0;width:340px;background:var(--rb);border:1px solid var(--ln);z-index:30;max-height:260px;overflow:auto}
+#qr button{display:block;width:100%;text-align:left;padding:6px 10px}#qr button:hover,#qr .f{background:var(--hv)}
+#tabs{display:flex;background:var(--tb);height:26px;overflow-x:auto;flex:none;align-items:stretch}
+#tabs button{padding:0 11px;color:var(--mu);white-space:nowrap}#tabs button[aria-selected=true]{background:var(--rb);color:var(--tx);box-shadow:inset 0 2px 0 var(--ac)}
+#tabs .ctx{background:var(--ctx);color:#fff;margin-left:4px}#tabs .ctx[aria-selected=true]{box-shadow:inset 0 2px 0 #fff}#tabs .rs{margin-left:auto;position:sticky;right:0;background:var(--tb)}
+#rib{display:flex;background:var(--rb);height:98px;overflow-x:auto;overflow-y:hidden;border-bottom:1px solid var(--ln);flex:none}
+body.rs1 #rib{height:22px}body.rs1 #rib .tl{display:none}body.rs2 #rib{display:none}body.rs2.tmp #rib{display:flex;position:absolute;left:0;right:0;top:56px;z-index:20;height:98px}
+.pn{display:flex;flex-direction:column;border-right:1px solid var(--ln);padding:3px 4px 0;flex:none}body.rs1 .pn{padding-top:0}
+.tl{display:flex;flex:1;gap:1px;align-items:flex-start}
+.gl{text-align:center;color:var(--mu);font-size:10.5px;height:16px;line-height:16px;white-space:nowrap;padding:0 4px}.gl.x:hover{background:var(--hv);cursor:pointer}
+.sm{display:grid;grid-auto-flow:column;grid-template-rows:repeat(3,25px);column-gap:2px}
+.sp{display:flex;border-radius:3px}.sp.big{flex-direction:column;width:56px}
+.tb{display:flex;align-items:center;gap:5px;padding:0 5px;min-height:24px;text-align:left;white-space:nowrap}
+.big .tb{flex-direction:column;gap:3px;padding:3px 1px;white-space:normal;text-align:center;font-size:11px;line-height:1.1;min-height:60px;justify-content:flex-start}
+.ico .tb{padding:0 3px}.ico .tb span{display:none}
+.tb i{font-style:normal;display:grid;place-items:center;width:18px;height:18px;border-radius:3px;color:#fff;font-size:8px;font-weight:700;flex:none}
+.big .tb i{width:34px;height:34px;font-size:13px;border-radius:6px}
+.cr{font-size:9px;color:var(--mu);padding:0 3px}.big .cr{height:12px;line-height:10px}
+.sp.on{background:var(--sel);outline:1px solid var(--ac)}.sp.fl{outline:2px solid var(--ac)}
+.ls{grid-row:span 3;display:flex;flex-direction:column;width:190px}.ps{grid-row:span 3;display:flex;flex-direction:column;width:140px}
+.ls .row,.ps .row{display:flex;gap:3px;align-items:center;height:25px}
+select,.sel{background:var(--tb);border:1px solid var(--ln);border-radius:3px;height:21px;color:var(--tx);min-width:0}
+input[type=text],input[type=number]{background:var(--tb);border:1px solid var(--ln);border-radius:3px;padding:2px 5px;color:var(--tx);min-width:0}
+#dt{display:flex;gap:1px;background:var(--tb);height:24px;padding:0 4px;align-items:flex-end;flex:none;border-bottom:1px solid var(--ln);overflow-x:auto}
+#dt button{padding:0 14px;height:22px;color:var(--mu);border-radius:3px 3px 0 0;white-space:nowrap}#dt .s{background:var(--vb);color:var(--tx)}
+main{flex:1;display:flex;min-height:0}main[data-side=right] #pal{order:2;border-right:0;border-left:1px solid var(--ln)}
+#pal{width:250px;background:var(--rb);border-right:1px solid var(--ln);overflow:auto;padding:4px 8px;flex:none}
+.pc{display:flex;justify-content:flex-end;gap:4px}.pc button{padding:2px 6px;color:var(--mu);border-radius:3px}
+.ph{display:flex;flex-wrap:wrap;gap:2px;margin:4px 0 8px}.ph button{padding:2px 6px;border-radius:3px;color:var(--mu)}.ph .s{background:var(--sel);color:var(--tx)}
+.kv{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:2px 0;word-break:break-all}.lr{display:flex;gap:6px;align-items:center;padding:2px 0}.lr span{flex:1}
+.bt2{border:1px solid var(--ln);border-radius:3px;padding:3px 8px;margin:2px 2px 2px 0;background:var(--tb)}.bt2:hover{background:var(--hv)}
+#vp{flex:1;position:relative;min-width:0;background:var(--vb);overflow:hidden}#cv{position:absolute;inset:0;width:100%;height:100%;cursor:none;touch-action:none}
+.ov{position:absolute;color:var(--mu);font-size:11px}#vl button{padding:0 3px;color:var(--mu)}#vl button:hover{color:var(--tx)}
+#vc{right:50px;top:26px;width:62px;height:62px;border:1px solid var(--ln);border-radius:8px;background:var(--rb);color:var(--tx);font-weight:600;font-size:11px;opacity:.9}
+#nav{position:absolute;right:6px;top:34px;display:flex;flex-direction:column;background:var(--rb);border:1px solid var(--ln);border-radius:5px;overflow:hidden}#nav button{width:30px;height:28px;color:var(--mu)}#nav button.on{background:var(--sel);color:var(--tx)}
+body.kjdraw-active #cv{visibility:hidden}body.kjdraw-active #vc,body.kjdraw-active #vl,body.kjdraw-active #nav,body.kjdraw-active #qp,body.kjdraw-active #start{display:none!important}
+#qp{position:absolute;left:12px;top:34px;background:var(--rb);border:1px solid var(--ln);border-radius:3px;padding:6px 10px;min-width:150px;font-size:11px}
+#start{position:absolute;inset:0;background:var(--vb);padding:28px 40px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:22px;align-content:start;z-index:5}#start h3{margin:0 0 8px}
+#start .c{background:var(--rb);border:1px solid var(--ln);border-radius:6px;padding:14px}#start button.l{display:block;width:100%;text-align:left;padding:5px 6px;border-radius:3px}#start button.l:hover{background:var(--hv)}
+#cl{position:absolute;left:50%;transform:translateX(-50%);bottom:12px;width:min(560px,86%);background:var(--cmd);border:1px solid var(--ln);border-radius:3px;opacity:.97;z-index:6}
+#sug{position:absolute;bottom:100%;left:0;right:0;background:var(--rb);border:1px solid var(--ln)}#sug button{display:block;width:100%;text-align:left;padding:3px 8px}#sug button:hover{background:var(--hv)}
+#hist{max-height:48px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;padding:2px 8px;font:11px ui-monospace,monospace;color:var(--mu)}#hist.big{max-height:240px;overflow:auto;justify-content:flex-start}
+#cl .row{display:flex;align-items:center;gap:6px;padding:2px 4px;border-top:1px solid var(--ln)}#cl button{width:22px;height:22px;border-radius:3px;color:var(--mu)}
+#ci{flex:1;background:none;border:0;outline:0;font-family:ui-monospace,monospace}#pr{color:var(--ac);white-space:nowrap}
+#bt{display:flex;align-items:center;height:26px;background:var(--tt);border-top:1px solid var(--ln);flex:none;overflow-x:auto;white-space:nowrap}
+#bt button{padding:0 7px;height:24px;color:var(--mu);border-radius:3px}#bt button.on{background:var(--sel);color:var(--tx);outline:1px solid var(--ac)}#bt .s{color:var(--tx);box-shadow:inset 0 -2px 0 var(--ac)}#bt .sp2{flex:1}
+#menu,#slide,#appm,#tip{position:fixed;z-index:50;background:var(--rb);border:1px solid var(--ln);border-radius:4px;box-shadow:0 8px 24px #0006}
+#menu{min-width:190px;padding:3px}#menu button{display:block;width:100%;text-align:left;padding:6px 10px;border-radius:3px}#menu button:hover,#menu button:focus{background:var(--hv);outline:0}
+#slide{display:grid;grid-auto-flow:column;grid-template-rows:repeat(5,25px);gap:0 4px;padding:3px}
+#appm{left:6px;top:30px;width:min(520px,96vw);display:grid;grid-template-columns:1fr 1fr;gap:0;z-index:55}#appm .a,#appm .b{padding:8px}#appm .b{border-left:1px solid var(--ln)}#appm button.l{display:block;width:100%;text-align:left;padding:7px 8px;border-radius:3px}#appm button.l:hover{background:var(--hv)}
+#tip{z-index:60;padding:6px 9px;max-width:270px;pointer-events:none}#help{display:none;background:var(--sel);padding:5px 12px}#help.o{display:block}
+@media(max-width:820px){#pal{position:absolute;z-index:15;height:60%;bottom:26px;width:100%;border:0}#qw{width:110px}}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="n" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4"/></symbol><symbol id="o" viewBox="0 0 24 24"><path d="M3 18V7h6l2 2h8v9z"/></symbol>
+<symbol id="s" viewBox="0 0 24 24"><path d="M5 3h12l3 3v15H5zM8 3v6h8V3M8 21v-7h8v7"/></symbol><symbol id="p" viewBox="0 0 24 24"><path d="M7 8V3h10v5M5 8h14v8h-3v5H8v-5H5z"/></symbol>
+<symbol id="u" viewBox="0 0 24 24"><path d="M9 6L4 11l5 5M4 11h9a6 6 0 0 1 0 12"/></symbol><symbol id="r" viewBox="0 0 24 24"><path d="M15 6l5 5-5 5M20 11h-9a6 6 0 0 0 0 12"/></symbol>
+<symbol id="q" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="M15 15l6 6"/></symbol><symbol id="w" viewBox="0 0 24 24"><path d="M14 4a5 5 0 0 0-5 6l-6 6 5 5 6-6a5 5 0 0 0 6-5l-3 3-3-1-1-3z"/></symbol>
+</defs></svg>
+<div id="tt"><button id="am" aria-label="Application menu">a</button><span id="qat" style="display:flex;gap:1px"></span><button id="qd" aria-label="Customize Quick Access Toolbar">▾</button><span id="ttl">Rayan aquaCAD 1.0 &nbsp; Project Drawing.aqcad</span>
+<div id="qw"><input id="q" placeholder="Type a keyword or phrase" aria-label="Search commands"><svg class="i"><use href="#q"/></svg><div id="qr" hidden></div></div><button id="si" style="padding:0 8px" disabled title="Authenticated through the project workspace">PROJECT LINKED</button><button id="hq" aria-label="Help">?</button><button id="minimizeCad" aria-label="Minimize ribbon" title="Collapse ribbon">–</button><button id="restoreCad" aria-label="Restore ribbon" title="Restore ribbon">▢</button><button id="exitCad" aria-label="Exit CAD" title="Return to project workspace">✕</button></div>
+<div id="tabs" role="tablist"></div>
+<div id="help">Connected to the project CAD engine. Ribbon tools and command-line entries are dispatched to the active project drawing; use Esc to cancel and Ctrl+Z / Ctrl+Y for history.</div>
+<div id="rib"></div><div id="dt"></div>
+<main id="main" data-side="left"><aside id="pal" hidden></aside>
+<div id="vp"><canvas id="cv"></canvas><div class="ov" id="vl" style="left:10px;top:8px"></div><button class="ov" id="vc" aria-label="ViewCube">TOP</button><div id="nav"></div><div id="qp" hidden></div><div id="start" hidden></div>
+<div id="cl"><div id="sug" hidden></div><div id="hist" aria-live="polite"></div><div class="row"><button id="cx" aria-label="Close command line">✕</button><button id="cw" aria-label="Customize"><svg class="i"><use href="#w"/></svg></button><span id="pr">Command:</span><input id="ci" aria-label="Command line" autocomplete="off" placeholder="Type a command"></div></div></div></main>
+<div id="bt"></div><div id="menu" hidden role="menu"></div><div id="slide" hidden></div><div id="appm" hidden></div><div id="tip" hidden></div>
+<script>
+const SRC='<!doctype html>\n'+document.documentElement.outerHTML;
+const $=i=>document.getElementById(i),slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''),css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const el=(t,c,x)=>{const n=document.createElement(t);if(c)n.className=c;if(x!=null)n.textContent=x;return n};
+// ===== SINGLE SOURCE OF TRUTH. Tab > 'Panel@area' > 'inline||slide-out'. *=large _=icon-only ~=alias >=variants @L/@P=layer/property stacks =====
+const SPEC={
+Home:{'Draw@draw':'*Line~L|*Polyline~PL|*Circle~C>Center Radius,Center Diameter,2-Point,3-Point,Tan Tan Radius,Tan Tan Tan|*Arc~A>3-Point,Start Center End,Start Center Angle,Start Center Length,Start End Angle,Start End Direction,Start End Radius,Center Start End,Center Start Angle,Center Start Length,Continue|_Rectangle~REC|_Polygon~POL|_Ellipse~EL>Center,Axis End,Elliptical Arc|_Hatch~H|_Spline~SPL>Fit Points,Control Vertices|_Gradient~GD|_Point~PO||Boundary~BO|Region~REG|Divide~DIV|Measure Points~ME|Revision Cloud~REVC|Wipeout|Construction Line~XL|Ray|Donut~DO|Helix|Multiline~ML|Slot|Table~TB',
+'Modify@mod':'Move~M|Copy~CO|Stretch~S|Rotate~RO|Mirror~MI|Scale~SC|Trim~TR|Fillet~F|Array~AR>Rectangular,Polar,Path|_Erase~E|_Explode~X|_Offset~O||Chamfer~CHA|Blend|Extend~EX|Break~BR|Break at Point|Join~J|Lengthen~LEN|Align~AL|Overkill|Edit Polyline~PE|Edit Spline~SPE|Edit Hatch~HE|Reverse|Draw Order~DR',
+'Annotation@ann':'*Text~T|*Dimension~DIM>Linear,Aligned,Angular,Arc Length,Radius,Diameter,Jogged,Ordinate|Linear~DLI|Leader~MLD|Table~TB||Single-line Text~DT|Quick Dimension~QDIM|Baseline~DBA|Continue~DCO|Text Style~ST|Dimension Style~D|Multileader Style|Table Style',
+'Layers@lay':'*Layer Properties~LA|@L:Make Current,Match Layer||Previous Layer|Isolate|Unisolate|Freeze|Off|Lock|Unlock|Merge|Delete|Walk|Layer States|Layer Translator',
+'Block@blk':'*Insert~I>Current Drawing,Recent,Library|Create Block~B|Edit Block~BE|Edit Attributes||Define Attributes~ATT|Write Block~W|Base Point',
+'Properties@prop':'*Match Properties~MA|@P||Properties~PR|List~LI|Plot Style',
+'Groups@grp':'*Group~G|Ungroup|Group Edit||Group Manager|Selectable',
+'Utilities@inq':'*Measure>Distance,Radius,Angle,Area,Volume|Quick Calculator~QC||ID Point|Select Similar|Quick Select',
+'Clipboard@clip':'*Paste>Paste,Paste as Block,Paste to Original Coordinates,Paste Special|Cut|Copy Clip|Copy with Base Point',
+'View@view':'*Base Point~BASE||Named Views~V|UCS|Visual Style|Viewport Configuration'},
+Insert:{'Block@blk':'*Insert~I|Create Block~B|Edit Block~BE','Block Definition@blk':'Define Attributes~ATT|Manage Attributes|Synchronize Attributes|Write Block~W','Reference@ref':'*Attach>Xref,Image,PDF Underlay,DGN Underlay,Point Cloud|Clip|Frames|Adjust|Fade','Import@io':'*PDF Import|SVG Import|STEP Import|IGES Import|STL Import|DXF Import|Image Trace','Data@data':'Data Link|Extract Data|Link Fields','Content@cont':'Tool Palettes|Content Browser'},
+Annotate:{'Text@ann':'*Text~T|Single-line Text~DT|Spell Check|Find|Text Style~ST|Scale Text|Justify Text','Dimensions@dim':'*Dimension~DIM>Linear,Aligned,Angular,Arc Length,Radius,Diameter,Jogged,Ordinate|Baseline~DBA|Continue~DCO|Quick Dimension~QDIM|Update|Dimension Style~D|Tolerance~TOL|Inspect|Break|Space|Adjust|Reassociate|Override','Leaders@lead':'*Multileader~MLD|Add Leader|Remove Leader|Align Leaders|Collect Leaders|Leader Style','Tables@tbl':'*Table~TB|Table Style|Edit Cell|Insert Field|Link to Data','Markup@mark':'Revision Cloud~REVC|Wipeout|Markup Set','Centerlines@cen':'Center Mark|Centerline','Annotation Scaling@asc':'Add Current Scale|Delete Current Scale|Sync Scale Positions|Annotative Visibility|Scale List'},
+Parametric:{'Geometric@con':'Coincident|Collinear|Concentric|Fix|Parallel|Perpendicular|Horizontal|Vertical|Tangent|Smooth|Symmetric|Equal|Auto-Constrain|Show Hide','Dimensional@dcon':'Linear Constraint|Aligned Constraint|Horizontal Constraint|Vertical Constraint|Angular Constraint|Radial Constraint|Diameter Constraint|Convert Constraint','Manage@pm':'*Parameters Manager|Formulas|Block Table|Block Authoring|Delete Constraints'},
+View:{'Viewport Tools@vp':'UCS Icon|ViewCube|Navigation Bar|Grid|Crosshair|Layout Tabs','Navigate@nav':'*Zoom~Z>Extents,Window,Previous,Realtime,All,Object|*Pan~P|*Orbit>Constrained,Free,Continuous|Regen~RE','Named Views@nv':'New View|View Manager|Top|Bottom|Left|Right|Front|Back|SW Isometric|SE Isometric|NE Isometric|NW Isometric','Model Viewports@mv':'Named Viewports|Join Viewports|Viewport Configuration','Visual Styles@vs':'*Visual Style>2D Wireframe,Wireframe,Hidden,Realistic,Conceptual,Shaded,Shaded with Edges,Shades of Gray,Sketchy,X-ray|Visual Style Manager','Coordinates@ucs':'World UCS|Previous UCS|Face UCS|Object UCS|View UCS|Origin UCS|X Axis UCS|Y Axis UCS|Z Axis UCS|3-Point UCS|UCS Manager|Named UCS','Palettes@pal':'Properties Palette|Tool Palettes|Sheet Set Manager|External References~XR|Layers Palette|Command Line|Model Explorer','Interface@ui':'Switch Windows|Tile|Cascade|Clean Screen|Workspaces|Reset UI'},
+Manage:{'Customization@cust':'User Interface~CUI|Tool Palettes|Edit Aliases|Import Export Settings|Workspaces','Applications@app':'Load Plugin|Run Script|Record Macro|Run Macro|Plugin Manager|Script Editor','CAD Standards@std':'Configure Standards|Check Standards|Layer Translator|Batch Standards Checker','Cleanup@clean':'*Purge~PU|Audit|Overkill|Recover|Recovery Manager|Remove Proxies','Settings@set':'*Options~OP|Drafting Settings~DS|Units~UN|Annotation Scale List|Dynamic Input Settings|Quick Properties Settings'},
+Output:{'Plot@out':'*Plot|Page Setup Manager|Plotter Manager|Plot Style Manager|Preview','Export@exp':'*Export>PDF,SVG,Image,STL,DXF,STEP','Publish@pub':'Batch Plot|Publish|Sheet Set Publish','Send@send':'eTransmit|Archive|3D Print'},
+'Add-ins':{'Content@plug':'Plugin Manager|Load Plugin|Run Script'},
+Collaborate:{'Share@col':'*Share|Publish Link|Compare Drawings|Markup Import|Comments|Version History'},
+'Express Tools':{'Text@xt':'Batch Text Edit|Text Mask|Arc-Aligned Text|Explode Text','Layers@xl':'Layer Isolate Express|Layer Walk Express|Layer Match Express','Draw@xd':'Break Line|Super Hatch|Multiple Copy','Modify@xm':'Extended Clip|Rotate by Object|Move Copy Rotate','Tools@xs':'Express Command Search'},
+'Featured Apps':{'Apps@fa':'*Plugin Manager|Get More Plugins|Featured Plugin List'},
+'3D Tools':{'Primitives@3d':'*Box|*Cylinder|*Sphere|Cone|Pyramid|Wedge|Torus|Polysolid','Create@3d':'*Extrude~EXT|*Revolve~REV|Sweep~SW|Loft|Presspull|Thicken|Planar Surface|Convert to Solid','Edit@3dedit':'*Union|*Subtract|*Intersect|Slice|Interfere|Imprint|Clean|Separate|Shell|Check','Solid Editing@solid':'Fillet Edge|Chamfer Edge|Extrude Faces|Taper Faces|Offset Faces|Delete Faces|Rotate Faces|Copy Faces|Color Faces','3D Modify@3dmod':'*3D Move|3D Rotate|3D Scale|3D Mirror|3D Align|3D Array','Features@feat':'Hole Wizard|Thread|Rib|Draft|Pattern|Mirror Feature|Direct Edit','Section@sec':'Section Plane|Live Section|Generate Section|Flatshot','Surface@surf':'Patch|Network|Blend Surface|Offset Surface|Trim Surface|Extend Surface|Knit|Stitch','Mesh@mesh':'Smooth Mesh|Refine Mesh|Crease|Convert Mesh','Sheet Metal@sm':'Base Flange|Edge Flange|Bend|Unfold|Flat Pattern','Assembly@asm':'*Insert Component|Mate|Explode View|Motion Study|BOM|Interference Check'},
+Piping:{'Route@pipe':'*Pipe|*Auto-Route|*Slope|Rack Route','Components@pipe':'*Fitting|*Valve|*Flange|Support|Equipment|Instrument','Edit@pipe':'Change Size|Change Spec|Insert in Run|Heal|Flip|Swap|Break Pipe|Merge Pipe','Network@hyd':'*Build Network|*Run Hydraulics|Results|Sizing|Fire Flow|Pump|Hydraulic Valve|Tank','Validate@val':'*Connectivity|*Clash Detection|PID Check','Output@iso':'*Isometric|*Spool|*MTO|Reports','Catalog@cat':'Spec Editor|Catalog Builder|Port Definition'},
+'P&ID':{'Draw@pid':'*PID Line|Equipment Symbol|Valve Symbol|Instrument Bubble|Off-Sheet Connector','Check@pid':'*Consistency Check|Line List|Equipment List|Valve List|Instrument Index'},
+Aqua:{'Civil@civ':'*Trench|*Terrain|*Profile|Cross-Section|Manhole|Thrust Block|Alignment','Sewer@sew':'*Gravity Sewer|Design Check|Auto-Slope','Interop@io':'EPANET Import|EPANET Export|PCF Export|IFC Export|LandXML Import'},
+// ----- contextual tabs (appear when their tool is active or when on a layout) -----
+Layout:{'Layout@layout':'*Model~MODEL|*New Layout|*Page Setup~PAGESETUP|Import Layout|Rename Layout|Delete Layout','Layout Viewports@lvp':'*Rectangular Viewport|*Polygonal Viewport|*Object Viewport|Clip Viewport~VPCLIP|Maximize Viewport|Lock Viewport|Viewport Scale','Plot@out':'*Plot|Preview'},
+'Hatch Editor':{'Boundary@hb':'*Pick Points|Select Boundary|Remove Boundary|Recreate Boundary|Display Boundary Objects','Pattern@hp':'*Hatch Pattern|Solid Fill|Gradient Fill|User Defined Pattern','Properties@hpr':'*Hatch Type|Hatch Color|Background Color|Hatch Transparency|Hatch Angle|Hatch Scale|Hatch Layer','Origin@ho':'Set Origin|Bottom Left Origin|Center Origin|Top Right Origin','Options@hx':'Associative|Annotative Hatch|Gap Tolerance|Island Detection|Draw Order Hatch','Close@close':'*Close Hatch Editor'},
+'Text Editor':{'Style@ts':'*Text Style Edit|Annotative Text|Text Height','Formatting@tf':'*Bold|Italic|Underline|Overline|Strikethrough|Font|Text Color|Background Mask|Uppercase|Lowercase','Paragraph@tp':'*Justification|Bullets and Numbering|Line Spacing|Indents|Tabs','Insert@ti':'*Columns|Symbol|Field Insert','Tools@tt':'Find and Replace|Import Text|Auto-Capitalize','Spell Check@tsc':'*Spell Check Text','Options@to':'Ruler|Undo Text|Redo Text','Close@close':'*Close Text Editor'},
+'Array Editor':{'Type@at':'Rectangular Array|Polar Array|Path Array','Items@ai':'Item Count|Item Spacing','Rows@ar':'Row Count|Row Spacing','Levels@al':'Level Count|Level Spacing','Properties@ap':'Associative Array|Base Point Array|Rotate Items','Options@ao':'Edit Source|Replace Item|Reset Array','Close@close':'*Close Array Editor'},
+'Block Editor':{'Open Save@bo':'*Edit Block Open|*Save Block|Save Block As','Geometric@bg':'Block Coincident|Block Parallel|Block Perpendicular|Block Horizontal|Block Vertical|Block Tangent|Block Fix|Block Equal','Dimensional@bd':'Block Linear Constraint|Block Angular Constraint|Block Radial Constraint','Manage@bm':'Block Parameters Manager|Construction Geometry|Delete Block Constraints','Parameters@bp':'Point Parameter|Linear Parameter|Polar Parameter|XY Parameter|Rotation Parameter|Alignment Parameter|Flip Parameter|Visibility Parameter|Lookup Parameter|Base Point Parameter','Actions@ba':'Move Action|Scale Action|Stretch Action|Polar Stretch Action|Rotate Action|Flip Action|Array Action|Lookup Action','Visibility@bv':'Visibility Modes|Visibility States','Test@bt':'*Test Block','Close@close':'*Close Block Editor'},
+'Polyline Editor':{'Edit@pe':'*Close Polyline|Open Polyline|Join Polyline|Polyline Width|Fit Curve|Spline Curve|Decurve|Reverse Polyline|Edit Vertex','Close@close':'*Close Polyline Editor'},
+'Table Cell':{'Rows@tr':'Insert Row Above|Insert Row Below|Delete Rows','Columns@tc':'Insert Column Left|Insert Column Right|Delete Columns','Merge@tm':'Merge Cells|Unmerge Cells','Cell Styles@tcs':'Match Cell|Cell Alignment|Cell Borders|Cell Locking','Data@td':'Data Format|Block in Cell|Field in Cell|Formula in Cell|Link Cell Data','Close@close':'*Close Table Editor'},
+'App Menu':{'Quick Access@file':'New~NEW|Open~OPEN|Save~QSAVE|Save As~SAVEAS|Plot|Undo~U|Redo|Share'}};
+const WS={'Drafting & Annotation':['Home','Insert','Annotate','Parametric','View','Manage','Output','Add-ins','Collaborate','Express Tools','Featured Apps'],'3D Modeling':['Home','3D Tools','Insert','Annotate','View','Manage','Output','Add-ins','Collaborate','Express Tools','Featured Apps'],'Piping & Aqua':['Home','Insert','Annotate','Parametric','View','Piping','P&ID','Aqua','Manage','Output','Add-ins','Collaborate','Express Tools','Featured Apps'],'Basics':['Home','Insert','Annotate','View','Manage','Output']};
+const CTX={'aq.draw.hatch':'Hatch Editor','aq.draw.gradient':'Hatch Editor','aq.mod.edit-hatch':'Hatch Editor','aq.ann.text':'Text Editor','aq.ann.single-line-text':'Text Editor','aq.mod.array':'Array Editor','aq.blk.edit-block':'Block Editor','aq.mod.edit-polyline':'Polyline Editor','aq.draw.table':'Table Cell','aq.ann.table':'Table Cell'};
+const CTXTABS=new Set(['Layout','Hatch Editor','Text Editor','Array Editor','Block Editor','Polyline Editor','Table Cell']);
+// ===== registry =====
+const REG={},TABS={},ALIAS={};
+function mk(tk,area,tab,pn){if(tk[0]=='@'){const[k,r]=tk.slice(1).split(':');return k=='L'?{sp:'L',tools:r.split(',').map(n=>mk(n,area,tab,pn))}:{sp:'P'}}
+ const big=tk[0]=='*',ic=tk[0]=='_';if(big||ic)tk=tk.slice(1);const[m,vs]=tk.split('>'),[label,alias]=m.split('~'),id='aq.'+area+'.'+slug(label);
+ const t=REG[id]||(REG[id]={id,label,alias:alias||'',locs:[],variants:[]});if(alias)ALIAS[alias.toLowerCase()]=id;ALIAS[label.toLowerCase()]=id;t.locs.push(tab+' > '+pn);
+ const variants=vs?vs.split(',').map(v=>{const vid=id+'.'+slug(v);REG[vid]={id:vid,label:label+': '+v,parent:id,locs:[]};if(!t.variants.includes(vid))t.variants.push(vid);return{id:vid,label:v}}):null;return{id,label,alias,big,ic,variants}}
+for(const[tab,ps]of Object.entries(SPEC)){TABS[tab]=[];for(const[pk,str]of Object.entries(ps)){const[pn,area]=pk.split('@'),[a,b]=str.split('||');TABS[tab].push({name:pn,inl:a.split('|').map(k=>mk(k,area,tab,pn)),ext:(b||'').split('|').filter(Boolean).map(k=>mk(k,area,tab,pn))})}}
+const TOOLS=Object.values(REG).filter(r=>!r.parent);
+// ===== documents (each drawing has its own layers, layouts, view, undo) =====
+const vp=(d,x0,y0,x1,y1)=>({id:d.nid++,t:'Viewport',cl:1,l:'0',p:[{x:x0,y:y0},{x:x1,y:y0},{x:x1,y:y1},{x:x0,y:y1}]});
+const mkDoc=n=>{const d={n,E:{Model:[],Layout1:[],Layout2:[]},lay:['Model','Layout1','Layout2'],LY:[{n:'0',c:'#4aa3e0',on:1,lk:0},{n:'Construction',c:'#d9a441',on:1,lk:0},{n:'Dimensions',c:'#e06c75',on:1,lk:0}],cur:'0',V:{x:60,y:null,z:1},undo:[],redo:[],nid:1,mod:1};d.E.Layout1.push(vp(d,14,12,283,198));d.E.Layout2.push(vp(d,14,12,283,198));return d};
+function seed(d){const A=(t,o)=>d.E.Model.push({id:d.nid++,t,l:'0',...o}),R=(a,b,c,e)=>[{x:a,y:b},{x:c,y:b},{x:c,y:e},{x:a,y:e}];
+ A('Rectangle',{p:R(100,200,460,330),cl:1});A('Line',{a:{x:100,y:250},b:{x:460,y:250}});A('Line',{a:{x:100,y:330},b:{x:280,y:380}});A('Line',{a:{x:280,y:380},b:{x:460,y:330}});
+ for(let i=0;i<5;i++)A('Rectangle',{p:R(125+i*65,265,160+i*65,310),cl:1,l:'Dimensions'});A('Circle',{c:{x:280,y:228},r:14,l:'Construction'});
+ d.E.Layout1=[vp(d,14,108,200,196),vp(d,14,12,200,98)]}
+const DOCS=[mkDoc('Drawing1'),mkDoc('Dealership')];seed(DOCS[1]);let di=2,D=DOCS[1];
+// ===== state =====
+let tab='Home',prevTab=null,ctx=null,ws='Drafting & Annotation',space='Model',active=null,lastRun=null,ST={pts:[]},M={x:0,y:0},MK='',MS={x:-99,y:-99},inside=0,TR={s:1,ox:0,oy:0},rs=0,renaming=null,coordMode=0,vname='Top',vstyle='2D Wireframe',panMode=0,drag=null,win=null,mvp=null,recent=[],units='Decimal',scaleLbl='1:1';
+const SEL=new Set(),LV={},QAT=['aq.file.new','aq.file.open','aq.file.save','aq.file.plot','aq.file.undo','aq.file.redo'],QI={'aq.file.new':'n','aq.file.open':'o','aq.file.save':'s','aq.file.plot':'p','aq.file.undo':'u','aq.file.redo':'r'};
+const T={GRID:1,SNAP:1,DYN:1,ORTHO:0,POLAR:0,ISO:0,OTRACK:0,OSNAP:1,LWT:0,TRANS:0,SELCYC:0,'3DOS':0,DUCS:0,FILTER:0,GIZMO:0,ANNO:0,AUTO:0,QP:0,LOCK:0,HW:1};
+const TN={GRID:'Grid display (F7)',SNAP:'Snap mode (F9)',DYN:'Dynamic input (F12)',ORTHO:'Ortho mode (F8)',POLAR:'Polar tracking (F10)',ISO:'Isometric drafting (F5)',OTRACK:'Object snap tracking (F11)',OSNAP:'2D object snap (F3)',LWT:'Show lineweight',TRANS:'Show transparency',SELCYC:'Selection cycling','3DOS':'3D object snap (F4)',DUCS:'Dynamic UCS (F6)',FILTER:'Selection filtering',GIZMO:'Gizmo',ANNO:'Annotation visibility',AUTO:'Annotation auto-scale',QP:'Quick properties',LOCK:'Lock user interface',HW:'Hardware acceleration'};
+const hue=s=>[...s].reduce((a,c)=>a+c.charCodeAt(0),0)%360,base=id=>REG[id]&&REG[id].parent||id,ents=()=>D.E[space]||[],lay=n=>D.LY.find(x=>x.n==n)||D.LY[0],vis=e=>{const L=lay(e.l);return L.on&&!e.hid},byId=id=>ents().find(e=>e.id==id);
+const log=t=>{const h=$('hist');h.append(el('div',0,t));while(h.children.length>100)h.firstChild.remove();h.scrollTop=1e6},pr=t=>$('pr').textContent=t,wired=()=>window.__AQUACAD_EXTERNAL_ENGINE__?TOOLS.length:TOOLS.filter(t=>H[t.id]).length,HH=()=>active&&(H[active]||H[base(active)]);
+const snapS=()=>JSON.stringify({E:D.E,LY:D.LY,cur:D.cur,lay:D.lay,nid:D.nid}),push=()=>{D.undo.push(snapS());D.redo=[];D.mod=1;if(D.undo.length>100)D.undo.shift()};
+function restore(s){Object.assign(D,JSON.parse(s));if(!D.lay.includes(space))space='Model';SEL.clear();tabs();ribbon();bar();draw();selChanged()}
+const kp=e=>e.t=='Line'?[e.a,e.b]:e.t=='Circle'?[e.c,{x:e.c.x+e.r,y:e.c.y},{x:e.c.x-e.r,y:e.c.y},{x:e.c.x,y:e.c.y+e.r},{x:e.c.x,y:e.c.y-e.r}]:e.p;
+const near=(p,a,b)=>{const dx=b.x-a.x,dy=b.y-a.y,l=dx*dx+dy*dy,k=l?Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/l)):0;return Math.hypot(p.x-a.x-k*dx,p.y-a.y-k*dy)};
+function dEnt(e,p){if(e.t=='Circle')return Math.abs(Math.hypot(p.x-e.c.x,p.y-e.c.y)-e.r);const P=e.t=='Line'?[e.a,e.b]:e.p;let m=1e9;for(let i=0;i<P.length-(e.cl?0:1);i++)m=Math.min(m,near(p,P[i],P[(i+1)%P.length]));return m}
+function hitAt(p){let b=null,bd=8/TR.s;ents().forEach(e=>{if(!vis(e))return;const d=dEnt(e,p);if(d<bd){bd=d;b=e}});return b}
+function add(e){push();e.id=D.nid++;e.l=D.cur;ents().push(e);draw();log('Created '+e.t+' ('+ents().length+' objects in '+space+')')}
+function moveSel(dx,dy,copy){const s=ents().filter(e=>SEL.has(e.id)),ok=s.filter(e=>!lay(e.l).lk);if(ok.length<s.length)log('[E08] '+(s.length-ok.length)+' objects on locked layers skipped.');if(!ok.length)return;push();
+ const mv=q=>({x:q.x+dx,y:q.y+dy});ok.forEach(e=>{const o=copy?JSON.parse(JSON.stringify(e)):e;if(copy){o.id=D.nid++;ents().push(o)}if(o.a)o.a=mv(o.a);if(o.b)o.b=mv(o.b);if(o.c)o.c=mv(o.c);if(o.p)o.p=o.p.map(mv)});draw();selChanged()}
+function eraseSel(){const s=ents().filter(e=>SEL.has(e.id)&&!lay(e.l).lk);if(!s.length)return log('Nothing to erase (select unlocked objects).');push();D.E[space]=ents().filter(e=>!s.includes(e));SEL.clear();draw();selChanged()}
+// ===== ENGINE STUBS: Copilot wires real engine calls into H (id -> handler) =====
+const H={
+'aq.draw.line':{p0:'LINE Specify first point:',click(p){if(ST.pts.length)add({t:'Line',a:ST.pts[0],b:p});ST.pts=[p];pr('LINE Specify next point or [Enter]:')},enter(){ST.pts=[];pr('LINE Specify first point:')}},
+'aq.draw.polyline':{p0:'PLINE Specify start point:',click(p){ST.pts.push(p);pr('PLINE Specify next point or [Enter]:')},enter(){if(ST.pts.length>1)add({t:'Polyline',p:ST.pts});ST.pts=[];pr('PLINE Specify start point:')}},
+'aq.draw.rectangle':{p0:'RECTANG Specify first corner:',click(p){if(!ST.pts.length){ST.pts=[p];pr('RECTANG Specify other corner:')}else{const a=ST.pts[0];if(a.x==p.x||a.y==p.y){log('[E04] Ignored: zero-size rectangle');return}add({t:'Rectangle',p:[a,{x:p.x,y:a.y},p,{x:a.x,y:p.y}],cl:1});ST.pts=[];pr('RECTANG Specify first corner:')}}},
+'aq.draw.circle':{p0:'CIRCLE Specify center point:',click(p){const m=ST.mode;if(!ST.pts.length){ST.pts=[p];pr(m=='2-point'?'CIRCLE Specify second end of diameter:':'CIRCLE Specify radius:')}else{const a=ST.pts[0],d=Math.hypot(p.x-a.x,p.y-a.y);if(d<1e-9){log('[E04] Ignored: zero-size circle');return}const two=m=='2-point';add({t:'Circle',c:two?{x:(a.x+p.x)/2,y:(a.y+p.y)/2}:a,r:two||m=='center-diameter'?d/2:d});ST.pts=[];pr('CIRCLE Specify center point:')}},num(n){if(ST.pts.length&&n>0){add({t:'Circle',c:ST.pts[0],r:n});ST.pts=[];pr('CIRCLE Specify center point:')}else log('[E02] Pick a center first; radius must be > 0')}},
+'aq.mod.erase':{p0:'ERASE Select objects (click), Enter to erase:',start(){if(SEL.size){eraseSel();cancel()}},click(p){const e=hitAt(p);if(e){SEL.add(e.id);selChanged();draw();log('1 found. Enter to erase.')}},enter(){eraseSel();cancel()}},
+'aq.mod.move':mvcp(0),'aq.mod.copy':mvcp(1),
+'aq.lvp.rectangular-viewport':{p0:'MVIEW Specify first corner:',start(){if(space=='Model'){log('Switch to a layout tab first.');cancel()}},click(p){if(!ST.pts.length){ST.pts=[p];pr('MVIEW Specify opposite corner:')}else{const a=ST.pts[0];if(a.x==p.x||a.y==p.y){log('[E04] Zero-size viewport ignored');return}push();const v=vp(D,Math.min(a.x,p.x),Math.min(a.y,p.y),Math.max(a.x,p.x),Math.max(a.y,p.y));v.l=D.cur;ents().push(v);ST.pts=[];draw();log('Viewport created')}}},
+'aq.nav.pan':{p0:'PAN Drag to pan; Esc to exit.',start(){panMode=1;navMark()}},
+'aq.nav.zoom.extents':{now(){fit()}},'aq.nav.zoom.all':{now(){fit()}},'aq.nav.regen':{now(){draw()}},
+'aq.file.undo':{now(){if(D.undo.length){D.redo.push(snapS());restore(D.undo.pop())}}},
+'aq.file.redo':{now(){if(D.redo.length){D.undo.push(snapS());restore(D.redo.pop())}}},
+'aq.file.new':{now(){newDoc()}},'aq.layout.model':{now(){setSpace('Model')}},'aq.layout.new-layout':{now(){newLayout()}},'aq.layout.rename-layout':{now(){renameStart(space)}},'aq.layout.delete-layout':{now(){delLayout(space)}},
+'aq.ui.clean-screen':{now(){document.body.classList.toggle('clean')}},'aq.pal.command-line':{now(){$('cl').hidden=!$('cl').hidden}},
+'aq.lay.make-current':{now(){const e=ents().find(x=>SEL.has(x.id));if(e){D.cur=e.l;ribbon();renderPal()}else log('Select an object first.')}}};
+function mvcp(copy){const N=copy?'COPY':'MOVE';return{p0:N+' Select objects (click), Enter to continue:',start(){ST.step=SEL.size?1:0;if(ST.step)pr(N+' Specify base point:')},
+ click(p){if(ST.step==0){const e=hitAt(p);if(e){SEL.add(e.id);selChanged();draw();log('1 found. Enter to continue.')}return}if(ST.step==1){ST.base=p;ST.step=2;pr(N+' Specify second point:');return}
+  moveSel(p.x-ST.base.x,p.y-ST.base.y,copy);if(copy)ST.base=p;else cancel()},enter(){if(ST.step==0&&SEL.size){ST.step=1;pr(N+' Specify base point:')}else cancel()},
+ ghost(){if(ST.step!=2)return null;const dx=M.x-ST.base.x,dy=M.y-ST.base.y,mv=q=>({x:q.x+dx,y:q.y+dy});return ents().filter(e=>SEL.has(e.id)).map(e=>{const o=JSON.parse(JSON.stringify(e));if(o.a)o.a=mv(o.a);if(o.b)o.b=mv(o.b);if(o.c)o.c=mv(o.c);if(o.p)o.p=o.p.map(mv);return o})}}}
+[['aq.lay.layer-properties','Layers'],['aq.pal.layers-palette','Layers'],['aq.prop.properties','Properties'],['aq.pal.properties-palette','Properties'],['aq.cont.tool-palettes','Tool Palettes'],['aq.pal.tool-palettes','Tool Palettes'],['aq.cust.tool-palettes','Tool Palettes'],['aq.pal.sheet-set-manager','Sheet Sets'],['aq.pal.external-references','External References'],['aq.pal.model-explorer','Model Explorer'],['aq.cont.content-browser','Blocks']].forEach(([id,n])=>H[id]={now(){openPal(n)}});
+const selLay=()=>{const e=ents().find(x=>SEL.has(x.id));if(!e){log('Select an object first.');return null}return lay(e.l)};
+[['off',L=>L.on=0],['freeze',L=>L.on=0],['lock',L=>L.lk=1],['unlock',L=>L.lk=0]].forEach(([n,f])=>H['aq.lay.'+n]={now(){const L=selLay();if(L){push();f(L);if(!L.on)SEL.clear();draw();renderPal();selChanged()}}});
+H['aq.lay.isolate']={now(){const L=selLay();if(L){push();D.LY.forEach(x=>x.on=x==L?1:0);draw();renderPal()}}};H['aq.lay.unisolate']={now(){push();D.LY.forEach(x=>x.on=1);draw();renderPal()}};
+// ===== run / active tool / contextual tabs =====
+function run(id){const R=REG[id];if(!R)return;
+ if(window.parent!==window&&window.__AQUACAD_EXTERNAL_ENGINE__){
+  if(id.startsWith('aq.close.')){window.parent.postMessage({type:'AQUACAD_EXIT'},location.origin);return;}
+  const canonical=base(id),source=REG[canonical]||R,target=(source.locs||[])[0]?.split(' > ')[0];
+  if(target&&WS[ws]?.includes(target)){tab=target;tabs();ribbon();}
+  active=id;lastRun=id;recent=[R.label,...recent.filter(x=>x!=R.label)].slice(0,6);bar();pr(R.label+' · linked project CAD engine');
+  window.parent.postMessage({type:'AQUACAD_COMMAND',id,label:R.label},location.origin);return;
+ }
+ const b=base(id),h=H[id]||H[b];lastRun=id;recent=[R.label,...recent.filter(x=>x!=R.label)].slice(0,6);
+ if(id.startsWith('aq.close.')){cancel();return}
+ if(!h&&R.locs.concat(REG[b].locs).some(l=>CTXTABS.has(l.split(' > ')[0]))&&!active){log(`[stub] ${id}: handler missing`);return}
+ if(h&&h.now){h.now();log(`> ${R.label}  [${id}]`);return}
+ cancel(1);active=id;ST={pts:[],mode:R.parent?id.split('.').pop():''};panMode=0;const c=CTX[b];if(c){prevTab=prevTab||tab;ctx=c;tab=c;tabs();ribbon()}
+ if(h){pr(h.p0);log(`> ${R.label}  [${id}]`);h.start&&h.start()}else{pr(R.label.toUpperCase()+' (stub, not wired)');log(`[stub] ${id}: handler missing`)}insp();mark();navMark();draw()}
+function cancel(keepCtx){active=null;ST={pts:[]};panMode=0;win=null;pr('Command:');if(ctx&&!keepCtx){ctx=null;tab=prevTab||'Home';prevTab=null;tabs();ribbon()}mark();navMark();draw();insp()}
+function mark(){document.querySelectorAll('.sp').forEach(s=>s.classList.toggle('on',!!active&&s.dataset.id==base(active)));renderPalIf('Wiring')}
+// ===== ribbon =====
+function icon(t){const i=el('i',0,t.label.replace(/[^A-Za-z0-9 ]/g,'').split(' ').slice(0,2).map(w=>w[0]).join('').toUpperCase());i.style.background=`hsl(${hue(t.id.split('.')[1])} 42% 40%)`;return i}
+function btn(t){const w=el('span','sp'+(t.big?' big':'')+(t.ic?' ico':''));w.dataset.id=t.id;const m=el('button','tb');m.append(icon(t),el('span',0,t.label));m.setAttribute('aria-label',t.label);m.onclick=()=>{$('slide').hidden=true;run(t.variants&&LV[t.id]||t.id)};w.append(m);
+ if(t.variants){const c=el('button','cr','▾');c.setAttribute('aria-label',t.label+' options');c.setAttribute('aria-haspopup','menu');c.onclick=e=>{e.stopPropagation();menu(c,t.variants,v=>{LV[t.id]=v.id;run(v.id)})};w.append(c)}return w}
+function sel(opts,w,val,fn){const s=el('select');s.style.width=w+'px';opts.forEach(o=>s.append(new Option(o,o)));if(val)s.value=val;s.onchange=()=>fn?fn(s.value):log('Property set: '+s.value);return s}
+function stackL(t){const d=el('div','ls'),r=el('div','row');r.append(el('span','mu','◐ ☀ ▣'),sel(D.LY.map(l=>l.n),140,D.cur,v=>{D.cur=v;renderPal()}));d.append(r);t.tools.forEach(x=>{const q=el('div','row');q.append(btn(x));d.append(q)});return d}
+function notifyProperties(key,value){if(window.__AQUACAD_EXTERNAL_ENGINE__)window.parent.postMessage({type:'AQUACAD_PROPERTY',key,value,selectedIds:[...SEL].map(id=>byId(id)?.eid).filter(Boolean),currentLayer:D.cur},location.origin)}
+function stackP(){const d=el('div','ps');const groups=[{name:'Object color',key:'color',options:['ByLayer','ByBlock','Red','Yellow','Green','Cyan','Blue','Magenta','White']},{name:'Linetype',key:'lineType',options:['ByLayer','ByBlock','Continuous','Dashed','Center','Hidden']},{name:'Lineweight',key:'lineWeightMm',options:['ByLayer','ByBlock','Default','0.25 mm','0.35 mm','0.50 mm']}];groups.forEach(group=>{const r=el('div','row'),control=sel(group.options,134,'ByLayer',value=>notifyProperties(group.key,value));control.setAttribute('aria-label',group.name);control.title=group.name;r.append(control);d.append(r)});return d}
+function ribbon(){const r=$('rib');r.replaceChildren();$('slide').hidden=true;(TABS[tab]||[]).forEach(p=>{const pn=el('div','pn'),tl=el('div','tl'),sm=el('div','sm');p.inl.forEach(t=>{if(t.sp=='L')sm.append(stackL(t));else if(t.sp=='P')sm.append(stackP());else(t.big?tl:sm).append(btn(t))});if(sm.children.length)tl.append(sm);
+ const more=p.ext.length||rs==1,g=el('div','gl'+(more?' x':''),p.name+(p.ext.length?' ▾':''));if(more)g.onclick=e=>{e.stopPropagation();slide(g,rs==1?p.inl.flatMap(t=>t.sp=='L'?t.tools:t.sp?[]:[t]).concat(p.ext):p.ext)};pn.append(tl,g);r.append(pn)});mark()}
+function tabs(){const b=$('tabs');b.replaceChildren();const L=[...WS[ws]];if(space!='Model')L.push('Layout');if(ctx&&!L.includes(ctx))L.push(ctx);if(!L.includes(tab))tab='Home';
+ L.forEach(n=>{const x=el('button',CTXTABS.has(n)?'ctx':'',n);x.setAttribute('role','tab');x.setAttribute('aria-selected',n==tab);x.onclick=()=>{tab=n;if(rs==2)document.body.classList.toggle('tmp');tabs();ribbon()};b.append(x)});
+ const c=el('button','rs',['▲ Full','▲ Panel titles','▲ Tabs only'][rs]);c.title='Cycle ribbon display states';c.onclick=()=>{rs=(rs+1)%3;document.body.classList.remove('rs0','rs1','rs2','tmp');document.body.classList.add('rs'+rs);tabs();ribbon()};b.append(c)}
+function slide(anchor,ext){const s=$('slide');s.replaceChildren();ext.forEach(t=>t.sp||s.append(btn(t)));s.hidden=false;const r=anchor.getBoundingClientRect();s.style.top=r.bottom+'px';s.style.left=Math.max(4,Math.min(r.left,innerWidth-s.offsetWidth-8))+'px'}
+// ===== overlays: dropdown menu, tooltips, context menus =====
+function menu(anchor,items,pick){const m=$('menu');m.replaceChildren();items.forEach(it=>{const b=el('button',0,it.label);b.setAttribute('role','menuitem');b.onclick=()=>{closeMenu();pick(it)};m.append(b)});m.hidden=false;const r=anchor.getBoundingClientRect();m.style.top=Math.max(4,Math.min(r.bottom+2,innerHeight-m.offsetHeight-8))+'px';m.style.left=Math.max(4,Math.min(r.left,innerWidth-m.offsetWidth-8))+'px';m._a=anchor;m.firstChild&&m.firstChild.focus()}
+function closeMenu(){const m=$('menu');if(!m.hidden){m.hidden=true;m._a&&m._a.focus&&m._a.focus()}}
+const at=(x,y)=>({getBoundingClientRect:()=>({left:x,bottom:y,top:y})});
+$('menu').addEventListener('keydown',e=>{const b=[...$('menu').children],i=b.indexOf(document.activeElement);if(e.key=='ArrowDown'){e.preventDefault();b[(i+1)%b.length].focus()}else if(e.key=='ArrowUp'){e.preventDefault();b[(i-1+b.length)%b.length].focus()}else if(e.key=='Escape'||e.key=='Tab'){e.preventDefault();closeMenu()}});
+document.addEventListener('pointerdown',e=>{const m=$('menu'),s=$('slide'),a=$('appm');if(!m.hidden&&!m.contains(e.target))m.hidden=true;if(!s.hidden&&!s.contains(e.target)&&!e.target.classList.contains('gl'))s.hidden=true;if(!a.hidden&&!a.contains(e.target)&&e.target.id!='am')a.hidden=true;if(!$('qw').contains(e.target))$('qr').hidden=true});
+let tp1,tp2;function hideTip(){clearTimeout(tp1);clearTimeout(tp2);$('tip').hidden=true}
+function showTip(sp,ext){const R=REG[sp.dataset.id],B=REG[base(R.id)],t=$('tip');t.replaceChildren(el('b',0,B.label+(B.alias?'  ('+B.alias+')':'')),el('div','mu',ext?`${B.id}\nPlaced in: ${B.locs.join('; ')}\nPress F1 for more help.`:'Click to start; Esc cancels.'));t.style.whiteSpace='pre-line';t.hidden=false;const r=sp.getBoundingClientRect();t.style.left=Math.min(r.left,innerWidth-290)+'px';t.style.top=(r.bottom+6)+'px'}
+document.addEventListener('mouseover',e=>{const sp=e.target.closest&&e.target.closest('.sp');hideTip();if(!sp)return;tp1=setTimeout(()=>showTip(sp,0),500);tp2=setTimeout(()=>showTip(sp,1),2000)});
+$('rib').addEventListener('contextmenu',e=>{const sp=e.target.closest('.sp');if(!sp)return;e.preventDefault();const id=base(sp.dataset.id);menu(at(e.clientX,e.clientY),[{label:'Add to Quick Access Toolbar',f:()=>{if(!QAT.includes(id))QAT.push(id);qat()}},{label:'Show Related Help',f:()=>log('Help: '+id)},{label:'Copy command ID',f:()=>log('ID: '+id)}],i=>i.f())});
+// ===== quick access, search, command line =====
+function qat(){const q=$('qat');q.replaceChildren();QAT.forEach(id=>{const R=REG[id];if(!R)return;const b=el('button');b.setAttribute('aria-label',R.label);b.title=R.label;b.innerHTML=QI[id]?`<svg class="i"><use href="#${QI[id]}"/></svg>`:'';if(!QI[id])b.append(icon(R));b.onclick=()=>run(id);q.append(b)})}
+$('qd').onclick=()=>menu($('qd'),Object.keys(REG).filter(i=>i.startsWith('aq.file.')&&!REG[i].parent).map(i=>({label:(QAT.includes(i)?'✓ ':'    ')+REG[i].label,id:i})),i=>{const k=QAT.indexOf(i.id);k<0?QAT.push(i.id):QAT.splice(k,1);qat()});
+function goTo(id){const B=REG[base(id)],inWS=l=>WS[ws].includes(l.split(' > ')[0]),any=l=>Object.values(WS).some(a=>a.includes(l.split(' > ')[0])),loc=B.locs.find(inWS)||B.locs.find(any);
+ if(loc){const t=loc.split(' > ')[0];if(!WS[ws].includes(t)){ws=Object.keys(WS).find(k=>WS[k].includes(t));bar()}tab=t;tabs();ribbon();const s=document.querySelector(`.sp[data-id="${B.id}"]`);if(s){s.classList.add('fl');s.scrollIntoView({inline:'center',block:'nearest'});setTimeout(()=>s.classList.remove('fl'),1400)}}run(id)}
+$('q').oninput=e=>{const v=e.target.value.toLowerCase().trim(),r=$('qr');r.replaceChildren();if(!v){r.hidden=true;return}const res=TOOLS.filter(t=>t.label.toLowerCase().includes(v)||t.alias.toLowerCase()==v||t.id.includes(v)).slice(0,9);
+ res.forEach((t,i)=>{const b=el('button',i?'':'f',`${t.label}  ·  ${t.locs[0]}${t.alias?'  ('+t.alias+')':''}`);b.onclick=()=>{r.hidden=true;$('q').value='';goTo(t.id)};r.append(b)});r.hidden=!res.length};
+$('q').onkeydown=e=>{if(e.key=='Enter'){const f=$('qr').querySelector('button');if(f)f.click()}if(e.key=='Escape'){$('qr').hidden=true;e.target.blur()}};
+$('ci').oninput=e=>{const v=e.target.value.toLowerCase().trim(),s=$('sug');s.replaceChildren();if(v.length<2||/^[-\d.]+$/.test(v)){s.hidden=true;return}const ks=Object.keys(ALIAS).filter(k=>k.startsWith(v)).slice(0,6);ks.forEach(k=>{const b=el('button',0,k+'   '+REG[ALIAS[k]].locs[0]);b.onclick=()=>{e.target.value='';s.hidden=true;goTo(ALIAS[k])};s.append(b)});s.hidden=!ks.length};
+$('ci').onkeydown=e=>{if(e.key!='Enter')return;const raw=e.target.value.trim(),s=raw.toLowerCase();e.target.value='';$('sug').hidden=true;
+ if(renaming){applyRename(raw);return}const h=HH();
+ if(!s){if(h&&h.enter)h.enter();else if(lastRun&&!active)run(lastRun);return}
+ if(/^-?[\d.]+$/.test(s)){if(h&&h.num)h.num(+s);else log('No numeric input expected here');return}
+ const id=ALIAS[s];if(id)goTo(id);else log('Unknown command: '+s)};
+$('cx').onclick=()=>$('cl').hidden=true;$('cw').onclick=()=>customMenu($('cw'));
+// ===== viewport: coordinates, snapping, drawing =====
+const cv=$('cv'),cx=cv.getContext('2d'),P=q=>[TR.ox+q.x*TR.s,TR.oy-q.y*TR.s],W2=(sx,sy)=>({x:(sx-TR.ox)/TR.s,y:(TR.oy-sy)/TR.s});
+const gridStep=()=>space=='Model'?[1,5,10,20,50,100,200,500,1000,5000].find(s=>s*TR.s>=12)||5000:5;
+function bboxM(){const q=[];D.E.Model.forEach(m=>vis(m)&&q.push(...kp(m)));if(!q.length)return null;const xs=q.map(p=>p.x),ys=q.map(p=>p.y);return[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]}
+function fit(){if(space!='Model'){log('Zoom extents applies to model space.');return}const b=bboxM(),W=cv.clientWidth,Hh=cv.clientHeight;if(!b){D.V={x:60,y:null,z:1};return draw()}const z=Math.min(W/((b[2]-b[0])*1.3||1),Hh/((b[3]-b[1])*1.3||1),50);D.V.z=z;D.V.x=W/2-(b[0]+b[2])/2*z;D.V.y=Hh/2+(b[1]+b[3])/2*z;draw()}
+function renderEnts(arr,s,ox,oy,selOn,mono){const Q=q=>[ox+q.x*s,oy-q.y*s];arr.forEach(e=>{if(e.t=='Viewport'||!vis(e))return;const sl=selOn&&SEL.has(e.id);cx.strokeStyle=sl?css('--ac'):mono||lay(e.l).c;cx.lineWidth=sl?2.6:1.5;cx.beginPath();
+ if(e.t=='Line'){cx.moveTo(...Q(e.a));cx.lineTo(...Q(e.b))}else if(e.t=='Circle'){const c=Q(e.c);cx.moveTo(c[0]+e.r*s,c[1]);cx.arc(c[0],c[1],e.r*s,0,7)}else{e.p.forEach((q,i)=>cx[i?'lineTo':'moveTo'](...Q(q)));if(e.cl)cx.closePath()}cx.stroke();
+ if(sl){cx.fillStyle=css('--ac');kp(e).forEach(q=>{const g=Q(q);cx.fillRect(g[0]-3,g[1]-3,6,6)})}})}
+function drawVp(e){const a=P(e.p[0]),b=P(e.p[2]),x=Math.min(a[0],b[0]),y=Math.min(a[1],b[1]),w=Math.abs(b[0]-a[0]),h=Math.abs(b[1]-a[1]);cx.save();cx.beginPath();cx.rect(x,y,w,h);cx.clip();cx.fillStyle='#fff';cx.fillRect(x,y,w,h);const q=bboxM();
+ if(q){const s2=Math.min(w/((q[2]-q[0])*1.15||1),h/((q[3]-q[1])*1.15||1));renderEnts(D.E.Model,s2,x+w/2-(q[0]+q[2])/2*s2,y+h/2+(q[1]+q[3])/2*s2,0,'#1d4ed8')}cx.restore();cx.strokeStyle='#22b8cf';cx.lineWidth=SEL.has(e.id)||mvp==e.id?3:1.4;cx.strokeRect(x,y,w,h)}
+function sheetDecor(){const A=P({x:0,y:0}),B=P({x:297,y:210});cx.save();cx.shadowColor='#0007';cx.shadowBlur=10;cx.fillStyle='#fff';cx.fillRect(A[0],B[1],B[0]-A[0],A[1]-B[1]);cx.restore();cx.strokeStyle='#111';cx.lineWidth=1.5;const i0=P({x:8,y:8}),i1=P({x:289,y:202});cx.strokeRect(i0[0],i1[1],i1[0]-i0[0],i0[1]-i1[1]);
+ const t0=P({x:249,y:8}),t1=P({x:249,y:202}),t2=P({x:289,y:8});cx.beginPath();cx.moveTo(t0[0],t0[1]);cx.lineTo(t1[0],t1[1]);for(let i=1;i<8;i++){const y=P({x:249,y:8+194*i/8}),z=P({x:289,y:8+194*i/8});cx.moveTo(y[0],y[1]);cx.lineTo(z[0],z[1])}cx.stroke();cx.fillStyle='#111';cx.font=Math.max(8,TR.s*3.2)+'px system-ui';const l=P({x:252,y:190});cx.fillText('Rayan aquaCAD',l[0],l[1]);const m=P({x:252,y:12});cx.fillText(space+' · '+D.n,m[0],m[1])}
+function draw(){const W=cv.clientWidth,Hh=cv.clientHeight,d=devicePixelRatio||1,paper=space!='Model';if(cv.width!=Math.round(W*d)||cv.height!=Math.round(Hh*d)){cv.width=W*d;cv.height=Hh*d}cx.setTransform(d,0,0,d,0,0);
+ if(paper){const sh=Math.min(Hh*.86,W*.86/1.414),sw=sh*1.414;TR={s:sw/297,ox:(W-sw)/2,oy:(Hh+sh)/2}}else{if(D.V.y==null)D.V.y=Hh-60;TR={s:D.V.z,ox:D.V.x,oy:D.V.y}}
+ cx.fillStyle=css(paper?'--pb':'--vb');cx.fillRect(0,0,W,Hh);
+ if(paper)sheetDecor();else if(T.GRID){const g=gridStep(),a=W2(0,Hh),b=W2(W,0);cx.strokeStyle=css('--gr');cx.lineWidth=1;cx.beginPath();for(let x=Math.ceil(a.x/g)*g;x<=b.x;x+=g){const s=P({x,y:0})[0];cx.moveTo(s,0);cx.lineTo(s,Hh)}for(let y=Math.ceil(a.y/g)*g;y<=b.y;y+=g){const s=P({x:0,y})[1];cx.moveTo(0,s);cx.lineTo(W,s)}cx.stroke()}
+ ents().forEach(e=>e.t=='Viewport'&&vis(e)&&drawVp(e));renderEnts(ents(),TR.s,TR.ox,TR.oy,1);
+ const h=HH();if(h&&h.ghost){const g=h.ghost();if(g){cx.setLineDash([5,4]);renderEnts(g,TR.s,TR.ox,TR.oy,0);cx.setLineDash([])}}
+ const path=(Q,cl)=>{cx.beginPath();Q.forEach((q,i)=>{const g=P(q);cx[i?'lineTo':'moveTo'](g[0],g[1])});if(cl)cx.closePath();cx.stroke()};
+ if(active&&ST.pts.length){cx.setLineDash([5,4]);cx.strokeStyle=css('--ac');cx.lineWidth=1.4;const a=ST.pts[ST.pts.length-1],id=base(active);if(id=='aq.draw.rectangle'||id=='aq.lvp.rectangular-viewport')path([a,{x:M.x,y:a.y},M,{x:a.x,y:M.y}],1);else if(id=='aq.draw.circle'){const c=P(a);cx.beginPath();cx.arc(c[0],c[1],Math.hypot(M.x-a.x,M.y-a.y)*TR.s,0,7);cx.stroke()}else if(['aq.draw.line','aq.draw.polyline'].includes(id))path([...ST.pts,M]);cx.setLineDash([])}
+ if(win){cx.strokeStyle=css('--ac');cx.setLineDash([4,3]);cx.strokeRect(win.a.x,win.a.y,win.b.x-win.a.x,win.b.y-win.a.y);cx.setLineDash([])}
+ const ink=paper?'#222':css('--tx');cx.strokeStyle=ink;cx.fillStyle=ink;cx.lineWidth=1.3;const ux=26,uy=Hh-30;cx.beginPath();if(paper){cx.moveTo(ux,uy-24);cx.lineTo(ux,uy);cx.lineTo(ux+34,uy);cx.closePath()}else{cx.moveTo(ux,uy);cx.lineTo(ux+34,uy);cx.moveTo(ux,uy);cx.lineTo(ux,uy-34)}cx.stroke();cx.font='10px system-ui';if(!paper){cx.fillText('X',ux+38,uy+3);cx.fillText('Y',ux-3,uy-38)}
+ if(inside){if(MK=='pt'){const g=P(M);cx.strokeStyle='#22c55e';cx.lineWidth=2;cx.strokeRect(g[0]-5,g[1]-5,10,10)}cx.strokeStyle=ink;cx.lineWidth=1;cx.beginPath();cx.moveTo(MS.x-30,MS.y);cx.lineTo(MS.x+30,MS.y);cx.moveTo(MS.x,MS.y-30);cx.lineTo(MS.x,MS.y+30);cx.stroke();cx.strokeRect(MS.x-4,MS.y-4,8,8)}coText()}
+const spt=e=>{const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
+function snapPt(s,sh){let p=W2(s.x,s.y);MK='';if(T.OSNAP){let bd=10/TR.s,b=null;ents().forEach(e=>vis(e)&&kp(e).forEach(q=>{const d=Math.hypot(q.x-p.x,q.y-p.y);if(d<bd){bd=d;b=q}}));if(b){MK='pt';return{x:b.x,y:b.y}}}
+ if(T.SNAP){const g=gridStep();p={x:Math.round(p.x/g)*g,y:Math.round(p.y/g)*g}}if((T.ORTHO||sh)&&ST.pts.length){const a=ST.pts[ST.pts.length-1];Math.abs(p.x-a.x)>Math.abs(p.y-a.y)?p.y=a.y:p.x=a.x}return p}
+function coText(){const c=$('co');if(!c)return;if(coordMode==2){c.textContent='';return}const f=n=>n.toFixed(units=='Decimal'?3:2);let t=`${f(M.x)}, ${f(M.y)}, 0`;if(coordMode==1&&ST.pts.length){const a=ST.pts[ST.pts.length-1];t=`${f(Math.hypot(M.x-a.x,M.y-a.y))}<${((Math.atan2(M.y-a.y,M.x-a.x)*180/Math.PI+360)%360).toFixed(1)}°`}c.textContent=t}
+function forwardEnginePointer(phase,e){const r=cv.getBoundingClientRect();window.parent.postMessage({type:'AQUACAD_POINTER',phase,x:(e.clientX-r.left)/Math.max(r.width,1),y:(e.clientY-r.top)/Math.max(r.height,1),button:e.button||0,pointerId:e.pointerId||1,deltaY:e.deltaY||0},location.origin)}
+cv.addEventListener('pointermove',e=>{if(window.__AQUACAD_EXTERNAL_ENGINE__){forwardEnginePointer('pointermove',e);return}inside=1;MS=spt(e);if(drag){D.V.x+=MS.x-drag.x;D.V.y+=MS.y-drag.y;drag={x:MS.x,y:MS.y};draw();return}M=snapPt(MS,e.shiftKey);if(win)win.b=MS;draw()});
+cv.addEventListener('pointerleave',()=>{inside=0;draw()});
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);if(window.__AQUACAD_EXTERNAL_ENGINE__){forwardEnginePointer('pointerdown',e);return}MS=spt(e);if(e.button==2)return;if(space=='Model'&&(e.button==1||panMode)){drag={x:MS.x,y:MS.y};return}M=snapPt(MS,e.shiftKey);const h=HH();
+ if(h&&h.click)h.click(M);else if(active)log('Stub tool: no engine handler for '+active);else{const hit=hitAt(M);if(hit){if(e.shiftKey&&SEL.has(hit.id))SEL.delete(hit.id);else{if(!e.shiftKey)SEL.clear();SEL.add(hit.id)}selChanged()}else{if(!e.shiftKey)SEL.clear();win={a:MS,b:MS};selChanged()}}draw()});
+cv.addEventListener('pointerup',e=>{if(window.__AQUACAD_EXTERNAL_ENGINE__){forwardEnginePointer('pointerup',e);return}drag=null;if(win){const a=win.a,b=win.b;if(Math.abs(a.x-b.x)>4&&Math.abs(a.y-b.y)>4){const p=W2(Math.min(a.x,b.x),Math.max(a.y,b.y)),q=W2(Math.max(a.x,b.x),Math.min(a.y,b.y)),full=b.x>=a.x;ents().forEach(en=>{if(!vis(en))return;const k=kp(en),ins=k.map(z=>z.x>=p.x&&z.x<=q.x&&z.y>=p.y&&z.y<=q.y);if(full?ins.every(Boolean):ins.some(Boolean))SEL.add(en.id)})}win=null;selChanged();draw()}});
+cv.addEventListener('click',e=>{if(window.__AQUACAD_EXTERNAL_ENGINE__)forwardEnginePointer('click',e)});
+cv.addEventListener('dblclick',e=>{if(space=='Model'||active)return;const p=W2(spt(e).x,spt(e).y),v=ents().find(x=>x.t=='Viewport'&&p.x>=x.p[0].x&&p.x<=x.p[2].x&&p.y>=x.p[0].y&&p.y<=x.p[2].y);mvp=v&&mvp!=v.id?v.id:null;log(mvp?'Model space inside viewport (MSPACE)':'Paper space (PSPACE)');bar();draw()});
+cv.addEventListener('wheel',e=>{e.preventDefault();if(space!='Model')return;const s=spt(e),p=W2(s.x,s.y);D.V.z=Math.min(500,Math.max(.02,D.V.z*Math.exp(-e.deltaY*.0015)));TR.s=D.V.z;D.V.x=s.x-p.x*D.V.z;D.V.y=s.y+p.y*D.V.z;draw()},{passive:false});
+cv.addEventListener('contextmenu',e=>{e.preventDefault();const h=HH(),r=recent.map(l=>({label:'Recent: '+l,f:()=>run(ALIAS[l.toLowerCase()])}));
+ const it=active?[{label:'Enter',f:()=>{h&&h.enter?h.enter():cancel()}},{label:'Cancel',f:()=>cancel()},{label:'Pan',f:()=>run('aq.nav.pan')},{label:'Zoom Extents',f:()=>fit()}]:[{label:lastRun?'Repeat '+REG[lastRun].label:'Repeat last (none)',f:()=>lastRun&&run(lastRun)},{label:'Select All',f:()=>{ents().forEach(x=>vis(x)&&SEL.add(x.id));selChanged();draw()}},{label:'Deselect All',f:()=>{SEL.clear();selChanged();draw()}},{label:'Erase Selected',f:()=>eraseSel()},{label:'Properties',f:()=>openPal('Properties')},{label:'Zoom Extents',f:()=>fit()},...r];
+ menu(at(e.clientX,e.clientY),it,i=>i.f())});
+function reportViewportRect(){const r=cv.getBoundingClientRect();window.parent.postMessage({type:'AQUACAD_VIEWPORT_RECT',left:r.left,top:r.top,width:r.width,height:r.height},location.origin)}
+new ResizeObserver(()=>{draw();reportViewportRect()}).observe($('vp'));
+window.addEventListener('resize',reportViewportRect);
+setTimeout(reportViewportRect,0);
+// ===== viewport furniture: view controls, ViewCube, navigation bar, quick properties =====
+const VIEWS=['Top','Bottom','Left','Right','Front','Back','SW Isometric','SE Isometric','NE Isometric','NW Isometric'],VSTY=['2D Wireframe','Wireframe','Hidden','Realistic','Conceptual','Shaded','Shaded with Edges','Shades of Gray','Sketchy','X-ray'];
+function setViewportConfiguration(name){if(space==='Model'){log('Create or select a paper-space layout before changing its viewport arrangement.');return}push();const configs={Single:[[14,12,283,198]],'Two Vertical':[[14,12,140,198],[157,12,140,198]],'Four Equal':[[14,12,140,98],[157,12,140,98],[14,111,140,98],[157,111,140,98]]};D.E[space]=(configs[name]||configs.Single).map(([x,y,w,h])=>vp(D,x,y,w,h));draw();bar();log(name+' viewport configuration applied to '+space+'.')}
+function vlbl(){const v=$('vl');v.replaceChildren();const a=el('button',0,'[−]'),b=el('button',0,'['+vname+']'),c=el('button',0,'['+vstyle+']');a.onclick=()=>menu(a,['Maximize Viewport','Viewport Configuration: Single','Viewport Configuration: Two Vertical','Viewport Configuration: Four Equal','ViewCube','SteeringWheels','Navigation Bar'].map(l=>({label:l})),i=>{if(i.label==='Maximize Viewport'||i.label==='Viewport Configuration: Single')setViewportConfiguration('Single');else if(i.label.startsWith('Viewport Configuration:'))setViewportConfiguration(i.label.replace('Viewport Configuration: ','').replace('Two Vertical','Two Vertical').replace('Four Equal','Four Equal'));else if(i.label==='ViewCube')menu(a,VIEWS.map(label=>({label})),item=>setView(item.label));else if(i.label==='SteeringWheels')menu(a,[{label:'Pan'},{label:'Zoom Extents'},{label:'Orbit'}],item=>run(item.label==='Pan'?'aq.nav.pan':item.label==='Zoom Extents'?'aq.nav.zoom.extents':'aq.nav.orbit'));else if(i.label==='Navigation Bar')$('nav').hidden=!$('nav').hidden;});b.onclick=()=>menu(b,VIEWS.map(l=>({label:l})),i=>setView(i.label));c.onclick=()=>menu(c,VSTY.map(l=>({label:l})),i=>{vstyle=i.label;vlbl()});v.append(a,b,c);$('vc').textContent=vname.toUpperCase().replace(' ISOMETRIC',' ISO')}
+function setView(n){vname=n;vlbl();window.parent.postMessage({type:'AQUACAD_VIEW_CHANGE',view:n},location.origin);log('View: '+n+' (connected to AquaCAD 2D/3D viewport)')}
+$('vc').onclick=()=>menu($('vc'),VIEWS.map(l=>({label:l})),i=>setView(i.label));
+function navMark(){[...$('nav').children].forEach(b=>b.classList.toggle('on',b.dataset.k=='pan'&&panMode))}
+[['wheel','◎','Full Navigation Wheel',()=>menu($('nav').children[0],[{id:'aq.nav.pan',label:'Pan'},{id:'aq.nav.zoom.extents',label:'Zoom Extents'},{id:'aq.nav.orbit',label:'Orbit'},{id:'aq.nav.orbit.constrained',label:'Constrained Orbit'},{id:'aq.nav.orbit.free',label:'Free Orbit'}],item=>run(item.id))],['pan','✥','Pan',()=>run('aq.nav.pan')],['zoom','⌕','Zoom Extents',()=>run('aq.nav.zoom.extents')],['orbit','⟳','Orbit',()=>run('aq.nav.orbit')],['motion','▶','ShowMotion',()=>menu($('nav').children[4],[{id:'aq.nav.orbit.continuous',label:'Continuous Orbit'},{id:'aq.nav.orbit.free',label:'Free Orbit'},{id:'aq.nav.orbit.constrained',label:'Constrained Orbit'}],item=>run(item.id))]].forEach(([k,g,t,f])=>{const b=el('button',0,g);b.dataset.k=k;b.title=t;b.setAttribute('aria-label',t);b.onclick=f;$('nav').append(b)});
+function selChanged(){renderPalIf('Properties');const q=$('qp'),s=ents().filter(e=>SEL.has(e.id));if(T.QP&&s.length==1&&!active){q.hidden=false;q.replaceChildren(el('b',0,s[0].t),el('div','mu','Layer: '+s[0].l),el('div','mu',geoLine(s[0])))}else q.hidden=true}
+const f2=n=>(+n).toFixed(3),geoLine=e=>e.t=='Line'?'Length '+f2(Math.hypot(e.b.x-e.a.x,e.b.y-e.a.y)):e.t=='Circle'?'Radius '+f2(e.r):e.cl?'Area '+f2(Math.abs(e.p.reduce((s,q,i)=>{const r=e.p[(i+1)%e.p.length];return s+q.x*r.y-r.x*q.y},0)/2)):'Vertices '+e.p.length;
+// ===== palettes (dockable, tabbed): Properties, Layers, Tool Palettes, Blocks, Xrefs, Sheet Sets, Model Explorer, Wiring =====
+const PN=['Properties','Layers','Tool Palettes','Blocks','External References','Sheet Sets','Model Explorer','Wiring'];let pn='Properties',pside='left';
+const kv=(k,v)=>{const d=el('div','kv');d.append(el('span','mu',k));d.append(typeof v=='string'||typeof v=='number'?el('span',0,String(v)):v);return d};
+const chk=(v,f)=>{const c=el('input');c.type='checkbox';c.checked=!!v;c.onchange=()=>f(c.checked?1:0);return c};
+function notifyEngineLayers(){if(window.__AQUACAD_EXTERNAL_ENGINE__)window.parent.postMessage({type:'AQUACAD_LAYERS_SYNC',currentLayer:D.cur,layers:D.LY.map(layer=>({name:layer.n,color:layer.c,visible:!!layer.on,locked:!!layer.lk}))},location.origin)}
+const PALS={
+Properties(){const b=el('div'),s=ents().filter(e=>SEL.has(e.id));if(!s.length){b.append(el('div','mu','No selection. Click an object or drag a window.'));return b}
+ if(s.length>1){b.append(kv('Selection',s.length+' objects'));return b}const e=s[0];const property=(label,key,options)=>{const control=sel(options,120,'ByLayer',value=>notifyProperties(key,value));control.setAttribute('aria-label',label);return control};b.append(kv('Type',e.t),kv('Layer',sel(D.LY.map(l=>l.n),120,e.l,v=>{push();e.l=v;draw();renderPal();if(window.__AQUACAD_EXTERNAL_ENGINE__)window.parent.postMessage({type:'AQUACAD_LAYER_ASSIGN',selectedIds:[e.eid].filter(Boolean),layer:v},location.origin)})),kv('Color',property('Object color','color',['ByLayer','ByBlock','Red','Yellow','Green','Cyan','Blue','Magenta','White'])),kv('Linetype',property('Linetype','lineType',['ByLayer','ByBlock','Continuous','Dashed','Center','Hidden'])),kv('Lineweight',property('Lineweight','lineWeightMm',['ByLayer','ByBlock','Default','0.25 mm','0.35 mm','0.50 mm'])),kv('Space',space));
+ if(e.t=='Circle'){const i=el('input');i.type='number';i.value=e.r;i.style.width='90px';i.step='any';i.onchange=()=>{const v=parseFloat(i.value);if(!(v>0)){log('[E02] Radius must be greater than zero.');i.value=e.r;return}push();e.r=v;draw();renderPal()};b.append(kv('Radius',i),kv('Diameter',f2(e.r*2)),kv('Circumference',f2(2*Math.PI*e.r)),kv('Area',f2(Math.PI*e.r*e.r)))}
+ else if(e.t=='Line'){b.append(kv('Start',f2(e.a.x)+', '+f2(e.a.y)),kv('End',f2(e.b.x)+', '+f2(e.b.y)),kv('Length',f2(Math.hypot(e.b.x-e.a.x,e.b.y-e.a.y))),kv('Angle',f2((Math.atan2(e.b.y-e.a.y,e.b.x-e.a.x)*180/Math.PI+360)%360)+'°'))}
+ else{b.append(kv('Vertices',e.p.length),kv('Closed',e.cl?'Yes':'No'),kv('Info',geoLine(e)))}return b},
+Layers(){const b=el('div');D.LY.forEach(L=>{const r=el('div','lr'),c=el('input');c.type='radio';c.name='curl';c.checked=L.n==D.cur;c.setAttribute('aria-label','Set '+L.n+' current');c.onchange=()=>{D.cur=L.n;ribbon();notifyEngineLayers()};const col=el('input');col.type='color';col.value=L.c;col.oninput=()=>{L.c=col.value;draw();notifyEngineLayers()};
+ const on=chk(L.on,v=>{push();L.on=v;draw();notifyEngineLayers()}),lk=chk(L.lk,v=>{push();L.lk=v;notifyEngineLayers()});on.title='On';lk.title='Locked';r.append(c,el('span',0,L.n),on,lk,col);b.append(r)});
+ const nb=el('button','bt2','+ New layer');nb.onclick=()=>{push();let n=1;while(D.LY.some(l=>l.n=='Layer'+n))n++;const cur=lay(D.cur);D.LY.push({n:'Layer'+n,c:['#22c55e','#a855f7','#f97316','#14b8a6'][n%4],on:1,lk:0});D.cur='Layer'+n;ribbon();renderPal();notifyEngineLayers()};
+ const db=el('button','bt2','Delete layer');db.onclick=()=>{const L=lay(D.cur);if(L.n=='0'){log('[E13] Layer 0 cannot be deleted.');return}if(ents().some(e=>e.l==L.n)||Object.values(D.E).some(a=>a.some(e=>e.l==L.n))){log('[E13] Layer has objects; move them first.');return}push();D.LY=D.LY.filter(x=>x!=L);D.cur='0';ribbon();renderPal();notifyEngineLayers()};b.append(nb,db,el('div','mu','Columns: current · name · on · locked · color'));return b},
+'Tool Palettes'(){const b=el('div');[['Draw',['Line','Polyline','Circle','Rectangle','Hatch']],['Modify',['Move','Copy','Erase','Trim','Fillet']],['Annotation',['Text','Dimension','Table']]].forEach(([h,l])=>{b.append(el('div','mu',h));l.forEach(n=>{const x=el('button','bt2',n);x.onclick=()=>{const id=ALIAS[n.toLowerCase()];id&&run(id)};b.append(x)})});return b},
+Blocks(){const b=el('div');if(window.__AQUACAD_EXTERNAL_ENGINE__){b.append(el('div','mu','Project engineering block library'));(D.blocks||[]).forEach(block=>{const x=el('button','bt2',block.name.replace(/_/g,' '));x.title=block.description||block.category||'';x.onclick=()=>window.parent.postMessage({type:'AQUACAD_BLOCK_INSERT',blockName:block.name},location.origin);b.append(x)});b.append(el('div','mu','Choose a block, then click the drawing to place it. True-scale placement requires drawing calibration.'));return b}['Current drawing','Recent','Libraries'].forEach(h=>{b.append(el('div','mu',h));['Bolt M8','Door 900','Window 1200','Gate valve','Pump centrifugal'].slice(0,h=='Current drawing'?2:5).forEach(n=>{const x=el('button','bt2',n);x.onclick=()=>{if(n==='Gate valve')run('aq.pipe.valve');else if(n==='Pump centrifugal')run('aq.hyd.pump');else run('aq.blk.create.block');};b.append(x)})});return b},
+'External References'(){const b=el('div'),a=el('button','bt2','Attach / Import…');a.onclick=()=>run('aq.file.open');b.append(a,el('div','mu','Attach a supported drawing file through the project CAD import workflow. External live-reference reload is not enabled.'));return b},
+'Sheet Sets'(){const b=el('div');D.lay.filter(n=>n!='Model').forEach(n=>{const x=el('button','bt2',n);x.onclick=()=>setSpace(n);b.append(x)});const a=el('button','bt2','+ New sheet');a.onclick=()=>newLayout();b.append(a);return b},
+'Model Explorer'(){const b=el('div');D.LY.forEach(L=>{const n=D.E.Model.filter(e=>e.l==L.n).length,x=el('button','bt2',L.n+' ('+n+')');x.onclick=()=>{setSpace('Model');SEL.clear();D.E.Model.forEach(e=>e.l==L.n&&SEL.add(e.id));selChanged();draw();if(window.__AQUACAD_EXTERNAL_ENGINE__)window.parent.postMessage({type:'AQUACAD_SELECTION_SYNC',selectedIds:[...SEL].map(id=>byId(id)?.eid).filter(Boolean)},location.origin)};b.append(x)});return b},
+Wiring(){const b=el('div'),A=active?REG[base(active)]:null;
+ if(window.__AQUACAD_EXTERNAL_ENGINE__){
+  b.append(kv('Project engine','Connected'),kv('V3 command IDs',String(D.engineCommandCount||0)+' registered'),kv('Scope','Active project drawing'),el('div','mu','Commands are routed to the project CAD engine. Tool-specific options are shown in the React engine or command prompt; unsupported specialist operations report their limitation instead of silently editing a substitute.'));
+  if(A)b.append(kv('Selected tool',A.label),kv('Command ID',active),kv('Route','Project CAD engine'));
+ }else{
+  b.append(kv('Standalone handler coverage',`${wired()} of ${TOOLS.length} tools`));
+  if(A)b.append(kv('Tool',A.label),kv('ID',active),kv('Alias',A.alias||'-'),kv('Placed in',A.locs.join('; ')),kv('Options',A.variants.length||'-'),kv('Standalone handler',H[active]||H[A.id]?'Yes':'Not available'));
+  else b.append(el('div','mu','Pick a tool to inspect it.'));
+ }
+ const e=el('button','bt2','Export registry JSON');e.onclick=exportReg;const d=el('button','bt2',window.__AQUACAD_EXTERNAL_ENGINE__?'Download shell HTML':'Download source');d.onclick=()=>dl('aquacad-workspace-shell-v3.html',SRC);b.append(e,d);return b}};
+function openPal(n){pn=n;$('pal').hidden=false;renderPal()}
+function renderPal(){const p=$('pal');if(p.hidden)return;p.replaceChildren();const c=el('div','pc'),dk=el('button',0,pside=='left'?'Dock right':'Dock left');dk.onclick=()=>{pside=pside=='left'?'right':'left';$('main').dataset.side=pside;renderPal()};const x=el('button',0,'✕');x.setAttribute('aria-label','Close palette');x.onclick=()=>{p.hidden=true;draw()};c.append(dk,x);
+ const h=el('div','ph');PN.forEach(n=>{const b=el('button',n==pn?'s':'',n);b.onclick=()=>{pn=n;renderPal()};h.append(b)});p.append(c,h,PALS[pn]());draw()}
+const renderPalIf=n=>{if(!$('pal').hidden&&pn==n)renderPal()};const insp=()=>renderPalIf('Wiring');
+// ===== layouts, documents, application menu, start page =====
+function setSpace(s){space=s;mvp=null;SEL.clear();cancel();$('vc').hidden=$('vl').hidden=s!='Model';$('nav').hidden=false;tabs();ribbon();bar();draw();selChanged()}
+function newLayout(){push();let n=1;while(D.lay.includes('Layout'+n))n++;const nm='Layout'+n;D.lay.push(nm);D.E[nm]=[vp(D,14,12,283,198)];setSpace(nm)}
+function delLayout(n){if(n=='Model'){log('The Model tab cannot be deleted.');return}push();D.lay=D.lay.filter(x=>x!=n);delete D.E[n];setSpace('Model')}
+function renameStart(n){if(n=='Model'){log('The Model tab cannot be renamed.');return}renaming=n;pr('Enter new layout name:');$('ci').focus()}
+function applyRename(v){const n=renaming;renaming=null;pr('Command:');if(!v||D.lay.includes(v)||!/^[\w -]+$/.test(v)){log('[E13] Name is invalid or already in use.');return}push();D.lay[D.lay.indexOf(n)]=v;D.E[v]=D.E[n];delete D.E[n];space=v;bar();tabs();draw()}
+function newDoc(){let n=1;while(DOCS.some(d=>d.n=='Drawing'+n))n++;DOCS.push(mkDoc('Drawing'+n));docSel(DOCS.length)}
+function docSel(i){di=i;if(i>0)D=DOCS[i-1];space='Model';SEL.clear();cancel();$('start').hidden=i!=0;$('ttl').textContent='Rayan aquaCAD 1.0   '+(i?D.n+'.aqcad':'Start');$('vc').hidden=$('vl').hidden=false;docs();tabs();ribbon();bar();draw();selChanged();renderPal()}
+function docs(){const b=$('dt');b.replaceChildren();[{n:'Start'},...DOCS].forEach((d,i)=>{const x=el('button',i==di?'s':'',d.n+(i&&d.mod?'*':''));x.onclick=()=>docSel(i);if(i)x.oncontextmenu=e=>{e.preventDefault();menu(at(e.clientX,e.clientY),[{label:'Save'},{label:'Close'},{label:'Close all except this'}],it=>{if(it.label=='Save'){d.mod=0;log('Saved '+d.n);docs()}else if(it.label=='Close'){DOCS.splice(i-1,1);docSel(Math.min(di,DOCS.length)||0)}else{DOCS.splice(0,DOCS.length,d);docSel(1)}})};b.append(x)});const p=el('button',0,'+');p.setAttribute('aria-label','New drawing');p.onclick=newDoc;b.append(p)}
+function startPage(){const s=$('start');s.replaceChildren();const c=(h,items)=>{const d=el('div','c');d.append(el('h3',0,h));items.forEach(([n,f])=>{const b=el('button','l',n);b.onclick=f;d.append(b)});s.append(d)};
+ c('Recent',DOCS.map((d,i)=>[d.n+'.aqcad',()=>docSel(i+1)]));c('Templates',[['Metric – A3 landscape',newDoc],['Imperial – ARCH D',newDoc],['Piping – ISO sheet',newDoc],['Water site plan',newDoc]]);c('Learn',[['Quick start',()=>log('Tutorial (stub)')],['What is new',()=>log('Release notes (stub)')],['Wiring help',()=>$('help').classList.toggle('o')]])}
+function appMenu(){const a=$('appm');a.replaceChildren();const l=el('div','a'),r=el('div','b');['New','Open','Save','Save As','Export','Publish','Print','Drawing Utilities','Close'].forEach(n=>{const b=el('button','l',n);b.onclick=()=>{a.hidden=true;if(n==='Close'){window.parent.postMessage({type:'AQUACAD_EXIT'},location.origin);return}if(n==='Drawing Utilities'){menu(b,['Audit','Purge','Units','Layer Manager','Scale'].map(label=>({label})),item=>{const id=ALIAS[item.label.toLowerCase()];if(id)run(id);else log(item.label+' utility opened from the project engine.');});return}const id=ALIAS[n.toLowerCase()];if(id)run(id);else if(n==='Print')window.print();else log('Application command '+n+' was not found in the command registry.');};l.append(b)});
+ r.append(el('div','mu','Recent documents'));DOCS.forEach((d,i)=>{const b=el('button','l',d.n+'.aqcad');b.onclick=()=>{a.hidden=true;docSel(i+1)};r.append(b)});const o=el('button','l','Options…');o.onclick=()=>{a.hidden=true;const id=ALIAS['options'];if(id)run(id);else log('Options are available in the Manage ribbon.');};const x=el('button','l','Exit');x.onclick=()=>{a.hidden=true;window.parent.postMessage({type:'AQUACAD_EXIT'},location.origin);};r.append(o,x);a.append(l,r);a.hidden=false}
+$('am').onclick=()=>$('appm').hidden?appMenu():$('appm').hidden=true;
+$('si').onclick=()=>{};$('hq').onclick=()=>{const help=$('help');help.hidden=!help.hidden;};
+// ===== status bar =====
+const UN=['Decimal','Engineering','Architectural','Fractional','Scientific'];
+function exportReg(){dl('aquacad-tool-registry.json',JSON.stringify(TOOLS.map(t=>({id:t.id,label:t.label,alias:t.alias,placedIn:t.locs,variants:t.variants,wired:!!H[t.id]})),null,2))}
+function customMenu(a){menu(a,[{label:'Palette: Properties',f:()=>openPal('Properties')},{label:'Palette: Wiring inspector',f:()=>openPal('Wiring')},{label:'Wiring help',f:()=>$('help').classList.toggle('o')},{label:'Export registry JSON',f:exportReg},{label:'Download source',f:()=>dl('aquacad-workspace-shell.html',SRC)},{label:'Toggle dark / light theme',f:()=>{const r=document.documentElement;r.dataset.theme=getComputedStyle(r).getPropertyValue('--vb').trim()=='#1e2530'?'light':'dark';draw()}},{label:'Toggle command line (Ctrl+9)',f:()=>$('cl').hidden=!$('cl').hidden}],i=>i.f())}
+function bar(){const b=$('bt');b.replaceChildren();D.lay.forEach(n=>{const x=el('button',n==space?'s':'',n);x.onclick=()=>setSpace(n);if(n!='Model')x.oncontextmenu=e=>{e.preventDefault();menu(at(e.clientX,e.clientY),['New Layout','Rename','Delete','Page Setup Manager','Plot'].map(l=>({label:l})),i=>{setSpace(n);if(i.label==='New Layout')newLayout();else if(i.label==='Rename')renameStart(n);else if(i.label==='Delete')delLayout(n);else if(i.label==='Page Setup Manager')menu(at(e.clientX,e.clientY),['A4 Landscape','A4 Portrait','A3 Landscape','A3 Portrait','A2 Landscape','A1 Landscape','A0 Landscape'].map(label=>({label})),choice=>{push();D.pageSetup=D.pageSetup||{};D.pageSetup[n]=choice.label;log(choice.label+' page setup saved for '+n+'.');});else if(i.label==='Plot'){log('Opening browser print / plot dialog for '+n+'.');window.print();}})};b.append(x)});
+ const pl=el('button',0,'+');pl.title='New layout';pl.onclick=newLayout;b.append(pl,el('span','sp2'));const co=el('button',0,'');co.id='co';co.title='Coordinates (click to cycle: absolute / relative / off)';co.style.minWidth='120px';co.style.fontFamily='ui-monospace,monospace';co.onclick=()=>{coordMode=(coordMode+1)%3;coText()};b.append(co);
+ const ps=el('button',0,mvp?'MODEL':space=='Model'?'MODEL':'PAPER');ps.title='Model / paper space';ps.onclick=()=>{if(space=='Model')setSpace(D.lay[1]||'Model');else setSpace('Model')};b.append(ps);
+ Object.keys(T).forEach(k=>{const x=el('button',T[k]?'on':'',k);x.title=TN[k];x.setAttribute('aria-pressed',!!T[k]);x.onclick=()=>{T[k]=T[k]?0:1;if(window.__AQUACAD_EXTERNAL_ENGINE__)window.parent.postMessage({type:'AQUACAD_SETTING',key:k,value:!!T[k]},location.origin);bar();draw();selChanged()};b.append(x)});
+ const sc=el('button',0,scaleLbl+' ▾');sc.title='Annotation scale';sc.onclick=()=>menu(sc,['1:1','1:2','1:5','1:10','1:20','1:50','1:100'].map(l=>({label:l})),i=>{scaleLbl=i.label;bar()});const un=el('button',0,units+' ▾');un.title='Units';un.onclick=()=>menu(un,UN.map(l=>({label:l})),i=>{units=i.label;bar()});
+ const w=el('select');w.title='Workspace';w.setAttribute('aria-label','Workspace');w.style.width='150px';Object.keys(WS).forEach(k=>w.append(new Option(k,k)));w.value=ws;w.onchange=()=>{ws=w.value;tab=WS[ws].includes('Piping')?'Piping':'Home';tabs();ribbon()};
+ const io=el('button',0,'ISOLATE');io.title='Isolate objects';io.onclick=()=>menu(io,['Isolate Objects','Hide Objects','End Object Isolation'].map(l=>({label:l})),i=>{push();const s=ents();if(i.label=='Isolate Objects')s.forEach(e=>e.hid=SEL.has(e.id)?0:1);else if(i.label=='Hide Objects')s.forEach(e=>{if(SEL.has(e.id))e.hid=1});else s.forEach(e=>e.hid=0);SEL.clear();draw();selChanged()});
+ const cl=el('button',0,'CLEAN');cl.title='Clean screen (Ctrl+0)';cl.onclick=()=>document.body.classList.toggle('clean');const cm=el('button',0,'≡');cm.title='Customization';cm.setAttribute('aria-label','Customization');cm.onclick=()=>customMenu(cm);b.append(sc,un,w,io,cl,cm);coText()}
+async function dl(name,data){try{const blob=new Blob([data],{type:'application/octet-stream'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);log('Saved '+name)}catch(e){log('Could not save the file.')}}
+// ===== keyboard: function keys, shortcuts =====
+const FK={F3:'OSNAP',F4:'3DOS',F5:'ISO',F6:'DUCS',F7:'GRID',F8:'ORTHO',F9:'SNAP',F10:'POLAR',F11:'OTRACK',F12:'DYN'};
+addEventListener('keydown',e=>{const k=e.key,inp=/INPUT|SELECT/.test(e.target.tagName);
+ if(FK[k]){e.preventDefault();T[FK[k]]=T[FK[k]]?0:1;bar();draw();return}if(k=='F1'){e.preventDefault();$('help').classList.toggle('o');return}if(k=='F2'){e.preventDefault();$('hist').classList.toggle('big');return}
+ if(k=='Escape'){e.preventDefault();if(window.__AQUACAD_EXTERNAL_ENGINE__){window.parent.postMessage({type:'AQUACAD_COMMAND',id:'aq.select',label:'Select'},location.origin);return}closeMenu();$('slide').hidden=true;$('appm').hidden=true;hideTip();if(active||ctx)cancel();else{SEL.clear();selChanged();draw()}return}
+ if(e.ctrlKey||e.metaKey){const c=k.toLowerCase();if(c=='k'){e.preventDefault();$('q').focus()}else if(c=='9'){e.preventDefault();$('cl').hidden=!$('cl').hidden}else if(c=='0'){e.preventDefault();document.body.classList.toggle('clean')}else if(c=='1'){e.preventDefault();openPal('Properties')}else if(c=='3'){e.preventDefault();openPal('Tool Palettes')}else if(c=='z'&&!inp){e.preventDefault();run('aq.file.undo')}else if(c=='y'&&!inp){e.preventDefault();run('aq.file.redo')}else if(c=='s'){e.preventDefault();if(window.__AQUACAD_EXTERNAL_ENGINE__)run('aq.file.save');else{D.mod=0;docs();log('Saved '+D.n)}}return}
+ if((k=='Delete')&&!inp&&!active){if(window.__AQUACAD_EXTERNAL_ENGINE__)run('aq.mod.erase');else eraseSel()}});
+// ===== init =====
+qat();docs();startPage();vlbl();tabs();ribbon();bar();$('start').hidden=true;draw();setTimeout(fit,50);log(`Shell ready: ${TOOLS.length} tools in ${Object.keys(TABS).length} tabs. Wired: ${wired()}. Try Line, Circle, Move, Erase; click Layout1 for paper space; right-click for menus.`);
+window.__AQUACAD_EXTERNAL_ENGINE__=window.parent!==window;
+if(window.__AQUACAD_EXTERNAL_ENGINE__){const exit=$('exitCad');if(exit)exit.addEventListener('click',()=>window.parent.postMessage({type:'AQUACAD_EXIT'},location.origin));}
+if(window.__AQUACAD_EXTERNAL_ENGINE__){
+ document.body.classList.add('kjdraw-active');
+ const sign=$('si');if(sign){sign.textContent='PROJECT LINKED';sign.disabled=true;}
+ 
+ $('minimizeCad')?.addEventListener('click',()=>{rs=2;document.body.classList.remove('rs0','rs1','rs2','tmp');document.body.classList.add('rs2');tabs();ribbon();});
+ $('restoreCad')?.addEventListener('click',()=>{rs=0;document.body.classList.remove('rs0','rs1','rs2','tmp');document.body.classList.add('rs0');tabs();ribbon();});
+}
+if(window.__AQUACAD_EXTERNAL_ENGINE__){
+ const commandInput=$('ci');
+ commandInput.addEventListener('keydown',event=>{
+  if(event.key==='Enter'){
+   event.preventDefault();event.stopImmediatePropagation();
+   const value=commandInput.value.trim();commandInput.value='';
+   window.parent.postMessage({type:'AQUACAD_INPUT',value},location.origin);
+  }
+ },true);
+}
+if(window.__AQUACAD_EXTERNAL_ENGINE__){
+ const canvas=$('cv');
+ const forward=(phase,event)=>{
+  if(phase==='wheel')event.preventDefault();event.stopImmediatePropagation();
+  const rect=canvas.getBoundingClientRect();
+  if(!rect.width||!rect.height)return;
+  window.parent.postMessage({type:'AQUACAD_POINTER',phase,x:(event.clientX-rect.left)/rect.width,y:(event.clientY-rect.top)/rect.height,button:event.button||0,pointerId:event.pointerId||1,deltaY:event.deltaY||0},location.origin);
+ };
+ ['pointerdown','pointermove','pointerup','pointercancel'].forEach(phase=>canvas.addEventListener(phase,event=>forward(phase,event),true));
+ canvas.addEventListener('click',event=>forward('click',event),true);
+ canvas.addEventListener('wheel',event=>forward('wheel',event),{capture:true,passive:false});
+ window.addEventListener('message',event=>{
+  if(event.source!==window.parent)return;
+  const data=event.data||{};
+  if(data.type==='AQUACAD_ENGINE_SYNC'){window.__AQUACAD_EXTERNAL_ENGINE__=true;if(data.projectName)$('ttl').textContent='Rayan aquaCAD 1.0 · '+data.projectName+'.aqcad';if(Number.isFinite(data.commandCount))D.engineCommandCount=data.commandCount;if(Array.isArray(data.blocks)){D.blocks=data.blocks;renderPalIf('Blocks');}
+   const source=Array.isArray(data.shapes)?data.shapes:[];
+   D.E.Model=source.map((shape,index)=>{
+    const id=index+1,layer=shape.layer||'0',points=Array.isArray(shape.points)?shape.points:[];
+    if(shape.type==='line')return{id,eid:shape.id,t:'Line',a:points[0],b:points[1],l:layer,col:shape.color,lt:shape.lineType,lw:shape.lineWeightMm};
+    if(shape.type==='circle')return{id,eid:shape.id,t:'Circle',c:points[0],r:shape.radius||1,l:layer,col:shape.color,lt:shape.lineType,lw:shape.lineWeightMm};
+    if(shape.type==='rect'){const a=points[0],b=points[1];return{id,eid:shape.id,t:'Rectangle',p:[a,{x:b.x,y:a.y},b,{x:a.x,y:b.y}],cl:1,l:layer,col:shape.color,lt:shape.lineType,lw:shape.lineWeightMm};}
+    return{id,eid:shape.id,t:'Polyline',p:points,cl:shape.closed?1:0,l:layer,col:shape.color,lt:shape.lineType,lw:shape.lineWeightMm};
+   });
+   D.nid=D.E.Model.length+1;D.cur=data.currentLayer||'0';
+   if(Array.isArray(data.layers)&&data.layers.length)D.LY=data.layers.map(layer=>({n:layer.name,c:layer.color||'#4aa3e0',on:layer.visible===false?0:1,lk:layer.locked?1:0}));
+   if(data.settings&&typeof data.settings==='object'){Object.keys(data.settings).forEach(key=>{if(key in T)T[key]=data.settings[key]?1:0});bar();}
+   SEL.clear();(data.selectedIds||[]).forEach(id=>{const index=source.findIndex(shape=>shape.id===id);if(index>=0)SEL.add(index+1);});
+   draw();selChanged();
+  }
+  if(data.type==='AQUACAD_PALETTE_OPEN'){openPal(String(data.name||'Properties'));return;}
+  if(data.type==='AQUACAD_ENGINE_STATUS'){pr(data.message||'Linked CAD engine ready.');}
+ });
+ window.parent.postMessage({type:'AQUACAD_SHELL_READY'},location.origin);
+}
+
+</script></body></html>

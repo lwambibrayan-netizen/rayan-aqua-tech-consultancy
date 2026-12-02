@@ -2,9 +2,9 @@ name: RayanAqua CI
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, "feature/**", "integration/**"]
   push:
-    branches: [main, "repair/**", "feature/**"]
+    branches: [main, "repair/**", "feature/**", "integration/**"]
 
 permissions:
   contents: read
@@ -33,6 +33,8 @@ jobs:
         run: python -m pip install --disable-pip-version-check wntr==1.3.2 six
       - name: TypeScript typecheck
         run: npm run typecheck
+      - name: Install independent DXF interoperability reader
+        run: python -m pip install --disable-pip-version-check ezdxf==1.4.5
       - name: Run tests
         run: npm test
       - name: Compare EPANET-JS against independent WNTR / EPANET 2.2
@@ -64,3 +66,30 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Run browser end-to-end tests
         run: npx playwright test
+      - name: Upload Playwright failure evidence
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-failure-evidence
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  source-package:
+    name: Package full AquaCAD engine source
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out exact branch source
+        uses: actions/checkout@v4
+      - name: Create source archive
+        run: |
+          zip -r RayanAqua-CAD-Engine-Source.zip . \
+            -x ".git/*" "node_modules/*" "dist/*" "coverage/*" "test-results/*" "playwright-report/*"
+      - name: Upload downloadable source ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: RayanAqua-CAD-Engine-Source
+          path: RayanAqua-CAD-Engine-Source.zip
+          retention-days: 30
