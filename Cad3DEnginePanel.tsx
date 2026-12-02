@@ -92,7 +92,7 @@ function dispatchKJDrawWorkbenchCommand(editor: KJDrawEditor, value: string): bo
   return true;
 }
 
-function installAquaCadMetricGrid(editor: KJDrawEditor, drawingUnits: string, visible: boolean): () => void {
+function installAquaCadMetricGrid(editor: KJDrawEditor, metresPerDrawingUnit: number, visible: boolean): () => void {
   const renderer = editor.workbench.renderer as unknown as {
     canvas: HTMLCanvasElement;
     camera: { centerX: number; centerY: number; scale: number };
@@ -138,8 +138,8 @@ function installAquaCadMetricGrid(editor: KJDrawEditor, drawingUnits: string, vi
     const camera = renderer.camera;
     const scale = Number(camera.scale);
     if (!(scale > 0) || !Number.isFinite(scale)) return;
-    const documentUnits = String(drawingUnits || 'm').toLowerCase();
-    const major = documentUnits === 'millimeter' || documentUnits === 'mm' ? 10 : 0.01;
+    const unitScale = Number.isFinite(metresPerDrawingUnit) && metresPerDrawingUnit > 0 ? metresPerDrawingUnit : 1;
+    const major = 0.01 / unitScale;
     const minor = major / 5;
     const left = camera.centerX - width / (2 * scale);
     const right = camera.centerX + width / (2 * scale);
@@ -738,7 +738,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
   const [gridSnapEnabled, setGridSnapEnabled] = useState(false);
   const [isometricEnabled, setIsometricEnabled] = useState(false);
   const [isoplane, setIsoplane] = useState<IsoPlane>('TOP');
-  const [gridSize, setGridSize] = useState(10);
+  const [gridSize, setGridSize] = useState(0.002);
   const [snapMarker, setSnapMarker] = useState<SnapPoint | null>(null);
   const [selectedShapeId, setSelectedShapeId] = useState('');
   const [selectedShapeIds, setSelectedShapeIds] = useState<string[]>([]);
@@ -1228,12 +1228,27 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
   }, [onExitWorkspace, message, mode, shapes, selectedShapeIds, selectedWaterId, layer, drafting.layers, waterCad.components, projectId, units, kjdrawProject, calibratedMetresPerUnit, polygonSides]);
 
   useEffect(() => {
-    // KJDraw's built-in grid is boolean-only; AquaCAD supplies a model-space
-    // metric overlay with 10 mm majors and 2 mm subdivisions instead.
-    kjdrawEditorRef.current?.setOptions({ grid: false });
-    const overlay = kjdrawEditorRef.current?.element.querySelector<HTMLCanvasElement>('canvas[data-aquacad-metric-grid]');
-    if (overlay) overlay.style.display = gridVisible ? 'block' : 'none';
-  }, [gridVisible, kjdrawProject]);
+    // KJDraw's built-in grid is boolean-only; AquaCAD renders physical 10 mm
+    // majors with 2 mm subdivisions in the active document's calibrated units.
+    const editor = kjdrawEditorRef.current;
+    if (!editor) return;
+    editor.setOptions({ grid: false });
+    metricGridCleanupRef.current?.();
+    metricGridCleanupRef.current = installAquaCadMetricGrid(
+      editor,
+      calibratedMetresPerUnit ?? (units === 'mm' ? 0.001 : 1),
+      gridVisible,
+    );
+    return () => {
+      metricGridCleanupRef.current?.();
+      metricGridCleanupRef.current = null;
+    };
+  }, [gridVisible, kjdrawProject, units, calibratedMetresPerUnit]);
+
+  useEffect(() => {
+    const metresPerDrawingUnit = calibratedMetresPerUnit ?? (units === 'mm' ? 0.001 : 1);
+    setGridSize(0.002 / metresPerDrawingUnit);
+  }, [units, calibratedMetresPerUnit]);
 
   useEffect(() => {
     v3FrameRef.current?.contentWindow?.postMessage({ type: 'AQUACAD_ENGINE_STATUS', message }, window.location.origin);
@@ -4363,7 +4378,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
             onReady={editor => {
               kjdrawEditorRef.current = editor;
               metricGridCleanupRef.current?.();
-              metricGridCleanupRef.current = installAquaCadMetricGrid(editor, units, gridVisible);
+              metricGridCleanupRef.current = installAquaCadMetricGrid(editor, calibratedMetresPerUnit ?? (units === 'mm' ? 0.001 : 1), gridVisible);
               editor.setOptions({ grid: false });
               editor.setTool('select');
               const canvas = editor.element.querySelector<HTMLCanvasElement>('canvas[data-canvas]');
