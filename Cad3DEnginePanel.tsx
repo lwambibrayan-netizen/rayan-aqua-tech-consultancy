@@ -1145,7 +1145,8 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
           RAY: 'ray', XLINE: 'xline', TEXT: 'text', DTEXT: 'text',
           DIMENSION: 'dimension', DIM: 'dimension', HATCH: 'hatch', H: 'hatch',
         };
-        if (view === '2d' && numericCommands[command] && editor) {
+        const acceptingTextContent = numericDrawingSessionRef.current?.tool === 'text' && numericDrawingSessionRef.current.stage === 'text-content';
+        if (view === '2d' && numericCommands[command] && editor && !acceptingTextContent) {
           const tool = numericCommands[command];
           const method = tool === 'circle' && /DIAMETER/i.test(value) ? 'center-diameter' : tool === 'circle' && /(?:2|TWO)[ -]?POINT/i.test(value) ? 'two-point' : tool === 'circle' && /(?:3|THREE)[ -]?POINT/i.test(value) ? 'three-point' : 'center-radius';
           startNumericDrawingCommand(tool, method);
