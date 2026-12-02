@@ -2690,6 +2690,87 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
   });
 
   function executeCadAction(action: CadToolAction, toolLabel = '') {
+    // In the 2D workspace KJDraw is the authoritative interaction and command
+    // surface. Route its native tools here before any legacy SVG-mode handlers.
+    const nativeEditor = view === '2d' ? kjdrawEditorRef.current : null;
+    if (nativeEditor && !nativeEditor.disposed) {
+      const label = toolLabel.trim().toUpperCase();
+      const nativeTools: Partial<Record<CadToolAction, string>> = {
+        'draw-line': 'line',
+        'draw-polyline': 'polyline',
+        'draw-polygon': 'polygon',
+        'draw-spline': 'spline',
+        'draw-rectangle': 'rectangle',
+        'draw-circle': 'circle',
+        'draw-ellipse': 'ellipse',
+        'draw-arc': 'arc',
+        'select': 'select',
+        'pan': 'pan',
+        'dimension': 'dimension',
+        'text': 'text',
+      };
+      const nativeTool = nativeTools[action];
+      if (nativeTool) {
+        nativeEditor.setTool(nativeTool as Parameters<KJDrawEditor['setTool']>[0]);
+        setMessage('KJDraw native ' + nativeTool.toUpperCase() + ' tool active.');
+        return;
+      }
+      if (action === 'erase') {
+        const ids = nativeEditor.getSelection();
+        if (ids.length) void nativeEditor.execute('ERASE', { ids });
+        else setMessage('KJDraw ERASE: select drawing entities first.');
+        return;
+      }
+      if (action === 'undo') { void nativeEditor.undo(); setMessage('KJDraw undo requested.'); return; }
+      if (action === 'redo') { void nativeEditor.redo(); setMessage('KJDraw redo requested.'); return; }
+      if (action === 'zoom-extents') { nativeEditor.fit(); setMessage('KJDraw drawing fitted to viewport.'); return; }
+      if (action === 'draw-revision-cloud') {
+        nativeEditor.setTool('polyline');
+        setMessage('KJDraw polyline tool active. Close the boundary to create a revision-cloud outline; native scallop generation is not yet available.');
+        return;
+      }
+      if (action === 'leader') {
+        nativeEditor.setTool('text' as Parameters<KJDrawEditor['setTool']>[0]);
+        setMessage('KJDraw text tool active. Leader-specific arrow/landing workflow is not yet exposed by the KJDraw tool API.');
+        return;
+      }
+      if (action === 'open-modify') {
+        const toolByLabel: Record<string, string> = {
+          MOVE: 'move', COPY: 'copy',
+        };
+        const nativeModifyTool = toolByLabel[label];
+        if (nativeModifyTool) {
+          nativeEditor.setTool(nativeModifyTool as Parameters<KJDrawEditor['setTool']>[0]);
+          setMessage('KJDraw native ' + label + ' tool active.');
+          return;
+        }
+        const commandByLabel: Record<string, string> = {
+          ROTATE: 'ROTATE', MIRROR: 'MIRROR', SCALE: 'SCALE', STRETCH: 'STRETCH',
+          TRIM: 'TRIM', EXTEND: 'EXTEND', FILLET: 'FILLET', CHAMFER: 'CHAMFER',
+          OFFSET: 'OFFSET', 'RECTANGULAR ARRAY': 'ARRAY', ARRAY: 'ARRAY',
+          'POLAR ARRAY': 'ARRAYPOLAR', 'ARRAY: POLAR': 'ARRAYPOLAR',
+          'PATH ARRAY': 'ARRAYPATH', 'ARRAY: PATH': 'ARRAYPATH',
+          'BREAK': 'BREAK', 'EXPLODE': 'EXPLODE', 'JOIN': 'JOIN',
+          'POINT': 'POINT', 'DONUT': 'DONUT', 'WIPEOUT': 'WIPEOUT',
+          'HATCH': 'HATCH', 'GRADIENT': 'GRADIENT', 'DIVIDE': 'DIVIDE',
+          'OVERKILL': 'OVERKILL', 'EDIT POLYLINE': 'PEDIT', 'EDIT SPLINE': 'SPLINE',
+          'EDIT HATCH': 'HATCHEDIT',
+        };
+        const nativeCommand = commandByLabel[label];
+        if (nativeCommand && dispatchKJDrawCommandInput(nativeEditor, nativeCommand)) {
+          setMessage('KJDraw native command: ' + nativeCommand + '. Complete its prompts in the KJDraw command workflow.');
+          return;
+        }
+      }
+      if (action === 'dimension' || action === 'text' || action === 'open-manage' || action === 'open-insert') {
+        const command = action === 'dimension' ? (label.includes('ALIGNED') ? 'DIMALIGNED' : 'DIMLINEAR')
+          : action === 'text' ? 'TEXT' : action === 'open-manage' ? 'LAYER' : 'BLOCK';
+        if (dispatchKJDrawCommandInput(nativeEditor, command)) {
+          setMessage('KJDraw native command: ' + command + '.');
+          return;
+        }
+      }
+    }
     switch (action) {
       case 'draw-line': setMode('line'); setDraft([]); setMessage('LINE: specify the first point in the drawing.'); break;
       case 'draw-polyline': setMode('polyline'); setDraft([]); setMessage('PLINE: specify the start point. Enter or use Finish Polyline to commit.'); break;
