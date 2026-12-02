@@ -1141,7 +1141,9 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
           LINE: 'line', L: 'line', PLINE: 'polyline', POLYLINE: 'polyline', PL: 'polyline',
           CIRCLE: 'circle', C: 'circle', RECTANGLE: 'rectangle', RECTANG: 'rectangle', REC: 'rectangle',
           ARC: 'arc', A: 'arc', ELLIPSE: 'ellipse', EL: 'ellipse', POLYGON: 'polygon', POL: 'polygon',
-          SPLINE: 'spline', SPL: 'spline',
+          SPLINE: 'spline', SPL: 'spline', POINT: 'point', PNT: 'point',
+          RAY: 'ray', XLINE: 'xline', TEXT: 'text', DTEXT: 'text',
+          DIMENSION: 'dimension', DIM: 'dimension', HATCH: 'hatch', H: 'hatch',
         };
         if (view === '2d' && numericCommands[command] && editor) {
           const tool = numericCommands[command];
@@ -2802,7 +2804,9 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
       const drawingTools: Record<string, NumericDrawingTool> = {
         'draw-line': 'line', 'draw-polyline': 'polyline', 'draw-rectangle': 'rectangle',
         'draw-circle': 'circle', 'draw-ellipse': 'ellipse', 'draw-arc': 'arc',
-        'draw-polygon': 'polygon', 'draw-spline': 'spline',
+        'draw-polygon': 'polygon', 'draw-spline': 'spline', 'draw-point': 'point',
+        'draw-ray': 'ray', 'draw-xline': 'xline', 'draw-text': 'text',
+        'draw-dimension': 'dimension', 'draw-hatch': 'hatch',
       };
       const numericTool = drawingTools[action];
       if (numericTool) {
@@ -3263,11 +3267,15 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
       arc: 'ARC: specify start, second and third points as x,y.',
       polygon: 'POLYGON: specify centre x,y, then circumradius.',
       spline: 'SPLINE: enter fit points as x,y; FINISH commits a polyline approximation.',
+      point: 'POINT: enter coordinate x,y.', ray: 'RAY: enter origin x,y, then a direction point.',
+      xline: 'XLINE: enter origin x,y, then a direction point.', text: 'TEXT: enter insertion point, height, then text.',
+      dimension: 'DIMENSION: enter first extension point, second extension point, then dimension-line location.',
+      hatch: 'HATCH: enter at least three boundary vertices as x,y, then CLOSE.',
     };
     setMessage(prompts[tool]);
   }
 
-  async function commitNumericDrawingShape(shape: import('./kjdraw-engine-adapter').AquaCad2DShape, confirmation: string) {
+  async function commitNumericDrawingEntity(shape: import('./kjdraw-engine-adapter').AquaCad2DShape | undefined, nativeEntity: { type: string; payload: Record<string, unknown> } | undefined, confirmation: string) {
     const project = kjdrawProject;
     const editor = kjdrawEditorRef.current;
     if (!project || !editor || !editor.document) {
@@ -3275,9 +3283,13 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
       return;
     }
     try {
-      const activeProject = { ...project, document: editor.document };
-      await importAquaCadShapes(activeProject, [{ ...shape, id: makeId(), layer }]);
-      const nativeShapes = exportAquaCadShapes(editor.document).filter(item => !item.id.startsWith('water-')) as Shape[];
+      if (nativeEntity) {
+        const layerId = editor.document.getTable('layers')?.currentId;
+        await editor.execute('CREATE', { type: nativeEntity.type, payload: { ...nativeEntity.payload, ...(layerId ? { layerId } : {}) } });
+      } else if (shape) {
+        const activeProject = { ...project, document: editor.document };
+        await importAquaCadShapes(activeProject, [{ ...shape, id: makeId(), layer }]);
+      } else throw new Error('The numeric command did not produce valid geometry.');
       setKjdrawStats({ revision: editor.document.revision, entityCount: editor.document.listEntities().length });
       setSelectedShapeIds([]);
       setSelectedShapeId('');
@@ -3295,20 +3307,20 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
     if (!session) return false;
     const metresPerDrawingUnit = calibratedMetresPerUnit ?? (units === 'mm' ? 0.001 : 1);
     const value = raw.trim().toUpperCase();
-    if ((value === 'FINISH' || value === 'CLOSE') && (session.tool === 'polyline' || session.tool === 'spline')) {
+    if ((value === 'FINISH' || value === 'CLOSE') && (session.tool === 'polyline' || session.tool === 'spline' || session.tool === 'hatch')) {
       const result = finishNumericDrawing(session, value === 'CLOSE', layer, makeId());
       if (result.error) { setMessage(result.error); return true; }
       numericDrawingSessionRef.current = null;
-      if (result.shape) void commitNumericDrawingShape(result.shape, result.prompt);
+      if (result.shape || result.nativeEntity) void commitNumericDrawingEntity(result.shape, result.nativeEntity, result.prompt);
       else setMessage(result.prompt);
       return true;
     }
     const result = acceptNumericDrawingInput(session, raw, metresPerDrawingUnit, layer, makeId(), polygonSides);
     numericDrawingSessionRef.current = result.session;
     if (result.error) { setMessage(result.error); return true; }
-    if (result.shape) {
+    if (result.shape || result.nativeEntity) {
       numericDrawingSessionRef.current = null;
-      void commitNumericDrawingShape(result.shape, result.prompt);
+      void commitNumericDrawingEntity(result.shape, result.nativeEntity, result.prompt);
     } else setMessage(result.prompt);
     return true;
   }
@@ -4373,7 +4385,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
             }}
             onChange={event => {
               const activeNumericSession = numericDrawingSessionRef.current;
-              if (activeNumericSession && activeNumericSession.tool !== 'polyline' && activeNumericSession.tool !== 'spline') {
+              if (activeNumericSession && activeNumericSession.tool !== 'polyline' && activeNumericSession.tool !== 'spline' && activeNumericSession.tool !== 'hatch') {
                 numericDrawingSessionRef.current = null;
               }
               const allNativeShapes = exportAquaCadShapes(event.document);
