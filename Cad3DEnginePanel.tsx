@@ -4372,6 +4372,10 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
               setKjdrawStats({ revision: editor.document?.revision ?? 0, entityCount: editor.document?.listEntities().length ?? 0 });
             }}
             onChange={event => {
+              const activeNumericSession = numericDrawingSessionRef.current;
+              if (activeNumericSession && activeNumericSession.tool !== 'polyline' && activeNumericSession.tool !== 'spline') {
+                numericDrawingSessionRef.current = null;
+              }
               const allNativeShapes = exportAquaCadShapes(event.document);
               const waterShapes = allNativeShapes.filter(shape => shape.id.startsWith('water-'));
               const nextShapes = allNativeShapes.filter(shape => !shape.id.startsWith('water-')) as Shape[];
