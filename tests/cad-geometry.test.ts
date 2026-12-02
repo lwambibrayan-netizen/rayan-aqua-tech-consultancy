@@ -3,6 +3,9 @@ import {
   boundsOfPoints,
   createHistory,
   objectSnapCandidates,
+  circularArcSnapCandidates,
+  ellipticalCurveSnapCandidates,
+  chooseSnapCandidate,
   constrainPointToAngle,
   panViewport,
   pixelsPerMetreAtScale,
@@ -113,6 +116,18 @@ describe('CAD metric geometry foundation', () => {
 
 
 describe('CAD viewport, object snapping and edit history', () => {
+  it('chooses the closest snap and resolves near-equal distances by deterministic priority', () => {
+    const candidates = [
+      { kind: 'NEAREST', distance: 4.1, point: { x: 4, y: 0 } },
+      { kind: 'INTERSECTION', distance: 4.0, point: { x: 5, y: 0 } },
+      { kind: 'ENDPOINT', distance: 4.15, point: { x: 0, y: 0 } },
+    ];
+    expect(chooseSnapCandidate(candidates)?.kind).toBe('ENDPOINT');
+    expect(chooseSnapCandidate(candidates, undefined, 0)?.kind).toBe('INTERSECTION');
+    expect(() => chooseSnapCandidate(candidates, undefined, -1)).toThrow(/tie tolerance/);
+    expect(() => chooseSnapCandidate([{ kind: 'ENDPOINT', distance: Number.NaN }])).toThrow(/distance/);
+  });
+
   it('derives a physical viewport scale from a drawing ratio', () => {
     expect(pixelsPerMetreAtScale(100)).toBeCloseTo(37.79527559, 6);
     expect(() => pixelsPerMetreAtScale(0)).toThrow(/Scale denominator/);
@@ -184,6 +199,71 @@ describe('CAD viewport, object snapping and edit history', () => {
     expect(circleCircle).toHaveLength(2);
     expect(circleCircle[0].point.x).toBeCloseTo(3, 9);
     expect(Math.abs(circleCircle[0].point.y)).toBeCloseTo(4, 9);
+  });
+
+  it('builds exact endpoint, centre, midpoint, quadrant, nearest, tangent and intersection snaps on bulged arcs', () => {
+    const arc={start:{x:-1,y:0},end:{x:1,y:0},bulge:1};
+    const candidates=circularArcSnapCandidates(
+      {x:0,y:-2},
+      [arc],
+      [[{x:-2,y:-0.5},{x:2,y:-0.5}]],
+      [],
+      {x:0,y:-3},
+    );
+    expect(candidates.some(c=>c.kind==='CENTER'&&c.point.x===0&&c.point.y===0)).toBe(true);
+    expect(candidates.some(c=>c.kind==='MIDPOINT'&&Math.abs(c.point.y+1)<1e-9)).toBe(true);
+    expect(candidates.some(c=>c.kind==='QUADRANT'&&Math.abs(c.point.y+1)<1e-9)).toBe(true);
+    expect(candidates.some(c=>c.kind==='NEAREST'&&Math.abs(c.point.y+1)<1e-9)).toBe(true);
+    expect(candidates.some(c=>c.kind==='PERPENDICULAR'&&Math.abs(c.point.y+1)<1e-9)).toBe(true);
+    expect(candidates.filter(c=>c.kind==='ENDPOINT')).toHaveLength(2);
+    expect(candidates.filter(c=>c.kind==='TANGENT').length).toBeGreaterThan(0);
+    const intersections=candidates.filter(c=>c.kind==='INTERSECTION');
+    expect(intersections).toHaveLength(2);
+    expect(intersections.map(c=>c.point.x).sort((a,b)=>a-b)[0]).toBeCloseTo(-Math.sqrt(0.75),8);
+    expect(intersections.map(c=>c.point.x).sort((a,b)=>a-b)[1]).toBeCloseTo(Math.sqrt(0.75),8);
+    const arcCircle=circularArcSnapCandidates({x:0,y:-2},[arc],[],[{center:{x:0,y:-1},radius:0.5}]).filter(c=>c.kind==='INTERSECTION');
+    expect(arcCircle).toHaveLength(2);
+  });
+
+  it('snaps the finite intersection of two circular arcs and excludes parent-circle-only intersections', () => {
+    const arcA = { start: { x: -5, y: 0 }, end: { x: 5, y: 0 }, bulge: 1 };
+    const arcB = { start: { x: 1, y: 0 }, end: { x: 11, y: 0 }, bulge: 1 };
+    const intersections = circularArcSnapCandidates({ x: 3, y: -4 }, [arcA, arcB])
+      .filter(candidate => candidate.kind === 'INTERSECTION');
+    expect(intersections).toHaveLength(1);
+    expect(intersections[0].point.x).toBeCloseTo(3, 9);
+    expect(intersections[0].point.y).toBeCloseTo(-4, 9);
+  });
+
+  it('returns one tangent snap when two circular arcs touch at exactly one point', () => {
+    const arcA = { start: { x: -5, y: 0 }, end: { x: 5, y: 0 }, bulge: 1 };
+    const arcB = { start: { x: 5, y: 0 }, end: { x: 15, y: 0 }, bulge: 1 };
+    const intersections = circularArcSnapCandidates({ x: 5, y: 0 }, [arcA, arcB])
+      .filter(candidate => candidate.kind === 'INTERSECTION');
+    expect(intersections).toHaveLength(1);
+    expect(intersections[0].point.x).toBeCloseTo(5, 9);
+    expect(intersections[0].point.y).toBeCloseTo(0, 9);
+  });
+
+  it('snaps exact line-ellipse intersections and the nearest point on a rotated ellipse', () => {
+    const ellipse = { center: { x: 0, y: 0 }, majorRadius: 5, minorRadius: 3, rotationRad: 0 };
+    const intersections = ellipticalCurveSnapCandidates(
+      { x: 0, y: 0 },
+      [ellipse],
+      [[{ x: -10, y: 0 }, { x: 10, y: 0 }]],
+    ).filter(candidate => candidate.kind === 'INTERSECTION');
+    expect(intersections).toHaveLength(2);
+    expect(intersections.map(candidate => candidate.point.x).sort((a,b)=>a-b)).toEqual([-5,5]);
+    const rotated = ellipticalCurveSnapCandidates(
+      { x: 0, y: 10 },
+      [{ ...ellipse, rotationRad: Math.PI / 2 }],
+    ).find(candidate => candidate.kind === 'NEAREST');
+    expect(rotated).toBeDefined();
+    expect(Math.hypot(rotated!.point.x, rotated!.point.y)).toBeGreaterThan(2.9);
+  });
+
+  it('rejects invalid ellipse snap geometry', () => {
+    expect(() => ellipticalCurveSnapCandidates({x:0,y:0}, [{center:{x:0,y:0},majorRadius:0,minorRadius:2,rotationRad:0}])).toThrow(/positive radii/);
   });
 
   it('rejects invalid snap tolerances and invalid segment coordinates', () => {

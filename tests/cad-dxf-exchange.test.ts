@@ -1,9 +1,88 @@
 import { describe, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
 import { createDraftingDocument } from '../cad-drafting';
 import { exportDraftingDxf, importDraftingDxf } from '../cad-dxf';
 import { getEngineeringBlock, instantiateEngineeringBlock } from '../cad-object-library';
+import { validateCadEntities } from '../cad-editing';
 
 describe('structured DXF exchange', () => {
+  it('imports an independently generated ezdxf R2010 drawing with transformed blocks', () => {
+    let externalDxf = '';
+    try {
+      externalDxf = execFileSync('python3', ['-c', `
+import ezdxf, io
+doc = ezdxf.new('R2010', setup=True)
+doc.header['$INSUNITS'] = 4
+msp = doc.modelspace()
+doc.layers.new('WATER_PIPE', dxfattribs={'color': 4})
+doc.layers.new('VALVES', dxfattribs={'color': 1})
+doc.layers.new('LABELS', dxfattribs={'color': 2})
+msp.add_line((0, 0), (1500, 2500), dxfattribs={'layer': 'WATER_PIPE'})
+msp.add_circle((1500, 2500), 100, dxfattribs={'layer': 'VALVES'})
+msp.add_lwpolyline([(0, 0), (1000, 0), (1000, 1000)], close=True, dxfattribs={'layer': 'WATER_PIPE'})
+msp.add_text('EXTERNAL R2010', dxfattribs={'insert': (1500, 2500), 'height': 100, 'layer': 'LABELS'})
+block = doc.blocks.new(name='VALVE_SYMBOL')
+block.add_circle((0, 0), 25)
+block.add_line((0, 0), (100, 0))
+msp.add_blockref('VALVE_SYMBOL', (3000, 4000), dxfattribs={'xscale': 2, 'yscale': 2, 'rotation': 90, 'layer': 'VALVES'})
+stream = io.StringIO()
+doc.write(stream)
+print(stream.getvalue(), end='')
+`], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (message.includes('No module named') && message.includes('ezdxf')) {
+        return; // Local environments may omit the optional independent CAD reader.
+      }
+      throw error;
+    }
+    const imported = importDraftingDxf(externalDxf);
+    expect(imported.shapes).toHaveLength(5);
+    expect(imported.annotations.some(annotation => annotation.kind === 'text')).toBe(true);
+    expect(imported.metresPerDrawingUnit).toBeCloseTo(0.001);
+    expect(imported.layerNames).toContain('WATER_PIPE');
+    expect(imported.layerNames).toContain('VALVES');
+    expect(validateCadEntities(imported.shapes)).toEqual([]);
+  });
+
+  it('exports an R2000 drawing that passes an independent ezdxf audit', () => {
+    const drawing = createDraftingDocument();
+    drawing.annotations.push({ id:'AUDIT-TEXT', kind:'text', layer:'LABELS', at:{x:1500,y:2500}, text:'PIPE DN150', heightMm:2.5, rotationDeg:0 });
+    const dxf = exportDraftingDxf([
+      {id:'AUDIT-LINE',type:'line',points:[{x:0,y:0},{x:1500,y:2500}],layer:'WATER_PIPE'},
+      {id:'AUDIT-CIRCLE',type:'circle',points:[{x:1500,y:2500}],radius:100,layer:'VALVES'},
+      {id:'AUDIT-CLOSED',type:'polyline',points:[{x:0,y:0},{x:1000,y:0},{x:1000,y:1000},{x:0,y:0}],layer:'CHAMBERS'},
+    ], drawing, 0.001);
+    const audit = JSON.parse(execFileSync('python3', ['-c', `
+import ezdxf, io, json, sys
+doc = ezdxf.read(io.StringIO(sys.stdin.read()))
+auditor = doc.audit()
+msp = doc.modelspace()
+counts = {}
+for entity in msp:
+    counts[entity.dxftype()] = counts.get(entity.dxftype(), 0) + 1
+print(json.dumps({
+    'version': doc.dxfversion,
+    'units': doc.header.get('$INSUNITS'),
+    'errors': len(auditor.errors),
+    'fixes': len(auditor.fixes),
+    'counts': counts,
+    'layers': sorted(layer.dxf.name for layer in doc.layers),
+    'text': [entity.dxf.text for entity in msp if entity.dxftype() == 'TEXT'],
+}))
+`], { input:dxf, encoding:'utf8', maxBuffer:8*1024*1024 }));
+    expect(audit.version).toBe('AC1015');
+    expect(audit.units).toBe(4);
+    expect(audit.errors).toBe(0);
+    expect(audit.fixes).toBe(0);
+    expect(audit.counts.LINE).toBeGreaterThan(0);
+    expect(audit.counts.CIRCLE).toBe(1);
+    expect(audit.counts.LWPOLYLINE).toBe(1);
+    expect(audit.text).toContain('PIPE DN150');
+    expect(audit.layers).toContain('WATER_PIPE');
+    expect(audit.layers).toContain('VALVES');
+  });
+
   it('gives a clear message for unsupported binary DXF files', () => {
     expect(()=>importDraftingDxf('AutoCAD Binary DXF\r\n\u001a\u0000')).toThrow('Binary DXF is not supported');
   });
@@ -176,6 +255,13 @@ describe('structured DXF exchange', () => {
   });
 
 
+  it('exports isometric dimension text orientation to DXF',()=>{
+    const doc=createDraftingDocument();
+    doc.annotations.push({id:'ISO-DIM',kind:'aligned',layer:'DIMENSIONS',a:{x:0,y:0},b:{x:2,y:2},offsetM:1,precision:2,textRotationDeg:30});
+    const dxf=exportDraftingDxf([],doc,1);
+    expect(dxf).toContain('50\n30');
+  });
+
   it('round-trips metric model geometry through millimetre DXF units without scale drift', () => {
     const doc = createDraftingDocument();
     const shapes = [
@@ -188,11 +274,23 @@ describe('structured DXF exchange', () => {
     expect(dxf).toContain('11\n2500');
     expect(dxf).toContain('40\n125');
     const imported = importDraftingDxf(dxf);
-    expect(imported.shapes.find(shape=>shape.id==='DXF-1')?.points[1].x).toBeCloseTo(2500);
+    expect(imported.shapes.find(shape=>shape.type==='line')?.points[1].x).toBeCloseTo(2500);
     expect(imported.shapes.find(shape=>shape.type==='circle')?.radius).toBeCloseTo(125);
     expect(imported.shapes.find(shape=>shape.type==='polyline')?.points[2].y).toBeCloseTo(1000);
   });
 
+
+  it('assigns collision-free IDs when multiple DXF files are imported into one drawing', () => {
+    const source = ['0','SECTION','2','ENTITIES',
+      '0','LINE','8','WATER_PIPE','10','0','20','0','11','10','21','0',
+      '0','CIRCLE','8','VALVES','10','10','20','10','40','2',
+      '0','ENDSEC','0','EOF'].join('\n');
+    const firstImport = importDraftingDxf(source);
+    const secondImport = importDraftingDxf(source);
+    const combined = [...firstImport.shapes, ...secondImport.shapes];
+    expect(new Set(combined.map(shape => shape.id)).size).toBe(combined.length);
+    expect(validateCadEntities(combined)).toEqual([]);
+  });
 
   it('preserves closed polyline topology in an export/import round trip', () => {
     const closed = { id:'CLOSED', type:'polyline' as const, points:[{x:0,y:0},{x:4,y:0},{x:2,y:3},{x:0,y:0}], layer:'CHAMBERS' };
@@ -251,4 +349,33 @@ describe('structured DXF exchange', () => {
     expect(dxf).toContain('40\n0.3');
     expect((dxf.match(/\nLINE\n/g) || []).length).toBeGreaterThanOrEqual(7);
   });
+
+  it('round-trips external full ELLIPSE entities without degrading them to polylines', () => {
+    const external = ['0','SECTION','2','HEADER','9','$INSUNITS','70','6','0','ENDSEC',
+      '0','SECTION','2','ENTITIES','0','ELLIPSE','8','WATER_MAIN',
+      '10','125','20','250','11','40','21','0','40','0.5','41','0','42','6.283185307179586',
+      '0','ENDSEC','0','EOF'].join('\n');
+    const imported = importDraftingDxf(external);
+    expect(imported.shapes).toHaveLength(1);
+    expect(imported.shapes[0].type).toBe('polyline');
+    expect(imported.shapes[0].ellipse).toMatchObject({
+      center: { x: 125, y: 250 }, majorRadius: 40, minorRadius: 20,
+    });
+    const exported = exportDraftingDxf(imported.shapes, createDraftingDocument(), 1);
+    expect(exported).toContain('0\nELLIPSE');
+    expect(exported).toContain('10\n125');
+    expect(exported).toContain('20\n250');
+    expect(exported).toContain('40\n0.5');
+  });
+
+  it('warns when a partial external ELLIPSE must be approximated for editing', () => {
+    const external = ['0','SECTION','2','ENTITIES','0','ELLIPSE','8','WATER_MAIN',
+      '10','0','20','0','11','10','21','0','40','0.5','41','0','42','3.141592653589793',
+      '0','ENDSEC','0','EOF'].join('\n');
+    const imported = importDraftingDxf(external);
+    expect(imported.shapes).toHaveLength(1);
+    expect(imported.shapes[0].ellipse).toBeUndefined();
+    expect(imported.warnings.some(warning => warning.toLowerCase().includes('partial ellipse'))).toBe(true);
+  });
+
 });

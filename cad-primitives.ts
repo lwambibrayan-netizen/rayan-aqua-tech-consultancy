@@ -1,6 +1,6 @@
 export type CadPoint = { x: number; y: number };
 export type CadCircle = { id: string; type: 'circle'; points: [CadPoint]; radius: number; layer: string };
-export type CadPolyline = { id: string; type: 'polyline'; points: CadPoint[]; bulges?: number[]; layer: string };
+export type CadPolyline = { id: string; type: 'polyline'; points: CadPoint[]; bulges?: number[]; layer: string; ellipse?: { center: CadPoint; majorRadius: number; minorRadius: number; rotationRad: number } };
 
 function distance(a: CadPoint, b: CadPoint): number {
   return Math.hypot(b.x - a.x, b.y - a.y);
@@ -42,7 +42,7 @@ export function ellipseFromBounds(first: CadPoint, opposite: CadPoint, id: strin
     return {x:cx+rx*Math.cos(angle),y:cy+ry*Math.sin(angle)};
   });
   points[points.length-1]={...points[0]};
-  return {id,type:'polyline',points,bulges:Array(segments+1).fill(0),layer};
+  return {id,type:'polyline',points,bulges:Array(segments+1).fill(0),layer,ellipse:{center:{x:cx,y:cy},majorRadius:rx,minorRadius:ry,rotationRad:0}};
 }
 export function arcFromThreePoints(start: CadPoint, through: CadPoint, end: CadPoint, id: string, layer: string): CadPolyline {
   const center=circumcentre(start,through,end);
@@ -88,5 +88,5 @@ export function ellipseFromAxisEndpoints(firstAxisStart: CadPoint, firstAxisEnd:
     return {x:center.x+majorRadius*ux*Math.cos(angle)+minorRadius*vx*Math.sin(angle),y:center.y+majorRadius*uy*Math.cos(angle)+minorRadius*vy*Math.sin(angle)};
   });
   points[points.length-1]={...points[0]};
-  return {id,type:'polyline',points,bulges:Array(segments+1).fill(0),layer};
+  return {id,type:'polyline',points,bulges:Array(segments+1).fill(0),layer,ellipse:{center,majorRadius,minorRadius,rotationRad:Math.atan2(uy,ux)}};
 }

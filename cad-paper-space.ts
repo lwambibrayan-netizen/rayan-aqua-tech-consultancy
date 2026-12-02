@@ -1,3 +1,4 @@
+import type { SheetSize } from './cad-drafting';
 /** Paper-space layout and viewport mathematics. Model coordinates are metres; paper dimensions are millimetres. */
 export type PaperPoint={x:number;y:number};
 export type PaperViewport={
@@ -5,7 +6,7 @@ export type PaperViewport={
  modelCenter:PaperPoint;scaleDenominator:number;rotationDeg:number;locked:boolean;visible:boolean;
 };
 export type PaperLayout={
- id:string;name:string;sheetSize:'A0'|'A1'|'A2'|'A3'|'A4'|'CUSTOM';
+ id:string;name:string;sheetSize:SheetSize;
  widthMm:number;heightMm:number;orientation:'landscape'|'portrait';
  viewports:PaperViewport[];plotScale:'1:1';printableMarginMm:number;
 };

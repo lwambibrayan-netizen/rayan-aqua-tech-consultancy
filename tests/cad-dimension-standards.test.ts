@@ -2,6 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { appendDrawingRevision, DIMENSION_STYLES, formatStyledDimension, measureDimensionRecord, validateDimensionRecords, validateDimensionStyle, type DimensionRecord } from '../cad-dimension-standards';
 
 describe('engineering dimension standards', () => {
+  it('provides independently selectable ISO, BS, ANSI, ASME, DIN, GB and JIS style presets', () => {
+    for (const key of ['ISO','BS','ANSI','ASME','DIN','GB','JIS'] as const) {
+      expect(DIMENSION_STYLES[key].name.length).toBeGreaterThan(0);
+      expect(validateDimensionStyle(DIMENSION_STYLES[key])).toEqual([]);
+    }
+    expect(DIMENSION_STYLES.DIN.decimalSeparator).toBe(',');
+    expect(DIMENSION_STYLES.ASME.unit).toBe('mm');
+  });
+
   it('provides ISO, BS and ANSI dimension presets with valid paper sizes', () => {
     for (const style of Object.values(DIMENSION_STYLES)) expect(validateDimensionStyle(style)).toEqual([]);
     expect(DIMENSION_STYLES.ISO.textHeightMm).toBe(2.5);
