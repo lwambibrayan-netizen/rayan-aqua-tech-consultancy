@@ -8,9 +8,9 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "python3 -m pip install --user --break-system-packages --disable-pip-version-check --quiet -r requirements-test.txt && vitest run --maxWorkers=2 --minWorkers=1 && tsc --noEmit && vite build && node scripts/check-bundle-budget.mjs",
+    "build": "python3 -m pip install --user --break-system-packages --disable-pip-version-check --quiet -r requirements-test.txt && vitest run --maxWorkers=2 && tsc --noEmit && vite build && node scripts/check-bundle-budget.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --maxWorkers=2 --minWorkers=1",
+    "test": "vitest run --maxWorkers=2",
     "preview": "vite preview"
   },
   "dependencies": {
