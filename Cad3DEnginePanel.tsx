@@ -8,6 +8,7 @@ import { Download, FileUp, Layers3, Save, Crosshair, Maximize2, Minimize2, Chevr
 import { api } from './client';
 import { KJDraw, type KJDrawEditor } from '@kanjieteam/kjdraw/react';
 import { createKJDrawProjectDocument, openKJDrawProjectDocument, importAquaCadShapes, exportAquaCadShapes, syncWaterCadShapes, waterCadToAquaCadShapes, type KJDrawProjectDocument } from './kjdraw-engine-adapter';
+import { isAquaCadNativeCommandInput, executeAquaCadNativeCommandInput } from './kjdraw-native-extensions';
 import { connectPipeEndpoints, createWaterComponent, component3dLength, componentPlanLength, type WaterCadComponent, type WaterCadDocument, type WaterComponentKind } from './water-cad';
 import { createDraftingDocument, makeAlignedDimension, makeLinearDimension, measureDimension, formatDimension, sheetDimensionsMm, validateDraftingDocument, findAssociativeAnchor, findAssociativeCircle, resolveAssociativeDimension, resolveAssociativeRadialDimension, resolveAssociativeAngularDimension, measureAngularDimension, type DraftingDocument, type DraftAnnotation, type DraftLayer } from './cad-drafting';
 import { exportDraftingDxf, importDraftingDxf, type DxfShape } from './cad-dxf';
@@ -1037,6 +1038,12 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
       if (data.type === 'AQUACAD_INPUT') {
         const value = String(data.value || '').trim();
         const command = value.split(/[\\s,]+/)[0]?.toUpperCase();
+        if (view === '2d' && kjdrawEditorRef.current && isAquaCadNativeCommandInput(value)) {
+          void executeAquaCadNativeCommandInput(kjdrawEditorRef.current, value)
+            .then(() => setMessage('KJDraw native extension command completed: ' + command + '.'))
+            .catch(error => setMessage(error instanceof Error ? 'KJDraw ' + command + ' failed: ' + error.message : 'KJDraw ' + command + ' failed.'));
+          return;
+        }
         const commandTools: Record<string, 'line'|'polyline'|'circle'|'rectangle'|'arc'|'ellipse'|'spline'|'text'|'hatch'|'dimension'|'move'|'copy'|'select'|'pan'|'measure'> = {
           LINE: 'line', L: 'line', PLINE: 'polyline', POLYLINE: 'polyline', PL: 'polyline',
           CIRCLE: 'circle', C: 'circle', RECTANGLE: 'rectangle', RECTANG: 'rectangle', REC: 'rectangle',
@@ -2781,9 +2788,17 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
           'ID POINT': 'NEAREST',
         };
         if (commands[label]) { startCommand(commands[label]); return; }
-        const unsupported = ['PATH ARRAY', 'ARRAY: PATH', 'DONUT', 'WIPEOUT', 'REVISION CLOUD', 'GRADIENT', 'DIVIDE', 'OVERKILL', 'BLEND'];
-        if (unsupported.includes(label)) {
-          setMessage(label + ' does not have a matching native KJDraw interactive tool/command in the installed SDK. It has been stopped here rather than silently using the legacy SVG engine.');
+        const extensionCommands: Record<string,string> = { 'PATH ARRAY':'ARRAYPATH', 'ARRAY: PATH':'ARRAYPATH', 'DONUT':'DONUT', 'WIPEOUT':'WIPEOUT', 'REVISION CLOUD':'REVISIONCLOUD', 'GRADIENT':'GRADIENT', 'DIVIDE':'DIVIDE', 'OVERKILL':'OVERKILL', 'BLEND':'BLEND' };
+        if (extensionCommands[label]) {
+          const command = extensionCommands[label];
+          setCommandLine(command + ' ');
+          const syntax: Record<string,string> = {
+            REVISIONCLOUD:'REVISIONCLOUD x1,y1 x2,y2 [scallopRadius]', WIPEOUT:'WIPEOUT x1,y1 x2,y2 x3,y3 [more vertices]',
+            DONUT:'DONUT centerX,centerY outerRadius innerRadius', DIVIDE:'DIVIDE segmentCount (select one LINE/LWPOLYLINE first)',
+            OVERKILL:'OVERKILL (select objects; exact duplicate geometry only)', ARRAYPATH:'ARRAYPATH pathEntityId totalItems (select source objects and path)',
+            BLEND:'BLEND x1,y1 x2,y2 x3,y3 [more fit points]', GRADIENT:'GRADIENT x1,y1 x2,y2 [#startColor #endColor bands]'
+          };
+          setMessage('Native KJDraw extension ready. Command syntax: ' + syntax[command] + '.');
           return;
         }
       }
@@ -2806,7 +2821,8 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
       if (action === 'text' && label.includes('STYLE')) { startCommand('TEXTSTYLE'); return; }
       if (action === 'dimension' && label.includes('STYLE')) { startCommand('DIMSTYLE'); return; }
       if (action === 'draw-revision-cloud') {
-        setMessage('Revision cloud is not yet exposed as an interactive KJDraw tool in this SDK version; no legacy SVG drawing was started.');
+        setCommandLine('REVISIONCLOUD ');
+        setMessage('Native KJDraw revision cloud extension ready. Enter: REVISIONCLOUD x1,y1 x2,y2 [scallopRadius].');
         return;
       }
     }
@@ -3289,6 +3305,13 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
 
   function executeCadCommand(rawCommand: string) {
     const command = rawCommand.trim();
+    if (view === '2d' && kjdrawEditorRef.current && isAquaCadNativeCommandInput(command)) {
+      void executeAquaCadNativeCommandInput(kjdrawEditorRef.current, command)
+        .then(() => setMessage('KJDraw native extension command completed.'))
+        .catch(error => setMessage(error instanceof Error ? 'KJDraw native extension failed: ' + error.message : 'KJDraw native extension failed.'));
+      setCommandLine('');
+      return;
+    }
     if (!command) {
       if (mode === 'polyline' && draft.length > 1) finishPolyline(false);
       else if (mode === 'spline' && draft.length >= 3) finishSpline();
@@ -3304,9 +3327,9 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
       return;
     }
     const tool = findCadTool(command);
-    if (tool) { executeCadAction(tool.action, tool.label); setCommandLine(''); return; }
+    if (tool) { setCommandLine(''); executeCadAction(tool.action, tool.label); return; }
     const matches = searchCadTools(command, 2);
-    if (matches.length === 1) { executeCadAction(matches[0].action, matches[0].label); setCommandLine(''); return; }
+    if (matches.length === 1) { setCommandLine(''); executeCadAction(matches[0].action, matches[0].label); return; }
     setMessage(matches.length
       ? 'More than one command matches "' + command + '". Choose the intended tool from the suggestions.'
       : 'Unknown command: ' + command + '. Search by tool name, alias or engineering function.');
@@ -3326,7 +3349,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
     <div className={`aquacad-shell ${isFullscreen ? 'aquacad-fullscreen' : ''}`}>
       <div className="aquacad-titlebar">
         <div className="aquacad-titlelockup"><span className="aquacad-mark">R</span><div><strong>Rayan aquaCAD</strong><small>Drawing1.aqcad</small></div></div>
-        <form className="aquacad-shell-search" role="search" onSubmit={event=>{event.preventDefault();executeCadCommand(commandLine);}}><span aria-hidden="true">⌕</span><input value={commandLine} onChange={event=>setCommandLine(event.target.value)} placeholder="Search commands…  (Ctrl+K)" aria-label="Search or enter CAD command" autoComplete="off"/><kbd>↵</kbd>{commandLine.trim()&&commandMatches.length>0&&<div className="aquacad-shell-search-results" role="listbox" aria-label="Matching CAD tools">{commandMatches.slice(0,9).map(tool=><button type="button" role="option" key={tool.id} onClick={()=>{executeCadAction(tool.action,tool.label);setCommandLine('');}}><span>{tool.label}</span><small>{tool.tab} · {tool.group}</small></button>)}</div>}</form>
+        <form className="aquacad-shell-search" role="search" onSubmit={event=>{event.preventDefault();executeCadCommand(commandLine);}}><span aria-hidden="true">⌕</span><input value={commandLine} onChange={event=>setCommandLine(event.target.value)} placeholder="Search commands…  (Ctrl+K)" aria-label="Search or enter CAD command" autoComplete="off"/><kbd>↵</kbd>{commandLine.trim()&&commandMatches.length>0&&<div className="aquacad-shell-search-results" role="listbox" aria-label="Matching CAD tools">{commandMatches.slice(0,9).map(tool=><button type="button" role="option" key={tool.id} onClick={()=>{setCommandLine('');executeCadAction(tool.action,tool.label);}}><span>{tool.label}</span><small>{tool.tab} · {tool.group}</small></button>)}</div>}</form>
         <div className="aquacad-title-actions">
           <label className="aquacad-workspace-picker">Workspace
             <select aria-label="CAD workspace" value={workspace} onChange={event=>{const next=event.target.value as typeof workspace;setWorkspace(next);const allowed=next==='Drafting & Annotation'?['Home','Insert','Annotate','Parametric','View','Manage','Output','Add-ins','Collaborate','Express Tools','Featured Apps']:next==='3D Modeling'?['Home','3D Tools','Insert','Annotate','View','Manage','Output','Add-ins','Collaborate','Express Tools','Featured Apps']:next==='Piping & Aqua'?['Home','Insert','Annotate','Parametric','View','Piping','P&ID','Aqua','Manage','Output','Add-ins','Collaborate','Express Tools','Featured Apps']:['Home','Insert','Annotate','View','Manage','Output'];if(!allowed.includes(ribbonTab))setRibbonTab('Home');}}>
@@ -4260,7 +4283,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
           .aquacad-kjdraw-viewport .kjwb .canvas-wrap canvas { display: block !important; width: 100% !important; height: 100% !important; min-height: 480px !important; }
         `}</style>
         {kjdrawProject && kjdrawViewport.width > 0 && <div className="aquacad-kjdraw-viewport" data-kjdraw-document-id={kjdrawProject.document.id} data-kjdraw-revision={kjdrawStats.revision} data-kjdraw-entity-count={kjdrawStats.entityCount} data-kjdraw-water-entity-count={waterCadToAquaCadShapes(waterCad, calibratedMetresPerUnit || 1).length} data-selected-water-id={selectedWaterId} style={{ position: 'absolute', left: kjdrawViewport.left, top: kjdrawViewport.top, width: kjdrawViewport.width, height: kjdrawViewport.height, zIndex: 4, pointerEvents: 'auto', overflow: 'hidden', display: view === '2d' ? 'block' : 'none' }}>
-          <KJDraw ref={kjdrawEditorRef} document={kjdrawProject.document} locale="en" theme="dark" layout="focus" toolbar={false} layers={false} properties={false} grid={true} title="AquaCAD 2D" style={{ width: '100%', height: '100%' }}
+          <KJDraw ref={kjdrawEditorRef} sdk={kjdrawProject.sdk} document={kjdrawProject.document} locale="en" theme="dark" layout="focus" toolbar={false} layers={false} properties={false} grid={true} title="AquaCAD 2D" style={{ width: '100%', height: '100%' }}
             onReady={editor => {
               kjdrawEditorRef.current = editor;
               editor.setTool('select');

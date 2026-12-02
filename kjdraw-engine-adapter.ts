@@ -1,4 +1,5 @@
-import { createKJDrawSDK, type KJDocument, type KJDrawSDK } from '@kanjieteam/kjdraw';
+import { createKJDrawSDK, type KJDocument, type KJDrawSDK, type KJPluginScope } from '@kanjieteam/kjdraw';
+import { activateAquaCadNativeExtensions } from './kjdraw-native-extensions';
 import type { WaterCadDocument, WaterCadComponent } from './water-cad';
 
 export type AquaCad2DShape = {
@@ -19,6 +20,7 @@ export type KJDrawProjectDocument = {
   sdk: KJDrawSDK;
   document: KJDocument;
   warnings: string[];
+  nativeExtensionScope: KJPluginScope;
 };
 
 const point3 = (point: { x: number; y: number }): [number, number, number] => [point.x, point.y, 0];
@@ -41,7 +43,8 @@ export function createKJDrawProjectDocument(
     measurement: 'metric',
     metadata: { aquaCadProjectId: projectId, application: 'RayanAqua AquaCAD' },
   });
-  return { sdk, document, warnings: [] };
+  const nativeExtensionScope = activateAquaCadNativeExtensions(sdk);
+  return { sdk, document, warnings: [], nativeExtensionScope };
 }
 
 
@@ -56,7 +59,8 @@ export function openKJDrawProjectDocument(projectId: string, serialized: string)
     sdk.closeDocument(document.id);
     throw new Error('This KJDraw drawing belongs to a different AquaCAD project. Cross-project drawing reuse is blocked.');
   }
-  return { sdk, document, warnings: [] };
+  const nativeExtensionScope = activateAquaCadNativeExtensions(sdk);
+  return { sdk, document, warnings: [], nativeExtensionScope };
 }
 
 async function resolveLayerId(
