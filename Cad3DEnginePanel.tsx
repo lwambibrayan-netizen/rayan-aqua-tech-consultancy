@@ -1135,7 +1135,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
       if (data.type === 'AQUACAD_INPUT') {
         const value = String(data.value || '').trim();
         if (!value) { setMessage('Enter a command, coordinate or dimension.'); return; }
-        const command = value.split(/[\\s,]+/)[0]?.toUpperCase();
+        const command = value.split(/[\s,]+/)[0]?.toUpperCase();
         const editor = kjdrawEditorRef.current;
         const numericCommands: Record<string, NumericDrawingTool> = {
           LINE: 'line', L: 'line', PLINE: 'polyline', POLYLINE: 'polyline', PL: 'polyline',
