@@ -845,7 +845,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
           nativePayload.linetypeName = name;
           nativePayload.linetypeId = null;
         } else if (key === 'lineWeightMm') {
-          const match = value.match(/([0-9]+(?:\\.[0-9]+)?)/);
+          const match = value.match(/([0-9]+(?:\.[0-9]+)?)/);
           shapePatch.lineWeightMm = match ? Number(match[1]) : undefined;
           const weight = value === 'ByLayer' ? -1 : value === 'ByBlock' ? -2 : value === 'Default' ? -3 : match ? Math.round(Number(match[1]) * 100) : -1;
           nativePayload.lineweight = weight;
