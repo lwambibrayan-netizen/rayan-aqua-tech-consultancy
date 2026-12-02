@@ -4338,12 +4338,14 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
                       gridContext.strokeStyle = '#D5D9DC';
                       gridContext.globalAlpha = 0.95;
                       gridContext.beginPath();
-                      for (let index = Math.ceil(lower[0] / majorStep); index <= Math.floor(upper[0] / majorStep); index++) {
+                      const majorXStart = Math.ceil(lower[0] / majorStep);
+                      const majorYStart = Math.ceil(lower[1] / majorStep);
+                      for (let index = majorXStart; index <= Math.floor(upper[0] / majorStep) && index - majorXStart < 2500; index++) {
                         const screenX = renderer.worldToScreen([index * majorStep, 0])[0];
                         gridContext.moveTo(screenX, 0);
                         gridContext.lineTo(screenX, viewHeight);
                       }
-                      for (let index = Math.ceil(lower[1] / majorStep); index <= Math.floor(upper[1] / majorStep); index++) {
+                      for (let index = majorYStart; index <= Math.floor(upper[1] / majorStep) && index - majorYStart < 2500; index++) {
                         const screenY = renderer.worldToScreen([0, index * majorStep])[1];
                         gridContext.moveTo(0, screenY);
                         gridContext.lineTo(viewWidth, screenY);
