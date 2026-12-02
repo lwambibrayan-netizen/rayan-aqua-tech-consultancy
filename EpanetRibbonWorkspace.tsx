@@ -155,7 +155,7 @@ export default function EpanetRibbonWorkspace(props:Props){
  .ra-epanet-browser{grid-column:1!important;grid-row:1 / span 3!important;min-height:0!important}
  .ra-epanet-engine{display:contents!important}
  .ra-epanet-engine>section[data-epanet-region="engine-root"]{display:contents!important}
- .ra-epanet-engine [data-epanet-region="intro"],.ra-epanet-engine [data-epanet-region="tools"],.ra-epanet-engine [data-epanet-region="geo"],.ra-epanet-engine [data-epanet-region="file-message"],.ra-epanet-engine [data-epanet-region="footnote"],.ra-epanet-engine [data-epanet-region="property-grid"]{display:contents!important}
+ .ra-epanet-engine [data-epanet-region="intro"],.ra-epanet-engine [data-epanet-region="tools"],.ra-epanet-engine [data-epanet-region="geo"],.ra-epanet-engine [data-epanet-region="file-message"],.ra-epanet-engine [data-epanet-region="footnote"]{display:none!important}.ra-epanet-engine [data-epanet-region="property-grid"]{display:contents!important}
  .ra-epanet-engine [data-epanet-region="drawing"]{grid-column:2!important;grid-row:1!important;min-width:0!important;min-height:400px!important;height:100%!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:#1c2128!important;overflow:hidden!important}
  .ra-epanet-engine [data-epanet-region="drawing"]>div:first-child,.ra-epanet-engine [data-epanet-region="drawing"] small{display:none!important}
  .ra-epanet-engine [data-epanet-region="drawing"] svg{width:100%!important;height:100%!important;min-width:0!important;min-height:400px!important;display:block!important;background:#1c2128!important;border:0!important;border-radius:0!important;touch-action:pan-y}
