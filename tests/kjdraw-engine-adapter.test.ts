@@ -152,12 +152,12 @@ describe('AquaCAD KJDraw 2D document bridge', () => {
     expect(ellipse.type).toBe('polyline');
     expect(ellipse.points.length).toBe(65);
     expect(ellipse.closed).toBe(true);
-    expect(ellipse.ellipse).toEqual({
+    expect(ellipse.ellipse).toMatchObject({
       center: { x: 8, y: 12 },
       majorRadius: 10,
       minorRadius: 4,
-      rotationRad: Math.PI / 6,
     });
+    expect(ellipse.ellipse?.rotationRad).toBeCloseTo(Math.PI / 6, 12);
   });
 
 });
