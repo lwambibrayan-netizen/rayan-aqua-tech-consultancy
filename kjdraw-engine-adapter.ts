@@ -258,6 +258,7 @@ export function exportAquaCadShapes(document: KJDocument): AquaCad2DShape[] {
           },
         });
       }
+    }
   }
   return shapes;
 }
