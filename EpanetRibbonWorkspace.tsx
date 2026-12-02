@@ -144,6 +144,24 @@ export default function EpanetRibbonWorkspace(props:Props){
  .ra-epanet-workspace[data-popup="properties"] .ra-epanet-engine [data-epanet-region="properties"]{display:grid!important;position:fixed!important;z-index:10020;left:50%;top:50%;transform:translate(-50%,-50%);width:min(760px,calc(100vw - 20px));max-height:calc(100dvh - 150px);overflow:auto;grid-template-columns:minmax(0,1fr)!important;gap:10px!important;margin:0!important;padding:12px!important;background:#fff!important;border:1px solid var(--ra-ln)!important;border-radius:12px!important;box-shadow:0 18px 60px #10182855}
  @media(max-width:640px){.ra-epanet-workspace[data-popup="properties"] .ra-epanet-engine [data-epanet-region="properties"],.ra-epanet-workspace[data-popup="settings"] .ra-epanet-engine [data-epanet-region="analysis-config"]{top:12px;bottom:12px;max-height:none;width:calc(100vw - 20px);}}
 
+ /* Match the supplied AquaTech EPANET Workspace Mockup: persistent right properties,
+    results and design review beneath the hydraulic canvas (not modal-only panels). */
+ .ra-epanet-workspace .ra-epanet-body{grid-template-columns:230px minmax(0,1fr) 250px!important;grid-template-rows:minmax(440px,auto) auto auto!important;align-items:stretch!important}
+ .ra-epanet-workspace .ra-epanet-browser{grid-column:1!important;grid-row:1 / span 3!important}
+ .ra-epanet-workspace .ra-epanet-engine>section:not([data-epanet-region="design-review"]){display:contents!important}
+ .ra-epanet-workspace .ra-epanet-engine [data-epanet-region="drawing"]{grid-column:2!important;grid-row:1!important;min-height:440px!important;height:440px!important}
+ .ra-epanet-workspace .ra-epanet-engine [data-epanet-region="properties"]{display:flex!important;position:static!important;grid-column:3!important;grid-row:1 / span 2!important;transform:none!important;width:auto!important;max-height:none!important;overflow:auto!important;align-self:stretch!important;border:0!important;border-left:1px solid var(--ra-ln)!important;border-radius:0!important;box-shadow:none!important}
+ .ra-epanet-workspace .ra-epanet-engine [data-epanet-region="results"]{display:grid!important;position:static!important;grid-column:2!important;grid-row:2!important;transform:none!important;width:auto!important;max-height:none!important;height:205px!important;overflow:auto!important;margin:0!important;border:0!important;border-top:1px solid var(--ra-ln)!important;border-radius:0!important;box-shadow:none!important;background:var(--ra-pn)!important}
+ .ra-epanet-workspace .ra-epanet-engine>section[data-epanet-region="design-review"]{display:block!important;position:static!important;grid-column:2!important;grid-row:3!important;transform:none!important;width:auto!important;max-height:none!important;overflow:auto!important;margin:0!important;border:0!important;border-top:1px solid var(--ra-ln)!important;border-radius:0!important;box-shadow:none!important}
+ .ra-epanet-workspace[data-popup="properties"] .ra-epanet-engine [data-epanet-region="properties"],.ra-epanet-workspace[data-popup="results"] .ra-epanet-engine [data-epanet-region="results"],.ra-epanet-workspace[data-popup="report"] .ra-epanet-engine [data-epanet-region="results"],.ra-epanet-workspace[data-popup="review"] .ra-epanet-engine>section[data-epanet-region="design-review"]{position:static!important;left:auto!important;top:auto!important;transform:none!important;width:auto!important;max-height:none!important}
+ @media(max-width:1000px){
+  .ra-epanet-workspace .ra-epanet-body{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto!important}
+  .ra-epanet-workspace .ra-epanet-browser{display:none!important}
+  .ra-epanet-workspace .ra-epanet-engine [data-epanet-region="drawing"]{grid-column:1!important;grid-row:1!important}
+  .ra-epanet-workspace .ra-epanet-engine [data-epanet-region="properties"]{grid-column:1!important;grid-row:2!important;max-height:420px!important;border-left:0!important;border-top:1px solid var(--ra-ln)!important}
+  .ra-epanet-workspace .ra-epanet-engine [data-epanet-region="results"]{grid-column:1!important;grid-row:3!important}
+  .ra-epanet-workspace .ra-epanet-engine>section[data-epanet-region="design-review"]{grid-column:1!important;grid-row:4!important}
+ }
  `}</style>
  <div className="ra-epanet-ribbon">
   <div className="ra-epanet-titlebar"><div><strong>AquaTech Hydraulic Engine</strong><small>{props.projectTitle || "Network1.inp"}</small></div><div className="ra-epanet-window-controls"><button type="button" title="Minimize workspace" aria-label="Minimize workspace" onClick={()=>{setWindowMinimized(v=>!v);setWindowMaximized(false);setPopup(null);setSimulationMenu(false);}}>{windowMinimized?"▢":"−"}</button><button type="button" title="Maximize workspace" aria-label="Maximize workspace" onClick={()=>{setWindowMinimized(false);setWindowMaximized(v=>!v);}}>{windowMaximized?"❐":"□"}</button></div></div>
