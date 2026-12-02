@@ -1,6 +1,17 @@
 import {describe,it,expect} from 'vitest';
 import {ENGINEERING_BLOCK_LIBRARY,getEngineeringBlock,validateEngineeringBlock,instantiateEngineeringBlock,instantiateEngineeringPorts} from '../cad-object-library';
 describe('parametric water engineering object library',()=>{
+ it('ships an expanded water valve support and instrument symbol set with ports',()=>{
+  for(const name of ['BALL_VALVE','BUTTERFLY_VALVE','GLOBE_VALVE','Y_STRAINER','FIRE_HYDRANT','FLANGED_JOINT','FLEXIBLE_COUPLING','PIPE_SUPPORT','THRUST_BLOCK','PRESSURE_GAUGE','LEVEL_SWITCH']){
+   const block=getEngineeringBlock(name);
+   expect(validateEngineeringBlock(block)).toEqual([]);
+   expect(block.primitives.length).toBeGreaterThan(0);
+   expect(block.ports.length).toBeGreaterThan(0);
+   if(name.includes('VALVE')) expect(block.waterKind).toBe('valve');
+   if(name==='FIRE_HYDRANT') expect(block.waterKind).toBe('hydrant');
+  }
+ });
+
  it('provides validated engineering blocks with unique named connection ports',()=>{
   expect(ENGINEERING_BLOCK_LIBRARY.length).toBeGreaterThanOrEqual(10);
   for(const block of ENGINEERING_BLOCK_LIBRARY) expect(validateEngineeringBlock(block)).toEqual([]);

@@ -1,4 +1,5 @@
 import type { Point2D } from './cad-geometry';
+import { classifySegmentIntersection, findSelfIntersections, CAD_PRECISION, toleranceAtScale } from './cad-precision';
 
 export type CadEditableEntity = {
   id: string;
@@ -92,15 +93,8 @@ function infiniteLineIntersection(a: Point2D, b: Point2D, c: Point2D, d: Point2D
 const dist = (a: Point2D, b: Point2D) => Math.hypot(a.x - b.x, a.y - b.y);
 
 function segmentIntersection(a: Point2D, b: Point2D, c: Point2D, d: Point2D): Point2D | null {
-  const r = { x: b.x - a.x, y: b.y - a.y }, s = { x: d.x - c.x, y: d.y - c.y };
-  const cross = (u: Point2D, v: Point2D) => u.x * v.y - u.y * v.x;
-  const den = cross(r, s);
-  if (Math.abs(den) < 1e-12) return null;
-  const q = { x: c.x - a.x, y: c.y - a.y };
-  const t = cross(q, s) / den, u = cross(q, r) / den;
-  const eps = 1e-9;
-  if (t < -eps || t > 1 + eps || u < -eps || u > 1 + eps) return null;
-  return { x: a.x + t * r.x, y: a.y + t * r.y };
+  const result = classifySegmentIntersection({ a, b }, { a: c, b: d }, CAD_PRECISION.tight);
+  return result.kind === 'point' ? result.point : null;
 }
 
 function bulgeArcData(a:Point2D,b:Point2D,bulge:number) {
@@ -174,11 +168,7 @@ export function selectEntitiesInWindow<T extends CadEditableEntity>(entities:T[]
     [{x:window.minX,y:window.maxY},{x:window.minX,y:window.minY}],
   ];
   const hit=(a:Point2D,b:Point2D,c:Point2D,d:Point2D)=>{
-    const cross=(u:Point2D,v:Point2D)=>u.x*v.y-u.y*v.x;
-    const r={x:b.x-a.x,y:b.y-a.y},s={x:d.x-c.x,y:d.y-c.y},q={x:c.x-a.x,y:c.y-a.y};
-    const den=cross(r,s);if(Math.abs(den)<1e-12)return false;
-    const t=cross(q,s)/den,u=cross(q,r)/den;
-    return t>=-1e-9&&t<=1+1e-9&&u>=-1e-9&&u<=1+1e-9;
+    return classifySegmentIntersection({a,b},{a:c,b:d},CAD_PRECISION.tight).kind!=='none';
   };
   return entities.filter(entity=>{
     if(entity.type==='circle'){
@@ -381,6 +371,29 @@ export function validateCadEntities(entities: CadEditableEntity[]): string[] {
     if (entity.type === 'polyline') {
       if (entity.points.length < 2) issues.push(`${label}: a polyline requires at least two points.`);
       if(validPoints)for(let pointIndex=0;pointIndex<entity.points.length-1;pointIndex++)if(dist(entity.points[pointIndex],entity.points[pointIndex+1])<=1e-12)issues.push(`${label}: consecutive polyline vertices must not coincide (segment ${pointIndex+1}).`);
+      const xs = validPoints ? entity.points.map(point => point.x) : [];
+      const ys = validPoints ? entity.points.map(point => point.y) : [];
+      const geometryScale = validPoints && entity.points.length
+        ? Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys))
+        : 0;
+      const closed = validPoints && entity.points.length > 3 &&
+        dist(entity.points[0], entity.points[entity.points.length - 1]) <= toleranceAtScale(geometryScale, CAD_PRECISION.tight);
+      if (validPoints && closed) {
+        const ring = entity.points;
+        let twiceArea = 0;
+        const origin = ring[0];
+        for (let vertex = 0; vertex < ring.length - 1; vertex++) {
+          const current = { x:ring[vertex].x-origin.x, y:ring[vertex].y-origin.y };
+          const next = { x:ring[vertex+1].x-origin.x, y:ring[vertex+1].y-origin.y };
+          twiceArea += current.x * next.y - next.x * current.y;
+        }
+        if (Math.abs(twiceArea) <= toleranceAtScale(geometryScale, CAD_PRECISION.tight) ** 2) {
+          issues.push(`${label}: closed polyline must enclose a non-zero area.`);
+        }
+        findSelfIntersections(entity.points, true, CAD_PRECISION.tight).forEach(hit =>
+          issues.push(`${label}: closed polyline self-intersects between segments ${hit.firstSegment + 1} and ${hit.secondSegment + 1}.`),
+        );
+      }
     }
     if (entity.type === 'circle' && (entity.points.length !== 1 || !finite(entity.radius ?? NaN) || (entity.radius ?? 0) <= 0)) {
       issues.push(`${label}: a circle requires one centre point and a positive finite radius.`);
@@ -390,6 +403,33 @@ export function validateCadEntities(entities: CadEditableEntity[]): string[] {
     }
   });
   return issues;
+}
+
+export type CadEditResult<T extends CadEditableEntity> =
+  | { ok: true; entities: T[] }
+  | { ok: false; issues: string[] };
+
+/**
+ * Run an edit against a detached snapshot and validate its complete result.
+ * On exceptions or invalid output, the caller receives issues and the original
+ * document remains untouched. The function never commits state itself.
+ */
+export function applyCadEditSafely<T extends CadEditableEntity>(
+  source: readonly T[],
+  edit: (snapshot: T[]) => T[],
+): CadEditResult<T> {
+  const snapshot = source.map(entity => ({
+    ...entity,
+    points: entity.points.map(point => ({ ...point })),
+    ...(entity.bulges ? { bulges: [...entity.bulges] } : {}),
+  }));
+  try {
+    const result = edit(snapshot);
+    const issues = validateCadEntities(result);
+    return issues.length ? { ok: false, issues } : { ok: true, entities: result };
+  } catch (error) {
+    return { ok: false, issues: [error instanceof Error ? error.message : 'CAD edit failed.'] };
+  }
 }
 
 /**
@@ -535,3 +575,43 @@ export function extendPolylineSegment<T extends CadEditableEntity>(
   return {...entity,points,...(bulges?{bulges}:{})};
 }
 
+
+
+export type CadGeometryRepairResult<T extends CadEditableEntity> =
+  | { ok: true; entity: T; changed: boolean }
+  | { ok: false; issues: string[] };
+
+/**
+ * Conservative polyline repair: remove only zero-length consecutive segments.
+ * Curved bulges are rejected rather than silently flattened or re-associated.
+ * The source entity is never mutated; remaining topology is fully revalidated.
+ */
+export function repairCadPolyline<T extends CadEditableEntity>(
+  entity: T,
+  tolerance: number = CAD_PRECISION.tight.absolute,
+): CadGeometryRepairResult<T> {
+  if (entity.type !== 'polyline') return { ok: false, issues: ['Only polyline entities can be repaired by this operation.'] };
+  if (!Number.isFinite(tolerance) || tolerance <= 0) return { ok: false, issues: ['Repair tolerance must be a finite positive value.'] };
+  if (entity.bulges?.some(value => Math.abs(value) > tolerance)) {
+    return { ok: false, issues: ['Curved polylines require a curve-aware repair operation; no geometry was changed.'] };
+  }
+  const original = entity.points;
+  if (!Array.isArray(original) || original.length < 2) {
+    return { ok: false, issues: ['Polyline repair requires at least two vertices.'] };
+  }
+  if (original.some(point => !point || !finite(point.x) || !finite(point.y))) {
+    return { ok: false, issues: ['Polyline contains non-finite coordinates; no geometry was changed.'] };
+  }
+  const points: Point2D[] = [clonePoint(original[0])];
+  const bulges: number[] = [];
+  for (let index = 0; index < original.length - 1; index++) {
+    const next = original[index + 1];
+    if (dist(points[points.length - 1], next) <= tolerance) continue;
+    bulges.push(entity.bulges?.[index] ?? 0);
+    points.push(clonePoint(next));
+  }
+  const repaired = { ...entity, points, ...(entity.bulges ? { bulges } : {}) } as T;
+  const issues = validateCadEntities([repaired]);
+  if (issues.length) return { ok: false, issues };
+  return { ok: true, entity: repaired, changed: points.length !== original.length };
+}

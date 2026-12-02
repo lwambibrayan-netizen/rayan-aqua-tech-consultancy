@@ -12,6 +12,9 @@ export type PipeMaterial = 'DI' | 'HDPE' | 'uPVC' | 'steel' | 'concrete' | 'GRP'
 export type WaterEngineeringProperties = {
   tag: string;
   description: string;
+  /** Optional project-defined P&ID service and line-class identifiers. */
+  service?: string;
+  lineClass?: string;
   material?: PipeMaterial;
   nominalDiameterMm?: number;
   internalDiameterMm?: number;
@@ -81,6 +84,34 @@ export type WaterCadComponent = {
   /** Exact transformed ports from inserted engineering-library symbols, in project metres. */
   customPorts?: Array<{ id: string; point: WaterPoint; role: 'inlet' | 'outlet' | 'run' | 'branch' | 'node'; diameterMm?: number }>;
 };
+export type WaterPipeCatalogueEntry = {
+  id: string;
+  name: string;
+  manufacturer?: string;
+  material: PipeMaterial;
+  nominalDiameterMm: number;
+  internalDiameterMm: number;
+  externalDiameterMm: number;
+  pressureClass?: string;
+  roughness?: number;
+  sourceReference: string;
+  verified: boolean;
+};
+export type WaterComponentCatalogueEntry = {
+  id: string;
+  name: string;
+  kind: WaterComponentKind;
+  manufacturer?: string;
+  material?: string;
+  nominalDiameterMm?: number;
+  internalDiameterMm?: number;
+  externalDiameterMm?: number;
+  pressureClass?: string;
+  sourceReference: string;
+  verified: boolean;
+  properties: Partial<WaterEngineeringProperties>;
+  customPorts?: WaterCadComponent['customPorts'];
+};
 export type WaterCadDocument = {
   schemaVersion: 1;
   units: 'm';
@@ -89,6 +120,9 @@ export type WaterCadDocument = {
   horizontalCrs?: string;
   horizontalUnits?: 'm' | 'ft' | 'unknown';
   components: WaterCadComponent[];
+  /** User-managed manufacturer/standard data; entries are never assumed verified without a source. */
+  pipeCatalogue?: WaterPipeCatalogueEntry[];
+  componentCatalogue?: WaterComponentCatalogueEntry[];
   epanetPatterns?: Array<{ id: string; multipliers: number[] }>;
   epanetHeadlossFormula?: 'H-W' | 'D-W' | 'C-M';
   epanetSpecificGravity?: number;

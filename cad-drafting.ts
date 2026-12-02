@@ -1,4 +1,4 @@
-import type { DimensionStyle } from './cad-dimension-standards';
+import type { DimensionStyle, DraftingStandard } from './cad-dimension-standards';
 /** Professional drafting primitives. Model geometry is stored in metres; plotted annotation sizes are paper millimetres. */
 export type DraftLayer = {
   name: string;
@@ -12,12 +12,12 @@ export type DraftLayer = {
 export type DraftPoint = { x: number; y: number };
 export type DraftAnchorReference = { entityId: string; pointIndex: number };
 export type DraftAnnotation =
-  | { id: string; kind: 'linear' | 'aligned'; layer: string; a: DraftPoint; b: DraftPoint; offsetM: number; textOverride?: string; precision: number; association?: { a?: DraftAnchorReference; b?: DraftAnchorReference } }
+  | { id: string; kind: 'linear' | 'aligned'; layer: string; a: DraftPoint; b: DraftPoint; offsetM: number; textOverride?: string; precision: number; textRotationDeg?: number; association?: { a?: DraftAnchorReference; b?: DraftAnchorReference } }
   | { id: string; kind: 'radial'; layer: string; circleId?: string; center: DraftPoint; radiusM: number; dimensionType: 'radius' | 'diameter'; leaderAngleRad: number; precision: number }
   | { id: string; kind: 'angular'; layer: string; vertex: DraftPoint; rayA: DraftPoint; rayB: DraftPoint; offsetM: number; precision: number; association?: { vertex?: DraftAnchorReference; rayA?: DraftAnchorReference; rayB?: DraftAnchorReference } }
   | { id: string; kind: 'text'; layer: string; at: DraftPoint; text: string; heightMm: number; rotationDeg: number }
-  | { id: string; kind: 'leader'; layer: string; points: DraftPoint[]; text: string; textHeightMm: number };
-export type SheetSize = 'A0' | 'A1' | 'A2' | 'A3' | 'A4' | 'CUSTOM';
+  | { id: string; kind: 'leader'; layer: string; points: DraftPoint[]; text: string; textHeightMm: number; arrowSizeMm?: number };
+export type SheetSize = 'A0' | 'A1' | 'A2' | 'A3' | 'A4' | 'ANSI_A' | 'ANSI_B' | 'ANSI_C' | 'ANSI_D' | 'ANSI_E' | 'ARCH_A' | 'ARCH_B' | 'ARCH_C' | 'ARCH_D' | 'ARCH_E' | 'CUSTOM';
 export type DrawingSheet = {
   size: SheetSize; orientation: 'landscape' | 'portrait'; widthMm?: number; heightMm?: number;
   scale: string; title: string; drawingNumber: string; revision: string; status: 'PRELIMINARY' | 'FOR REVIEW' | 'FOR APPROVAL' | 'FOR CONSTRUCTION' | 'AS BUILT';
@@ -28,7 +28,7 @@ export type DrawingRevisionEntry = { revision: string; date: string; description
 export type DraftingDocument = {
   revisionHistory: DrawingRevisionEntry[];
   dimensionStyle?: DimensionStyle;
-  standard: 'ISO' | 'BS' | 'ANSI';
+  standard: DraftingStandard;
   layers: DraftLayer[];
   annotations: DraftAnnotation[];
   sheet: DrawingSheet;
@@ -56,12 +56,14 @@ export const DEFAULT_DRAWING_SHEET: DrawingSheet = {
   drawingNumber: 'RA-WTR-001', revision: 'P01', status: 'PRELIMINARY', company: 'RayanAqua Tech Consultancy',
   designer: '', checker: '', approver: '', date: new Date().toISOString().slice(0, 10), units: 'm',
 };
-const A_SIZES: Record<Exclude<SheetSize, 'CUSTOM'>, [number, number]> = {
+const SHEET_SIZES_MM: Record<Exclude<SheetSize, 'CUSTOM'>, [number, number]> = {
   A0: [841, 1189], A1: [594, 841], A2: [420, 594], A3: [297, 420], A4: [210, 297],
+  ANSI_A: [215.9, 279.4], ANSI_B: [279.4, 431.8], ANSI_C: [431.8, 558.8], ANSI_D: [558.8, 863.6], ANSI_E: [863.6, 1117.6],
+  ARCH_A: [228.6, 304.8], ARCH_B: [304.8, 457.2], ARCH_C: [457.2, 609.6], ARCH_D: [609.6, 914.4], ARCH_E: [914.4, 1219.2],
 };
 export function sheetDimensionsMm(sheet: DrawingSheet): { widthMm: number; heightMm: number } {
   if (sheet.size === 'CUSTOM') return { widthMm: sheet.widthMm ?? 297, heightMm: sheet.heightMm ?? 420 };
-  const [short, long] = A_SIZES[sheet.size];
+  const [short, long] = SHEET_SIZES_MM[sheet.size];
   return sheet.orientation === 'landscape' ? { widthMm: long, heightMm: short } : { widthMm: short, heightMm: long };
 }
 export function createDraftingDocument(partial?: Partial<DraftingDocument>): DraftingDocument {

@@ -1,5 +1,5 @@
 import { resolveAssociativeAngularDimension, measureAngularDimension, type DraftAnnotation, type DraftingDocument, type DraftLayer } from './cad-drafting';
-export type DxfShape = { id: string; type: 'line'|'polyline'|'rect'|'circle'; points: {x:number;y:number}[]; radius?: number; bulges?: number[]; layer: string };
+export type DxfShape = { id: string; type: 'line'|'polyline'|'rect'|'circle'; points: {x:number;y:number}[]; radius?: number; bulges?: number[]; ellipse?: { center:{x:number;y:number}; majorRadius:number; minorRadius:number; rotationRad:number }; layer: string };
 export type DxfImportResult = { shapes: DxfShape[]; annotations: DraftAnnotation[]; layerNames: string[]; layers: DraftLayer[]; warnings: string[]; metresPerDrawingUnit: number | null };
 type Pair = [string,string];
 const fmt = (n:number) => Number.isFinite(n) ? String(Number(n.toPrecision(12))) : '0';
@@ -208,6 +208,7 @@ export function exportDraftingDxf(shapes:DxfShape[], drafting:DraftingDocument, 
   const emitEntity=(kind:string,values:(string|number)[])=>entity(kind,values,(nextEntityHandle++).toString(16).toUpperCase());
   for(const shape of shapes){
     const layer=shape.layer||'0';
+    if(shape.type==='polyline'&&shape.ellipse){const e=shape.ellipse;out.push(...emitEntity('ELLIPSE',['8',layer,'10',fmt(e.center.x),'20',fmt(e.center.y),'11',fmt(e.majorRadius*Math.cos(e.rotationRad)),'21',fmt(e.majorRadius*Math.sin(e.rotationRad)),'40',fmt(e.minorRadius/e.majorRadius),'41','0','42',fmt(Math.PI*2)]));continue;}
     if(shape.type==='line') out.push(...emitEntity('LINE',['8',layer,'10',fmt(shape.points[0].x),'20',fmt(shape.points[0].y),'11',fmt(shape.points[1].x),'21',fmt(shape.points[1].y)]));
     else if(shape.type==='circle') out.push(...emitEntity('CIRCLE',['8',layer,'10',fmt(shape.points[0].x),'20',fmt(shape.points[0].y),'40',fmt(shape.radius||1)]));
     else {
@@ -255,7 +256,7 @@ export function exportDraftingDxf(shapes:DxfShape[], drafting:DraftingDocument, 
         for(const side of [-1,1]){const end={x:p.x+ux*arrow*sign+nx*arrow*0.5*side,y:p.y+uy*arrow*sign+ny*arrow*0.5*side};out.push(...emitEntity('LINE',['8',item.layer,'10',fmt(p.x),'20',fmt(p.y),'11',fmt(end.x),'21',fmt(end.y)]));}
       }
       const label=item.textOverride||((item.kind==='aligned'?Math.hypot(item.b.x-item.a.x,item.b.y-item.a.y):Math.abs(item.b.x-item.a.x)).toFixed(item.precision));
-      textEntity({x:(p1.x+p2.x)/2,y:(p1.y+p2.y)/2},label,(style?.textHeightMm||2.5)*denominator/1000/metresPerDrawingUnit,item.layer);
+      textEntity({x:(p1.x+p2.x)/2,y:(p1.y+p2.y)/2},label,(style?.textHeightMm||2.5)*denominator/1000/metresPerDrawingUnit,item.layer,item.textRotationDeg||0);
     }
   }
   out.push('0','ENDSEC','0','EOF');
@@ -300,13 +301,16 @@ export function importDraftingDxf(source:string, metresPerDrawingUnit?:number, s
   if(start<0) throw new Error('DXF ENTITIES section not found.');
   const shapes:DxfShape[]=[],annotations:DraftAnnotation[]=[],layers=new Set<string>();
   let current:{type:string;values:Pair[]}|null=null,seq=0;
+  // Each import batch needs its own ID namespace: drawings may import several DXFs
+  // (including a round-trip export) into one document, so DXF-1 style IDs collide.
+  const importIdPrefix=`${Date.now().toString(36)}-${Math.random().toString(36).slice(2,8)}`;
   const flush=()=>{
     if(!current)return;
     const v=current.values;
     const get=(code:string)=>v.find(p=>p[0]===code)?.[1];
     const num=(code:string)=>Number(get(code)||0);
     const layer=get('8')||'0'; layers.add(layer);
-    const id='DXF-'+(++seq);
+    const id=`DXF-${importIdPrefix}-${++seq}`;
     if(current.type==='LINE') shapes.push({id,type:'line',points:[{x:num('10'),y:num('20')},{x:num('11'),y:num('21')}],layer});
     else if(current.type==='CIRCLE') shapes.push({id,type:'circle',points:[{x:num('10'),y:num('20')}],radius:num('40'),layer});
     else if(current.type==='LWPOLYLINE'){
@@ -327,9 +331,9 @@ export function importDraftingDxf(source:string, metresPerDrawingUnit?:number, s
       if(points.length>=2){shapes.push({id,type:'polyline',points:sampleCatmullRom(points),layer});warnings.push('Converted SPLINE '+id+' to an editable sampled polyline; exact NURBS control data is not preserved.');}
       else warnings.push('Skipped SPLINE without at least two usable fit/control points.');
     } else if(current.type==='ELLIPSE') {
-      const cx=num('10'),cy=num('20'),mx=num('11'),my=num('21'),ratio=num('40'),start=num('41'),end=num('42')||Math.PI*2;
-      const major=Math.hypot(mx,my),minor=major*ratio;
-      if(major>0&&ratio>0){let sweep=end-start;if(sweep<=0)sweep+=Math.PI*2;const rotation=Math.atan2(my,mx),count=Math.max(16,Math.ceil(Math.abs(sweep)/(Math.PI*2)*64));const points=Array.from({length:count+1},(_,i)=>{const t=start+sweep*i/count;return {x:cx+major*Math.cos(t)*Math.cos(rotation)-minor*Math.sin(t)*Math.sin(rotation),y:cy+major*Math.cos(t)*Math.sin(rotation)+minor*Math.sin(t)*Math.cos(rotation)};});shapes.push({id,type:'polyline',points,layer});warnings.push('Converted ELLIPSE '+id+' to a sampled polyline; exact analytic ellipse parameters are not preserved.');}
+      const center={x:num('10'),y:num('20')},mx=num('11'),my=num('21'),ratio=num('40'),start=num('41'),end=num('42')||Math.PI*2;
+      const majorRadius=Math.hypot(mx,my),minorRadius=majorRadius*ratio,rotationRad=Math.atan2(my,mx);
+      if(majorRadius>0&&minorRadius>0&&ratio<=1&&Number.isFinite(start)&&Number.isFinite(end)){let sweep=end-start;if(sweep<=0)sweep+=Math.PI*2;const count=Math.max(16,Math.ceil(Math.abs(sweep)/(Math.PI*2)*64));const points=Array.from({length:count+1},(_,i)=>{const t=start+sweep*i/count;return {x:center.x+majorRadius*Math.cos(t)*Math.cos(rotationRad)-minorRadius*Math.sin(t)*Math.sin(rotationRad),y:center.y+majorRadius*Math.cos(t)*Math.sin(rotationRad)+minorRadius*Math.sin(t)*Math.cos(rotationRad)};});const full=Math.abs(sweep-Math.PI*2)<1e-8;if(full)points[points.length-1]={...points[0]};shapes.push({id,type:'polyline',points,ellipse:full?{center,majorRadius,minorRadius,rotationRad}:undefined,layer});if(!full)warnings.push('Converted partial ELLIPSE '+id+' to a sampled polyline; exact elliptical-arc parameters are not preserved.');}
       else warnings.push('Skipped ELLIPSE with invalid major axis or ratio.');
     } else if(current.type==='HATCH') {
       const pathIndex=v.findIndex(p=>p[0]==='92');
