@@ -78,6 +78,105 @@ type SnapPoint = { point: Point2D; kind: string; distance: number };
 const RUNNING_SNAP_MODES = ['ENDPOINT','MIDPOINT','CENTER','QUADRANT','INTERSECTION','PERPENDICULAR','TANGENT','NEAREST'] as const;
 type SelectedShape = Shape | null;
 
+function installAquaCadMetricGrid(editor: KJDrawEditor): () => void {
+  const renderer = editor.workbench.renderer as unknown as {
+    canvas: HTMLCanvasElement;
+    camera: { centerX: number; centerY: number; scale: number };
+  };
+  const source = renderer.canvas;
+  const parent = source.parentElement || editor.element;
+  if (getComputedStyle(parent).position === 'static') parent.style.position = 'relative';
+  const overlay = document.createElement('canvas');
+  overlay.dataset.aquacadMetricGrid = 'true';
+  Object.assign(overlay.style, {
+    position: 'absolute', pointerEvents: 'none', zIndex: '4',
+    opacity: '1', display: 'block',
+  });
+  parent.appendChild(overlay);
+
+  let frame = 0;
+  let disposed = false;
+  const position = () => {
+    const sourceRect = source.getBoundingClientRect();
+    const parentRect = parent.getBoundingClientRect();
+    Object.assign(overlay.style, {
+      left: (sourceRect.left - parentRect.left) + 'px',
+      top: (sourceRect.top - parentRect.top) + 'px',
+      width: sourceRect.width + 'px',
+      height: sourceRect.height + 'px',
+    });
+  };
+  const draw = () => {
+    if (disposed || !source.isConnected) return;
+    position();
+    const width = Math.max(1, source.clientWidth);
+    const height = Math.max(1, source.clientHeight);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (overlay.width !== Math.round(width * dpr) || overlay.height !== Math.round(height * dpr)) {
+      overlay.width = Math.round(width * dpr);
+      overlay.height = Math.round(height * dpr);
+    }
+    const context = overlay.getContext('2d');
+    if (!context) return;
+    context.setTransform(dpr, 0, 0, dpr, 0, 0);
+    context.clearRect(0, 0, width, height);
+
+    const camera = renderer.camera;
+    const scale = Number(camera.scale);
+    if (!(scale > 0) || !Number.isFinite(scale)) return;
+    const documentUnits = String(editor.document?.units || 'meter').toLowerCase();
+    const major = documentUnits === 'millimeter' || documentUnits === 'mm' ? 10 : 0.01;
+    const minor = major / 5;
+    const left = camera.centerX - width / (2 * scale);
+    const right = camera.centerX + width / (2 * scale);
+    const bottom = camera.centerY - height / (2 * scale);
+    const top = camera.centerY + height / (2 * scale);
+    const drawSpacing = (spacing: number, stroke: string, lineWidth: number) => {
+      const pixels = spacing * scale;
+      if (pixels < 3 || !Number.isFinite(pixels)) return;
+      const firstX = Math.ceil(left / spacing) * spacing;
+      const firstY = Math.ceil(bottom / spacing) * spacing;
+      const countX = Math.min(700, Math.ceil((right - firstX) / spacing) + 1);
+      const countY = Math.min(700, Math.ceil((top - firstY) / spacing) + 1);
+      context.beginPath();
+      for (let index = 0; index < countX; index++) {
+        const worldX = firstX + index * spacing;
+        const screenX = (worldX - camera.centerX) * scale + width / 2;
+        context.moveTo(screenX, 0); context.lineTo(screenX, height);
+      }
+      for (let index = 0; index < countY; index++) {
+        const worldY = firstY + index * spacing;
+        const screenY = height / 2 - (worldY - camera.centerY) * scale;
+        context.moveTo(0, screenY); context.lineTo(width, screenY);
+      }
+      context.strokeStyle = stroke;
+      context.lineWidth = lineWidth;
+      context.stroke();
+    };
+    // Each 10 mm / 1 cm major cell contains five 2 mm subdivisions per side.
+    drawSpacing(minor, 'rgba(137, 170, 196, 0.18)', 0.7);
+    drawSpacing(major, 'rgba(137, 170, 196, 0.42)', 1);
+  };
+  const resizeObserver = new ResizeObserver(draw);
+  resizeObserver.observe(source);
+  resizeObserver.observe(parent);
+  const animate = () => {
+    if (disposed) return;
+    draw();
+    frame = requestAnimationFrame(animate);
+  };
+  animate();
+  const cleanup = () => {
+    if (disposed) return;
+    disposed = true;
+    cancelAnimationFrame(frame);
+    resizeObserver.disconnect();
+    overlay.remove();
+  };
+  editor.on('dispose', cleanup);
+  return cleanup;
+}
+
 const makeId = () => Math.random().toString(36).slice(2, 10);
 const WIDTH = 1000;
 const HEIGHT = 650;
@@ -422,6 +521,7 @@ function findSnap(svg: SVGSVGElement, cursor: Point2D, shapes: Shape[], enabled:
 export default function Cad3DEnginePanel({ projectId, projectName, initialData, gisFeatures = [], linkedEpanetInp = '', linkedEpanetSimulation, linkedEpanetIdMap, linkedEpanetUpdatedAt, onSendToEpanet, onSave, onExitWorkspace }: Props) {
   const kjdrawEditorRef = useRef<KJDrawEditor | null>(null);
   const numericDrawingSessionRef = useRef<NumericDrawingSession | null>(null);
+  const metricGridCleanupRef = useRef<(() => void) | null>(null);
   const waterCadSyncBusyRef = useRef(false);
   const waterCadSyncPendingRef = useRef(false);
   const lastWaterSyncFitProjectRef = useRef<KJDrawProjectDocument | null>(null);
@@ -1111,7 +1211,11 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
   }, [onExitWorkspace, message, mode, shapes, selectedShapeIds, selectedWaterId, layer, drafting.layers, waterCad.components, projectId, units, kjdrawProject, calibratedMetresPerUnit, polygonSides]);
 
   useEffect(() => {
-    kjdrawEditorRef.current?.setOptions({ grid: gridVisible });
+    // KJDraw's built-in grid is boolean-only; AquaCAD supplies a model-space
+    // metric overlay with 10 mm majors and 2 mm subdivisions instead.
+    kjdrawEditorRef.current?.setOptions({ grid: false });
+    const overlay = kjdrawEditorRef.current?.element.querySelector<HTMLCanvasElement>('canvas[data-aquacad-metric-grid]');
+    if (overlay) overlay.style.display = gridVisible ? 'block' : 'none';
   }, [gridVisible, kjdrawProject]);
 
   useEffect(() => {
@@ -4229,9 +4333,12 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
           .aquacad-kjdraw-viewport .kjwb .canvas-wrap canvas { display: block !important; width: 100% !important; height: 100% !important; min-height: 480px !important; }
         `}</style>
         {kjdrawProject && kjdrawViewport.width > 0 && <div className="aquacad-kjdraw-viewport" data-kjdraw-document-id={kjdrawProject.document.id} data-kjdraw-revision={kjdrawStats.revision} data-kjdraw-entity-count={kjdrawStats.entityCount} data-kjdraw-water-entity-count={waterCadToAquaCadShapes(waterCad, calibratedMetresPerUnit || 1).length} data-selected-water-id={selectedWaterId} style={{ position: 'absolute', left: kjdrawViewport.left, top: kjdrawViewport.top, width: kjdrawViewport.width, height: kjdrawViewport.height, zIndex: 4, pointerEvents: 'auto', overflow: 'hidden', display: view === '2d' ? 'block' : 'none' }}>
-          <KJDraw ref={kjdrawEditorRef} document={kjdrawProject.document} locale="en" theme="dark" layout="focus" toolbar={false} layers={false} properties={false} grid={true} title="AquaCAD 2D" style={{ width: '100%', height: '100%' }}
+          <KJDraw ref={kjdrawEditorRef} document={kjdrawProject.document} locale="en" theme="dark" layout="focus" toolbar={false} layers={false} properties={false} grid={false} title="AquaCAD 2D" style={{ width: '100%', height: '100%' }}
             onReady={editor => {
               kjdrawEditorRef.current = editor;
+              metricGridCleanupRef.current?.();
+              metricGridCleanupRef.current = installAquaCadMetricGrid(editor);
+              editor.setOptions({ grid: false });
               editor.setTool('select');
               const canvas = editor.element.querySelector<HTMLCanvasElement>('canvas[data-canvas]');
               if (canvas) {
