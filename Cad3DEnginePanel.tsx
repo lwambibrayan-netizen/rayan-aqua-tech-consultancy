@@ -752,6 +752,10 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
     const onShellMessage = (event: MessageEvent) => {
       if (event.source !== v3FrameRef.current?.contentWindow || event.origin !== window.location.origin) return;
       const data = event.data || {};
+      if (data.type === 'AQUACAD_OVERLAY_STATE') {
+        if (v3FrameRef.current) v3FrameRef.current.style.zIndex = data.open ? '6' : '0';
+        return;
+      }
       if (data.type === 'AQUACAD_SHELL_READY') {
         const waterShapes = (waterCad.components || []).map(component => ({ id: 'water-' + component.id, type: 'polyline', points: (component.geometry || []).map(point => ({ x: point.x, y: point.y })), layer: 'Water Network' }));
         v3FrameRef.current?.contentWindow?.postMessage({
