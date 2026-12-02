@@ -230,18 +230,34 @@ export function exportAquaCadShapes(document: KJDocument): AquaCad2DShape[] {
       const ratio = Number(payload.ratio);
       if (center && majorAxis && Number.isFinite(ratio) && ratio > 0) {
         const majorRadius = Math.hypot(majorAxis[0], majorAxis[1]);
+        if (!(majorRadius > 0)) continue;
+        const minorRadius = majorRadius * ratio;
+        const rotationRad = Math.atan2(majorAxis[1], majorAxis[0]);
+        const cos = Math.cos(rotationRad);
+        const sin = Math.sin(rotationRad);
+        // Keep compatibility geometry valid while retaining exact ellipse parameters
+        // so native KJDraw re-import does not lose the original ellipse definition.
+        const points = Array.from({ length: 65 }, (_, index) => {
+          const angle = (index / 64) * Math.PI * 2;
+          const x = majorRadius * Math.cos(angle);
+          const y = minorRadius * Math.sin(angle);
+          return {
+            x: center[0] + x * cos - y * sin,
+            y: center[1] + x * sin + y * cos,
+          };
+        });
         shapes.push({
-          id, type: 'polyline', points: [], layer,
+          id,
+          type: 'polyline', points, closed: true, layer,
           ...style,
           ellipse: {
             center: { x: center[0], y: center[1] },
             majorRadius,
-            minorRadius: majorRadius * ratio,
-            rotationRad: Math.atan2(majorAxis[1], majorAxis[0]),
+            minorRadius,
+            rotationRad,
           },
         });
       }
-    }
   }
   return shapes;
 }
