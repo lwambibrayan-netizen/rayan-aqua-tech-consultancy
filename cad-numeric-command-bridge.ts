@@ -29,7 +29,8 @@ export function parseCadLength(raw: string, metresPerDrawingUnit = 1): number | 
   const suffix = (match[2] || '').toLowerCase();
   if (!suffix) return value;
   if (!(metresPerDrawingUnit > 0) || !Number.isFinite(metresPerDrawingUnit)) return null;
-  const metres = value * ({ mm: 0.001, cm: 0.01, m: 1, km: 1000, in: 0.0254, ft: 0.3048 }[suffix] ?? 1);
+  const metresPerUnit: Record<string, number> = { mm: 0.001, cm: 0.01, m: 1, km: 1000, in: 0.0254, ft: 0.3048 };
+  const metres = value * metresPerUnit[suffix];
   return metres / metresPerDrawingUnit;
 }
 
