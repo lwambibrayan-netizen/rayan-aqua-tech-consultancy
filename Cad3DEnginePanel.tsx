@@ -4140,7 +4140,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
           .aquacad-kjdraw-viewport .kjwb .canvas-wrap canvas { display: block !important; width: 100% !important; height: 100% !important; min-height: 480px !important; }
         `}</style>
         {kjdrawProject && kjdrawViewport.width > 0 && <div className="aquacad-kjdraw-viewport" data-kjdraw-document-id={kjdrawProject.document.id} data-kjdraw-revision={kjdrawStats.revision} data-kjdraw-entity-count={kjdrawStats.entityCount} data-kjdraw-water-entity-count={waterCadToAquaCadShapes(waterCad, calibratedMetresPerUnit || 1).length} data-selected-water-id={selectedWaterId} style={{ position: 'absolute', left: kjdrawViewport.left, top: kjdrawViewport.top, width: kjdrawViewport.width, height: kjdrawViewport.height, zIndex: 4, pointerEvents: 'auto', overflow: 'hidden', display: view === '2d' ? 'block' : 'none' }}
-          onClick={event => {
+          onClickCapture={event => {
             // Bridge canvas picking through KJDraw's public renderer hit-test API.
             // This keeps selection reliable when the host hides KJDraw's own chrome
             // and embeds only its canvas inside the AquaCAD V3 viewport.
