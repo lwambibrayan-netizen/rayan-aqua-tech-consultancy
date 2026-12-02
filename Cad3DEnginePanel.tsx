@@ -694,7 +694,15 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
     void syncWaterCadShapes(kjdrawProject, nativeWaterShapes).then(() => {
       if (active) {
         setKjdrawStats({ revision: kjdrawProject.document.revision, entityCount: kjdrawProject.document.listEntities().length });
-        if (shouldFitAfterSync && nativeWaterShapes.length) kjdrawEditorRef.current?.fit();
+        if (shouldFitAfterSync && nativeWaterShapes.length) {
+          const editor = kjdrawEditorRef.current;
+          // The V3 shell reports its viewport asynchronously. Fit only after the
+          // KJDraw canvas has completed layout, otherwise its initial 1px
+          // measurement can leave imported water geometry outside the hit area.
+          requestAnimationFrame(() => requestAnimationFrame(() => {
+            if (active && kjdrawEditorRef.current === editor) editor?.fit();
+          }));
+        }
         lastWaterSyncFitProjectRef.current = kjdrawProject;
       }
     }).catch(error => {
