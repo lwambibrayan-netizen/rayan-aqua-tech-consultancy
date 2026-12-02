@@ -53,7 +53,18 @@ test('AquaCAD V3 shell routes real 2D drafting, properties, undo and persistence
   await expect(kjViewport).toHaveAttribute('data-kjdraw-document-id', /voi|project|00000000/i);
   await expect(kjViewport).toHaveAttribute('data-kjdraw-water-entity-count', '1');
   await expect(kjViewport).toHaveAttribute('data-kjdraw-entity-count', '1');
-  await kjCanvas.click({ position: { x: 638, y: 170 } });
+  // The imported pipe is fitted to the live KJDraw canvas; its screen-space
+  // centre depends on the canvas size and KJDraw's top drawing chrome. Click
+  // the fitted horizontal pipe at its measured canvas-relative position rather
+  // than relying on the old fixed y=170 coordinate (which missed the pipe).
+  const kjCanvasBounds = await kjCanvas.boundingBox();
+  expect(kjCanvasBounds).not.toBeNull();
+  await kjCanvas.click({
+    position: {
+      x: kjCanvasBounds.width / 2,
+      y: kjCanvasBounds.height * 0.56,
+    },
+  });
   await expect(kjViewport).toHaveAttribute('data-selected-water-id', 'PIPE-01');
 
   await frame.getByRole('button', { name: 'Line', exact: true }).first().click();
