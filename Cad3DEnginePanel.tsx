@@ -4385,10 +4385,9 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
               setKjdrawStats({ revision: editor.document?.revision ?? 0, entityCount: editor.document?.listEntities().length ?? 0 });
             }}
             onChange={event => {
-              const activeNumericSession = numericDrawingSessionRef.current;
-              if (activeNumericSession && activeNumericSession.tool !== 'polyline' && activeNumericSession.tool !== 'spline' && activeNumericSession.tool !== 'hatch') {
-                numericDrawingSessionRef.current = null;
-              }
+              // A document commit outside the numeric bridge means KJDraw completed a mouse-driven
+              // operation or another edit; do not leave stale command prompts armed.
+              if (numericDrawingSessionRef.current) numericDrawingSessionRef.current = null;
               const allNativeShapes = exportAquaCadShapes(event.document);
               const waterShapes = allNativeShapes.filter(shape => shape.id.startsWith('water-'));
               const nextShapes = allNativeShapes.filter(shape => !shape.id.startsWith('water-')) as Shape[];
