@@ -3291,7 +3291,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
     const prompts: Record<NumericDrawingTool, string> = {
       line: 'LINE: specify first point x,y.',
       rectangle: 'RECTANGLE: specify first corner x,y.',
-      circle: method === 'center-diameter' ? 'CIRCLE: specify first diameter endpoint x,y, then second endpoint.' : method === 'two-point' ? 'CIRCLE: specify first diameter endpoint x,y, then second endpoint.' : method === 'three-point' ? 'CIRCLE: specify first circumference point x,y, then two more points.' : 'CIRCLE: specify centre x,y, then radius.',
+      circle: method === 'center-diameter' ? 'CIRCLE: specify centre x,y, then diameter.' : method === 'two-point' ? 'CIRCLE: specify first diameter endpoint x,y, then second endpoint.' : method === 'three-point' ? 'CIRCLE: specify first circumference point x,y, then two more points.' : 'CIRCLE: specify centre x,y, then radius.',
       polyline: 'PLINE: specify first vertex x,y. Enter FINISH or CLOSE to commit.',
       ellipse: 'ELLIPSE: specify centre x,y, then major radius and minor radius.',
       arc: 'ARC: specify start, second and third points as x,y.',
