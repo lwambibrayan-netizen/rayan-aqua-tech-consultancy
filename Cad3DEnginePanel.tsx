@@ -2690,93 +2690,124 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
   });
 
   function executeCadAction(action: CadToolAction, toolLabel = '') {
-    // In the 2D workspace KJDraw is the authoritative interaction and command
-    // surface. Route its native tools here before any legacy SVG-mode handlers.
+    // In 2D, activate the native KJDraw tool/command surface before the
+    // legacy AquaCAD SVG handlers. Interactive commands are entered into the
+    // mounted KJDraw command line; direct edits use the typed editor API.
     const nativeEditor = view === '2d' ? kjdrawEditorRef.current : null;
     if (nativeEditor && !nativeEditor.disposed) {
-      const label = toolLabel.trim().toUpperCase();
-      const nativeTools: Partial<Record<CadToolAction, string>> = {
-        'draw-line': 'line',
-        'draw-polyline': 'polyline',
-        'draw-polygon': 'polygon',
-        'draw-spline': 'spline',
-        'draw-rectangle': 'rectangle',
-        'draw-circle': 'circle',
-        'draw-ellipse': 'ellipse',
-        'draw-arc': 'arc',
-        'select': 'select',
-        'pan': 'pan',
-        'dimension': 'dimension',
-        'text': 'text',
+      const label = toolLabel.trim().toUpperCase().replace(/\\s+/g, ' ');
+      const activateTool = (tool: Parameters<KJDrawEditor['setTool']>[0], message = tool.toUpperCase()) => {
+        nativeEditor.setTool(tool);
+        setMessage('KJDraw native ' + message + ' tool active.');
       };
-      const nativeTool = action === 'draw-line' && label === 'RAY' ? 'ray'
-        : action === 'draw-line' && (label === 'CONSTRUCTION LINE' || label === 'XLINE') ? 'xline'
-        : nativeTools[action];
-      if (nativeTool) {
-        nativeEditor.setTool(nativeTool as Parameters<KJDrawEditor['setTool']>[0]);
-        setMessage('KJDraw native ' + nativeTool.toUpperCase() + ' tool active.');
-        return;
-      }
-      if (action === 'erase') {
-        const ids = nativeEditor.getSelection();
-        if (ids.length) void nativeEditor.execute('ERASE', { ids });
-        else setMessage('KJDraw ERASE: select drawing entities first.');
-        return;
-      }
-      if (action === 'undo') { void nativeEditor.undo(); setMessage('KJDraw undo requested.'); return; }
-      if (action === 'redo') { void nativeEditor.redo(); setMessage('KJDraw redo requested.'); return; }
-      if (action === 'zoom-extents') { nativeEditor.fit(); setMessage('KJDraw drawing fitted to viewport.'); return; }
-      if (action === 'draw-revision-cloud') {
-        nativeEditor.setTool('polyline');
-        setMessage('KJDraw polyline tool active. Close the boundary to create a revision-cloud outline; native scallop generation is not yet available.');
-        return;
-      }
-      if (action === 'leader') {
-        if (dispatchKJDrawCommandInput(nativeEditor, 'MLEADER')) setMessage('KJDraw native MLEADER command started.');
-        else setMessage('KJDraw command input is not available for MLEADER.');
-        return;
-      }
-      if (action === 'open-modify') {
-        const toolByLabel: Record<string, string> = {
-          MOVE: 'move', COPY: 'copy',
-        };
-        const nativeModifyTool = toolByLabel[label];
-        if (nativeModifyTool) {
-          nativeEditor.setTool(nativeModifyTool as Parameters<KJDrawEditor['setTool']>[0]);
-          setMessage('KJDraw native ' + label + ' tool active.');
-          return;
+      const startCommand = (command: string) => {
+        if (dispatchKJDrawCommandInput(nativeEditor, command)) {
+          setMessage('KJDraw native ' + command + ' command started. Complete its prompts in the KJDraw command workflow.');
+        } else {
+          setMessage('KJDraw command input is unavailable; ' + command + ' was not sent to the legacy drawing engine.');
         }
-        const commandByLabel: Record<string, string> = {
+      };
+
+      const drawTools: Partial<Record<CadToolAction, Parameters<KJDrawEditor['setTool']>[0]>> = {
+        'draw-line': 'line', 'draw-polyline': 'polyline', 'draw-polygon': 'polygon',
+        'draw-spline': 'spline', 'draw-rectangle': 'rectangle', 'draw-circle': 'circle',
+        'draw-ellipse': 'ellipse', 'draw-arc': 'arc', 'select': 'select',
+        'dimension': 'dimension', 'text': 'text', 'leader': 'leader',
+      };
+      if (action === 'draw-line' && label === 'RAY') { activateTool('ray', 'RAY'); return; }
+      if (action === 'draw-line' && ['XLINE', 'CONSTRUCTION LINE'].includes(label)) { activateTool('xline', 'XLINE'); return; }
+      const nativeTool = drawTools[action];
+      if (nativeTool) { activateTool(nativeTool); return; }
+
+      if (action === 'erase') {
+        const ids = [...nativeEditor.getSelection()];
+        if (!ids.length) { setMessage('KJDraw ERASE: select drawing entities first.'); return; }
+        void nativeEditor.execute('ERASE', { ids }).then(() => setMessage('KJDraw erased ' + ids.length + ' selected object(s).'))
+          .catch(error => setMessage(error instanceof Error ? 'KJDraw ERASE failed: ' + error.message : 'KJDraw ERASE failed.'));
+        return;
+      }
+      if (action === 'undo') { void nativeEditor.undo().then(() => setMessage('KJDraw undo applied.')).catch(error => setMessage(error instanceof Error ? error.message : 'KJDraw undo failed.')); return; }
+      if (action === 'redo') { void nativeEditor.redo().then(() => setMessage('KJDraw redo applied.')).catch(error => setMessage(error instanceof Error ? error.message : 'KJDraw redo failed.')); return; }
+      if (action === 'zoom-extents') { nativeEditor.fit(); setMessage('KJDraw drawing fitted to viewport.'); return; }
+      if (action === 'pan') {
+        const currentTool = nativeEditor.workbench.snapshot().tool;
+        activateTool(currentTool === 'pan' ? 'select' : 'pan', currentTool === 'pan' ? 'SELECT' : 'PAN');
+        return;
+      }
+      if (action === 'toggle-osnap') {
+        const modes = snapEnabled ? [] : RUNNING_SNAP_MODES.map(mode => mode.toLowerCase());
+        void nativeEditor.execute('SNAPSETTINGS', { modes, radius: 12 })
+          .then(() => setMessage('KJDraw object snaps ' + (snapEnabled ? 'disabled' : 'enabled') + '.'))
+          .catch(error => setMessage(error instanceof Error ? error.message : 'KJDraw object snap update failed.'));
+        setSnapEnabled(value => !value);
+        return;
+      }
+      if (action === 'toggle-ortho') {
+        void nativeEditor.execute('ORTHO', { enabled: !orthoEnabled })
+          .then(() => setMessage('KJDraw orthographic mode ' + (!orthoEnabled ? 'enabled' : 'disabled') + '.'))
+          .catch(error => setMessage(error instanceof Error ? error.message : 'KJDraw ORTHO update failed.'));
+        setOrthoEnabled(value => !value);
+        return;
+      }
+      if (action === 'toggle-polar') {
+        void nativeEditor.execute('POLAR', { enabled: !polarEnabled, angleIncrement: 45 })
+          .then(() => setMessage('KJDraw polar tracking ' + (!polarEnabled ? 'enabled' : 'disabled') + '.'))
+          .catch(error => setMessage(error instanceof Error ? error.message : 'KJDraw POLAR update failed.'));
+        setPolarEnabled(value => !value);
+        return;
+      }
+      if (action === 'toggle-grid') {
+        setMessage('Grid display is controlled by the KJDraw editor grid option; grid snapping is not changed by this command.');
+        return;
+      }
+
+      if (action === 'open-modify') {
+        const directTools: Record<string, Parameters<KJDrawEditor['setTool']>[0]> = {
+          MOVE: 'move', COPY: 'copy', SELECT: 'select', FENCE: 'fence',
+          MEASURE: 'measure', POINT: 'point', RAY: 'ray', XLINE: 'xline',
+          HATCH: 'hatch', LEADER: 'leader',
+        };
+        if (directTools[label]) { activateTool(directTools[label], label); return; }
+        const commands: Record<string, string> = {
           ROTATE: 'ROTATE', MIRROR: 'MIRROR', SCALE: 'SCALE', STRETCH: 'STRETCH',
           TRIM: 'TRIM', EXTEND: 'EXTEND', FILLET: 'FILLET', CHAMFER: 'CHAMFER',
-          OFFSET: 'OFFSET', 'RECTANGULAR ARRAY': 'ARRAY', ARRAY: 'ARRAY',
+          OFFSET: 'OFFSET', 'RECTANGULAR ARRAY': 'ARRAYRECT', ARRAY: 'ARRAYRECT',
           'POLAR ARRAY': 'ARRAYPOLAR', 'ARRAY: POLAR': 'ARRAYPOLAR',
-          'PATH ARRAY': 'ARRAYPATH', 'ARRAY: PATH': 'ARRAYPATH',
-          'BREAK': 'BREAK', 'EXPLODE': 'EXPLODE', 'JOIN': 'JOIN',
-          'POINT': 'POINT', 'DONUT': 'DONUT', 'WIPEOUT': 'WIPEOUT',
-          'HATCH': 'HATCH', 'GRADIENT': 'GRADIENT', 'DIVIDE': 'DIVIDE',
-          'OVERKILL': 'OVERKILL', 'EDIT POLYLINE': 'PEDIT', 'EDIT SPLINE': 'SPLINE',
-          'EDIT HATCH': 'HATCHEDIT',
+          BREAK: 'BREAK', EXPLODE: 'EXPLODE', JOIN: 'JOIN',
+          'EDIT POLYLINE': 'PEDIT', 'EDIT HATCH': 'HATCHEDIT',
+          'EDIT SPLINE': 'GRIPEDIT', LENGTHEN: 'LENGTHEN',
+          'MEASURE: LENGTH': 'LENGTH', 'MEASURE: AREA': 'AREA',
+          'MEASURE: DISTANCE': 'DISTANCE', 'MEASURE: ANGLE': 'ANGLE',
+          'ID POINT': 'NEAREST',
         };
-        const nativeCommand = commandByLabel[label];
-        if (nativeCommand && dispatchKJDrawCommandInput(nativeEditor, nativeCommand)) {
-          setMessage('KJDraw native command: ' + nativeCommand + '. Complete its prompts in the KJDraw command workflow.');
+        if (commands[label]) { startCommand(commands[label]); return; }
+        const unsupported = ['PATH ARRAY', 'ARRAY: PATH', 'DONUT', 'WIPEOUT', 'REVISION CLOUD', 'GRADIENT', 'DIVIDE', 'OVERKILL', 'BLEND'];
+        if (unsupported.includes(label)) {
+          setMessage(label + ' does not have a matching native KJDraw interactive tool/command in the installed SDK. It has been stopped here rather than silently using the legacy SVG engine.');
           return;
         }
       }
-      if (action === 'dimension' || action === 'text' || action === 'open-manage' || action === 'open-insert' || action === 'open-annotate') {
-        const command = action === 'dimension' ? (label.includes('ALIGNED') ? 'DIMALIGNED' : 'DIMLINEAR')
-          : action === 'text' ? 'TEXT'
-          : action === 'open-manage' ? 'LAYER'
-          : action === 'open-insert' ? (label.includes('INSERT') ? 'INSERT' : 'BLOCK')
-          : label.includes('TABLE') ? 'TABLE'
-          : label.includes('LEADER') ? 'MLEADER'
-          : label.includes('TEXT') ? 'TEXTSTYLE'
-          : 'DIMSTYLE';
-        if (dispatchKJDrawCommandInput(nativeEditor, command)) {
-          setMessage('KJDraw native command: ' + command + '.');
-          return;
-        }
+
+      if (action === 'leader') { activateTool('leader', 'LEADER'); return; }
+      if (action === 'open-manage') {
+        nativeEditor.setOptions({ layers: true });
+        setMessage('KJDraw native Layers panel enabled. Manage visibility, lock state and current layer there.');
+        return;
+      }
+      if (action === 'open-insert') { startCommand('BLOCKINSERT'); return; }
+      if (action === 'open-annotate') {
+        if (label.includes('TEXT STYLE')) startCommand('TEXTSTYLE');
+        else if (label.includes('DIMENSION STYLE')) startCommand('DIMSTYLE');
+        else if (label.includes('LEADER')) activateTool('leader', 'LEADER');
+        else if (label.includes('TEXT')) activateTool('text', 'TEXT');
+        else activateTool('dimension', 'DIMENSION');
+        return;
+      }
+      if (action === 'text' && label.includes('STYLE')) { startCommand('TEXTSTYLE'); return; }
+      if (action === 'dimension' && label.includes('STYLE')) { startCommand('DIMSTYLE'); return; }
+      if (action === 'draw-revision-cloud') {
+        setMessage('Revision cloud is not yet exposed as an interactive KJDraw tool in this SDK version; no legacy SVG drawing was started.');
+        return;
       }
     }
     switch (action) {
