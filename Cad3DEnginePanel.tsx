@@ -78,7 +78,7 @@ type SnapPoint = { point: Point2D; kind: string; distance: number };
 const RUNNING_SNAP_MODES = ['ENDPOINT','MIDPOINT','CENTER','QUADRANT','INTERSECTION','PERPENDICULAR','TANGENT','NEAREST'] as const;
 type SelectedShape = Shape | null;
 
-function installAquaCadMetricGrid(editor: KJDrawEditor, drawingUnits: string): () => void {
+function installAquaCadMetricGrid(editor: KJDrawEditor, drawingUnits: string, visible: boolean): () => void {
   const renderer = editor.workbench.renderer as unknown as {
     canvas: HTMLCanvasElement;
     camera: { centerX: number; centerY: number; scale: number };
@@ -90,7 +90,7 @@ function installAquaCadMetricGrid(editor: KJDrawEditor, drawingUnits: string): (
   overlay.dataset.aquacadMetricGrid = 'true';
   Object.assign(overlay.style, {
     position: 'absolute', pointerEvents: 'none', zIndex: '4',
-    opacity: '1', display: 'block',
+    opacity: '1', display: visible ? 'block' : 'none',
   });
   parent.appendChild(overlay);
 
@@ -4349,7 +4349,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
             onReady={editor => {
               kjdrawEditorRef.current = editor;
               metricGridCleanupRef.current?.();
-              metricGridCleanupRef.current = installAquaCadMetricGrid(editor, units);
+              metricGridCleanupRef.current = installAquaCadMetricGrid(editor, units, gridVisible);
               editor.setOptions({ grid: false });
               editor.setTool('select');
               const canvas = editor.element.querySelector<HTMLCanvasElement>('canvas[data-canvas]');
