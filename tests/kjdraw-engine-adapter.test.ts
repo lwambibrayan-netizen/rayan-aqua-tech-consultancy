@@ -134,4 +134,30 @@ describe('AquaCAD KJDraw 2D document bridge', () => {
     expect(project.document.listEntities()).toHaveLength(0);
     expect(project.warnings).toHaveLength(2);
   });
+  it('exports valid compatibility geometry for native ellipses without losing exact ellipse parameters', async () => {
+    const project = createKJDrawProjectDocument('ellipse-round-trip-project');
+    await importAquaCadShapes(project, [{
+      id: 'ellipse-1',
+      type: 'polyline',
+      points: [],
+      layer: '0',
+      ellipse: {
+        center: { x: 8, y: 12 },
+        majorRadius: 10,
+        minorRadius: 4,
+        rotationRad: Math.PI / 6,
+      },
+    }]);
+    const [ellipse] = exportAquaCadShapes(project.document);
+    expect(ellipse.type).toBe('polyline');
+    expect(ellipse.points.length).toBe(65);
+    expect(ellipse.closed).toBe(true);
+    expect(ellipse.ellipse).toEqual({
+      center: { x: 8, y: 12 },
+      majorRadius: 10,
+      minorRadius: 4,
+      rotationRad: Math.PI / 6,
+    });
+  });
+
 });
