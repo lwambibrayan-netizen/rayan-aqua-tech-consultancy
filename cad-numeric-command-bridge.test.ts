@@ -50,6 +50,22 @@ describe('AquaCAD numeric drawing command bridge', () => {
     expect(result.shape?.radius).toBe(10);
   });
 
+  it('creates two-point and three-point circles without a radius prompt', () => {
+    let twoPoint = beginNumericDrawing('circle', 'two-point');
+    twoPoint = acceptNumericDrawingInput(twoPoint, '0,0').session!;
+    const twoPointResult = acceptNumericDrawingInput(twoPoint, '10,0');
+    expect(twoPointResult.shape?.radius).toBe(5);
+    expect(twoPointResult.shape?.points[0]).toEqual({ x: 5, y: 0 });
+
+    let threePoint = beginNumericDrawing('circle', 'three-point');
+    threePoint = acceptNumericDrawingInput(threePoint, '1,0').session!;
+    threePoint = acceptNumericDrawingInput(threePoint, '0,1').session!;
+    const threePointResult = acceptNumericDrawingInput(threePoint, '-1,0');
+    expect(threePointResult.shape?.radius).toBeCloseTo(1);
+    expect(threePointResult.shape?.points[0].x).toBeCloseTo(0);
+    expect(threePointResult.shape?.points[0].y).toBeCloseTo(0);
+  });
+
   it('builds ellipse and polygon geometry from numeric dimensions', () => {
     let ellipse = beginNumericDrawing('ellipse');
     ellipse = acceptNumericDrawingInput(ellipse, '0,0').session!;
