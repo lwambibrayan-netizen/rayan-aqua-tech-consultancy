@@ -4146,17 +4146,27 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
               editor.setTool('select');
               const canvas = editor.element.querySelector<HTMLCanvasElement>('canvas[data-canvas]');
               if (canvas) {
+                // Run after KJDraw's own pointer-up handler. Its native handler can
+                // otherwise publish an empty selection after a host-side pick. Use
+                // client coordinates converted to canvas-local CSS pixels: renderer
+                // selectBox explicitly consumes CSS pixels, not device pixels.
                 const pickWaterEntity = (event: PointerEvent) => {
                   if (event.button !== 0) return;
-                  const tolerance = 8;
-                  const ids = editor.workbench.renderer.selectBox(
-                    [event.offsetX + tolerance, event.offsetY + tolerance],
-                    [event.offsetX - tolerance, event.offsetY - tolerance],
-                  );
-                  if (ids.length) void editor.setSelection(ids);
+                  const rect = canvas.getBoundingClientRect();
+                  const x = event.clientX - rect.left;
+                  const y = event.clientY - rect.top;
+                  requestAnimationFrame(() => {
+                    if (kjdrawEditorRef.current !== editor || editor.disposed) return;
+                    const tolerance = 8;
+                    const ids = editor.workbench.renderer.selectBox(
+                      [x + tolerance, y + tolerance],
+                      [x - tolerance, y - tolerance],
+                    );
+                    if (ids.length) void editor.setSelection(ids);
+                  });
                 };
-                canvas.addEventListener('pointerup', pickWaterEntity);
-                editor.on('dispose', () => canvas.removeEventListener('pointerup', pickWaterEntity));
+                canvas.addEventListener('pointerup', pickWaterEntity, true);
+                editor.on('dispose', () => canvas.removeEventListener('pointerup', pickWaterEntity, true));
               }
               // KJDraw may become ready before imported water entities finish syncing.
               // Fit again after the editor has painted its real canvas dimensions so
