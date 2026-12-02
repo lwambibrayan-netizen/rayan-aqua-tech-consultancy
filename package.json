@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "vitest run && tsc --noEmit && vite build && node scripts/check-bundle-budget.mjs",
+    "build": "python3 -m pip install --user --disable-pip-version-check --quiet -r requirements-test.txt && vitest run --maxWorkers=2 --minWorkers=1 && tsc --noEmit && vite build && node scripts/check-bundle-budget.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "preview": "vite preview"
