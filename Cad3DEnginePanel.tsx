@@ -78,7 +78,7 @@ type SnapPoint = { point: Point2D; kind: string; distance: number };
 const RUNNING_SNAP_MODES = ['ENDPOINT','MIDPOINT','CENTER','QUADRANT','INTERSECTION','PERPENDICULAR','TANGENT','NEAREST'] as const;
 type SelectedShape = Shape | null;
 
-function installAquaCadMetricGrid(editor: KJDrawEditor): () => void {
+function installAquaCadMetricGrid(editor: KJDrawEditor, drawingUnits: string): () => void {
   const renderer = editor.workbench.renderer as unknown as {
     canvas: HTMLCanvasElement;
     camera: { centerX: number; centerY: number; scale: number };
@@ -124,7 +124,7 @@ function installAquaCadMetricGrid(editor: KJDrawEditor): () => void {
     const camera = renderer.camera;
     const scale = Number(camera.scale);
     if (!(scale > 0) || !Number.isFinite(scale)) return;
-    const documentUnits = String(editor.document?.units || 'meter').toLowerCase();
+    const documentUnits = String(drawingUnits || 'm').toLowerCase();
     const major = documentUnits === 'millimeter' || documentUnits === 'mm' ? 10 : 0.01;
     const minor = major / 5;
     const left = camera.centerX - width / (2 * scale);
@@ -1145,7 +1145,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         };
         if (view === '2d' && numericCommands[command] && editor) {
           const tool = numericCommands[command];
-          const method = tool === 'circle' && /DIAMETER/i.test(value) ? 'center-diameter' : 'center-radius';
+          const method = tool === 'circle' && /DIAMETER/i.test(value) ? 'center-diameter' : tool === 'circle' && /(?:2|TWO)[ -]?POINT/i.test(value) ? 'two-point' : tool === 'circle' && /(?:3|THREE)[ -]?POINT/i.test(value) ? 'three-point' : 'center-radius';
           startNumericDrawingCommand(tool, method);
           return;
         }
@@ -3278,7 +3278,6 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
       const activeProject = { ...project, document: editor.document };
       await importAquaCadShapes(activeProject, [{ ...shape, id: makeId(), layer }]);
       const nativeShapes = exportAquaCadShapes(editor.document).filter(item => !item.id.startsWith('water-')) as Shape[];
-      setHistory(current => pushHistory(current, nativeShapes));
       setKjdrawStats({ revision: editor.document.revision, entityCount: editor.document.listEntities().length });
       setSelectedShapeIds([]);
       setSelectedShapeId('');
@@ -4337,7 +4336,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
             onReady={editor => {
               kjdrawEditorRef.current = editor;
               metricGridCleanupRef.current?.();
-              metricGridCleanupRef.current = installAquaCadMetricGrid(editor);
+              metricGridCleanupRef.current = installAquaCadMetricGrid(editor, units);
               editor.setOptions({ grid: false });
               editor.setTool('select');
               const canvas = editor.element.querySelector<HTMLCanvasElement>('canvas[data-canvas]');
