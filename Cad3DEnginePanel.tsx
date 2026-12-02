@@ -4139,26 +4139,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
           .aquacad-kjdraw-viewport .kjwb .canvas-wrap { display: block !important; flex: 1 1 auto !important; width: 100% !important; height: 100% !important; min-height: 480px !important; }
           .aquacad-kjdraw-viewport .kjwb .canvas-wrap canvas { display: block !important; width: 100% !important; height: 100% !important; min-height: 480px !important; }
         `}</style>
-        {kjdrawProject && kjdrawViewport.width > 0 && <div className="aquacad-kjdraw-viewport" data-kjdraw-document-id={kjdrawProject.document.id} data-kjdraw-revision={kjdrawStats.revision} data-kjdraw-entity-count={kjdrawStats.entityCount} data-kjdraw-water-entity-count={waterCadToAquaCadShapes(waterCad, calibratedMetresPerUnit || 1).length} data-selected-water-id={selectedWaterId} style={{ position: 'absolute', left: kjdrawViewport.left, top: kjdrawViewport.top, width: kjdrawViewport.width, height: kjdrawViewport.height, zIndex: 4, pointerEvents: 'auto', overflow: 'hidden', display: view === '2d' ? 'block' : 'none' }}
-          onClickCapture={event => {
-            // Bridge canvas picking through KJDraw's public renderer hit-test API.
-            // This keeps selection reliable when the host hides KJDraw's own chrome
-            // and embeds only its canvas inside the AquaCAD V3 viewport.
-            const canvas = event.target instanceof HTMLCanvasElement
-              ? event.target
-              : (event.target as Element | null)?.closest?.('canvas[data-canvas]');
-            const editor = kjdrawEditorRef.current;
-            if (!canvas || !editor || !canvas.matches('canvas[data-canvas]')) return;
-            const bounds = canvas.getBoundingClientRect();
-            const x = event.clientX - bounds.left;
-            const y = event.clientY - bounds.top;
-            const tolerance = 6;
-            const ids = editor.workbench.renderer.selectBox(
-              [x + tolerance, y + tolerance],
-              [x - tolerance, y - tolerance],
-            );
-            if (ids.length) void editor.setSelection(ids);
-          }}>
+        {kjdrawProject && kjdrawViewport.width > 0 && <div className="aquacad-kjdraw-viewport" data-kjdraw-document-id={kjdrawProject.document.id} data-kjdraw-revision={kjdrawStats.revision} data-kjdraw-entity-count={kjdrawStats.entityCount} data-kjdraw-water-entity-count={waterCadToAquaCadShapes(waterCad, calibratedMetresPerUnit || 1).length} data-selected-water-id={selectedWaterId} style={{ position: 'absolute', left: kjdrawViewport.left, top: kjdrawViewport.top, width: kjdrawViewport.width, height: kjdrawViewport.height, zIndex: 4, pointerEvents: 'auto', overflow: 'hidden', display: view === '2d' ? 'block' : 'none' }}>
           <KJDraw ref={kjdrawEditorRef} document={kjdrawProject.document} locale="en" theme="dark" layout="focus" toolbar={false} layers={false} properties={false} grid={true} title="AquaCAD 2D" style={{ width: '100%', height: '100%' }}
             onReady={editor => {
               kjdrawEditorRef.current = editor;
