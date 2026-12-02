@@ -2709,7 +2709,9 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         'dimension': 'dimension',
         'text': 'text',
       };
-      const nativeTool = nativeTools[action];
+      const nativeTool = action === 'draw-line' && label === 'RAY' ? 'ray'
+        : action === 'draw-line' && (label === 'CONSTRUCTION LINE' || label === 'XLINE') ? 'xline'
+        : nativeTools[action];
       if (nativeTool) {
         nativeEditor.setTool(nativeTool as Parameters<KJDrawEditor['setTool']>[0]);
         setMessage('KJDraw native ' + nativeTool.toUpperCase() + ' tool active.');
@@ -2730,8 +2732,8 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         return;
       }
       if (action === 'leader') {
-        nativeEditor.setTool('text' as Parameters<KJDrawEditor['setTool']>[0]);
-        setMessage('KJDraw text tool active. Leader-specific arrow/landing workflow is not yet exposed by the KJDraw tool API.');
+        if (dispatchKJDrawCommandInput(nativeEditor, 'MLEADER')) setMessage('KJDraw native MLEADER command started.');
+        else setMessage('KJDraw command input is not available for MLEADER.');
         return;
       }
       if (action === 'open-modify') {
@@ -2762,9 +2764,15 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
           return;
         }
       }
-      if (action === 'dimension' || action === 'text' || action === 'open-manage' || action === 'open-insert') {
+      if (action === 'dimension' || action === 'text' || action === 'open-manage' || action === 'open-insert' || action === 'open-annotate') {
         const command = action === 'dimension' ? (label.includes('ALIGNED') ? 'DIMALIGNED' : 'DIMLINEAR')
-          : action === 'text' ? 'TEXT' : action === 'open-manage' ? 'LAYER' : 'BLOCK';
+          : action === 'text' ? 'TEXT'
+          : action === 'open-manage' ? 'LAYER'
+          : action === 'open-insert' ? (label.includes('INSERT') ? 'INSERT' : 'BLOCK')
+          : label.includes('TABLE') ? 'TABLE'
+          : label.includes('LEADER') ? 'MLEADER'
+          : label.includes('TEXT') ? 'TEXTSTYLE'
+          : 'DIMSTYLE';
         if (dispatchKJDrawCommandInput(nativeEditor, command)) {
           setMessage('KJDraw native command: ' + command + '.');
           return;
