@@ -345,17 +345,23 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     let point = screenToWorld(event.nativeEvent.offsetX, event.nativeEvent.offsetY);
     cursorWorldRef.current = point; setCursorReadout(point);
     if (toolRef.current === 'select') {
+      snapRef.current = null;
       selectionDragRef.current = { start: point, end: point };
       event.currentTarget.setPointerCapture(event.pointerId); render();
       return;
     }
-    if (gridSnapEnabled) { const step = adaptiveGrid(viewRef.current.scale).minor; point = { x: Math.round(point.x / step) * step, y: Math.round(point.y / step) * step }; }
     const activeSession = commandSessionRef.current;
-    if (activeSession?.points.length) point = constrainPoint(activeSession.points[activeSession.points.length - 1], point, orthoEnabled, polarEnabled);
+    const startPoint = activeSession?.points[activeSession.points.length - 1];
+    const trackedRaw = startPoint ? constrainPoint(startPoint, point, orthoEnabled, polarEnabled) : point;
     const snapShapes = shapesRef.current as CanvasShape[];
-    const nearest = objectSnapEnabled ? findObjectSnap(point, snapShapes, viewRef.current.scale, 12) : null;
-    if (nearest) { point = nearest.point; snapRef.current = { point, kind: nearest.kind }; }
-    else snapRef.current = null;
+    const nearest = objectSnapEnabled ? findObjectSnap(trackedRaw, snapShapes, viewRef.current.scale, 12) : null;
+    if (nearest) {
+      point = nearest.point; snapRef.current = { point, kind: nearest.kind };
+    } else {
+      snapRef.current = null;
+      if (gridSnapEnabled) { const step = adaptiveGrid(viewRef.current.scale).minor; point = { x: Math.round(point.x / step) * step, y: Math.round(point.y / step) * step }; }
+      if (startPoint) point = constrainPoint(startPoint, point, orthoEnabled, polarEnabled);
+    }
     cursorWorldRef.current = point; setCursorReadout(point);
     const session = commandSessionRef.current ?? beginOcctCommand(toolRef.current === 'rect' ? 'rectangle' : toolRef.current);
     const result = acceptOcctCommandPoint(session, point, () => 'occt-' + crypto.randomUUID(), activeLayerRef.current);
@@ -395,11 +401,12 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
         selectionDragRef.current = { ...selectionDragRef.current, end: point };
       } else if (toolRef.current !== 'select') {
         const session = commandSessionRef.current;
+        const startPoint = session?.points[session.points.length - 1];
+        const trackedRaw = startPoint ? constrainPoint(startPoint, point, orthoEnabled, polarEnabled) : point;
+        const nearest = objectSnapEnabled ? findObjectSnap(trackedRaw, shapesRef.current as CanvasShape[], viewRef.current.scale, 12) : null;
         const snapStep = adaptiveGrid(viewRef.current.scale).minor;
         const gridPoint = gridSnapEnabled ? { x: Math.round(point.x / snapStep) * snapStep, y: Math.round(point.y / snapStep) * snapStep } : point;
-        const constrained = session?.points.length ? constrainPoint(session.points[session.points.length - 1], gridPoint, orthoEnabled, polarEnabled) : gridPoint;
-        const nearest = objectSnapEnabled ? findObjectSnap(constrained, shapesRef.current as CanvasShape[], viewRef.current.scale, 12) : null;
-        const trackedPoint = nearest?.point ?? constrained;
+        const trackedPoint = nearest?.point ?? (startPoint ? constrainPoint(startPoint, gridPoint, orthoEnabled, polarEnabled) : gridPoint);
         cursorWorldRef.current = trackedPoint; setCursorReadout(trackedPoint);
         snapRef.current = nearest ? { point: nearest.point, kind: nearest.kind } : null;
       } else {
@@ -415,7 +422,6 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       const dx = Math.abs(event.nativeEvent.offsetX - worldToScreen(drag.start, canvasRef.current!.clientWidth, canvasRef.current!.clientHeight).x);
       const dy = Math.abs(event.nativeEvent.offsetY - worldToScreen(drag.start, canvasRef.current!.clientWidth, canvasRef.current!.clientHeight).y);
       if (dx + dy < 6) {
-        const hit = findObjectSnap(drag.end, shapesRef.current as CanvasShape[], viewRef.current.scale, 9);
         selectedIdsRef.current = new Set(selectAtPoint(shapesRef.current as CanvasShape[], drag.end, viewRef.current.scale, 10));
       } else selectedIdsRef.current = new Set(selectByWindow(shapesRef.current as CanvasShape[], drag.start, drag.end));
       selectionDragRef.current = null; setSelectionVersion(value => value + 1);
