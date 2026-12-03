@@ -68,6 +68,6 @@ describe('OCCT 2D drafting geometry adapter', () => {
       { id: 'l1', type: 'line', points: [{ x: 0, y: 0 }, { x: 1, y: 0 }] },
     ])).rejects.toThrow('tessellation failed');
     expect(kernel.release).toHaveBeenCalledWith(30);
-    expect(worker.release).toHaveBeenCalledWith(21);
+    expect(kernel.release).toHaveBeenCalledWith(21);
   });
 });
