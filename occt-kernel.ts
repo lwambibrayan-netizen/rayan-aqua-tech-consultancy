@@ -34,8 +34,20 @@ export async function getOcctWorker():Promise<OcctWorkerInstance> {
   if(!workerPromise){
     workerPromise=import('occt-wasm/worker').then(async({OcctWorker})=>{
       const override=import.meta.env.VITE_OCCT_WASM_URL?.trim();
-      const instance=await OcctWorker.spawn({wasm:override||wasmAssetUrl});
-      worker=instance;return instance;
+      const kernelWorker=new Worker(new URL('./occt-kernel-worker.ts',import.meta.url),{type:'module'});
+      kernelWorker.addEventListener('error',event=>{
+        console.error('[AquaCAD OCCT worker error]',event.message||'Worker failed to initialize.');
+      });
+      kernelWorker.addEventListener('messageerror',()=>{
+        console.error('[AquaCAD OCCT worker error] Worker message could not be deserialized.');
+      });
+      try {
+        const instance=await OcctWorker.spawn({wasm:override||wasmAssetUrl,worker:kernelWorker});
+        worker=instance;return instance;
+      } catch(error) {
+        kernelWorker.terminate();
+        throw error;
+      }
     }).catch(error=>{workerPromise=null;throw error;});
   }
   return workerPromise;
