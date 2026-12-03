@@ -46,6 +46,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
   const snapRef = useRef<{ point: Occt2DPoint; kind: string } | null>(null);
   const selectionDragRef = useRef<{ start: Occt2DPoint; end: Occt2DPoint } | null>(null);
   const selectedIdsRef = useRef<Set<string>>(new Set());
+  const activeLayerRef = useRef('0');
   const [status, setStatus] = useState('Open CASCADE 2D drafting ready.');
   const [tool, setTool] = useState<Tool>('select');
   const [geometryReady, setGeometryReady] = useState(false);
@@ -150,6 +151,17 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
         const incoming = data.shapes as Shape[];
         shapesRef.current = incoming;
         documentStoreRef.current = createOcct2DDocumentStore(incoming);
+        if (typeof data.currentLayer === 'string' && data.currentLayer.trim()) activeLayerRef.current = data.currentLayer;
+        if (Array.isArray(data.selectedIds)) {
+          selectedIdsRef.current = new Set(data.selectedIds.filter((id: unknown): id is string => typeof id === 'string'));
+          setSelectionVersion(value => value + 1);
+        }
+        const settings = data.settings || {};
+        if (typeof settings.GRID === 'boolean') setGridVisible(settings.GRID);
+        if (typeof settings.OSNAP === 'boolean') setObjectSnapEnabled(settings.OSNAP);
+        if (typeof settings.SNAP === 'boolean') setGridSnapEnabled(settings.SNAP);
+        if (typeof settings.ORTHO === 'boolean') setOrthoEnabled(settings.ORTHO);
+        if (typeof settings.POLAR === 'boolean') setPolarEnabled(settings.POLAR);
         onShapesChange(incoming.filter(shape => !shape.id.startsWith('water-')));
       }
       if (data?.type === 'AQUACAD_SETTING') {
@@ -353,7 +365,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     if (nearest) { point = nearest.point; snapRef.current = { point, kind: nearest.kind }; }
     else snapRef.current = null;
     const session = commandSessionRef.current ?? beginOcctCommand(toolRef.current === 'rect' ? 'rectangle' : toolRef.current);
-    const result = acceptOcctCommandPoint(session, point, () => 'occt-' + crypto.randomUUID());
+    const result = acceptOcctCommandPoint(session, point, () => 'occt-' + crypto.randomUUID(), activeLayerRef.current);
     if (result.status === 'prompt') {
       commandSessionRef.current = result.session;
       setStatus(toolRef.current.toUpperCase() + ': ' + result.session.prompt + '.');
@@ -435,7 +447,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       return;
     }
     try {
-      const result = acceptOcctCommandPoint(session, point, () => 'occt-' + crypto.randomUUID());
+      const result = acceptOcctCommandPoint(session, point, () => 'occt-' + crypto.randomUUID(), activeLayerRef.current);
       if (result.status === 'prompt') {
         commandSessionRef.current = result.session;
         setStatus(toolRef.current.toUpperCase() + ': ' + result.session.prompt + '.');
