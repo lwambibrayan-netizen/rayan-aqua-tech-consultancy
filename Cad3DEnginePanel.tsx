@@ -429,6 +429,7 @@ function findSnap(svg: SVGSVGElement, cursor: Point2D, shapes: Shape[], enabled:
 
 export default function Cad3DEnginePanel({ projectId, projectName, initialData, gisFeatures = [], linkedEpanetInp = '', linkedEpanetSimulation, linkedEpanetIdMap, linkedEpanetUpdatedAt, onSendToEpanet, onSave, onExitWorkspace }: Props) {
   const kjdrawEditorRef = useRef<KJDrawEditor | null>(null);
+  const kjdrawOverlayRef = useRef<HTMLDivElement>(null);
   const waterCadSyncBusyRef = useRef(false);
   const waterCadSyncPendingRef = useRef(false);
   const lastWaterSyncFitProjectRef = useRef<KJDrawProjectDocument | null>(null);
@@ -946,6 +947,10 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
           case 'QP': setRibbonTab('Manage'); setMessage('Quick properties are available in the Manage workspace panel.'); break;
           default: setMessage(String(data.key || 'CAD setting') + ' toggled in the V3 shell; this display preference is not persisted by the project engine yet.');
         }
+        return;
+      }
+      if (data.type === 'AQUACAD_OVERLAY_OCCLUSION') {
+        if (kjdrawOverlayRef.current) kjdrawOverlayRef.current.style.visibility = data.open ? 'hidden' : 'visible';
         return;
       }
       if (data.type === 'AQUACAD_VIEWPORT_RECT') {
@@ -4291,7 +4296,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
           .aquacad-kjdraw-viewport .kjwb .canvas-wrap { display: block !important; flex: 1 1 auto !important; width: 100% !important; height: 100% !important; min-height: 480px !important; }
           .aquacad-kjdraw-viewport .kjwb .canvas-wrap canvas { display: block !important; width: 100% !important; height: 100% !important; min-height: 480px !important; }
         `}</style>
-        {kjdrawProject && kjdrawViewport.width > 0 && <div className="aquacad-kjdraw-viewport" data-kjdraw-document-id={kjdrawProject.document.id} data-kjdraw-revision={kjdrawStats.revision} data-kjdraw-entity-count={kjdrawStats.entityCount} data-kjdraw-water-entity-count={waterCadToAquaCadShapes(waterCad, calibratedMetresPerUnit || 1).length} data-selected-water-id={selectedWaterId} style={{ position: 'absolute', left: kjdrawViewport.left, top: kjdrawViewport.top, width: kjdrawViewport.width, height: kjdrawViewport.height, zIndex: 4, pointerEvents: 'auto', overflow: 'hidden', display: view === '2d' ? 'block' : 'none' }}>
+        {kjdrawProject && kjdrawViewport.width > 0 && <div ref={kjdrawOverlayRef} className="aquacad-kjdraw-viewport" data-kjdraw-document-id={kjdrawProject.document.id} data-kjdraw-revision={kjdrawStats.revision} data-kjdraw-entity-count={kjdrawStats.entityCount} data-kjdraw-water-entity-count={waterCadToAquaCadShapes(waterCad, calibratedMetresPerUnit || 1).length} data-selected-water-id={selectedWaterId} style={{ position: 'absolute', left: kjdrawViewport.left, top: kjdrawViewport.top, width: kjdrawViewport.width, height: kjdrawViewport.height, zIndex: 4, pointerEvents: 'auto', overflow: 'hidden', display: view === '2d' ? 'block' : 'none' }}>
           <KJDraw ref={kjdrawEditorRef} sdk={kjdrawProject.sdk} document={kjdrawProject.document} locale="en" theme="light" layout="focus" toolbar={false} layers={false} properties={false} grid={true} title="AquaCAD 2D" style={{ width: '100%', height: '100%', backgroundColor: '#85898D' }}
             onReady={editor => {
               kjdrawEditorRef.current = editor;
@@ -4303,78 +4308,56 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
               renderer.setTheme('light');
               renderer.setBackground('#85898D');
               renderer.setGrid(true);
-              const gridContext = renderer.context;
-              const nativeFillRect = gridContext.fillRect.bind(gridContext);
+              const canvas = editor.element.querySelector<HTMLCanvasElement>('canvas[data-canvas]');
+              // Paint after KJDraw's frame render; do not depend on its private
+              // one-pixel grid-dot implementation, which changes between versions.
               const nativeRender = renderer.render.bind(renderer);
               renderer.render = (() => {
-                let metricGridDrawn = false;
-                gridContext.fillRect = (x: number, y: number, width: number, height: number) => {
-                  // KJDraw's light theme can change the grid-dot colour between releases.
-                  // Detect the native one-pixel grid pass by geometry, not a brittle
-                  // hard-coded fillStyle, so our metric grid is actually painted.
-                  const isNativeGridDot = width <= 2 && height <= 2 && width > 0 && height > 0;
-                  if (isNativeGridDot) {
-                    if (!metricGridDrawn) {
-                      metricGridDrawn = true;
-                      const viewWidth = canvas?.clientWidth || editor.element.clientWidth || 1;
-                      const viewHeight = canvas?.clientHeight || editor.element.clientHeight || 1;
-                      const lower = renderer.screenToWorld([0, viewHeight]);
-                      const upper = renderer.screenToWorld([viewWidth, 0]);
-                      const metresPerDrawingUnit = Math.max(1e-9, calibratedMetresPerUnit || 1);
-                      const minorStep = 0.2 / metresPerDrawingUnit;
-                      const majorStep = 1 / metresPerDrawingUnit;
-                      const xStart = Math.ceil(lower[0] / minorStep);
-                      const xEnd = Math.floor(upper[0] / minorStep);
-                      const yStart = Math.ceil(lower[1] / minorStep);
-                      const yEnd = Math.floor(upper[1] / minorStep);
-                      const pixelRatio = canvas ? canvas.width / Math.max(1, viewWidth) : 1;
-                      gridContext.save();
-                      gridContext.lineWidth = 1 / Math.max(1, pixelRatio);
-                      gridContext.strokeStyle = '#B5BBC0';
-                      gridContext.globalAlpha = 0.82;
-                      gridContext.beginPath();
-                      for (let index = xStart; index <= xEnd && index - xStart < 2500; index++) {
-                        if (index % 5 === 0) continue;
-                        const screenX = renderer.worldToScreen([index * minorStep, 0])[0];
-                        gridContext.moveTo(screenX, 0);
-                        gridContext.lineTo(screenX, viewHeight);
-                      }
-                      for (let index = yStart; index <= yEnd && index - yStart < 2500; index++) {
-                        if (index % 5 === 0) continue;
-                        const screenY = renderer.worldToScreen([0, index * minorStep])[1];
-                        gridContext.moveTo(0, screenY);
-                        gridContext.lineTo(viewWidth, screenY);
-                      }
-                      gridContext.stroke();
-                      gridContext.strokeStyle = '#D5D9DC';
-                      gridContext.globalAlpha = 0.95;
-                      gridContext.beginPath();
-                      const majorXStart = Math.ceil(lower[0] / majorStep);
-                      const majorYStart = Math.ceil(lower[1] / majorStep);
-                      for (let index = majorXStart; index <= Math.floor(upper[0] / majorStep) && index - majorXStart < 2500; index++) {
-                        const screenX = renderer.worldToScreen([index * majorStep, 0])[0];
-                        gridContext.moveTo(screenX, 0);
-                        gridContext.lineTo(screenX, viewHeight);
-                      }
-                      for (let index = majorYStart; index <= Math.floor(upper[1] / majorStep) && index - majorYStart < 2500; index++) {
-                        const screenY = renderer.worldToScreen([0, index * majorStep])[1];
-                        gridContext.moveTo(0, screenY);
-                        gridContext.lineTo(viewWidth, screenY);
-                      }
-                      gridContext.stroke();
-                      gridContext.restore();
-                    }
-                    return;
-                  }
-                  nativeFillRect(x, y, width, height);
-                };
-                try {
-                  return nativeRender();
-                } finally {
-                  gridContext.fillRect = nativeFillRect;
+                const result = nativeRender();
+                const context = renderer.context;
+                const viewWidth = canvas?.clientWidth || editor.element.clientWidth || 1;
+                const viewHeight = canvas?.clientHeight || editor.element.clientHeight || 1;
+                if (viewWidth <= 1 || viewHeight <= 1) return result;
+                const lower = renderer.screenToWorld([0, viewHeight]);
+                const upper = renderer.screenToWorld([viewWidth, 0]);
+                const metresPerDrawingUnit = Math.max(1e-9, calibratedMetresPerUnit || 1);
+                const minorStep = 0.2 / metresPerDrawingUnit;
+                const majorStep = 1 / metresPerDrawingUnit;
+                const pixelRatio = canvas ? canvas.width / Math.max(1, viewWidth) : 1;
+                context.save();
+                context.lineWidth = 1 / Math.max(1, pixelRatio);
+                context.strokeStyle = '#B5BBC0';
+                context.globalAlpha = 0.58;
+                context.beginPath();
+                const xStart = Math.ceil(lower[0] / minorStep), xEnd = Math.floor(upper[0] / minorStep);
+                const yStart = Math.ceil(lower[1] / minorStep), yEnd = Math.floor(upper[1] / minorStep);
+                for (let index = xStart; index <= xEnd && index - xStart < 1800; index++) {
+                  if (index % 5 === 0) continue;
+                  const x = renderer.worldToScreen([index * minorStep, 0])[0];
+                  context.moveTo(x, 0); context.lineTo(x, viewHeight);
                 }
+                for (let index = yStart; index <= yEnd && index - yStart < 1800; index++) {
+                  if (index % 5 === 0) continue;
+                  const y = renderer.worldToScreen([0, index * minorStep])[1];
+                  context.moveTo(0, y); context.lineTo(viewWidth, y);
+                }
+                context.stroke();
+                context.strokeStyle = '#D5D9DC';
+                context.globalAlpha = 0.9;
+                context.beginPath();
+                const majorXStart = Math.ceil(lower[0] / majorStep), majorYStart = Math.ceil(lower[1] / majorStep);
+                for (let index = majorXStart; index <= Math.floor(upper[0] / majorStep) && index - majorXStart < 1800; index++) {
+                  const x = renderer.worldToScreen([index * majorStep, 0])[0];
+                  context.moveTo(x, 0); context.lineTo(x, viewHeight);
+                }
+                for (let index = majorYStart; index <= Math.floor(upper[1] / majorStep) && index - majorYStart < 1800; index++) {
+                  const y = renderer.worldToScreen([0, index * majorStep])[1];
+                  context.moveTo(0, y); context.lineTo(viewWidth, y);
+                }
+                context.stroke();
+                context.restore();
+                return result;
               }) as typeof renderer.render;
-              const canvas = editor.element.querySelector<HTMLCanvasElement>('canvas[data-canvas]');
               if (canvas) {
                 // Run after KJDraw's own pointer-up handler. Its native handler can
                 // otherwise publish an empty selection after a host-side pick. Use
