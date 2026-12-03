@@ -69,7 +69,17 @@ jobs:
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
       - name: Run browser end-to-end tests
-        run: npx playwright test
+        run: |
+          mkdir -p test-results
+          npx playwright test
+      - name: Upload browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-e2e-evidence
+          path: test-results/**
+          if-no-files-found: ignore
+          retention-days: 2
       - name: Record browser runner storage after tests
         if: always()
         run: |
