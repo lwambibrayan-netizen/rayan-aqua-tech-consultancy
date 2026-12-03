@@ -56,12 +56,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Reclaim runner disk space and record capacity
-        run: |
-          df -h
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android /opt/hostedtoolcache/CodeQL
-          npm cache clean --force
-          df -h
+      - name: Record browser runner capacity
+        run: df -h
       - name: Install application dependencies
         run: npm ci --no-audit --no-fund
       - name: Install Playwright test runner
