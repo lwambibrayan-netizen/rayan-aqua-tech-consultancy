@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { PointerEvent as ReactPointerEvent, WheelEvent as ReactWheelEvent } from 'react';
 import { buildOcct2DGeometry, type Occt2DEntity, type Occt2DPoint } from './occt-2d-drafting';
-import type { Shape } from './occt-2d-types';
+type Shape = { id: string; type: 'line' | 'polyline' | 'rect' | 'circle'; points: Occt2DPoint[]; radius?: number; bulges?: number[]; layer: string; closed?: boolean; };
 
 type Props = {
   targetWindow: Window;
@@ -201,11 +202,11 @@ export default function Occt2DDraftingViewport({ targetWindow, hostOrigin, initi
     if (!canvas) return;
     const observer = new ResizeObserver(render);
     observer.observe(canvas);
-    const frame = () => { render(); rafRef.current = requestAnimationFrame(frame); };
-    const rafRef = { current: 0 };
-    rafRef.current = requestAnimationFrame(frame);
-    return () => { observer.disconnect(); cancelAnimationFrame(rafRef.current); void geometryReleaseRef.current?.(); };
+    render();
+    return () => observer.disconnect();
   }, [render]);
+
+  useEffect(() => () => { void geometryReleaseRef.current?.(); }, []);
 
   const screenToWorld = (x: number, y: number): Occt2DPoint => {
     const canvas = canvasRef.current!;
@@ -217,7 +218,7 @@ export default function Occt2DDraftingViewport({ targetWindow, hostOrigin, initi
     };
   };
 
-  const pointerDown = (event: React.PointerEvent<HTMLCanvasElement>) => {
+  const pointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     if (event.button === 1 || event.button === 2) {
       panRef.current = { x: viewRef.current.ox, y: viewRef.current.oy, dragging: true, lastX: event.clientX, lastY: event.clientY };
       event.currentTarget.setPointerCapture(event.pointerId); return;
@@ -250,7 +251,7 @@ export default function Occt2DDraftingViewport({ targetWindow, hostOrigin, initi
     }
   };
   const pointerUp = () => { panRef.current.dragging = false; };
-  const wheel = (event: React.WheelEvent<HTMLCanvasElement>) => {
+  const wheel = (event: ReactWheelEvent<HTMLCanvasElement>) => {
     event.preventDefault();
     viewRef.current.scale = Math.max(2, Math.min(500, viewRef.current.scale * (event.deltaY < 0 ? 1.12 : 0.89)));
   };
