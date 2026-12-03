@@ -147,7 +147,7 @@ test('AquaCAD V3 shell routes real 2D drafting, properties, undo and persistence
   await frame.locator('#ci').press('Enter');
   await expect(page.locator('.aquacad-kjdraw-viewport')).toHaveAttribute('data-kjdraw-entity-count', '7');
 
-  await page.locator('.aquacad-shell').getByRole('button', { name: 'Save', exact: true }).click();
+  await frame.getByRole('button', { name: 'Save', exact: true }).click();
   await expect.poll(() => workspace.getSavedCadDocument()?.kjdrawDocument ?? '').toContain('CIRCLE');
   await expect.poll(() => workspace.getSavedCadDocument()?.kjdrawDocument ?? '').toContain('LWPOLYLINE');
   await expect.poll(() => workspace.getSavedCadDocument()?.kjdrawDocument ?? '').toContain('LINE');
