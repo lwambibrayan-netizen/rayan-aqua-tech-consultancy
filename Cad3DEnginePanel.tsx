@@ -2079,15 +2079,19 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
   }
 
   async function saveDrawing() {
-    const geometryIssues = validateCadEntities(shapes);
+    // KJDraw is the authoritative 2D editor. Mirror its live native entities into
+    // the compatibility shape model before validation and project persistence.
+    const drawingShapes = kjdrawProject ? exportAquaCadShapes(kjdrawProject.document) as Shape[] : shapes;
+    const geometryIssues = validateCadEntities(drawingShapes);
     if (geometryIssues.length) {
       setMessage('Save blocked by CAD geometry validation: ' + geometryIssues.slice(0, 5).join(' '));
       return;
     }
     setBusy(true);
     try {
+      setShapes(drawingShapes);
       await onSave({
-        shapes,
+        shapes: drawingShapes,
         waterCad,
         terrainGrid,
         occtStepModels,
