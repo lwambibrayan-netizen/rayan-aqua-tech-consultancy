@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+import {
+  adaptiveGrid, canvasToWorld, constrainPoint, findObjectSnap, selectByWindow, worldToCanvas, zoomAt,
+  type CanvasShape,
+} from '../occt-cad-canvas-core';
+
+const shapes: CanvasShape[] = [
+  { id: 'line-a', type: 'line', points: [{ x: 0, y: 0 }, { x: 10, y: 0 }] },
+  { id: 'line-b', type: 'line', points: [{ x: 5, y: -5 }, { x: 5, y: 5 }] },
+  { id: 'circle-a', type: 'circle', points: [{ x: 20, y: 0 }], radius: 5 },
+  { id: 'rect-a', type: 'rect', points: [{ x: 30, y: 0 }, { x: 40, y: 10 }] },
+];
+
+describe('OCCT CAD canvas coordinate and interaction core', () => {
+  it('round-trips world and canvas coordinates with offset and scale', () => {
+    const view = { scale: 64, ox: 125, oy: -48 };
+    const world = { x: 12.5, y: -7.25 };
+    const screen = worldToCanvas(world, 1200, 800, view);
+    expect(canvasToWorld(screen, 1200, 800, view).x).toBeCloseTo(world.x);
+    expect(canvasToWorld(screen, 1200, 800, view).y).toBeCloseTo(world.y);
+  });
+  it('keeps the world point under the cursor fixed when zooming', () => {
+    const view = { scale: 48, ox: 90, oy: -20 }, cursor = { x: 310, y: 275 };
+    const before = canvasToWorld(cursor, 900, 600, view);
+    const afterView = zoomAt(view, cursor, 900, 600, 1.5);
+    const after = canvasToWorld(cursor, 900, 600, afterView);
+    expect(after.x).toBeCloseTo(before.x);
+    expect(after.y).toBeCloseTo(before.y);
+  });
+  it('chooses readable adaptive grid spacing at wide zoom levels', () => {
+    const near = adaptiveGrid(100), far = adaptiveGrid(5);
+    expect(near.minor * 100).toBeGreaterThanOrEqual(20);
+    expect(far.minor).toBeGreaterThan(near.minor);
+    expect(near.major).toBe(near.minor * 5);
+  });
+  it('detects endpoint midpoint center intersection perpendicular and tangent snaps', () => {
+    expect(findObjectSnap({ x: 0.02, y: 0.01 }, shapes, 100)?.kind).toBe('endpoint');
+    expect(findObjectSnap({ x: 5, y: 0.02 }, shapes, 100)?.kind).toBe('intersection');
+    expect(findObjectSnap({ x: 5, y: 0.03 }, [shapes[0]], 100)?.kind).toBe('midpoint');
+    expect(findObjectSnap({ x: 20.01, y: 0 }, shapes, 100)?.kind).toBe('center');
+    expect(findObjectSnap({ x: 7, y: 0.1 }, [shapes[0]], 100)?.kind).toBe('perpendicular');
+    expect(findObjectSnap({ x: 30, y: 0 }, [shapes[2]], 100)?.kind).toBe('tangent');
+  });
+  it('applies orthographic and 15-degree polar tracking without changing segment length', () => {
+    expect(constrainPoint({ x: 0, y: 0 }, { x: 4, y: 2 }, true, false)).toEqual({ x: 4, y: 0 });
+    const polar = constrainPoint({ x: 0, y: 0 }, { x: 4, y: 2 }, false, true);
+    expect(Math.hypot(polar.x, polar.y)).toBeCloseTo(Math.hypot(4, 2));
+    expect(Math.atan2(polar.y, polar.x) * 180 / Math.PI).toBeCloseTo(30);
+  });
+  it('uses left-to-right window containment and right-to-left crossing overlap', () => {
+    const window = selectByWindow(shapes, { x: 29, y: -1 }, { x: 41, y: 11 });
+    const crossing = selectByWindow(shapes, { x: 41, y: 11 }, { x: 29, y: -1 });
+    expect(window).toContain('rect-a');
+    expect(window).not.toContain('circle-a');
+    expect(crossing).toContain('rect-a');
+  });
+});
