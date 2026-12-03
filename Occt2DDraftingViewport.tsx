@@ -3,6 +3,7 @@ import type { PointerEvent as ReactPointerEvent, WheelEvent as ReactWheelEvent }
 import { buildOcct2DGeometry, type Occt2DEntity, type Occt2DPoint } from './occt-2d-drafting';
 import { getOcctWorker } from './occt-kernel';
 import { acceptOcctCommandPoint, beginOcctCommand, resolveOcctCommand, type OcctCommandSession } from './occt-cad-command-core';
+import { commitOcct2DEntities, createOcct2DDocumentStore, redoOcct2DDocument, undoOcct2DDocument } from './occt-2d-document';
 type Shape = { id: string; type: 'line' | 'polyline' | 'rect' | 'circle'; points: Occt2DPoint[]; radius?: number; bulges?: number[]; layer: string; closed?: boolean; };
 
 type Props = {
@@ -37,8 +38,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
   const shapesRef = useRef<Shape[]>(initialShapes);
   const pathsRef = useRef<Occt2DPoint[][]>([]);
   const geometryReleaseRef = useRef<(() => Promise<void>) | null>(null);
-  const historyRef = useRef<Shape[][]>([initialShapes]);
-  const historyIndexRef = useRef(0);
+  const documentStoreRef = useRef(createOcct2DDocumentStore(initialShapes));
   const toolRef = useRef<Tool>('select');
   const commandSessionRef = useRef<OcctCommandSession | null>(null);
   const panRef = useRef({ x: 0, y: 0, dragging: false, lastX: 0, lastY: 0 });
@@ -52,10 +52,8 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
   const [gridSnapEnabled, setGridSnapEnabled] = useState(true);
 
   const publish = useCallback((next: Shape[]) => {
+    documentStoreRef.current = commitOcct2DEntities(documentStoreRef.current, next);
     shapesRef.current = next;
-    historyRef.current = historyRef.current.slice(0, historyIndexRef.current + 1);
-    historyRef.current.push(next);
-    historyIndexRef.current = historyRef.current.length - 1;
     onShapesChange(next.filter(shape => !shape.id.startsWith('water-')));
   }, [onShapesChange]);
 
@@ -74,9 +72,10 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     const spec = resolveOcctCommand(input);
     if (spec) { setActiveTool(spec.id === 'rectangle' ? 'rect' : spec.id); return; }
     if (command === 'U' || command === 'UNDO') {
-      if (historyIndexRef.current > 0) {
-        historyIndexRef.current--;
-        const next = historyRef.current[historyIndexRef.current];
+      const nextStore = undoOcct2DDocument(documentStoreRef.current);
+      if (nextStore !== documentStoreRef.current) {
+        documentStoreRef.current = nextStore;
+        const next = nextStore.document.entities.map(entity => ({ ...entity, points: [...entity.points] })) as Shape[];
         shapesRef.current = next;
         onShapesChange(next);
         setStatus('Undo completed.');
@@ -84,9 +83,10 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       return;
     }
     if (command === 'REDO') {
-      if (historyIndexRef.current < historyRef.current.length - 1) {
-        historyIndexRef.current++;
-        const next = historyRef.current[historyIndexRef.current];
+      const nextStore = redoOcct2DDocument(documentStoreRef.current);
+      if (nextStore !== documentStoreRef.current) {
+        documentStoreRef.current = nextStore;
+        const next = nextStore.document.entities.map(entity => ({ ...entity, points: [...entity.points] })) as Shape[];
         shapesRef.current = next;
         onShapesChange(next);
         setStatus('Redo completed.');
@@ -140,8 +140,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       if (data?.type === 'AQUACAD_ENGINE_SYNC' && Array.isArray(data.shapes)) {
         const incoming = data.shapes as Shape[];
         shapesRef.current = incoming;
-        historyRef.current = [incoming];
-        historyIndexRef.current = 0;
+        documentStoreRef.current = createOcct2DDocumentStore(incoming);
         onShapesChange(incoming.filter(shape => !shape.id.startsWith('water-')));
       }
       if (data?.type === 'AQUACAD_SETTING') {
