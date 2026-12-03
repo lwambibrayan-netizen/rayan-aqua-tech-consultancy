@@ -950,7 +950,16 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
       }
       if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         const left = Number(data.left), top = Number(data.top), width = Number(data.width), height = Number(data.height);
-        if ([left, top, width, height].every(Number.isFinite) && width > 0 && height > 0) setKjdrawViewport({ left, top, width, height });
+        if ([left, top, width, height].every(Number.isFinite) && width > 0 && height > 0) {
+          // The shell reports viewport coordinates in its own iframe. Convert them
+          // into the parent CAD frame's coordinate space before placing the KJDraw
+          // surface; otherwise it can drift upward over the ribbon.
+          const frameRect = v3FrameRef.current?.getBoundingClientRect();
+          const shellRect = v3FrameRef.current?.parentElement?.getBoundingClientRect();
+          const frameOffsetX = frameRect && shellRect ? frameRect.left - shellRect.left : 0;
+          const frameOffsetY = frameRect && shellRect ? frameRect.top - shellRect.top : 0;
+          setKjdrawViewport({ left: left + frameOffsetX, top: top + frameOffsetY, width, height });
+        }
         return;
       }
       if (data.type === 'AQUACAD_VIEW_CHANGE') {
@@ -4283,7 +4292,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
           .aquacad-kjdraw-viewport .kjwb .canvas-wrap canvas { display: block !important; width: 100% !important; height: 100% !important; min-height: 480px !important; }
         `}</style>
         {kjdrawProject && kjdrawViewport.width > 0 && <div className="aquacad-kjdraw-viewport" data-kjdraw-document-id={kjdrawProject.document.id} data-kjdraw-revision={kjdrawStats.revision} data-kjdraw-entity-count={kjdrawStats.entityCount} data-kjdraw-water-entity-count={waterCadToAquaCadShapes(waterCad, calibratedMetresPerUnit || 1).length} data-selected-water-id={selectedWaterId} style={{ position: 'absolute', left: kjdrawViewport.left, top: kjdrawViewport.top, width: kjdrawViewport.width, height: kjdrawViewport.height, zIndex: 4, pointerEvents: 'auto', overflow: 'hidden', display: view === '2d' ? 'block' : 'none' }}>
-          <KJDraw ref={kjdrawEditorRef} sdk={kjdrawProject.sdk} document={kjdrawProject.document} locale="en" theme="light" layout="focus" toolbar={false} layers={false} properties={false} grid={true} title="AquaCAD 2D" style={{ width: '100%', height: '100%' }}
+          <KJDraw ref={kjdrawEditorRef} sdk={kjdrawProject.sdk} document={kjdrawProject.document} locale="en" theme="light" layout="focus" toolbar={false} layers={false} properties={false} grid={true} title="AquaCAD 2D" style={{ width: '100%', height: '100%', backgroundColor: '#85898D' }}
             onReady={editor => {
               kjdrawEditorRef.current = editor;
               editor.setTool('select');
@@ -4300,8 +4309,10 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
               renderer.render = (() => {
                 let metricGridDrawn = false;
                 gridContext.fillRect = (x: number, y: number, width: number, height: number) => {
-                  const isNativeGridDot = width === 1 && height === 1 &&
-                    String(gridContext.fillStyle).toLowerCase() === '#d8e0e8';
+                  // KJDraw's light theme can change the grid-dot colour between releases.
+                  // Detect the native one-pixel grid pass by geometry, not a brittle
+                  // hard-coded fillStyle, so our metric grid is actually painted.
+                  const isNativeGridDot = width <= 2 && height <= 2 && width > 0 && height > 0;
                   if (isNativeGridDot) {
                     if (!metricGridDrawn) {
                       metricGridDrawn = true;
