@@ -1983,7 +1983,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         shapes, waterCad, terrainGrid: grid, occtStepModels, hydraulicResults, hydraulicResultSeries, hydraulicReport, hydraulicOverlay,
         drafting: { ...drafting, dimensionStyle }, blockDefinitions, blockInstances, layerStates, cadTables, tableStyle, annotationStyles, pdfUnderlay, paperLayouts, units, schemaVersion: 1,
         coordinateSystem: calibratedMetresPerUnit ? 'calibrated-local-grid' : 'legacy-unscaled-drawing-units',
-        calibratedMetresPerUnit, viewport: viewBox, kjdrawDocument: nativeDocument?.serialize(), format: 'RayanAqua CAD v3', updatedAt: new Date().toISOString(),
+        calibratedMetresPerUnit, viewport: viewBox, kjdrawDocument: kjdrawProject?.document.serialize(), format: 'RayanAqua CAD v3', updatedAt: new Date().toISOString(),
       });
       setMessage('PyQGIS DEM surface saved into this CAD drawing: ' + grid.width + ' × ' + grid.height + ' samples · ' + grid.crs + ' · ' + grid.verticalDatum + '. Terrain alignment still requires matching network CRS, metre units and vertical datum.');
     } catch (error) {
