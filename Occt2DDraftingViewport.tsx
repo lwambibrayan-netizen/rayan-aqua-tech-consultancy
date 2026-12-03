@@ -418,7 +418,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
   const pointerUp = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     panRef.current.dragging = false;
     if (selectionDragRef.current) {
-      const drag = selectionDragRef.current;
+      const drag = { ...selectionDragRef.current, end: screenToWorld(event.nativeEvent.offsetX, event.nativeEvent.offsetY) };
       const dx = Math.abs(event.nativeEvent.offsetX - worldToScreen(drag.start, canvasRef.current!.clientWidth, canvasRef.current!.clientHeight).x);
       const dy = Math.abs(event.nativeEvent.offsetY - worldToScreen(drag.start, canvasRef.current!.clientWidth, canvasRef.current!.clientHeight).y);
       if (dx + dy < 6) {
@@ -428,6 +428,11 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       targetWindow.parent.postMessage({ type: 'AQUACAD_SELECTION_SYNC', selectedIds: [...selectedIdsRef.current] }, window.location.origin);
       setStatus(selectedIdsRef.current.size + ' object(s) selected.');
     }
+    render();
+  };
+  const pointerCancel = () => {
+    panRef.current.dragging = false;
+    selectionDragRef.current = null;
     render();
   };
   const wheel = (event: ReactWheelEvent<HTMLCanvasElement>) => {
@@ -476,7 +481,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     }
   };
   return <div data-aquacad-occt-viewport="true" style={{ position: 'absolute', inset: 0, background: '#85898D', overflow: 'hidden' }}>
-    <canvas ref={canvasRef} aria-label="Open CASCADE 2D model space" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} onWheel={wheel} onKeyDown={keyDown} onContextMenu={event => event.preventDefault()} tabIndex={0} style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none', cursor: panRef.current.dragging ? 'grabbing' : 'crosshair', outline: 'none' }} />
+    <canvas ref={canvasRef} aria-label="Open CASCADE 2D model space" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerCancel} onWheel={wheel} onKeyDown={keyDown} onContextMenu={event => event.preventDefault()} tabIndex={0} style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none', cursor: panRef.current.dragging ? 'grabbing' : 'crosshair', outline: 'none' }} />
     <div style={{ position: 'absolute', left: 10, bottom: 8, padding: '4px 7px', background: '#e8ecefdd', color: '#1b2832', borderRadius: 3, font: '12px Arial', pointerEvents: 'none' }}>{status}</div>
     {dynamicInputEnabled && cursorReadout && <div style={{ position: 'absolute', left: 12, top: 10, padding: '5px 8px', background: '#f4f6f8e8', color: '#17232c', border: '1px solid #65727b', borderRadius: 3, font: '12px ui-monospace, monospace', pointerEvents: 'none' }}>X {cursorReadout.x.toFixed(3)} m  Y {cursorReadout.y.toFixed(3)} m{commandSessionRef.current?.points.length ? (() => { const start = commandSessionRef.current!.points[commandSessionRef.current!.points.length - 1]; const current = cursorReadout; return '  L ' + Math.hypot(current.x - start.x, current.y - start.y).toFixed(3) + ' m  A ' + (Math.atan2(current.y - start.y, current.x - start.x) * 180 / Math.PI).toFixed(1) + '°'; })() : ''}{snapRef.current ? '  ' + snapRef.current.kind.toUpperCase() : ''}</div>}
     {dynamicInputEnabled && tool !== 'select' && <input aria-label="Dynamic coordinate or polar input" value={dynamicEntry} onChange={event => setDynamicEntry(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); submitDynamicEntry(); } if (event.key === 'Escape') setDynamicEntry(''); }} placeholder="X,Y or @distance<angle" style={{ position: 'absolute', left: 12, top: 42, width: 210, padding: '5px 7px', background: '#f4f6f8ee', color: '#17232c', border: '1px solid #65727b', borderRadius: 3, font: '12px ui-monospace, monospace' }} />}
