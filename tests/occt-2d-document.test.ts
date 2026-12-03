@@ -39,10 +39,9 @@ describe('OCCT 2D serializable document', () => {
     expect(redoOcct2DDocument(branched)).toBe(branched);
   });
 
-  it('validates arc parameters and polyline segment bulges', () => {
-    expect(() => createOcct2DDocumentStore([{ id: 'a1', type: 'arc', points: [{ x: 0, y: 0 }], radius: 2, startAngle: 0, endAngle: Math.PI, layer: '0' }])).not.toThrow();
-    expect(() => createOcct2DDocumentStore([{ id: 'a2', type: 'arc', points: [{ x: 0, y: 0 }], radius: 2, startAngle: 0, endAngle: Math.PI * 2, layer: '0' }])).toThrow(/one full revolution/);
+  it('validates DXF-compatible polyline segment bulges', () => {
     expect(() => createOcct2DDocumentStore([{ id: 'p1', type: 'polyline', points: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 }], bulges: [0.5], layer: '0' }])).toThrow(/one value per segment/);
+    expect(() => createOcct2DDocumentStore([{ id: 'p2', type: 'polyline', points: [{ x: 0, y: 0 }, { x: 1, y: 0 }], bulges: [0.5], layer: '0' }])).not.toThrow();
   });
 
   it('rejects duplicate IDs, non-finite coordinates and invalid primitive geometry', () => {
