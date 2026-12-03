@@ -37,6 +37,13 @@ describe('OCCT CAD canvas coordinate and interaction core', () => {
     expect(left).toBeLessThan(-2);
     expect(right).toBeGreaterThan(14);
   });
+  it('fits kilometre-scale engineering drawings without forcing a zoomed-in minimum', () => {
+    const fitted = fitViewToShapes([{ id: 'trunk-main', type: 'line', points: [{ x: 0, y: 0 }, { x: 10000, y: 0 }] }], 1000, 600);
+    expect(fitted.scale).toBeGreaterThan(0.001);
+    expect(fitted.scale).toBeLessThan(2);
+    const atMinimum = zoomAt({ scale: 0.001, ox: 0, oy: 0 }, { x: 500, y: 300 }, 1000, 600, 0.5);
+    expect(atMinimum.scale).toBe(0.001);
+  });
   it('chooses readable adaptive grid spacing at wide zoom levels', () => {
     const near = adaptiveGrid(100), far = adaptiveGrid(5);
     expect(near.minor * 100).toBeGreaterThanOrEqual(20);
