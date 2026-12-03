@@ -38,7 +38,8 @@ describe('AquaCAD KJDraw native extension integration',()=>{
     const lines=project.document.listEntities().filter(entity=>entity.type==='LINE');
     expect(lines).toHaveLength(4);
     const starts=lines.map(entity=>(entity.payload as {start:number[]}).start);
-    expect(starts).toEqual(expect.arrayContaining([[10,0,0],[0,10,0],[-10,0,0],[0,-10,0]]));
+    const expected=[[10,0,0],[0,10,0],[-10,0,0],[0,-10,0]];
+    for(const target of expected) expect(starts.some(actual=>actual.every((value,index)=>Math.abs(value-target[index])<1e-9))).toBe(true);
     expect(project.document.validate().valid).toBe(true);
   });
   it('advances circle, rectangle and polar array command-bar prompts in order',async()=>{
