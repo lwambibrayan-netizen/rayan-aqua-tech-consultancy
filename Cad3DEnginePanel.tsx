@@ -434,7 +434,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
   const [cadcraftDrawing, setCadcraftDrawing] = useState<{name:string;bytesBase64:string}|null>(() => initialData?.cadcraftDrawing || null);
   const cadcraftDrawingRef = useRef<{name:string;bytesBase64:string}|null>(initialData?.cadcraftDrawing || null);
   const cadcraftOpenSentRef = useRef(false);
-  const saveDrawingRef = useRef<(override?:{name:string;bytesBase64:string})=>Promise<void>>(async()=>{});
+  const saveDrawingRef = useRef<()=>Promise<void>>(async()=>{});
   const kjdrawEditorRef = useRef<KJDrawEditor | null>(null);
   const waterCadSyncBusyRef = useRef(false);
   const waterCadSyncPendingRef = useRef(false);
@@ -789,7 +789,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
           const next = {name:String(payload.name || ((projectName || 'Project Drawing') + '.dxf')),bytesBase64:btoa(binary)};
           cadcraftDrawingRef.current = next;
           setCadcraftDrawing(next);
-          void saveDrawingRef.current(next);
+          void saveDrawingRef.current();
           return;
         }
         if (payload.type === 'cadcraft:failed') { setMessage('CADCraft failed: ' + String(payload.error || 'unknown startup error')); return; }
@@ -2141,7 +2141,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Terrain routing failed.'); }
   }
 
-  async function saveDrawing(cadcraftOverride?:{name:string;bytesBase64:string}) {
+  async function saveDrawing() {
     // CADCraft owns the 2D document in the default mode; KJDraw is an explicit fallback.
     const liveDocument = cadEngineMode === 'kjdraw' ? (kjdrawEditorRef.current?.document ?? kjdrawProject?.document) : null;
     const drawingShapes = liveDocument ? exportAquaCadShapes(liveDocument) as Shape[] : shapes;
@@ -2172,7 +2172,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         calibratedMetresPerUnit,
         viewport: viewBox,
         kjdrawDocument: cadEngineMode === 'kjdraw' ? kjdrawProject?.document.serialize() : undefined,
-        cadcraftDrawing: cadcraftOverride || cadcraftDrawingRef.current || cadcraftDrawing || undefined,
+        cadcraftDrawing: cadcraftDrawingRef.current || cadcraftDrawing || undefined,
         format: 'RayanAqua CAD v3',
         updatedAt: new Date().toISOString(),
       });
