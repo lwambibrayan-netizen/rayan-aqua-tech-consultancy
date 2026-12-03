@@ -97,9 +97,7 @@ export async function buildOcct2DGeometry(entities: readonly Occt2DEntity[]): Pr
           if (![entity.startAngle, entity.endAngle].every(Number.isFinite)) throw new Error('Arc angles must be finite.');
           const sweep = entity.endAngle - entity.startAngle;
           if (Math.abs(sweep) <= 1e-12 || Math.abs(sweep) >= Math.PI * 2 - 1e-12) throw new Error('An arc must span more than zero and less than one full revolution.');
-          const clockwise = sweep < 0;
-          const normal = clockwise ? { x: 0, y: 0, z: -1 } : { x: 0, y: 0, z: 1 };
-          const startAngle = clockwise ? -entity.startAngle : entity.startAngle;
+          const startAngle = entity.startAngle;
           const pointAt = (angle: number): Occt2DPoint => ({ x: entity.center.x + entity.radius * Math.cos(angle), y: entity.center.y + entity.radius * Math.sin(angle) });
           edges.push(await worker.kernel.makeArcEdge(toKernelPoint(pointAt(startAngle)), toKernelPoint(pointAt(startAngle + sweep / 2)), toKernelPoint(pointAt(startAngle + sweep))));
         }
