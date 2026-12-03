@@ -376,7 +376,7 @@ if(window.__AQUACAD_EXTERNAL_ENGINE__){
  $('restoreCad')?.addEventListener('click',()=>{rs=0;document.body.classList.remove('rs0','rs1','rs2','tmp');document.body.classList.add('rs0');tabs();ribbon();});
 }
 if(window.__AQUACAD_EXTERNAL_ENGINE__){
- window.addEventListener('message',event=>{if(event.source!==window.parent)return;const data=event.data||{};if(data.type==='AQUACAD_MENU_PICK'){const pick=window.__AQUACAD_MENU_PICK__;window.__AQUACAD_MENU_PICK__=null;if(typeof pick==='function')pick(Number(data.index));}});document.addEventListener('keydown',event=>{if(event.key==='Escape')window.parent.postMessage({type:'AQUACAD_MENU_CLOSE'},location.origin)});
+ window.addEventListener('message',event=>{if(event.source!==window.parent)return;const data=event.data||{};if(data.type==='AQUACAD_MENU_PICK'){const pick=window.__AQUACAD_MENU_PICK__;window.__AQUACAD_MENU_PICK__=null;if(typeof pick==='function')pick(Number(data.index));}else if(data.type==='AQUACAD_MENU_DISMISS'){window.__AQUACAD_MENU_PICK__=null;}});document.addEventListener('keydown',event=>{if(event.key==='Escape')window.parent.postMessage({type:'AQUACAD_MENU_CLOSE'},location.origin)});
 }
 if(window.__AQUACAD_EXTERNAL_ENGINE__){
  const commandInput=$('ci');
