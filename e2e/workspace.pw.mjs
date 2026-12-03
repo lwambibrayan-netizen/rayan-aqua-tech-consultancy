@@ -53,6 +53,7 @@ test('AquaCAD V3 shell routes real 2D drafting, properties, undo and persistence
   await expect(kjViewport).toHaveAttribute('data-kjdraw-grid-major-step-m', '1');
   await expect(kjViewport).toHaveAttribute('data-kjdraw-grid-minor-step-m', '0.2');
   await expect(kjViewport).toHaveAttribute('data-kjdraw-grid-subdivisions', '5');
+  await expect(kjViewport.locator('canvas[data-canvas]')).toHaveAttribute('data-aquacad-grid-paint', 'enabled');
 
   // The ribbon dropdown must render above KJDraw without removing or covering the canvas.
   const scaleMenuTrigger = frame.locator('#bt button[title="Annotation scale"]');
@@ -74,7 +75,8 @@ test('AquaCAD V3 shell routes real 2D drafting, properties, undo and persistence
   await expect(kjViewport.locator('canvas[data-canvas]')).toBeVisible();
   await scaleMenuTrigger.click();
   await expect(overlayMenu).toBeVisible();
-  await frame.locator('#tabs').click({ position: { x: 8, y: 8 } });
+  // The shell is an iframe, so an outside click must originate in the host document.
+  await page.mouse.click(6, 6);
   await expect(overlayMenu).toHaveCount(0);
   await expect(kjViewport.locator('canvas[data-canvas]')).toBeVisible();
 
@@ -866,6 +868,8 @@ test('project GIS drafts are saved separately and restored after project reopen'
   await page.getByRole('button', { name: 'GIS workspace', exact: true }).click();
   const gis = page.locator('.gis-ribbon-workspace');
   await expect(gis).toBeVisible();
+  // GIS drafts is a Home ribbon command; force Home rather than relying on prior tab state.
+  await gis.getByRole('button', { name: 'Home', exact: true }).click();
   await gis.getByRole('button', { name: 'GIS drafts', exact: true }).click();
   const draftPanel = gis.locator('.gis-ribbon-popup');
   await expect(draftPanel.getByText('Saved GIS drafts')).toBeVisible();
@@ -884,6 +888,7 @@ test('project GIS drafts are saved separately and restored after project reopen'
   await page.getByRole('button', { name: 'GIS workspace', exact: true }).click();
   const reopenedGis = page.locator('.gis-ribbon-workspace');
   await expect(reopenedGis).toBeVisible();
+  await reopenedGis.getByRole('button', { name: 'Home', exact: true }).click();
   await reopenedGis.getByRole('button', { name: 'GIS drafts', exact: true }).click();
   const reopenedDraftPanel = reopenedGis.locator('.gis-ribbon-popup');
   await expect(reopenedDraftPanel.getByText('Saved GIS drafts')).toBeVisible();
