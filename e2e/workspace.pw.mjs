@@ -76,8 +76,8 @@ test('AquaCAD V3 shell hosts CADCraft 2D, routes numeric commands and saves the 
   // Save must return CADCraft's actual drawing bytes to this project; water-domain data stays separate.
   await commandLine.fill('QSAVE');
   await commandLine.press('Enter');
-  await expect.poll(() => workspace.getSavedDocument()?.cadcraftDrawing?.bytesBase64 || '', {timeout:30_000}).not.toBe('');
-  const saved = workspace.getSavedDocument();
+  await expect.poll(() => workspace.getSavedDocument('drawing')?.cadcraftDrawing?.bytesBase64 || '', {timeout:30_000}).not.toBe('');
+  const saved = workspace.getSavedDocument('drawing');
   expect(saved?.cadcraftDrawing?.name).toMatch(/\.dxf$/i);
   expect(saved?.waterCad?.components?.some(component => component.id === 'PIPE-01')).toBe(true);
 });
