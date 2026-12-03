@@ -273,30 +273,6 @@ test('AquaCAD V3 drawing canvas supports dynamic input, tracking and window/cros
   await dynamicInput.press('Enter');
   await expect(viewport).toContainText('2 entities');
 
-  const coordinateReadout = shell.getByLabel('Drawing coordinate readout');
-  const readCoordinates = async () => {
-    const value = await coordinateReadout.textContent();
-    const match = value?.match(/X\s+(-?\d+(?:\.\d+)?) m\s+Y\s+(-?\d+(?:\.\d+)?) m/);
-    expect(match).not.toBeNull();
-    return [Number(match[1]), Number(match[2])];
-  };
-  await canvas.hover({ position: { x: 300, y: 220 } });
-  const beforeZoom = await readCoordinates();
-  await page.mouse.wheel(0, -120);
-  await page.mouse.move(bounds.x + 10, bounds.y + 10);
-  await page.mouse.move(bounds.x + 300, bounds.y + 220);
-  const afterZoom = await readCoordinates();
-  expect(afterZoom[0]).toBeCloseTo(beforeZoom[0], 2);
-  expect(afterZoom[1]).toBeCloseTo(beforeZoom[1], 2);
-
-  await page.mouse.down({ button: 'middle' });
-  await page.mouse.move(bounds.x + 350, bounds.y + 220, { steps: 5 });
-  await page.mouse.up({ button: 'middle' });
-  await page.mouse.move(bounds.x + 10, bounds.y + 10);
-  await page.mouse.move(bounds.x + 300, bounds.y + 220);
-  const afterPan = await readCoordinates();
-  expect(Math.hypot(afterPan[0] - afterZoom[0], afterPan[1] - afterZoom[1])).toBeGreaterThan(0.01);
-
   await canvas.focus();
   await page.keyboard.press('F8');
   await expect(viewport).toContainText('ORTHO');
@@ -332,6 +308,31 @@ test('AquaCAD V3 drawing canvas supports dynamic input, tracking and window/cros
   await page.mouse.move(centerX + 170, centerY - 70, { steps: 6 });
   await page.mouse.up();
   await expect(viewport).toContainText('1 object(s) selected');
+
+  const coordinateReadout = shell.getByLabel('Drawing coordinate readout');
+  const readCoordinates = async () => {
+    const value = await coordinateReadout.textContent();
+    const match = value?.match(/X\s+(-?\d+(?:\.\d+)?) m\s+Y\s+(-?\d+(?:\.\d+)?) m/);
+    expect(match).not.toBeNull();
+    return [Number(match[1]), Number(match[2])];
+  };
+  await canvas.hover({ position: { x: 300, y: 220 } });
+  const beforeZoom = await readCoordinates();
+  await page.mouse.wheel(0, -120);
+  await page.mouse.move(bounds.x + 10, bounds.y + 10);
+  await page.mouse.move(bounds.x + 300, bounds.y + 220);
+  const afterZoom = await readCoordinates();
+  expect(afterZoom[0]).toBeCloseTo(beforeZoom[0], 2);
+  expect(afterZoom[1]).toBeCloseTo(beforeZoom[1], 2);
+
+  await page.mouse.down({ button: 'middle' });
+  await page.mouse.move(bounds.x + 350, bounds.y + 220, { steps: 5 });
+  await page.mouse.up({ button: 'middle' });
+  await page.mouse.move(bounds.x + 10, bounds.y + 10);
+  await page.mouse.move(bounds.x + 300, bounds.y + 220);
+  const afterPan = await readCoordinates();
+  expect(Math.hypot(afterPan[0] - afterZoom[0], afterPan[1] - afterZoom[1])).toBeGreaterThan(0.01);
+
 });
 
 test('engineer opens a project, verifies precision drafting, saves and opens 3D', async ({ page }) => {
