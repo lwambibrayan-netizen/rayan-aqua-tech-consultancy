@@ -18,8 +18,11 @@ const GRID_MINOR = 0.2;
 const GRID_MAJOR = 1;
 
 function toOcctEntity(shape: Shape): Occt2DEntity | null {
-  if (shape.type === 'circle' && shape.points[0] && shape.radius && shape.radius > 0) {
-    return { id: shape.id, type: 'circle', center: shape.points[0], radius: shape.radius };
+  if ((shape.type === 'circle' || shape.type === 'arc') && shape.points[0] && shape.radius && shape.radius > 0) {
+    if (shape.type === 'arc' && Number.isFinite(shape.startAngle) && Number.isFinite(shape.endAngle)) {
+      return { id: shape.id, type: 'arc', center: shape.points[0], radius: shape.radius, startAngle: shape.startAngle!, endAngle: shape.endAngle! };
+    }
+    if (shape.type === 'circle') return { id: shape.id, type: 'circle', center: shape.points[0], radius: shape.radius };
   }
   if (shape.type === 'line' && shape.points.length >= 2) {
     return { id: shape.id, type: 'line', points: [shape.points[0], shape.points[1]] };
