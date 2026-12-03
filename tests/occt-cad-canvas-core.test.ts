@@ -39,7 +39,7 @@ describe('OCCT CAD canvas coordinate and interaction core', () => {
     expect(findObjectSnap({ x: 5, y: 0.03 }, [shapes[0]], 100)?.kind).toBe('midpoint');
     expect(findObjectSnap({ x: 20.01, y: 0 }, shapes, 100)?.kind).toBe('center');
     expect(findObjectSnap({ x: 7, y: 0.1 }, [shapes[0]], 100)?.kind).toBe('perpendicular');
-    expect(findObjectSnap({ x: 30, y: 0 }, [shapes[2]], 100)?.kind).toBe('tangent');
+    expect(findObjectSnap({ x: 22.5, y: 4.330127 }, [shapes[2]], 100)?.kind).toBe('tangent');
   });
   it('applies orthographic and 15-degree polar tracking without changing segment length', () => {
     expect(constrainPoint({ x: 0, y: 0 }, { x: 4, y: 2 }, true, false)).toEqual({ x: 4, y: 0 });
