@@ -84,7 +84,8 @@ export function findObjectSnap(cursor: CanvasPoint, shapes: readonly CanvasShape
       if (p) addCandidate(candidates, p, 'intersection', cursor, scale, tolerancePx);
     }
   }
-  return candidates.sort((a, b) => a.distancePx - b.distancePx)[0] ?? null;
+  const priority: Record<SnapKind, number> = { endpoint: 0, intersection: 1, midpoint: 2, center: 3, tangent: 4, perpendicular: 5 };
+  return candidates.sort((a, b) => a.distancePx - b.distancePx || priority[a.kind] - priority[b.kind])[0] ?? null;
 }
 /** Apply angular tracking while preserving the picked segment length. */
 export function constrainPoint(start: CanvasPoint, point: CanvasPoint, ortho: boolean, polar: boolean, polarStepDegrees = 15): CanvasPoint {
