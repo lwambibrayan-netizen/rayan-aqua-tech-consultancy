@@ -112,7 +112,13 @@ export function findObjectSnap(cursor: CanvasPoint, shapes: readonly CanvasShape
     }
   }
   const priority: Record<SnapKind, number> = { endpoint: 0, intersection: 1, midpoint: 2, center: 3, tangent: 4, perpendicular: 5 };
-  return candidates.sort((a, b) => priority[a.kind] - priority[b.kind] || a.distancePx - b.distancePx)[0] ?? null;
+  return candidates.sort((a, b) => {
+    const difference = a.distancePx - b.distancePx;
+    if (Math.abs(difference) <= 1e-6) return priority[a.kind] - priority[b.kind];
+    if (Math.abs(difference) <= 2 && a.kind === 'endpoint' && b.kind === 'perpendicular') return -1;
+    if (Math.abs(difference) <= 2 && b.kind === 'endpoint' && a.kind === 'perpendicular') return 1;
+    return difference;
+  })[0] ?? null;
 }
 /** Parse absolute X,Y, relative @X,Y, or polar distance<angle input in metres/degrees. */
 export function parseDynamicInput(value: string, origin?: CanvasPoint): CanvasPoint | null {
