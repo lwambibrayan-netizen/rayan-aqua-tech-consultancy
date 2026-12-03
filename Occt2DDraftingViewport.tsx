@@ -115,7 +115,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     if (command === 'ZOOM' && ['E', 'A'].includes((args[0] || 'E').toUpperCase())) {
       const canvas = canvasRef.current;
       viewRef.current = fitViewToShapes(shapesRef.current as CanvasShape[], canvas?.clientWidth || 800, canvas?.clientHeight || 600);
-      setStatus('Zoom extents applied.'); render(); return;
+      setStatus('Zoom extents applied.'); setSelectionVersion(value => value + 1); return;
     }
     setStatus('Command not yet connected to OCCT 2D: ' + command);
   }, [onSave, onShapesChange, publish, setActiveTool]);
