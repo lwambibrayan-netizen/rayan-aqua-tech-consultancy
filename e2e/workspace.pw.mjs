@@ -32,6 +32,7 @@ test('AquaCAD V3 shell hosts CADCraft 2D, routes numeric commands and saves the 
   await page.goto('/?cadEngine=cadcraft');
   await page.getByRole('button', { name: /Projects/ }).first().click();
   await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
+  const cadcraftOpenStartedAt = Date.now();
   await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
 
   const shellFrame = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
@@ -44,6 +45,17 @@ test('AquaCAD V3 shell hosts CADCraft 2D, routes numeric commands and saves the 
   await expect(cadFrame.locator('#cadcraft_canvas')).toBeVisible();
 
   await expect.poll(async () => cadFrame.locator('body').evaluate(() => Boolean(window.cadcraft?.request)), {timeout:45_000}).toBe(true);
+  const cadcraftStartup = await shellFrame.locator('body').evaluate(() => ({
+    readyMs: performance.now(),
+    wasm: performance.getEntriesByType('resource')
+      .filter(entry => new URL(entry.name).pathname === '/cadcraft/cadcraft-web-ea868676d4be379b_bg.wasm')
+      .map(entry => ({startTime: Math.round(entry.startTime), duration: Math.round(entry.duration), transferSize: entry.transferSize}))
+  }));
+  console.log('CADCRAFT_STARTUP_METRICS', JSON.stringify({
+    fromWorkspaceOpenMs: Date.now() - cadcraftOpenStartedAt,
+    wasm: cadcraftStartup.wasm
+  }));
+  expect(cadcraftStartup.wasm.length).toBeGreaterThan(0);
   const ping = await cadFrame.locator('body').evaluate(async () => await window.cadcraft.request('ping', {}));
   expect(JSON.stringify(ping)).toContain('pong');
   const ui = await cadFrame.locator('body').evaluate(async () => await window.cadcraft.request('ui.inspect', {}));
