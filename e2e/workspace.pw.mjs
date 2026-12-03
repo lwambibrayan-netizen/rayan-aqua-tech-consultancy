@@ -63,11 +63,6 @@ test('CADCraft remains available as an optional comparison engine', async ({ pag
   expect(JSON.stringify(ui)).toContain('showToolsets');
   console.log('CADCRAFT_UI_INSPECT', JSON.stringify(ui));
 
-  const ping = await cadFrame.locator('body').evaluate(async () => await window.cadcraft.request('ping', {}));
-  expect(JSON.stringify(ping)).toContain('pong');
-  const ui = await cadFrame.locator('body').evaluate(async () => await window.cadcraft.request('ui.inspect', {}));
-  expect(JSON.stringify(ui)).toContain('showToolsets');
-  console.log('CADCRAFT_UI_INSPECT', JSON.stringify(ui));
   // CADCraft is retained only as an optional comparison mode; OCCT is the default 2D engine.
   // Its command and project-save acceptance is covered by the OCCT viewport test below.
 });
