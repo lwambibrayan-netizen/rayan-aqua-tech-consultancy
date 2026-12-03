@@ -672,9 +672,16 @@ test('engineer opens the GIS workspace and sees terrain-to-CAD tools', async ({ 
   await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
   await page.getByRole('button', { name: 'GIS workspace', exact: true }).click();
 
-  await expect(page.getByRole('button', { name: /Pipeline ground profile/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Check PyQGIS \/ DEM coverage/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Send DEM surface to CAD \/ 3D/ })).toHaveCount(0);
+  const gis = page.locator('.gis-ribbon-workspace');
+  await expect(gis).toBeVisible();
+  await gis.getByRole('button', { name: 'Terrain', exact: true }).click();
+  await expect(gis.getByRole('button', { name: /Pipeline ground profile/ })).toBeVisible();
+  await gis.getByRole('button', { name: /Pipeline ground profile/ }).click();
+  const terrainPanel = gis.locator('.gis-ribbon-popup');
+  await expect(terrainPanel.getByText('Terrain processing')).toBeVisible();
+  await expect(terrainPanel.getByRole('button', { name: 'Pipeline profile', exact: true })).toBeVisible();
+  await expect(terrainPanel.getByRole('button', { name: /Check PyQGIS \/ DEM coverage/ })).toBeVisible();
+  await expect(terrainPanel.getByRole('button', { name: /Send DEM surface to CAD \/ 3D/ })).toHaveCount(0);
 });
 
 test('PyQGIS DEM-to-CAD endpoint is registered and requires authentication', async ({ request }) => {
@@ -857,11 +864,14 @@ test('project GIS drafts are saved separately and restored after project reopen'
   await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
   await draftsLoaded;
   await page.getByRole('button', { name: 'GIS workspace', exact: true }).click();
-  const draftManager = page.locator('.gis-draft-manager');
-  await expect(draftManager.getByText('Saved GIS drafts')).toBeVisible();
-  await draftManager.getByLabel('GIS draft name').fill('Voi Mainline Survey Draft');
-  await draftManager.getByRole('button', { name: 'New blank draft' }).click();
-  await expect(draftManager).toContainText('1 saved draft(s)');
+  const gis = page.locator('.gis-ribbon-workspace');
+  await expect(gis).toBeVisible();
+  await gis.getByRole('button', { name: 'GIS drafts', exact: true }).click();
+  const draftPanel = gis.locator('.gis-ribbon-popup');
+  await expect(draftPanel.getByText('Saved GIS drafts')).toBeVisible();
+  await draftPanel.getByLabel('GIS draft name').fill('Voi Mainline Survey Draft');
+  await draftPanel.getByRole('button', { name: /New blank draft/ }).click();
+  await expect(draftPanel.getByRole('button', { name: 'Open Voi Mainline Survey Draft', exact: true })).toBeVisible();
   expect(workspace.getSavedDocument('gis')?.featureCollection?.type).toBe('FeatureCollection');
 
   await page.reload();
@@ -872,9 +882,12 @@ test('project GIS drafts are saved separately and restored after project reopen'
   await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
   await reopenedDraftsLoaded;
   await page.getByRole('button', { name: 'GIS workspace', exact: true }).click();
-  const reopenedDraftManager = page.locator('.gis-draft-manager');
-  await expect(reopenedDraftManager).toContainText('1 saved draft(s)');
-  await expect(reopenedDraftManager.getByRole('button', { name: /Open: Voi Mainline Survey Draft/ })).toBeVisible();
+  const reopenedGis = page.locator('.gis-ribbon-workspace');
+  await expect(reopenedGis).toBeVisible();
+  await reopenedGis.getByRole('button', { name: 'GIS drafts', exact: true }).click();
+  const reopenedDraftPanel = reopenedGis.locator('.gis-ribbon-popup');
+  await expect(reopenedDraftPanel.getByText('Saved GIS drafts')).toBeVisible();
+  await expect(reopenedDraftPanel.getByRole('button', { name: 'Open Voi Mainline Survey Draft', exact: true })).toBeVisible();
   expect(workspace.getSavedDocument('gis')?.format).toBe('GeoJSON');
   expect(workspace.getSavedDocument('gis')?.featureCollection?.type).toBe('FeatureCollection');
 });
