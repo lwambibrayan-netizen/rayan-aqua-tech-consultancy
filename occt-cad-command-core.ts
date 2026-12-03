@@ -45,7 +45,7 @@ const commandByAlias = new Map<string, OcctCommandSpec>(
 );
 
 export function resolveOcctCommand(input: string): OcctCommandSpec | null {
-  const token = input.trim().split(/\\s+/, 1)[0]?.toUpperCase() ?? '';
+  const token = input.trim().split(/\s+/, 1)[0]?.toUpperCase() ?? '';
   return commandByAlias.get(token) ?? null;
 }
 
