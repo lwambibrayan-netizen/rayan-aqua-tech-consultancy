@@ -35,6 +35,10 @@ export async function getOcctWorker():Promise<OcctWorkerInstance> {
     workerPromise=import('occt-wasm/worker').then(async({OcctWorker})=>{
       const override=import.meta.env.VITE_OCCT_WASM_URL?.trim();
       const kernelWorker=new Worker(new URL('./occt-kernel-worker.ts',import.meta.url),{type:'module'});
+      kernelWorker.addEventListener('message',event=>{
+        const data=event.data;
+        if(data?.__occtDiagnostic) console.info('[AquaCAD OCCT worker]',data.stage,data.error||'');
+      });
       kernelWorker.addEventListener('error',event=>{
         console.error('[AquaCAD OCCT worker error]',event.message||'Worker failed to initialize.');
       });
