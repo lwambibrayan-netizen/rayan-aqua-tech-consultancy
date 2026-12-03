@@ -45,6 +45,8 @@ export default function Occt2DDraftingViewport({ targetWindow, hostOrigin, initi
   const [tool, setTool] = useState<Tool>('select');
   const [geometryReady, setGeometryReady] = useState(false);
   const [gridVisible, setGridVisible] = useState(true);
+  const [objectSnapEnabled, setObjectSnapEnabled] = useState(true);
+  const [gridSnapEnabled, setGridSnapEnabled] = useState(true);
 
   const publish = useCallback((next: Shape[]) => {
     shapesRef.current = next;
@@ -97,9 +99,18 @@ export default function Occt2DDraftingViewport({ targetWindow, hostOrigin, initi
       publish(shapesRef.current.filter(shape => shape.id.startsWith('water-')));
       setStatus('Drawing entities cleared.'); return;
     }
-    if (command === 'ZOOM' && args[0]?.toUpperCase() === 'E') {
-      viewRef.current = { scale: 48, ox: 0, oy: 0 };
-      setStatus('Zoom extents requested.'); return;
+    if (command === 'ZOOM' && ['E', 'A'].includes((args[0] || 'E').toUpperCase())) {
+      const points = shapesRef.current.flatMap(shape => shape.points || []);
+      if (points.length) {
+        const minX = Math.min(...points.map(point => point.x)), maxX = Math.max(...points.map(point => point.x));
+        const minY = Math.min(...points.map(point => point.y)), maxY = Math.max(...points.map(point => point.y));
+        const canvas = canvasRef.current;
+        const width = canvas?.clientWidth || 800, height = canvas?.clientHeight || 600;
+        const spanX = Math.max(1, maxX - minX), spanY = Math.max(1, maxY - minY);
+        const scale = Math.max(2, Math.min(500, Math.min(width / (spanX * 1.2), height / (spanY * 1.2))));
+        viewRef.current = { scale, ox: -(minX + maxX) * 0.5 * scale, oy: (minY + maxY) * 0.5 * scale };
+      } else viewRef.current = { scale: 48, ox: 0, oy: 0 };
+      setStatus('Zoom extents applied.'); return;
     }
     setStatus('Command not yet connected to OCCT 2D: ' + command);
   }, [onSave, onShapesChange, publish, setActiveTool]);
@@ -116,9 +127,10 @@ export default function Occt2DDraftingViewport({ targetWindow, hostOrigin, initi
         historyIndexRef.current = 0;
         onShapesChange(incoming.filter(shape => !shape.id.startsWith('water-')));
       }
-      if (data?.type === 'AQUACAD_SETTING' && data.key === 'GRID') {
-        setGridVisible(Boolean(data.value));
-        setStatus(data.value ? 'Grid enabled.' : 'Grid hidden.');
+      if (data?.type === 'AQUACAD_SETTING') {
+        if (data.key === 'GRID') { setGridVisible(Boolean(data.value)); setStatus(data.value ? 'Grid enabled.' : 'Grid hidden.'); }
+        if (data.key === 'OSNAP') setObjectSnapEnabled(Boolean(data.value));
+        if (data.key === 'SNAP') setGridSnapEnabled(Boolean(data.value));
       }
     };
     targetWindow.addEventListener('message', listener);
@@ -233,11 +245,12 @@ export default function Occt2DDraftingViewport({ targetWindow, hostOrigin, initi
     if (event.button !== 0) return;
     let point = screenToWorld(event.nativeEvent.offsetX, event.nativeEvent.offsetY);
     const snapCandidates = shapesRef.current.flatMap(shape => shape.points || []);
-    const nearest = snapCandidates
+    const nearest = objectSnapEnabled ? snapCandidates
       .map(candidate => ({ candidate, distance: Math.hypot((candidate.x - point.x) * viewRef.current.scale, (candidate.y - point.y) * viewRef.current.scale) }))
       .filter(item => item.distance <= 10)
-      .sort((a, b) => a.distance - b.distance)[0];
-    point = nearest ? nearest.candidate : { x: Math.round(point.x / GRID_MINOR) * GRID_MINOR, y: Math.round(point.y / GRID_MINOR) * GRID_MINOR };
+      .sort((a, b) => a.distance - b.distance)[0] : undefined;
+    if (nearest) point = nearest.candidate;
+    else if (gridSnapEnabled) point = { x: Math.round(point.x / GRID_MINOR) * GRID_MINOR, y: Math.round(point.y / GRID_MINOR) * GRID_MINOR };
     if (!firstPointRef.current) {
       firstPointRef.current = point;
       if (toolRef.current === 'select') { setStatus('Selection interaction is being connected to the OCCT entity index.'); return; }
@@ -271,6 +284,6 @@ export default function Occt2DDraftingViewport({ targetWindow, hostOrigin, initi
   return <div data-aquacad-occt-viewport="true" style={{ position: 'absolute', inset: 0, background: '#85898D', overflow: 'hidden' }}>
     <canvas ref={canvasRef} aria-label="Open CASCADE 2D model space" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} onWheel={wheel} style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none', cursor: panRef.current.dragging ? 'grabbing' : 'crosshair' }} />
     <div style={{ position: 'absolute', left: 10, bottom: 8, padding: '4px 7px', background: '#e8ecefdd', color: '#1b2832', borderRadius: 3, font: '12px Arial', pointerEvents: 'none' }}>{status}</div>
-    <div style={{ position: 'absolute', right: 10, bottom: 8, padding: '4px 7px', background: '#e8ecefdd', color: '#1b2832', borderRadius: 3, font: '12px Arial', pointerEvents: 'none' }}>{tool.toUpperCase()} · {shapesRef.current.length} entities · {geometryReady ? 'OCCT ready' : 'OCCT building'}</div>
+    <div style={{ position: 'absolute', right: 10, bottom: 8, padding: '4px 7px', background: '#e8ecefdd', color: '#1b2832', borderRadius: 3, font: '12px Arial', pointerEvents: 'none' }}>{tool.toUpperCase()} · {shapesRef.current.length} entities · {objectSnapEnabled ? 'OSNAP' : 'OSNAP off'} · {geometryReady ? 'OCCT ready' : 'OCCT building'}</div>
   </div>;
 }
