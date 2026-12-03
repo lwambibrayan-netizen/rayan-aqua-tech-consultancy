@@ -20,11 +20,11 @@ export function worldToCanvas(point: CanvasPoint, width: number, height: number,
 /** Zoom around the pointer: the world coordinate under the pointer does not move. */
 export function zoomAt(view: CanvasView, cursor: CanvasPoint, width: number, height: number, factor: number): CanvasView {
   const anchor = canvasToWorld(cursor, width, height, view);
-  const scale = Math.max(2, Math.min(5000, view.scale * factor));
+  const scale = Math.max(0.001, Math.min(100000, view.scale * factor));
   return { scale, ox: cursor.x - width / 2 - anchor.x * scale, oy: cursor.y - height / 2 + anchor.y * scale };
 }
 export function adaptiveGrid(scale: number): { minor: number; major: number } {
-  const raw = 32 / Math.max(scale, EPS);
+  const raw = 20 / Math.max(scale, EPS);
   const power = Math.pow(10, Math.floor(Math.log10(Math.max(raw, 1e-12))));
   const normalized = raw / power;
   const factor = normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10;
@@ -169,7 +169,7 @@ export function fitViewToShapes(shapes: readonly CanvasShape[], width: number, h
   const minX = Math.min(...bounds.map(item => item.minX)), maxX = Math.max(...bounds.map(item => item.maxX));
   const minY = Math.min(...bounds.map(item => item.minY)), maxY = Math.max(...bounds.map(item => item.maxY));
   const spanX = Math.max(0.1, maxX - minX), spanY = Math.max(0.1, maxY - minY);
-  const scale = Math.max(2, Math.min(5000, Math.min(width / (spanX * padding), height / (spanY * padding))));
+  const scale = Math.max(0.001, Math.min(100000, Math.min(width / (spanX * padding), height / (spanY * padding))));
   return { scale, ox: -(minX + maxX) * 0.5 * scale, oy: (minY + maxY) * 0.5 * scale };
 }
 /** Left-to-right window requires full containment; right-to-left crossing selects overlap. */
