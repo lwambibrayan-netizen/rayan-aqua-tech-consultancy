@@ -4,6 +4,7 @@ import { buildOcct2DGeometry, type Occt2DEntity, type Occt2DPoint } from './occt
 import { getOcctWorker } from './occt-kernel';
 import { acceptOcctCommandPoint, beginOcctCommand, resolveOcctCommand, type OcctCommandSession } from './occt-cad-command-core';
 import { commitOcct2DEntities, createOcct2DDocumentStore, redoOcct2DDocument, undoOcct2DDocument } from './occt-2d-document';
+import { adaptiveGrid, canvasToWorld, constrainPoint, findObjectSnap, selectByWindow, worldToCanvas, zoomAt, type CanvasShape } from './occt-cad-canvas-core';
 type Shape = { id: string; type: 'line' | 'polyline' | 'rect' | 'circle'; points: Occt2DPoint[]; radius?: number; bulges?: number[]; layer: string; closed?: boolean; };
 
 type Props = {
@@ -14,8 +15,6 @@ type Props = {
 };
 
 type Tool = 'select' | 'line' | 'circle' | 'rect' | 'arc';
-const GRID_MINOR = 0.2;
-const GRID_MAJOR = 1;
 
 function toOcctEntity(shape: Shape): Occt2DEntity | null {
   if (shape.type === 'circle' && shape.points[0] && shape.radius && shape.radius > 0) {
@@ -44,6 +43,9 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
   const panRef = useRef({ x: 0, y: 0, dragging: false, lastX: 0, lastY: 0 });
   const viewRef = useRef({ scale: 48, ox: 0, oy: 0 });
   const cursorWorldRef = useRef<Occt2DPoint | null>(null);
+  const snapRef = useRef<{ point: Occt2DPoint; kind: string } | null>(null);
+  const selectionDragRef = useRef<{ start: Occt2DPoint; end: Occt2DPoint } | null>(null);
+  const selectedIdsRef = useRef<Set<string>>(new Set());
   const [status, setStatus] = useState('Open CASCADE 2D drafting ready.');
   const [tool, setTool] = useState<Tool>('select');
   const [geometryReady, setGeometryReady] = useState(false);
@@ -51,6 +53,10 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
   const [gridVisible, setGridVisible] = useState(true);
   const [objectSnapEnabled, setObjectSnapEnabled] = useState(true);
   const [gridSnapEnabled, setGridSnapEnabled] = useState(true);
+  const [orthoEnabled, setOrthoEnabled] = useState(false);
+  const [polarEnabled, setPolarEnabled] = useState(false);
+  const [dynamicInputEnabled, setDynamicInputEnabled] = useState(true);
+  const [selectionVersion, setSelectionVersion] = useState(0);
 
   const publish = useCallback((next: Shape[]) => {
     documentStoreRef.current = commitOcct2DEntities(documentStoreRef.current, next);
@@ -148,6 +154,9 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
         if (data.key === 'GRID') { setGridVisible(Boolean(data.value)); setStatus(data.value ? 'Grid enabled.' : 'Grid hidden.'); }
         if (data.key === 'OSNAP') setObjectSnapEnabled(Boolean(data.value));
         if (data.key === 'SNAP') setGridSnapEnabled(Boolean(data.value));
+        if (data.key === 'ORTHO') setOrthoEnabled(Boolean(data.value));
+        if (data.key === 'POLAR') setPolarEnabled(Boolean(data.value));
+        if (data.key === 'DYNINPUT') setDynamicInputEnabled(Boolean(data.value));
       }
     };
     targetWindow.addEventListener('message', listener);
@@ -182,10 +191,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     return () => { cancelled = true; void nextRelease; };
   }, [initialShapes]);
 
-  const worldToScreen = (point: Occt2DPoint, width: number, height: number) => ({
-    x: width / 2 + viewRef.current.ox + point.x * viewRef.current.scale,
-    y: height / 2 + viewRef.current.oy - point.y * viewRef.current.scale,
-  });
+  const worldToScreen = (point: Occt2DPoint, width: number, height: number) => worldToCanvas(point, width, height, viewRef.current);
 
   const render = useCallback(() => {
     const canvas = canvasRef.current;
@@ -200,24 +206,26 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     }
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.fillStyle = '#85898D'; ctx.fillRect(0, 0, width, height);
-    const scale = viewRef.current.scale;
-    const lowerX = (-width / 2 - viewRef.current.ox) / scale;
-    const upperX = (width / 2 - viewRef.current.ox) / scale;
-    const lowerY = (-height / 2 + viewRef.current.oy) / scale;
-    const upperY = (height / 2 + viewRef.current.oy) / scale;
+    const topLeft = canvasToWorld({ x: 0, y: 0 }, width, height, viewRef.current);
+    const bottomRight = canvasToWorld({ x: width, y: height }, width, height, viewRef.current);
+    const lowerX = Math.min(topLeft.x, bottomRight.x), upperX = Math.max(topLeft.x, bottomRight.x);
+    const lowerY = Math.min(topLeft.y, bottomRight.y), upperY = Math.max(topLeft.y, bottomRight.y);
+    const grid = adaptiveGrid(viewRef.current.scale);
     const drawGrid = (step: number, color: string, lineWidth: number) => {
       ctx.beginPath(); ctx.strokeStyle = color; ctx.lineWidth = lineWidth;
-      for (let x = Math.ceil(lowerX / step) * step; x <= upperX && x < lowerX + 300; x += step) {
+      const startX = Math.floor(lowerX / step) * step, endX = Math.ceil(upperX / step) * step;
+      const startY = Math.floor(lowerY / step) * step, endY = Math.ceil(upperY / step) * step;
+      for (let x = startX, count = 0; x <= endX && count < 600; x += step, count++) {
         const sx = worldToScreen({ x, y: 0 }, width, height).x; ctx.moveTo(sx, 0); ctx.lineTo(sx, height);
       }
-      for (let y = Math.ceil(lowerY / step) * step; y <= upperY && y < lowerY + 300; y += step) {
+      for (let y = startY, count = 0; y <= endY && count < 600; y += step, count++) {
         const sy = worldToScreen({ x: 0, y }, width, height).y; ctx.moveTo(0, sy); ctx.lineTo(width, sy);
       }
       ctx.stroke();
     };
     if (gridVisible) {
-      drawGrid(GRID_MINOR, '#B5BBC0', 0.55);
-      drawGrid(GRID_MAJOR, '#D5D9DC', 1);
+      drawGrid(grid.minor, '#AEB6BC', 0.55);
+      drawGrid(grid.major, '#D5D9DC', 1);
     }
     const origin = worldToScreen({ x: 0, y: 0 }, width, height);
     ctx.strokeStyle = '#D65A5A'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(0, origin.y); ctx.lineTo(width, origin.y); ctx.stroke();
@@ -229,6 +237,34 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       const first = worldToScreen(path[0], width, height); ctx.moveTo(first.x, first.y);
       for (let i = 1; i < path.length; i++) { const point = worldToScreen(path[i], width, height); ctx.lineTo(point.x, point.y); }
       ctx.stroke();
+    }
+    for (const shape of shapesRef.current) {
+      if (!selectedIdsRef.current.has(shape.id)) continue;
+      ctx.save(); ctx.strokeStyle = '#FFB000'; ctx.lineWidth = 2.6; ctx.setLineDash([]);
+      ctx.beginPath();
+      if (shape.type === 'circle' && shape.points[0] && shape.radius) {
+        const center = worldToScreen(shape.points[0], width, height); ctx.arc(center.x, center.y, shape.radius * viewRef.current.scale, 0, Math.PI * 2);
+      } else {
+        const points = shape.type === 'rect' && shape.points.length >= 2
+          ? [shape.points[0], { x: shape.points[1].x, y: shape.points[0].y }, shape.points[1], { x: shape.points[0].x, y: shape.points[1].y }, shape.points[0]]
+          : shape.points;
+        points.forEach((point, index) => { const p = worldToScreen(point, width, height); if (index === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); });
+      }
+      ctx.stroke(); ctx.restore();
+    }
+    const selection = selectionDragRef.current;
+    if (selection) {
+      const a = worldToScreen(selection.start, width, height), b = worldToScreen(selection.end, width, height);
+      const leftToRight = selection.end.x >= selection.start.x;
+      ctx.save(); ctx.fillStyle = leftToRight ? '#4A90E222' : '#20A07022';
+      ctx.strokeStyle = leftToRight ? '#4A90E2' : '#20A070'; ctx.lineWidth = 1; ctx.setLineDash([5, 3]);
+      ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y); ctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y); ctx.restore();
+    }
+    const snap = snapRef.current;
+    if (snap) {
+      const p = worldToScreen(snap.point, width, height);
+      ctx.save(); ctx.strokeStyle = '#E33E32'; ctx.lineWidth = 1.5; ctx.beginPath();
+      ctx.arc(p.x, p.y, 6, 0, Math.PI * 2); ctx.moveTo(p.x - 9, p.y); ctx.lineTo(p.x + 9, p.y); ctx.moveTo(p.x, p.y - 9); ctx.lineTo(p.x, p.y + 9); ctx.stroke(); ctx.restore();
     }
     const commandSession = commandSessionRef.current;
     const cursor = cursorWorldRef.current;
@@ -275,7 +311,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       ctx.stroke(); ctx.restore();
     }
     ctx.fillStyle = '#1B2832'; ctx.font = '12px Arial'; ctx.fillText(geometryReady ? 'OCCT geometry ready' : 'Building OCCT geometry…', 12, height - 12);
-  }, [geometryReady, gridVisible]);
+  }, [geometryReady, gridVisible, selectionVersion]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -290,12 +326,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
 
   const screenToWorld = (x: number, y: number): Occt2DPoint => {
     const canvas = canvasRef.current!;
-    const rect = canvas.getBoundingClientRect();
-    const scale = viewRef.current.scale;
-    return {
-      x: (x - rect.width / 2 - viewRef.current.ox) / scale,
-      y: -(y - rect.height / 2 - viewRef.current.oy) / scale,
-    };
+    return canvasToWorld({ x, y }, canvas.clientWidth, canvas.clientHeight, viewRef.current);
   };
 
   const pointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
@@ -304,19 +335,20 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       event.currentTarget.setPointerCapture(event.pointerId); return;
     }
     if (event.button !== 0) return;
+    canvasRef.current?.focus();
     let point = screenToWorld(event.nativeEvent.offsetX, event.nativeEvent.offsetY);
     cursorWorldRef.current = point;
-    const snapCandidates = shapesRef.current.flatMap(shape => shape.points || []);
-    const nearest = objectSnapEnabled ? snapCandidates
-      .map(candidate => ({ candidate, distance: Math.hypot((candidate.x - point.x) * viewRef.current.scale, (candidate.y - point.y) * viewRef.current.scale) }))
-      .filter(item => item.distance <= 10)
-      .sort((a, b) => a.distance - b.distance)[0] : undefined;
-    if (nearest) point = nearest.candidate;
-    else if (gridSnapEnabled) point = { x: Math.round(point.x / GRID_MINOR) * GRID_MINOR, y: Math.round(point.y / GRID_MINOR) * GRID_MINOR };
     if (toolRef.current === 'select') {
-      setStatus('Select mode: window and entity selection are the next command-core interaction.');
+      selectionDragRef.current = { start: point, end: point };
+      event.currentTarget.setPointerCapture(event.pointerId); render();
       return;
     }
+    const session = commandSessionRef.current;
+    if (session?.points.length) point = constrainPoint(session.points[session.points.length - 1], point, orthoEnabled, polarEnabled);
+    const snapShapes = shapesRef.current as CanvasShape[];
+    const nearest = objectSnapEnabled ? findObjectSnap(point, snapShapes, viewRef.current.scale, 12) : null;
+    if (nearest) { point = nearest.point; snapRef.current = { point, kind: nearest.kind }; }
+    else { snapRef.current = null; if (gridSnapEnabled) point = { x: Math.round(point.x / 0.2) * 0.2, y: Math.round(point.y / 0.2) * 0.2 }; }
     const session = commandSessionRef.current ?? beginOcctCommand(toolRef.current === 'rect' ? 'rectangle' : toolRef.current);
     const result = acceptOcctCommandPoint(session, point, () => 'occt-' + crypto.randomUUID());
     if (result.status === 'prompt') {
@@ -349,19 +381,49 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       viewRef.current.oy += event.clientY - panRef.current.lastY;
       panRef.current.lastX = event.clientX; panRef.current.lastY = event.clientY;
     } else {
-      cursorWorldRef.current = screenToWorld(event.nativeEvent.offsetX, event.nativeEvent.offsetY);
+      const point = screenToWorld(event.nativeEvent.offsetX, event.nativeEvent.offsetY);
+      cursorWorldRef.current = point;
+      if (selectionDragRef.current) selectionDragRef.current = { ...selectionDragRef.current, end: point };
+      else if (toolRef.current !== 'select') {
+        const session = commandSessionRef.current;
+        const constrained = session?.points.length ? constrainPoint(session.points[session.points.length - 1], point, orthoEnabled, polarEnabled) : point;
+        const nearest = objectSnapEnabled ? findObjectSnap(constrained, shapesRef.current as CanvasShape[], viewRef.current.scale, 12) : null;
+        snapRef.current = nearest ? { point: nearest.point, kind: nearest.kind } : null;
+      }
     }
     render();
   };
-  const pointerUp = () => { panRef.current.dragging = false; };
+  const pointerUp = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    panRef.current.dragging = false;
+    if (selectionDragRef.current) {
+      const drag = selectionDragRef.current;
+      const dx = Math.abs(event.nativeEvent.offsetX - worldToScreen(drag.start, canvasRef.current!.clientWidth, canvasRef.current!.clientHeight).x);
+      const dy = Math.abs(event.nativeEvent.offsetY - worldToScreen(drag.start, canvasRef.current!.clientWidth, canvasRef.current!.clientHeight).y);
+      if (dx + dy < 6) {
+        const hit = findObjectSnap(drag.end, shapesRef.current as CanvasShape[], viewRef.current.scale, 9);
+        selectedIdsRef.current = new Set(hit ? shapesRef.current.filter(shape => shape.points.some(p => Math.hypot(p.x - hit.point.x, p.y - hit.point.y) < 0.08)).map(shape => shape.id) : []);
+      } else selectedIdsRef.current = new Set(selectByWindow(shapesRef.current as CanvasShape[], drag.start, drag.end));
+      selectionDragRef.current = null; setSelectionVersion(value => value + 1);
+      setStatus(selectedIdsRef.current.size + ' object(s) selected.');
+    }
+    render();
+  };
   const wheel = (event: ReactWheelEvent<HTMLCanvasElement>) => {
     event.preventDefault();
-    viewRef.current.scale = Math.max(2, Math.min(500, viewRef.current.scale * (event.deltaY < 0 ? 1.12 : 0.89)));
+    const canvas = canvasRef.current!;
+    viewRef.current = zoomAt(viewRef.current, { x: event.nativeEvent.offsetX, y: event.nativeEvent.offsetY }, canvas.clientWidth, canvas.clientHeight, event.deltaY < 0 ? 1.15 : 1 / 1.15);
+    render();
+  };
+  const keyDown = (event: React.KeyboardEvent<HTMLCanvasElement>) => {
+    if (event.key === 'F8') { event.preventDefault(); setOrthoEnabled(value => !value); }
+    if (event.key === 'F10') { event.preventDefault(); setPolarEnabled(value => !value); }
+    if (event.key === 'Escape') { commandSessionRef.current = null; selectionDragRef.current = null; setStatus('Command cancelled.'); render(); }
   };
 
   return <div data-aquacad-occt-viewport="true" style={{ position: 'absolute', inset: 0, background: '#85898D', overflow: 'hidden' }}>
-    <canvas ref={canvasRef} aria-label="Open CASCADE 2D model space" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} onWheel={wheel} style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none', cursor: panRef.current.dragging ? 'grabbing' : 'crosshair' }} />
+    <canvas ref={canvasRef} aria-label="Open CASCADE 2D model space" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} onWheel={wheel} onKeyDown={keyDown} tabIndex={0} style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none', cursor: panRef.current.dragging ? 'grabbing' : 'crosshair', outline: 'none' }} />
     <div style={{ position: 'absolute', left: 10, bottom: 8, padding: '4px 7px', background: '#e8ecefdd', color: '#1b2832', borderRadius: 3, font: '12px Arial', pointerEvents: 'none' }}>{status}</div>
-    <div style={{ position: 'absolute', right: 10, bottom: 8, padding: '4px 7px', background: '#e8ecefdd', color: '#1b2832', borderRadius: 3, font: '12px Arial', pointerEvents: 'none' }}>{tool.toUpperCase()} · {shapesRef.current.length} entities · {objectSnapEnabled ? 'OSNAP' : 'OSNAP off'} · {!kernelReady ? 'OCCT initializing' : geometryReady ? 'OCCT ready' : 'OCCT building'}</div>
+    {dynamicInputEnabled && cursorWorldRef.current && <div style={{ position: 'absolute', left: 12, top: 10, padding: '5px 8px', background: '#f4f6f8e8', color: '#17232c', border: '1px solid #65727b', borderRadius: 3, font: '12px ui-monospace, monospace', pointerEvents: 'none' }}>X {cursorWorldRef.current.x.toFixed(3)} m  Y {cursorWorldRef.current.y.toFixed(3)} m{commandSessionRef.current?.points.length ? (() => { const start = commandSessionRef.current!.points[commandSessionRef.current!.points.length - 1]; const current = cursorWorldRef.current!; return '  L ' + Math.hypot(current.x - start.x, current.y - start.y).toFixed(3) + ' m  A ' + (Math.atan2(current.y - start.y, current.x - start.x) * 180 / Math.PI).toFixed(1) + '°'; })() : ''}{snapRef.current ? '  ' + snapRef.current.kind.toUpperCase() : ''}</div>}
+    <div style={{ position: 'absolute', right: 10, bottom: 8, padding: '4px 7px', background: '#e8ecefdd', color: '#1b2832', borderRadius: 3, font: '12px Arial', pointerEvents: 'none' }}>{tool.toUpperCase()} · {shapesRef.current.length} entities · {selectedIdsRef.current.size} selected · {objectSnapEnabled ? 'OSNAP' : 'OSNAP off'} · {orthoEnabled ? 'ORTHO' : ''} {polarEnabled ? 'POLAR' : ''} · {!kernelReady ? 'OCCT initializing' : geometryReady ? 'OCCT ready' : 'OCCT building'}</div>
   </div>;
 }
