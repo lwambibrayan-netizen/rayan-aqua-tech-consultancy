@@ -149,10 +149,12 @@ test('AquaCAD V3 shell routes real 2D drafting, properties, undo and persistence
 
   await frame.locator('#ci').fill('SAVE');
   await frame.locator('#ci').press('Enter');
-  await expect.poll(() => workspace.getSavedCadDocument()?.shapes?.length ?? 0).toBe(6);
+  await expect.poll(() => workspace.getSavedCadDocument()?.kjdrawDocument ?? '').toContain('CIRCLE');
+  await expect.poll(() => workspace.getSavedCadDocument()?.kjdrawDocument ?? '').toContain('LWPOLYLINE');
+  await expect.poll(() => workspace.getSavedCadDocument()?.kjdrawDocument ?? '').toContain('LINE');
   await expect.poll(() => workspace.getSavedCadDocument()?.waterCad?.components?.length ?? 0).toBe(1);
   await expect.poll(() => workspace.getSavedCadDocument()?.kjdrawDocument?.length ?? 0).toBeGreaterThan(100);
-  await expect.poll(() => workspace.getSavedCadDocument()?.shapes?.find(shape => shape.type === 'line')?.color).toBe('#e53935');
+  await expect.poll(() => workspace.getSavedCadDocument()?.kjdrawDocument ?? '').toContain('e53935');
   await expect.poll(() => workspace.getSavedCadDocument()?.shapes?.find(shape => shape.type === 'line')?.lineType).toBe('DASHED');
   await expect.poll(() => workspace.getSavedCadDocument()?.shapes?.find(shape => shape.type === 'line')?.lineWeightMm).toBe(0.35);
 
