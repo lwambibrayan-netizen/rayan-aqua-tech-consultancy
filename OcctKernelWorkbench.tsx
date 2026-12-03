@@ -12,7 +12,7 @@ export type SavedOcctModels = Readonly<{a:string|null;b:string|null;active:'a'|'
 type Props = { initialModels?:SavedOcctModels|null; onModelsChange?:(models:SavedOcctModels)=>void; commandRequest?:{name:string;token:number}|null };
 
 export default function OcctKernelWorkbench({initialModels,onModelsChange,commandRequest}:Props) {
-  const hostRef=useRef<HTMLDivElement>(null),sceneRef=useRef<THREE.Scene|null>(null);
+  const hostRef=useRef<HTMLDivElement>(null),sceneRef=useRef<THREE.Scene|null>(null),stepFileRef=useRef<HTMLInputElement>(null);
   const activeMeshRef=useRef<THREE.Mesh|null>(null),lastRestoredRef=useRef('');
   const [shapeA,setShapeA]=useState<ShapeHandle|null>(null),[shapeB,setShapeB]=useState<ShapeHandle|null>(null);
   const [active,setActive]=useState<'a'|'b'>('a'),[mesh,setMesh]=useState<Mesh|null>(null);
@@ -72,6 +72,9 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     setMessage('OpenCascade '+name+' created as a valid B-rep solid and saved into the drawing state.');
   }
   async function executeCommand(name:string) {
+    if(name==='export-step') { await downloadStep(); return; }
+    if(name==='import-step') { stepFileRef.current?.click(); setMessage('Select a STEP file to import and validate as an OpenCascade B-rep solid.'); return; }
+    if(name==='export-stl'||name==='import-stl') { setMessage('STL mesh exchange is not implemented in this workbench yet. Use STEP AP214 for editable solid-model interchange; no STL file was generated.'); return; }
     if(name==='fuse'||name==='cut'||name==='common') { await booleanOperation(name); return; }
     await makePrimitive(name);
   }
@@ -209,7 +212,7 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
       <button className="secondary-button" disabled={busy||!shapeA||!shapeB} onClick={()=>void run(()=>booleanOperation('cut'))}>Cut</button>
       <button className="secondary-button" disabled={busy||!shapeA||!shapeB} onClick={()=>void run(()=>booleanOperation('common'))}>Common</button>
       <button className="secondary-button" disabled={busy||!activeShape()||!info?.valid} onClick={()=>void downloadStep()}>Export STEP</button>
-      <label className="secondary-button" style={{cursor:'pointer'}}>Import STEP<input type="file" accept=".step,.stp,application/step" hidden disabled={busy} onChange={event=>{void importFile(event.target.files?.[0]);event.currentTarget.value='';}}/></label>
+      <label className="secondary-button" style={{cursor:'pointer'}}>Import STEP<input ref={stepFileRef} type="file" accept=".step,.stp,application/step" hidden disabled={busy} onChange={event=>{void importFile(event.target.files?.[0]);event.currentTarget.value='';}}/></label>
     </div>
     <div ref={hostRef} style={{height:300,minHeight:240,width:'100%',overflow:'hidden',borderRadius:8,border:'1px solid #d6e0dc'}}/>
     {info&&<div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(115px,1fr))',gap:7,marginTop:10}}>
