@@ -717,6 +717,10 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
   const [shellMenu, setShellMenu] = useState<{ items: string[]; left: number; top: number } | null>(null);
 
   useEffect(() => {
+    // CADCraft is the active 2D engine by default. Do not initialize the
+    // fallback KJDraw document unless the user explicitly selects KJDraw;
+    // starting both engines needlessly competes for CPU and delays readiness.
+    if (cadEngineMode !== 'kjdraw') return;
     let active = true;
     const loadKJDraw = async () => {
       try {
@@ -735,7 +739,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
     };
     void loadKJDraw();
     return () => { active = false; };
-  }, [projectId, initialData?.kjdrawDocument, initialData?.shapes, initialData?.units]);
+  }, [cadEngineMode, projectId, initialData?.kjdrawDocument, initialData?.shapes, initialData?.units]);
   useEffect(() => {
     if (!kjdrawProject) return;
     if (waterCadSyncBusyRef.current) { waterCadSyncPendingRef.current = true; return; }
