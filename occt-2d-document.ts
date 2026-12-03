@@ -8,7 +8,7 @@
 export type OcctDocumentPoint = Readonly<{ x: number; y: number }>;
 export type OcctDocumentEntity = Readonly<{
   id: string;
-  type: 'line' | 'circle' | 'rect' | 'polyline';
+  type: 'line' | 'circle' | 'rect' | 'polyline' | 'arc';
   points: readonly OcctDocumentPoint[];
   radius?: number;
   bulges?: readonly number[];
