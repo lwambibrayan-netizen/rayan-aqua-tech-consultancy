@@ -42,6 +42,10 @@
       "source": "/cadcraft/cadcraft-web-ea868676d4be379b_bg.wasm",
       "headers": [
         {
+          "key": "Content-Type",
+          "value": "application/wasm"
+        },
+        {
           "key": "Cache-Control",
           "value": "public, max-age=31536000, immutable"
         }
