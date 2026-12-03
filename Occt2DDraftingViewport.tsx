@@ -1,0 +1,263 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { buildOcct2DGeometry, type Occt2DEntity, type Occt2DPoint } from './occt-2d-drafting';
+import type { Shape } from './occt-2d-types';
+
+type Props = {
+  targetWindow: Window;
+  hostOrigin: string;
+  initialShapes: Shape[];
+  onShapesChange: (shapes: Shape[]) => void;
+  onSave: () => void;
+};
+
+type Tool = 'select' | 'line' | 'circle' | 'rect';
+const GRID_MINOR = 0.2;
+const GRID_MAJOR = 1;
+
+function toOcctEntity(shape: Shape): Occt2DEntity | null {
+  if (shape.type === 'circle' && shape.points[0] && shape.radius && shape.radius > 0) {
+    return { id: shape.id, type: 'circle', center: shape.points[0], radius: shape.radius };
+  }
+  if (shape.type === 'line' && shape.points.length >= 2) {
+    return { id: shape.id, type: 'line', points: [shape.points[0], shape.points[1]] };
+  }
+  if (shape.type === 'rect' && shape.points.length >= 2) {
+    return { id: shape.id, type: 'rect', points: [shape.points[0], shape.points[1]] };
+  }
+  if (shape.type === 'polyline' && shape.points.length >= 2) {
+    return { id: shape.id, type: 'polyline', points: shape.points, closed: shape.closed, bulges: shape.bulges };
+  }
+  return null;
+}
+
+export default function Occt2DDraftingViewport({ targetWindow, hostOrigin, initialShapes, onShapesChange, onSave }: Props) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const shapesRef = useRef<Shape[]>(initialShapes);
+  const pathsRef = useRef<Occt2DPoint[][]>([]);
+  const geometryReleaseRef = useRef<(() => Promise<void>) | null>(null);
+  const historyRef = useRef<Shape[][]>([initialShapes]);
+  const historyIndexRef = useRef(0);
+  const toolRef = useRef<Tool>('select');
+  const firstPointRef = useRef<Occt2DPoint | null>(null);
+  const panRef = useRef({ x: 0, y: 0, dragging: false, lastX: 0, lastY: 0 });
+  const viewRef = useRef({ scale: 48, ox: 0, oy: 0 });
+  const [status, setStatus] = useState('Open CASCADE 2D drafting ready.');
+  const [tool, setTool] = useState<Tool>('select');
+  const [geometryReady, setGeometryReady] = useState(false);
+
+  const publish = useCallback((next: Shape[]) => {
+    shapesRef.current = next;
+    historyRef.current = historyRef.current.slice(0, historyIndexRef.current + 1);
+    historyRef.current.push(next);
+    historyIndexRef.current = historyRef.current.length - 1;
+    onShapesChange(next);
+  }, [onShapesChange]);
+
+  const setActiveTool = useCallback((next: Tool) => {
+    toolRef.current = next;
+    firstPointRef.current = null;
+    setTool(next);
+    setStatus(next === 'select' ? 'Select objects or enter a CAD command.' : next.toUpperCase() + ': specify first point.');
+  }, []);
+
+  const execute = useCallback((raw: string) => {
+    const input = raw.trim();
+    if (!input) return;
+    const [name, ...args] = input.split(/\s+/);
+    const command = name.toUpperCase();
+    const map: Record<string, Tool> = { L: 'line', LINE: 'line', C: 'circle', CIRCLE: 'circle', RECT: 'rect', RECTANG: 'rect', RECTANGLE: 'rect', SELECT: 'select' };
+    if (map[command]) { setActiveTool(map[command]); return; }
+    if (command === 'U' || command === 'UNDO') {
+      if (historyIndexRef.current > 0) {
+        historyIndexRef.current--;
+        const next = historyRef.current[historyIndexRef.current];
+        shapesRef.current = next;
+        onShapesChange(next);
+        setStatus('Undo completed.');
+      } else setStatus('Nothing to undo.');
+      return;
+    }
+    if (command === 'REDO') {
+      if (historyIndexRef.current < historyRef.current.length - 1) {
+        historyIndexRef.current++;
+        const next = historyRef.current[historyIndexRef.current];
+        shapesRef.current = next;
+        onShapesChange(next);
+        setStatus('Redo completed.');
+      } else setStatus('Nothing to redo.');
+      return;
+    }
+    if (command === 'QSAVE' || command === 'SAVE') { onSave(); setStatus('Project save requested.'); return; }
+    if (command === 'ERASE' || command === 'DELETE') {
+      publish([]);
+      setStatus('Drawing entities cleared.'); return;
+    }
+    if (command === 'ZOOM' && args[0]?.toUpperCase() === 'E') {
+      viewRef.current = { scale: 48, ox: 0, oy: 0 };
+      setStatus('Zoom extents requested.'); return;
+    }
+    setStatus('Command not yet connected to OCCT 2D: ' + command);
+  }, [onSave, onShapesChange, publish, setActiveTool]);
+
+  useEffect(() => {
+    const listener = (event: MessageEvent) => {
+      if (event.source !== targetWindow) return;
+      const data = event.data;
+      if (data?.type === 'AQUACAD_CADCRAFT_COMMAND') execute(String(data.text || ''));
+      if (data?.type === 'AQUACAD_ENGINE_SYNC' && Array.isArray(data.shapes)) {
+        const incoming = data.shapes as Shape[];
+        shapesRef.current = incoming;
+        historyRef.current = [incoming];
+        historyIndexRef.current = 0;
+        onShapesChange(incoming);
+      }
+      if (data?.type === 'AQUACAD_SETTING' && data.key === 'GRID') {
+        setStatus(data.value ? 'Grid enabled.' : 'Grid hidden.');
+      }
+    };
+    targetWindow.addEventListener('message', listener);
+    targetWindow.parent.postMessage({ type: 'AQUACAD_ENGINE_STATUS', message: 'Open CASCADE 2D engine connected.' }, hostOrigin);
+    return () => targetWindow.removeEventListener('message', listener);
+  }, [execute, hostOrigin, onShapesChange, targetWindow]);
+
+  useEffect(() => {
+    let cancelled = false;
+    let nextRelease: (() => Promise<void>) | null = null;
+    const entities = shapesRef.current.map(toOcctEntity).filter((item): item is Occt2DEntity => item !== null);
+    if (!entities.length) {
+      pathsRef.current = [];
+      setGeometryReady(true);
+      void geometryReleaseRef.current?.();
+      geometryReleaseRef.current = null;
+      return;
+    }
+    setGeometryReady(false);
+    void buildOcct2DGeometry(entities).then(async geometry => {
+      if (cancelled) { await geometry.release(); return; }
+      nextRelease = geometry.release;
+      const previous = geometryReleaseRef.current;
+      geometryReleaseRef.current = geometry.release;
+      pathsRef.current = geometry.edgePaths.map(path => [...path]);
+      setGeometryReady(true);
+      if (previous) await previous();
+      setStatus('OCCT generated ' + geometry.edgeCount + ' analytic drawing edges.');
+    }).catch(error => {
+      if (!cancelled) setStatus('OCCT geometry error: ' + (error instanceof Error ? error.message : String(error)));
+    });
+    return () => { cancelled = true; void nextRelease; };
+  }, [initialShapes]);
+
+  const worldToScreen = (point: Occt2DPoint, width: number, height: number) => ({
+    x: width / 2 + viewRef.current.ox + point.x * viewRef.current.scale,
+    y: height / 2 + viewRef.current.oy - point.y * viewRef.current.scale,
+  });
+
+  const render = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const rect = canvas.getBoundingClientRect();
+    const ratio = window.devicePixelRatio || 1;
+    const width = Math.max(1, rect.width), height = Math.max(1, rect.height);
+    if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
+      canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio);
+    }
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.fillStyle = '#85898D'; ctx.fillRect(0, 0, width, height);
+    const scale = viewRef.current.scale;
+    const lowerX = (-width / 2 - viewRef.current.ox) / scale;
+    const upperX = (width / 2 - viewRef.current.ox) / scale;
+    const lowerY = (-height / 2 + viewRef.current.oy) / scale;
+    const upperY = (height / 2 + viewRef.current.oy) / scale;
+    const drawGrid = (step: number, color: string, lineWidth: number) => {
+      ctx.beginPath(); ctx.strokeStyle = color; ctx.lineWidth = lineWidth;
+      for (let x = Math.ceil(lowerX / step) * step; x <= upperX && x < lowerX + 300; x += step) {
+        const sx = worldToScreen({ x, y: 0 }, width, height).x; ctx.moveTo(sx, 0); ctx.lineTo(sx, height);
+      }
+      for (let y = Math.ceil(lowerY / step) * step; y <= upperY && y < lowerY + 300; y += step) {
+        const sy = worldToScreen({ x: 0, y }, width, height).y; ctx.moveTo(0, sy); ctx.lineTo(width, sy);
+      }
+      ctx.stroke();
+    };
+    drawGrid(GRID_MINOR, '#B5BBC0', 0.55);
+    drawGrid(GRID_MAJOR, '#D5D9DC', 1);
+    const origin = worldToScreen({ x: 0, y: 0 }, width, height);
+    ctx.strokeStyle = '#D65A5A'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(0, origin.y); ctx.lineTo(width, origin.y); ctx.stroke();
+    ctx.strokeStyle = '#4A9B74'; ctx.beginPath(); ctx.moveTo(origin.x, 0); ctx.lineTo(origin.x, height); ctx.stroke();
+    ctx.strokeStyle = '#152C3A'; ctx.lineWidth = 1.8; ctx.lineJoin = 'round';
+    for (const path of pathsRef.current) {
+      if (path.length < 2) continue;
+      ctx.beginPath();
+      const first = worldToScreen(path[0], width, height); ctx.moveTo(first.x, first.y);
+      for (let i = 1; i < path.length; i++) { const point = worldToScreen(path[i], width, height); ctx.lineTo(point.x, point.y); }
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#1B2832'; ctx.font = '12px Arial'; ctx.fillText(geometryReady ? 'OCCT geometry ready' : 'Building OCCT geometry…', 12, height - 12);
+  }, [geometryReady]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const observer = new ResizeObserver(render);
+    observer.observe(canvas);
+    const frame = () => { render(); rafRef.current = requestAnimationFrame(frame); };
+    const rafRef = { current: 0 };
+    rafRef.current = requestAnimationFrame(frame);
+    return () => { observer.disconnect(); cancelAnimationFrame(rafRef.current); void geometryReleaseRef.current?.(); };
+  }, [render]);
+
+  const screenToWorld = (x: number, y: number): Occt2DPoint => {
+    const canvas = canvasRef.current!;
+    const rect = canvas.getBoundingClientRect();
+    const scale = viewRef.current.scale;
+    return {
+      x: (x - rect.width / 2 - viewRef.current.ox) / scale,
+      y: -(y - rect.height / 2 - viewRef.current.oy) / scale,
+    };
+  };
+
+  const pointerDown = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    if (event.button === 1 || event.button === 2) {
+      panRef.current = { x: viewRef.current.ox, y: viewRef.current.oy, dragging: true, lastX: event.clientX, lastY: event.clientY };
+      event.currentTarget.setPointerCapture(event.pointerId); return;
+    }
+    if (event.button !== 0) return;
+    let point = screenToWorld(event.nativeEvent.offsetX, event.nativeEvent.offsetY);
+    point = { x: Math.round(point.x / GRID_MINOR) * GRID_MINOR, y: Math.round(point.y / GRID_MINOR) * GRID_MINOR };
+    if (!firstPointRef.current) {
+      firstPointRef.current = point;
+      if (toolRef.current === 'select') { setStatus('Selection interaction is being connected to the OCCT entity index.'); return; }
+      setStatus(toolRef.current.toUpperCase() + ': specify next point.');
+      return;
+    }
+    const first = firstPointRef.current;
+    const id = 'occt-' + Math.random().toString(36).slice(2, 10);
+    let next: Shape | null = null;
+    if (toolRef.current === 'line') next = { id, type: 'line', points: [first, point], layer: '0' };
+    if (toolRef.current === 'rect') next = { id, type: 'rect', points: [first, point], layer: '0', closed: true };
+    if (toolRef.current === 'circle') next = { id, type: 'circle', points: [first], radius: Math.hypot(point.x - first.x, point.y - first.y), layer: '0' };
+    if (next) publish([...shapesRef.current, next]);
+    firstPointRef.current = null;
+    setStatus(next ? 'Entity created with OCCT geometry.' : 'Specify geometry points.');
+  };
+
+  const pointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    if (panRef.current.dragging) {
+      viewRef.current.ox += event.clientX - panRef.current.lastX;
+      viewRef.current.oy += event.clientY - panRef.current.lastY;
+      panRef.current.lastX = event.clientX; panRef.current.lastY = event.clientY;
+    }
+  };
+  const pointerUp = () => { panRef.current.dragging = false; };
+  const wheel = (event: React.WheelEvent<HTMLCanvasElement>) => {
+    event.preventDefault();
+    viewRef.current.scale = Math.max(2, Math.min(500, viewRef.current.scale * (event.deltaY < 0 ? 1.12 : 0.89)));
+  };
+
+  return <div data-aquacad-occt-viewport="true" style={{ position: 'absolute', inset: 0, background: '#85898D', overflow: 'hidden' }}>
+    <canvas ref={canvasRef} aria-label="Open CASCADE 2D model space" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} onWheel={wheel} style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none', cursor: panRef.current.dragging ? 'grabbing' : 'crosshair' }} />
+    <div style={{ position: 'absolute', left: 10, bottom: 8, padding: '4px 7px', background: '#e8ecefdd', color: '#1b2832', borderRadius: 3, font: '12px Arial', pointerEvents: 'none' }}>{status}</div>
+    <div style={{ position: 'absolute', right: 10, bottom: 8, padding: '4px 7px', background: '#e8ecefdd', color: '#1b2832', borderRadius: 3, font: '12px Arial', pointerEvents: 'none' }}>{tool.toUpperCase()} · {shapesRef.current.length} entities · {geometryReady ? 'OCCT ready' : 'OCCT building'}</div>
+  </div>;
+}
