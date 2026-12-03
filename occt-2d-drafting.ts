@@ -100,7 +100,8 @@ export async function buildOcct2DGeometry(entities: readonly Occt2DEntity[]): Pr
           const clockwise = sweep < 0;
           const normal = clockwise ? { x: 0, y: 0, z: -1 } : { x: 0, y: 0, z: 1 };
           const startAngle = clockwise ? -entity.startAngle : entity.startAngle;
-          edges.push(await worker.kernel.makeCircleArc(toKernelPoint(entity.center), normal, entity.radius * MM_PER_METRE, startAngle, startAngle + Math.abs(sweep)));
+          const pointAt = (angle: number): Occt2DPoint => ({ x: entity.center.x + entity.radius * Math.cos(angle), y: entity.center.y + entity.radius * Math.sin(angle) });
+          edges.push(await worker.kernel.makeArcEdge(toKernelPoint(pointAt(startAngle)), toKernelPoint(pointAt(startAngle + sweep / 2)), toKernelPoint(pointAt(startAngle + sweep))));
         }
         continue;
       }
@@ -123,10 +124,10 @@ export async function buildOcct2DGeometry(entities: readonly Occt2DEntity[]): Pr
           const offset = chord * (1 - bulge * bulge) / (4 * bulge);
           const center = { x: (start.x + end.x) / 2 - (dy / chord) * offset, y: (start.y + end.y) / 2 + (dx / chord) * offset };
           const radius = Math.hypot(start.x - center.x, start.y - center.y);
-          const clockwise = sweep < 0;
-          const normal = clockwise ? { x: 0, y: 0, z: -1 } : { x: 0, y: 0, z: 1 };
-          const startAngle = Math.atan2((clockwise ? -1 : 1) * (start.y - center.y), start.x - center.x);
-          edges.push(await worker.kernel.makeCircleArc(toKernelPoint(center), normal, radius * MM_PER_METRE, startAngle, startAngle + Math.abs(sweep)));
+          const startAngle = Math.atan2(start.y - center.y, start.x - center.x);
+          const pointAt = (angle: number): Occt2DPoint => ({ x: center.x + radius * Math.cos(angle), y: center.y + radius * Math.sin(angle) });
+          const middle = pointAt(startAngle + sweep / 2);
+          edges.push(await worker.kernel.makeArcEdge(toKernelPoint(start), toKernelPoint(middle), toKernelPoint(end)));
         }
       }
     }
