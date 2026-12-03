@@ -856,6 +856,8 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         return;
       }
       if (data.type === 'AQUACAD_SHELL_READY') {
+        const shellMode = cadEngineMode === 'occt' ? 'AQUACAD_OCCT_MODE' : cadEngineMode === 'cadcraft' ? 'AQUACAD_CADCRAFT_MODE' : 'AQUACAD_KJDRAW_MODE';
+        v3FrameRef.current?.contentWindow?.postMessage({ type: shellMode }, window.location.origin);
         const waterShapes = (waterCad.components || []).map(component => ({ id: 'water-' + component.id, type: 'polyline', points: (component.geometry || []).map(point => ({ x: point.x, y: point.y })), layer: 'Water Network' }));
         v3FrameRef.current?.contentWindow?.postMessage({
           type: 'AQUACAD_ENGINE_SYNC',
@@ -4481,10 +4483,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
           />,
           shellViewportElement
         )}
-        {cadEngineMode === 'cadcraft' && shellViewportElement && createPortal(
-          <iframe id="cadcraft-frame" title="CADCraft 2D engine" src="/cadcraft/index.html?host=parent" style={{position:'absolute',inset:0,width:'100%',height:'100%',border:0,zIndex:6,display:'block',visibility:view==='2d'?'visible':'hidden',pointerEvents:view==='2d'?'auto':'none',background:'#85898D'}} onLoad={()=>{setCadcraftReady(false);cadcraftOpenSentRef.current=false;v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_CADCRAFT_MODE'},window.location.origin);}} />,
-          shellViewportElement
-        )}
+
         {cadEngineMode === 'kjdraw' && kjdrawProject && shellViewportElement && createPortal(<div className="aquacad-kjdraw-viewport" data-kjdraw-grid-background="#85898D" data-kjdraw-grid-major-step-m="1" data-kjdraw-grid-minor-step-m="0.2" data-kjdraw-grid-subdivisions="5" data-kjdraw-document-id={kjdrawProject.document.id} data-kjdraw-revision={kjdrawStats.revision} data-kjdraw-entity-count={kjdrawStats.entityCount} data-kjdraw-water-entity-count={waterCadToAquaCadShapes(waterCad, calibratedMetresPerUnit || 1).length} data-selected-water-id={selectedWaterId} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', zIndex: 5, pointerEvents: view === '2d' ? 'auto' : 'none', overflow: 'hidden', display: view === '2d' ? 'block' : 'none', background: '#85898D' }}>
           <KJDraw ref={kjdrawEditorRef} sdk={kjdrawProject.sdk} document={kjdrawProject.document} locale="en" theme="light" layout="classic" toolbar={true} layers={true} properties={true} grid={true} title="AquaCAD 2D" style={{ width: '100%', height: '100%', backgroundColor: '#85898D' }}
             onReady={editor => {
