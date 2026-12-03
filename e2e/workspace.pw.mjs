@@ -140,6 +140,35 @@ test('master aquaCAD shell replaces legacy chrome and exposes only connected wor
   await expect(ribbon.getByRole('tab', { name: 'Output' })).toBeVisible();
 });
 
+test('AquaCAD V3 routes 2D commands into the Open CASCADE viewport and saves the drawing', async ({ page }) => {
+  test.setTimeout(120_000);
+  const workspace = await prepareWorkspace(page);
+  await page.goto('/?cadEngine=occt');
+  await page.getByRole('button', { name: /Projects/ }).first().click();
+  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
+  await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
+
+  const shellFrame = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const viewport = shellFrame.locator('#vp [data-aquacad-occt-viewport="true"]');
+  await expect(viewport).toBeVisible();
+  const canvas = viewport.locator('canvas[aria-label="Open CASCADE 2D model space"]');
+  await expect(canvas).toBeVisible();
+  const commandLine = shellFrame.locator('#ci');
+  await commandLine.fill('CIRCLE');
+  await commandLine.press('Enter');
+  const bounds = await canvas.boundingBox();
+  expect(bounds).not.toBeNull();
+  await canvas.click({ position: { x: 120, y: 120 } });
+  await canvas.click({ position: { x: 168, y: 120 } });
+  await expect(viewport).toContainText('1 entities', { timeout: 30_000 });
+  await expect(viewport).toContainText('OCCT ready', { timeout: 30_000 });
+
+  await commandLine.fill('QSAVE');
+  await commandLine.press('Enter');
+  await expect.poll(() => workspace.getSavedDocument('drawing')?.shapes?.length || 0, { timeout: 30_000 }).toBe(1);
+  expect(workspace.getSavedDocument('drawing')?.shapes?.[0]?.type).toBe('circle');
+});
+
 async function prepareWorkspace(page, initialDrawing = null, initialDocuments = {}) {
   await page.addInitScript(() => {
     const now = Math.floor(Date.now() / 1000);
