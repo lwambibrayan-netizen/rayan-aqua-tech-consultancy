@@ -122,9 +122,9 @@ export async function buildOcct2DGeometry(entities: readonly Occt2DEntity[]): Pr
       release: async () => { await worker.kernel.release(builtCompound); },
     };
   } catch (error) {
-    if (compound !== null) await worker.release(compound);
+    if (compound !== null) await worker.kernel.release(compound);
     throw error;
   } finally {
-    await Promise.all(edges.map(edge => worker.release(edge).catch(() => undefined)));
+    await Promise.all(edges.map(edge => worker.kernel.release(edge).catch(() => undefined)));
   }
 }
