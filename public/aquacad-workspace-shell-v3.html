@@ -395,7 +395,6 @@ if(window.__AQUACAD_EXTERNAL_ENGINE__){
   $('vp').appendChild(frame);
   return frame;
  };
- const warmedCadCraftFrame=ensureCadCraftFrame();
  window.addEventListener('message',event=>{
   if(event.origin!==location.origin)return;
   const frame=cadcraftFrame();
@@ -425,6 +424,7 @@ if(window.__AQUACAD_EXTERNAL_ENGINE__){
   if(event.source!==window.parent)return;
   if(data.type==='AQUACAD_CADCRAFT_MODE'){setEngineMode('cadcraft');return;}
   if(data.type==='AQUACAD_KJDRAW_MODE'){setEngineMode('kjdraw');return;}
+  if(data.type==='AQUACAD_OCCT_MODE'){setEngineMode('occt');return;}
   if(data.type==='AQUACAD_CADCRAFT_FORWARD'&&frame?.contentWindow){
    frame.contentWindow.postMessage(data.message,location.origin);return;
   }
