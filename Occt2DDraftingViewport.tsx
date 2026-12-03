@@ -349,7 +349,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       event.currentTarget.setPointerCapture(event.pointerId); render();
       return;
     }
-    if (gridSnapEnabled) point = { x: Math.round(point.x / 0.2) * 0.2, y: Math.round(point.y / 0.2) * 0.2 };
+    if (gridSnapEnabled) { const step = adaptiveGrid(viewRef.current.scale).minor; point = { x: Math.round(point.x / step) * step, y: Math.round(point.y / step) * step }; }
     const activeSession = commandSessionRef.current;
     if (activeSession?.points.length) point = constrainPoint(activeSession.points[activeSession.points.length - 1], point, orthoEnabled, polarEnabled);
     const snapShapes = shapesRef.current as CanvasShape[];
@@ -393,7 +393,8 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       if (selectionDragRef.current) selectionDragRef.current = { ...selectionDragRef.current, end: point };
       else if (toolRef.current !== 'select') {
         const session = commandSessionRef.current;
-        const gridPoint = gridSnapEnabled ? { x: Math.round(point.x / 0.2) * 0.2, y: Math.round(point.y / 0.2) * 0.2 } : point;
+        const snapStep = adaptiveGrid(viewRef.current.scale).minor;
+        const gridPoint = gridSnapEnabled ? { x: Math.round(point.x / snapStep) * snapStep, y: Math.round(point.y / snapStep) * snapStep } : point;
         const constrained = session?.points.length ? constrainPoint(session.points[session.points.length - 1], gridPoint, orthoEnabled, polarEnabled) : gridPoint;
         const nearest = objectSnapEnabled ? findObjectSnap(constrained, shapesRef.current as CanvasShape[], viewRef.current.scale, 12) : null;
         snapRef.current = nearest ? { point: nearest.point, kind: nearest.kind } : null;
