@@ -309,7 +309,7 @@ test('AquaCAD V3 drawing canvas supports dynamic input, tracking and window/cros
   await page.mouse.up();
   await expect(viewport).toContainText('1 object(s) selected');
 
-  const coordinateReadout = shell.getByLabel('Drawing coordinate readout');
+  const coordinateReadout = shell.locator('[aria-label="Drawing coordinate readout"]');
   const readCoordinates = async () => {
     const value = await coordinateReadout.textContent();
     const match = value?.match(/X\s+(-?\d+(?:\.\d+)?) m\s+Y\s+(-?\d+(?:\.\d+)?) m/);
