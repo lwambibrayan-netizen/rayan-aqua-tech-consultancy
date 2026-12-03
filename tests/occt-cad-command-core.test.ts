@@ -44,7 +44,7 @@ describe('OCCT drafting command registry and prompt state machine', () => {
     result = acceptOcctCommandPoint(result.session, { x: -1, y: 0 }, () => 'arc-1');
     expect(result).toMatchObject({ status: 'complete', entity: { type: 'arc', radius: 1, points: [{ x: 0, y: 0 }] } });
     if (result.status !== 'complete') throw new Error('Expected arc entity');
-    expect(result.entity.endAngle - result.entity.startAngle).toBeCloseTo(Math.PI);
+    expect(result.entity.endAngle! - result.entity.startAngle!).toBeCloseTo(Math.PI);
   });
 
   it('rejects zero-length line, zero-area rectangle, zero-radius circle and non-finite input', () => {
