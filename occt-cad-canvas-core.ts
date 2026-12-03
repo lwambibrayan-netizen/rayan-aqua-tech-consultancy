@@ -107,6 +107,13 @@ export function shapeBounds(shape: CanvasShape): CanvasBounds {
     : shape.points;
   return { minX: Math.min(...points.map(p => p.x)), minY: Math.min(...points.map(p => p.y)), maxX: Math.max(...points.map(p => p.x)), maxY: Math.max(...points.map(p => p.y)) };
 }
+export function selectAtPoint(shapes: readonly CanvasShape[], point: CanvasPoint, scale: number, tolerancePx = 8): string[] {
+  const tolerance = tolerancePx / Math.max(scale, EPS);
+  return shapes.filter(shape => {
+    if (shape.type === 'circle' && shape.points[0]) return Math.abs(distance(shape.points[0], point) - (shape.radius ?? 0)) <= tolerance;
+    return segments(shape).some(([a, b]) => distance(project(point, a, b), point) <= tolerance);
+  }).map(shape => shape.id);
+}
 /** Left-to-right window requires full containment; right-to-left crossing selects overlap. */
 export function selectByWindow(shapes: readonly CanvasShape[], a: CanvasPoint, b: CanvasPoint): string[] {
   const leftToRight = b.x >= a.x;
