@@ -5,8 +5,7 @@ type Shape = { id: string; type: 'line' | 'polyline' | 'rect' | 'circle'; points
 
 type Props = {
   targetWindow: Window;
-  hostOrigin: string;
-  initialShapes: Shape[];
+    initialShapes: Shape[];
   onShapesChange: (shapes: Shape[]) => void;
   onSave: () => void;
 };
@@ -45,6 +44,7 @@ export default function Occt2DDraftingViewport({ targetWindow, hostOrigin, initi
   const [status, setStatus] = useState('Open CASCADE 2D drafting ready.');
   const [tool, setTool] = useState<Tool>('select');
   const [geometryReady, setGeometryReady] = useState(false);
+  const [gridVisible, setGridVisible] = useState(true);
 
   const publish = useCallback((next: Shape[]) => {
     shapesRef.current = next;
@@ -102,7 +102,7 @@ export default function Occt2DDraftingViewport({ targetWindow, hostOrigin, initi
 
   useEffect(() => {
     const listener = (event: MessageEvent) => {
-      if (event.source !== targetWindow) return;
+      if (event.source !== targetWindow.parent) return;
       const data = event.data;
       if (data?.type === 'AQUACAD_CADCRAFT_COMMAND') execute(String(data.text || ''));
       if (data?.type === 'AQUACAD_ENGINE_SYNC' && Array.isArray(data.shapes)) {
@@ -113,18 +113,19 @@ export default function Occt2DDraftingViewport({ targetWindow, hostOrigin, initi
         onShapesChange(incoming);
       }
       if (data?.type === 'AQUACAD_SETTING' && data.key === 'GRID') {
+        setGridVisible(Boolean(data.value));
         setStatus(data.value ? 'Grid enabled.' : 'Grid hidden.');
       }
     };
     targetWindow.addEventListener('message', listener);
-    targetWindow.parent.postMessage({ type: 'AQUACAD_ENGINE_STATUS', message: 'Open CASCADE 2D engine connected.' }, hostOrigin);
+    setStatus('Open CASCADE 2D engine connected to the V3 command bridge.');
     return () => targetWindow.removeEventListener('message', listener);
-  }, [execute, hostOrigin, onShapesChange, targetWindow]);
+  }, [execute, onShapesChange, targetWindow]);
 
   useEffect(() => {
     let cancelled = false;
     let nextRelease: (() => Promise<void>) | null = null;
-    const entities = shapesRef.current.map(toOcctEntity).filter((item): item is Occt2DEntity => item !== null);
+    const entities = shapesRef.current.filter(shape => !(shape.type === 'polyline' && (shape.bulges ?? []).some(value => Math.abs(value) > 1e-12))).map(toOcctEntity).filter((item): item is Occt2DEntity => item !== null);
     if (!entities.length) {
       pathsRef.current = [];
       setGeometryReady(true);
@@ -181,8 +182,10 @@ export default function Occt2DDraftingViewport({ targetWindow, hostOrigin, initi
       }
       ctx.stroke();
     };
-    drawGrid(GRID_MINOR, '#B5BBC0', 0.55);
-    drawGrid(GRID_MAJOR, '#D5D9DC', 1);
+    if (gridVisible) {
+      drawGrid(GRID_MINOR, '#B5BBC0', 0.55);
+      drawGrid(GRID_MAJOR, '#D5D9DC', 1);
+    }
     const origin = worldToScreen({ x: 0, y: 0 }, width, height);
     ctx.strokeStyle = '#D65A5A'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(0, origin.y); ctx.lineTo(width, origin.y); ctx.stroke();
     ctx.strokeStyle = '#4A9B74'; ctx.beginPath(); ctx.moveTo(origin.x, 0); ctx.lineTo(origin.x, height); ctx.stroke();
@@ -195,7 +198,7 @@ export default function Occt2DDraftingViewport({ targetWindow, hostOrigin, initi
       ctx.stroke();
     }
     ctx.fillStyle = '#1B2832'; ctx.font = '12px Arial'; ctx.fillText(geometryReady ? 'OCCT geometry ready' : 'Building OCCT geometry…', 12, height - 12);
-  }, [geometryReady]);
+  }, [geometryReady, gridVisible]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -225,7 +228,12 @@ export default function Occt2DDraftingViewport({ targetWindow, hostOrigin, initi
     }
     if (event.button !== 0) return;
     let point = screenToWorld(event.nativeEvent.offsetX, event.nativeEvent.offsetY);
-    point = { x: Math.round(point.x / GRID_MINOR) * GRID_MINOR, y: Math.round(point.y / GRID_MINOR) * GRID_MINOR };
+    const snapCandidates = shapesRef.current.flatMap(shape => shape.points || []);
+    const nearest = snapCandidates
+      .map(candidate => ({ candidate, distance: Math.hypot((candidate.x - point.x) * viewRef.current.scale, (candidate.y - point.y) * viewRef.current.scale) }))
+      .filter(item => item.distance <= 10)
+      .sort((a, b) => a.distance - b.distance)[0];
+    point = nearest ? nearest.candidate : { x: Math.round(point.x / GRID_MINOR) * GRID_MINOR, y: Math.round(point.y / GRID_MINOR) * GRID_MINOR };
     if (!firstPointRef.current) {
       firstPointRef.current = point;
       if (toolRef.current === 'select') { setStatus('Selection interaction is being connected to the OCCT entity index.'); return; }
