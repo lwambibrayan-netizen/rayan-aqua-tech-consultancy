@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent, WheelEvent as ReactWheelEvent } from 'react';
 import { buildOcct2DGeometry, type Occt2DEntity, type Occt2DPoint } from './occt-2d-drafting';
 import { getOcctWorker } from './occt-kernel';
+import { acceptOcctCommandPoint, beginOcctCommand, resolveOcctCommand, type OcctCommandSession } from './occt-cad-command-core';
 type Shape = { id: string; type: 'line' | 'polyline' | 'rect' | 'circle'; points: Occt2DPoint[]; radius?: number; bulges?: number[]; layer: string; closed?: boolean; };
 
 type Props = {
@@ -39,7 +40,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
   const historyRef = useRef<Shape[][]>([initialShapes]);
   const historyIndexRef = useRef(0);
   const toolRef = useRef<Tool>('select');
-  const firstPointRef = useRef<Occt2DPoint | null>(null);
+  const commandSessionRef = useRef<OcctCommandSession | null>(null);
   const panRef = useRef({ x: 0, y: 0, dragging: false, lastX: 0, lastY: 0 });
   const viewRef = useRef({ scale: 48, ox: 0, oy: 0 });
   const [status, setStatus] = useState('Open CASCADE 2D drafting ready.');
@@ -60,7 +61,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
 
   const setActiveTool = useCallback((next: Tool) => {
     toolRef.current = next;
-    firstPointRef.current = null;
+    commandSessionRef.current = beginOcctCommand(next === 'rect' ? 'rectangle' : next);
     setTool(next);
     setStatus(next === 'select' ? 'Select objects or enter a CAD command.' : next.toUpperCase() + ': specify first point.');
   }, []);
@@ -267,21 +268,30 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       .sort((a, b) => a.distance - b.distance)[0] : undefined;
     if (nearest) point = nearest.candidate;
     else if (gridSnapEnabled) point = { x: Math.round(point.x / GRID_MINOR) * GRID_MINOR, y: Math.round(point.y / GRID_MINOR) * GRID_MINOR };
-    if (!firstPointRef.current) {
-      firstPointRef.current = point;
-      if (toolRef.current === 'select') { setStatus('Selection interaction is being connected to the OCCT entity index.'); return; }
-      setStatus(toolRef.current.toUpperCase() + ': specify next point.');
+    if (toolRef.current === 'select') {
+      setStatus('Select mode: window and entity selection are the next command-core interaction.');
       return;
     }
-    const first = firstPointRef.current;
-    const id = 'occt-' + Math.random().toString(36).slice(2, 10);
-    let next: Shape | null = null;
-    if (toolRef.current === 'line') next = { id, type: 'line', points: [first, point], layer: '0' };
-    if (toolRef.current === 'rect') next = { id, type: 'rect', points: [first, point], layer: '0', closed: true };
-    if (toolRef.current === 'circle') next = { id, type: 'circle', points: [first], radius: Math.hypot(point.x - first.x, point.y - first.y), layer: '0' };
-    if (next) publish([...shapesRef.current, next]);
-    firstPointRef.current = null;
-    setStatus(next ? 'Entity created with OCCT geometry.' : 'Specify geometry points.');
+    const session = commandSessionRef.current ?? beginOcctCommand(toolRef.current === 'rect' ? 'rectangle' : toolRef.current);
+    const result = acceptOcctCommandPoint(session, point, () => 'occt-' + crypto.randomUUID());
+    if (result.status === 'prompt') {
+      commandSessionRef.current = result.session;
+      setStatus(toolRef.current.toUpperCase() + ': ' + result.session.prompt + '.');
+      return;
+    }
+    commandSessionRef.current = beginOcctCommand(toolRef.current === 'rect' ? 'rectangle' : toolRef.current);
+    const entity = result.entity;
+    const nextShape: Shape = {
+      id: entity.id,
+      type: entity.type,
+      points: [...entity.points],
+      radius: entity.radius,
+      layer: entity.layer,
+      closed: entity.closed,
+    };
+    publish([...shapesRef.current, nextShape]);
+    setStatus('Entity committed to the drawing document; OCCT rebuild queued.');
+
   };
 
   const pointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
