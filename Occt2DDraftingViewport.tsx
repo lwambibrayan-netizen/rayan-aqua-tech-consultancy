@@ -345,8 +345,8 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       event.currentTarget.setPointerCapture(event.pointerId); render();
       return;
     }
-    const session = commandSessionRef.current;
-    if (session?.points.length) point = constrainPoint(session.points[session.points.length - 1], point, orthoEnabled, polarEnabled);
+    const activeSession = commandSessionRef.current;
+    if (activeSession?.points.length) point = constrainPoint(activeSession.points[activeSession.points.length - 1], point, orthoEnabled, polarEnabled);
     const snapShapes = shapesRef.current as CanvasShape[];
     const nearest = objectSnapEnabled ? findObjectSnap(point, snapShapes, viewRef.current.scale, 12) : null;
     if (nearest) { point = nearest.point; snapRef.current = { point, kind: nearest.kind }; }
