@@ -56,11 +56,22 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Reclaim runner disk space and record capacity
+        run: |
+          df -h
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+          npm cache clean --force
+          df -h
       - name: Install application dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Install Playwright test runner
         run: npm install --no-save --package-lock=false --no-audit --no-fund @playwright/test
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
       - name: Run browser end-to-end tests
         run: npx playwright test
+      - name: Record browser runner storage after tests
+        if: always()
+        run: |
+          df -h
+          du -sh node_modules ~/.cache/ms-playwright test-results 2>/dev/null || true
