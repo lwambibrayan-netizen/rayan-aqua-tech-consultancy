@@ -1,0 +1,109 @@
+/**
+ * Serializable 2D drawing document and transaction history for AquaCAD.
+ *
+ * The document stores exact, unit-aware design parameters; OCCT B-rep handles
+ * are rebuilt from these records and are deliberately not persisted as WASM
+ * object references. This keeps projects portable across sessions and devices.
+ */
+export type OcctDocumentPoint = Readonly<{ x: number; y: number }>;
+export type OcctDocumentEntity = Readonly<{
+  id: string;
+  type: 'line' | 'circle' | 'rect' | 'polyline';
+  points: readonly OcctDocumentPoint[];
+  radius?: number;
+  bulges?: readonly number[];
+  layer: string;
+  closed?: boolean;
+}>;
+export type Occt2DDocument = Readonly<{
+  schemaVersion: 1;
+  units: 'm';
+  entities: readonly OcctDocumentEntity[];
+}>;
+export type Occt2DDocumentStore = Readonly<{
+  document: Occt2DDocument;
+  undoStack: readonly (readonly OcctDocumentEntity[])[];
+  redoStack: readonly (readonly OcctDocumentEntity[])[];
+}>;
+
+function copyEntities(entities: readonly OcctDocumentEntity[]): OcctDocumentEntity[] {
+  return entities.map(entity => ({
+    ...entity,
+    points: entity.points.map(point => ({ x: point.x, y: point.y })),
+    ...(entity.bulges ? { bulges: [...entity.bulges] } : {}),
+  }));
+}
+
+/** Validate serializable geometry before it enters the drawing document. */
+export function validateOcct2DEntities(entities: readonly OcctDocumentEntity[]): void {
+  const ids = new Set<string>();
+  for (const entity of entities) {
+    if (!entity.id.trim()) throw new Error('Every drawing entity must have a stable ID.');
+    if (ids.has(entity.id)) throw new Error('Duplicate drawing entity ID: ' + entity.id);
+    ids.add(entity.id);
+    if (!entity.layer.trim()) throw new Error('Every drawing entity must belong to a layer.');
+    if (!Array.isArray(entity.points) || entity.points.some(point => !Number.isFinite(point.x) || !Number.isFinite(point.y))) {
+      throw new Error('Drawing entity coordinates must be finite.');
+    }
+    if (entity.type === 'line' && entity.points.length !== 2) throw new Error('A line requires exactly two endpoints.');
+    if (entity.type === 'line' && Math.hypot(entity.points[1].x - entity.points[0].x, entity.points[1].y - entity.points[0].y) <= 1e-12) {
+      throw new Error('A line cannot have zero length.');
+    }
+    if (entity.type === 'circle') {
+      if (entity.points.length !== 1) throw new Error('A circle requires one centre point.');
+      if (!Number.isFinite(entity.radius) || (entity.radius ?? 0) <= 0) throw new Error('A circle radius must be greater than zero.');
+    }
+    if (entity.type === 'rect') {
+      if (entity.points.length !== 2) throw new Error('A rectangle requires two opposite corners.');
+      if (Math.abs(entity.points[1].x - entity.points[0].x) <= 1e-12 || Math.abs(entity.points[1].y - entity.points[0].y) <= 1e-12) {
+        throw new Error('A rectangle must have non-zero width and height.');
+      }
+    }
+    if (entity.type === 'polyline' && entity.points.length < 2) throw new Error('A polyline requires at least two vertices.');
+    if (entity.bulges?.some(value => !Number.isFinite(value))) throw new Error('Polyline bulge values must be finite.');
+  }
+}
+
+export function createOcct2DDocument(entities: readonly OcctDocumentEntity[] = []): Occt2DDocument {
+  validateOcct2DEntities(entities);
+  return { schemaVersion: 1, units: 'm', entities: copyEntities(entities) };
+}
+
+export function createOcct2DDocumentStore(entities: readonly OcctDocumentEntity[] = []): Occt2DDocumentStore {
+  const document = createOcct2DDocument(entities);
+  return { document, undoStack: [], redoStack: [] };
+}
+
+/** Commit one atomic edit. A single command is one undo step. */
+export function commitOcct2DEntities(
+  store: Occt2DDocumentStore,
+  entities: readonly OcctDocumentEntity[],
+): Occt2DDocumentStore {
+  validateOcct2DEntities(entities);
+  const previous = copyEntities(store.document.entities);
+  return {
+    document: { schemaVersion: 1, units: 'm', entities: copyEntities(entities) },
+    undoStack: [...store.undoStack, previous],
+    redoStack: [],
+  };
+}
+
+export function undoOcct2DDocument(store: Occt2DDocumentStore): Occt2DDocumentStore {
+  if (!store.undoStack.length) return store;
+  const previous = store.undoStack[store.undoStack.length - 1];
+  return {
+    document: { schemaVersion: 1, units: 'm', entities: copyEntities(previous) },
+    undoStack: store.undoStack.slice(0, -1),
+    redoStack: [...store.redoStack, copyEntities(store.document.entities)],
+  };
+}
+
+export function redoOcct2DDocument(store: Occt2DDocumentStore): Occt2DDocumentStore {
+  if (!store.redoStack.length) return store;
+  const next = store.redoStack[store.redoStack.length - 1];
+  return {
+    document: { schemaVersion: 1, units: 'm', entities: copyEntities(next) },
+    undoStack: [...store.undoStack, copyEntities(store.document.entities)],
+    redoStack: store.redoStack.slice(0, -1),
+  };
+}
