@@ -48,9 +48,9 @@ describe('OCCT 2D drafting geometry adapter', () => {
     expect(kernel.makeCircleEdge).toHaveBeenCalledWith(
       { x: 2000, y: 3000, z: 0 }, { x: 0, y: 0, z: 1 }, 400,
     );
-    worker.makeLineEdge.mockClear();
+    kernel.makeLineEdge.mockClear();
     await buildOcct2DGeometry([{ id: 'r1', type: 'rect', points: [{ x: 0, y: 0 }, { x: 2, y: 1 }] }]);
-    expect(worker.makeLineEdge).toHaveBeenCalledTimes(4);
+    expect(kernel.makeLineEdge).toHaveBeenCalledTimes(4);
   });
 
   it('rejects zero-length geometry and unsupported bulged polylines instead of degrading them silently', async () => {
@@ -67,7 +67,7 @@ describe('OCCT 2D drafting geometry adapter', () => {
     await expect(buildOcct2DGeometry([
       { id: 'l1', type: 'line', points: [{ x: 0, y: 0 }, { x: 1, y: 0 }] },
     ])).rejects.toThrow('tessellation failed');
-    expect(worker.release).toHaveBeenCalledWith(30);
+    expect(kernel.release).toHaveBeenCalledWith(30);
     expect(worker.release).toHaveBeenCalledWith(21);
   });
 });
