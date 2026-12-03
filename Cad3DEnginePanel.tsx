@@ -1036,14 +1036,14 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
             'aq.mod.array.rectangular':'ARRAYRECT','aq.mod.array.polar':'ARRAYPOLAR','aq.mod.erase':'ERASE',
             'aq.edit.undo':'U','aq.file.undo':'U','aq.edit.redo':'REDO','aq.file.redo':'REDO',
             'aq.file.new':'NEW','aq.file.save':'QSAVE','aq.io.dxf-export':'DXFOUT','aq.nav.zoom.extents':'ZOOM E',
-            'aq.nav.zoom.all':'ZOOM A','aq.select':''
+            'aq.nav.zoom.all':'ZOOM A','aq.select':'SELECT'
           };
           const command = id === 'aq.mod.array'
             ? (String(data.label||'').toLowerCase().includes('polar') ? 'ARRAYPOLAR' : 'ARRAYRECT')
             : commands[id];
           if (command !== undefined) {
             if (command) v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_CADCRAFT_COMMAND',text:command},window.location.origin);
-            else v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_CADCRAFT_FORWARD',message:{type:'cadcraft:command',command:'select'}},window.location.origin);
+            else v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_CADCRAFT_COMMAND',text:command},window.location.origin);
             return;
           }
         }
