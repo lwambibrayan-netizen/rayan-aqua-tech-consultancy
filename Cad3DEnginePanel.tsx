@@ -88,6 +88,44 @@ const RUNNING_SNAP_MODES = ['ENDPOINT','MIDPOINT','CENTER','QUADRANT','INTERSECT
 type SelectedShape = Shape | null;
 
 const makeId = () => Math.random().toString(36).slice(2, 10);
+
+// CADCraft's host bridge has shipped save payloads as Uint8Array, ArrayBuffer,
+// Blob, UTF-8 DXF strings, and JSON-serialized Buffer objects. Normalize the
+// actual "data" field instead of assuming one transport representation.
+async function normalizeCadCraftSaveBytes(value: unknown): Promise<Uint8Array> {
+  if (value instanceof ArrayBuffer) return new Uint8Array(value);
+  if (ArrayBuffer.isView(value)) {
+    return new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
+  }
+  if (typeof Blob !== 'undefined' && value instanceof Blob) {
+    return new Uint8Array(await value.arrayBuffer());
+  }
+  if (typeof value === 'string') {
+    const dataUri = value.match(/^data:[^,]*;base64,(.+)$/s);
+    if (dataUri) {
+      const binary = atob(dataUri[1]);
+      return Uint8Array.from(binary, character => character.charCodeAt(0));
+    }
+    return new TextEncoder().encode(value);
+  }
+  if (Array.isArray(value) && value.every(item => Number.isInteger(item) && item >= 0 && item <= 255)) {
+    return Uint8Array.from(value);
+  }
+  if (value && typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    if (record.type === 'Buffer' && Array.isArray(record.data)) {
+      return normalizeCadCraftSaveBytes(record.data);
+    }
+    if (record.data !== undefined) return normalizeCadCraftSaveBytes(record.data);
+    if (record.bytes !== undefined) return normalizeCadCraftSaveBytes(record.bytes);
+    if (record.buffer instanceof ArrayBuffer) {
+      const offset = Number(record.byteOffset) || 0;
+      const length = Number(record.byteLength) || (record.buffer.byteLength - offset);
+      return new Uint8Array(record.buffer, offset, length);
+    }
+  }
+  return new Uint8Array();
+}
 const WIDTH = 1000;
 const HEIGHT = 650;
 const SNAP_PIXELS = 16;
@@ -763,7 +801,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
   }, [shapes, selectedShapeIds, selectedWaterId, layer, drafting.layers, waterCad.components, snapEnabled, gridVisible, gridSnapEnabled, orthoEnabled, polarEnabled, isometricEnabled, annotationsVisible, showLineweights]);
 
   useEffect(() => {
-    const onShellMessage = (event: MessageEvent) => {
+    const onShellMessage = async (event: MessageEvent) => {
       if (event.source !== v3FrameRef.current?.contentWindow || event.origin !== window.location.origin) return;
       const data = event.data || {};
       if (data.type === 'AQUACAD_CADCRAFT_EVENT') {
@@ -782,16 +820,9 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         }
         if (payload.type === 'cadcraft:dirty') { setMessage(payload.dirty ? 'CADCraft drawing has unsaved changes.' : 'CADCraft drawing is saved.'); return; }
         if (payload.type === 'cadcraft:save') {
-          // CADCraft host versions expose the exported DXF buffer as either "data" or "bytes".
-          // Normalize both forms before encoding; do not silently discard a valid save payload.
-          const sourceBytes = payload.bytes ?? payload.data;
-          const raw = sourceBytes instanceof ArrayBuffer
-            ? new Uint8Array(sourceBytes)
-            : ArrayBuffer.isView(sourceBytes)
-              ? new Uint8Array(sourceBytes.buffer, sourceBytes.byteOffset, sourceBytes.byteLength)
-              : typeof sourceBytes === 'string'
-                ? new TextEncoder().encode(sourceBytes)
-                : new Uint8Array();
+          // The V3 bridge forwards CADCraft's "data" value using structured clone.
+          // It may be a Blob; await its bytes before updating the project document.
+          const raw = await normalizeCadCraftSaveBytes(payload.bytes ?? payload.data);
           if (!raw.length) { setMessage('CADCraft save returned no drawing bytes (payload keys: ' + Object.keys(payload).join(', ') + '); project was not overwritten.'); return; }
           let binary = '';
           for (let offset=0; offset<raw.length; offset+=0x8000) binary += String.fromCharCode(...raw.subarray(offset,offset+0x8000));
