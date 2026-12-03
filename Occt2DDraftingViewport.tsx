@@ -51,7 +51,7 @@ export default function Occt2DDraftingViewport({ targetWindow, hostOrigin, initi
     historyRef.current = historyRef.current.slice(0, historyIndexRef.current + 1);
     historyRef.current.push(next);
     historyIndexRef.current = historyRef.current.length - 1;
-    onShapesChange(next);
+    onShapesChange(next.filter(shape => !shape.id.startsWith('water-')));
   }, [onShapesChange]);
 
   const setActiveTool = useCallback((next: Tool) => {
@@ -89,8 +89,12 @@ export default function Occt2DDraftingViewport({ targetWindow, hostOrigin, initi
       return;
     }
     if (command === 'QSAVE' || command === 'SAVE') { onSave(); setStatus('Project save requested.'); return; }
+    if (command === 'NEW') {
+      publish(shapesRef.current.filter(shape => shape.id.startsWith('water-')));
+      setStatus('New drawing started; linked water-network geometry retained.'); return;
+    }
     if (command === 'ERASE' || command === 'DELETE') {
-      publish([]);
+      publish(shapesRef.current.filter(shape => shape.id.startsWith('water-')));
       setStatus('Drawing entities cleared.'); return;
     }
     if (command === 'ZOOM' && args[0]?.toUpperCase() === 'E') {
@@ -110,7 +114,7 @@ export default function Occt2DDraftingViewport({ targetWindow, hostOrigin, initi
         shapesRef.current = incoming;
         historyRef.current = [incoming];
         historyIndexRef.current = 0;
-        onShapesChange(incoming);
+        onShapesChange(incoming.filter(shape => !shape.id.startsWith('water-')));
       }
       if (data?.type === 'AQUACAD_SETTING' && data.key === 'GRID') {
         setGridVisible(Boolean(data.value));
