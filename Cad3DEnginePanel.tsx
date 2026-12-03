@@ -1168,7 +1168,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
       }
       if (data.type === 'AQUACAD_INPUT') {
         const value = String(data.value || '').trim();
-        if (cadEngineMode === 'cadcraft' && view === '2d') {
+        if ((cadEngineMode === 'cadcraft' || cadEngineMode === 'occt') && view === '2d') {
           if (value) v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_CADCRAFT_COMMAND',text:value},window.location.origin);
           return;
         }
@@ -2187,7 +2187,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
   }
 
   async function saveDrawing() {
-    // CADCraft owns the 2D document in the default mode; KJDraw is an explicit fallback.
+    // OCCT owns the default 2D geometry; CADCraft and KJDraw remain explicit comparison modes.
     const liveDocument = cadEngineMode === 'kjdraw' ? (kjdrawEditorRef.current?.document ?? kjdrawProject?.document) : null;
     const drawingShapes = liveDocument ? exportAquaCadShapes(liveDocument) as Shape[] : shapes;
     const geometryIssues = validateCadEntities(drawingShapes);
