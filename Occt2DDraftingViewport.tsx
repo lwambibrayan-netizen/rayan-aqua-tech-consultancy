@@ -13,7 +13,7 @@ type Props = {
   onSave: () => void;
 };
 
-type Tool = 'select' | 'line' | 'circle' | 'rect';
+type Tool = 'select' | 'line' | 'circle' | 'rect' | 'arc';
 const GRID_MINOR = 0.2;
 const GRID_MAJOR = 1;
 
