@@ -51,6 +51,28 @@ jobs:
           df -h .
           free -h || true
 
+      - name: Patch pinned CADCraft annotation API mismatch
+        working-directory: cadcraft-upstream
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("crates/engine/src/select.rs")
+          source = path.read_text()
+          old = """        cadcraft_doc::AnnoDraw::Scaled(f) => {
+                      scaled = cadcraft_doc::anno_scaled(e, f);
+                      &scaled
+                  }"""
+          new = """        cadcraft_doc::AnnoDraw::Scaled { factor, by } => {
+                      scaled = cadcraft_doc::anno_placed(e, factor, by);
+                      &scaled
+                  }"""
+          count = source.count(old)
+          if count != 1:
+              raise SystemExit(f"Expected exactly one stale AnnoDraw::Scaled tuple match, found {count}")
+          path.write_text(source.replace(old, new, 1))
+          print("Patched AnnoDraw::Scaled to use the pinned document API (factor + placement offset).")
+          PY
+
       - name: Build CADCraft WebAssembly app
         working-directory: cadcraft-upstream/apps/cadcraft-web
         env:
