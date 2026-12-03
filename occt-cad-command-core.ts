@@ -5,13 +5,15 @@
  * commits completed entities through its document/publish boundary. Geometry
  * construction remains in occt-2d-drafting.ts.
  */
-export type OcctCommandId = 'select' | 'line' | 'circle' | 'rectangle';
+export type OcctCommandId = 'select' | 'line' | 'circle' | 'rectangle' | 'arc';
 export type OcctCommandPoint = Readonly<{ x: number; y: number }>;
 export type OcctCommandEntity = Readonly<{
   id: string;
-  type: 'line' | 'circle' | 'rect';
+  type: 'line' | 'circle' | 'rect' | 'arc';
   points: readonly OcctCommandPoint[];
   radius?: number;
+  startAngle?: number;
+  endAngle?: number;
   layer: string;
   closed?: boolean;
 }>;
@@ -38,6 +40,7 @@ export const OCCT_COMMANDS: readonly OcctCommandSpec[] = Object.freeze([
   { id: 'line', label: 'Line', aliases: ['LINE', 'L'], prompts: ['Specify first point', 'Specify next point'] },
   { id: 'circle', label: 'Circle', aliases: ['CIRCLE', 'C'], prompts: ['Specify center point', 'Specify radius'] },
   { id: 'rectangle', label: 'Rectangle', aliases: ['RECTANGLE', 'RECTANG', 'RECT', 'REC'], prompts: ['Specify first corner', 'Specify opposite corner'] },
+  { id: 'arc', label: 'Arc', aliases: ['ARC', 'A'], prompts: ['Specify start point', 'Specify point on arc', 'Specify end point'] },
 ]);
 
 const commandByAlias = new Map<string, OcctCommandSpec>(
@@ -74,12 +77,33 @@ export function acceptOcctCommandPoint(
     return { status: 'prompt', session: { ...session, prompt: 'Select objects or enter another command' } };
   }
   const points = [...session.points, { x: point.x, y: point.y }];
+  if (session.command === 'arc' && points.length < 3) {
+    return { status: 'prompt', session: { ...session, step: points.length, points, prompt: OCCT_COMMANDS.find(item => item.id === 'arc')!.prompts[points.length] } };
+  }
   if (points.length < 2) {
     const spec = OCCT_COMMANDS.find(item => item.id === session.command)!;
     return { status: 'prompt', session: { ...session, step: 1, points, prompt: spec.prompts[1] } };
   }
   const [a, b] = points;
   const id = createId();
+  if (session.command === 'arc') {
+    const c = points[2];
+    const determinant = 2 * (a.x * (b.y - c.y) + b.x * (c.y - a.y) + c.x * (a.y - b.y));
+    if (Math.abs(determinant) <= 1e-12) throw new Error('Arc points must not be collinear.');
+    const a2 = a.x * a.x + a.y * a.y, b2 = b.x * b.x + b.y * b.y, c2 = c.x * c.x + c.y * c.y;
+    const center = {
+      x: (a2 * (b.y - c.y) + b2 * (c.y - a.y) + c2 * (a.y - b.y)) / determinant,
+      y: (a2 * (c.x - b.x) + b2 * (a.x - c.x) + c2 * (b.x - a.x)) / determinant,
+    };
+    const radius = Math.hypot(a.x - center.x, a.y - center.y);
+    const startAngle = Math.atan2(a.y - center.y, a.x - center.x);
+    const midAngle = Math.atan2(b.y - center.y, b.x - center.x);
+    const endAngle = Math.atan2(c.y - center.y, c.x - center.x);
+    const ccw = (angle: number) => (angle + Math.PI * 2) % (Math.PI * 2);
+    const midOffset = ccw(midAngle - startAngle), endOffset = ccw(endAngle - startAngle);
+    const sweep = midOffset <= endOffset ? endOffset : endOffset - Math.PI * 2;
+    return { status: 'complete', entity: { id, type: 'arc', points: [center], radius, startAngle, endAngle: startAngle + sweep, layer } };
+  }
   if (session.command === 'line') {
     if (Math.hypot(b.x - a.x, b.y - a.y) <= 1e-12) throw new Error('Line endpoints must be different.');
     return { status: 'complete', entity: { id, type: 'line', points: [a, b], layer } };
