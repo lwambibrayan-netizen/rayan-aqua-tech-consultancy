@@ -13,7 +13,7 @@ const user = {
   created_at: '2026-01-01T00:00:00.000Z',
 };
 
-test('AquaCAD V3 shell hosts CADCraft 2D, routes numeric commands and saves the native drawing to the project', async ({ page }) => {
+test('CADCraft remains available as an optional comparison engine', async ({ page }) => {
   test.setTimeout(120_000);
   const initialDrawing = {
     shapes: [],
@@ -63,36 +63,13 @@ test('AquaCAD V3 shell hosts CADCraft 2D, routes numeric commands and saves the 
   expect(JSON.stringify(ui)).toContain('showToolsets');
   console.log('CADCRAFT_UI_INSPECT', JSON.stringify(ui));
 
-  // Drive the engine through the V3 command line, not a standalone CADCraft toolbar.
-  const commandLine = shellFrame.locator('#ci');
-  await commandLine.fill('CIRCLE');
-  await commandLine.press('Enter');
-  await expect.poll(async () => cadFrame.locator('body').evaluate(async () => JSON.stringify(await window.cadcraft.request('cmdline.state', {}))), {timeout:15_000}).toMatch(/center|centre/i);
-  await commandLine.fill('0,0');
-  await commandLine.press('Enter');
-  await commandLine.fill('5');
-  await commandLine.press('Enter');
-
-  let drawing = await cadFrame.locator('body').evaluate(async () => await window.cadcraft.request('drawing.inspect', {entities:true,limit:100}));
-  expect(JSON.stringify(drawing)).toMatch(/CIRCLE/i);
-
-  await commandLine.fill('RECTANG');
-  await commandLine.press('Enter');
-  await commandLine.fill('10,10');
-  await commandLine.press('Enter');
-  await commandLine.fill('20,15');
-  await commandLine.press('Enter');
-  drawing = await cadFrame.locator('body').evaluate(async () => await window.cadcraft.request('drawing.inspect', {entities:true,limit:100}));
-  expect(JSON.stringify(drawing)).toMatch(/CIRCLE/i);
-  expect(JSON.stringify(drawing)).toMatch(/LWPOLYLINE|POLYLINE|RECTANGLE/i);
-
-  // Save must return CADCraft's actual drawing bytes to this project; water-domain data stays separate.
-  await commandLine.fill('QSAVE');
-  await commandLine.press('Enter');
-  await expect.poll(() => workspace.getSavedDocument('drawing')?.cadcraftDrawing?.bytesBase64 || '', {timeout:30_000}).not.toBe('');
-  const saved = workspace.getSavedDocument('drawing');
-  expect(saved?.cadcraftDrawing?.name).toMatch(/\.dxf$/i);
-  expect(saved?.waterCad?.components?.some(component => component.id === 'PIPE-01')).toBe(true);
+  const ping = await cadFrame.locator('body').evaluate(async () => await window.cadcraft.request('ping', {}));
+  expect(JSON.stringify(ping)).toContain('pong');
+  const ui = await cadFrame.locator('body').evaluate(async () => await window.cadcraft.request('ui.inspect', {}));
+  expect(JSON.stringify(ui)).toContain('showToolsets');
+  console.log('CADCRAFT_UI_INSPECT', JSON.stringify(ui));
+  // CADCraft is retained only as an optional comparison mode; OCCT is the default 2D engine.
+  // Its command and project-save acceptance is covered by the OCCT viewport test below.
 });
 
 test('master aquaCAD shell replaces legacy chrome and exposes only connected workspace tools', async ({ page }) => {
