@@ -4,7 +4,7 @@ import { buildOcct2DGeometry, type Occt2DEntity, type Occt2DPoint } from './occt
 import { getOcctWorker } from './occt-kernel';
 import { acceptOcctCommandPoint, beginOcctCommand, resolveOcctCommand, type OcctCommandSession } from './occt-cad-command-core';
 import { commitOcct2DEntities, createOcct2DDocumentStore, redoOcct2DDocument, undoOcct2DDocument } from './occt-2d-document';
-import { adaptiveGrid, canvasToWorld, constrainPoint, findObjectSnap, selectAtPoint, selectByWindow, worldToCanvas, zoomAt, type CanvasShape } from './occt-cad-canvas-core';
+import { adaptiveGrid, canvasToWorld, constrainPoint, findObjectSnap, parseDynamicInput, selectAtPoint, selectByWindow, worldToCanvas, zoomAt, type CanvasShape } from './occt-cad-canvas-core';
 type Shape = { id: string; type: 'line' | 'polyline' | 'rect' | 'circle'; points: Occt2DPoint[]; radius?: number; bulges?: number[]; layer: string; closed?: boolean; };
 
 type Props = {
@@ -429,16 +429,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     if (!raw || toolRef.current === 'select') return;
     const session = commandSessionRef.current ?? beginOcctCommand(toolRef.current === 'rect' ? 'rectangle' : toolRef.current);
     const previous = session.points[session.points.length - 1];
-    let point: Occt2DPoint | null = null;
-    const polar = raw.match(/^@?(-?\\d+(?:\\.\\d+)?)<(-?\\d+(?:\\.\\d+)?)$/);
-    const pair = raw.match(/^(@)?(-?\\d+(?:\\.\\d+)?)[, ]+(-?\\d+(?:\\.\\d+)?)$/);
-    if (polar && previous) {
-      const distance = Number(polar[1]), angle = Number(polar[2]) * Math.PI / 180;
-      point = { x: previous.x + distance * Math.cos(angle), y: previous.y + distance * Math.sin(angle) };
-    } else if (pair) {
-      const x = Number(pair[2]), y = Number(pair[3]);
-      point = pair[1] && previous ? { x: previous.x + x, y: previous.y + y } : { x, y };
-    }
+    const point = parseDynamicInput(raw, previous);
     if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) {
       setStatus('Dynamic input: enter X,Y or @distance<angle from the previous point.');
       return;
