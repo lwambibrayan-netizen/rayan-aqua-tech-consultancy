@@ -10,7 +10,7 @@ const manifest: KJPluginManifest = {
   compatibility: { sdk: '>=1.0.0 <2.0.0', kernel: '*' },
   permissions: ['commands.register'],
   contributes: {
-    commands: ['AQUA_REVISIONCLOUD','AQUA_WIPEOUT','AQUA_DONUT','AQUA_DIVIDE','AQUA_OVERKILL','AQUA_PATHARRAY','AQUA_BLEND','AQUA_GRADIENT'],
+    commands: ['AQUA_CIRCLE','AQUA_RECTANGLE','AQUA_POLARARRAY','AQUA_REVISIONCLOUD','AQUA_WIPEOUT','AQUA_DONUT','AQUA_DIVIDE','AQUA_OVERKILL','AQUA_PATHARRAY','AQUA_BLEND','AQUA_GRADIENT'],
     extensions: [], fileAdapters: [], algorithms: [], keymaps: [], workspaces: [], sceneSources: [], ribbons: [], panels: [], symbols: [],
   },
 };
@@ -115,6 +115,36 @@ function rgb(value:unknown,label:string,fallback:string):number {
 function hatchLoop(vertices:P3[]) { return { vertices: vertices.map(p=>[p[0],p[1],p[2]]) }; }
 
 const definitions: KJCommandDefinition[] = [
+
+  { id:'AQUA_CIRCLE', title:'AquaCAD Centre Radius Circle', aliases:[], execute:({transaction},args:KJCommandArguments)=>{
+    const center=point(args.center,'Circle centre'),radius=numberValue(args.radius,'Circle radius',1e-9);
+    return transaction.createEntity('CIRCLE',{center,radius});
+  }},
+  { id:'AQUA_RECTANGLE', title:'AquaCAD Length Width Rectangle', aliases:[], execute:({transaction},args:KJCommandArguments)=>{
+    const origin=point(args.firstCorner,'Rectangle first corner'),length=numberValue(args.length,'Rectangle length',1e-9),width=numberValue(args.width,'Rectangle width',1e-9);
+    const x=origin[0],y=origin[1],z=origin[2];
+    return transaction.createEntity('LWPOLYLINE',{vertices:[[x,y,z],[x+length,y,z],[x+length,y+width,z],[x,y+width,z]].map(point=>({point,bulge:0})),closed:true});
+  }},
+  { id:'AQUA_POLARARRAY', title:'AquaCAD Polar Array', aliases:[], execute:({transaction,document},args:KJCommandArguments)=>{
+    const ids=Array.isArray(args.ids)?args.ids.map(String):[];
+    if(!ids.length) throw new Error('POLAR ARRAY requires selected source entities before specifying the centre.');
+    const center=point(args.center,'Polar array centre'),count=Math.floor(numberValue(args.count,'Array item count',2));
+    const sweep=numberValue(args.sweepDegrees??360,'Array sweep angle',1e-9);
+    if(count>500) throw new Error('POLAR ARRAY is limited to 500 total items.');
+    const created:string[]=[];
+    for(const id of ids){
+      const source=document.getObject(id); if(!source) throw new Error('Polar array source '+id+' was not found.');
+      const payload=source.payload as Record<string,unknown>;
+      const base=source.type==='LINE'?point(payload.start,'Source start'):source.type==='CIRCLE'||source.type==='ARC'||source.type==='ELLIPSE'?point(payload.center,'Source centre'):source.type==='POINT'?point(payload.position,'Source point'):point((payload.vertices as Array<Record<string,unknown>>)?.[0]?.point,'Source base point');
+      for(let index=1;index<count;index++){
+        const angle=(sweep*Math.PI/180)*index/count;
+        const rotated=transformPayload(source.type,payload,base,center,angle);
+        const clone=transaction.createEntity(source.type,rotated,{ownerId:source.ownerId}); created.push(clone.id);
+      }
+    }
+    return {created:created.length,entityIds:created,totalItems:count,sourceIds:ids,center,sweepDegrees:sweep};
+  }},
+
   { id:'AQUA_REVISIONCLOUD', title:'AquaCAD Revision Cloud', aliases:[], execute:({transaction},args:KJCommandArguments)=>{
     const a=point(args.firstPoint,'First corner'),b=point(args.secondPoint,'Opposite corner');
     const vertices=rectangleCloud(a,b,args.radius); assertPolygon(vertices,'Revision cloud');
@@ -185,7 +215,7 @@ export function activateAquaCadNativeExtensions(sdk:KJDrawSDK):KJPluginScope {
   return scope;
 }
 
-const COMMANDS=new Set(['REVISIONCLOUD','REVCLOUD','WIPEOUT','DONUT','DIVIDE','OVERKILL','ARRAYPATH','PATHARRAY','BLEND','GRADIENT']);
+const COMMANDS=new Set(['CIRCLE','C','RECTANGLE','RECTANG','REC','ARRAYPOLAR','POLARARRAY','REVISIONCLOUD','REVCLOUD','WIPEOUT','DONUT','DIVIDE','OVERKILL','ARRAYPATH','PATHARRAY','BLEND','GRADIENT']);
 export function isAquaCadNativeCommandInput(value:string):boolean {
   return COMMANDS.has(value.trim().split(/\s+/)[0]?.toUpperCase()??'');
 }
@@ -194,10 +224,35 @@ function coordinate(token:string):P3 {
   if(parts.length<2||parts.length>3||parts.some(n=>!Number.isFinite(n))) throw new Error('Coordinates must use x,y or x,y,z (example: 120,45).');
   return [parts[0],parts[1],parts[2]??0];
 }
+type PromptState = { kind:'circle'; step:'center'|'radius'; center?:P3 } | { kind:'rectangle'; step:'corner'|'length'|'width'; corner?:P3; length?:number } | { kind:'polar'; step:'center'|'count'; center?:P3; ids:string[] };
+const promptStates=new WeakMap<KJDrawEditor,PromptState>();
 export async function executeAquaCadNativeCommandInput(editor:KJDrawEditor,value:string):Promise<boolean> {
   const tokens=value.trim().split(/\s+/).filter(Boolean),command=(tokens.shift()??'').toUpperCase();
-  if(!COMMANDS.has(command)) return false;
   const selected=[...editor.getSelection()],run=(id:string,args:Record<string,unknown>)=>editor.execute(id,args);
+  let state=promptStates.get(editor);
+  if(['CIRCLE','C'].includes(command)&&!tokens.length){promptStates.set(editor,{kind:'circle',step:'center'});return true;}
+  if(['RECTANGLE','RECTANG','REC'].includes(command)&&!tokens.length){promptStates.set(editor,{kind:'rectangle',step:'corner'});return true;}
+  if(['ARRAYPOLAR','POLARARRAY'].includes(command)&&!tokens.length){
+    if(!selected.length)throw new Error('Select one or more source objects first, then run POLAR ARRAY.');
+    promptStates.set(editor,{kind:'polar',step:'center',ids:selected});return true;
+  }
+  if(state){
+    if(state.kind==='circle'){
+      if(state.step==='center'){state.center=coordinate(tokens[0]??'');promptStates.set(editor,{...state,step:'radius'});return true;}
+      await run('AQUA_CIRCLE',{center:state.center,radius:Number(tokens[0])});promptStates.delete(editor);return true;
+    }
+    if(state.kind==='rectangle'){
+      if(state.step==='corner'){state.corner=coordinate(tokens[0]??'');promptStates.set(editor,{...state,step:'length'});return true;}
+      if(state.step==='length'){const length=Number(tokens[0]);numberValue(length,'Rectangle length',1e-9);promptStates.set(editor,{...state,length,step:'width'});return true;}
+      await run('AQUA_RECTANGLE',{firstCorner:state.corner,length:state.length,width:Number(tokens[0])});promptStates.delete(editor);return true;
+    }
+    if(state.kind==='polar'){
+      if(state.step==='center'){state.center=coordinate(tokens[0]??'');promptStates.set(editor,{...state,step:'count'});return true;}
+      await run('AQUA_POLARARRAY',{ids:state.ids,center:state.center,count:Number(tokens[0]),sweepDegrees:Number(tokens[1]??360)});promptStates.delete(editor);return true;
+    }
+  }
+  if(!COMMANDS.has(command)) return false;
+
   if(command==='REVISIONCLOUD'||command==='REVCLOUD'){
     if(tokens.length<2) throw new Error('Syntax: REVISIONCLOUD x1,y1 x2,y2 [scallopRadius]');
     await run('AQUA_REVISIONCLOUD',{firstPoint:coordinate(tokens[0]),secondPoint:coordinate(tokens[1]),...(tokens[2]?{radius:Number(tokens[2])}:{})});
