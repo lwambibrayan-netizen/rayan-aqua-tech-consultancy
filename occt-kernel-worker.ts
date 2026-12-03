@@ -13,7 +13,7 @@ diagnostic('worker-script-ready');
 
 const api = {
   async init(options?: InitOptions) {
-    diagnostic('kernel-init-started');
+    diagnostic('kernel-init-started', 'wasm=' + String(options?.wasm) + '; wasmType=' + typeof options?.wasm);
     try {
       if (kernel) await kernel.releaseAll();
       // Bundled workers cannot reliably resolve OcctKernel's relative ./occt-wasm.js import.
