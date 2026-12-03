@@ -110,7 +110,7 @@ export function shapeBounds(shape: CanvasShape): CanvasBounds {
 export function selectAtPoint(shapes: readonly CanvasShape[], point: CanvasPoint, scale: number, tolerancePx = 8): string[] {
   const tolerance = tolerancePx / Math.max(scale, EPS);
   return shapes.filter(shape => {
-    if (shape.type === 'circle' && shape.points[0]) return Math.abs(distance(shape.points[0], point) - (shape.radius ?? 0)) <= tolerance;
+    if (shape.type === 'circle' && shape.points[0]) { const radial = distance(shape.points[0], point); return radial <= tolerance || Math.abs(radial - (shape.radius ?? 0)) <= tolerance; }
     return segments(shape).some(([a, b]) => distance(project(point, a, b), point) <= tolerance);
   }).map(shape => shape.id);
 }
