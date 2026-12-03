@@ -116,18 +116,40 @@ test('AquaCAD V3 shell routes real 2D drafting, properties, undo and persistence
   await frame.getByLabel('Lineweight').selectOption('0.35 mm');
   await expect(frame.locator('#pr')).toContainText('lineWeightMm applied');
 
+  // Native numeric circle workflow: command -> centre -> radius.
   await frame.locator('#ci').fill('CIRCLE');
   await frame.locator('#ci').press('Enter');
-  await expect(frame.locator('#pr')).toContainText('KJDraw command active: CIRCLE');
-  await frame.locator('#ci').fill('440,260');
+  await expect(frame.locator('#pr')).toContainText('KJDraw native extension command completed: CIRCLE');
+  await frame.locator('#ci').fill('CIRCLE 440,260');
   await frame.locator('#ci').press('Enter');
-  await frame.locator('#ci').fill('490,260');
+  await frame.locator('#ci').fill('CIRCLE 50');
   await frame.locator('#ci').press('Enter');
   await expect(page.locator('.aquacad-kjdraw-viewport')).toHaveAttribute('data-kjdraw-entity-count', '3');
 
+  // Native rectangle workflow: first corner -> length -> width.
+  await frame.locator('#ci').fill('RECTANGLE');
+  await frame.locator('#ci').press('Enter');
+  await frame.locator('#ci').fill('RECTANGLE 600,300');
+  await frame.locator('#ci').press('Enter');
+  await frame.locator('#ci').fill('RECTANGLE 20');
+  await frame.locator('#ci').press('Enter');
+  await frame.locator('#ci').fill('RECTANGLE 8');
+  await frame.locator('#ci').press('Enter');
+  await expect(page.locator('.aquacad-kjdraw-viewport')).toHaveAttribute('data-kjdraw-entity-count', '4');
+
+  // Polar array uses an explicitly selected source entity, a centre and item count.
+  await kjCanvas.click({ position: { x: 220, y: 140 } });
+  await frame.locator('#ci').fill('ARRAYPOLAR');
+  await frame.locator('#ci').press('Enter');
+  await frame.locator('#ci').fill('ARRAYPOLAR 0,0');
+  await frame.locator('#ci').press('Enter');
+  await frame.locator('#ci').fill('ARRAYPOLAR 4');
+  await frame.locator('#ci').press('Enter');
+  await expect(page.locator('.aquacad-kjdraw-viewport')).toHaveAttribute('data-kjdraw-entity-count', '7');
+
   await frame.locator('#ci').fill('SAVE');
   await frame.locator('#ci').press('Enter');
-  await expect.poll(() => workspace.getSavedCadDocument()?.shapes?.length ?? 0).toBe(2);
+  await expect.poll(() => workspace.getSavedCadDocument()?.shapes?.length ?? 0).toBe(6);
   await expect.poll(() => workspace.getSavedCadDocument()?.waterCad?.components?.length ?? 0).toBe(1);
   await expect.poll(() => workspace.getSavedCadDocument()?.kjdrawDocument?.length ?? 0).toBeGreaterThan(100);
   await expect.poll(() => workspace.getSavedCadDocument()?.shapes?.find(shape => shape.type === 'line')?.color).toBe('#e53935');
@@ -137,7 +159,7 @@ test('AquaCAD V3 shell routes real 2D drafting, properties, undo and persistence
   await frame.locator('#exitCad').click();
   await expect(page.getByRole('button', { name: /CAD & 3D workspace/ })).toBeVisible();
   await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
-  await expect(page.locator('.aquacad-kjdraw-viewport')).toHaveAttribute('data-kjdraw-entity-count', '3');
+  await expect(page.locator('.aquacad-kjdraw-viewport')).toHaveAttribute('data-kjdraw-entity-count', '7');
   await expect(page.locator('.aquacad-kjdraw-viewport')).toHaveAttribute('data-kjdraw-water-entity-count', '1');
   await expect(page.locator('.aquacad-kjdraw-viewport')).toHaveAttribute('data-kjdraw-document-id', /00000000-0000-4000-8000-000000000002/);
 
