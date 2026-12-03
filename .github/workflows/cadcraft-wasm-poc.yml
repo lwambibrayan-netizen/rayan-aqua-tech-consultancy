@@ -3,7 +3,7 @@ name: CADCraft WebAssembly POC
 on:
   push:
     branches:
-      - feat/cadcraft-engine-poc
+      - feature/cadcraft-engine-poc
     paths:
       - ".github/workflows/cadcraft-wasm-poc.yml"
       - "docs/AQUACAD_CADCRAFT_INTEGRATION.md"
