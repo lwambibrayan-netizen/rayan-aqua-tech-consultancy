@@ -41,6 +41,18 @@ describe('OCCT CAD canvas coordinate and interaction core', () => {
     expect(findObjectSnap({ x: 7, y: 0.1 }, [shapes[0]], 100)?.kind).toBe('perpendicular');
     expect(findObjectSnap({ x: 30, y: 0 }, [shapes[2]], 1, 12)?.kind).toBe('tangent');
   });
+  it('finds line-circle and circle-circle intersections', () => {
+    const lineCircle: CanvasShape[] = [
+      { id: 'secant', type: 'line', points: [{ x: 15, y: -10 }, { x: 15, y: 10 }] },
+      { id: 'ring', type: 'circle', points: [{ x: 20, y: 0 }], radius: 5 },
+    ];
+    expect(findObjectSnap({ x: 15, y: 0 }, lineCircle, 100)?.kind).toBe('intersection');
+    const twoCircles: CanvasShape[] = [
+      { id: 'left', type: 'circle', points: [{ x: 0, y: 0 }], radius: 5 },
+      { id: 'right', type: 'circle', points: [{ x: 8, y: 0 }], radius: 5 },
+    ];
+    expect(findObjectSnap({ x: 4, y: 3 }, twoCircles, 100)?.kind).toBe('intersection');
+  });
   it('applies orthographic and 15-degree polar tracking without changing segment length', () => {
     expect(constrainPoint({ x: 0, y: 0 }, { x: 4, y: 2 }, true, false)).toEqual({ x: 4, y: 0 });
     const polar = constrainPoint({ x: 0, y: 0 }, { x: 4, y: 2 }, false, true);
