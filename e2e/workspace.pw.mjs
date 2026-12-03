@@ -13,149 +13,73 @@ const user = {
   created_at: '2026-01-01T00:00:00.000Z',
 };
 
-test('AquaCAD V3 shell routes numeric circle, rectangle and polar array geometry through KJDraw', async ({ page }) => {
+test('AquaCAD V3 shell hosts CADCraft 2D, routes numeric commands and saves the native drawing to the project', async ({ page }) => {
+  test.setTimeout(120_000);
   const initialDrawing = {
     shapes: [],
     units: 'm',
     waterCad: {
-      schemaVersion: 1,
-      units: 'm',
-      verticalDatum: 'E2E project datum',
-      horizontalCrs: 'LOCAL_METRIC',
-      horizontalUnits: 'm',
+      schemaVersion: 1, units: 'm', verticalDatum: 'E2E project datum',
+      horizontalCrs: 'LOCAL_METRIC', horizontalUnits: 'm',
       components: [{
-        id: 'PIPE-01',
-        kind: 'pipe',
-        geometry: [{ x: 0, y: 0, z: 0 }, { x: 10, y: 0, z: 0 }],
-        properties: { tag: 'PIPE-01', description: 'KJDraw linked water pipe', material: 'HDPE', nominalDiameterMm: 110, internalDiameterMm: 96, pressureClass: 'PN16' },
-      }],
-    },
+        id: 'PIPE-01', kind: 'pipe',
+        geometry: [{x:0,y:0,z:0},{x:10,y:0,z:0}],
+        properties: {tag:'PIPE-01',material:'HDPE',nominalDiameterMm:110,pressureClass:'PN16'}
+      }]
+    }
   };
   const workspace = await prepareWorkspace(page, initialDrawing);
-  await page.goto('/');
+  await page.goto('/?cadEngine=cadcraft');
   await page.getByRole('button', { name: /Projects/ }).first().click();
   await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
   await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
-  const frame = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+
+  const shellFrame = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const cadFrame = shellFrame.frameLocator('iframe#cadcraft-frame');
   await expect(page.locator('iframe[title="AquaCAD Workspace Shell V3"]')).toBeVisible();
-  await expect(page.locator('.aquacad-engine-bridge')).not.toBeInViewport();
-  await expect(page.locator('.aquacad-engine-bridge')).toHaveCSS('opacity', '0');
-  await expect(page.locator('.aquacad-engine-bridge .aquacad-shell')).toHaveCount(1);
-  await expect(frame.locator('#tabs')).toBeVisible();
-  // The command line is a dedicated docked row below the drawing viewport, not an overlay.
-  await expect(frame.locator('#cl')).toBeVisible();
-  const viewportBox = await frame.locator('#vp').boundingBox();
-  const commandLineBox = await frame.locator('#cl').boundingBox();
-  expect(commandLineBox).not.toBeNull();
-  expect(viewportBox).not.toBeNull();
-  expect(commandLineBox.y).toBeGreaterThanOrEqual(viewportBox.y + viewportBox.height - 1);
-  expect(commandLineBox.height).toBeGreaterThanOrEqual(28);
-  await expect(frame.getByRole('tab', { name: 'Home' })).toBeVisible();
-  await expect(frame.locator('#ttl')).toContainText('Voi Water Supply E2E');
-  await expect(frame.locator('#si')).toBeDisabled();
-  await expect(frame.locator('#exitCad')).toBeVisible();
+  await expect(shellFrame.locator('#tabs')).toBeVisible();
+  await expect(shellFrame.locator('#rib')).toBeVisible();
+  await expect(shellFrame.locator('#cl')).toBeVisible();
+  await expect(shellFrame.locator('#vp iframe#cadcraft-frame')).toBeVisible({timeout:45_000});
+  await expect(cadFrame.locator('#cadcraft_canvas')).toBeVisible();
 
-  // Verify the requested metric grid configuration is attached to the live KJDraw viewport.
-  const kjViewport = page.locator('.aquacad-kjdraw-viewport');
-  await expect(kjViewport).toHaveAttribute('data-kjdraw-grid-background', '#85898D');
-  await expect(kjViewport).toHaveAttribute('data-kjdraw-grid-major-step-m', '1');
-  await expect(kjViewport).toHaveAttribute('data-kjdraw-grid-minor-step-m', '0.2');
-  await expect(kjViewport).toHaveAttribute('data-kjdraw-grid-subdivisions', '5');
-  await expect(kjViewport.locator('canvas[data-canvas]')).toHaveAttribute('data-aquacad-grid-paint', 'enabled');
-  // Preserve a real rendered viewport capture for visual review of the 1 m / 0.2 m grid.
-  await kjViewport.screenshot({ path: 'test-results/aquacad-kjdraw-grid-visual.png' });
+  await expect.poll(async () => cadFrame.locator('body').evaluate(() => Boolean(window.cadcraft?.request)), {timeout:45_000}).toBe(true);
+  const ping = await cadFrame.locator('body').evaluate(async () => await window.cadcraft.request('ping', {}));
+  expect(JSON.stringify(ping)).toContain('pong');
+  const ui = await cadFrame.locator('body').evaluate(async () => await window.cadcraft.request('ui.inspect', {}));
+  expect(JSON.stringify(ui)).toContain('showToolsets');
+  console.log('CADCRAFT_UI_INSPECT', JSON.stringify(ui));
 
-  // The ribbon dropdown must render above KJDraw without removing or covering the canvas.
-  const scaleMenuTrigger = frame.locator('#bt button[title="Annotation scale"]');
-  await scaleMenuTrigger.click();
-  const overlayMenu = page.locator('[data-aquacad-menu-portal] [role="menu"]');
-  await expect(overlayMenu).toBeVisible();
-  await expect(kjViewport.locator('canvas[data-canvas]')).toBeVisible();
-  const overlayZ = await page.locator('[data-aquacad-menu-portal]').evaluate(el => Number(getComputedStyle(el).zIndex));
-  const canvasZ = await kjViewport.evaluate(el => Number(getComputedStyle(el).zIndex));
-  expect(overlayZ).toBeGreaterThan(canvasZ);
-  await overlayMenu.getByRole('menuitem', { name: '1:2', exact: true }).click();
-  await expect(scaleMenuTrigger).toContainText('1:2');
+  // Drive the engine through the V3 command line, not a standalone CADCraft toolbar.
+  const commandLine = shellFrame.locator('#ci');
+  await commandLine.fill('CIRCLE');
+  await commandLine.press('Enter');
+  await expect.poll(async () => cadFrame.locator('body').evaluate(async () => JSON.stringify(await window.cadcraft.request('cmdline.state', {}))), {timeout:15_000}).toMatch(/center|centre/i);
+  await commandLine.fill('0,0');
+  await commandLine.press('Enter');
+  await commandLine.fill('5');
+  await commandLine.press('Enter');
 
-  // Escape and outside-click close the dropdown without hiding the drawing canvas.
-  await scaleMenuTrigger.click();
-  await expect(overlayMenu).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(overlayMenu).toHaveCount(0);
-  await expect(kjViewport.locator('canvas[data-canvas]')).toBeVisible();
-  await scaleMenuTrigger.click();
-  await expect(overlayMenu).toBeVisible();
-  // Click the KJDraw viewport in the host document, outside the iframe shell menu.
-  // This exercises the parent-page pointerdown listener rather than clicking inside the iframe.
-  await kjViewport.click({ position: { x: 8, y: 8 } });
-  await expect(overlayMenu).toHaveCount(0);
-  await expect(kjViewport.locator('canvas[data-canvas]')).toBeVisible();
+  let drawing = await cadFrame.locator('body').evaluate(async () => await window.cadcraft.request('drawing.inspect', {entities:true,limit:100}));
+  expect(JSON.stringify(drawing)).toMatch(/CIRCLE/i);
 
-  const kjCanvas = page.locator('.aquacad-kjdraw-viewport canvas[data-canvas]');
-  await expect(kjCanvas).toBeVisible();
-  await expect(kjViewport).toHaveAttribute('data-kjdraw-document-id', /voi|project|00000000/i);
-  await expect(kjViewport).toHaveAttribute('data-kjdraw-water-entity-count', '1');
-  await expect(kjViewport).toHaveAttribute('data-kjdraw-entity-count', '1');
-  // KJDraw enforces a 480px minimum canvas height while its parent viewport
-  // clips to the available workspace height. The fitted horizontal pipe is at
-  // the canvas midpoint, not 56% of the full (partly clipped) canvas box.
-  const kjCanvasBounds = await kjCanvas.boundingBox();
-  expect(kjCanvasBounds).not.toBeNull();
-  await kjCanvas.click({
-    position: {
-      x: kjCanvasBounds.width / 2,
-      y: kjCanvasBounds.height / 2,
-    },
-  });
-  await expect(kjViewport).toHaveAttribute('data-selected-water-id', 'PIPE-01');
+  await commandLine.fill('RECTANG');
+  await commandLine.press('Enter');
+  await commandLine.fill('10,10');
+  await commandLine.press('Enter');
+  await commandLine.fill('20,15');
+  await commandLine.press('Enter');
+  drawing = await cadFrame.locator('body').evaluate(async () => await window.cadcraft.request('drawing.inspect', {entities:true,limit:100}));
+  expect(JSON.stringify(drawing)).toMatch(/CIRCLE/i);
+  expect(JSON.stringify(drawing)).toMatch(/LWPOLYLINE|POLYLINE|RECTANGLE/i);
 
-  await frame.getByRole('button', { name: 'Line', exact: true }).first().click();
-  await kjCanvas.click({ position: { x: 140, y: 140 } });
-  await kjCanvas.click({ position: { x: 300, y: 140 } });
-  await expect(page.locator('.aquacad-kjdraw-viewport')).toHaveAttribute('data-kjdraw-entity-count', '2');
-  await frame.locator('#ci').fill('SELECT');
-  await frame.locator('#ci').press('Enter');
-  await kjCanvas.click({ position: { x: 220, y: 140 } });
-
-  await frame.getByLabel('Object color').selectOption('Red');
-  await expect(frame.locator('#pr')).toContainText('color applied to 1 selected drawing entity');
-  await frame.getByLabel('Linetype').selectOption('Dashed');
-  await expect(frame.locator('#pr')).toContainText('lineType applied');
-  await frame.getByLabel('Lineweight').selectOption('0.35 mm');
-  await expect(frame.locator('#pr')).toContainText('lineWeightMm applied');
-
-  // Native numeric circle workflow: command -> centre -> radius.
-  await frame.locator('#ci').fill('CIRCLE');
-  await frame.locator('#ci').press('Enter');
-  await expect(frame.locator('#pr')).toContainText('KJDraw native extension command completed: CIRCLE');
-  await frame.locator('#ci').fill('CIRCLE 440,260');
-  await frame.locator('#ci').press('Enter');
-  await frame.locator('#ci').fill('CIRCLE 50');
-  await frame.locator('#ci').press('Enter');
-  await expect(page.locator('.aquacad-kjdraw-viewport')).toHaveAttribute('data-kjdraw-entity-count', '3');
-
-  // Native rectangle workflow: first corner -> length -> width.
-  await frame.locator('#ci').fill('RECTANGLE');
-  await frame.locator('#ci').press('Enter');
-  await frame.locator('#ci').fill('RECTANGLE 600,300');
-  await frame.locator('#ci').press('Enter');
-  await frame.locator('#ci').fill('RECTANGLE 20');
-  await frame.locator('#ci').press('Enter');
-  await frame.locator('#ci').fill('RECTANGLE 8');
-  await frame.locator('#ci').press('Enter');
-  await expect(page.locator('.aquacad-kjdraw-viewport')).toHaveAttribute('data-kjdraw-entity-count', '4');
-
-  // Polar array uses an explicitly selected source entity, a centre and item count.
-  await kjCanvas.click({ position: { x: 220, y: 140 } });
-  await frame.locator('#ci').fill('ARRAYPOLAR');
-  await frame.locator('#ci').press('Enter');
-  await frame.locator('#ci').fill('ARRAYPOLAR 0,0');
-  await frame.locator('#ci').press('Enter');
-  await frame.locator('#ci').fill('ARRAYPOLAR 4');
-  await frame.locator('#ci').press('Enter');
-  await expect(page.locator('.aquacad-kjdraw-viewport')).toHaveAttribute('data-kjdraw-entity-count', '7');
-
-
+  // Save must return CADCraft's actual drawing bytes to this project; water-domain data stays separate.
+  await commandLine.fill('QSAVE');
+  await commandLine.press('Enter');
+  await expect.poll(() => workspace.getSavedDocument()?.cadcraftDrawing?.bytesBase64 || '', {timeout:30_000}).not.toBe('');
+  const saved = workspace.getSavedDocument();
+  expect(saved?.cadcraftDrawing?.name).toMatch(/\.dxf$/i);
+  expect(saved?.waterCad?.components?.some(component => component.id === 'PIPE-01')).toBe(true);
 });
 
 test('master aquaCAD shell replaces legacy chrome and exposes only connected workspace tools', async ({ page }) => {
