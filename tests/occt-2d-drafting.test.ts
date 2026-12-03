@@ -54,18 +54,28 @@ describe('OCCT 2D drafting geometry adapter', () => {
     expect(kernel.makeLineEdge).toHaveBeenCalledTimes(4);
   });
 
-  it('builds analytic circular arcs and converts positive and negative polyline bulges to OCCT arcs', async () => {
+  it('builds analytic OCCT arcs and converts positive and negative polyline bulges', async () => {
     await buildOcct2DGeometry([{ id: 'arc', type: 'arc', center: { x: 0, y: 0 }, radius: 2, startAngle: 0, endAngle: Math.PI / 2 }]);
-    expect(kernel.makeArcEdge).toHaveBeenCalledWith({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 }, 2000, 0, Math.PI / 2);
-    kernel.makeCircleArc.mockClear();
+    expect(kernel.makeArcEdge).toHaveBeenCalledTimes(1);
+    const explicitArc = kernel.makeArcEdge.mock.calls[0]!;
+    expect(explicitArc[0]).toEqual({ x: 2000, y: 0, z: 0 });
+    expect(explicitArc[1].x).toBeCloseTo(1414.21356);
+    expect(explicitArc[1].y).toBeCloseTo(1414.21356);
+    expect(explicitArc[2].x).toBeCloseTo(0);
+    expect(explicitArc[2].y).toBeCloseTo(2000);
+    kernel.makeArcEdge.mockClear();
     await buildOcct2DGeometry([{ id: 'bulged', type: 'polyline', points: [{ x: 0, y: 0 }, { x: 2, y: 0 }, { x: 4, y: 0 }], bulges: [1, -1] }]);
-    expect(kernel.makeCircleArc).toHaveBeenCalledTimes(2);
+    expect(kernel.makeArcEdge).toHaveBeenCalledTimes(2);
     expect(kernel.makeLineEdge).not.toHaveBeenCalled();
-    const calls = kernel.makeCircleArc.mock.calls;
-    expect(calls[0][3]).toBeCloseTo(Math.PI);
-    expect(calls[0][4]).toBeCloseTo(Math.PI * 2);
-    expect(calls[1][1]).toEqual({ x: 0, y: 0, z: -1 });
-    expect(calls[1][4] - calls[1][3]).toBeCloseTo(Math.PI);
+    const calls = kernel.makeArcEdge.mock.calls;
+    const firstBulgeArc = calls[0]!;
+    const secondBulgeArc = calls[1]!;
+    expect(firstBulgeArc[0]).toEqual({ x: 0, y: 0, z: 0 });
+    expect(firstBulgeArc[2]).toEqual({ x: 2000, y: 0, z: 0 });
+    expect(secondBulgeArc[0]).toEqual({ x: 2000, y: 0, z: 0 });
+    expect(secondBulgeArc[2]).toEqual({ x: 4000, y: 0, z: 0 });
+    expect(firstBulgeArc[1].y).toBeGreaterThan(0);
+    expect(secondBulgeArc[1].y).toBeLessThan(0);
   });
 
   it('rejects zero-length geometry and malformed arc parameters', async () => {
