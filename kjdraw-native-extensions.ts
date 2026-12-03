@@ -135,10 +135,9 @@ const definitions: KJCommandDefinition[] = [
     for(const id of ids){
       const source=document.getObject(id); if(!source) throw new Error('Polar array source '+id+' was not found.');
       const payload=source.payload as Record<string,unknown>;
-      const base=source.type==='LINE'?point(payload.start,'Source start'):source.type==='CIRCLE'||source.type==='ARC'||source.type==='ELLIPSE'?point(payload.center,'Source centre'):source.type==='POINT'?point(payload.position,'Source point'):point((payload.vertices as Array<Record<string,unknown>>)?.[0]?.point,'Source base point');
       for(let index=1;index<count;index++){
         const angle=(sweep*Math.PI/180)*index/count;
-        const rotated=transformPayload(source.type,payload,base,center,angle);
+        const rotated=transformPayload(source.type,payload,center,center,angle);
         const clone=transaction.createEntity(source.type,rotated,{ownerId:source.ownerId}); created.push(clone.id);
       }
     }
