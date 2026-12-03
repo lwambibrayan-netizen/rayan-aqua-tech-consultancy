@@ -76,6 +76,33 @@ export function findObjectSnap(cursor: CanvasPoint, shapes: readonly CanvasShape
       for (const [a, b] of segments(shape)) addCandidate(candidates, lerp(a, b, 0.5), 'midpoint', cursor, scale, tolerancePx);
     }
   }
+  const circles = shapes.filter(shape => shape.type === 'circle' && shape.points[0] && (shape.radius ?? 0) > 0);
+  for (const [a, b] of allSegments) {
+    const dx = b.x - a.x, dy = b.y - a.y, aa = dx * dx + dy * dy;
+    for (const circle of circles) {
+      const center = circle.points[0], radius = circle.radius!;
+      const fx = a.x - center.x, fy = a.y - center.y;
+      const bb = 2 * (fx * dx + fy * dy), cc = fx * fx + fy * fy - radius * radius;
+      const discriminant = bb * bb - 4 * aa * cc;
+      if (aa > EPS && discriminant >= 0) {
+        const root = Math.sqrt(discriminant);
+        for (const t of [(-bb - root) / (2 * aa), (-bb + root) / (2 * aa)]) {
+          if (t >= -EPS && t <= 1 + EPS) addCandidate(candidates, { x: a.x + t * dx, y: a.y + t * dy }, 'intersection', cursor, scale, tolerancePx);
+        }
+      }
+    }
+  }
+  for (let i = 0; i < circles.length; i++) for (let j = i + 1; j < circles.length; j++) {
+    const c1 = circles[i].points[0], c2 = circles[j].points[0], r1 = circles[i].radius!, r2 = circles[j].radius!;
+    const dx = c2.x - c1.x, dy = c2.y - c1.y, d = Math.hypot(dx, dy);
+    if (d <= EPS || d > r1 + r2 + EPS || d < Math.abs(r1 - r2) - EPS) continue;
+    const along = (r1 * r1 - r2 * r2 + d * d) / (2 * d);
+    const height = Math.sqrt(Math.max(0, r1 * r1 - along * along));
+    const base = { x: c1.x + along * dx / d, y: c1.y + along * dy / d };
+    const offset = { x: -dy * height / d, y: dx * height / d };
+    addCandidate(candidates, { x: base.x + offset.x, y: base.y + offset.y }, 'intersection', cursor, scale, tolerancePx);
+    if (height > EPS) addCandidate(candidates, { x: base.x - offset.x, y: base.y - offset.y }, 'intersection', cursor, scale, tolerancePx);
+  }
   for (let i = 0; i < allSegments.length; i++) {
     const [a, b] = allSegments[i];
     addCandidate(candidates, project(cursor, a, b), 'perpendicular', cursor, scale, tolerancePx);
