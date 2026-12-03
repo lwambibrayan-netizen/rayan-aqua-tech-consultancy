@@ -8,11 +8,9 @@
 export type OcctDocumentPoint = Readonly<{ x: number; y: number }>;
 export type OcctDocumentEntity = Readonly<{
   id: string;
-  type: 'line' | 'circle' | 'rect' | 'polyline' | 'arc';
+  type: 'line' | 'circle' | 'rect' | 'polyline';
   points: readonly OcctDocumentPoint[];
   radius?: number;
-  startAngle?: number;
-  endAngle?: number;
   bulges?: readonly number[];
   layer: string;
   closed?: boolean;
@@ -51,14 +49,9 @@ export function validateOcct2DEntities(entities: readonly OcctDocumentEntity[]):
     if (entity.type === 'line' && Math.hypot(entity.points[1].x - entity.points[0].x, entity.points[1].y - entity.points[0].y) <= 1e-12) {
       throw new Error('A line cannot have zero length.');
     }
-    if (entity.type === 'circle' || entity.type === 'arc') {
-      if (entity.points.length !== 1) throw new Error('A circle or arc requires one centre point.');
-      if (!Number.isFinite(entity.radius) || (entity.radius ?? 0) <= 0) throw new Error('A circle or arc radius must be greater than zero.');
-      if (entity.type === 'arc') {
-        if (!Number.isFinite(entity.startAngle) || !Number.isFinite(entity.endAngle)) throw new Error('An arc requires finite start and end angles.');
-        const sweep = Math.abs((entity.endAngle ?? 0) - (entity.startAngle ?? 0));
-        if (sweep <= 1e-12 || sweep >= Math.PI * 2 - 1e-12) throw new Error('An arc sweep must be greater than zero and less than one full revolution.');
-      }
+    if (entity.type === 'circle') {
+      if (entity.points.length !== 1) throw new Error('A circle requires one centre point.');
+      if (!Number.isFinite(entity.radius) || (entity.radius ?? 0) <= 0) throw new Error('A circle radius must be greater than zero.');
     }
     if (entity.type === 'rect') {
       if (entity.points.length !== 2) throw new Error('A rectangle requires two opposite corners.');
