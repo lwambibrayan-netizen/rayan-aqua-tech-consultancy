@@ -782,8 +782,17 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         }
         if (payload.type === 'cadcraft:dirty') { setMessage(payload.dirty ? 'CADCraft drawing has unsaved changes.' : 'CADCraft drawing is saved.'); return; }
         if (payload.type === 'cadcraft:save') {
-          const raw = payload.bytes instanceof ArrayBuffer ? new Uint8Array(payload.bytes) : ArrayBuffer.isView(payload.bytes) ? new Uint8Array(payload.bytes.buffer,payload.bytes.byteOffset,payload.bytes.byteLength) : new Uint8Array();
-          if (!raw.length) { setMessage('CADCraft save returned no drawing bytes; project was not overwritten.'); return; }
+          // CADCraft host versions expose the exported DXF buffer as either "data" or "bytes".
+          // Normalize both forms before encoding; do not silently discard a valid save payload.
+          const sourceBytes = payload.bytes ?? payload.data;
+          const raw = sourceBytes instanceof ArrayBuffer
+            ? new Uint8Array(sourceBytes)
+            : ArrayBuffer.isView(sourceBytes)
+              ? new Uint8Array(sourceBytes.buffer, sourceBytes.byteOffset, sourceBytes.byteLength)
+              : typeof sourceBytes === 'string'
+                ? new TextEncoder().encode(sourceBytes)
+                : new Uint8Array();
+          if (!raw.length) { setMessage('CADCraft save returned no drawing bytes (payload keys: ' + Object.keys(payload).join(', ') + '); project was not overwritten.'); return; }
           let binary = '';
           for (let offset=0; offset<raw.length; offset+=0x8000) binary += String.fromCharCode(...raw.subarray(offset,offset+0x8000));
           const next = {name:String(payload.name || ((projectName || 'Project Drawing') + '.dxf')),bytesBase64:btoa(binary)};
