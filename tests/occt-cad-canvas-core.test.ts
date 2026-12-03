@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  adaptiveGrid, canvasToWorld, constrainPoint, findObjectSnap, parseDynamicInput, selectAtPoint, selectByWindow, worldToCanvas, zoomAt,
+  adaptiveGrid, canvasToWorld, constrainPoint, findObjectSnap, fitViewToShapes, parseDynamicInput, selectAtPoint, selectByWindow, worldToCanvas, zoomAt,
   type CanvasShape,
 } from '../occt-cad-canvas-core';
 
@@ -26,6 +26,16 @@ describe('OCCT CAD canvas coordinate and interaction core', () => {
     const after = canvasToWorld(cursor, 900, 600, afterView);
     expect(after.x).toBeCloseTo(before.x);
     expect(after.y).toBeCloseTo(before.y);
+  });
+  it('fits zoom extents using complete circle and line bounds', () => {
+    const fitted = fitViewToShapes([
+      { id: 'large-circle', type: 'circle', points: [{ x: 10, y: 5 }], radius: 4 },
+      { id: 'line', type: 'line', points: [{ x: -2, y: -1 }, { x: 2, y: 1 }] },
+    ], 1000, 800);
+    const left = canvasToWorld({ x: 0, y: 400 }, 1000, 800, fitted).x;
+    const right = canvasToWorld({ x: 1000, y: 400 }, 1000, 800, fitted).x;
+    expect(left).toBeLessThan(-2);
+    expect(right).toBeGreaterThan(14);
   });
   it('chooses readable adaptive grid spacing at wide zoom levels', () => {
     const near = adaptiveGrid(100), far = adaptiveGrid(5);
