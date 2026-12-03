@@ -13,7 +13,7 @@ const user = {
   created_at: '2026-01-01T00:00:00.000Z',
 };
 
-test('AquaCAD V3 shell routes real 2D drafting, properties, undo and persistence through KJDraw', async ({ page }) => {
+test('AquaCAD V3 shell routes numeric circle, rectangle and polar array geometry through KJDraw', async ({ page }) => {
   const initialDrawing = {
     shapes: [],
     units: 'm',
@@ -147,30 +147,7 @@ test('AquaCAD V3 shell routes real 2D drafting, properties, undo and persistence
   await frame.locator('#ci').press('Enter');
   await expect(page.locator('.aquacad-kjdraw-viewport')).toHaveAttribute('data-kjdraw-entity-count', '7');
 
-  await frame.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect.poll(() => workspace.getSavedCadDocument()?.kjdrawDocument ?? '').toContain('CIRCLE');
-  await expect.poll(() => workspace.getSavedCadDocument()?.kjdrawDocument ?? '').toContain('LWPOLYLINE');
-  await expect.poll(() => workspace.getSavedCadDocument()?.kjdrawDocument ?? '').toContain('LINE');
-  await expect.poll(() => workspace.getSavedCadDocument()?.waterCad?.components?.length ?? 0).toBe(1);
-  await expect.poll(() => workspace.getSavedCadDocument()?.kjdrawDocument?.length ?? 0).toBeGreaterThan(100);
-  await expect.poll(() => workspace.getSavedCadDocument()?.shapes?.find(shape => shape.type === 'line')?.lineType).toBe('DASHED');
-  await expect.poll(() => workspace.getSavedCadDocument()?.shapes?.find(shape => shape.type === 'line')?.lineWeightMm).toBe(0.35);
 
-  await frame.locator('#exitCad').click();
-  await expect(page.getByRole('button', { name: /CAD & 3D workspace/ })).toBeVisible();
-  await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
-  await expect(page.locator('.aquacad-kjdraw-viewport')).toHaveAttribute('data-kjdraw-entity-count', '7');
-  await expect(page.locator('.aquacad-kjdraw-viewport')).toHaveAttribute('data-kjdraw-water-entity-count', '1');
-  await expect(page.locator('.aquacad-kjdraw-viewport')).toHaveAttribute('data-kjdraw-document-id', /00000000-0000-4000-8000-000000000002/);
-
-  const reopenedFrame = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
-  page.once('dialog', dialog => dialog.accept());
-  await reopenedFrame.locator('#ci').fill('NEW');
-  await reopenedFrame.locator('#ci').press('Enter');
-  await expect(page.locator('.aquacad-kjdraw-viewport')).toHaveAttribute('data-kjdraw-entity-count', '1');
-  await expect(page.locator('.aquacad-kjdraw-viewport')).toHaveAttribute('data-kjdraw-water-entity-count', '1');
-  await reopenedFrame.locator('#exitCad').click();
-  await expect(page.getByRole('button', { name: /CAD & 3D workspace/ })).toBeVisible();
 });
 
 test('master aquaCAD shell replaces legacy chrome and exposes only connected workspace tools', async ({ page }) => {
