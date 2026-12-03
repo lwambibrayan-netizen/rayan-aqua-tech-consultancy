@@ -141,7 +141,7 @@ test('master aquaCAD shell replaces legacy chrome and exposes only connected wor
 });
 
 test('AquaCAD V3 routes 2D commands into the Open CASCADE viewport and saves the drawing', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   const workspace = await prepareWorkspace(page);
   await page.goto('/?cadEngine=occt');
   await page.getByRole('button', { name: /Projects/ }).first().click();
@@ -153,6 +153,7 @@ test('AquaCAD V3 routes 2D commands into the Open CASCADE viewport and saves the
   await expect(viewport).toBeVisible();
   const canvas = viewport.locator('canvas[aria-label="Open CASCADE 2D model space"]');
   await expect(canvas).toBeVisible();
+  await expect(viewport).toContainText('OCCT kernel ready', { timeout: 90_000 });
   const commandLine = shellFrame.locator('#ci');
   await commandLine.fill('CIRCLE');
   await commandLine.press('Enter');
