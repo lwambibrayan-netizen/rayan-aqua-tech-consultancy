@@ -15,7 +15,8 @@ describe('OCCT 2D drafting geometry adapter', () => {
   };
   const kernel = {
     makeLineEdge: vi.fn(async () => 21 as ShapeHandle),
-    makeCircleEdge: vi.fn(async () => 22 as ShapeHandle),\n    makeCircleArc: vi.fn(async () => 23 as ShapeHandle),
+    makeCircleEdge: vi.fn(async () => 22 as ShapeHandle),
+    makeCircleArc: vi.fn(async () => 23 as ShapeHandle),
     makeCompound: vi.fn(async () => 30 as ShapeHandle),
     wireframe: vi.fn(async () => edgeData),
     release: vi.fn(async () => undefined),
@@ -53,8 +54,21 @@ describe('OCCT 2D drafting geometry adapter', () => {
     expect(kernel.makeLineEdge).toHaveBeenCalledTimes(4);
   });
 
-  it('builds analytic circular arcs and converts positive and negative polyline bulges to OCCT arcs', async () => {\n    await buildOcct2DGeometry([{ id: 'arc', type: 'arc', center: { x: 0, y: 0 }, radius: 2, startAngle: 0, endAngle: Math.PI / 2 }]);\n    expect(kernel.makeCircleArc).toHaveBeenCalledWith({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 }, 2000, 0, Math.PI / 2);\n    kernel.makeCircleArc.mockClear();\n    await buildOcct2DGeometry([{ id: 'bulged', type: 'polyline', points: [{ x: 0, y: 0 }, { x: 2, y: 0 }, { x: 4, y: 0 }], bulges: [1, -1] }]);\n    expect(kernel.makeCircleArc).toHaveBeenCalledTimes(2);\n    expect(kernel.makeLineEdge).not.toHaveBeenCalled();\n    const calls = kernel.makeCircleArc.mock.calls;\n    expect(calls[0][3]).toBeCloseTo(Math.PI);\n    expect(calls[0][4]).toBeCloseTo(Math.PI * 2);\n    expect(calls[1][1]).toEqual({ x: 0, y: 0, z: -1 });
-    expect(calls[1][4] - calls[1][3]).toBeCloseTo(Math.PI);\n  });\n\n  it('rejects zero-length geometry and malformed arc parameters', async () => {
+  it('builds analytic circular arcs and converts positive and negative polyline bulges to OCCT arcs', async () => {
+    await buildOcct2DGeometry([{ id: 'arc', type: 'arc', center: { x: 0, y: 0 }, radius: 2, startAngle: 0, endAngle: Math.PI / 2 }]);
+    expect(kernel.makeCircleArc).toHaveBeenCalledWith({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 }, 2000, 0, Math.PI / 2);
+    kernel.makeCircleArc.mockClear();
+    await buildOcct2DGeometry([{ id: 'bulged', type: 'polyline', points: [{ x: 0, y: 0 }, { x: 2, y: 0 }, { x: 4, y: 0 }], bulges: [1, -1] }]);
+    expect(kernel.makeCircleArc).toHaveBeenCalledTimes(2);
+    expect(kernel.makeLineEdge).not.toHaveBeenCalled();
+    const calls = kernel.makeCircleArc.mock.calls;
+    expect(calls[0][3]).toBeCloseTo(Math.PI);
+    expect(calls[0][4]).toBeCloseTo(Math.PI * 2);
+    expect(calls[1][1]).toEqual({ x: 0, y: 0, z: -1 });
+    expect(calls[1][4] - calls[1][3]).toBeCloseTo(Math.PI);
+  });
+
+  it('rejects zero-length geometry and malformed arc parameters', async () => {
     await expect(buildOcct2DGeometry([
       { id: 'bad', type: 'line', points: [{ x: 1, y: 1 }, { x: 1, y: 1 }] },
     ])).rejects.toThrow(/Zero-length/);
