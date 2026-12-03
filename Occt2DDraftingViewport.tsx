@@ -420,6 +420,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
         selectedIdsRef.current = new Set(selectAtPoint(shapesRef.current as CanvasShape[], drag.end, viewRef.current.scale, 10));
       } else selectedIdsRef.current = new Set(selectByWindow(shapesRef.current as CanvasShape[], drag.start, drag.end));
       selectionDragRef.current = null; setSelectionVersion(value => value + 1);
+      targetWindow.parent.postMessage({ type: 'AQUACAD_SELECTION_SYNC', selectedIds: [...selectedIdsRef.current] }, window.location.origin);
       setStatus(selectedIdsRef.current.size + ' object(s) selected.');
     }
     render();
@@ -431,8 +432,8 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     render();
   };
   const keyDown = (event: React.KeyboardEvent<HTMLCanvasElement>) => {
-    if (event.key === 'F8') { event.preventDefault(); setOrthoEnabled(value => !value); }
-    if (event.key === 'F10') { event.preventDefault(); setPolarEnabled(value => !value); }
+    if (event.key === 'F8') { event.preventDefault(); const enabled = !orthoEnabled; setOrthoEnabled(enabled); targetWindow.parent.postMessage({ type: 'AQUACAD_SETTING', key: 'ORTHO', value: enabled }, window.location.origin); }
+    if (event.key === 'F10') { event.preventDefault(); const enabled = !polarEnabled; setPolarEnabled(enabled); targetWindow.parent.postMessage({ type: 'AQUACAD_SETTING', key: 'POLAR', value: enabled }, window.location.origin); }
     if (event.key === 'Escape') { commandSessionRef.current = null; selectionDragRef.current = null; setStatus('Command cancelled.'); render(); }
   };
 
