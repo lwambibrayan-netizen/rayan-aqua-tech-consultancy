@@ -39,7 +39,13 @@ describe('OCCT 2D serializable document', () => {
     expect(redoOcct2DDocument(branched)).toBe(branched);
   });
 
-  it('validates arc parameters and polyline segment bulges', () => {\n    expect(() => createOcct2DDocumentStore([{ id: 'a1', type: 'arc', points: [{ x: 0, y: 0 }], radius: 2, startAngle: 0, endAngle: Math.PI, layer: '0' }])).not.toThrow();\n    expect(() => createOcct2DDocumentStore([{ id: 'a2', type: 'arc', points: [{ x: 0, y: 0 }], radius: 2, startAngle: 0, endAngle: Math.PI * 2, layer: '0' }])).toThrow(/one full revolution/);\n    expect(() => createOcct2DDocumentStore([{ id: 'p1', type: 'polyline', points: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 }], bulges: [0.5], layer: '0' }])).toThrow(/one value per segment/);\n  });\n\n  it('rejects duplicate IDs, non-finite coordinates and invalid primitive geometry', () => {
+  it('validates arc parameters and polyline segment bulges', () => {
+    expect(() => createOcct2DDocumentStore([{ id: 'a1', type: 'arc', points: [{ x: 0, y: 0 }], radius: 2, startAngle: 0, endAngle: Math.PI, layer: '0' }])).not.toThrow();
+    expect(() => createOcct2DDocumentStore([{ id: 'a2', type: 'arc', points: [{ x: 0, y: 0 }], radius: 2, startAngle: 0, endAngle: Math.PI * 2, layer: '0' }])).toThrow(/one full revolution/);
+    expect(() => createOcct2DDocumentStore([{ id: 'p1', type: 'polyline', points: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 }], bulges: [0.5], layer: '0' }])).toThrow(/one value per segment/);
+  });
+
+  it('rejects duplicate IDs, non-finite coordinates and invalid primitive geometry', () => {
     expect(() => validateOcct2DEntities([line('same'), line('same')])).toThrow(/Duplicate/);
     expect(() => validateOcct2DEntities([{ ...line('bad'), points: [{ x: Number.NaN, y: 0 }, { x: 1, y: 0 }] }])).toThrow(/finite/);
     expect(() => validateOcct2DEntities([{ ...line('zero'), points: [{ x: 1, y: 1 }, { x: 1, y: 1 }] }])).toThrow(/zero length/);
