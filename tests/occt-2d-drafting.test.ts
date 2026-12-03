@@ -16,7 +16,7 @@ describe('OCCT 2D drafting geometry adapter', () => {
   const kernel = {
     makeLineEdge: vi.fn(async () => 21 as ShapeHandle),
     makeCircleEdge: vi.fn(async () => 22 as ShapeHandle),
-    makeCircleArc: vi.fn(async () => 23 as ShapeHandle),
+    makeArcEdge: vi.fn(async (_start: { x: number; y: number; z: number }, _middle: { x: number; y: number; z: number }, _end: { x: number; y: number; z: number }) => 23 as ShapeHandle),
     makeCompound: vi.fn(async () => 30 as ShapeHandle),
     wireframe: vi.fn(async () => edgeData),
     release: vi.fn(async () => undefined),
@@ -56,7 +56,7 @@ describe('OCCT 2D drafting geometry adapter', () => {
 
   it('builds analytic circular arcs and converts positive and negative polyline bulges to OCCT arcs', async () => {
     await buildOcct2DGeometry([{ id: 'arc', type: 'arc', center: { x: 0, y: 0 }, radius: 2, startAngle: 0, endAngle: Math.PI / 2 }]);
-    expect(kernel.makeCircleArc).toHaveBeenCalledWith({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 }, 2000, 0, Math.PI / 2);
+    expect(kernel.makeArcEdge).toHaveBeenCalledWith({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 }, 2000, 0, Math.PI / 2);
     kernel.makeCircleArc.mockClear();
     await buildOcct2DGeometry([{ id: 'bulged', type: 'polyline', points: [{ x: 0, y: 0 }, { x: 2, y: 0 }, { x: 4, y: 0 }], bulges: [1, -1] }]);
     expect(kernel.makeCircleArc).toHaveBeenCalledTimes(2);
