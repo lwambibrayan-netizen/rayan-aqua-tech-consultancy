@@ -58,6 +58,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
   const [dynamicInputEnabled, setDynamicInputEnabled] = useState(true);
   const [selectionVersion, setSelectionVersion] = useState(0);
   const [cursorReadout, setCursorReadout] = useState<Occt2DPoint | null>(null);
+  const [dynamicEntry, setDynamicEntry] = useState('');
 
   const publish = useCallback((next: Shape[]) => {
     documentStoreRef.current = commitOcct2DEntities(documentStoreRef.current, next);
@@ -421,10 +422,53 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     if (event.key === 'Escape') { commandSessionRef.current = null; selectionDragRef.current = null; setStatus('Command cancelled.'); render(); }
   };
 
+  const submitDynamicEntry = () => {
+    const raw = dynamicEntry.trim();
+    if (!raw || toolRef.current === 'select') return;
+    const session = commandSessionRef.current ?? beginOcctCommand(toolRef.current === 'rect' ? 'rectangle' : toolRef.current);
+    const previous = session.points[session.points.length - 1];
+    let point: Occt2DPoint | null = null;
+    const polar = raw.match(/^@?(-?\\d+(?:\\.\\d+)?)<(-?\\d+(?:\\.\\d+)?)$/);
+    const pair = raw.match(/^(@)?(-?\\d+(?:\\.\\d+)?)[, ]+(-?\\d+(?:\\.\\d+)?)$/);
+    if (polar && previous) {
+      const distance = Number(polar[1]), angle = Number(polar[2]) * Math.PI / 180;
+      point = { x: previous.x + distance * Math.cos(angle), y: previous.y + distance * Math.sin(angle) };
+    } else if (pair) {
+      const x = Number(pair[2]), y = Number(pair[3]);
+      point = pair[1] && previous ? { x: previous.x + x, y: previous.y + y } : { x, y };
+    }
+    if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) {
+      setStatus('Dynamic input: enter X,Y or @distance<angle from the previous point.');
+      return;
+    }
+    try {
+      const result = acceptOcctCommandPoint(session, point, () => 'occt-' + crypto.randomUUID());
+      if (result.status === 'prompt') {
+        commandSessionRef.current = result.session;
+        setStatus(toolRef.current.toUpperCase() + ': ' + result.session.prompt + '.');
+      } else if (result.status === 'complete') {
+        const entity = result.entity;
+        const nextShape: Shape = entity.type === 'arc'
+          ? (() => {
+              const center = entity.points[0], startAngle = entity.startAngle ?? 0, endAngle = entity.endAngle ?? startAngle;
+              const pointAt = (angle: number) => ({ x: center.x + (entity.radius ?? 0) * Math.cos(angle), y: center.y + (entity.radius ?? 0) * Math.sin(angle) });
+              return { id: entity.id, type: 'polyline', points: [pointAt(startAngle), pointAt(endAngle)], bulges: [Math.tan((endAngle - startAngle) / 4)], layer: entity.layer };
+            })()
+          : { id: entity.id, type: entity.type, points: [...entity.points], radius: entity.radius, layer: entity.layer, closed: entity.closed };
+        publish([...shapesRef.current, nextShape]);
+        commandSessionRef.current = beginOcctCommand(toolRef.current === 'rect' ? 'rectangle' : toolRef.current);
+        setStatus('Entity committed from dynamic input; OCCT rebuild queued.');
+      }
+      cursorWorldRef.current = point; setCursorReadout(point); setDynamicEntry(''); render();
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : String(error));
+    }
+  };
   return <div data-aquacad-occt-viewport="true" style={{ position: 'absolute', inset: 0, background: '#85898D', overflow: 'hidden' }}>
-    <canvas ref={canvasRef} aria-label="Open CASCADE 2D model space" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} onWheel={wheel} onKeyDown={keyDown} tabIndex={0} style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none', cursor: panRef.current.dragging ? 'grabbing' : 'crosshair', outline: 'none' }} />
+    <canvas ref={canvasRef} aria-label="Open CASCADE 2D model space" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} onWheel={wheel} onKeyDown={keyDown} onContextMenu={event => event.preventDefault()} tabIndex={0} style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none', cursor: panRef.current.dragging ? 'grabbing' : 'crosshair', outline: 'none' }} />
     <div style={{ position: 'absolute', left: 10, bottom: 8, padding: '4px 7px', background: '#e8ecefdd', color: '#1b2832', borderRadius: 3, font: '12px Arial', pointerEvents: 'none' }}>{status}</div>
     {dynamicInputEnabled && cursorReadout && <div style={{ position: 'absolute', left: 12, top: 10, padding: '5px 8px', background: '#f4f6f8e8', color: '#17232c', border: '1px solid #65727b', borderRadius: 3, font: '12px ui-monospace, monospace', pointerEvents: 'none' }}>X {cursorReadout.x.toFixed(3)} m  Y {cursorReadout.y.toFixed(3)} m{commandSessionRef.current?.points.length ? (() => { const start = commandSessionRef.current!.points[commandSessionRef.current!.points.length - 1]; const current = cursorReadout; return '  L ' + Math.hypot(current.x - start.x, current.y - start.y).toFixed(3) + ' m  A ' + (Math.atan2(current.y - start.y, current.x - start.x) * 180 / Math.PI).toFixed(1) + '°'; })() : ''}{snapRef.current ? '  ' + snapRef.current.kind.toUpperCase() : ''}</div>}
+    {dynamicInputEnabled && tool !== 'select' && <input aria-label="Dynamic coordinate or polar input" value={dynamicEntry} onChange={event => setDynamicEntry(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); submitDynamicEntry(); } if (event.key === 'Escape') setDynamicEntry(''); }} placeholder="X,Y or @distance<angle" style={{ position: 'absolute', left: 12, top: 42, width: 210, padding: '5px 7px', background: '#f4f6f8ee', color: '#17232c', border: '1px solid #65727b', borderRadius: 3, font: '12px ui-monospace, monospace' }} />}
     <div style={{ position: 'absolute', right: 10, bottom: 8, padding: '4px 7px', background: '#e8ecefdd', color: '#1b2832', borderRadius: 3, font: '12px Arial', pointerEvents: 'none' }}>{tool.toUpperCase()} · {shapesRef.current.length} entities · {selectedIdsRef.current.size} selected · {objectSnapEnabled ? 'OSNAP' : 'OSNAP off'} · {orthoEnabled ? 'ORTHO' : ''} {polarEnabled ? 'POLAR' : ''} · {!kernelReady ? 'OCCT initializing' : geometryReady ? 'OCCT ready' : 'OCCT building'}</div>
   </div>;
 }
