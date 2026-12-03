@@ -753,6 +753,40 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
     const onShellMessage = (event: MessageEvent) => {
       if (event.source !== v3FrameRef.current?.contentWindow || event.origin !== window.location.origin) return;
       const data = event.data || {};
+      if (data.type === 'AQUACAD_MENU_OPEN') {
+        const frame = v3FrameRef.current;
+        const host = frame?.parentElement;
+        if (!frame || !host || !Array.isArray(data.items)) return;
+        let portal = host.querySelector<HTMLDivElement>('[data-aquacad-menu-portal]');
+        if (!portal) {
+          portal = document.createElement('div');
+          portal.dataset.aquacadMenuPortal = 'true';
+          Object.assign(portal.style, { position: 'absolute', inset: '0', zIndex: '10000', pointerEvents: 'none' });
+          host.appendChild(portal);
+        }
+        portal.replaceChildren();
+        const menu = document.createElement('div');
+        Object.assign(menu.style, { position: 'absolute', left: Math.max(4, Number(data.left) || 4) + 'px', top: Math.max(4, Number(data.top) || 4) + 'px', minWidth: '190px', maxWidth: 'min(320px, 90vw)', maxHeight: 'min(70vh, 520px)', overflowY: 'auto', padding: '4px', background: '#252b33', color: '#f3f5f7', border: '1px solid #687482', borderRadius: '4px', boxShadow: '0 8px 24px #0008', pointerEvents: 'auto', font: '13px Arial, sans-serif' });
+        (data.items as unknown[]).forEach((label, index) => {
+          const button = document.createElement('button');
+          button.type = 'button'; button.textContent = String(label);
+          Object.assign(button.style, { display: 'block', width: '100%', textAlign: 'left', padding: '7px 10px', border: '0', borderRadius: '3px', background: 'transparent', color: 'inherit', cursor: 'pointer', font: 'inherit' });
+          button.onmouseenter = () => { button.style.background = '#3a4654'; };
+          button.onmouseleave = () => { button.style.background = 'transparent'; };
+          button.onclick = () => { frame.contentWindow?.postMessage({ type: 'AQUACAD_MENU_PICK', index }, window.location.origin); portal?.replaceChildren(); };
+          menu.appendChild(button);
+        });
+        portal.appendChild(menu);
+        const maxLeft = Math.max(4, host.clientWidth - menu.offsetWidth - 8);
+        const maxTop = Math.max(4, host.clientHeight - menu.offsetHeight - 8);
+        menu.style.left = Math.min(maxLeft, Math.max(4, Number(data.left) || 4)) + 'px';
+        menu.style.top = Math.min(maxTop, Math.max(4, Number(data.top) || 4)) + 'px';
+        return;
+      }
+      if (data.type === 'AQUACAD_MENU_CLOSE') {
+        v3FrameRef.current?.parentElement?.querySelector('[data-aquacad-menu-portal]')?.replaceChildren();
+        return;
+      }
       if (data.type === 'AQUACAD_SHELL_READY') {
         const waterShapes = (waterCad.components || []).map(component => ({ id: 'water-' + component.id, type: 'polyline', points: (component.geometry || []).map(point => ({ x: point.x, y: point.y })), layer: 'Water Network' }));
         v3FrameRef.current?.contentWindow?.postMessage({
