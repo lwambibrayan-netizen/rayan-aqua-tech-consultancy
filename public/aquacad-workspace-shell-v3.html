@@ -282,8 +282,6 @@ cv.addEventListener('contextmenu',e=>{e.preventDefault();const h=HH(),r=recent.m
  const it=active?[{label:'Enter',f:()=>{h&&h.enter?h.enter():cancel()}},{label:'Cancel',f:()=>cancel()},{label:'Pan',f:()=>run('aq.nav.pan')},{label:'Zoom Extents',f:()=>fit()}]:[{label:lastRun?'Repeat '+REG[lastRun].label:'Repeat last (none)',f:()=>lastRun&&run(lastRun)},{label:'Select All',f:()=>{ents().forEach(x=>vis(x)&&SEL.add(x.id));selChanged();draw()}},{label:'Deselect All',f:()=>{SEL.clear();selChanged();draw()}},{label:'Erase Selected',f:()=>eraseSel()},{label:'Properties',f:()=>openPal('Properties')},{label:'Zoom Extents',f:()=>fit()},...r];
  menu(at(e.clientX,e.clientY),it,i=>i.f())});
 function reportViewportRect(){const r=cv.getBoundingClientRect();window.parent.postMessage({type:'AQUACAD_VIEWPORT_RECT',left:r.left,top:r.top,width:r.width,height:r.height},location.origin)}
-const dropdownObserver=new MutationObserver(()=>{const open=['menu','slide','appm','qr'].some(id=>{const node=$(id);return node&&!node.hidden});window.parent.postMessage({type:'AQUACAD_OVERLAY_OCCLUSION',open},location.origin)});
-['menu','slide','appm','qr'].forEach(id=>{const node=$(id);if(node)dropdownObserver.observe(node,{attributes:true,attributeFilter:['hidden','style','class']})});
 new ResizeObserver(()=>{draw();reportViewportRect()}).observe($('vp'));
 window.addEventListener('resize',reportViewportRect);
 setTimeout(reportViewportRect,0);
