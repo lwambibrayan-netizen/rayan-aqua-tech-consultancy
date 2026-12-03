@@ -1,6 +1,6 @@
 # AquaCAD 2D interface + Open CASCADE integration
 
-Status: staged OCCT 2D geometry adapter; not yet connected to the live viewport. Preview-only feature branch; production untouched.
+Status: first OCCT 2D viewport integration committed to the feature branch; build and browser verification still pending. Preview-only feature branch; production untouched.
 
 ## User-facing interface to preserve
 
@@ -24,22 +24,24 @@ Preserve the V3 ribbon, workspace tabs, command prompt and history, grid and axe
 - Geometry handles have explicit release ownership.
 - Zero-length geometry and bulged polylines are rejected rather than silently approximated.
 - tests/occt-2d-drafting.test.ts covers unit conversion, circle/line/rectangle construction, invalid geometry and cleanup.
+- Occt2DDraftingViewport.tsx is now the default 2D viewport in the V3 shell. It receives the shell command bridge, creates OCCT-backed line/circle/rectangle geometry, renders OCCT-sampled edge paths, draws a 0.2 m minor / 1 m major grid, supports zoom/pan, endpoint/grid snapping, basic undo/redo, and preserves water-network entities separately from the drawing-shape payload.
+- CADCraft remains selectable with ?cadEngine=cadcraft and KJDraw with ?cadEngine=kjdraw for comparison; production remains untouched.
 
 ## Not yet implemented / not to be claimed
 
-- The new adapter is not yet connected to the live 2D command dispatcher or viewport.
+- The new viewport has not yet passed a TypeScript build or browser runtime verification; command routing is currently limited to LINE, CIRCLE, RECTANG, SELECT, UNDO/REDO, NEW, ERASE and ZOOM E/A.
 - Arc/bulge, ellipse, spline, hatch, text and dimension geometry are not yet routed through OCCT.
-- OCCT does not provide AquaCAD's grid, snaps, command prompts, layers, dimensions UI, selection UI or document manager; these remain AquaCAD responsibilities.
-- The OCCT adapter is not yet proven in a real browser build or against production project drawings.
+- The current OCCT viewport does not yet implement full entity selection, layer/property editing, dimension authoring, trim/extend/offset/fillet/chamfer, arc/ellipse/spline commands, full polar/path arrays, or DXF import/export. The V3 shell provides the interface, but these commands still need OCCT-backed handlers.
+- The OCCT adapter and viewport are not yet proven in a successful build, real browser session, or against production project drawings.
 - No 13-test browser acceptance suite or independent DXF round-trip is claimed as passed.
 
 ## Next implementation slices
 
-1. Connect the adapter to the existing 2D document/command pipeline without replacing the V3 shell.
-2. Add exact OCCT arc, ellipse and polyline-arc construction; preserve entity IDs, layers and annotations in the AquaCAD document.
-3. Route trim/extend/offset/intersection and geometry queries to OCCT where supported; keep command-level undo/redo in the document transaction layer.
-4. Render OCCT edge paths in the existing model-space viewport and verify coordinate transforms, zoom/pan and snapping alignment.
-5. Add project save/reopen and DXF import/export round-trip tests.
+1. Run TypeScript, unit tests and production bundle checks on the current commit; fix any failures before deployment.
+2. Verify startup, command dispatch, coordinate alignment, grid, snapping, undo/redo and project save/reopen in a real browser.
+3. Add exact OCCT arc, ellipse and polyline-arc construction; preserve entity IDs, layers and annotations in the AquaCAD document.
+4. Implement selection, layers/properties, dimensions, trim/extend/offset/intersection and remaining command handlers against OCCT geometry.
+5. Add DXF import/export and project round-trip tests.
 6. Run the complete browser acceptance suite and test the same sample drawing in an independent AutoCAD-compatible CAD application.
 
 ## Deployment and production gate
