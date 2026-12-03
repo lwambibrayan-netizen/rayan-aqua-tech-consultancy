@@ -55,9 +55,11 @@ function dispatchKJDrawCommandInput(editor: KJDrawEditor, value: string): boolea
 }
 type Shape = {
   id: string;
-  type: 'line' | 'polyline' | 'rect' | 'circle';
+  type: 'line' | 'polyline' | 'rect' | 'circle' | 'arc';
   points: Point2D[];
   radius?: number;
+  startAngle?: number;
+  endAngle?: number;
   bulges?: number[];
   ellipse?: { center: Point2D; majorRadius: number; minorRadius: number; rotationRad: number };
   layer: string;
