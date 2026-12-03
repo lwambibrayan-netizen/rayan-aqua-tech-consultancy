@@ -93,10 +93,10 @@
       if (panel && !panel.hidden && !panel.classList.contains('failed')) {
         panel.classList.add('failed');
         panel.querySelector('.message').textContent = 'CADCraft startup timed out.';
-        panel.querySelector('.detail').textContent = 'The WebAssembly engine did not report ready within 60 seconds. Reload to retry; if it happens again, share this message.';
+        panel.querySelector('.detail').textContent = 'The WebAssembly engine did not report ready within 180 seconds. Reload to retry; if it happens again, share this message.';
         document.getElementById('cadcraft_retry').style.display = 'inline-block';
       }
-    }, 60000);
+    }, 180000);
   </script>
 </body>
 </html>
