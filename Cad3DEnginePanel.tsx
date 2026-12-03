@@ -2923,7 +2923,9 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
       case 'save': void saveDrawing(); break;
       case 'open-dxf': {
         const operation=toolLabel.trim().toLowerCase();
-        if(operation.includes('iges')){igesFileRef.current?.click();setMessage('Choose an IGES file. The current importer supports planar line, point and circular-arc wireframe entities; 3D solids/surfaces require TKDEIGES in the OCCT build.');}
+        if(operation.includes('step')){setWorkspace('3D Modeling');setRibbonTab('3D Tools');setView('3d');setOcctCommandRequest({name:'import-step',token:++occtCommandCounter.current});}
+        else if(operation.includes('stl')){setWorkspace('3D Modeling');setRibbonTab('3D Tools');setView('3d');setOcctCommandRequest({name:'import-stl',token:++occtCommandCounter.current});}
+        else if(operation.includes('iges')){igesFileRef.current?.click();setMessage('Choose an IGES file. The current importer supports planar line, point and circular-arc wireframe entities; 3D solids/surfaces require TKDEIGES in the OCCT build.');}
         else if(operation.includes('svg')){svgFileRef.current?.click();setMessage('Choose an SVG file. Supported primitives are line, rect, circle, polyline, polygon and straight-segment paths.');}
         else if(operation.includes('pdf')){pdfFileRef.current?.click();setMessage('Choose a PDF to attach as a project reference.');}
         else fileRef.current?.click();
@@ -2948,7 +2950,8 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
           image.onload=()=>{const dimensions=sheetDimensionsMm(drafting.sheet),canvas=document.createElement('canvas');canvas.width=2400;canvas.height=Math.round(2400*dimensions.heightMm/dimensions.widthMm);const context=canvas.getContext('2d');if(!context){URL.revokeObjectURL(url);setMessage('Image export failed: canvas context unavailable.');return;}context.fillStyle='#ffffff';context.fillRect(0,0,canvas.width,canvas.height);context.drawImage(image,0,0,canvas.width,canvas.height);canvas.toBlob(blob=>{URL.revokeObjectURL(url);if(!blob){setMessage('Image export failed to encode PNG.');return;}const pngUrl=URL.createObjectURL(blob),anchor=document.createElement('a');anchor.href=pngUrl;anchor.download='rayanaqua-drawing.png';anchor.click();URL.revokeObjectURL(pngUrl);setMessage('Exported the current drawing sheet as a 2400-pixel-wide PNG image.');},'image/png');};image.onerror=()=>{URL.revokeObjectURL(url);setMessage('Image export failed to render the SVG sheet.');};image.src=url;
         } else if(operation.includes('iges')){try{const entities=[...shapes,...waterCad.components.filter(c=>c.geometry.length>1).map(c=>({id:'water-'+c.id,type:'polyline' as const,points:c.geometry.map(p=>({x:p.x,y:p.y})),layer:'WATER_NETWORK'}))];downloadWaterFile('rayanaqua-drawing.igs',exportIgesWireframe(entities),'application/iges');setMessage('Exported planar IGES wireframe geometry. 3D solids, surfaces, elevations and unit metadata are not represented by this lightweight exporter.');}catch(error){setMessage(error instanceof Error?error.message:'IGES export failed.');}}
         else if(operation.includes('dxf'))downloadDxf();
-        else if(operation.includes('step')||operation.includes('stl')){setWorkspace('3D Modeling');setRibbonTab('3D Tools');setView('3d');setOcctCommandRequest({name:operation.includes('stl')?'export-stl':'export-step',token:++occtCommandCounter.current});}
+        else if(operation.includes('step')){setWorkspace('3D Modeling');setRibbonTab('3D Tools');setView('3d');setOcctCommandRequest({name:'export-step',token:++occtCommandCounter.current});}
+         else if(operation.includes('stl')){setWorkspace('3D Modeling');setRibbonTab('3D Tools');setView('3d');setOcctCommandRequest({name:'export-stl',token:++occtCommandCounter.current});}
         else setMessage(toolLabel+' export is not implemented; no file with a misleading format extension was generated.');
         break;
       }
