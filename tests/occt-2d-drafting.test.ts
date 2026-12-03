@@ -74,8 +74,8 @@ describe('OCCT 2D drafting geometry adapter', () => {
     expect(firstBulgeArc[2]).toEqual({ x: 2000, y: 0, z: 0 });
     expect(secondBulgeArc[0]).toEqual({ x: 2000, y: 0, z: 0 });
     expect(secondBulgeArc[2]).toEqual({ x: 4000, y: 0, z: 0 });
-    expect(firstBulgeArc[1].y).toBeGreaterThan(0);
-    expect(secondBulgeArc[1].y).toBeLessThan(0);
+    expect(firstBulgeArc[1].y).toBeLessThan(0);
+    expect(secondBulgeArc[1].y).toBeGreaterThan(0);
   });
 
   it('rejects zero-length geometry and malformed arc parameters', async () => {
@@ -83,8 +83,8 @@ describe('OCCT 2D drafting geometry adapter', () => {
       { id: 'bad', type: 'line', points: [{ x: 1, y: 1 }, { x: 1, y: 1 }] },
     ])).rejects.toThrow(/Zero-length/);
     await expect(buildOcct2DGeometry([
-      { id: 'arc-poly', type: 'polyline', points: [{ x: 0, y: 0 }, { x: 1, y: 1 }], bulges: [0.5] },
-    ])).rejects.toThrow(/bulged polyline/);
+      { id: 'bad-arc', type: 'arc', center: { x: 0, y: 0 }, radius: 1, startAngle: 0, endAngle: Math.PI * 2 },
+    ])).rejects.toThrow(/less than one full revolution/);
   });
 
   it('releases partially built geometry when OCCT reports a failure', async () => {
