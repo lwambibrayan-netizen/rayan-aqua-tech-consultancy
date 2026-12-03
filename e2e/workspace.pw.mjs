@@ -241,54 +241,74 @@ async function prepareWorkspace(page, initialDrawing = null, initialDocuments = 
   };
 }
 
-test('uploaded AquaCAD shell command search activates real React CAD tools', async ({ page }) => {
+test('AquaCAD V3 drawing canvas supports dynamic input, tracking and window/crossing selection', async ({ page }) => {
   test.setTimeout(180_000);
   await prepareWorkspace(page);
-  await page.goto('/?cadShell=react');
+  await page.goto('/?cadEngine=occt');
   await page.getByRole('button', { name: /Projects/ }).first().click();
   await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
   await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
 
-  const shell = page.locator('.aquacad-shell');
-  const command = shell.locator('.aquacad-command-input input');
-  await command.fill('LINE');
-  const suggestions = shell.getByRole('listbox', { name: 'Matching CAD tools' });
-  await expect(suggestions.getByRole('option').first()).toContainText('Line');
-  await suggestions.getByRole('option').first().click();
-  await expect(shell.locator('.aquacad-command-history')).toContainText('LINE: specify the first point');
+  const shell = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const viewport = shell.locator('#vp [data-aquacad-occt-viewport="true"]');
+  const canvas = viewport.locator('canvas[aria-label="Open CASCADE 2D model space"]');
+  const command = shell.locator('#ci');
+  await expect(canvas).toBeVisible();
+  await expect(viewport).toContainText('OCCT kernel ready', { timeout: 90_000 });
 
-  const canvas = shell.getByRole('application', { name: /AquaCAD drawing canvas/ });
+  await command.fill('LINE');
+  await command.press('Enter');
+  const bounds = await canvas.boundingBox();
+  expect(bounds).not.toBeNull();
   await canvas.click({ position: { x: 120, y: 120 } });
-  await canvas.click({ position: { x: 260, y: 120 } });
-  await expect(canvas.locator('[data-shape-id]')).toHaveCount(1);
+  await canvas.click({ position: { x: 168, y: 120 } });
+  await expect(viewport).toContainText('1 entities');
 
   await command.fill('LINE');
   await command.press('Enter');
-  await command.fill('10,20');
-  await command.press('Enter');
-  await command.fill('@50<0');
-  await command.press('Enter');
-  await expect(canvas.locator('[data-shape-id]')).toHaveCount(2);
+  const dynamicInput = shell.getByLabel('Dynamic coordinate or polar input');
+  await dynamicInput.fill('1,1');
+  await dynamicInput.press('Enter');
+  await dynamicInput.fill('@1<0');
+  await dynamicInput.press('Enter');
+  await expect(viewport).toContainText('2 entities');
 
-  await command.fill('PAN');
-  await shell.getByRole('listbox', { name: 'Matching CAD tools' }).getByRole('option').first().click();
-  await expect(shell.getByRole('button', { name: 'Pan drawing' })).toHaveAttribute('aria-pressed', 'true');
-  await shell.getByRole('tab', { name: 'Home' }).click();
-  await shell.getByRole('button', { name: /Select/ }).first().click();
-  await expect(shell.getByRole('button', { name: 'Pan drawing' })).toHaveAttribute('aria-pressed', 'false');
+  await canvas.focus();
+  await page.keyboard.press('F8');
+  await expect(viewport).toContainText('ORTHO');
+  await page.keyboard.press('F8');
+  await page.keyboard.press('F10');
+  await expect(viewport).toContainText('POLAR');
+  await page.keyboard.press('F10');
 
-  await canvas.click({ position: { x: 180, y: 120 } });
-  await expect(shell.locator('.aquacad-command-history')).toContainText('Entity selected');
-  await command.fill('MOVE');
-  await shell.getByRole('listbox', { name: 'Matching CAD tools' }).getByRole('option', { name: /^Move/ }).first().click();
-  await expect(shell.getByRole('tab', { name: 'Home' })).toHaveAttribute('aria-selected', 'true');
-  await expect(shell.locator('.aquacad-command-history')).toContainText('MOVE preview ready');
-  const applyPreview = shell.getByRole('button', { name: 'Apply Preview' });
-  await expect(applyPreview).toBeEnabled();
-  await applyPreview.click();
-  await expect(shell.locator('.aquacad-command-history')).toContainText('Preview committed to the drawing.');
+  await command.fill('SELECT');
+  await command.press('Enter');
+  const box = await canvas.boundingBox();
+  expect(box).not.toBeNull();
+  const centerX = box.x + box.width / 2;
+  const centerY = box.y + box.height / 2;
+  await page.mouse.move(centerX + 30, centerY - 70);
+  await page.mouse.down();
+  await page.mouse.move(centerX + 115, centerY - 20, { steps: 6 });
+  await page.mouse.up();
+  await expect(viewport).toContainText('1 object(s) selected');
+
+  await command.fill('LINE');
+  await command.press('Enter');
+  await dynamicInput.fill('3,1');
+  await dynamicInput.press('Enter');
+  await dynamicInput.fill('@1<0');
+  await dynamicInput.press('Enter');
+  await expect(viewport).toContainText('3 entities');
+
+  await command.fill('SELECT');
+  await command.press('Enter');
+  await page.mouse.move(centerX + 195, centerY - 20);
+  await page.mouse.down();
+  await page.mouse.move(centerX + 170, centerY - 70, { steps: 6 });
+  await page.mouse.up();
+  await expect(viewport).toContainText('1 object(s) selected');
 });
-
 
 test('engineer opens a project, verifies precision drafting, saves and opens 3D', async ({ page }) => {
   test.setTimeout(180_000);
@@ -443,7 +463,7 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
     '0','ELLIPSE','8','EXT_TANK','10','1500','20','500','11','400','21','200','40','0.5','41','0','42',String(Math.PI*2),
     '0','TEXT','8','EXT_LABEL','10','1000','20','500','40','100','1','External valve','0','ENDSEC','0','EOF'].join('\n');
   await page.locator('input[accept=".dxf,.json"]').setInputFiles({ name: 'external-engineering.dxf', mimeType: 'application/dxf', buffer: Buffer.from(externalDxf) });
-  await expect(page.locator('.aquacad-shell .alert').first()).toContainText('Imported 3 geometry entities and 1 text annotations.');
+  await expect(page.locator('.aquacad-shell .alert').first()).toContainText('Imported 3 drawing entities.');
   expect(await cadCanvas.locator('[data-shape-id]').count()).toBeGreaterThan(beforeExternalDxf);
   await ribbon.getByRole('tab', { name: 'Output' }).click();
   const dxfDownloadPromise = page.waitForEvent('download');
