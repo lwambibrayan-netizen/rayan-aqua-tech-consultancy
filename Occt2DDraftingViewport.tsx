@@ -233,6 +233,50 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       for (let i = 1; i < path.length; i++) { const point = worldToScreen(path[i], width, height); ctx.lineTo(point.x, point.y); }
       ctx.stroke();
     }
+    const commandSession = commandSessionRef.current;
+    const cursor = cursorWorldRef.current;
+    if (commandSession && cursor && commandSession.points.length > 0 && commandSession.command !== 'select') {
+      const first = commandSession.points[0];
+      const a = worldToScreen(first, width, height);
+      const b = worldToScreen(cursor, width, height);
+      ctx.save();
+      ctx.strokeStyle = '#F5A623'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]); ctx.beginPath();
+      if (commandSession.command === 'line') {
+        ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+      } else if (commandSession.command === 'rectangle') {
+        ctx.rect(a.x, a.y, b.x - a.x, b.y - a.y);
+      } else if (commandSession.command === 'circle') {
+        ctx.arc(a.x, a.y, Math.hypot(b.x - a.x, b.y - a.y), 0, Math.PI * 2);
+      } else if (commandSession.command === 'arc') {
+        const middle = commandSession.points[1];
+        if (!middle) { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }
+        else {
+          const determinant = 2 * (first.x * (middle.y - cursor.y) + middle.x * (cursor.y - first.y) + cursor.x * (first.y - middle.y));
+          if (Math.abs(determinant) > 1e-12) {
+            const first2 = first.x * first.x + first.y * first.y;
+            const middle2 = middle.x * middle.x + middle.y * middle.y;
+            const end2 = cursor.x * cursor.x + cursor.y * cursor.y;
+            const center = {
+              x: (first2 * (middle.y - cursor.y) + middle2 * (cursor.y - first.y) + end2 * (first.y - middle.y)) / determinant,
+              y: (first2 * (cursor.x - middle.x) + middle2 * (first.x - cursor.x) + end2 * (middle.x - first.x)) / determinant,
+            };
+            const radius = Math.hypot(first.x - center.x, first.y - center.y);
+            const startAngle = Math.atan2(first.y - center.y, first.x - center.x);
+            const midAngle = Math.atan2(middle.y - center.y, middle.x - center.x);
+            const endAngle = Math.atan2(cursor.y - center.y, cursor.x - center.x);
+            const positive = (angle: number) => (angle + Math.PI * 2) % (Math.PI * 2);
+            const midOffset = positive(midAngle - startAngle), endOffset = positive(endAngle - startAngle);
+            const sweep = midOffset <= endOffset ? endOffset : endOffset - Math.PI * 2;
+            for (let step = 0; step <= 32; step++) {
+              const angle = startAngle + sweep * step / 32;
+              const point = worldToScreen({ x: center.x + radius * Math.cos(angle), y: center.y + radius * Math.sin(angle) }, width, height);
+              if (step === 0) ctx.moveTo(point.x, point.y); else ctx.lineTo(point.x, point.y);
+            }
+          }
+        }
+      }
+      ctx.stroke(); ctx.restore();
+    }
     ctx.fillStyle = '#1B2832'; ctx.font = '12px Arial'; ctx.fillText(geometryReady ? 'OCCT geometry ready' : 'Building OCCT geometry…', 12, height - 12);
   }, [geometryReady, gridVisible]);
 
@@ -264,6 +308,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     }
     if (event.button !== 0) return;
     let point = screenToWorld(event.nativeEvent.offsetX, event.nativeEvent.offsetY);
+    cursorWorldRef.current = point;
     const snapCandidates = shapesRef.current.flatMap(shape => shape.points || []);
     const nearest = objectSnapEnabled ? snapCandidates
       .map(candidate => ({ candidate, distance: Math.hypot((candidate.x - point.x) * viewRef.current.scale, (candidate.y - point.y) * viewRef.current.scale) }))
@@ -280,6 +325,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     if (result.status === 'prompt') {
       commandSessionRef.current = result.session;
       setStatus(toolRef.current.toUpperCase() + ': ' + result.session.prompt + '.');
+      render();
       return;
     }
     commandSessionRef.current = beginOcctCommand(toolRef.current === 'rect' ? 'rectangle' : toolRef.current);
@@ -294,6 +340,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     };
     publish([...shapesRef.current, nextShape]);
     setStatus('Entity committed to the drawing document; OCCT rebuild queued.');
+    render();
 
   };
 
@@ -302,7 +349,10 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       viewRef.current.ox += event.clientX - panRef.current.lastX;
       viewRef.current.oy += event.clientY - panRef.current.lastY;
       panRef.current.lastX = event.clientX; panRef.current.lastY = event.clientY;
+    } else {
+      cursorWorldRef.current = screenToWorld(event.nativeEvent.offsetX, event.nativeEvent.offsetY);
     }
+    render();
   };
   const pointerUp = () => { panRef.current.dragging = false; };
   const wheel = (event: ReactWheelEvent<HTMLCanvasElement>) => {
