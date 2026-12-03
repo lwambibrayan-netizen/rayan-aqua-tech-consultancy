@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { createHistory, pushHistory, undoHistory, redoHistory, objectSnapCandidates, circularArcSnapCandidates, ellipticalCurveSnapCandidates, constrainPointToAngle, DEFAULT_SNAP_PRIORITY } from './cad-geometry';
 import { snapToIsometricGrid, constrainToIsoplaneAxis, isoplaneTextRotationDeg, nextIsoPlane, type IsoPlane } from './cad-isometric';
 import { moveEntities, copyEntities, rotateEntities, mirrorEntities, stretchEntities, rectangularArray, trimLine, extendLine, offsetLine, offsetPolyline, selectEntitiesInWindow, chamferPolylineCorner, filletPolylineCorner, editEntityGrip, scaleEntities, validateCadEntities, trimPolylineSegment, extendPolylineSegment } from './cad-editing';
@@ -435,6 +436,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
   const [kjdrawProject, setKjdrawProject] = useState<KJDrawProjectDocument | null>(null);
   const [kjdrawStats, setKjdrawStats] = useState({ revision: 0, entityCount: 0 });
   const [kjdrawViewport, setKjdrawViewport] = useState({ left: 0, top: 0, width: 0, height: 0 });
+  const [shellViewportElement, setShellViewportElement] = useState<HTMLElement | null>(null);
 
   async function startNewKJDrawDrawing() {
     const next = createKJDrawProjectDocument(projectId, units === 'mm' ? 'millimeter' : 'meter');
@@ -4322,7 +4324,38 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
   return (
     <>
       <div className="aquacad-v3-shell-frame" style={{ width: '100%', height: '78vh', minHeight: 640, maxHeight: '1000px', overflow: 'hidden', border: '1px solid #415062', borderRadius: 4, position: 'relative' }}>
-        <iframe ref={v3FrameRef} title="AquaCAD Workspace Shell V3" src="/aquacad-workspace-shell-v3.html" onLoad={() => v3FrameRef.current?.contentWindow?.postMessage({ type: 'AQUACAD_ENGINE_STATUS', message: message || 'Project CAD engine connected.' }, window.location.origin)} style={{ width: '100%', height: '100%', display: view === '2d' ? 'none' : 'block', border: 0 }} />
+        <iframe ref={v3FrameRef} title="AquaCAD Workspace Shell V3" src="/aquacad-workspace-shell-v3.html" onLoad={() => v3FrameRef.current?.contentWindow?.postMessage({ type: 'AQUACAD_ENGINE_STATUS', message: message || 'Project CAD engine connected.' }, window.location.origin)} style={{ width: '100%', height: '100%', display: 'block', border: 0 }} onLoad={() => {
+          const frame = v3FrameRef.current;
+          const doc = frame?.contentDocument;
+          if (doc) {
+            // KJDraw's package styles are loaded by the parent Vite app. Mirror
+            // them into the same-origin shell document before mounting via portal.
+            const existing = doc.head.querySelector('style[data-kjdraw-host-styles]');
+            if (!existing) {
+              const cssText: string[] = [];
+              for (const sheet of Array.from(document.styleSheets)) {
+                try {
+                  const collect = (rules: CSSRuleList): string[] => Array.from(rules).flatMap(rule => {
+                    const nested = (rule as CSSGroupingRule).cssRules;
+                    if (nested) {
+                      const inner = collect(nested);
+                      return inner.length ? [`@media ${'media' in rule ? (rule as CSSMediaRule).media.mediaText : 'all'} {${inner.join('\\n')}}`] : [];
+                    }
+                    const text = rule.cssText || '';
+                    return /\\.kjwb|data-kjdraw|@font-face|:root\\s*\\{/.test(text) ? [text] : [];
+                  });
+                  cssText.push(...collect(sheet.cssRules));
+                } catch { /* Cross-origin stylesheets are not needed by KJDraw. */ }
+              }
+              const style = doc.createElement('style');
+              style.setAttribute('data-kjdraw-host-styles', 'true');
+              style.textContent = cssText.join('\\n');
+              doc.head.appendChild(style);
+            }
+            setShellViewportElement(doc.getElementById('vp'));
+          }
+          frame?.contentWindow?.postMessage({ type: 'AQUACAD_ENGINE_STATUS', message: message || 'Project CAD engine connected.' }, window.location.origin);
+        }} />
         <style>{`
           .aquacad-kjdraw-viewport,
           .aquacad-kjdraw-viewport > [data-kjdraw-react],
@@ -4331,7 +4364,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
           .aquacad-kjdraw-viewport .kjwb .canvas-wrap,
           .aquacad-kjdraw-viewport .kjwb .canvas-wrap canvas { min-width: 0; min-height: 0; }
         `}</style>
-        {kjdrawProject && <div className="aquacad-kjdraw-viewport" data-kjdraw-grid-background="#85898D" data-kjdraw-grid-major-step-m="1" data-kjdraw-grid-minor-step-m="0.2" data-kjdraw-grid-subdivisions="5" data-kjdraw-document-id={kjdrawProject.document.id} data-kjdraw-revision={kjdrawStats.revision} data-kjdraw-entity-count={kjdrawStats.entityCount} data-kjdraw-water-entity-count={waterCadToAquaCadShapes(waterCad, calibratedMetresPerUnit || 1).length} data-selected-water-id={selectedWaterId} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', zIndex: 5, pointerEvents: view === '2d' ? 'auto' : 'none', overflow: 'hidden', display: view === '2d' ? 'block' : 'none', background: '#85898D' }}>
+        {kjdrawProject && shellViewportElement && createPortal(<div className="aquacad-kjdraw-viewport" data-kjdraw-grid-background="#85898D" data-kjdraw-grid-major-step-m="1" data-kjdraw-grid-minor-step-m="0.2" data-kjdraw-grid-subdivisions="5" data-kjdraw-document-id={kjdrawProject.document.id} data-kjdraw-revision={kjdrawStats.revision} data-kjdraw-entity-count={kjdrawStats.entityCount} data-kjdraw-water-entity-count={waterCadToAquaCadShapes(waterCad, calibratedMetresPerUnit || 1).length} data-selected-water-id={selectedWaterId} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', zIndex: 5, pointerEvents: view === '2d' ? 'auto' : 'none', overflow: 'hidden', display: view === '2d' ? 'block' : 'none', background: '#85898D' }}>
           <KJDraw ref={kjdrawEditorRef} sdk={kjdrawProject.sdk} document={kjdrawProject.document} locale="en" theme="light" layout="classic" toolbar={true} layers={true} properties={true} grid={true} title="AquaCAD 2D" style={{ width: '100%', height: '100%', backgroundColor: '#85898D' }}
             onReady={editor => {
               kjdrawEditorRef.current = editor;
@@ -4475,7 +4508,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
             }}
             onSelectionChange={event => { const ids = [...event.ids]; const waterId = ids.find(id => id.startsWith('water-')); const drawingIds = ids.filter(id => !id.startsWith('water-')); setSelectedWaterId(waterId ? waterId.slice('water-'.length) : ''); setSelectedShapeIds(drawingIds); setSelectedShapeId(drawingIds[0] || ''); }}
             onError={error => setMessage(error instanceof Error ? 'KJDraw error: ' + error.message : 'KJDraw drawing error.')} />
-        </div>}
+        </div>, shellViewportElement)}
         {shellMenu && <div data-aquacad-menu-portal="true" style={{ position: 'absolute', inset: 0, zIndex: 10000, pointerEvents: 'none' }}>
           <div role="menu" aria-label="CAD ribbon menu" style={{ position: 'absolute', left: Math.min(shellMenu.left, Math.max(4, (v3FrameRef.current?.clientWidth || 1000) - 220)), top: Math.min(shellMenu.top, Math.max(4, (v3FrameRef.current?.clientHeight || 640) - 80)), minWidth: 190, maxWidth: 'min(320px, 90vw)', maxHeight: 'min(70vh, 520px)', overflowY: 'auto', padding: 4, background: '#252b33', color: '#f3f5f7', border: '1px solid #687482', borderRadius: 4, boxShadow: '0 8px 24px #0008', pointerEvents: 'auto', font: '13px Arial, sans-serif' }}>
             {shellMenu.items.map((label, index) => <button key={index} type="button" role="menuitem" onClick={() => {
