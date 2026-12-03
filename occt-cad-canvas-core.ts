@@ -161,10 +161,25 @@ export function selectAtPoint(shapes: readonly CanvasShape[], point: CanvasPoint
 export function selectByWindow(shapes: readonly CanvasShape[], a: CanvasPoint, b: CanvasPoint): string[] {
   const leftToRight = b.x >= a.x;
   const bounds = { minX: Math.min(a.x, b.x), minY: Math.min(a.y, b.y), maxX: Math.max(a.x, b.x), maxY: Math.max(a.y, b.y) };
+  const inside = (p: CanvasPoint) => p.x >= bounds.minX && p.x <= bounds.maxX && p.y >= bounds.minY && p.y <= bounds.maxY;
+  const edges: Array<[CanvasPoint, CanvasPoint]> = [
+    [{ x: bounds.minX, y: bounds.minY }, { x: bounds.maxX, y: bounds.minY }],
+    [{ x: bounds.maxX, y: bounds.minY }, { x: bounds.maxX, y: bounds.maxY }],
+    [{ x: bounds.maxX, y: bounds.maxY }, { x: bounds.minX, y: bounds.maxY }],
+    [{ x: bounds.minX, y: bounds.maxY }, { x: bounds.minX, y: bounds.minY }],
+  ];
   return shapes.filter(shape => {
     const item = shapeBounds(shape);
-    const overlap = item.maxX >= bounds.minX && item.minX <= bounds.maxX && item.maxY >= bounds.minY && item.minY <= bounds.maxY;
     const contained = item.minX >= bounds.minX && item.maxX <= bounds.maxX && item.minY >= bounds.minY && item.maxY <= bounds.maxY;
-    return leftToRight ? contained : overlap;
+    if (leftToRight) return contained;
+    if (shape.type === 'circle' && shape.points[0]) {
+      const center = shape.points[0], radius = shape.radius ?? 0;
+      const closest = { x: Math.max(bounds.minX, Math.min(center.x, bounds.maxX)), y: Math.max(bounds.minY, Math.min(center.y, bounds.maxY)) };
+      const nearestDistance = distance(center, closest);
+      const farthestDistance = Math.max(...edges.map(([p, q]) => Math.max(distance(center, p), distance(center, q))));
+      return inside(center) || (nearestDistance <= radius + EPS && farthestDistance >= radius - EPS);
+    }
+    const lineSegments = segments(shape);
+    return lineSegments.some(([p, q]) => inside(p) || inside(q) || edges.some(([r, t]) => intersection(p, q, r, t) !== null));
   }).map(shape => shape.id);
 }
