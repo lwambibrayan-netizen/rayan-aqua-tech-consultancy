@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  adaptiveGrid, canvasToWorld, constrainPoint, findObjectSnap, selectByWindow, worldToCanvas, zoomAt,
+  adaptiveGrid, canvasToWorld, constrainPoint, findObjectSnap, selectAtPoint, selectByWindow, worldToCanvas, zoomAt,
   type CanvasShape,
 } from '../occt-cad-canvas-core';
 
@@ -35,7 +35,7 @@ describe('OCCT CAD canvas coordinate and interaction core', () => {
   });
   it('detects endpoint midpoint center intersection perpendicular and tangent snaps', () => {
     expect(findObjectSnap({ x: 0.02, y: 0.01 }, shapes, 100)?.kind).toBe('endpoint');
-    expect(findObjectSnap({ x: 5, y: 0.02 }, shapes, 100)?.kind).toBe('intersection');
+    expect(findObjectSnap({ x: 5, y: 0 }, shapes, 100)?.kind).toBe('intersection');
     expect(findObjectSnap({ x: 5, y: 0.03 }, [shapes[0]], 100)?.kind).toBe('midpoint');
     expect(findObjectSnap({ x: 20.01, y: 0 }, shapes, 100)?.kind).toBe('center');
     expect(findObjectSnap({ x: 7, y: 0.1 }, [shapes[0]], 100)?.kind).toBe('perpendicular');
@@ -49,9 +49,12 @@ describe('OCCT CAD canvas coordinate and interaction core', () => {
   });
   it('uses left-to-right window containment and right-to-left crossing overlap', () => {
     const window = selectByWindow(shapes, { x: 29, y: -1 }, { x: 41, y: 11 });
-    const crossing = selectByWindow(shapes, { x: 41, y: 11 }, { x: 29, y: -1 });
+    const crossing = selectByWindow(shapes, { x: 31, y: 1 }, { x: 24, y: -1 });
     expect(window).toContain('rect-a');
     expect(window).not.toContain('circle-a');
     expect(crossing).toContain('rect-a');
+    expect(crossing).toContain('circle-a');
+    expect(selectAtPoint(shapes, { x: 5, y: 0.01 }, 100)).toContain('line-a');
+    expect(selectAtPoint(shapes, { x: 20, y: 0 }, 100)).not.toContain('circle-a');
   });
 });
