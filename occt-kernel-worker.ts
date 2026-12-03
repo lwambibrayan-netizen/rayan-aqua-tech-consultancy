@@ -4,7 +4,8 @@
  * worker startup errors can be observed by the host.
  */
 import * as Comlink from 'comlink';
-import { OcctKernel, type InitOptions } from 'occt-wasm';
+import { OcctKernel, type InitOptions, type OcctModuleFactory } from 'occt-wasm';
+import wasmGlueUrl from 'occt-wasm/dist/occt-wasm.js?url';
 
 let kernel: OcctKernel | null = null;
 const diagnostic = (stage: string, error?: unknown) => self.postMessage({ __occtDiagnostic: true, stage, error: error instanceof Error ? error.message : error ? String(error) : undefined });
@@ -15,7 +16,12 @@ const api = {
     diagnostic('kernel-init-started');
     try {
       if (kernel) await kernel.releaseAll();
-      kernel = await OcctKernel.init(options);
+      // Bundled workers cannot reliably resolve OcctKernel's relative ./occt-wasm.js import.
+      // Load the emitted Emscripten glue explicitly and pass its factory to init().
+      diagnostic('wasm-glue-loading');
+      const { default: createModule } = await import(/* @vite-ignore */ wasmGlueUrl);
+      diagnostic('wasm-glue-loaded');
+      kernel = await OcctKernel.init({ ...(options ?? {}), createModule: createModule as OcctModuleFactory });
       diagnostic('kernel-init-complete');
     } catch (error) {
       diagnostic('kernel-init-failed', error);
