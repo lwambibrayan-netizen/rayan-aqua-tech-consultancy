@@ -30,7 +30,7 @@ function toOcctEntity(shape: Shape): Occt2DEntity | null {
   return null;
 }
 
-export default function Occt2DDraftingViewport({ targetWindow, hostOrigin, initialShapes, onShapesChange, onSave }: Props) {
+export default function Occt2DDraftingViewport({ targetWindow, initialShapes, onShapesChange, onSave }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const shapesRef = useRef<Shape[]>(initialShapes);
   const pathsRef = useRef<Occt2DPoint[][]>([]);
