@@ -8,6 +8,7 @@ describe('OCCT drafting command registry and prompt state machine', () => {
     expect(resolveOcctCommand('L')).toMatchObject({ id: 'line' });
     expect(resolveOcctCommand('CIRCLE')).toMatchObject({ id: 'circle' });
     expect(resolveOcctCommand('RECTANG')).toMatchObject({ id: 'rectangle' });
+    expect(resolveOcctCommand('RECTANG 10,10')).toMatchObject({ id: 'rectangle' });
     expect(resolveOcctCommand('not-a-command')).toBeNull();
   });
 
