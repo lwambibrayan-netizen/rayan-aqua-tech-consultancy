@@ -345,12 +345,13 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       event.currentTarget.setPointerCapture(event.pointerId); render();
       return;
     }
+    if (gridSnapEnabled) point = { x: Math.round(point.x / 0.2) * 0.2, y: Math.round(point.y / 0.2) * 0.2 };
     const activeSession = commandSessionRef.current;
     if (activeSession?.points.length) point = constrainPoint(activeSession.points[activeSession.points.length - 1], point, orthoEnabled, polarEnabled);
     const snapShapes = shapesRef.current as CanvasShape[];
     const nearest = objectSnapEnabled ? findObjectSnap(point, snapShapes, viewRef.current.scale, 12) : null;
     if (nearest) { point = nearest.point; snapRef.current = { point, kind: nearest.kind }; }
-    else { snapRef.current = null; if (gridSnapEnabled) point = { x: Math.round(point.x / 0.2) * 0.2, y: Math.round(point.y / 0.2) * 0.2 }; }
+    else snapRef.current = null;
     const session = commandSessionRef.current ?? beginOcctCommand(toolRef.current === 'rect' ? 'rectangle' : toolRef.current);
     const result = acceptOcctCommandPoint(session, point, () => 'occt-' + crypto.randomUUID());
     if (result.status === 'prompt') {
@@ -388,7 +389,8 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       if (selectionDragRef.current) selectionDragRef.current = { ...selectionDragRef.current, end: point };
       else if (toolRef.current !== 'select') {
         const session = commandSessionRef.current;
-        const constrained = session?.points.length ? constrainPoint(session.points[session.points.length - 1], point, orthoEnabled, polarEnabled) : point;
+        const gridPoint = gridSnapEnabled ? { x: Math.round(point.x / 0.2) * 0.2, y: Math.round(point.y / 0.2) * 0.2 } : point;
+        const constrained = session?.points.length ? constrainPoint(session.points[session.points.length - 1], gridPoint, orthoEnabled, polarEnabled) : gridPoint;
         const nearest = objectSnapEnabled ? findObjectSnap(constrained, shapesRef.current as CanvasShape[], viewRef.current.scale, 12) : null;
         snapRef.current = nearest ? { point: nearest.point, kind: nearest.kind } : null;
       }
