@@ -58,9 +58,9 @@ body.kjdraw-active #cv{visibility:hidden}body.kjdraw-active #vc,body.kjdraw-acti
 #qp{position:absolute;left:12px;top:34px;background:var(--rb);border:1px solid var(--ln);border-radius:3px;padding:6px 10px;min-width:150px;font-size:11px}
 #start{position:absolute;inset:0;background:var(--vb);padding:28px 40px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:22px;align-content:start;z-index:5}#start h3{margin:0 0 8px}
 #start .c{background:var(--rb);border:1px solid var(--ln);border-radius:6px;padding:14px}#start button.l{display:block;width:100%;text-align:left;padding:5px 6px;border-radius:3px}#start button.l:hover{background:var(--hv)}
-#cl{position:absolute;left:50%;transform:translateX(-50%);bottom:12px;width:min(560px,86%);background:var(--cmd);border:1px solid var(--ln);border-radius:3px;opacity:.97;z-index:6}
+#cl{position:relative;left:auto;bottom:auto;transform:none;width:100%;box-sizing:border-box;flex:none;background:var(--cmd);border-top:1px solid var(--ln);opacity:1;z-index:6}
 #sug{position:absolute;bottom:100%;left:0;right:0;background:var(--rb);border:1px solid var(--ln)}#sug button{display:block;width:100%;text-align:left;padding:3px 8px}#sug button:hover{background:var(--hv)}
-#hist{max-height:48px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;padding:2px 8px;font:11px ui-monospace,monospace;color:var(--mu)}#hist.big{max-height:240px;overflow:auto;justify-content:flex-start}
+#hist{max-height:38px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;padding:2px 8px;font:11px ui-monospace,monospace;color:var(--mu)}#hist.big{max-height:240px;overflow:auto;justify-content:flex-start}
 #cl .row{display:flex;align-items:center;gap:6px;padding:2px 4px;border-top:1px solid var(--ln)}#cl button{width:22px;height:22px;border-radius:3px;color:var(--mu)}
 #ci{flex:1;background:none;border:0;outline:0;font-family:ui-monospace,monospace}#pr{color:var(--ac);white-space:nowrap}
 #bt{display:flex;align-items:center;height:26px;background:var(--tt);border-top:1px solid var(--ln);flex:none;overflow-x:auto;white-space:nowrap}
@@ -84,8 +84,8 @@ body.kjdraw-active #cv{visibility:hidden}body.kjdraw-active #vc,body.kjdraw-acti
 <div id="help">Connected to the project CAD engine. Ribbon tools and command-line entries are dispatched to the active project drawing; use Esc to cancel and Ctrl+Z / Ctrl+Y for history.</div>
 <div id="rib"></div><div id="dt"></div>
 <main id="main" data-side="left"><aside id="pal" hidden></aside>
-<div id="vp"><canvas id="cv"></canvas><div class="ov" id="vl" style="left:10px;top:8px"></div><button class="ov" id="vc" aria-label="ViewCube">TOP</button><div id="nav"></div><div id="qp" hidden></div><div id="start" hidden></div>
-<div id="cl"><div id="sug" hidden></div><div id="hist" aria-live="polite"></div><div class="row"><button id="cx" aria-label="Close command line">✕</button><button id="cw" aria-label="Customize"><svg class="i"><use href="#w"/></svg></button><span id="pr">Command:</span><input id="ci" aria-label="Command line" autocomplete="off" placeholder="Type a command"></div></div></div></main>
+<div id="vp"><canvas id="cv"></canvas><div class="ov" id="vl" style="left:10px;top:8px"></div><button class="ov" id="vc" aria-label="ViewCube">TOP</button><div id="nav"></div><div id="qp" hidden></div><div id="start" hidden></div></div></main>
+<div id="cl"><div id="sug" hidden></div><div id="hist" aria-live="polite"></div><div class="row"><button id="cx" aria-label="Close command line">✕</button><button id="cw" aria-label="Customize"><svg class="i"><use href="#w"/></svg></button><span id="pr">Command:</span><input id="ci" aria-label="Command line" autocomplete="off" placeholder="Type a command"></div></div>
 <div id="bt"></div><div id="menu" hidden role="menu"></div><div id="slide" hidden></div><div id="appm" hidden></div><div id="tip" hidden></div>
 <script>
 const SRC='<!doctype html>\n'+document.documentElement.outerHTML;
