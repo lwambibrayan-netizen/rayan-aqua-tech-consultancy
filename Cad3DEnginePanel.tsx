@@ -1026,6 +1026,27 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
       }
       if (data.type === 'AQUACAD_COMMAND') {
         const id = String(data.id || '');
+        if (cadEngineMode === 'cadcraft' && view === '2d') {
+          const commands:Record<string,string> = {
+            'aq.draw.line':'LINE','aq.draw.polyline':'PLINE','aq.draw.circle':'CIRCLE','aq.draw.rectangle':'RECTANG',
+            'aq.draw.arc':'ARC','aq.draw.ellipse':'ELLIPSE','aq.draw.spline':'SPLINE','aq.draw.text':'MTEXT',
+            'aq.ann.text':'MTEXT','aq.ann.single-line-text':'TEXT','aq.mod.move':'MOVE','aq.mod.copy':'COPY',
+            'aq.mod.rotate':'ROTATE','aq.mod.mirror':'MIRROR','aq.mod.scale':'SCALE','aq.mod.trim':'TRIM',
+            'aq.mod.extend':'EXTEND','aq.mod.fillet':'FILLET','aq.mod.chamfer':'CHAMFER','aq.mod.offset':'OFFSET',
+            'aq.mod.array.rectangular':'ARRAYRECT','aq.mod.array.polar':'ARRAYPOLAR','aq.mod.erase':'ERASE',
+            'aq.edit.undo':'U','aq.file.undo':'U','aq.edit.redo':'REDO','aq.file.redo':'REDO',
+            'aq.file.new':'NEW','aq.file.save':'QSAVE','aq.io.dxf-export':'DXFOUT','aq.nav.zoom.extents':'ZOOM E',
+            'aq.nav.zoom.all':'ZOOM A','aq.select':''
+          };
+          const command = id === 'aq.mod.array'
+            ? (String(data.label||'').toLowerCase().includes('polar') ? 'ARRAYPOLAR' : 'ARRAYRECT')
+            : commands[id];
+          if (command !== undefined) {
+            if (command) v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_CADCRAFT_COMMAND',text:command},window.location.origin);
+            else v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_CADCRAFT_FORWARD',message:{type:'cadcraft:command',command:'select'}},window.location.origin);
+            return;
+          }
+        }
         const editor = kjdrawEditorRef.current;
         if (editor && view === '2d' && id === 'aq.file.new') {
           if (window.confirm('Start a new blank KJDraw drawing? Unsaved 2D changes will be discarded.')) {
@@ -1102,6 +1123,10 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
       }
       if (data.type === 'AQUACAD_INPUT') {
         const value = String(data.value || '').trim();
+        if (cadEngineMode === 'cadcraft' && view === '2d') {
+          if (value) v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_CADCRAFT_COMMAND',text:value},window.location.origin);
+          return;
+        }
         const command = value.split(/[\\s,]+/)[0]?.toUpperCase();
         if (view === '2d' && kjdrawEditorRef.current && isAquaCadNativeCommandInput(value)) {
           void executeAquaCadNativeCommandInput(kjdrawEditorRef.current, value)
