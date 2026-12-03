@@ -2079,15 +2079,20 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
   }
 
   async function saveDrawing() {
-    const geometryIssues = validateCadEntities(shapes);
+    // Persist the live KJDraw document as the source of truth, not the stale
+    // React compatibility-shape state. Native command-created geometry lives here.
+    const liveDocument = kjdrawEditorRef.current?.getDocument?.() ?? kjdrawProject?.document;
+    const drawingShapes = liveDocument ? exportAquaCadShapes(liveDocument) as Shape[] : shapes;
+    const geometryIssues = validateCadEntities(drawingShapes);
     if (geometryIssues.length) {
       setMessage('Save blocked by CAD geometry validation: ' + geometryIssues.slice(0, 5).join(' '));
       return;
     }
     setBusy(true);
     try {
+      setShapes(drawingShapes);
       await onSave({
-        shapes,
+        shapes: drawingShapes,
         waterCad,
         terrainGrid,
         occtStepModels,
