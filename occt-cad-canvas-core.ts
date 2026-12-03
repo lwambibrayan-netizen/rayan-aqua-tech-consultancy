@@ -1,0 +1,119 @@
+/** Geometry and coordinate primitives for the OCCT-backed 2D canvas. */
+export type CanvasPoint = Readonly<{ x: number; y: number }>;
+export type CanvasView = { scale: number; ox: number; oy: number };
+export type SnapKind = 'endpoint' | 'midpoint' | 'center' | 'intersection' | 'perpendicular' | 'tangent';
+export type CanvasSnap = Readonly<{ point: CanvasPoint; kind: SnapKind; distancePx: number }>;
+export type CanvasShape = Readonly<{ id: string; type: 'line' | 'polyline' | 'rect' | 'circle'; points: readonly CanvasPoint[]; radius?: number; closed?: boolean }>;
+export type CanvasBounds = Readonly<{ minX: number; minY: number; maxX: number; maxY: number }>;
+
+const EPS = 1e-10;
+const distance = (a: CanvasPoint, b: CanvasPoint) => Math.hypot(a.x - b.x, a.y - b.y);
+const lerp = (a: CanvasPoint, b: CanvasPoint, t: number): CanvasPoint => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+const dot = (a: CanvasPoint, b: CanvasPoint) => a.x * b.x + a.y * b.y;
+
+export function canvasToWorld(point: CanvasPoint, width: number, height: number, view: CanvasView): CanvasPoint {
+  return { x: (point.x - width / 2 - view.ox) / view.scale, y: -(point.y - height / 2 - view.oy) / view.scale };
+}
+export function worldToCanvas(point: CanvasPoint, width: number, height: number, view: CanvasView): CanvasPoint {
+  return { x: width / 2 + view.ox + point.x * view.scale, y: height / 2 + view.oy - point.y * view.scale };
+}
+/** Zoom around the pointer: the world coordinate under the pointer does not move. */
+export function zoomAt(view: CanvasView, cursor: CanvasPoint, width: number, height: number, factor: number): CanvasView {
+  const anchor = canvasToWorld(cursor, width, height, view);
+  const scale = Math.max(2, Math.min(5000, view.scale * factor));
+  return { scale, ox: cursor.x - width / 2 - anchor.x * scale, oy: cursor.y - height / 2 + anchor.y * scale };
+}
+export function adaptiveGrid(scale: number): { minor: number; major: number } {
+  const raw = 32 / Math.max(scale, EPS);
+  const power = Math.pow(10, Math.floor(Math.log10(Math.max(raw, 1e-12))));
+  const normalized = raw / power;
+  const factor = normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10;
+  const minor = factor * power;
+  return { minor, major: minor * 5 };
+}
+
+function segments(shape: CanvasShape): Array<[CanvasPoint, CanvasPoint]> {
+  const points = shape.type === 'rect' && shape.points.length >= 2
+    ? [{ x: shape.points[0].x, y: shape.points[0].y }, { x: shape.points[1].x, y: shape.points[0].y }, { x: shape.points[1].x, y: shape.points[1].y }, { x: shape.points[0].x, y: shape.points[1].y }]
+    : shape.points;
+  const result: Array<[CanvasPoint, CanvasPoint]> = [];
+  for (let i = 0; i < points.length - 1; i++) result.push([points[i], points[i + 1]]);
+  if (shape.closed && points.length > 2) result.push([points[points.length - 1], points[0]]);
+  return result;
+}
+function intersection(a: CanvasPoint, b: CanvasPoint, c: CanvasPoint, d: CanvasPoint): CanvasPoint | null {
+  const r = { x: b.x - a.x, y: b.y - a.y }, s = { x: d.x - c.x, y: d.y - c.y };
+  const cross = r.x * s.y - r.y * s.x;
+  if (Math.abs(cross) < EPS) return null;
+  const q = { x: c.x - a.x, y: c.y - a.y };
+  const t = (q.x * s.y - q.y * s.x) / cross, u = (q.x * r.y - q.y * r.x) / cross;
+  return t >= -EPS && t <= 1 + EPS && u >= -EPS && u <= 1 + EPS ? lerp(a, b, t) : null;
+}
+function project(point: CanvasPoint, a: CanvasPoint, b: CanvasPoint): CanvasPoint {
+  const ab = { x: b.x - a.x, y: b.y - a.y }, length2 = dot(ab, ab);
+  const t = length2 <= EPS ? 0 : Math.max(0, Math.min(1, dot({ x: point.x - a.x, y: point.y - a.y }, ab) / length2));
+  return lerp(a, b, t);
+}
+function addCandidate(out: CanvasSnap[], point: CanvasPoint, kind: SnapKind, cursor: CanvasPoint, scale: number, tolerance: number) {
+  const distancePx = distance(point, cursor) * scale;
+  if (distancePx <= tolerance) out.push({ point, kind, distancePx });
+}
+export function findObjectSnap(cursor: CanvasPoint, shapes: readonly CanvasShape[], scale: number, tolerancePx = 12): CanvasSnap | null {
+  const candidates: CanvasSnap[] = [];
+  const allSegments = shapes.flatMap(shape => segments(shape));
+  for (const shape of shapes) {
+    if (shape.type === 'circle' && shape.points[0] && (shape.radius ?? 0) > 0) {
+      const center = shape.points[0], radius = shape.radius!;
+      addCandidate(candidates, center, 'center', cursor, scale, tolerancePx);
+      const vx = cursor.x - center.x, vy = cursor.y - center.y, length = Math.hypot(vx, vy);
+      if (length > radius + EPS) {
+        const base = { x: center.x + vx * radius * radius / (length * length), y: center.y + vy * radius * radius / (length * length) };
+        const offset = radius * Math.sqrt(length * length - radius * radius) / (length * length);
+        for (const sign of [-1, 1]) addCandidate(candidates, { x: base.x - sign * vy * offset, y: base.y + sign * vx * offset }, 'tangent', cursor, scale, tolerancePx);
+      }
+    } else {
+      for (const p of shape.points) addCandidate(candidates, p, 'endpoint', cursor, scale, tolerancePx);
+      for (const [a, b] of segments(shape)) addCandidate(candidates, lerp(a, b, 0.5), 'midpoint', cursor, scale, tolerancePx);
+    }
+  }
+  for (let i = 0; i < allSegments.length; i++) {
+    const [a, b] = allSegments[i];
+    addCandidate(candidates, project(cursor, a, b), 'perpendicular', cursor, scale, tolerancePx);
+    for (let j = i + 1; j < allSegments.length; j++) {
+      const p = intersection(a, b, allSegments[j][0], allSegments[j][1]);
+      if (p) addCandidate(candidates, p, 'intersection', cursor, scale, tolerancePx);
+    }
+  }
+  return candidates.sort((a, b) => a.distancePx - b.distancePx)[0] ?? null;
+}
+/** Apply angular tracking while preserving the picked segment length. */
+export function constrainPoint(start: CanvasPoint, point: CanvasPoint, ortho: boolean, polar: boolean, polarStepDegrees = 15): CanvasPoint {
+  const dx = point.x - start.x, dy = point.y - start.y, length = Math.hypot(dx, dy);
+  if (length <= EPS) return point;
+  if (ortho) return Math.abs(dx) >= Math.abs(dy) ? { x: point.x, y: start.y } : { x: start.x, y: point.y };
+  if (!polar) return point;
+  const step = Math.max(1, polarStepDegrees) * Math.PI / 180;
+  const angle = Math.atan2(dy, dx), snapped = Math.round(angle / step) * step;
+  return { x: start.x + length * Math.cos(snapped), y: start.y + length * Math.sin(snapped) };
+}
+export function shapeBounds(shape: CanvasShape): CanvasBounds {
+  if (shape.type === 'circle' && shape.points[0]) {
+    const c = shape.points[0], r = shape.radius ?? 0;
+    return { minX: c.x - r, minY: c.y - r, maxX: c.x + r, maxY: c.y + r };
+  }
+  const points = shape.type === 'rect' && shape.points.length >= 2
+    ? [shape.points[0], { x: shape.points[1].x, y: shape.points[0].y }, shape.points[1], { x: shape.points[0].x, y: shape.points[1].y }]
+    : shape.points;
+  return { minX: Math.min(...points.map(p => p.x)), minY: Math.min(...points.map(p => p.y)), maxX: Math.max(...points.map(p => p.x)), maxY: Math.max(...points.map(p => p.y)) };
+}
+/** Left-to-right window requires full containment; right-to-left crossing selects overlap. */
+export function selectByWindow(shapes: readonly CanvasShape[], a: CanvasPoint, b: CanvasPoint): string[] {
+  const leftToRight = b.x >= a.x;
+  const bounds = { minX: Math.min(a.x, b.x), minY: Math.min(a.y, b.y), maxX: Math.max(a.x, b.x), maxY: Math.max(a.y, b.y) };
+  return shapes.filter(shape => {
+    const item = shapeBounds(shape);
+    const overlap = item.maxX >= bounds.minX && item.minX <= bounds.maxX && item.maxY >= bounds.minY && item.minY <= bounds.maxY;
+    const contained = item.minX >= bounds.minX && item.maxX <= bounds.maxX && item.minY >= bounds.minY && item.maxY <= bounds.maxY;
+    return leftToRight ? contained : overlap;
+  }).map(shape => shape.id);
+}
