@@ -4339,7 +4339,8 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
                     const nested = (rule as CSSGroupingRule).cssRules;
                     if (nested) {
                       const inner = collect(nested);
-                      return inner.length ? [`@media ${'media' in rule ? (rule as CSSMediaRule).media.mediaText : 'all'} {${inner.join('\\n')}}`] : [];
+                      const header = rule.cssText.slice(0, rule.cssText.indexOf('{')).trim();
+                      return inner.length ? [`${header} {${inner.join('\n')}}`] : [];
                     }
                     const text = rule.cssText || '';
                     return /\\.kjwb|data-kjdraw|@font-face|:root\\s*\\{/.test(text) ? [text] : [];
@@ -4349,7 +4350,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
               }
               const style = doc.createElement('style');
               style.setAttribute('data-kjdraw-host-styles', 'true');
-              style.textContent = cssText.join('\\n');
+              style.textContent = cssText.join('\n');
               doc.head.appendChild(style);
             }
             setShellViewportElement(doc.getElementById('vp'));
