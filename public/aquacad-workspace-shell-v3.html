@@ -216,9 +216,9 @@ function ribbon(){const r=$('rib');r.replaceChildren();$('slide').hidden=true;(T
 function tabs(){const b=$('tabs');b.replaceChildren();const L=[...WS[ws]];if(space!='Model')L.push('Layout');if(ctx&&!L.includes(ctx))L.push(ctx);if(!L.includes(tab))tab='Home';
  L.forEach(n=>{const x=el('button',CTXTABS.has(n)?'ctx':'',n);x.setAttribute('role','tab');x.setAttribute('aria-selected',n==tab);x.onclick=()=>{tab=n;if(rs==2)document.body.classList.toggle('tmp');tabs();ribbon()};b.append(x)});
  const c=el('button','rs',['▲ Full','▲ Panel titles','▲ Tabs only'][rs]);c.title='Cycle ribbon display states';c.onclick=()=>{rs=(rs+1)%3;document.body.classList.remove('rs0','rs1','rs2','tmp');document.body.classList.add('rs'+rs);tabs();ribbon()};b.append(c)}
-function slide(anchor,ext){const s=$('slide');s.replaceChildren();ext.forEach(t=>t.sp||s.append(btn(t)));s.hidden=false;const r=anchor.getBoundingClientRect();s.style.top=r.bottom+'px';s.style.left=Math.max(4,Math.min(r.left,innerWidth-s.offsetWidth-8))+'px'}
+function slide(anchor,ext){const r=anchor.getBoundingClientRect();if(window.__AQUACAD_EXTERNAL_ENGINE__){window.__AQUACAD_MENU_PICK__=index=>{const t=ext.filter(x=>!x.sp)[index];if(t)run(t.id)};window.parent.postMessage({type:'AQUACAD_MENU_OPEN',items:ext.filter(x=>!x.sp).map(t=>t.label),left:r.left,top:r.bottom+2},location.origin);return}const s=$('slide');s.replaceChildren();ext.forEach(t=>t.sp||s.append(btn(t)));s.hidden=false;s.style.top=r.bottom+'px';s.style.left=Math.max(4,Math.min(r.left,innerWidth-s.offsetWidth-8))+'px'}
 // ===== overlays: dropdown menu, tooltips, context menus =====
-function menu(anchor,items,pick){const m=$('menu');m.replaceChildren();items.forEach(it=>{const b=el('button',0,it.label);b.setAttribute('role','menuitem');b.onclick=()=>{closeMenu();pick(it)};m.append(b)});m.hidden=false;const r=anchor.getBoundingClientRect();m.style.top=Math.max(4,Math.min(r.bottom+2,innerHeight-m.offsetHeight-8))+'px';m.style.left=Math.max(4,Math.min(r.left,innerWidth-m.offsetWidth-8))+'px';m._a=anchor;m.firstChild&&m.firstChild.focus()}
+function menu(anchor,items,pick){const r=anchor.getBoundingClientRect();if(window.__AQUACAD_EXTERNAL_ENGINE__){window.__AQUACAD_MENU_PICK__=pick;window.parent.postMessage({type:'AQUACAD_MENU_OPEN',items:items.map(it=>String(it.label||it.id||'Option')),left:r.left,top:r.bottom+2},location.origin);return}const m=$('menu');m.replaceChildren();items.forEach(it=>{const b=el('button',0,it.label);b.setAttribute('role','menuitem');b.onclick=()=>{closeMenu();pick(it)};m.append(b)});m.hidden=false;m.style.top=Math.max(4,Math.min(r.bottom+2,innerHeight-m.offsetHeight-8))+'px';m.style.left=Math.max(4,Math.min(r.left,innerWidth-m.offsetWidth-8))+'px';m._a=anchor;m.firstChild&&m.firstChild.focus()}
 function closeMenu(){const m=$('menu');if(!m.hidden){m.hidden=true;m._a&&m._a.focus&&m._a.focus()}}
 const at=(x,y)=>({getBoundingClientRect:()=>({left:x,bottom:y,top:y})});
 $('menu').addEventListener('keydown',e=>{const b=[...$('menu').children],i=b.indexOf(document.activeElement);if(e.key=='ArrowDown'){e.preventDefault();b[(i+1)%b.length].focus()}else if(e.key=='ArrowUp'){e.preventDefault();b[(i-1+b.length)%b.length].focus()}else if(e.key=='Escape'||e.key=='Tab'){e.preventDefault();closeMenu()}});
@@ -374,6 +374,9 @@ if(window.__AQUACAD_EXTERNAL_ENGINE__){
  
  $('minimizeCad')?.addEventListener('click',()=>{rs=2;document.body.classList.remove('rs0','rs1','rs2','tmp');document.body.classList.add('rs2');tabs();ribbon();});
  $('restoreCad')?.addEventListener('click',()=>{rs=0;document.body.classList.remove('rs0','rs1','rs2','tmp');document.body.classList.add('rs0');tabs();ribbon();});
+}
+if(window.__AQUACAD_EXTERNAL_ENGINE__){
+ window.addEventListener('message',event=>{if(event.source!==window.parent)return;const data=event.data||{};if(data.type==='AQUACAD_MENU_PICK'){const pick=window.__AQUACAD_MENU_PICK__;window.__AQUACAD_MENU_PICK__=null;if(typeof pick==='function')pick(Number(data.index));}});
 }
 if(window.__AQUACAD_EXTERNAL_ENGINE__){
  const commandInput=$('ci');
