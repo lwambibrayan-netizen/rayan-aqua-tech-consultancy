@@ -4322,25 +4322,17 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
   return (
     <>
       <div className="aquacad-v3-shell-frame" style={{ width: '100%', height: '78vh', minHeight: 640, maxHeight: '1000px', overflow: 'hidden', border: '1px solid #415062', borderRadius: 4, position: 'relative' }}>
-        <iframe ref={v3FrameRef} title="AquaCAD Workspace Shell V3" src="/aquacad-workspace-shell-v3.html" onLoad={() => v3FrameRef.current?.contentWindow?.postMessage({ type: 'AQUACAD_ENGINE_STATUS', message: message || 'Project CAD engine connected.' }, window.location.origin)} style={{ width: '100%', height: '100%', display: 'block', border: 0 }} />
+        <iframe ref={v3FrameRef} title="AquaCAD Workspace Shell V3" src="/aquacad-workspace-shell-v3.html" onLoad={() => v3FrameRef.current?.contentWindow?.postMessage({ type: 'AQUACAD_ENGINE_STATUS', message: message || 'Project CAD engine connected.' }, window.location.origin)} style={{ width: '100%', height: '100%', display: view === '2d' ? 'none' : 'block', border: 0 }} />
         <style>{`
-          .aquacad-kjdraw-viewport .kjwb .appbar,
-          .aquacad-kjdraw-viewport .kjwb .command,
-          .aquacad-kjdraw-viewport .kjwb .hint,
-          .aquacad-kjdraw-viewport .kjwb .statusbar,
-          .aquacad-kjdraw-viewport .kjwb .navigator,
-          .aquacad-kjdraw-viewport .kjwb .draft-actions,
-          .aquacad-kjdraw-viewport .kjwb .drawing-space,
-          .aquacad-kjdraw-viewport .kjwb .side { display: none !important; }
-          .aquacad-kjdraw-viewport > [data-kjdraw-react] { display: block !important; width: 100% !important; height: 100% !important; min-height: 480px !important; }
-          .aquacad-kjdraw-viewport .kjwb.no-toolbar { grid-template-rows: 0 0 minmax(480px, 1fr) 0 !important; }
-          .aquacad-kjdraw-viewport .kjwb { display: flex !important; flex-direction: column !important; width: 100% !important; height: 100% !important; min-height: 480px !important; }
-          .aquacad-kjdraw-viewport .kjwb .workspace { display: grid !important; flex: 1 1 auto !important; width: 100% !important; height: 100% !important; min-height: 480px !important; grid-template-rows: minmax(480px, 1fr) !important; }
-          .aquacad-kjdraw-viewport .kjwb .canvas-wrap { display: block !important; flex: 1 1 auto !important; width: 100% !important; height: 100% !important; min-height: 480px !important; }
-          .aquacad-kjdraw-viewport .kjwb .canvas-wrap canvas { display: block !important; width: 100% !important; height: 100% !important; min-height: 480px !important; }
+          .aquacad-kjdraw-viewport,
+          .aquacad-kjdraw-viewport > [data-kjdraw-react],
+          .aquacad-kjdraw-viewport .kjwb { display: block; width: 100%; height: 100%; min-width: 0; min-height: 0; }
+          .aquacad-kjdraw-viewport .kjwb .workspace { min-width: 0; min-height: 0; height: 100%; }
+          .aquacad-kjdraw-viewport .kjwb .canvas-wrap,
+          .aquacad-kjdraw-viewport .kjwb .canvas-wrap canvas { min-width: 0; min-height: 0; }
         `}</style>
-        {kjdrawProject && kjdrawViewport.width > 0 && <div className="aquacad-kjdraw-viewport" data-kjdraw-grid-background="#85898D" data-kjdraw-grid-major-step-m="1" data-kjdraw-grid-minor-step-m="0.2" data-kjdraw-grid-subdivisions="5" data-kjdraw-document-id={kjdrawProject.document.id} data-kjdraw-revision={kjdrawStats.revision} data-kjdraw-entity-count={kjdrawStats.entityCount} data-kjdraw-water-entity-count={waterCadToAquaCadShapes(waterCad, calibratedMetresPerUnit || 1).length} data-selected-water-id={selectedWaterId} style={{ position: 'absolute', left: kjdrawViewport.left, top: kjdrawViewport.top, width: kjdrawViewport.width, height: kjdrawViewport.height, zIndex: 4, pointerEvents: 'auto', overflow: 'hidden', display: view === '2d' ? 'block' : 'none' }}>
-          <KJDraw ref={kjdrawEditorRef} sdk={kjdrawProject.sdk} document={kjdrawProject.document} locale="en" theme="light" layout="focus" toolbar={false} layers={false} properties={false} grid={true} title="AquaCAD 2D" style={{ width: '100%', height: '100%', backgroundColor: '#85898D' }}
+        {kjdrawProject && <div className="aquacad-kjdraw-viewport" data-kjdraw-grid-background="#85898D" data-kjdraw-grid-major-step-m="1" data-kjdraw-grid-minor-step-m="0.2" data-kjdraw-grid-subdivisions="5" data-kjdraw-document-id={kjdrawProject.document.id} data-kjdraw-revision={kjdrawStats.revision} data-kjdraw-entity-count={kjdrawStats.entityCount} data-kjdraw-water-entity-count={waterCadToAquaCadShapes(waterCad, calibratedMetresPerUnit || 1).length} data-selected-water-id={selectedWaterId} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', zIndex: 5, pointerEvents: view === '2d' ? 'auto' : 'none', overflow: 'hidden', display: view === '2d' ? 'block' : 'none', background: '#85898D' }}>
+          <KJDraw ref={kjdrawEditorRef} sdk={kjdrawProject.sdk} document={kjdrawProject.document} locale="en" theme="light" layout="classic" toolbar={true} layers={true} properties={true} grid={true} title="AquaCAD 2D" style={{ width: '100%', height: '100%', backgroundColor: '#85898D' }}
             onReady={editor => {
               kjdrawEditorRef.current = editor;
               editor.setTool('select');
