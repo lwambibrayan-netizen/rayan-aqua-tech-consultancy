@@ -47,6 +47,37 @@ test('AquaCAD V3 shell routes real 2D drafting, properties, undo and persistence
   await expect(frame.locator('#si')).toBeDisabled();
   await expect(frame.locator('#exitCad')).toBeVisible();
 
+  // Verify the requested metric grid configuration is attached to the live KJDraw viewport.
+  const kjViewport = page.locator('.aquacad-kjdraw-viewport');
+  await expect(kjViewport).toHaveAttribute('data-kjdraw-grid-background', '#85898D');
+  await expect(kjViewport).toHaveAttribute('data-kjdraw-grid-major-step-m', '1');
+  await expect(kjViewport).toHaveAttribute('data-kjdraw-grid-minor-step-m', '0.2');
+  await expect(kjViewport).toHaveAttribute('data-kjdraw-grid-subdivisions', '5');
+
+  // The ribbon dropdown must render above KJDraw without removing or covering the canvas.
+  const scaleMenuTrigger = frame.locator('#bt button[title="Annotation scale"]');
+  await scaleMenuTrigger.click();
+  const overlayMenu = page.locator('[data-aquacad-menu-portal] [role="menu"]');
+  await expect(overlayMenu).toBeVisible();
+  await expect(kjViewport.locator('canvas[data-canvas]')).toBeVisible();
+  const overlayZ = await page.locator('[data-aquacad-menu-portal]').evaluate(el => Number(getComputedStyle(el).zIndex));
+  const canvasZ = await kjViewport.evaluate(el => Number(getComputedStyle(el).zIndex));
+  expect(overlayZ).toBeGreaterThan(canvasZ);
+  await overlayMenu.getByRole('menuitem', { name: '1:2', exact: true }).click();
+  await expect(scaleMenuTrigger).toContainText('1:2');
+
+  // Escape and outside-click close the dropdown without hiding the drawing canvas.
+  await scaleMenuTrigger.click();
+  await expect(overlayMenu).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(overlayMenu).toHaveCount(0);
+  await expect(kjViewport.locator('canvas[data-canvas]')).toBeVisible();
+  await scaleMenuTrigger.click();
+  await expect(overlayMenu).toBeVisible();
+  await frame.locator('#tabs').click({ position: { x: 8, y: 8 } });
+  await expect(overlayMenu).toHaveCount(0);
+  await expect(kjViewport.locator('canvas[data-canvas]')).toBeVisible();
+
   const kjCanvas = page.locator('.aquacad-kjdraw-viewport canvas[data-canvas]');
   await expect(kjCanvas).toBeVisible();
   const kjViewport = page.locator('.aquacad-kjdraw-viewport');
