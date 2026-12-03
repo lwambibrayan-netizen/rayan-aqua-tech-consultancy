@@ -51,7 +51,7 @@ function rectangleCloud(a: P3, b: P3, radiusInput: unknown): P3[] {
   ];
   for (const side of sides) {
     const dx=side.end[0]-side.start[0], dy=side.end[1]-side.start[1], length=Math.hypot(dx,dy);
-    const scallops=Math.max(1,Math.min(32,Math.ceil(length/(2*radius)));
+    const scallops=Math.max(1,Math.min(32,Math.ceil(length/(2*radius))));
     const r=length/(2*scallops), ux=dx/length, uy=dy/length;
     for(let n=0;n<scallops;n++) for(let step=0;step<8;step++) {
       const theta=Math.PI-step*Math.PI/7;
