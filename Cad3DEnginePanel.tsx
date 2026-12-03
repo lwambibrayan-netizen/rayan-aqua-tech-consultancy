@@ -1983,7 +1983,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         shapes, waterCad, terrainGrid: grid, occtStepModels, hydraulicResults, hydraulicResultSeries, hydraulicReport, hydraulicOverlay,
         drafting: { ...drafting, dimensionStyle }, blockDefinitions, blockInstances, layerStates, cadTables, tableStyle, annotationStyles, pdfUnderlay, paperLayouts, units, schemaVersion: 1,
         coordinateSystem: calibratedMetresPerUnit ? 'calibrated-local-grid' : 'legacy-unscaled-drawing-units',
-        calibratedMetresPerUnit, viewport: viewBox, kjdrawDocument: kjdrawProject?.document.serialize(), format: 'RayanAqua CAD v3', updatedAt: new Date().toISOString(),
+        calibratedMetresPerUnit, viewport: viewBox, kjdrawDocument: liveDocument?.serialize() ?? kjdrawProject?.document.serialize(), format: 'RayanAqua CAD v3', updatedAt: new Date().toISOString(),
       });
       setMessage('PyQGIS DEM surface saved into this CAD drawing: ' + grid.width + ' × ' + grid.height + ' samples · ' + grid.crs + ' · ' + grid.verticalDatum + '. Terrain alignment still requires matching network CRS, metre units and vertical datum.');
     } catch (error) {
@@ -2081,7 +2081,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
   async function saveDrawing() {
     // Persist the live KJDraw document as the source of truth, not the stale
     // React compatibility-shape state. Native command-created geometry lives here.
-    const liveDocument = kjdrawEditorRef.current?.getDocument?.() ?? kjdrawProject?.document;
+    const liveDocument = kjdrawEditorRef.current?.document ?? kjdrawProject?.document;
     const drawingShapes = liveDocument ? exportAquaCadShapes(liveDocument) as Shape[] : shapes;
     const geometryIssues = validateCadEntities(drawingShapes);
     if (geometryIssues.length) {
