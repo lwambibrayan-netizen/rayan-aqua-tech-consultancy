@@ -1,0 +1,57 @@
+name: CADCraft WebAssembly POC
+
+on:
+  push:
+    branches:
+      - feat/cadcraft-engine-poc
+    paths:
+      - ".github/workflows/cadcraft-wasm-poc.yml"
+      - "docs/AQUACAD_CADCRAFT_INTEGRATION.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-cadcraft-web:
+    name: Build pinned CADCraft browser app
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out AquaCAD host repository
+        uses: actions/checkout@v4
+
+      - name: Check out pinned CADCraft source
+        uses: actions/checkout@v4
+        with:
+          repository: storytold/cadcraft
+          ref: 668153154605a9c22f5bbf432fb9e403b0ef3e37
+          path: cadcraft-upstream
+
+      - name: Install Rust and WebAssembly target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Install Trunk
+        run: cargo install trunk --locked
+
+      - name: Build CADCraft WebAssembly app
+        working-directory: cadcraft-upstream/apps/cadcraft-web
+        env:
+          CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+        run: trunk build --release --dist ../../../artifacts/cadcraft --public-url /cadcraft/
+
+      - name: Report artifact size and files
+        run: |
+          test -s artifacts/cadcraft/index.html
+          find artifacts/cadcraft -maxdepth 2 -type f -printf '%p %k KB\n' | sort
+          du -sh artifacts/cadcraft
+
+      - name: Upload CADCraft browser build for integration review
+        uses: actions/upload-artifact@v4
+        with:
+          name: cadcraft-web-poc-668153154605a9c
+          path: artifacts/cadcraft/**
+          if-no-files-found: error
+          retention-days: 7
