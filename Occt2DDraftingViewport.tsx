@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent, WheelEvent as ReactWheelEvent } from 'react';
 import { buildOcct2DGeometry, type Occt2DEntity, type Occt2DPoint } from './occt-2d-drafting';
+import { getOcctWorker } from './occt-kernel';
 type Shape = { id: string; type: 'line' | 'polyline' | 'rect' | 'circle'; points: Occt2DPoint[]; radius?: number; bulges?: number[]; layer: string; closed?: boolean; };
 
 type Props = {
@@ -44,6 +45,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
   const [status, setStatus] = useState('Open CASCADE 2D drafting ready.');
   const [tool, setTool] = useState<Tool>('select');
   const [geometryReady, setGeometryReady] = useState(false);
+  const [kernelReady, setKernelReady] = useState(false);
   const [gridVisible, setGridVisible] = useState(true);
   const [objectSnapEnabled, setObjectSnapEnabled] = useState(true);
   const [gridSnapEnabled, setGridSnapEnabled] = useState(true);
@@ -114,6 +116,20 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     }
     setStatus('Command not yet connected to OCCT 2D: ' + command);
   }, [onSave, onShapesChange, publish, setActiveTool]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setStatus('Initializing Open CASCADE WebAssembly kernel…');
+    void getOcctWorker().then(() => {
+      if (!cancelled) {
+        setKernelReady(true);
+        setStatus('OCCT kernel ready; 2D drafting commands are available.');
+      }
+    }).catch(error => {
+      if (!cancelled) setStatus('OCCT worker initialization failed: ' + (error instanceof Error ? error.message : String(error)));
+    });
+    return () => { cancelled = true; };
+  }, []);
 
   useEffect(() => {
     const listener = (event: MessageEvent) => {
@@ -284,6 +300,6 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
   return <div data-aquacad-occt-viewport="true" style={{ position: 'absolute', inset: 0, background: '#85898D', overflow: 'hidden' }}>
     <canvas ref={canvasRef} aria-label="Open CASCADE 2D model space" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} onWheel={wheel} style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none', cursor: panRef.current.dragging ? 'grabbing' : 'crosshair' }} />
     <div style={{ position: 'absolute', left: 10, bottom: 8, padding: '4px 7px', background: '#e8ecefdd', color: '#1b2832', borderRadius: 3, font: '12px Arial', pointerEvents: 'none' }}>{status}</div>
-    <div style={{ position: 'absolute', right: 10, bottom: 8, padding: '4px 7px', background: '#e8ecefdd', color: '#1b2832', borderRadius: 3, font: '12px Arial', pointerEvents: 'none' }}>{tool.toUpperCase()} · {shapesRef.current.length} entities · {objectSnapEnabled ? 'OSNAP' : 'OSNAP off'} · {geometryReady ? 'OCCT ready' : 'OCCT building'}</div>
+    <div style={{ position: 'absolute', right: 10, bottom: 8, padding: '4px 7px', background: '#e8ecefdd', color: '#1b2832', borderRadius: 3, font: '12px Arial', pointerEvents: 'none' }}>{tool.toUpperCase()} · {shapesRef.current.length} entities · {objectSnapEnabled ? 'OSNAP' : 'OSNAP off'} · {!kernelReady ? 'OCCT initializing' : geometryReady ? 'OCCT ready' : 'OCCT building'}</div>
   </div>;
 }
