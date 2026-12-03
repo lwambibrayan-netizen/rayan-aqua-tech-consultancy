@@ -409,7 +409,13 @@ if(window.__AQUACAD_EXTERNAL_ENGINE__){
        showToolsets:false,showPalettes:false,showToolbar:false,showFileTabs:false,
        showStatusBar:false,showCommandLine:false,showViewcube:false,showLayerList:false,
        inWindowMenu:false,startTab:false
-      }).catch(error=>window.parent.postMessage({type:'AQUACAD_CADCRAFT_EVENT',payload:{type:'cadcraft:failed',error:String(error)}},location.origin));
+      }).then(()=>Promise.all([
+       // Use CADCraft's native drafting settings, not a CSS overlay. A 0.2-unit
+       // minor interval and every fifth line major produce 1 x 1 drawing-unit cells
+       // subdivided into 25 squares; CADCraft adapts visibility as the user zooms.
+       api.request('engine.execute',{command:'dsettings',params:{gridunit:[0.2,0.2],gridmajor:5}}),
+       api.request('engine.execute',{command:'grid',params:{on:true}})
+      ])).catch(error=>window.parent.postMessage({type:'AQUACAD_CADCRAFT_EVENT',payload:{type:'cadcraft:failed',error:String(error)}},location.origin));
      }
     }
     window.parent.postMessage({type:'AQUACAD_CADCRAFT_EVENT',payload:data},location.origin);
