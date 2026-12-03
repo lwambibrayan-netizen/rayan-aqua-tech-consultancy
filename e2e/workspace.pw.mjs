@@ -45,7 +45,8 @@ test('AquaCAD V3 shell hosts CADCraft 2D, routes numeric commands and saves the 
   await expect(cadFrame.locator('#cadcraft_canvas')).toBeVisible();
 
   await expect.poll(async () => cadFrame.locator('body').evaluate(() => Boolean(window.cadcraft?.request)), {timeout:45_000}).toBe(true);
-  const cadcraftStartup = await shellFrame.locator('body').evaluate(() => ({
+  // WASM loads in the nested CADCraft document, not in the outer V3 shell.
+  const cadcraftStartup = await cadFrame.locator('body').evaluate(() => ({
     readyMs: performance.now(),
     wasm: performance.getEntriesByType('resource')
       .filter(entry => new URL(entry.name).pathname === '/cadcraft/cadcraft-web-ea868676d4be379b_bg.wasm')
