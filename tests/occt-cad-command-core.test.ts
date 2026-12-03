@@ -9,6 +9,7 @@ describe('OCCT drafting command registry and prompt state machine', () => {
     expect(resolveOcctCommand('CIRCLE')).toMatchObject({ id: 'circle' });
     expect(resolveOcctCommand('RECTANG')).toMatchObject({ id: 'rectangle' });
     expect(resolveOcctCommand('RECTANG 10,10')).toMatchObject({ id: 'rectangle' });
+    expect(resolveOcctCommand('ARC')).toMatchObject({ id: 'arc' });
     expect(resolveOcctCommand('not-a-command')).toBeNull();
   });
 
@@ -33,6 +34,17 @@ describe('OCCT drafting command registry and prompt state machine', () => {
     expect(acceptOcctCommandPoint(circleFirst.session, { x: 5, y: 7 }, () => 'c')).toMatchObject({
       status: 'complete', entity: { type: 'circle', radius: 5 },
     });
+  });
+
+  it('creates a three-point analytic arc whose sweep passes through the middle point', () => {
+    let result = acceptOcctCommandPoint(beginOcctCommand('arc'), { x: 1, y: 0 }, () => 'arc-1');
+    if (result.status !== 'prompt') throw new Error('Expected middle-point prompt');
+    result = acceptOcctCommandPoint(result.session, { x: 0, y: 1 }, () => 'arc-1');
+    if (result.status !== 'prompt') throw new Error('Expected end-point prompt');
+    result = acceptOcctCommandPoint(result.session, { x: -1, y: 0 }, () => 'arc-1');
+    expect(result).toMatchObject({ status: 'complete', entity: { type: 'arc', radius: 1, points: [{ x: 0, y: 0 }] } });
+    if (result.status !== 'complete') throw new Error('Expected arc entity');
+    expect(result.entity.endAngle - result.entity.startAngle).toBeCloseTo(Math.PI);
   });
 
   it('rejects zero-length line, zero-area rectangle, zero-radius circle and non-finite input', () => {
