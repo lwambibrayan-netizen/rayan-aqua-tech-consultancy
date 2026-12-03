@@ -8,6 +8,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Download, FileUp, Layers3, Save, Crosshair, Maximize2, Minimize2, ChevronDown } from 'lucide-react';
 import { api } from './client';
 import { KJDraw, type KJDrawEditor } from '@kanjieteam/kjdraw/react';
+import Occt2DDraftingViewport from './Occt2DDraftingViewport';
 import { createKJDrawProjectDocument, openKJDrawProjectDocument, importAquaCadShapes, exportAquaCadShapes, syncWaterCadShapes, waterCadToAquaCadShapes, type KJDrawProjectDocument } from './kjdraw-engine-adapter';
 import { isAquaCadNativeCommandInput, executeAquaCadNativeCommandInput } from './kjdraw-native-extensions';
 import { connectPipeEndpoints, createWaterComponent, component3dLength, componentPlanLength, type WaterCadComponent, type WaterCadDocument, type WaterComponentKind } from './water-cad';
@@ -467,7 +468,8 @@ function findSnap(svg: SVGSVGElement, cursor: Point2D, shapes: Shape[], enabled:
 }
 
 export default function Cad3DEnginePanel({ projectId, projectName, initialData, gisFeatures = [], linkedEpanetInp = '', linkedEpanetSimulation, linkedEpanetIdMap, linkedEpanetUpdatedAt, onSendToEpanet, onSave, onExitWorkspace }: Props) {
-  const cadEngineMode = new URLSearchParams(window.location.search).get('cadEngine') === 'kjdraw' ? 'kjdraw' : 'cadcraft';
+  const requestedCadEngine = new URLSearchParams(window.location.search).get('cadEngine');
+  const cadEngineMode = requestedCadEngine === 'cadcraft' ? 'cadcraft' : requestedCadEngine === 'kjdraw' ? 'kjdraw' : 'occt';
   const [cadcraftReady, setCadcraftReady] = useState(false);
   const [cadcraftDrawing, setCadcraftDrawing] = useState<{name:string;bytesBase64:string}|null>(() => initialData?.cadcraftDrawing || null);
   const cadcraftDrawingRef = useRef<{name:string;bytesBase64:string}|null>(initialData?.cadcraftDrawing || null);
@@ -1070,7 +1072,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
       }
       if (data.type === 'AQUACAD_COMMAND') {
         const id = String(data.id || '');
-        if (cadEngineMode === 'cadcraft' && view === '2d') {
+        if ((cadEngineMode === 'cadcraft' || cadEngineMode === 'occt') && view === '2d') {
           const commands:Record<string,string> = {
             'aq.draw.line':'LINE','aq.draw.polyline':'PLINE','aq.draw.circle':'CIRCLE','aq.draw.rectangle':'RECTANG',
             'aq.draw.arc':'ARC','aq.draw.ellipse':'ELLIPSE','aq.draw.spline':'SPLINE','aq.draw.text':'MTEXT',
@@ -1087,7 +1089,6 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
             : commands[id];
           if (command !== undefined) {
             if (command) v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_CADCRAFT_COMMAND',text:command},window.location.origin);
-            else v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_CADCRAFT_COMMAND',text:command},window.location.origin);
             return;
           }
         }
@@ -4471,6 +4472,16 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
           .aquacad-kjdraw-viewport .kjwb .canvas-wrap,
           .aquacad-kjdraw-viewport .kjwb .canvas-wrap canvas { min-width: 0; min-height: 0; }
         `}</style>
+        {cadEngineMode === 'occt' && shellViewportElement && createPortal(
+          <Occt2DDraftingViewport
+            targetWindow={shellViewportElement.ownerDocument.defaultView!}
+            hostOrigin={window.location.origin}
+            initialShapes={shapes}
+            onShapesChange={next => setShapes(next)}
+            onSave={() => { void saveDrawingRef.current(); }}
+          />,
+          shellViewportElement
+        )}
         {cadEngineMode === 'cadcraft' && shellViewportElement && createPortal(
           <iframe id="cadcraft-frame" title="CADCraft 2D engine" src="/cadcraft/index.html?host=parent" style={{position:'absolute',inset:0,width:'100%',height:'100%',border:0,zIndex:6,display:'block',visibility:view==='2d'?'visible':'hidden',pointerEvents:view==='2d'?'auto':'none',background:'#85898D'}} onLoad={()=>{setCadcraftReady(false);cadcraftOpenSentRef.current=false;v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_CADCRAFT_MODE'},window.location.origin);}} />,
           shellViewportElement
