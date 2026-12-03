@@ -59,12 +59,12 @@ jobs:
           path = Path("crates/engine/src/select.rs")
           source = path.read_text()
           old = """        cadcraft_doc::AnnoDraw::Scaled(f) => {
-            scaled = cadcraft_doc::anno_scaled(e, f);
-            &scaled
+                      scaled = cadcraft_doc::anno_scaled(e, f);
+                      &scaled
                   }"""
           new = """        cadcraft_doc::AnnoDraw::Scaled { factor, by } => {
-            scaled = cadcraft_doc::anno_placed(e, factor, by);
-            &scaled
+                      scaled = cadcraft_doc::anno_placed(e, factor, by);
+                      &scaled
                   }"""
           count = source.count(old)
           if count != 1:
