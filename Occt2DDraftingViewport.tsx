@@ -4,7 +4,7 @@ import { buildOcct2DGeometry, type Occt2DEntity, type Occt2DPoint } from './occt
 import { getOcctWorker } from './occt-kernel';
 import { acceptOcctCommandPoint, beginOcctCommand, resolveOcctCommand, type OcctCommandSession } from './occt-cad-command-core';
 import { commitOcct2DEntities, createOcct2DDocumentStore, redoOcct2DDocument, undoOcct2DDocument } from './occt-2d-document';
-type Shape = { id: string; type: 'line' | 'polyline' | 'rect' | 'circle' | 'arc'; points: Occt2DPoint[]; radius?: number; startAngle?: number; endAngle?: number; bulges?: number[]; layer: string; closed?: boolean; };
+type Shape = { id: string; type: 'line' | 'polyline' | 'rect' | 'circle'; points: Occt2DPoint[]; radius?: number; bulges?: number[]; layer: string; closed?: boolean; };
 
 type Props = {
   targetWindow: Window;
@@ -18,11 +18,8 @@ const GRID_MINOR = 0.2;
 const GRID_MAJOR = 1;
 
 function toOcctEntity(shape: Shape): Occt2DEntity | null {
-  if ((shape.type === 'circle' || shape.type === 'arc') && shape.points[0] && shape.radius && shape.radius > 0) {
-    if (shape.type === 'arc' && Number.isFinite(shape.startAngle) && Number.isFinite(shape.endAngle)) {
-      return { id: shape.id, type: 'arc', center: shape.points[0], radius: shape.radius, startAngle: shape.startAngle!, endAngle: shape.endAngle! };
-    }
-    if (shape.type === 'circle') return { id: shape.id, type: 'circle', center: shape.points[0], radius: shape.radius };
+  if (shape.type === 'circle' && shape.points[0] && shape.radius && shape.radius > 0) {
+    return { id: shape.id, type: 'circle', center: shape.points[0], radius: shape.radius };
   }
   if (shape.type === 'line' && shape.points.length >= 2) {
     return { id: shape.id, type: 'line', points: [shape.points[0], shape.points[1]] };
@@ -331,14 +328,15 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     commandSessionRef.current = beginOcctCommand(toolRef.current === 'rect' ? 'rectangle' : toolRef.current);
     if (result.status !== 'complete') return;
     const entity = result.entity;
-    const nextShape: Shape = {
-      id: entity.id,
-      type: entity.type,
-      points: [...entity.points],
-      radius: entity.radius,
-      layer: entity.layer,
-      closed: entity.closed,
-    };
+    const nextShape: Shape = entity.type === 'arc'
+      ? (() => {
+          const center = entity.points[0];
+          const startAngle = entity.startAngle ?? 0;
+          const endAngle = entity.endAngle ?? startAngle;
+          const pointAt = (angle: number) => ({ x: center.x + (entity.radius ?? 0) * Math.cos(angle), y: center.y + (entity.radius ?? 0) * Math.sin(angle) });
+          return { id: entity.id, type: 'polyline', points: [pointAt(startAngle), pointAt(endAngle)], bulges: [Math.tan((endAngle - startAngle) / 4)], layer: entity.layer };
+        })()
+      : { id: entity.id, type: entity.type, points: [...entity.points], radius: entity.radius, layer: entity.layer, closed: entity.closed };
     publish([...shapesRef.current, nextShape]);
     setStatus('Entity committed to the drawing document; OCCT rebuild queued.');
     render();
