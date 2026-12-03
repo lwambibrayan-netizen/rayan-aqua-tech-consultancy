@@ -1080,6 +1080,18 @@ test('Measure Volume opens the B-rep inspector and reports the computed volume o
   await expect(shell.getByText('OpenCascade solid kernel')).toBeVisible();
   await shell.getByRole('button',{name:'Create 2 m box'}).click();
   await expect(shell.getByText('8.0000 m³')).toBeVisible({timeout:60_000});
+  const stepDownloadPromise=page.waitForEvent('download');
+  await shell.getByRole('button',{name:'Export STEP'}).click();
+  const stepDownload=await stepDownloadPromise;
+  const stepPath=await stepDownload.path();
+  expect(stepPath).toBeTruthy();
+  const commandInput=shell.locator('input[placeholder^="Search commands…"]');
+  await commandInput.fill('STEP Import');
+  await shell.locator('#aquacad-command-suggestions').getByRole('option',{name:/^STEP Import/}).click();
+  const stepInput=shell.locator('input[accept=".step,.stp,application/step"]');
+  await stepInput.setInputFiles(stepPath);
+  await expect(shell.getByText(/STEP model imported, checked and saved/)).toBeVisible({timeout:60_000});
+  await expect(shell.getByText('8.0000 m³')).toBeVisible({timeout:60_000});
 });
 
 test('Aqua auto-route creates a clearance-checked pipe and spool export uses the saved network geometry', async ({ page }) => {
