@@ -97,7 +97,7 @@ export async function buildOcct2DGeometry(entities: readonly Occt2DEntity[]): Pr
         if (!Number.isFinite(entity.radius) || entity.radius <= 0) {
           throw new Error('Circle radius must be finite and greater than zero.');
         }
-        edges.push(await worker.makeCircleEdge(toKernelPoint(entity.center), { x: 0, y: 0, z: 1 }, entity.radius * MM_PER_METRE));
+        edges.push(await worker.kernel.makeCircleEdge(toKernelPoint(entity.center), { x: 0, y: 0, z: 1 }, entity.radius * MM_PER_METRE));
         continue;
       }
       const segments = segmentsOf(entity);
@@ -107,18 +107,19 @@ export async function buildOcct2DGeometry(entities: readonly Occt2DEntity[]): Pr
         if (Math.hypot(end.x - start.x, end.y - start.y) <= 1e-12) {
           throw new Error('Zero-length 2D edges are not valid drawing geometry.');
         }
-        edges.push(await worker.makeLineEdge(toKernelPoint(start), toKernelPoint(end)));
+        edges.push(await worker.kernel.makeLineEdge(toKernelPoint(start), toKernelPoint(end)));
       }
     }
     if (!edges.length) throw new Error('The drawing contains no supported 2D edges.');
-    compound = await worker.makeCompound(edges);
-    const sampled = await worker.wireframe(compound, { deflection: 0.05 });
+    const builtCompound = await worker.kernel.makeCompound(edges);
+    compound = builtCompound;
+    const sampled = await worker.kernel.wireframe(builtCompound, { deflection: 0.05 });
     const edgePaths = pathsFromWireframe(sampled);
     return {
-      shape: compound,
+      shape: builtCompound,
       edgePaths,
       edgeCount: sampled.edgeCount,
-      release: async () => { await worker.release(compound!); },
+      release: async () => { await worker.kernel.release(builtCompound); },
     };
   } catch (error) {
     if (compound !== null) await worker.release(compound);
