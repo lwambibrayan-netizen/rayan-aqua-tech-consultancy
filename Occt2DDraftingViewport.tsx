@@ -356,6 +356,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     const nearest = objectSnapEnabled ? findObjectSnap(point, snapShapes, viewRef.current.scale, 12) : null;
     if (nearest) { point = nearest.point; snapRef.current = { point, kind: nearest.kind }; }
     else snapRef.current = null;
+    cursorWorldRef.current = point; setCursorReadout(point);
     const session = commandSessionRef.current ?? beginOcctCommand(toolRef.current === 'rect' ? 'rectangle' : toolRef.current);
     const result = acceptOcctCommandPoint(session, point, () => 'occt-' + crypto.randomUUID(), activeLayerRef.current);
     if (result.status === 'prompt') {
@@ -389,15 +390,20 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       panRef.current.lastX = event.clientX; panRef.current.lastY = event.clientY;
     } else {
       const point = screenToWorld(event.nativeEvent.offsetX, event.nativeEvent.offsetY);
-      cursorWorldRef.current = point; setCursorReadout(point);
-      if (selectionDragRef.current) selectionDragRef.current = { ...selectionDragRef.current, end: point };
-      else if (toolRef.current !== 'select') {
+      if (selectionDragRef.current) {
+        cursorWorldRef.current = point; setCursorReadout(point);
+        selectionDragRef.current = { ...selectionDragRef.current, end: point };
+      } else if (toolRef.current !== 'select') {
         const session = commandSessionRef.current;
         const snapStep = adaptiveGrid(viewRef.current.scale).minor;
         const gridPoint = gridSnapEnabled ? { x: Math.round(point.x / snapStep) * snapStep, y: Math.round(point.y / snapStep) * snapStep } : point;
         const constrained = session?.points.length ? constrainPoint(session.points[session.points.length - 1], gridPoint, orthoEnabled, polarEnabled) : gridPoint;
         const nearest = objectSnapEnabled ? findObjectSnap(constrained, shapesRef.current as CanvasShape[], viewRef.current.scale, 12) : null;
+        const trackedPoint = nearest?.point ?? constrained;
+        cursorWorldRef.current = trackedPoint; setCursorReadout(trackedPoint);
         snapRef.current = nearest ? { point: nearest.point, kind: nearest.kind } : null;
+      } else {
+        cursorWorldRef.current = point; setCursorReadout(point);
       }
     }
     render();
