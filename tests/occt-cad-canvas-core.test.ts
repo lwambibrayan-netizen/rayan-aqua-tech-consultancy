@@ -68,6 +68,12 @@ describe('OCCT CAD canvas coordinate and interaction core', () => {
     expect(Math.hypot(polar.x, polar.y)).toBeCloseTo(Math.hypot(4, 2));
     expect(Math.atan2(polar.y, polar.x) * 180 / Math.PI).toBeCloseTo(30);
   });
+  it('does not select entities whose bounding boxes overlap without geometry crossing', () => {
+    const diagonal: CanvasShape = { id: 'diagonal', type: 'line', points: [{ x: 0, y: 0 }, { x: 10, y: 10 }] };
+    const cornerCircle: CanvasShape = { id: 'corner-circle', type: 'circle', points: [{ x: 0, y: 0 }], radius: 5 };
+    expect(selectByWindow([diagonal], { x: 0, y: 8 }, { x: 2, y: 10 })).toEqual([]);
+    expect(selectByWindow([cornerCircle], { x: 5, y: 5 }, { x: 4, y: 4 })).toEqual([]);
+  });
   it('uses left-to-right window containment and right-to-left crossing overlap', () => {
     const window = selectByWindow(shapes, { x: 29, y: -1 }, { x: 41, y: 11 });
     const crossing = selectByWindow(shapes, { x: 31, y: 1 }, { x: 24, y: -1 });
