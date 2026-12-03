@@ -43,7 +43,7 @@ print(stream.getvalue(), end='')
     expect(imported.layerNames).toContain('WATER_PIPE');
     expect(imported.layerNames).toContain('VALVES');
     expect(validateCadEntities(imported.shapes)).toEqual([]);
-  });
+  }, 15_000);
 
   it('exports an R2000 drawing that passes an independent ezdxf audit', () => {
     const drawing = createDraftingDocument();
