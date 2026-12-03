@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  adaptiveGrid, canvasToWorld, constrainPoint, findObjectSnap, selectAtPoint, selectByWindow, worldToCanvas, zoomAt,
+  adaptiveGrid, canvasToWorld, constrainPoint, findObjectSnap, parseDynamicInput, selectAtPoint, selectByWindow, worldToCanvas, zoomAt,
   type CanvasShape,
 } from '../occt-cad-canvas-core';
 
@@ -52,6 +52,15 @@ describe('OCCT CAD canvas coordinate and interaction core', () => {
       { id: 'right', type: 'circle', points: [{ x: 8, y: 0 }], radius: 5 },
     ];
     expect(findObjectSnap({ x: 4, y: 3 }, twoCircles, 100)?.kind).toBe('intersection');
+  });
+  it('parses absolute, relative and polar dynamic input in drawing units', () => {
+    expect(parseDynamicInput('12.5,-3.25')).toEqual({ x: 12.5, y: -3.25 });
+    expect(parseDynamicInput('@2,3', { x: 10, y: 20 })).toEqual({ x: 12, y: 23 });
+    const polar = parseDynamicInput('@10<90', { x: 2, y: 4 });
+    expect(polar?.x).toBeCloseTo(2);
+    expect(polar?.y).toBeCloseTo(14);
+    expect(parseDynamicInput('@10<90')).toBeNull();
+    expect(parseDynamicInput('invalid')).toBeNull();
   });
   it('applies orthographic and 15-degree polar tracking without changing segment length', () => {
     expect(constrainPoint({ x: 0, y: 0 }, { x: 4, y: 2 }, true, false)).toEqual({ x: 4, y: 0 });
