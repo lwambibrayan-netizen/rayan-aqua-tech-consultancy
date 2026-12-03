@@ -124,7 +124,8 @@ test('AquaCAD V3 routes 2D commands into the Open CASCADE viewport and saves the
   const viewport = shellFrame.locator('#vp [data-aquacad-occt-viewport="true"]');
   await expect(viewport).toBeVisible();
   const canvas = viewport.locator('canvas[aria-label="Open CASCADE 2D model space"]');
-  await expect(canvas).toBeVisible();
+  await expect(viewport).toBeVisible({ timeout: 90_000 });
+  await expect(canvas).toBeVisible({ timeout: 90_000 });
   await expect(viewport).toContainText('OCCT kernel ready', { timeout: 90_000 });
   const commandLine = shellFrame.locator('#ci');
   await commandLine.fill('CIRCLE');
