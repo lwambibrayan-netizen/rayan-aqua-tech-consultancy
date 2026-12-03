@@ -54,7 +54,7 @@ main{flex:1;display:flex;min-height:0}main[data-side=right] #pal{order:2;border-
 .ov{position:absolute;color:var(--mu);font-size:11px}#vl button{padding:0 3px;color:var(--mu)}#vl button:hover{color:var(--tx)}
 #vc{right:50px;top:26px;width:62px;height:62px;border:1px solid var(--ln);border-radius:8px;background:var(--rb);color:var(--tx);font-weight:600;font-size:11px;opacity:.9}
 #nav{position:absolute;right:6px;top:34px;display:flex;flex-direction:column;background:var(--rb);border:1px solid var(--ln);border-radius:5px;overflow:hidden}#nav button{width:30px;height:28px;color:var(--mu)}#nav button.on{background:var(--sel);color:var(--tx)}
-body.kjdraw-active #tabs,body.kjdraw-active #rib,body.kjdraw-active #dt,body.kjdraw-active #pal,body.kjdraw-active #cl,body.kjdraw-active #bt{display:none!important}body.kjdraw-active main{flex:1;min-height:0}body.kjdraw-active #vp{display:block;position:relative;flex:1;min-width:0;min-height:0;background:#85898D}body.kjdraw-active #cv{visibility:hidden}body.kjdraw-active #vc,body.kjdraw-active #vl,body.kjdraw-active #nav,body.kjdraw-active #qp,body.kjdraw-active #start{display:none!important}
+body.kjdraw-active #tabs,body.kjdraw-active #rib,body.kjdraw-active #dt,body.kjdraw-active #pal,body.kjdraw-active #cl,body.kjdraw-active #bt{display:none!important}body.cadcraft-active #cv,body.cadcraft-active #vc,body.cadcraft-active #vl,body.cadcraft-active #nav,body.cadcraft-active #qp,body.cadcraft-active #start{display:none!important}body.cadcraft-active #vp{background:#85898D}body.cadcraft-active #vp>iframe#cadcraft-frame{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}body.kjdraw-active main{flex:1;min-height:0}body.kjdraw-active #vp{display:block;position:relative;flex:1;min-width:0;min-height:0;background:#85898D}body.kjdraw-active #cv{visibility:hidden}body.kjdraw-active #vc,body.kjdraw-active #vl,body.kjdraw-active #nav,body.kjdraw-active #qp,body.kjdraw-active #start{display:none!important}
 #qp{position:absolute;left:12px;top:34px;background:var(--rb);border:1px solid var(--ln);border-radius:3px;padding:6px 10px;min-width:150px;font-size:11px}
 #start{position:absolute;inset:0;background:var(--vb);padding:28px 40px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:22px;align-content:start;z-index:5}#start h3{margin:0 0 8px}
 #start .c{background:var(--rb);border:1px solid var(--ln);border-radius:6px;padding:14px}#start button.l{display:block;width:100%;text-align:left;padding:5px 6px;border-radius:3px}#start button.l:hover{background:var(--hv)}
@@ -369,7 +369,45 @@ qat();docs();startPage();vlbl();tabs();ribbon();bar();$('start').hidden=true;dra
 window.__AQUACAD_EXTERNAL_ENGINE__=window.parent!==window;
 if(window.__AQUACAD_EXTERNAL_ENGINE__){const exit=$('exitCad');if(exit)exit.addEventListener('click',()=>window.parent.postMessage({type:'AQUACAD_EXIT'},location.origin));}
 if(window.__AQUACAD_EXTERNAL_ENGINE__){
- document.body.classList.add('kjdraw-active');
+ // CADCraft lives inside #vp; keep the V3 shell chrome as the only application chrome.
+ const setEngineMode=mode=>{
+  document.body.classList.toggle('cadcraft-active',mode==='cadcraft');
+  document.body.classList.toggle('kjdraw-active',mode==='kjdraw');
+ };
+ const cadcraftFrame=()=>document.getElementById('cadcraft-frame');
+ window.addEventListener('message',event=>{
+  if(event.origin!==location.origin)return;
+  const frame=cadcraftFrame();
+  const data=event.data||{};
+  if(event.source===frame?.contentWindow){
+   if(typeof data.type==='string'&&data.type.startsWith('cadcraft:')){
+    if(data.type==='cadcraft:ready'){
+     const api=frame.contentWindow?.cadcraft;
+     if(api?.request){
+      api.request('ui.set',{
+       showToolsets:false,showPalettes:false,showToolbar:false,showFileTabs:false,
+       showStatusBar:false,showCommandLine:false,showViewcube:false,showLayerList:false,
+       inWindowMenu:false,startTab:false
+      }).catch(error=>window.parent.postMessage({type:'AQUACAD_CADCRAFT_EVENT',payload:{type:'cadcraft:failed',error:String(error)}},location.origin));
+     }
+    }
+    window.parent.postMessage({type:'AQUACAD_CADCRAFT_EVENT',payload:data},location.origin);
+   }
+   return;
+  }
+  if(event.source!==window.parent)return;
+  if(data.type==='AQUACAD_CADCRAFT_MODE'){setEngineMode('cadcraft');return;}
+  if(data.type==='AQUACAD_KJDRAW_MODE'){setEngineMode('kjdraw');return;}
+  if(data.type==='AQUACAD_CADCRAFT_FORWARD'&&frame?.contentWindow){
+   frame.contentWindow.postMessage(data.message,location.origin);return;
+  }
+  if(data.type==='AQUACAD_CADCRAFT_COMMAND'&&frame?.contentWindow?.cadcraft?.request){
+   frame.contentWindow.cadcraft.request('cmdline.input',{text:String(data.text||'')})
+    .then(result=>window.parent.postMessage({type:'AQUACAD_CADCRAFT_EVENT',payload:{type:'cadcraft:command-result',result}},location.origin))
+    .catch(error=>window.parent.postMessage({type:'AQUACAD_CADCRAFT_EVENT',payload:{type:'cadcraft:failed',error:String(error)}},location.origin));
+  }
+ });
+ setEngineMode('kjdraw');
  const sign=$('si');if(sign){sign.textContent='PROJECT LINKED';sign.disabled=true;}
  
  $('minimizeCad')?.addEventListener('click',()=>{rs=2;document.body.classList.remove('rs0','rs1','rs2','tmp');document.body.classList.add('rs2');tabs();ribbon();});
