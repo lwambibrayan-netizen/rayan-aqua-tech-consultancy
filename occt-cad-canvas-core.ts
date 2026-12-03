@@ -114,6 +114,22 @@ export function findObjectSnap(cursor: CanvasPoint, shapes: readonly CanvasShape
   const priority: Record<SnapKind, number> = { endpoint: 0, intersection: 1, midpoint: 2, center: 3, tangent: 4, perpendicular: 5 };
   return candidates.sort((a, b) => a.distancePx - b.distancePx || priority[a.kind] - priority[b.kind])[0] ?? null;
 }
+/** Parse absolute X,Y, relative @X,Y, or polar distance<angle input in metres/degrees. */
+export function parseDynamicInput(value: string, origin?: CanvasPoint): CanvasPoint | null {
+  const raw = value.trim();
+  if (!raw) return null;
+  const polar = raw.match(/^@?(-?\\d+(?:\\.\\d+)?)<(-?\\d+(?:\\.\\d+)?)$/);
+  if (polar) {
+    if (!origin) return null;
+    const length = Number(polar[1]), angle = Number(polar[2]) * Math.PI / 180;
+    return { x: origin.x + length * Math.cos(angle), y: origin.y + length * Math.sin(angle) };
+  }
+  const pair = raw.match(/^(@)?(-?\\d+(?:\\.\\d+)?)[, ]+(-?\\d+(?:\\.\\d+)?)$/);
+  if (!pair) return null;
+  const x = Number(pair[2]), y = Number(pair[3]);
+  if (pair[1]) return origin ? { x: origin.x + x, y: origin.y + y } : null;
+  return { x, y };
+}
 /** Apply angular tracking while preserving the picked segment length. */
 export function constrainPoint(start: CanvasPoint, point: CanvasPoint, ortho: boolean, polar: boolean, polarStepDegrees = 15): CanvasPoint {
   const dx = point.x - start.x, dy = point.y - start.y, length = Math.hypot(dx, dy);
