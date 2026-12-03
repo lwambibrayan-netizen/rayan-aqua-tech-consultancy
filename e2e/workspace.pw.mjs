@@ -80,7 +80,6 @@ test('AquaCAD V3 shell routes real 2D drafting, properties, undo and persistence
 
   const kjCanvas = page.locator('.aquacad-kjdraw-viewport canvas[data-canvas]');
   await expect(kjCanvas).toBeVisible();
-  const kjViewport = page.locator('.aquacad-kjdraw-viewport');
   await expect(kjViewport).toHaveAttribute('data-kjdraw-document-id', /voi|project|00000000/i);
   await expect(kjViewport).toHaveAttribute('data-kjdraw-water-entity-count', '1');
   await expect(kjViewport).toHaveAttribute('data-kjdraw-entity-count', '1');
