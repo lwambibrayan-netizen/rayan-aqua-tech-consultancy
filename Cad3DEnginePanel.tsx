@@ -429,6 +429,12 @@ function findSnap(svg: SVGSVGElement, cursor: Point2D, shapes: Shape[], enabled:
 }
 
 export default function Cad3DEnginePanel({ projectId, projectName, initialData, gisFeatures = [], linkedEpanetInp = '', linkedEpanetSimulation, linkedEpanetIdMap, linkedEpanetUpdatedAt, onSendToEpanet, onSave, onExitWorkspace }: Props) {
+  const cadEngineMode = new URLSearchParams(window.location.search).get('cadEngine') === 'kjdraw' ? 'kjdraw' : 'cadcraft';
+  const [cadcraftReady, setCadcraftReady] = useState(false);
+  const [cadcraftDrawing, setCadcraftDrawing] = useState<{name:string;bytesBase64:string}|null>(() => initialData?.cadcraftDrawing || null);
+  const cadcraftDrawingRef = useRef<{name:string;bytesBase64:string}|null>(initialData?.cadcraftDrawing || null);
+  const cadcraftOpenSentRef = useRef(false);
+  const saveDrawingRef = useRef<(override?:{name:string;bytesBase64:string})=>Promise<void>>(async()=>{});
   const kjdrawEditorRef = useRef<KJDrawEditor | null>(null);
   const waterCadSyncBusyRef = useRef(false);
   const waterCadSyncPendingRef = useRef(false);
@@ -760,6 +766,36 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
     const onShellMessage = (event: MessageEvent) => {
       if (event.source !== v3FrameRef.current?.contentWindow || event.origin !== window.location.origin) return;
       const data = event.data || {};
+      if (data.type === 'AQUACAD_CADCRAFT_EVENT') {
+        const payload = data.payload || {};
+        if (payload.type === 'cadcraft:ready') {
+          setCadcraftReady(true);
+          if (!cadcraftOpenSentRef.current) {
+            cadcraftOpenSentRef.current = true;
+            const bytes = cadcraftDrawingRef.current?.bytesBase64
+              ? Uint8Array.from(atob(cadcraftDrawingRef.current.bytesBase64), character => character.charCodeAt(0))
+              : new TextEncoder().encode(exportDxf([...shapes, ...waterCadToAquaCadShapes(waterCad, calibratedMetresPerUnit || 1)]));
+            const name = cadcraftDrawingRef.current?.name || ((projectName || 'Project Drawing') + '.dxf');
+            v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_CADCRAFT_FORWARD',message:{type:'cadcraft:open',name,bytes}},window.location.origin);
+          }
+          return;
+        }
+        if (payload.type === 'cadcraft:dirty') { setMessage(payload.dirty ? 'CADCraft drawing has unsaved changes.' : 'CADCraft drawing is saved.'); return; }
+        if (payload.type === 'cadcraft:save') {
+          const raw = payload.bytes instanceof ArrayBuffer ? new Uint8Array(payload.bytes) : ArrayBuffer.isView(payload.bytes) ? new Uint8Array(payload.bytes.buffer,payload.bytes.byteOffset,payload.bytes.byteLength) : new Uint8Array();
+          if (!raw.length) { setMessage('CADCraft save returned no drawing bytes; project was not overwritten.'); return; }
+          let binary = '';
+          for (let offset=0; offset<raw.length; offset+=0x8000) binary += String.fromCharCode(...raw.subarray(offset,offset+0x8000));
+          const next = {name:String(payload.name || ((projectName || 'Project Drawing') + '.dxf')),bytesBase64:btoa(binary)};
+          cadcraftDrawingRef.current = next;
+          setCadcraftDrawing(next);
+          void saveDrawingRef.current(next);
+          return;
+        }
+        if (payload.type === 'cadcraft:failed') { setMessage('CADCraft failed: ' + String(payload.error || 'unknown startup error')); return; }
+        if (payload.type === 'cadcraft:command-result' && payload.result?.error) { setMessage('CADCraft command refused: ' + String(payload.result.error)); return; }
+        return;
+      }
       if (data.type === 'AQUACAD_MENU_OPEN') {
         if (!Array.isArray(data.items)) return;
         setShellMenu({
@@ -2080,10 +2116,9 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Terrain routing failed.'); }
   }
 
-  async function saveDrawing() {
-    // Persist the live KJDraw document as the source of truth, not the stale
-    // React compatibility-shape state. Native command-created geometry lives here.
-    const liveDocument = kjdrawEditorRef.current?.document ?? kjdrawProject?.document;
+  async function saveDrawing(cadcraftOverride?:{name:string;bytesBase64:string}) {
+    // CADCraft owns the 2D document in the default mode; KJDraw is an explicit fallback.
+    const liveDocument = cadEngineMode === 'kjdraw' ? (kjdrawEditorRef.current?.document ?? kjdrawProject?.document) : null;
     const drawingShapes = liveDocument ? exportAquaCadShapes(liveDocument) as Shape[] : shapes;
     const geometryIssues = validateCadEntities(drawingShapes);
     if (geometryIssues.length) {
@@ -2111,7 +2146,8 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         coordinateSystem: calibratedMetresPerUnit ? 'calibrated-local-grid' : 'legacy-unscaled-drawing-units',
         calibratedMetresPerUnit,
         viewport: viewBox,
-        kjdrawDocument: kjdrawProject?.document.serialize(),
+        kjdrawDocument: cadEngineMode === 'kjdraw' ? kjdrawProject?.document.serialize() : undefined,
+        cadcraftDrawing: cadcraftOverride || cadcraftDrawingRef.current || cadcraftDrawing || undefined,
         format: 'RayanAqua CAD v3',
         updatedAt: new Date().toISOString(),
       });
@@ -2122,6 +2158,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
       setBusy(false);
     }
   }
+  saveDrawingRef.current = saveDrawing;
 
   function downloadWaterFile(filename: string, content: string, type: string) {
     const url = URL.createObjectURL(new Blob([content], { type }));
@@ -4365,7 +4402,11 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
           .aquacad-kjdraw-viewport .kjwb .canvas-wrap,
           .aquacad-kjdraw-viewport .kjwb .canvas-wrap canvas { min-width: 0; min-height: 0; }
         `}</style>
-        {kjdrawProject && shellViewportElement && createPortal(<div className="aquacad-kjdraw-viewport" data-kjdraw-grid-background="#85898D" data-kjdraw-grid-major-step-m="1" data-kjdraw-grid-minor-step-m="0.2" data-kjdraw-grid-subdivisions="5" data-kjdraw-document-id={kjdrawProject.document.id} data-kjdraw-revision={kjdrawStats.revision} data-kjdraw-entity-count={kjdrawStats.entityCount} data-kjdraw-water-entity-count={waterCadToAquaCadShapes(waterCad, calibratedMetresPerUnit || 1).length} data-selected-water-id={selectedWaterId} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', zIndex: 5, pointerEvents: view === '2d' ? 'auto' : 'none', overflow: 'hidden', display: view === '2d' ? 'block' : 'none', background: '#85898D' }}>
+        {cadEngineMode === 'cadcraft' && shellViewportElement && createPortal(
+          <iframe id="cadcraft-frame" title="CADCraft 2D engine" src="/cadcraft/index.html?host=parent" style={{position:'absolute',inset:0,width:'100%',height:'100%',border:0,zIndex:6,display:view==='2d'?'block':'none',background:'#85898D'}} onLoad={()=>{setCadcraftReady(false);cadcraftOpenSentRef.current=false;v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_CADCRAFT_MODE'},window.location.origin);}} />,
+          shellViewportElement
+        )}
+        {cadEngineMode === 'kjdraw' && kjdrawProject && shellViewportElement && createPortal(<div className="aquacad-kjdraw-viewport" data-kjdraw-grid-background="#85898D" data-kjdraw-grid-major-step-m="1" data-kjdraw-grid-minor-step-m="0.2" data-kjdraw-grid-subdivisions="5" data-kjdraw-document-id={kjdrawProject.document.id} data-kjdraw-revision={kjdrawStats.revision} data-kjdraw-entity-count={kjdrawStats.entityCount} data-kjdraw-water-entity-count={waterCadToAquaCadShapes(waterCad, calibratedMetresPerUnit || 1).length} data-selected-water-id={selectedWaterId} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', zIndex: 5, pointerEvents: view === '2d' ? 'auto' : 'none', overflow: 'hidden', display: view === '2d' ? 'block' : 'none', background: '#85898D' }}>
           <KJDraw ref={kjdrawEditorRef} sdk={kjdrawProject.sdk} document={kjdrawProject.document} locale="en" theme="light" layout="classic" toolbar={true} layers={true} properties={true} grid={true} title="AquaCAD 2D" style={{ width: '100%', height: '100%', backgroundColor: '#85898D' }}
             onReady={editor => {
               kjdrawEditorRef.current = editor;
