@@ -42,6 +42,14 @@ test('AquaCAD V3 shell routes numeric circle, rectangle and polar array geometry
   await expect(page.locator('.aquacad-engine-bridge')).toHaveCSS('opacity', '0');
   await expect(page.locator('.aquacad-engine-bridge .aquacad-shell')).toHaveCount(1);
   await expect(frame.locator('#tabs')).toBeVisible();
+  // The command line is a dedicated docked row below the drawing viewport, not an overlay.
+  await expect(frame.locator('#cl')).toBeVisible();
+  const viewportBox = await frame.locator('#vp').boundingBox();
+  const commandLineBox = await frame.locator('#cl').boundingBox();
+  expect(commandLineBox).not.toBeNull();
+  expect(viewportBox).not.toBeNull();
+  expect(commandLineBox.y).toBeGreaterThanOrEqual(viewportBox.y + viewportBox.height - 1);
+  expect(commandLineBox.height).toBeGreaterThanOrEqual(28);
   await expect(frame.getByRole('tab', { name: 'Home' })).toBeVisible();
   await expect(frame.locator('#ttl')).toContainText('Voi Water Supply E2E');
   await expect(frame.locator('#si')).toBeDisabled();
