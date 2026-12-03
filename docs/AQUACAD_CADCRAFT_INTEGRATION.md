@@ -55,4 +55,4 @@ These are acceptance risks, not reasons to claim the engine cannot be used. Aqua
 
 ## Current implementation stage
 
-This branch records the verified integration contract and acceptance gate. The next implementation slice is the same-origin CADCraft web artifact/build pipeline and host bridge. Do not mount a remote/unpinned CADCraft website, do not replace V3 with the standalone CADCraft UI, and do not claim the POC is integrated until the browser build is actually present and tested.
+This branch records the verified integration contract and acceptance gate. The next implementation slice is the same-origin CADCraft web artifact/build pipeline and host bridge. The workflow installs a prebuilt Trunk binary and publishes the pinned static build only to this preview branch. Do not mount a remote/unpinned CADCraft website, do not replace V3 with the standalone CADCraft UI, and do not claim the POC is integrated until the browser build is actually present and tested.
