@@ -620,6 +620,10 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
   );
   const [snapEnabled, setSnapEnabled] = useState(true);
   const [gridVisible, setGridVisible] = useState(true);
+  const gridVisibleRef = useRef(gridVisible);
+  const calibratedMetresPerUnitRef = useRef(calibratedMetresPerUnit);
+  gridVisibleRef.current = gridVisible;
+  calibratedMetresPerUnitRef.current = calibratedMetresPerUnit;
   const [annotationsVisible, setAnnotationsVisible] = useState(true);
   const [showLineweights, setShowLineweights] = useState(true);
   const [snapModes, setSnapModes] = useState<Record<string, boolean>>(() => Object.fromEntries(RUNNING_SNAP_MODES.map(kind => [kind, true])));
@@ -4345,13 +4349,15 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
               const nativeRender = renderer.render.bind(renderer);
               renderer.render = (() => {
                 const result = nativeRender();
+                if (canvas) canvas.dataset.aquacadGridPaint = gridVisibleRef.current ? 'enabled' : 'disabled';
+                if (!gridVisibleRef.current) return result;
                 const context = renderer.context;
                 const viewWidth = canvas?.clientWidth || editor.element.clientWidth || 1;
                 const viewHeight = canvas?.clientHeight || editor.element.clientHeight || 1;
                 if (viewWidth <= 1 || viewHeight <= 1) return result;
                 const lower = renderer.screenToWorld([0, viewHeight]);
                 const upper = renderer.screenToWorld([viewWidth, 0]);
-                const metresPerDrawingUnit = Math.max(1e-9, calibratedMetresPerUnit || 1);
+                const metresPerDrawingUnit = Math.max(1e-9, calibratedMetresPerUnitRef.current || 1);
                 const minorStep = 0.2 / metresPerDrawingUnit;
                 const majorStep = 1 / metresPerDrawingUnit;
                 const pixelRatio = canvas ? canvas.width / Math.max(1, viewWidth) : 1;
