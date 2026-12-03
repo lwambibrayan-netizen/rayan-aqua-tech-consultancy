@@ -429,7 +429,6 @@ function findSnap(svg: SVGSVGElement, cursor: Point2D, shapes: Shape[], enabled:
 
 export default function Cad3DEnginePanel({ projectId, projectName, initialData, gisFeatures = [], linkedEpanetInp = '', linkedEpanetSimulation, linkedEpanetIdMap, linkedEpanetUpdatedAt, onSendToEpanet, onSave, onExitWorkspace }: Props) {
   const kjdrawEditorRef = useRef<KJDrawEditor | null>(null);
-  const kjdrawOverlayRef = useRef<HTMLDivElement>(null);
   const waterCadSyncBusyRef = useRef(false);
   const waterCadSyncPendingRef = useRef(false);
   const lastWaterSyncFitProjectRef = useRef<KJDrawProjectDocument | null>(null);
@@ -949,11 +948,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         }
         return;
       }
-      if (data.type === 'AQUACAD_OVERLAY_OCCLUSION') {
-        if (kjdrawOverlayRef.current) kjdrawOverlayRef.current.style.visibility = data.open ? 'hidden' : 'visible';
-        return;
-      }
-      if (data.type === 'AQUACAD_VIEWPORT_RECT') {
+if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         const left = Number(data.left), top = Number(data.top), width = Number(data.width), height = Number(data.height);
         if ([left, top, width, height].every(Number.isFinite) && width > 0 && height > 0) {
           // The shell reports viewport coordinates in its own iframe. Convert them
@@ -4296,7 +4291,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
           .aquacad-kjdraw-viewport .kjwb .canvas-wrap { display: block !important; flex: 1 1 auto !important; width: 100% !important; height: 100% !important; min-height: 480px !important; }
           .aquacad-kjdraw-viewport .kjwb .canvas-wrap canvas { display: block !important; width: 100% !important; height: 100% !important; min-height: 480px !important; }
         `}</style>
-        {kjdrawProject && kjdrawViewport.width > 0 && <div ref={kjdrawOverlayRef} className="aquacad-kjdraw-viewport" data-kjdraw-document-id={kjdrawProject.document.id} data-kjdraw-revision={kjdrawStats.revision} data-kjdraw-entity-count={kjdrawStats.entityCount} data-kjdraw-water-entity-count={waterCadToAquaCadShapes(waterCad, calibratedMetresPerUnit || 1).length} data-selected-water-id={selectedWaterId} style={{ position: 'absolute', left: kjdrawViewport.left, top: kjdrawViewport.top, width: kjdrawViewport.width, height: kjdrawViewport.height, zIndex: 4, pointerEvents: 'auto', overflow: 'hidden', display: view === '2d' ? 'block' : 'none' }}>
+        {kjdrawProject && kjdrawViewport.width > 0 && <div className="aquacad-kjdraw-viewport" data-kjdraw-document-id={kjdrawProject.document.id} data-kjdraw-revision={kjdrawStats.revision} data-kjdraw-entity-count={kjdrawStats.entityCount} data-kjdraw-water-entity-count={waterCadToAquaCadShapes(waterCad, calibratedMetresPerUnit || 1).length} data-selected-water-id={selectedWaterId} style={{ position: 'absolute', left: kjdrawViewport.left, top: kjdrawViewport.top, width: kjdrawViewport.width, height: kjdrawViewport.height, zIndex: 4, pointerEvents: 'auto', overflow: 'hidden', display: view === '2d' ? 'block' : 'none' }}>
           <KJDraw ref={kjdrawEditorRef} sdk={kjdrawProject.sdk} document={kjdrawProject.document} locale="en" theme="light" layout="focus" toolbar={false} layers={false} properties={false} grid={true} title="AquaCAD 2D" style={{ width: '100%', height: '100%', backgroundColor: '#85898D' }}
             onReady={editor => {
               kjdrawEditorRef.current = editor;
