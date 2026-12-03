@@ -39,7 +39,7 @@ const finitePoint = (point: Occt2DPoint, label: string) => {
 
 function segmentsOf(entity: Occt2DEntity): Array<readonly [Occt2DPoint, Occt2DPoint]> {
   if (entity.type === 'line') return [[entity.points[0], entity.points[1]]];
-  if (entity.type === 'circle') return [];
+  if (entity.type === 'circle' || entity.type === 'arc') return [];
   if (entity.type === 'rect') {
     const [a, b] = entity.points;
     return [
