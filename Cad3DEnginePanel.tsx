@@ -4475,7 +4475,6 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         {cadEngineMode === 'occt' && shellViewportElement && createPortal(
           <Occt2DDraftingViewport
             targetWindow={shellViewportElement.ownerDocument.defaultView!}
-            hostOrigin={window.location.origin}
             initialShapes={shapes}
             onShapesChange={next => setShapes(next)}
             onSave={() => { void saveDrawingRef.current(); }}
