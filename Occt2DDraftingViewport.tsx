@@ -4,7 +4,7 @@ import { buildOcct2DGeometry, type Occt2DEntity, type Occt2DPoint } from './occt
 import { getOcctWorker } from './occt-kernel';
 import { acceptOcctCommandPoint, beginOcctCommand, resolveOcctCommand, type OcctCommandSession } from './occt-cad-command-core';
 import { commitOcct2DEntities, createOcct2DDocumentStore, redoOcct2DDocument, undoOcct2DDocument } from './occt-2d-document';
-type Shape = { id: string; type: 'line' | 'polyline' | 'rect' | 'circle'; points: Occt2DPoint[]; radius?: number; bulges?: number[]; layer: string; closed?: boolean; };
+type Shape = { id: string; type: 'line' | 'polyline' | 'rect' | 'circle' | 'arc'; points: Occt2DPoint[]; radius?: number; startAngle?: number; endAngle?: number; bulges?: number[]; layer: string; closed?: boolean; };
 
 type Props = {
   targetWindow: Window;
@@ -157,7 +157,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
   useEffect(() => {
     let cancelled = false;
     let nextRelease: (() => Promise<void>) | null = null;
-    const entities = shapesRef.current.filter(shape => !(shape.type === 'polyline' && (shape.bulges ?? []).some(value => Math.abs(value) > 1e-12))).map(toOcctEntity).filter((item): item is Occt2DEntity => item !== null);
+    const entities = shapesRef.current.map(toOcctEntity).filter((item): item is Occt2DEntity => item !== null);
     if (!entities.length) {
       pathsRef.current = [];
       setGeometryReady(true);
