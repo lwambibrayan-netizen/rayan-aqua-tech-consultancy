@@ -45,7 +45,8 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
   const toolRef = useRef<Tool>('select');
   const commandSessionRef = useRef<OcctCommandSession | null>(null);
   const panRef = useRef({ x: 0, y: 0, dragging: false, lastX: 0, lastY: 0 });
-  const viewRef = useRef({ scale: 48, ox: 0, oy: 0 });\n  const cursorWorldRef = useRef<Occt2DPoint | null>(null);
+  const viewRef = useRef({ scale: 48, ox: 0, oy: 0 });
+  const cursorWorldRef = useRef<Occt2DPoint | null>(null);
   const [status, setStatus] = useState('Open CASCADE 2D drafting ready.');
   const [tool, setTool] = useState<Tool>('select');
   const [geometryReady, setGeometryReady] = useState(false);
