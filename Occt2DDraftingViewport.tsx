@@ -4,7 +4,7 @@ import { buildOcct2DGeometry, type Occt2DEntity, type Occt2DPoint } from './occt
 import { getOcctWorker } from './occt-kernel';
 import { acceptOcctCommandPoint, beginOcctCommand, resolveOcctCommand, type OcctCommandSession } from './occt-cad-command-core';
 import { commitOcct2DEntities, createOcct2DDocumentStore, redoOcct2DDocument, undoOcct2DDocument } from './occt-2d-document';
-import { adaptiveGrid, canvasToWorld, constrainPoint, findObjectSnap, parseDynamicInput, selectAtPoint, selectByWindow, worldToCanvas, zoomAt, type CanvasShape } from './occt-cad-canvas-core';
+import { adaptiveGrid, canvasToWorld, constrainPoint, findObjectSnap, fitViewToShapes, parseDynamicInput, selectAtPoint, selectByWindow, worldToCanvas, zoomAt, type CanvasShape } from './occt-cad-canvas-core';
 type Shape = { id: string; type: 'line' | 'polyline' | 'rect' | 'circle'; points: Occt2DPoint[]; radius?: number; bulges?: number[]; layer: string; closed?: boolean; };
 
 type Props = {
@@ -113,17 +113,9 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       setStatus('Drawing entities cleared.'); return;
     }
     if (command === 'ZOOM' && ['E', 'A'].includes((args[0] || 'E').toUpperCase())) {
-      const points = shapesRef.current.flatMap(shape => shape.points || []);
-      if (points.length) {
-        const minX = Math.min(...points.map(point => point.x)), maxX = Math.max(...points.map(point => point.x));
-        const minY = Math.min(...points.map(point => point.y)), maxY = Math.max(...points.map(point => point.y));
-        const canvas = canvasRef.current;
-        const width = canvas?.clientWidth || 800, height = canvas?.clientHeight || 600;
-        const spanX = Math.max(1, maxX - minX), spanY = Math.max(1, maxY - minY);
-        const scale = Math.max(2, Math.min(500, Math.min(width / (spanX * 1.2), height / (spanY * 1.2))));
-        viewRef.current = { scale, ox: -(minX + maxX) * 0.5 * scale, oy: (minY + maxY) * 0.5 * scale };
-      } else viewRef.current = { scale: 48, ox: 0, oy: 0 };
-      setStatus('Zoom extents applied.'); return;
+      const canvas = canvasRef.current;
+      viewRef.current = fitViewToShapes(shapesRef.current as CanvasShape[], canvas?.clientWidth || 800, canvas?.clientHeight || 600);
+      setStatus('Zoom extents applied.'); render(); return;
     }
     setStatus('Command not yet connected to OCCT 2D: ' + command);
   }, [onSave, onShapesChange, publish, setActiveTool]);
