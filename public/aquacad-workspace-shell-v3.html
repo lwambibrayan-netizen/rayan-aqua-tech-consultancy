@@ -375,8 +375,27 @@ if(window.__AQUACAD_EXTERNAL_ENGINE__){
  const setEngineMode=mode=>{
   document.body.classList.toggle('cadcraft-active',mode==='cadcraft');
   document.body.classList.toggle('kjdraw-active',mode==='kjdraw');
+  const frame=ensureCadCraftFrame();
+  frame.style.visibility=mode==='cadcraft'?'visible':'hidden';
+  frame.style.pointerEvents=mode==='cadcraft'?'auto':'none';
  };
  const cadcraftFrame=()=>document.getElementById('cadcraft-frame');
+ // Start CADCraft while the V3 shell is opening, not after the user switches to 2D.
+ // The iframe owns its own module map, so preloading assets in the shell alone
+ // cannot initialize the WebAssembly runtime inside CADCraft.
+ const ensureCadCraftFrame=()=>{
+  let frame=cadcraftFrame();
+  if(frame)return frame;
+  frame=document.createElement('iframe');
+  frame.id='cadcraft-frame';
+  frame.title='CADCraft 2D Engine';
+  frame.src='/cadcraft/index.html';
+  frame.loading='eager';
+  frame.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;visibility:hidden;pointer-events:none';
+  $('vp').appendChild(frame);
+  return frame;
+ };
+ const warmedCadCraftFrame=ensureCadCraftFrame();
  window.addEventListener('message',event=>{
   if(event.origin!==location.origin)return;
   const frame=cadcraftFrame();
