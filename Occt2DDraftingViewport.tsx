@@ -329,6 +329,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       return;
     }
     commandSessionRef.current = beginOcctCommand(toolRef.current === 'rect' ? 'rectangle' : toolRef.current);
+    if (result.status !== 'complete') return;
     const entity = result.entity;
     const nextShape: Shape = {
       id: entity.id,
