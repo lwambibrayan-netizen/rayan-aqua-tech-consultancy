@@ -1,0 +1,72 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { EdgeData, ShapeHandle } from 'occt-wasm';
+
+const { getOcctWorker } = vi.hoisted(() => ({ getOcctWorker: vi.fn() }));
+vi.mock('../occt-kernel', () => ({ getOcctWorker }));
+
+import { buildOcct2DGeometry, type Occt2DEntity } from '../occt-2d-drafting';
+
+describe('OCCT 2D drafting geometry adapter', () => {
+  const edgeData: EdgeData = {
+    points: new Float32Array([0, 0, 0, 1000, 0, 0, 1000, 1000, 0]),
+    edgeGroups: new Int32Array([0, 3, 11]),
+    pointCount: 9,
+    edgeCount: 1,
+  };
+  const worker = {
+    makeLineEdge: vi.fn(async () => 21 as ShapeHandle),
+    makeCircleEdge: vi.fn(async () => 22 as ShapeHandle),
+    makeCompound: vi.fn(async () => 30 as ShapeHandle),
+    wireframe: vi.fn(async () => edgeData),
+    release: vi.fn(async () => undefined),
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getOcctWorker.mockResolvedValue(worker);
+  });
+
+  it('creates analytic OCCT line edges in millimetres from metre drawing coordinates', async () => {
+    const entities: Occt2DEntity[] = [{
+      id: 'pipe-axis', type: 'line', points: [{ x: 1.25, y: -0.5 }, { x: 4.25, y: 2.5 }],
+    }];
+    const result = await buildOcct2DGeometry(entities);
+    expect(worker.makeLineEdge).toHaveBeenCalledWith(
+      { x: 1250, y: -500, z: 0 }, { x: 4250, y: 2500, z: 0 },
+    );
+    expect(worker.makeCompound).toHaveBeenCalledWith([21]);
+    expect(result.shape).toBe(30);
+    expect(result.edgePaths[0]).toEqual([{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }]);
+    expect(result.edgeCount).toBe(1);
+    await result.release();
+    expect(worker.release).toHaveBeenCalledWith(30);
+  });
+
+  it('creates a true circular edge and four independent rectangle edges', async () => {
+    await buildOcct2DGeometry([{ id: 'c1', type: 'circle', center: { x: 2, y: 3 }, radius: 0.4 }]);
+    expect(worker.makeCircleEdge).toHaveBeenCalledWith(
+      { x: 2000, y: 3000, z: 0 }, { x: 0, y: 0, z: 1 }, 400,
+    );
+    worker.makeLineEdge.mockClear();
+    await buildOcct2DGeometry([{ id: 'r1', type: 'rect', points: [{ x: 0, y: 0 }, { x: 2, y: 1 }] }]);
+    expect(worker.makeLineEdge).toHaveBeenCalledTimes(4);
+  });
+
+  it('rejects zero-length geometry and unsupported bulged polylines instead of degrading them silently', async () => {
+    await expect(buildOcct2DGeometry([
+      { id: 'bad', type: 'line', points: [{ x: 1, y: 1 }, { x: 1, y: 1 }] },
+    ])).rejects.toThrow(/Zero-length/);
+    await expect(buildOcct2DGeometry([
+      { id: 'arc-poly', type: 'polyline', points: [{ x: 0, y: 0 }, { x: 1, y: 1 }], bulges: [0.5] },
+    ])).rejects.toThrow(/bulged polyline/);
+  });
+
+  it('releases partially built geometry when OCCT reports a failure', async () => {
+    worker.wireframe.mockRejectedValueOnce(new Error('tessellation failed'));
+    await expect(buildOcct2DGeometry([
+      { id: 'l1', type: 'line', points: [{ x: 0, y: 0 }, { x: 1, y: 0 }] },
+    ])).rejects.toThrow('tessellation failed');
+    expect(worker.release).toHaveBeenCalledWith(30);
+    expect(worker.release).toHaveBeenCalledWith(21);
+  });
+});
