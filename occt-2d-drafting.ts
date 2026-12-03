@@ -14,6 +14,7 @@ export type Occt2DPoint = Readonly<{ x: number; y: number }>;
 export type Occt2DEntity =
   | Readonly<{ id: string; type: 'line'; points: readonly [Occt2DPoint, Occt2DPoint] }>
   | Readonly<{ id: string; type: 'circle'; center: Occt2DPoint; radius: number }>
+  | Readonly<{ id: string; type: 'arc'; center: Occt2DPoint; radius: number; startAngle: number; endAngle: number }>
   | Readonly<{ id: string; type: 'rect'; points: readonly [Occt2DPoint, Occt2DPoint] }>
   | Readonly<{ id: string; type: 'polyline'; points: readonly Occt2DPoint[]; closed?: boolean; bulges?: readonly number[] }>;
 
@@ -49,15 +50,10 @@ function segmentsOf(entity: Occt2DEntity): Array<readonly [Occt2DPoint, Occt2DPo
       [{ x: a.x, y: b.y }, a],
     ];
   }
-  if ((entity.bulges ?? []).some(value => Math.abs(value) > 1e-12)) {
-    throw new Error('OCCT 2D adapter does not yet accept bulged polyline segments; preserve them in the native drawing document until arc conversion is enabled.');
-  }
   const segments: Array<readonly [Occt2DPoint, Occt2DPoint]> = [];
-  for (let index = 0; index < entity.points.length - 1; index++) {
-    segments.push([entity.points[index], entity.points[index + 1]]);
-  }
-  if (entity.closed && entity.points.length > 2) {
-    segments.push([entity.points[entity.points.length - 1], entity.points[0]]);
+  const segmentCount = entity.closed ? entity.points.length : entity.points.length - 1;
+  for (let index = 0; index < segmentCount; index++) {
+    segments.push([entity.points[index], entity.points[(index + 1) % entity.points.length]]);
   }
   return segments;
 }
@@ -92,22 +88,46 @@ export async function buildOcct2DGeometry(entities: readonly Occt2DEntity[]): Pr
   try {
     for (const entity of entities) {
       if (!entity.id) throw new Error('Every 2D entity must have a stable drawing ID.');
-      if (entity.type === 'circle') {
+      if (entity.type === 'circle' || entity.type === 'arc') {
         finitePoint(entity.center, 'Circle centre');
-        if (!Number.isFinite(entity.radius) || entity.radius <= 0) {
-          throw new Error('Circle radius must be finite and greater than zero.');
+        if (!Number.isFinite(entity.radius) || entity.radius <= 0) throw new Error('Circle radius must be finite and greater than zero.');
+        if (entity.type === 'circle') {
+          edges.push(await worker.kernel.makeCircleEdge(toKernelPoint(entity.center), { x: 0, y: 0, z: 1 }, entity.radius * MM_PER_METRE));
+        } else {
+          if (![entity.startAngle, entity.endAngle].every(Number.isFinite)) throw new Error('Arc angles must be finite.');
+          const sweep = entity.endAngle - entity.startAngle;
+          if (Math.abs(sweep) <= 1e-12 || Math.abs(sweep) >= Math.PI * 2 - 1e-12) throw new Error('An arc must span more than zero and less than one full revolution.');
+          const clockwise = sweep < 0;
+          const normal = clockwise ? { x: 0, y: 0, z: -1 } : { x: 0, y: 0, z: 1 };
+          const startAngle = clockwise ? -entity.startAngle : entity.startAngle;
+          edges.push(await worker.kernel.makeCircleArc(toKernelPoint(entity.center), normal, entity.radius * MM_PER_METRE, startAngle, startAngle + Math.abs(sweep)));
         }
-        edges.push(await worker.kernel.makeCircleEdge(toKernelPoint(entity.center), { x: 0, y: 0, z: 1 }, entity.radius * MM_PER_METRE));
         continue;
       }
       const segments = segmentsOf(entity);
-      for (const [start, end] of segments) {
+      for (let index = 0; index < segments.length; index++) {
+        const [start, end] = segments[index];
         finitePoint(start, 'Start point');
         finitePoint(end, 'End point');
         if (Math.hypot(end.x - start.x, end.y - start.y) <= 1e-12) {
           throw new Error('Zero-length 2D edges are not valid drawing geometry.');
         }
-        edges.push(await worker.kernel.makeLineEdge(toKernelPoint(start), toKernelPoint(end)));
+        const bulge = entity.type === 'polyline' ? (entity.bulges?.[index] ?? 0) : 0;
+        if (!Number.isFinite(bulge)) throw new Error('Polyline bulge values must be finite.');
+        if (Math.abs(bulge) <= 1e-12) {
+          edges.push(await worker.kernel.makeLineEdge(toKernelPoint(start), toKernelPoint(end)));
+        } else {
+          const dx = end.x - start.x, dy = end.y - start.y;
+          const chord = Math.hypot(dx, dy);
+          const sweep = 4 * Math.atan(bulge);
+          const offset = chord * (1 - bulge * bulge) / (4 * bulge);
+          const center = { x: (start.x + end.x) / 2 - (dy / chord) * offset, y: (start.y + end.y) / 2 + (dx / chord) * offset };
+          const radius = Math.hypot(start.x - center.x, start.y - center.y);
+          const clockwise = sweep < 0;
+          const normal = clockwise ? { x: 0, y: 0, z: -1 } : { x: 0, y: 0, z: 1 };
+          const startAngle = Math.atan2((clockwise ? -1 : 1) * (start.y - center.y), start.x - center.x);
+          edges.push(await worker.kernel.makeCircleArc(toKernelPoint(center), normal, radius * MM_PER_METRE, startAngle, startAngle + Math.abs(sweep)));
+        }
       }
     }
     if (!edges.length) throw new Error('The drawing contains no supported 2D edges.');
