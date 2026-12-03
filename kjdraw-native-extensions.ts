@@ -230,11 +230,11 @@ export async function executeAquaCadNativeCommandInput(editor:KJDrawEditor,value
   const tokens=value.trim().split(/\s+/).filter(Boolean),command=(tokens.shift()??'').toUpperCase();
   const selected=[...editor.getSelection()],run=(id:string,args:Record<string,unknown>)=>editor.execute(id,args);
   let state=promptStates.get(editor);
-  if(['CIRCLE','C'].includes(command)&&!tokens.length){promptStates.set(editor,{kind:'circle',step:'center'});return true;}
-  if(['RECTANGLE','RECTANG','REC'].includes(command)&&!tokens.length){promptStates.set(editor,{kind:'rectangle',step:'corner'});return true;}
-  if(['ARRAYPOLAR','POLARARRAY'].includes(command)&&!tokens.length){
+  if(['CIRCLE','C'].includes(command)&&!state){state={kind:'circle',step:'center'};promptStates.set(editor,state);if(!tokens.length)return true;}
+  if(['RECTANGLE','RECTANG','REC'].includes(command)&&!state){state={kind:'rectangle',step:'corner'};promptStates.set(editor,state);if(!tokens.length)return true;}
+  if(['ARRAYPOLAR','POLARARRAY'].includes(command)&&!state){
     if(!selected.length)throw new Error('Select one or more source objects first, then run POLAR ARRAY.');
-    promptStates.set(editor,{kind:'polar',step:'center',ids:selected});return true;
+    state={kind:'polar',step:'center',ids:selected};promptStates.set(editor,state);if(!tokens.length)return true;
   }
   if(state){
     if(state.kind==='circle'){
