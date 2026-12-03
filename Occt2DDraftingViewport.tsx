@@ -69,7 +69,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
   const execute = useCallback((raw: string) => {
     const input = raw.trim();
     if (!input) return;
-    const [name, ...args] = input.split(/\\s+/);
+    const [name, ...args] = input.split(/\s+/);
     const command = name.toUpperCase();
     const spec = resolveOcctCommand(input);
     if (spec) { setActiveTool(spec.id === 'rectangle' ? 'rect' : spec.id); return; }
