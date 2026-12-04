@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pathArrayDraftEntities, polarArrayDraftEntities, type DraftEntity } from '../occt-cad-edit-operations';
+import { pathArrayDraftEntities, polarArrayDraftEntities, stretchDraftEntities, type DraftEntity } from '../occt-cad-edit-operations';
 
 const source: DraftEntity = { id:'source', type:'line', points:[{x:1,y:0},{x:2,y:0}], layer:'0' };
 let id=0;
@@ -28,6 +28,12 @@ describe('OCCT array operations',()=>{
     const result=pathArrayDraftEntities([source,path],['source'],'path',2,true,nextId);
     expect(result[2].points[0].x).toBeCloseTo(0,8);
     expect(result[2].points[0].y).toBeCloseTo(11,8);
+  });
+
+  it('stretches only vertices inside the crossing window',()=>{
+    const polyline:DraftEntity={id:'poly',type:'polyline',points:[{x:0,y:0},{x:5,y:0},{x:10,y:0}],layer:'0'};
+    const result=stretchDraftEntities([polyline],['poly'],{minX:4,minY:-1,maxX:6,maxY:1},0,2);
+    expect(result[0].points).toEqual([{x:0,y:0},{x:5,y:2},{x:10,y:0}]);
   });
 
   it('rejects invalid counts and missing path geometry',()=>{
