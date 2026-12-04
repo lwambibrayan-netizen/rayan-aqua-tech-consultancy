@@ -114,24 +114,36 @@ export function beginAquaCadCommand(command: string | CadCommandDefinition): Aqu
 function parsePromptValue(step: CadPromptStep, raw: string): CadCommandValue | null {
   const value = raw.trim();
   if (!value) return step.optional ? '' : null;
+
+  // CAD keywords are valid at point/distance prompts too (e.g. CIRCLE > Diameter).
+  if (step.keywords?.length) {
+    const key = value.toUpperCase();
+    const found = step.keywords.find(item => item === key || item.startsWith(key));
+    if (found) return found;
+  }
+
   if (step.kind === 'point') {
+    const polar = value.match(/^@([+-]?(?:\d+(?:\.\d*)?|\.\d+))<([+-]?(?:\d+(?:\.\d*)?|\.\d+))$/);
+    if (polar) {
+      const distance = Number(polar[1]), angle = Number(polar[2]) * Math.PI / 180;
+      if (Number.isFinite(distance) && distance > 0 && Number.isFinite(angle)) {
+        return { x: distance * Math.cos(angle), y: distance * Math.sin(angle), relative: true };
+      }
+      return null;
+    }
     const match = value.match(/^(@)?([+-]?(?:\d+(?:\.\d*)?|\.\d+)),([+-]?(?:\d+(?:\.\d*)?|\.\d+))$/);
     if (!match) return null;
-    const x=Number(match[2]), y=Number(match[3]);
-    return Number.isFinite(x)&&Number.isFinite(y) ? {x,y,...(match[1]?{relative:true}:{})} : null;
+    const x = Number(match[2]), y = Number(match[3]);
+    return Number.isFinite(x) && Number.isFinite(y) ? { x, y, ...(match[1] ? { relative: true } : {}) } : null;
   }
   if (step.kind === 'distance' || step.kind === 'angle' || step.kind === 'integer') {
-    const number=Number(value);
-    if (!Number.isFinite(number) || (step.kind==='distance'&&number<=0) || (step.kind==='integer'&&(!Number.isInteger(number)||number<1))) return null;
+    const number = Number(value);
+    if (!Number.isFinite(number) || (step.kind === 'distance' && number <= 0) || (step.kind === 'integer' && (!Number.isInteger(number) || number < 1))) return null;
     return number;
   }
-  if (step.kind === 'keyword') {
-    const key=value.toUpperCase();
-    const found=step.keywords?.find(item=>item===key||item.startsWith(key));
-    return found ?? null;
-  }
+  if (step.kind === 'keyword') return null;
   if (step.kind === 'selection') {
-    const ids=value.split(/[ ,]+/).filter(Boolean);
+    const ids = value.split(/[ ,]+/).filter(Boolean);
     return ids.length ? ids : null;
   }
   return value;
