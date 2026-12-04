@@ -4,6 +4,7 @@ import { buildOcct2DGeometry, type Occt2DEntity, type Occt2DPoint } from './occt
 import { getOcctWorker } from './occt-kernel';
 import { acceptOcctCommandPoint, beginOcctCommand, resolveOcctCommand, type OcctCommandSession } from './occt-cad-command-core';
 import { commitOcct2DEntities, createOcct2DDocumentStore, redoOcct2DDocument, undoOcct2DDocument } from './occt-2d-document';
+import { moveDraftEntities, copyDraftEntities, rotateDraftEntities, mirrorDraftEntities, scaleDraftEntities, rectangularArrayDraftEntities, offsetDraftLine, trimDraftLine, extendDraftLine, eraseDraftEntities } from './occt-cad-edit-operations';
 import { adaptiveGrid, canvasToWorld, constrainPoint, findObjectSnap, fitViewToShapes, parseDynamicInput, selectAtPoint, selectByWindow, worldToCanvas, zoomAt, type CanvasShape } from './occt-cad-canvas-core';
 type Shape = { id: string; type: 'line' | 'polyline' | 'rect' | 'circle'; points: Occt2DPoint[]; radius?: number; bulges?: number[]; layer: string; closed?: boolean; };
 
@@ -40,6 +41,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
   const documentStoreRef = useRef(createOcct2DDocumentStore(initialShapes));
   const toolRef = useRef<Tool>('select');
   const commandSessionRef = useRef<OcctCommandSession | null>(null);
+  const editSessionRef = useRef<{ command:string; stage:number; ids:string[]; base?:Occt2DPoint; axisStart?:Occt2DPoint; distance?:number } | null>(null);
   const panRef = useRef({ x: 0, y: 0, dragging: false, lastX: 0, lastY: 0 });
   const viewRef = useRef({ scale: 48, ox: 0, oy: 0 });
   const cursorWorldRef = useRef<Occt2DPoint | null>(null);
@@ -79,6 +81,33 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     if (!input) return;
     const [name, ...args] = input.split(/\s+/);
     const command = name.toUpperCase();
+    const editCommand = command.toUpperCase();
+    const selected = [...selectedIdsRef.current].filter(id => !id.startsWith('water-'));
+    if (editCommand === 'ERASE' || editCommand === 'DELETE' || editCommand === 'E') {
+      if (!selected.length) { setStatus('ERASE: select drawing objects first.'); return; }
+      publish(eraseDraftEntities(shapesRef.current, selected).map(entity => ({...entity,points:[...entity.points]})) as Shape[]);
+      selectedIdsRef.current.clear(); setSelectionVersion(value=>value+1); setStatus('Erased '+selected.length+' drawing object(s).'); return;
+    }
+    if (['MOVE','M','COPY','CO','ROTATE','RO','MIRROR','MI','SCALE','SC','OFFSET','O','TRIM','TR','EXTEND','EX','ARRAY','ARRAYRECT'].includes(editCommand)) {
+      if (!selected.length) { setStatus(editCommand+': select drawing objects first, then run the command.'); return; }
+      const operation = ({M:'MOVE',CO:'COPY',RO:'ROTATE',MI:'MIRROR',SC:'SCALE',O:'OFFSET',TR:'TRIM',EX:'EXTEND',ARRAYRECT:'ARRAY'} as Record<string,string>)[editCommand] || editCommand;
+      if (operation === 'TRIM' || operation === 'EXTEND') {
+        if (selected.length < 2) { setStatus(operation+': select a boundary and a target entity first.'); return; }
+        editSessionRef.current = {command:operation,stage:0,ids:selected};
+        setStatus(operation+': click the portion of the target to '+(operation==='TRIM'?'remove':'extend')+'.');
+      } else if (operation === 'OFFSET') {
+        editSessionRef.current = {command:operation,stage:0,ids:selected};
+        setStatus('OFFSET: enter a positive distance in the dynamic input field.');
+      } else if (operation === 'ARRAY') {
+        editSessionRef.current = {command:operation,stage:0,ids:selected};
+        setStatus('ARRAY: enter rows,columns,row-spacing,column-spacing in the dynamic input field.');
+      } else {
+        editSessionRef.current = {command:operation,stage:0,ids:selected};
+        setStatus(operation+': specify '+(operation==='MIRROR'?'first point of mirror axis':'base point')+'.');
+      }
+      setDynamicEntry('');
+      return;
+    }
     const spec = resolveOcctCommand(input);
     if (spec) { setActiveTool(spec.id === 'rectangle' ? 'rect' : spec.id); return; }
     if (command === 'U' || command === 'UNDO') {
@@ -344,6 +373,46 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     canvasRef.current?.focus();
     let point = screenToWorld(event.nativeEvent.offsetX, event.nativeEvent.offsetY);
     cursorWorldRef.current = point; setCursorReadout(point);
+    const edit = editSessionRef.current;
+    if (edit) {
+      if (edit.command === 'TRIM' || edit.command === 'EXTEND') {
+        const boundary = shapesRef.current.find(shape=>shape.id===edit.ids[0]);
+        const target = shapesRef.current.find(shape=>shape.id===edit.ids[1]);
+        if (!boundary || !target) { editSessionRef.current=null; setStatus('Edit selection changed; command cancelled.'); return; }
+        try {
+          const changed = edit.command==='TRIM' ? trimDraftLine(target,boundary,point) : extendDraftLine(target,boundary,point);
+          const next = shapesRef.current.filter(shape=>shape.id!==target.id);
+          if (changed) next.push({...changed,points:[...changed.points]} as Shape);
+          publish(next); editSessionRef.current=null; setStatus(edit.command+' completed through OCCT drawing edit transaction.');
+        } catch(error) { setStatus(error instanceof Error?error.message:String(error)); }
+        render(); return;
+      }
+      if (edit.command === 'OFFSET') {
+        if (edit.stage===1) {
+          const source=shapesRef.current.find(shape=>shape.id===edit.ids[0]);
+          if (!source) {editSessionRef.current=null;setStatus('Offset source no longer exists.');return;}
+          try { const created=offsetDraftLine(source,edit.distance??0,point,()=> 'occt-'+crypto.randomUUID()); publish([...shapesRef.current,{...created,points:[...created.points]} as Shape]); editSessionRef.current=null;setStatus('OFFSET completed.'); }
+          catch(error){setStatus(error instanceof Error?error.message:String(error));}
+          render();return;
+        }
+      } else if (edit.command === 'ARRAY') {
+        // Array parameters are supplied through the dynamic input field.
+      } else if (edit.command==='MOVE'||edit.command==='COPY'||edit.command==='MIRROR') {
+        if (edit.stage===0) { editSessionRef.current={...edit,stage:1,base:point,axisStart:point}; setStatus(edit.command+': specify second point.'); render(); return; }
+        try {
+          const next = edit.command==='MOVE'
+            ? moveDraftEntities(shapesRef.current,edit.ids,point.x-(edit.base?.x??0),point.y-(edit.base?.y??0))
+            : edit.command==='COPY'
+              ? copyDraftEntities(shapesRef.current,edit.ids,point.x-(edit.base?.x??0),point.y-(edit.base?.y??0),()=> 'occt-'+crypto.randomUUID())
+              : mirrorDraftEntities(shapesRef.current,edit.ids,edit.axisStart??edit.base??point,point);
+          publish(next.map(entity=>({...entity,points:[...entity.points]})) as Shape[]); editSessionRef.current=null;setStatus(edit.command+' completed.');
+        } catch(error){setStatus(error instanceof Error?error.message:String(error));}
+        render();return;
+      } else if (edit.command==='ROTATE'||edit.command==='SCALE') {
+        if (edit.stage===0) { editSessionRef.current={...edit,stage:1,base:point}; setStatus(edit.command+': enter '+(edit.command==='ROTATE'?'rotation angle in degrees':'scale factor')+'.'); render(); return; }
+      }
+      if (edit.command==='OFFSET' && edit.stage===0) { setStatus('OFFSET: enter distance before selecting the side.'); render(); return; }
+    }
     if (toolRef.current === 'select') {
       snapRef.current = null;
       selectionDragRef.current = { start: point, end: point };
@@ -449,6 +518,34 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
 
   const submitDynamicEntry = () => {
     const raw = dynamicEntry.trim();
+    const edit = editSessionRef.current;
+    if (edit) {
+      const values = raw.split(',').map(value=>Number(value.trim()));
+      if (edit.command==='OFFSET' && edit.stage===0) {
+        const distance=Number(raw);
+        if (!Number.isFinite(distance)||distance<=0) {setStatus('OFFSET distance must be greater than zero.');return;}
+        editSessionRef.current={...edit,stage:1,distance};setDynamicEntry('');setStatus('OFFSET: click the side where the parallel entity should be created.');return;
+      }
+      if (edit.command==='ROTATE'||edit.command==='SCALE') {
+        const amount=Number(raw);
+        if (!Number.isFinite(amount)||(edit.command==='SCALE'&&amount<=0)) {setStatus('Enter a valid '+(edit.command==='ROTATE'?'angle':'positive scale factor')+'.');return;}
+        try {
+          const next=edit.command==='ROTATE'
+            ? rotateDraftEntities(shapesRef.current,edit.ids,edit.base??{x:0,y:0},amount)
+            : scaleDraftEntities(shapesRef.current,edit.ids,edit.base??{x:0,y:0},amount);
+          publish(next.map(entity=>({...entity,points:[...entity.points]})) as Shape[]);editSessionRef.current=null;setDynamicEntry('');setStatus(edit.command+' completed.');
+        } catch(error){setStatus(error instanceof Error?error.message:String(error));}
+        render();return;
+      }
+      if (edit.command==='ARRAY') {
+        if(values.length!==4||values.some(value=>!Number.isFinite(value))) {setStatus('ARRAY format: rows,columns,row-spacing,column-spacing.');return;}
+        try {
+          const next=rectangularArrayDraftEntities(shapesRef.current,edit.ids,values[0],values[1],values[2],values[3],()=> 'occt-'+crypto.randomUUID());
+          publish(next.map(entity=>({...entity,points:[...entity.points]})) as Shape[]);editSessionRef.current=null;setDynamicEntry('');setStatus('Rectangular array created.');
+        } catch(error){setStatus(error instanceof Error?error.message:String(error));}
+        render();return;
+      }
+    }
     if (!raw || toolRef.current === 'select') return;
     const session = commandSessionRef.current ?? beginOcctCommand(toolRef.current === 'rect' ? 'rectangle' : toolRef.current);
     const previous = session.points[session.points.length - 1];
@@ -484,7 +581,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     <canvas ref={canvasRef} aria-label="Open CASCADE 2D model space" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerCancel} onWheel={wheel} onKeyDown={keyDown} onContextMenu={event => event.preventDefault()} tabIndex={0} style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none', cursor: panRef.current.dragging ? 'grabbing' : 'crosshair', outline: 'none' }} />
     <div style={{ position: 'absolute', left: 10, bottom: 8, padding: '4px 7px', background: '#e8ecefdd', color: '#1b2832', borderRadius: 3, font: '12px Arial', pointerEvents: 'none' }}>{status}</div>
     {dynamicInputEnabled && cursorReadout && <div aria-label="Drawing coordinate readout" style={{ position: 'absolute', left: 12, top: 10, padding: '5px 8px', background: '#f4f6f8e8', color: '#17232c', border: '1px solid #65727b', borderRadius: 3, font: '12px ui-monospace, monospace', pointerEvents: 'none' }}>X {cursorReadout.x.toFixed(3)} m  Y {cursorReadout.y.toFixed(3)} m{commandSessionRef.current?.points.length ? (() => { const start = commandSessionRef.current!.points[commandSessionRef.current!.points.length - 1]; const current = cursorReadout; return '  L ' + Math.hypot(current.x - start.x, current.y - start.y).toFixed(3) + ' m  A ' + (Math.atan2(current.y - start.y, current.x - start.x) * 180 / Math.PI).toFixed(1) + '°'; })() : ''}{snapRef.current ? '  ' + snapRef.current.kind.toUpperCase() : ''}</div>}
-    {dynamicInputEnabled && tool !== 'select' && <input aria-label="Dynamic coordinate or polar input" value={dynamicEntry} onChange={event => setDynamicEntry(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); submitDynamicEntry(); } if (event.key === 'Escape') setDynamicEntry(''); }} placeholder="X,Y or @distance<angle" style={{ position: 'absolute', left: 12, top: 42, width: 210, padding: '5px 7px', background: '#f4f6f8ee', color: '#17232c', border: '1px solid #65727b', borderRadius: 3, font: '12px ui-monospace, monospace' }} />}
+    {dynamicInputEnabled && (tool !== 'select' || Boolean(editSessionRef.current)) && <input aria-label="Dynamic coordinate or polar input" value={dynamicEntry} onChange={event => setDynamicEntry(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); submitDynamicEntry(); } if (event.key === 'Escape') setDynamicEntry(''); }} placeholder={editSessionRef.current ? (editSessionRef.current.command==="ARRAY" ? "rows,cols,row-gap,col-gap" : "Distance / angle / factor") : "X,Y or @distance<angle"} style={{ position: 'absolute', left: 12, top: 42, width: 210, padding: '5px 7px', background: '#f4f6f8ee', color: '#17232c', border: '1px solid #65727b', borderRadius: 3, font: '12px ui-monospace, monospace' }} />}
     <div style={{ position: 'absolute', right: 10, bottom: 8, padding: '4px 7px', background: '#e8ecefdd', color: '#1b2832', borderRadius: 3, font: '12px Arial', pointerEvents: 'none' }}>{tool.toUpperCase()} · {shapesRef.current.length} entities · {selectedIdsRef.current.size} selected · {objectSnapEnabled ? 'OSNAP' : 'OSNAP off'} · {orthoEnabled ? 'ORTHO' : ''} {polarEnabled ? 'POLAR' : ''} · {!kernelReady ? 'OCCT initializing' : geometryReady ? 'OCCT ready' : 'OCCT building'}</div>
   </div>;
 }
