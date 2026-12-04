@@ -34,24 +34,11 @@ export async function getOcctWorker():Promise<OcctWorkerInstance> {
   if(!workerPromise){
     workerPromise=import('occt-wasm/worker').then(async({OcctWorker})=>{
       const override=import.meta.env.VITE_OCCT_WASM_URL?.trim();
-      const kernelWorker=new Worker(new URL('./occt-kernel-worker.ts',import.meta.url),{type:'module'});
-      kernelWorker.addEventListener('message',event=>{
-        const data=event.data;
-        if(data?.__occtDiagnostic) console.info('[AquaCAD OCCT worker]',data.stage,data.error||'');
-      });
-      kernelWorker.addEventListener('error',event=>{
-        console.error('[AquaCAD OCCT worker error]',event.message||'Worker failed to initialize.');
-      });
-      kernelWorker.addEventListener('messageerror',()=>{
-        console.error('[AquaCAD OCCT worker error] Worker message could not be deserialized.');
-      });
-      try {
-        const instance=await OcctWorker.spawn({wasm:override||wasmAssetUrl,worker:kernelWorker});
-        worker=instance;return instance;
-      } catch(error) {
-        kernelWorker.terminate();
-        throw error;
-      }
+      // Use the package's supported worker entry. The previous custom Comlink
+      // worker re-imported the Emscripten glue through a Vite ?url module URL,
+      // leaving the kernel spawn pending in the browser instead of resolving.
+      const instance=await OcctWorker.spawn({wasm:override||wasmAssetUrl});
+      worker=instance;return instance;
     }).catch(error=>{workerPromise=null;throw error;});
   }
   return workerPromise;
