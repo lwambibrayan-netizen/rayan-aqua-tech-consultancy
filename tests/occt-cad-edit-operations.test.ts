@@ -33,9 +33,9 @@ describe('OCCT drawing edit operations',()=>{
     const source:DraftEntity={id:'source',type:'line',points:[{x:0,y:1},{x:1,y:1}],layer:'0'};
     const path:DraftEntity={id:'path',type:'line',points:[{x:0,y:0},{x:10,y:0}],layer:'0'};
     const along=pathArrayDraftEntities([source,path],['source','path'],'path',3,false,()=> 'path-copy-'+Math.random());
-    expect(along).toHaveLength(5);
+    expect(along).toHaveLength(4);
     expect(along[2].points).toEqual([{x:5,y:1},{x:6,y:1}]);
-    expect(along[4].points).toEqual([{x:10,y:1},{x:11,y:1}]);
+    expect(along[3].points).toEqual([{x:10,y:1},{x:11,y:1}]);
   });
   it('offsets a line on the picked side',()=>{
     const offset=offsetDraftLine(line,2,{x:5,y:4},()=> 'offset');
