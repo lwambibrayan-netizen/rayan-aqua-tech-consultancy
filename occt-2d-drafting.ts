@@ -15,6 +15,7 @@ export type Occt2DEntity =
   | Readonly<{ id: string; type: 'line'; points: readonly [Occt2DPoint, Occt2DPoint] }>
   | Readonly<{ id: string; type: 'circle'; center: Occt2DPoint; radius: number }>
   | Readonly<{ id: string; type: 'arc'; center: Occt2DPoint; radius: number; startAngle: number; endAngle: number }>
+  | Readonly<{ id: string; type: 'ellipse'; center: Occt2DPoint; majorRadius: number; minorRadius: number; rotationRad: number }>
   | Readonly<{ id: string; type: 'rect'; points: readonly [Occt2DPoint, Occt2DPoint] }>
   | Readonly<{ id: string; type: 'polyline'; points: readonly Occt2DPoint[]; closed?: boolean; bulges?: readonly number[] }>;
 
@@ -40,7 +41,7 @@ const finitePoint = (point: Occt2DPoint, label: string) => {
 
 function segmentsOf(entity: Occt2DEntity): Array<readonly [Occt2DPoint, Occt2DPoint]> {
   if (entity.type === 'line') return [[entity.points[0], entity.points[1]]];
-  if (entity.type === 'circle' || entity.type === 'arc') return [];
+  if (entity.type === 'circle' || entity.type === 'arc' || entity.type === 'ellipse') return [];
   if (entity.type === 'rect') {
     const [a, b] = entity.points;
     return [
@@ -88,6 +89,19 @@ export async function buildOcct2DGeometry(entities: readonly Occt2DEntity[]): Pr
   try {
     for (const entity of entities) {
       if (!entity.id) throw new Error('Every 2D entity must have a stable drawing ID.');
+      if(entity.type==='ellipse'){
+        finitePoint(entity.center,'Ellipse centre');
+        if(![entity.majorRadius,entity.minorRadius,entity.rotationRad].every(Number.isFinite)||entity.majorRadius<=0||entity.minorRadius<=0||entity.minorRadius>entity.majorRadius)throw new Error('Ellipse radii must be finite, positive and ordered.');
+        const center=toKernelPoint(entity.center);
+        const base=await worker.kernel.makeEllipseEdge(center,{x:0,y:0,z:1},entity.majorRadius*MM_PER_METRE,entity.minorRadius*MM_PER_METRE);
+        edges.push(base);
+        if(Math.abs(entity.rotationRad)>1e-12){
+          const rotated=await worker.kernel.rotate(base,{point:center,direction:{x:0,y:0,z:1}},entity.rotationRad);
+          await worker.kernel.release(base);
+          edges[edges.length-1]=rotated;
+        }
+        continue;
+      }
       if (entity.type === 'circle' || entity.type === 'arc') {
         finitePoint(entity.center, 'Circle centre');
         if (!Number.isFinite(entity.radius) || entity.radius <= 0) throw new Error('Circle radius must be finite and greater than zero.');
