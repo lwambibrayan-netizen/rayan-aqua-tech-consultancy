@@ -14,6 +14,12 @@ describe('AquaCAD inquiry calculations',()=>{
     expect(calculateDraftArea(triangle)).toBe(6);
     expect(calculateDraftLength(triangle)).toBe(12);
   });
+  it('includes circular bulge segments in closed area and length calculations',()=>{
+    const semicircle={id:'arc',type:'polyline' as const,points:[{x:-1,y:0},{x:1,y:0}],bulges:[1,0],layer:'0',closed:true};
+    expect(calculateDraftArea(semicircle)).toBeCloseTo(Math.PI/2,8);
+    expect(calculateDraftLength(semicircle)).toBeCloseTo(Math.PI+2,8);
+  });
+
   it('rejects open boundaries for area and non-finite measurements',()=>{
     expect(calculateDraftArea({id:'p',type:'polyline',points:[{x:0,y:0},{x:1,y:0}],layer:'0'})).toBeNull();
     expect(()=>measureDraftPoints({x:0,y:0},{x:Infinity,y:1})).toThrow(/finite/);
