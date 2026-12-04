@@ -701,7 +701,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
 
   useEffect(() => {
     const listener = (event: MessageEvent) => {
-      if (event.source !== targetWindow.parent) return;
+      if (event.origin !== targetWindow.location.origin) return;
       const data = event.data;
       if (data?.type === 'AQUACAD_CADCRAFT_COMMAND') { const commandText=String(data.text||''); setStatus('Command received: '+commandText); execute(commandText); }
       if (data?.type === 'AQUACAD_ENGINE_SYNC' && Array.isArray(data.shapes)) {
