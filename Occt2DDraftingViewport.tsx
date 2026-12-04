@@ -714,11 +714,11 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         button,pointerId:1,currentTarget:canvas,deltaY,
         preventDefault:()=>{},stopPropagation:()=>{},
       };
-      if(phase==='pointerdown') pointerDown(event as unknown as ReactPointerEvent<HTMLCanvasElement>);
-      else if(phase==='pointermove') pointerMove(event as unknown as React.PointerEvent<HTMLCanvasElement>);
-      else if(phase==='pointerup') pointerUp(event as unknown as ReactPointerEvent<HTMLCanvasElement>);
-      else if(phase==='pointercancel') pointerCancel();
-      else if(phase==='wheel') wheel(event as unknown as ReactWheelEvent<HTMLCanvasElement>);
+      if(phase==='pointerdown') nativeCanvasHandlersRef.current.pointerDown(event as unknown as ReactPointerEvent<HTMLCanvasElement>);
+      else if(phase==='pointermove') nativeCanvasHandlersRef.current.pointerMove(event as unknown as React.PointerEvent<HTMLCanvasElement>);
+      else if(phase==='pointerup') nativeCanvasHandlersRef.current.pointerUp(event as unknown as ReactPointerEvent<HTMLCanvasElement>);
+      else if(phase==='pointercancel') nativeCanvasHandlersRef.current.pointerCancel();
+      else if(phase==='wheel') nativeCanvasHandlersRef.current.wheel(event as unknown as ReactWheelEvent<HTMLCanvasElement>);
     };
     host.__AQUACAD_OCCT_EXECUTE__=executeFromHost;
     host.__AQUACAD_OCCT_POINTER__=pointerFromHost;
