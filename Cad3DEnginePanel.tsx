@@ -1246,6 +1246,22 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         return;
       }
       if (data.type === 'AQUACAD_POINTER') {
+        // In OCCT mode, route the V3 shell's normalized pointer stream to the
+        // actual OCCT viewport canvas. The hidden KJDraw/React comparison
+        // engines must never consume input intended for the active OCCT model.
+        if (cadEngineMode === 'occt') {
+          const occtCanvas = v3FrameRef.current?.contentWindow?.document.querySelector<HTMLCanvasElement>('[data-aquacad-occt-viewport="true"] canvas[aria-label="Open CASCADE 2D model space"]');
+          if (occtCanvas) {
+            const rect = occtCanvas.getBoundingClientRect();
+            const clientX = rect.left + Math.max(0, Math.min(1, Number(data.x) || 0)) * rect.width;
+            const clientY = rect.top + Math.max(0, Math.min(1, Number(data.y) || 0)) * rect.height;
+            const init = { bubbles: true, cancelable: true, clientX, clientY, button: Number(data.button) || 0, pointerId: Number(data.pointerId) || 1, pointerType: 'mouse' };
+            if (String(data.phase).startsWith('pointer')) occtCanvas.dispatchEvent(new PointerEvent(String(data.phase), init));
+            else if (data.phase === 'click') occtCanvas.dispatchEvent(new MouseEvent('click', init));
+            else if (data.phase === 'wheel') occtCanvas.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, clientX, clientY, deltaY: Number(data.deltaY) || 0 }));
+          }
+          return;
+        }
         const kjCanvas = kjdrawEditorRef.current?.element.querySelector('canvas');
         if (kjCanvas) {
           const rect = kjCanvas.getBoundingClientRect();
