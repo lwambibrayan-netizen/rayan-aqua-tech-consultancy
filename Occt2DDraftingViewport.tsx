@@ -330,6 +330,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       return;
     }
     if (command === 'FILLET' || command === 'CHAMFER') {
+      if (lockedSelected.length) { setStatus('Cannot modify entities on locked layer(s): '+[...new Set(lockedSelected.map(shape=>shape.layer))].join(', ')); return; }
       if (selected.length !== 1) { setStatus(command + ': select one polyline with an internal corner first.'); return; }
       editSessionRef.current = { command, stage: 0, ids: selected };
       setDynamicEntry('');
@@ -337,6 +338,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       return;
     }
     if (editCommand === 'POLARARRAY' || editCommand === 'PATHARRAY') {
+      if (lockedSelected.length) { setStatus('Cannot modify entities on locked layer(s): '+[...new Set(lockedSelected.map(shape=>shape.layer))].join(', ')); return; }
       if (!selected.length) { setStatus(editCommand + ': select source entities first.'); return; }
       editSessionRef.current = { command: editCommand, stage: 0, ids: selected };
       setDynamicEntry('');
