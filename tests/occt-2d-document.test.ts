@@ -57,6 +57,13 @@ describe('OCCT 2D serializable document', () => {
     expect(()=>validateOcct2DEntities([{...annotated,id:'bad',annotation:{kind:'text',text:'',height:0}}])).toThrow(/Annotation/);
   });
 
+  it('persists analytic ellipse parameters and rejects invalid ellipse radii',()=>{
+    const ellipse:OcctDocumentEntity={id:'ellipse-1',type:'polyline',points:[{x:2,y:0},{x:-2,y:0}],closed:true,layer:'0',ellipse:{center:{x:0,y:0},majorRadius:2,minorRadius:1,rotationRad:0.4}};
+    const store=createOcct2DDocumentStore([ellipse]);
+    expect(store.document.entities[0].ellipse).toEqual(ellipse.ellipse);
+    expect(()=>createOcct2DDocumentStore([{...ellipse,id:'bad-ellipse',ellipse:{...ellipse.ellipse!,minorRadius:3}}])).toThrow(/Ellipse metadata/);
+  });
+
   it('rejects duplicate IDs, non-finite coordinates and invalid primitive geometry', () => {
     expect(() => validateOcct2DEntities([line('same'), line('same')])).toThrow(/Duplicate/);
     expect(() => validateOcct2DEntities([{ ...line('bad'), points: [{ x: Number.NaN, y: 0 }, { x: 1, y: 0 }] }])).toThrow(/finite/);
