@@ -44,6 +44,23 @@ describe('AquaCAD staged command interpreter', () => {
     expect(result.session.values.start).toEqual({x:5,y:2,relative:true});
   });
 
+  it('accepts command keywords at prompts that also accept numeric input', () => {
+    const circle = beginAquaCadCommand('CIRCLE');
+    const center = advanceAquaCadCommand(circle, '0,0');
+    if (center.status !== 'prompt') throw new Error('Expected radius prompt');
+    expect(advanceAquaCadCommand(center.session, 'D')).toMatchObject({
+      status: 'prompt', session: { stepIndex: 1, values: { center: { x: 0, y: 0 } } },
+    });
+  });
+
+  it('parses relative polar coordinates in degrees', () => {
+    const first = advanceAquaCadCommand(beginAquaCadCommand('LINE'), '0,0');
+    if (first.status !== 'prompt') throw new Error('Expected next-point prompt');
+    const next = advanceAquaCadCommand(first.session, '@10<90');
+    if (next.status !== 'prompt') throw new Error('Expected repeatable line prompt');
+    expect(next.session.values.next).toEqual([{ x: expect.closeTo(0), y: expect.closeTo(10), relative: true }]);
+  });
+
   it('validates positive dimensions and integer counts', () => {
     const circle=beginAquaCadCommand('CIRCLE');
     const center=advanceAquaCadCommand(circle,'0,0');
