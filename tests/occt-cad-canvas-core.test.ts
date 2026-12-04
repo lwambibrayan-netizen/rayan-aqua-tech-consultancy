@@ -101,6 +101,13 @@ describe('OCCT CAD canvas coordinate and interaction core', () => {
     expect(selectAtPoint(shapes, { x: 5, y: 0.01 }, 100)).toContain('line-a');
     expect(selectAtPoint(shapes, { x: 20, y: 0 }, 100)).toContain('circle-a');
   });
+  it('selects a dynamic-input line using the viewport world-space drag rectangle', () => {
+    const dynamicLine: CanvasShape = { id: 'dynamic-line', type: 'line', points: [{ x: 1, y: 1 }, { x: 2, y: 1 }] };
+    // Equivalent to a left-to-right drag around the line at a fractional viewport scale.
+    expect(selectByWindow([dynamicLine], { x: 0.625, y: 1.45 }, { x: 2.4, y: 0.6 })).toEqual(['dynamic-line']);
+    // Right-to-left crossing selection must still intersect the same entity.
+    expect(selectByWindow([dynamicLine], { x: 2.4, y: 0.6 }, { x: 1.4, y: 1.4 })).toEqual(['dynamic-line']);
+  });
 });
 
 
