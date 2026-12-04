@@ -124,7 +124,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     let commandInput=raw;
     if(activeStep?.kind==='selection'&&/^(ENTER|DONE|FINISH)$/i.test(raw.trim())){
       const ids=[...selectedIdsRef.current].filter(id=>!id.startsWith('water-'));
-      if(!ids.length){setStatus(session.command.label+': select at least one drawing object, then press Enter.');return true;}
+      if(!ids.length&&!activeStep.optional){setStatus(session.command.label+': select at least one drawing object, then press Enter.');return true;}
       commandInput=ids.join(',');
     }
     const result = advanceAquaCadCommand(session, commandInput);
@@ -158,14 +158,35 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     }
     if (['move','copy','rotate','mirror','scale','stretch','array','polararray','patharray','offset','erase','join','explode'].includes(result.commandId)) {
       try {
-        const ids=Array.isArray(result.values.selection)?result.values.selection as readonly string[]:Array.isArray(result.values.entity)?result.values.entity as readonly string[]:[];
+        const ids=Array.isArray(result.values.selection)?result.values.selection as readonly string[]:Array.isArray(result.values.entity)?result.values.entity as readonly string[]:Array.isArray(result.values.targets)?result.values.targets as readonly string[]:[];
         if(!ids.length) throw new Error(result.commandId.toUpperCase()+': no drawing entities were selected.');
         const selectedShapes=shapesRef.current.filter(shape=>ids.includes(shape.id));
-        const locked=selectedShapes.filter(shape=>layersRef.current[shape.layer]?.locked);
+        const cutterIds=[...(Array.isArray(result.values.cutters)?result.values.cutters as readonly string[]:[]),...(Array.isArray(result.values.boundaries)?result.values.boundaries as readonly string[]:[])];
+        const locked=[...selectedShapes,...shapesRef.current.filter(shape=>cutterIds.includes(shape.id))].filter(shape=>layersRef.current[shape.layer]?.locked);
         if(locked.length) throw new Error('Cannot modify locked layer(s): '+[...new Set(locked.map(shape=>shape.layer))].join(', '));
         const asPoint=(key:string):Occt2DPoint=>{const value=result.values[key];if(!value||typeof value!=='object'||Array.isArray(value)||!('x'in value)||!('y'in value))throw new Error('Missing '+key+' point.');return {x:value.x,y:value.y};};
         let next:DraftEntity[];
         if(result.commandId==='erase') next=eraseDraftEntities(shapesRef.current,ids);
+        else if(result.commandId==='trim'||result.commandId==='extend'){
+          const boundaries=cutterIds;
+          if(!boundaries.length||!ids.length) throw new Error(result.commandId.toUpperCase()+': select at least one boundary and one target.');
+          const pick=result.commandId==='trim'?asPoint('pick'):undefined;
+          let working=[...shapesRef.current];
+          for(const targetId of ids){
+            let target=working.find(shape=>shape.id===targetId);
+            if(!target) continue;
+            for(const boundaryId of boundaries){
+              const boundary=working.find(shape=>shape.id===boundaryId);
+              if(!boundary) throw new Error('Cutting boundary no longer exists: '+boundaryId);
+              const changed=result.commandId==='trim'?trimDraftLine(target,boundary,pick!):extendDraftLine(target,boundary,target.points[1]??target.points[0]);
+              working=working.filter(shape=>shape.id!==targetId);
+              if(changed) working.push({...changed,points:[...changed.points]} as Shape);
+              target=changed??undefined;
+              if(!target) break;
+            }
+          }
+          next=working;
+        }
         else if(result.commandId==='join') next=joinDraftEntities(shapesRef.current,ids,()=> 'occt-'+crypto.randomUUID());
         else if(result.commandId==='explode') next=explodeDraftEntities(shapesRef.current,ids,()=> 'occt-'+crypto.randomUUID());
         else if(result.commandId==='move'||result.commandId==='copy'){
@@ -474,7 +495,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       aquaSessionRef.current=beginAquaCadCommand(definition);commandSessionRef.current=null;editSessionRef.current=null;
       toolRef.current='select';setTool('select');setStatus(definition.steps[0].prompt);return;
     }
-    const interpreterEdits=['move','copy','rotate','mirror','scale','stretch','array','polararray','patharray','offset','erase','join','explode'];
+    const interpreterEdits=['move','copy','rotate','mirror','scale','stretch','array','polararray','patharray','offset','trim','extend','erase','join','explode'];
     if(definition&&interpreterEdits.includes(definition.id)){
       if(lockedSelected.length){setStatus('Cannot modify entities on locked layer(s): '+[...new Set(lockedSelected.map(shape=>shape.layer))].join(', '));return;}
       let session=beginAquaCadCommand(definition);
