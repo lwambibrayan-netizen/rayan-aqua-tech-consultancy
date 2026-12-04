@@ -1,0 +1,136 @@
+import type { CadCommandValue } from './occt-cad-command-system';
+import type { DraftEntity, DraftPoint } from './occt-cad-edit-operations';
+
+export type ExecutableDraftEntity = DraftEntity & { id: string; layer: string };
+
+function point(value: CadCommandValue | undefined, label: string): DraftPoint {
+  if (!value || typeof value !== 'object' || Array.isArray(value) || !('x' in value) || !('y' in value)) {
+    throw new Error(label + ' must be a valid drawing point.');
+  }
+  const result = { x: Number(value.x), y: Number(value.y) };
+  if (!Number.isFinite(result.x) || !Number.isFinite(result.y)) throw new Error(label + ' coordinates must be finite.');
+  return result;
+}
+function points(value: CadCommandValue | undefined, label: string): DraftPoint[] {
+  if (!Array.isArray(value)) throw new Error(label + ' must contain points.');
+  return value.map((entry, index) => point(entry, label + ' ' + (index + 1)));
+}
+function number(value: CadCommandValue | undefined, label: string, minimum = 0): number {
+  const result = Number(value);
+  if (!Number.isFinite(result) || result <= minimum) throw new Error(label + ' must be greater than ' + minimum + '.');
+  return result;
+}
+function make(id: string, type: DraftEntity['type'], vertices: DraftPoint[], layer: string, extra: Partial<DraftEntity> = {}): ExecutableDraftEntity {
+  if (!id || !layer) throw new Error('A stable entity ID and active layer are required.');
+  return { id, type, points: vertices, layer, ...extra };
+}
+function circumcircle(a: DraftPoint, b: DraftPoint, c: DraftPoint) {
+  const d = 2 * (a.x * (b.y - c.y) + b.x * (c.y - a.y) + c.x * (a.y - b.y));
+  if (Math.abs(d) < 1e-12) throw new Error('Arc points are collinear; specify three distinct points on a valid arc.');
+  const aa = a.x * a.x + a.y * a.y, bb = b.x * b.x + b.y * b.y, cc = c.x * c.x + c.y * c.y;
+  const center = {
+    x: (aa * (b.y - c.y) + bb * (c.y - a.y) + cc * (a.y - b.y)) / d,
+    y: (aa * (c.x - b.x) + bb * (a.x - c.x) + cc * (b.x - a.x)) / d,
+  };
+  const radius = Math.hypot(a.x - center.x, a.y - center.y);
+  const start = Math.atan2(a.y - center.y, a.x - center.x);
+  const middle = Math.atan2(b.y - center.y, b.x - center.x);
+  let end = Math.atan2(c.y - center.y, c.x - center.x);
+  const ccw = ((middle - start + Math.PI * 2) % (Math.PI * 2)) <= ((end - start + Math.PI * 2) % (Math.PI * 2));
+  if (ccw) { while (end <= start) end += Math.PI * 2; }
+  else { while (end >= start) end -= Math.PI * 2; }
+  return { center, radius, start, end };
+}
+function splineSamples(input: DraftPoint[], closed: boolean): DraftPoint[] {
+  if (input.length < 2) throw new Error('A spline needs at least two fit points.');
+  const source = closed ? [...input, input[0], input[1]] : [input[0], ...input, input[input.length - 1]];
+  const result: DraftPoint[] = [];
+  const segments = closed ? input.length : input.length - 1;
+  for (let i = 0; i < segments; i++) {
+    const p0 = source[closed ? i : i], p1 = source[closed ? i + 1 : i + 1];
+    const p2 = source[closed ? i + 2 : i + 2], p3 = source[closed ? i + 3 : i + 3];
+    for (let step = 0; step < 12; step++) {
+      const t = step / 12, t2 = t * t, t3 = t2 * t;
+      result.push({
+        x: 0.5 * ((2*p1.x) + (-p0.x+p2.x)*t + (2*p0.x-5*p1.x+4*p2.x-p3.x)*t2 + (-p0.x+3*p1.x-3*p2.x+p3.x)*t3),
+        y: 0.5 * ((2*p1.y) + (-p0.y+p2.y)*t + (2*p0.y-5*p1.y+4*p2.y-p3.y)*t2 + (-p0.y+3*p1.y-3*p2.y+p3.y)*t3),
+      });
+    }
+  }
+  result.push({ ...input[closed ? 0 : input.length - 1] });
+  return result;
+}
+
+/** Converts a completed staged command into serializable geometry for the OCCT document. */
+export function buildAquaCadCommandGeometry(
+  commandId: string,
+  values: Readonly<Record<string, CadCommandValue>>,
+  createId: () => string,
+  layer: string,
+): ExecutableDraftEntity[] {
+  const id = () => createId();
+  switch (commandId.toLowerCase()) {
+    case 'line': {
+      const start = point(values.start, 'Line start');
+      const ends = points(values.next, 'Line vertices');
+      if (!ends.length) throw new Error('LINE needs at least one end point.');
+      const vertices = [start, ...ends];
+      return vertices.slice(1).map((end, index) => make(id(), 'line', [vertices[index], end], layer));
+    }
+    case 'polyline': {
+      const vertices = [point(values.start, 'Polyline start'), ...points(values.vertex, 'Polyline vertices')];
+      if (vertices.length < 2) throw new Error('PLINE needs at least two vertices.');
+      const closed = values.closed === true;
+      return [make(id(), 'polyline', vertices, layer, { closed })];
+    }
+    case 'circle': {
+      const center = point(values.center, 'Circle centre');
+      const radius = number(values.radius, 'Circle radius');
+      return [make(id(), 'circle', [center], layer, { radius })];
+    }
+    case 'rectangle': {
+      const corner = point(values.corner, 'Rectangle first corner');
+      const length = number(values.length, 'Rectangle length');
+      const width = number(values.width, 'Rectangle width');
+      return [make(id(), 'rect', [corner, { x: corner.x + length, y: corner.y + width }], layer, { closed: true })];
+    }
+    case 'arc': {
+      const a = point(values.start, 'Arc start'), b = point(values.through, 'Arc through'), c = point(values.end, 'Arc end');
+      const arc = circumcircle(a, b, c);
+      const bulge = Math.tan((arc.end - arc.start) / 4);
+      return [make(id(), 'polyline', [a, c], layer, { bulges: [bulge] })];
+    }
+    case 'polygon': {
+      const sides = number(values.sides, 'Polygon sides', 2);
+      if (!Number.isInteger(sides) || sides > 1000) throw new Error('Polygon sides must be an integer from 3 to 1000.');
+      const center = point(values.center, 'Polygon centre'), radius = number(values.radius, 'Polygon radius');
+      const mode = String(values.mode ?? 'INSCRIBED').toUpperCase();
+      if (!['INSCRIBED', 'CIRCUMSCRIBED'].includes(mode)) throw new Error('Polygon mode must be INSCRIBED or CIRCUMSCRIBED.');
+      const vertexRadius = mode === 'CIRCUMSCRIBED' ? radius / Math.cos(Math.PI / sides) : radius;
+      const offset = mode === 'CIRCUMSCRIBED' ? -Math.PI / sides : 0;
+      const vertices = Array.from({ length: sides }, (_, index) => {
+        const angle = offset + index * 2 * Math.PI / sides;
+        return { x: center.x + vertexRadius * Math.cos(angle), y: center.y + vertexRadius * Math.sin(angle) };
+      });
+      return [make(id(), 'polyline', vertices, layer, { closed: true })];
+    }
+    case 'ellipse': {
+      const a = point(values.axisStart, 'Ellipse axis start'), b = point(values.axisEnd, 'Ellipse axis end');
+      const minor = number(values.otherAxis, 'Ellipse other-axis radius');
+      const major = Math.hypot(b.x - a.x, b.y - a.y) / 2;
+      if (major <= 0 || minor > major) throw new Error('Ellipse minor radius must be positive and no greater than its major radius.');
+      const center = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, angle = Math.atan2(b.y - a.y, b.x - a.x);
+      const vertices = Array.from({ length: 96 }, (_, index) => {
+        const t = index * 2 * Math.PI / 96, x = major * Math.cos(t), y = minor * Math.sin(t);
+        return { x: center.x + x * Math.cos(angle) - y * Math.sin(angle), y: center.y + x * Math.sin(angle) + y * Math.cos(angle) };
+      });
+      return [make(id(), 'polyline', vertices, layer, { closed: true })];
+    }
+    case 'spline': {
+      const vertices = [point(values.start, 'Spline start'), ...points(values.fit, 'Spline fit points')];
+      return [make(id(), 'polyline', splineSamples(vertices, values.closed === true), layer, { closed: values.closed === true })];
+    }
+    default:
+      throw new Error('No OCCT geometry executor is registered for command: ' + commandId + '.');
+  }
+}
