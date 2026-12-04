@@ -84,7 +84,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
   const selectedIdsRef = useRef<Set<string>>(new Set());
   const activeLayerRef = useRef('0');
   const layersRef = useRef<Record<string,{visible:boolean;locked:boolean;color:string}>>({'0':{visible:true,locked:false,color:'#152C3A'}});
-  const blocksRef = useRef<Record<string,Shape[]>>({});
+  const blocksRef = useRef<Record<string,Shape[]>>(Object.fromEntries(Object.entries(documentStoreRef.current.blocks??{}).map(([name,entities])=>[name,entities.map(entity=>({...entity,points:[...entity.points]})) as Shape[]])));
   const [status, setStatus] = useState('Open CASCADE 2D drafting ready.');
   const [tool, setTool] = useState<Tool>('select');
   const [geometryReady, setGeometryReady] = useState(false);
@@ -254,6 +254,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       if(!name||!source.length){setStatus('BLOCK requires a name and at least one selected drawing entity.');return true;}
       const copy=source.map(shape=>transformBlockShape(shape,base,{x:0,y:0},1,0));
       blocksRef.current[name]=copy;
+      documentStoreRef.current={...documentStoreRef.current,blocks:Object.fromEntries(Object.entries(blocksRef.current).map(([blockName,entities])=>[blockName,entities.map(entity=>({...entity,points:[...entity.points]}))]))};
       setStatus('Block definition '+name+' created with '+copy.length+' editable entities.');
       return true;
     }
@@ -447,6 +448,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         const name=args.join(' ').trim();
         if(!name||!selected.length){setStatus('BLOCK: select geometry, then enter BLOCK name.');return;}
         blocksRef.current[name]=shapesRef.current.filter(shape=>selected.includes(shape.id)).map(shape=>({...shape,points:shape.points.map(point=>({...point}))}));
+        documentStoreRef.current={...documentStoreRef.current,blocks:Object.fromEntries(Object.entries(blocksRef.current).map(([blockName,entities])=>[blockName,entities.map(entity=>({...entity,points:[...entity.points]}))]))};
         targetWindow.parent.postMessage({type:'AQUACAD_BLOCK_CREATE',name},window.location.origin);
         setStatus('Project block definition requested: '+name+' ('+blocksRef.current[name].length+' entities).');return;
       }
