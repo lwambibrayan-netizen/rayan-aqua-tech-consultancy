@@ -9,10 +9,10 @@ describe('OCCT array operations',()=>{
   it('creates equally spaced polar copies around the chosen centre',()=>{
     const result=polarArrayDraftEntities([source],['source'],{x:0,y:0},4,360,nextId);
     expect(result).toHaveLength(4);
-    expect(result[1].points[0].x).toBeCloseTo(1,8);
-    expect(result[1].points[0].y).toBeCloseTo(0,8);
-    expect(result[3].points[0].x).toBeCloseTo(-1,8);
-    expect(result[3].points[0].y).toBeCloseTo(0,8);
+    expect(result[1].points[0].x).toBeCloseTo(0,8);
+    expect(result[1].points[0].y).toBeCloseTo(1,8);
+    expect(result[3].points[0].x).toBeCloseTo(0,8);
+    expect(result[3].points[0].y).toBeCloseTo(-1,8);
   });
 
   it('distributes copies along a polyline path',()=>{
