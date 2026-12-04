@@ -161,6 +161,30 @@ export function shapeBounds(shape: CanvasShape): CanvasBounds {
     : shape.points;
   return { minX: Math.min(...points.map(p => p.x)), minY: Math.min(...points.map(p => p.y)), maxX: Math.max(...points.map(p => p.x)), maxY: Math.max(...points.map(p => p.y)) };
 }
+/** Pick entities in CSS-pixel space using the exact viewport transform used to paint them. */
+export function selectAtCanvasPoint(shapes: readonly CanvasShape[], point: CanvasPoint, width: number, height: number, view: CanvasView, tolerancePx = 16): string[] {
+  const screen = (p: CanvasPoint) => worldToCanvas(p, width, height, view);
+  const pointSegmentDistance = (p: CanvasPoint, a: CanvasPoint, b: CanvasPoint) => {
+    const dx=b.x-a.x, dy=b.y-a.y, length2=dx*dx+dy*dy;
+    const t=length2<=EPS?0:Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/length2));
+    return distance(p,{x:a.x+t*dx,y:a.y+t*dy});
+  };
+  return shapes.filter(shape => {
+    if (shape.type === 'circle' && shape.points[0]) {
+      const center=screen(shape.points[0]);
+      const radius=(shape.radius??0)*view.scale;
+      return Math.abs(distance(point,center)-radius)<=tolerancePx || distance(point,center)<=tolerancePx;
+    }
+    let points=shape.points.map(screen);
+    if(shape.type==='rect'&&shape.points.length>=2){
+      const a=screen(shape.points[0]),b=screen(shape.points[1]);
+      points=[a,{x:b.x,y:a.y},b,{x:a.x,y:b.y},a];
+    } else if(shape.closed&&points.length>2) points=[...points,points[0]];
+    for(let i=0;i<points.length-1;i++) if(pointSegmentDistance(point,points[i],points[i+1])<=tolerancePx) return true;
+    return false;
+  }).map(shape=>shape.id);
+}
+
 export function selectAtPoint(shapes: readonly CanvasShape[], point: CanvasPoint, scale: number, tolerancePx = 8): string[] {
   const tolerance = tolerancePx / Math.max(scale, EPS);
   return shapes.filter(shape => {
