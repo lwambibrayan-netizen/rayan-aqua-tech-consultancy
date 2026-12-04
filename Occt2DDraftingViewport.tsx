@@ -23,6 +23,22 @@ type Props = {
 
 type Tool = 'select' | 'line' | 'circle' | 'rect' | 'arc' | 'polyline';
 
+type BlockTransform = {x:number;y:number};
+function asBlockPoint(value: unknown): Occt2DPoint {
+  if(!value||typeof value!=='object'||Array.isArray(value)||!('x'in value)||!('y'in value)) throw new Error('Block point is invalid.');
+  const point=value as {x:number;y:number};
+  if(!Number.isFinite(point.x)||!Number.isFinite(point.y)) throw new Error('Block point must be finite.');
+  return {x:point.x,y:point.y};
+}
+function transformBlockShape(shape:Shape,base:Occt2DPoint,insertion:Occt2DPoint,scale:number,rotationDegrees:number):Shape {
+  const angle=rotationDegrees*Math.PI/180,cos=Math.cos(angle),sin=Math.sin(angle);
+  const transform=(point:Occt2DPoint)=>{const x=(point.x-base.x)*scale,y=(point.y-base.y)*scale;return {x:insertion.x+x*cos-y*sin,y:insertion.y+x*sin+y*cos};};
+  return {...shape,id:'occt-'+crypto.randomUUID(),points:shape.points.map(transform),
+    ...(shape.radius!==undefined?{radius:shape.radius*scale}:{}),
+    ...(shape.ellipse?{ellipse:{...shape.ellipse,center:transform(shape.ellipse.center),majorRadius:shape.ellipse.majorRadius*scale,minorRadius:shape.ellipse.minorRadius*scale,rotationRad:shape.ellipse.rotationRad+angle}:{}),
+    ...(shape.annotation?.rotation!==undefined?{annotation:{...shape.annotation,rotation:shape.annotation.rotation+angle}}:{})};
+}
+
 function toOcctEntity(shape: Shape): Occt2DEntity | null {
   if (shape.type === 'circle' && shape.points[0] && shape.radius && shape.radius > 0) {
     return { id: shape.id, type: 'circle', center: shape.points[0], radius: shape.radius };
@@ -219,6 +235,27 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         }
         publish([...shapesRef.current,...created]);setStatus(result.commandId.toUpperCase()+' annotation created.');
       } catch(error){setStatus(error instanceof Error?error.message:String(error));}
+      return true;
+    }
+    if (result.commandId === 'block') {
+      const name=String(result.values.name??'').trim();
+      const ids=Array.isArray(result.values.selection)?result.values.selection as readonly string[]:[];
+      const base=asBlockPoint(result.values.base);
+      const source=shapesRef.current.filter(shape=>ids.includes(shape.id));
+      if(!name||!source.length){setStatus('BLOCK requires a name and at least one selected drawing entity.');return true;}
+      const copy=source.map(shape=>transformBlockShape(shape,base,{x:0,y:0},1,0));
+      blocksRef.current[name]=copy;
+      setStatus('Block definition '+name+' created with '+copy.length+' editable entities.');
+      return true;
+    }
+    if (result.commandId === 'insert') {
+      const name=String(result.values.name??'').trim(),source=blocksRef.current[name];
+      if(!source){setStatus('INSERT: block definition not found: '+name);return true;}
+      const insertion=asBlockPoint(result.values.insertion),scale=Number(result.values.scale),rotation=Number(result.values.rotation);
+      if(!Number.isFinite(scale)||scale<=0||!Number.isFinite(rotation)){setStatus('INSERT requires a positive scale and finite rotation.');return true;}
+      const inserted=source.map(shape=>transformBlockShape(shape,{x:0,y:0},insertion,scale,rotation));
+      publish([...shapesRef.current,...inserted]);
+      setStatus('Inserted block '+name+' ('+inserted.length+' entities).');
       return true;
     }
     if (result.commandId === 'line') {
