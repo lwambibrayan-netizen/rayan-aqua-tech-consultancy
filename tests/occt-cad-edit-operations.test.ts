@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   copyDraftEntities, eraseDraftEntities, extendDraftLine, mirrorDraftEntities,
-  moveDraftEntities, offsetDraftLine, rectangularArrayDraftEntities,
+  moveDraftEntities, offsetDraftLine, rectangularArrayDraftEntities, polarArrayDraftEntities, pathArrayDraftEntities,
   rotateDraftEntities, scaleDraftEntities, trimDraftLine, type DraftEntity,
 } from '../occt-cad-edit-operations';
 
@@ -24,6 +24,18 @@ describe('OCCT drawing edit operations',()=>{
     const array=rectangularArrayDraftEntities([line],['l1'],2,3,4,5,()=>Math.random().toString());
     expect(array).toHaveLength(6);expect(array[5].points[0]).toEqual({x:10,y:4});
     expect(eraseDraftEntities([line,circle],['l1'])).toEqual([circle]);
+  });
+  it('creates polar and path arrays with independent editable copies',()=>{
+    const polar=polarArrayDraftEntities([line],['l1'],{x:0,y:0},4,360,()=> 'polar-'+Math.random());
+    expect(polar).toHaveLength(4);
+    expect(polar[1].points[0].x).toBeCloseTo(0);
+    expect(polar[1].points[0].y).toBeCloseTo(0);
+    const source:DraftEntity={id:'source',type:'line',points:[{x:0,y:1},{x:1,y:1}],layer:'0'};
+    const path:DraftEntity={id:'path',type:'line',points:[{x:0,y:0},{x:10,y:0}],layer:'0'};
+    const along=pathArrayDraftEntities([source,path],['source','path'],'path',3,false,()=> 'path-copy-'+Math.random());
+    expect(along).toHaveLength(5);
+    expect(along[2].points).toEqual([{x:5,y:1},{x:6,y:1}]);
+    expect(along[4].points).toEqual([{x:10,y:1},{x:11,y:1}]);
   });
   it('offsets a line on the picked side',()=>{
     const offset=offsetDraftLine(line,2,{x:5,y:4},()=> 'offset');
