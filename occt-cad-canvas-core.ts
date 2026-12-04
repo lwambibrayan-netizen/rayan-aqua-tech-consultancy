@@ -6,6 +6,11 @@ export type CanvasSnap = Readonly<{ point: CanvasPoint; kind: SnapKind; distance
 export type CanvasShape = Readonly<{ id: string; type: 'line' | 'polyline' | 'rect' | 'circle'; points: readonly CanvasPoint[]; radius?: number; closed?: boolean }>;
 export type CanvasBounds = Readonly<{ minX: number; minY: number; maxX: number; maxY: number }>;
 
+/** Convert viewport client pixels into CSS-pixel canvas coordinates, independent of DPR. */
+export function clientToCanvas(clientX:number,clientY:number,rect:Readonly<{left:number;top:number;width:number;height:number}>):CanvasPoint {
+  return {x:clientX-rect.left,y:clientY-rect.top};
+}
+
 const EPS = 1e-10;
 const distance = (a: CanvasPoint, b: CanvasPoint) => Math.hypot(a.x - b.x, a.y - b.y);
 const lerp = (a: CanvasPoint, b: CanvasPoint, t: number): CanvasPoint => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
