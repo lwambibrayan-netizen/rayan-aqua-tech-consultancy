@@ -53,7 +53,9 @@ describe('OCCT staged command geometry executor', () => {
     const text=build('text',{location:{x:1,y:2},height:0.25,content:'Valve chamber'});
     expect(text[0].annotation).toMatchObject({kind:'text',text:'Valve chamber',height:0.25});
     const leader=build('leader',{arrow:{x:0,y:0},landing:{x:2,y:1},content:'DN150 DI pipe'});
+    expect(leader).toHaveLength(3);
     expect(leader[0]).toMatchObject({type:'polyline',annotation:{kind:'leader',text:'DN150 DI pipe'}});
+    expect(leader.slice(1).every(entity=>entity.type==='line')).toBe(true);
     const linear=build('dimlinear',{first:{x:0,y:0},second:{x:4,y:0},location:{x:2,y:1}});
     expect(linear).toHaveLength(4);
     expect(linear[3].annotation).toMatchObject({kind:'dimension',text:'4.000 m'});
