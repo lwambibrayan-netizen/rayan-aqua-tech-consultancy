@@ -7,11 +7,11 @@
  */
 import { resolveAquaCadCommand } from './occt-cad-command-system';
 
-export type OcctCommandId = 'select' | 'line' | 'circle' | 'rectangle' | 'arc';
+export type OcctCommandId = 'select' | 'line' | 'circle' | 'rectangle' | 'arc' | 'polyline';
 export type OcctCommandPoint = Readonly<{ x: number; y: number }>;
 export type OcctCommandEntity = Readonly<{
   id: string;
-  type: 'line' | 'circle' | 'rect' | 'arc';
+  type: 'line' | 'circle' | 'rect' | 'arc' | 'polyline';
   points: readonly OcctCommandPoint[];
   radius?: number;
   startAngle?: number;
@@ -43,6 +43,7 @@ export const OCCT_COMMANDS: readonly OcctCommandSpec[] = Object.freeze([
   { id: 'circle', label: 'Circle', aliases: ['CIRCLE', 'C'], prompts: ['Specify center point', 'Specify radius'] },
   { id: 'rectangle', label: 'Rectangle', aliases: ['RECTANGLE', 'RECTANG', 'RECT', 'REC'], prompts: ['Specify first corner', 'Specify opposite corner'] },
   { id: 'arc', label: 'Arc', aliases: ['ARC', 'A'], prompts: ['Specify start point', 'Specify point on arc', 'Specify end point'] },
+  { id: 'polyline', label: 'Polyline', aliases: ['PLINE', 'PL', 'POLYLINE'], prompts: ['Specify start point', 'Specify next vertex or press Enter to finish'] },
 ]);
 
 /** Resolve drawing commands through the shared AquaCAD command catalog. */
@@ -77,6 +78,10 @@ export function acceptOcctCommandPoint(
     return { status: 'prompt', session: { ...session, prompt: 'Select objects or enter another command' } };
   }
   const points = [...session.points, { x: point.x, y: point.y }];
+  if (session.command === 'polyline') {
+    if (points.length < 2) return { status:'prompt', session:{...session,step:1,points,prompt:'Specify next vertex or press Enter to finish'} };
+    return { status:'prompt', session:{...session,step:1,points,prompt:'Specify next vertex or press Enter to finish'} };
+  }
   if (session.command === 'arc' && points.length < 3) {
     return { status: 'prompt', session: { ...session, step: points.length, points, prompt: OCCT_COMMANDS.find(item => item.id === 'arc')!.prompts[points.length] } };
   }
@@ -117,4 +122,12 @@ export function acceptOcctCommandPoint(
   const radius = Math.hypot(b.x - a.x, b.y - a.y);
   if (radius <= 1e-12) throw new Error('Circle radius must be greater than zero.');
   return { status: 'complete', entity: { id, type: 'circle', points: [a], radius, layer } };
+}
+
+/** Finish a repeatable polyline command with an optional closed boundary. */
+export function finishOcctPolylineCommand(session:OcctCommandSession,createId:()=>string,layer='0',closed=false):OcctCommandResult {
+  if(session.command!=='polyline')return {status:'cancelled'};
+  if(session.points.length<2)throw new Error('A polyline requires at least two vertices.');
+  if(closed&&session.points.length<3)throw new Error('A closed polyline requires at least three vertices.');
+  return {status:'complete',entity:{id:createId(),type:'polyline',points:[...session.points],layer,closed}};
 }
