@@ -223,6 +223,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     const command = (definition?.id ?? name).toUpperCase();
     const editCommand = command;
     const selected = [...selectedIdsRef.current].filter(id => !id.startsWith('water-'));
+    const lockedSelected = shapesRef.current.filter(shape => selected.includes(shape.id) && layersRef.current[shape.layer]?.locked);
     if (definition?.id === 'dimangular' || definition?.id === 'dimradius' || definition?.id === 'dimdiameter') {
       const needed=definition.id==='dimangular'?2:1;
       const chosen=shapesRef.current.filter(shape=>selected.includes(shape.id));
@@ -260,7 +261,9 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
           layersRef.current[layerName]={...layer,color};setStatus('Layer '+layerName+' colour updated.');
         }
         else setStatus('Layer action must be NEW, SET, ON, OFF, LOCK, UNLOCK, COLOR or DELETE.');
-        setLayerVersion(value=>value+1);render();return;
+        setLayerVersion(value=>value+1);
+        targetWindow.parent.postMessage({type:'AQUACAD_LAYERS_SYNC',layers:Object.entries(layersRef.current).map(([name,item])=>({name,...item})),currentLayer:activeLayerRef.current},window.location.origin);
+        render();return;
       }
       aquaSessionRef.current=beginAquaCadCommand(definition);commandSessionRef.current=null;toolRef.current='select';setTool('select');setStatus('LAYER: enter action and layer name.');return;
     }
@@ -305,11 +308,13 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       return;
     }
     if (editCommand === 'ERASE' || editCommand === 'DELETE' || editCommand === 'E') {
+      if (lockedSelected.length) { setStatus('Cannot erase entities on locked layer(s): '+[...new Set(lockedSelected.map(shape=>shape.layer))].join(', ')); return; }
       if (!selected.length) { setStatus('ERASE: select drawing objects first.'); return; }
       publish(eraseDraftEntities(shapesRef.current, selected).map(entity => ({...entity,points:[...entity.points]})) as Shape[]);
       selectedIdsRef.current.clear(); setSelectionVersion(value=>value+1); setStatus('Erased '+selected.length+' drawing object(s).'); return;
     }
-    if (['MOVE','M','COPY','CO','ROTATE','RO','MIRROR','MI','SCALE','SC','OFFSET','O','TRIM','TR','EXTEND','EX','ARRAY','ARRAYRECT'].includes(editCommand)) {
+    if (['MOVE','M','COPY','CO','ROTATE','RO','MIRROR','MI','SCALE','SC','OFFSET','O','TRIM','TR','EXTEND','EX','ARRAY','ARRAYRECT','POLARARRAY','PATHARRAY','FILLET','CHAMFER'].includes(editCommand)) {
+      if (lockedSelected.length) { setStatus('Cannot modify entities on locked layer(s): '+[...new Set(lockedSelected.map(shape=>shape.layer))].join(', ')); return; }
       if (!selected.length) { setStatus(editCommand+': select drawing objects first, then run the command.'); return; }
       const operation = ({M:'MOVE',CO:'COPY',RO:'ROTATE',MI:'MIRROR',SC:'SCALE',O:'OFFSET',TR:'TRIM',EX:'EXTEND',ARRAYRECT:'ARRAY'} as Record<string,string>)[editCommand] || editCommand;
       if (operation === 'TRIM' || operation === 'EXTEND') {
@@ -439,6 +444,15 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
         shapesRef.current = incoming;
         documentStoreRef.current = createOcct2DDocumentStore(incoming);
         if (typeof data.currentLayer === 'string' && data.currentLayer.trim()) activeLayerRef.current = data.currentLayer;
+        if (Array.isArray(data.layers)) {
+          const nextLayers:Record<string,{visible:boolean;locked:boolean;color:string}>={};
+          for (const item of data.layers as Array<{name?:string;visible?:boolean;locked?:boolean;color?:string}>) {
+            const name=String(item.name||'').trim(); if(!name) continue;
+            nextLayers[name]={visible:item.visible!==false,locked:Boolean(item.locked),color:/^#[0-9a-f]{6}$/i.test(String(item.color||''))?String(item.color):'#152C3A'};
+          }
+          layersRef.current={...nextLayers,'0':nextLayers['0']??{visible:true,locked:false,color:'#152C3A'}};
+          setLayerVersion(value=>value+1);
+        }
         if (Array.isArray(data.selectedIds)) {
           selectedIdsRef.current = new Set(data.selectedIds.filter((id: unknown): id is string => typeof id === 'string'));
           setSelectionVersion(value => value + 1);
