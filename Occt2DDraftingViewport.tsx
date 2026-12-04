@@ -700,9 +700,28 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
   },[targetWindow,orthoEnabled,polarEnabled]);
 
   useEffect(() => {
-    const host=targetWindow as Window & { __AQUACAD_OCCT_EXECUTE__?: (command:string)=>void };
+    const host=targetWindow as Window & {
+      __AQUACAD_OCCT_EXECUTE__?: (command:string)=>void;
+      __AQUACAD_OCCT_POINTER__?: (phase:string,x:number,y:number,button?:number,deltaY?:number)=>void;
+    };
     const executeFromHost=(command:string)=>execute(command);
+    const pointerFromHost=(phase:string,x:number,y:number,button=0,deltaY=0)=>{
+      const canvas=canvasRef.current;if(!canvas)return;
+      const rect=canvas.getBoundingClientRect();
+      const event={
+        clientX:rect.left+Math.max(0,Math.min(1,x))*rect.width,
+        clientY:rect.top+Math.max(0,Math.min(1,y))*rect.height,
+        button,pointerId:1,currentTarget:canvas,deltaY,
+        preventDefault:()=>{},stopPropagation:()=>{},
+      };
+      if(phase==='pointerdown') pointerDown(event as unknown as ReactPointerEvent<HTMLCanvasElement>);
+      else if(phase==='pointermove') pointerMove(event as unknown as React.PointerEvent<HTMLCanvasElement>);
+      else if(phase==='pointerup') pointerUp(event as unknown as ReactPointerEvent<HTMLCanvasElement>);
+      else if(phase==='pointercancel') pointerCancel();
+      else if(phase==='wheel') wheel(event as unknown as ReactWheelEvent<HTMLCanvasElement>);
+    };
     host.__AQUACAD_OCCT_EXECUTE__=executeFromHost;
+    host.__AQUACAD_OCCT_POINTER__=pointerFromHost;
     const listener = (event: MessageEvent) => {
       if (event.origin !== targetWindow.location.origin) return;
       const data = event.data;
@@ -750,7 +769,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     };
     targetWindow.addEventListener('message', listener);
     setStatus('Open CASCADE 2D engine connected to the V3 command bridge.');
-    return () => { targetWindow.removeEventListener('message', listener); if(host.__AQUACAD_OCCT_EXECUTE__===executeFromHost) delete host.__AQUACAD_OCCT_EXECUTE__; };
+    return () => { targetWindow.removeEventListener('message', listener); if(host.__AQUACAD_OCCT_EXECUTE__===executeFromHost) delete host.__AQUACAD_OCCT_EXECUTE__; if(host.__AQUACAD_OCCT_POINTER__===pointerFromHost) delete host.__AQUACAD_OCCT_POINTER__; };
   }, [execute, onShapesChange, targetWindow]);
 
   // Keep the OCCT model/document in sync when the host imports or replaces
