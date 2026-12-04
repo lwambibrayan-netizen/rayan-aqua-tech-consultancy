@@ -308,7 +308,6 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
           if(!source||!target||!layersRef.current[source]||source==='0'){setStatus(action+' format: source-layer,target-layer (source must exist and cannot be 0).');return;}
           if(action!=='MERGE'&&layersRef.current[target]){setStatus('Target layer already exists: '+target);return;}
           if(!layersRef.current[target]&&action==='MERGE'){setStatus('Merge target layer does not exist: '+target);return;}
-          setShapesPlaceholder:
           const moved=shapesRef.current.map(shape=>shape.layer===source?{...shape,layer:target}:shape);
           if(action==='RENAME'||action==='TRANSLATE') {layersRef.current[target]=layersRef.current[source];delete layersRef.current[source];}
           else delete layersRef.current[source];
