@@ -156,7 +156,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       setStatus(result.message);
       return true;
     }
-    if (['move','copy','rotate','mirror','scale','stretch','array','polararray','patharray','offset','erase','join','explode'].includes(result.commandId)) {
+    if (['move','copy','rotate','mirror','scale','stretch','array','polararray','patharray','offset','trim','extend','fillet','chamfer','erase','join','explode'].includes(result.commandId)) {
       try {
         const ids=Array.isArray(result.values.selection)?result.values.selection as readonly string[]:Array.isArray(result.values.entity)?result.values.entity as readonly string[]:Array.isArray(result.values.targets)?result.values.targets as readonly string[]:[];
         if(!ids.length) throw new Error(result.commandId.toUpperCase()+': no drawing entities were selected.');
@@ -189,6 +189,15 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
             }
           }
           next=working;
+        }
+        else if(result.commandId==='fillet'||result.commandId==='chamfer'){
+          if(ids.length!==1) throw new Error(result.commandId.toUpperCase()+': select exactly one polyline.');
+          const entity=shapesRef.current.find(shape=>shape.id===ids[0]);
+          if(!entity||entity.type!=='polyline') throw new Error(result.commandId.toUpperCase()+': selected entity must be a polyline.');
+          const changed=result.commandId==='fillet'
+            ? filletPolylineCorner(entity,Number(result.values.cornerIndex),Number(result.values.radius))
+            : chamferPolylineCorner(entity,Number(result.values.cornerIndex),Number(result.values.distance));
+          next=shapesRef.current.map(shape=>shape.id===entity.id?{...changed,points:[...changed.points]} as Shape:shape);
         }
         else if(result.commandId==='join') next=joinDraftEntities(shapesRef.current,ids,()=> 'occt-'+crypto.randomUUID());
         else if(result.commandId==='explode') next=explodeDraftEntities(shapesRef.current,ids,()=> 'occt-'+crypto.randomUUID());
@@ -498,7 +507,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       aquaSessionRef.current=beginAquaCadCommand(definition);commandSessionRef.current=null;editSessionRef.current=null;
       toolRef.current='select';setTool('select');setStatus(definition.steps[0].prompt);return;
     }
-    const interpreterEdits=['move','copy','rotate','mirror','scale','stretch','array','polararray','patharray','offset','trim','extend','erase','join','explode'];
+    const interpreterEdits=['move','copy','rotate','mirror','scale','stretch','array','polararray','patharray','offset','trim','extend','fillet','chamfer','erase','join','explode'];
     if(definition&&interpreterEdits.includes(definition.id)){
       if(lockedSelected.length){setStatus('Cannot modify entities on locked layer(s): '+[...new Set(lockedSelected.map(shape=>shape.layer))].join(', '));return;}
       let session=beginAquaCadCommand(definition);
@@ -523,14 +532,6 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       setTool('select');
       setDynamicEntry('');
       setStatus(definition.steps[0]?.prompt ?? definition.description);
-      return;
-    }
-    if (command === 'FILLET' || command === 'CHAMFER') {
-      if (lockedSelected.length) { setStatus('Cannot modify entities on locked layer(s): '+[...new Set(lockedSelected.map(shape=>shape.layer))].join(', ')); return; }
-      if (selected.length !== 1) { setStatus(command + ': select one polyline with an internal corner first.'); return; }
-      editSessionRef.current = { command, stage: 0, ids: selected };
-      setDynamicEntry('');
-      setStatus(command + ': enter corner index,distance in drawing units.');
       return;
     }
     if (definition?.id === 'select') { panModeRef.current=false; aquaSessionRef.current=null;commandSessionRef.current=null;editSessionRef.current=null;toolRef.current='select';setTool('select');setStatus('SELECT: click an object or drag a window/crossing selection.');return; }
