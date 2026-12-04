@@ -839,6 +839,10 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
               : edit.command==='STRETCH'
                 ? stretchDraftEntities(shapesRef.current,edit.ids,window,dx,dy)
                 : mirrorDraftEntities(shapesRef.current,edit.ids,edit.axisStart??edit.base??point,point);
+          publish(next.map(entity=>({...entity,points:[...entity.points],...(entity.bulges?{bulges:[...entity.bulges]}:{})})) as Shape[]);
+          editSessionRef.current=null;
+          setDynamicEntry('');
+          setStatus(edit.command+' completed for '+edit.ids.length+' selected object(s).');
         } catch(error){setStatus(error instanceof Error?error.message:String(error));}
         render();return;
       } else if (edit.command==='ROTATE'||edit.command==='SCALE') {
@@ -933,7 +937,18 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       const dy = Math.abs(canvasPoint.y - worldToScreen(drag.start, canvasRef.current!.clientWidth, canvasRef.current!.clientHeight).y);
       if (dx + dy < 6) {
         selectedIdsRef.current = new Set(selectAtPoint(shapesRef.current as CanvasShape[], drag.end, viewRef.current.scale, 10));
-      } else selectedIdsRef.current = new Set(selectByWindow(shapesRef.current as CanvasShape[], drag.start, drag.end));
+      } else {
+        const width=canvasRef.current!.clientWidth,height=canvasRef.current!.clientHeight;
+        const screenStart=worldToScreen(drag.start,width,height),screenEnd=worldToScreen(drag.end,width,height);
+        const screenShapes=(shapesRef.current as CanvasShape[]).map(shape=>({...shape,
+          points:shape.points.map(point=>worldToScreen(point,width,height)),
+          ...(shape.type==='circle'?{radius:(shape.radius??0)*viewRef.current.scale}:{})
+        }));
+        const tolerance=3;
+        const paddedStart={x:screenStart.x+(screenEnd.x>=screenStart.x?-tolerance:tolerance),y:screenStart.y+(screenEnd.y>=screenStart.y?-tolerance:tolerance)};
+        const paddedEnd={x:screenEnd.x+(screenEnd.x>=screenStart.x?tolerance:-tolerance),y:screenEnd.y+(screenEnd.y>=screenStart.y?tolerance:-tolerance)};
+        selectedIdsRef.current = new Set(selectByWindow(screenShapes,paddedStart,paddedEnd));
+      }
       selectionDragRef.current = null; setSelectionVersion(value => value + 1);
       targetWindow.parent.postMessage({ type: 'AQUACAD_SELECTION_SYNC', selectedIds: [...selectedIdsRef.current] }, window.location.origin);
       setStatus(selectedIdsRef.current.size + ' object(s) selected.');
