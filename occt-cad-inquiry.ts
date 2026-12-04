@@ -14,7 +14,7 @@ export function measureDraftPoints(a:InquiryPoint,b:InquiryPoint):DistanceResult
 export function calculateDraftArea(entity:InquiryEntity):number|null {
   if(entity.type==='circle') return Number.isFinite(entity.radius)&& (entity.radius??0)>0 ? Math.PI*(entity.radius as number)**2 : null;
   if(entity.type==='rect'&&entity.points.length>=2) return Math.abs((entity.points[1].x-entity.points[0].x)*(entity.points[1].y-entity.points[0].y));
-  if(entity.type==='polyline'&&entity.closed&&entity.points.length>=3) {
+  if(entity.type==='polyline'&&entity.closed&&entity.points.length>=2) {
     let twiceArea = entity.points.reduce((sum,p,index)=>{
       const next=entity.points[(index+1)%entity.points.length];
       return sum+p.x*next.y-next.x*p.y;
