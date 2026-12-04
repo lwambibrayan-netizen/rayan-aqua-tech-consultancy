@@ -2550,13 +2550,15 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
       return [{ id: 'W-' + component.id + '-' + index, type: 'circle' as const, points: toDrawingPoints(component.geometry.slice(0, 1)), radius: 0.15 / metresPerUnit, layer: waterLayerName(component.kind) }];
     });
     const occtAnnotations: DraftAnnotation[] = [];
+    const drawingScaleDenominator=Number(drafting.sheet.scale.split(':')[1])||100;
     shapes.forEach(shape => {
       const annotation=shape.annotation;
       if(!annotation||!shape.points[0]) return;
+      const paperTextHeightMm=annotation.height*1000/drawingScaleDenominator;
       if(annotation.kind==='leader') {
-        occtAnnotations.push({id:shape.id,kind:'leader',layer:shape.layer,points:shape.points.map(point=>({...point})),text:annotation.text,textHeightMm:annotation.height*1000});
+        occtAnnotations.push({id:shape.id,kind:'leader',layer:shape.layer,points:shape.points.map(point=>({...point})),text:annotation.text,textHeightMm:paperTextHeightMm});
       } else {
-        occtAnnotations.push({id:shape.id,kind:'text',layer:shape.layer,at:{...shape.points[0]},text:annotation.text,heightMm:annotation.height*1000,rotationDeg:(annotation.rotation??0)*180/Math.PI});
+        occtAnnotations.push({id:shape.id,kind:'text',layer:shape.layer,at:{...shape.points[0]},text:annotation.text,heightMm:paperTextHeightMm,rotationDeg:(annotation.rotation??0)*180/Math.PI});
       }
     });
     const exportDocument={...drafting,annotations:[...drafting.annotations,...occtAnnotations]};
