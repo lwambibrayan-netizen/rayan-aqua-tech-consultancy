@@ -1290,7 +1290,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
     };
     window.addEventListener('message', onShellMessage);
     return () => window.removeEventListener('message', onShellMessage);
-  }, [onExitWorkspace, message, mode, shapes, selectedShapeIds, selectedWaterId, layer, drafting.layers, waterCad.components, projectId, units]);
+  }, [onExitWorkspace, message, mode, cadEngineMode, shapes, selectedShapeIds, selectedWaterId, layer, drafting.layers, waterCad.components, projectId, units]);
 
   useEffect(() => {
     if (!shellMenu) return;
