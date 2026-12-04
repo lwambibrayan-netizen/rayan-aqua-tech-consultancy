@@ -1187,6 +1187,39 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     if (event.key === 'Escape') { commandSessionRef.current = null; editSessionRef.current = null; selectionDragRef.current = null; toolRef.current='select'; setTool('select'); setStatus('Command cancelled.'); render(); }
   };
 
+  // The OCCT viewport is portalled into the V3 shell's same-origin iframe.
+  // Attach native listeners to that iframe document's canvas so input is not
+  // dependent on React's parent-document event delegation.
+  const nativeCanvasHandlersRef = useRef({ pointerDown, pointerMove, pointerUp, pointerCancel, wheel, keyDown });
+  nativeCanvasHandlersRef.current = { pointerDown, pointerMove, pointerUp, pointerCancel, wheel, keyDown };
+  useEffect(() => {
+    const canvas=canvasRef.current;
+    if(!canvas) return;
+    const onPointerDown=(event:PointerEvent)=>nativeCanvasHandlersRef.current.pointerDown(event as unknown as ReactPointerEvent<HTMLCanvasElement>);
+    const onPointerMove=(event:PointerEvent)=>nativeCanvasHandlersRef.current.pointerMove(event as unknown as React.PointerEvent<HTMLCanvasElement>);
+    const onPointerUp=(event:PointerEvent)=>nativeCanvasHandlersRef.current.pointerUp(event as unknown as ReactPointerEvent<HTMLCanvasElement>);
+    const onPointerCancel=()=>nativeCanvasHandlersRef.current.pointerCancel();
+    const onWheel=(event:WheelEvent)=>nativeCanvasHandlersRef.current.wheel(event as unknown as ReactWheelEvent<HTMLCanvasElement>);
+    const onKeyDown=(event:KeyboardEvent)=>nativeCanvasHandlersRef.current.keyDown(event as unknown as React.KeyboardEvent<HTMLCanvasElement>);
+    const onContextMenu=(event:MouseEvent)=>event.preventDefault();
+    canvas.addEventListener('pointerdown',onPointerDown);
+    canvas.addEventListener('pointermove',onPointerMove);
+    canvas.addEventListener('pointerup',onPointerUp);
+    canvas.addEventListener('pointercancel',onPointerCancel);
+    canvas.addEventListener('wheel',onWheel,{passive:false});
+    canvas.addEventListener('keydown',onKeyDown);
+    canvas.addEventListener('contextmenu',onContextMenu);
+    return ()=>{
+      canvas.removeEventListener('pointerdown',onPointerDown);
+      canvas.removeEventListener('pointermove',onPointerMove);
+      canvas.removeEventListener('pointerup',onPointerUp);
+      canvas.removeEventListener('pointercancel',onPointerCancel);
+      canvas.removeEventListener('wheel',onWheel);
+      canvas.removeEventListener('keydown',onKeyDown);
+      canvas.removeEventListener('contextmenu',onContextMenu);
+    };
+  }, []);
+
   const submitDynamicEntry = () => {
     const raw = dynamicEntry.trim();
     if (aquaSessionRef.current) {
@@ -1322,7 +1355,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     }
   };
   return <div data-aquacad-occt-viewport="true" style={{ position: 'absolute', inset: 0, background: '#85898D', overflow: 'hidden' }}>
-    <canvas ref={canvasRef} aria-label="Open CASCADE 2D model space" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onMouseUp={pointerUp} onPointerCancel={pointerCancel} onWheel={wheel} onKeyDown={keyDown} onContextMenu={event => event.preventDefault()} tabIndex={0} style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none', cursor: panRef.current.dragging ? 'grabbing' : 'crosshair', outline: 'none' }} />
+    <canvas ref={canvasRef} aria-label="Open CASCADE 2D model space" tabIndex={0} style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none', cursor: panRef.current.dragging ? 'grabbing' : 'crosshair', outline: 'none' }} />
     <div style={{ position: 'absolute', left: 10, bottom: 8, padding: '4px 7px', background: '#e8ecefdd', color: '#1b2832', borderRadius: 3, font: '12px Arial', pointerEvents: 'none' }}>{status}</div>
     {dynamicInputEnabled && cursorReadout && <div aria-label="Drawing coordinate readout" style={{ position: 'absolute', left: 12, top: 10, padding: '5px 8px', background: '#f4f6f8e8', color: '#17232c', border: '1px solid #65727b', borderRadius: 3, font: '12px ui-monospace, monospace', pointerEvents: 'none' }}>X {cursorReadout.x.toFixed(3)} m  Y {cursorReadout.y.toFixed(3)} m{commandSessionRef.current?.points.length ? (() => { const start = commandSessionRef.current!.points[commandSessionRef.current!.points.length - 1]; const current = cursorReadout; return '  L ' + Math.hypot(current.x - start.x, current.y - start.y).toFixed(3) + ' m  A ' + (Math.atan2(current.y - start.y, current.x - start.x) * 180 / Math.PI).toFixed(1) + '°'; })() : ''}{snapRef.current ? '  ' + snapRef.current.kind.toUpperCase() : ''}</div>}
     {dynamicInputEnabled && (tool !== 'select' || Boolean(editSessionRef.current) || Boolean(aquaSessionRef.current)) && <input aria-label="Dynamic coordinate or polar input" value={dynamicEntry} onChange={event => setDynamicEntry(event.target.value)} onKeyDown={event => {
