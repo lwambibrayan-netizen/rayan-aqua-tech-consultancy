@@ -23,7 +23,6 @@ type Props = {
 
 type Tool = 'select' | 'line' | 'circle' | 'rect' | 'arc' | 'polyline';
 
-type BlockTransform = {x:number;y:number};
 function asBlockPoint(value: unknown): Occt2DPoint {
   if(!value||typeof value!=='object'||Array.isArray(value)||!('x'in value)||!('y'in value)) throw new Error('Block point is invalid.');
   const point=value as {x:number;y:number};
@@ -33,10 +32,20 @@ function asBlockPoint(value: unknown): Occt2DPoint {
 function transformBlockShape(shape:Shape,base:Occt2DPoint,insertion:Occt2DPoint,scale:number,rotationDegrees:number):Shape {
   const angle=rotationDegrees*Math.PI/180,cos=Math.cos(angle),sin=Math.sin(angle);
   const transform=(point:Occt2DPoint)=>{const x=(point.x-base.x)*scale,y=(point.y-base.y)*scale;return {x:insertion.x+x*cos-y*sin,y:insertion.y+x*sin+y*cos};};
-  return {...shape,id:'occt-'+crypto.randomUUID(),points:shape.points.map(transform),
+  return {
+    ...shape,
+    id:'occt-'+crypto.randomUUID(),
+    points:shape.points.map(transform),
     ...(shape.radius!==undefined?{radius:shape.radius*scale}:{}),
-    ...(shape.ellipse?{ellipse:{...shape.ellipse,center:transform(shape.ellipse.center),majorRadius:shape.ellipse.majorRadius*scale,minorRadius:shape.ellipse.minorRadius*scale,rotationRad:shape.ellipse.rotationRad+angle}:{}),
-    ...(shape.annotation?.rotation!==undefined?{annotation:{...shape.annotation,rotation:shape.annotation.rotation+angle}}:{})};
+    ...(shape.ellipse?{ellipse:{
+      ...shape.ellipse,
+      center:transform(shape.ellipse.center),
+      majorRadius:shape.ellipse.majorRadius*scale,
+      minorRadius:shape.ellipse.minorRadius*scale,
+      rotationRad:shape.ellipse.rotationRad+angle,
+    }}:{}),
+    ...(shape.annotation?.rotation!==undefined?{annotation:{...shape.annotation,rotation:shape.annotation.rotation+angle}}:{}),
+  };
 }
 
 function toOcctEntity(shape: Shape): Occt2DEntity | null {
