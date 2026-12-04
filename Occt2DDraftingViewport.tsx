@@ -1137,7 +1137,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     if (event.key === 'Escape' && panModeRef.current) {
       event.preventDefault();panModeRef.current=false;panRef.current.dragging=false;setStatus('PAN ended.');render();return;
     }
-    if (event.key === 'Escape' && aquaSessionRef.current && toolRef.current !== 'select') {
+    if (event.key === 'Escape' && aquaSessionRef.current) {
       event.preventDefault();
       aquaSessionRef.current = null;
       setDynamicEntry('');
