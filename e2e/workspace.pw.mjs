@@ -272,6 +272,7 @@ test('AquaCAD V3 drawing canvas supports dynamic input, tracking and window/cros
   await dynamicInput.press('Enter');
   await dynamicInput.fill('@1<0');
   await dynamicInput.press('Enter');
+  await dynamicInput.press('Enter'); // finish the repeating LINE command after accepting its endpoint
   await expect(viewport).toContainText('2 entities');
 
   await canvas.focus();
@@ -1141,7 +1142,7 @@ test('AquaCAD unified command interpreter executes MOVE and preserves undo/redo 
   await command.fill('LINE');await command.press('Enter');
   const dynamic=shell.getByLabel('Dynamic coordinate or polar input');
   await dynamic.fill('1,1');await dynamic.press('Enter');
-  await dynamic.fill('@1<0');await dynamic.press('Enter');
+  await dynamic.fill('@1<0');await dynamic.press('Enter');await dynamic.press('Enter');
   await expect(viewport).toContainText('1 entities');
   await command.fill('SELECT');await command.press('Enter');
   const bounds=await canvas.boundingBox();
