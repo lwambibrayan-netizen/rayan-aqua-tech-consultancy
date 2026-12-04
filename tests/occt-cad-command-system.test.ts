@@ -119,6 +119,22 @@ describe('AquaCAD staged command interpreter', () => {
     expect(advanceAquaCadCommand(step.session,'target-1')).toMatchObject({status:'complete',commandId:'extend',values:{boundaries:['boundary-1'],targets:['target-1']}});
   });
 
+  it('stages FILLET and CHAMFER as one-polyline corner edits',()=>{
+    let fillet=beginAquaCadCommand('FILLET');
+    let step=advanceAquaCadCommand(fillet,'poly-1');
+    if(step.status!=='prompt') throw new Error('Expected FILLET corner index prompt');
+    step=advanceAquaCadCommand(step.session,'2');
+    if(step.status!=='prompt') throw new Error('Expected FILLET radius prompt');
+    expect(advanceAquaCadCommand(step.session,'0.5')).toMatchObject({status:'complete',commandId:'fillet',values:{selection:['poly-1'],cornerIndex:2,radius:0.5}});
+
+    let chamfer=beginAquaCadCommand('CHAMFER');
+    step=advanceAquaCadCommand(chamfer,'poly-1');
+    if(step.status!=='prompt') throw new Error('Expected CHAMFER corner index prompt');
+    step=advanceAquaCadCommand(step.session,'2');
+    if(step.status!=='prompt') throw new Error('Expected CHAMFER distance prompt');
+    expect(advanceAquaCadCommand(step.session,'0.25')).toMatchObject({status:'complete',commandId:'chamfer',values:{selection:['poly-1'],cornerIndex:2,distance:0.25}});
+  });
+
   it('cancels the active command without producing a drawing operation', () => {
     expect(advanceAquaCadCommand(beginAquaCadCommand('MOVE'),'ESC')).toEqual({status:'cancelled'});
   });
