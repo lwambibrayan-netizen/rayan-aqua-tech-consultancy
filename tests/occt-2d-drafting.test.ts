@@ -17,6 +17,8 @@ describe('OCCT 2D drafting geometry adapter', () => {
     makeLineEdge: vi.fn(async () => 21 as ShapeHandle),
     makeCircleEdge: vi.fn(async () => 22 as ShapeHandle),
     makeArcEdge: vi.fn(async (_start: { x: number; y: number; z: number }, _middle: { x: number; y: number; z: number }, _end: { x: number; y: number; z: number }) => 23 as ShapeHandle),
+    makeEllipseEdge: vi.fn(async () => 24 as ShapeHandle),
+    rotate: vi.fn(async () => 25 as ShapeHandle),
     makeCompound: vi.fn(async () => 30 as ShapeHandle),
     wireframe: vi.fn(async () => edgeData),
     release: vi.fn(async () => undefined),
@@ -76,6 +78,15 @@ describe('OCCT 2D drafting geometry adapter', () => {
     expect(secondBulgeArc[2]).toEqual({ x: 4000, y: 0, z: 0 });
     expect(firstBulgeArc[1].y).toBeLessThan(0);
     expect(secondBulgeArc[1].y).toBeGreaterThan(0);
+  });
+
+  it('creates rotated ellipses as native analytic OCCT edges',async()=>{
+    const result=await buildOcct2DGeometry([{id:'ellipse',type:'ellipse',center:{x:1,y:2},majorRadius:4,minorRadius:2,rotationRad:Math.PI/4}]);
+    expect(kernel.makeEllipseEdge).toHaveBeenCalledWith({x:1000,y:2000,z:0},{x:0,y:0,z:1},4000,2000);
+    expect(kernel.rotate).toHaveBeenCalledWith(24,{point:{x:1000,y:2000,z:0},direction:{x:0,y:0,z:1}},Math.PI/4);
+    expect(result.edgeCount).toBe(1);
+    expect(kernel.release).toHaveBeenCalledWith(24);
+    await result.release();
   });
 
   it('rejects zero-length geometry and malformed arc parameters', async () => {
