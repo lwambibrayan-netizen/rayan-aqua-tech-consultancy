@@ -173,12 +173,15 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
           const pick=result.commandId==='trim'?asPoint('pick'):undefined;
           let working=[...shapesRef.current];
           for(const targetId of ids){
-            let target=working.find(shape=>shape.id===targetId);
+            let target:DraftEntity|undefined=working.find(shape=>shape.id===targetId);
             if(!target) continue;
             for(const boundaryId of boundaries){
               const boundary=working.find(shape=>shape.id===boundaryId);
               if(!boundary) throw new Error('Cutting boundary no longer exists: '+boundaryId);
-              const changed=result.commandId==='trim'?trimDraftLine(target,boundary,pick!):extendDraftLine(target,boundary,target.points[1]??target.points[0]);
+              const currentTarget=target;
+              const changed:DraftEntity|null=result.commandId==='trim'
+                ? trimDraftLine(currentTarget,boundary,pick!)
+                : extendDraftLine(currentTarget,boundary,currentTarget.points[1]??currentTarget.points[0]);
               working=working.filter(shape=>shape.id!==targetId);
               if(changed) working.push({...changed,points:[...changed.points]} as Shape);
               target=changed??undefined;
