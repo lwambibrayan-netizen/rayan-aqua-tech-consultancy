@@ -8,7 +8,7 @@ import { buildAquaCadCommandGeometry } from './occt-cad-command-geometry';
 import { calculateDraftArea, calculateDraftLength, measureDraftPoints } from './occt-cad-inquiry';
 import { createRegularPolygon } from './occt-cad-primitives';
 import { commitOcct2DEntities, createOcct2DDocumentStore, redoOcct2DDocument, undoOcct2DDocument } from './occt-2d-document';
-import { moveDraftEntities, copyDraftEntities, rotateDraftEntities, mirrorDraftEntities, scaleDraftEntities, rectangularArrayDraftEntities, polarArrayDraftEntities, pathArrayDraftEntities, stretchDraftEntities, joinDraftEntities, explodeDraftEntities, offsetDraftLine, trimDraftLine, extendDraftLine, eraseDraftEntities } from './occt-cad-edit-operations';
+import { moveDraftEntities, copyDraftEntities, rotateDraftEntities, mirrorDraftEntities, scaleDraftEntities, rectangularArrayDraftEntities, polarArrayDraftEntities, pathArrayDraftEntities, stretchDraftEntities, joinDraftEntities, explodeDraftEntities, offsetDraftLine, trimDraftLine, extendDraftLine, eraseDraftEntities, type DraftEntity } from './occt-cad-edit-operations';
 import { filletPolylineCorner, chamferPolylineCorner } from './cad-editing';
 import { clientToCanvas, adaptiveGrid, canvasToWorld, constrainPoint, findObjectSnap, fitViewToShapes, parseDynamicInput, selectAtPoint, selectByWindow, worldToCanvas, zoomAt, type CanvasShape } from './occt-cad-canvas-core';
 type Shape = { id: string; type: 'line' | 'polyline' | 'rect' | 'circle'; points: Occt2DPoint[]; radius?: number; bulges?: number[]; ellipse?: {center:Occt2DPoint;majorRadius:number;minorRadius:number;rotationRad:number}; layer: string; closed?: boolean; annotation?: {kind:'text'|'dimension'|'leader';text:string;height:number;rotation?:number}; };
