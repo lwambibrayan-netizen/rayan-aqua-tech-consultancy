@@ -1197,7 +1197,13 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
       if (data.type === 'AQUACAD_INPUT') {
         const value = String(data.value || '').trim();
         if ((cadEngineMode === 'cadcraft' || cadEngineMode === 'occt') && view === '2d') {
-          if (value) v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_CADCRAFT_COMMAND',text:value},window.location.origin);
+          if (value && cadEngineMode === 'occt') {
+            const occtHost=v3FrameRef.current?.contentWindow as (Window & {__AQUACAD_OCCT_EXECUTE__?: (command:string)=>void}) | null;
+            if(occtHost?.__AQUACAD_OCCT_EXECUTE__) occtHost.__AQUACAD_OCCT_EXECUTE__(value);
+            else v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_CADCRAFT_COMMAND',text:value},window.location.origin);
+          } else if(value) {
+            v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_CADCRAFT_COMMAND',text:value},window.location.origin);
+          }
           return;
         }
         const command = value.split(/[\\s,]+/)[0]?.toUpperCase();
