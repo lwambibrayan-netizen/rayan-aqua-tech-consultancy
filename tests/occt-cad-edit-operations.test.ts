@@ -33,8 +33,9 @@ describe('OCCT drawing edit operations',()=>{
     const boundary:DraftEntity={id:'b',type:'line',points:[{x:5,y:-5},{x:5,y:5}],layer:'0'};
     const trimmed=trimDraftLine(line,boundary,{x:9,y:0});
     expect(trimmed?.points).toEqual([{x:5,y:0},{x:10,y:0}]);
-    const extended=extendDraftLine(line,{...boundary,points:[{x:5,y:-5},{x:5,y:5}]},{x:-1,y:0});
-    expect(extended.points[0]).toEqual({x:5,y:0});
+    const shortLine:DraftEntity={...line,points:[{x:0,y:0},{x:4,y:0}]};
+    const extended=extendDraftLine(shortLine,boundary,{x:3.9,y:0});
+    expect(extended.points[1]).toEqual({x:5,y:0});
   });
   it('rejects invalid scale, array counts, and degenerate mirror axes',()=>{
     expect(()=>scaleDraftEntities([line],['l1'],{x:0,y:0},0)).toThrow();
