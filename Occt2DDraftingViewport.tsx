@@ -416,7 +416,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       const inserted=source.map(shape=>({...shape,id:'occt-'+crypto.randomUUID(),points:shape.points.map(p=>({x:coord[0]+scale*((p.x-base.x)*cos-(p.y-base.y)*sin),y:coord[1]+scale*((p.x-base.x)*sin+(p.y-base.y)*cos)})),...(shape.radius?{radius:shape.radius*scale}:{})}));
       publish([...shapesRef.current,...inserted]);setStatus('Inserted block '+name+' ('+inserted.length+' entities).');return;
     }
-    const interpreterEdits=['move','copy','rotate','mirror','scale','stretch','array','erase','join','explode'];
+    const interpreterEdits=['move','copy','rotate','mirror','scale','stretch','array','polararray','patharray','offset','erase','join','explode'];
     if(definition&&interpreterEdits.includes(definition.id)){
       if(lockedSelected.length){setStatus('Cannot modify entities on locked layer(s): '+[...new Set(lockedSelected.map(shape=>shape.layer))].join(', '));return;}
       let session=beginAquaCadCommand(definition);
