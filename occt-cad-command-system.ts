@@ -190,8 +190,16 @@ export function advanceAquaCadCommand(session:AquaCadCommandSession, raw:string)
       ? {status:'complete',commandId:session.command.id,values}
       : {status:'prompt',session:{...session,stepIndex:nextIndex,values,prompt:session.command.steps[nextIndex].prompt}};
   }
-  const value=parsePromptValue(step,input);
+  let value=parsePromptValue(step,input);
   if (value===null) return {status:'error',message:'Invalid input for '+step.key+'. '+step.prompt};
+  // Resolve relative coordinates against the previous accepted point, as CAD users expect.
+  if (step.kind === 'point' && !Array.isArray(value) && typeof value === 'object' && 'relative' in value && value.relative) {
+    const previousValues = session.values[step.key];
+    const previousPoint = Array.isArray(previousValues) ? previousValues[previousValues.length - 1] : session.values.start;
+    if (previousPoint && typeof previousPoint === 'object' && !Array.isArray(previousPoint) && 'x' in previousPoint && 'y' in previousPoint) {
+      value = { x: previousPoint.x + value.x, y: previousPoint.y + value.y };
+    }
+  }
   const values={...session.values,[step.key]:step.repeat ? [...(Array.isArray(session.values[step.key]) ? session.values[step.key] as readonly CadCommandValue[] : []),value] : value};
   if (step.repeat) return {status:'prompt',session:{...session,values,prompt:step.prompt}};
   const nextIndex=session.stepIndex+1;
