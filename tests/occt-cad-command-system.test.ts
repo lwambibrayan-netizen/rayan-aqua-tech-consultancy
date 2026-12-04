@@ -105,6 +105,20 @@ describe('AquaCAD staged command interpreter', () => {
     expect(advanceAquaCadCommand(step.session,'YES')).toMatchObject({status:'complete',commandId:'patharray',values:{selection:['source-1','path-1'],path:'path-1',count:4,align:'YES'}});
   });
 
+  it('stages TRIM and EXTEND boundary and target selections',()=>{
+    let trim=beginAquaCadCommand('TRIM');
+    let step=advanceAquaCadCommand(trim,'boundary-1');
+    if(step.status!=='prompt') throw new Error('Expected TRIM target selection prompt');
+    step=advanceAquaCadCommand(step.session,'target-1');
+    if(step.status!=='prompt') throw new Error('Expected TRIM pick-point prompt');
+    expect(advanceAquaCadCommand(step.session,'4,0')).toMatchObject({status:'complete',commandId:'trim',values:{cutters:['boundary-1'],targets:['target-1'],pick:{x:4,y:0}}});
+
+    let extend=beginAquaCadCommand('EXTEND');
+    step=advanceAquaCadCommand(extend,'boundary-1');
+    if(step.status!=='prompt') throw new Error('Expected EXTEND target selection prompt');
+    expect(advanceAquaCadCommand(step.session,'target-1')).toMatchObject({status:'complete',commandId:'extend',values:{boundaries:['boundary-1'],targets:['target-1']}});
+  });
+
   it('cancels the active command without producing a drawing operation', () => {
     expect(advanceAquaCadCommand(beginAquaCadCommand('MOVE'),'ESC')).toEqual({status:'cancelled'});
   });
