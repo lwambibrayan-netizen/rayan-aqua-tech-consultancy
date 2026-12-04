@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { clientToCanvas, describe, expect, it } from 'vitest';
 import {
   adaptiveGrid, canvasToWorld, constrainPoint, findObjectSnap, fitViewToShapes, parseDynamicInput, selectAtPoint, selectByWindow, worldToCanvas, zoomAt,
   type CanvasShape,
@@ -100,5 +100,12 @@ describe('OCCT CAD canvas coordinate and interaction core', () => {
     expect(crossing).toContain('circle-a');
     expect(selectAtPoint(shapes, { x: 5, y: 0.01 }, 100)).toContain('line-a');
     expect(selectAtPoint(shapes, { x: 20, y: 0 }, 100)).toContain('circle-a');
+  });
+});
+
+
+describe('CSS canvas coordinate conversion',()=>{
+  it('maps pointer client coordinates through the canvas bounding rectangle',()=>{
+    expect(clientToCanvas(415,260,{left:115,top:80,width:900,height:500})).toEqual({x:300,y:180});
   });
 });
