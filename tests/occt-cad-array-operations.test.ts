@@ -49,9 +49,9 @@ describe('OCCT array operations',()=>{
     const circle:DraftEntity={id:'circle',type:'circle',points:[{x:0,y:0}],radius:2,layer:'0'};
     const rect:DraftEntity={id:'rect',type:'rect',points:[{x:0,y:0},{x:2,y:1}],layer:'0'};
     const result=explodeDraftEntities([circle,rect],['circle','rect'],nextId);
-    expect(result).toHaveLength(8);
-    expect(result.slice(0,4).every(entity=>entity.type==='polyline'&&entity.bulges?.[0]===Math.tan(Math.PI/8))).toBe(true);
-    expect(result.slice(4).every(entity=>entity.type==='line')).toBe(true);
+    expect(result).toHaveLength(5);
+    expect(result[0]).toMatchObject({type:'polyline',closed:true,bulges:Array(4).fill(Math.tan(Math.PI/8))});
+    expect(result.slice(1).every(entity=>entity.type==='line')).toBe(true);
   });
 
   it('stretches only vertices inside the crossing window',()=>{
