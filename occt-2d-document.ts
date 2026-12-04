@@ -78,7 +78,7 @@ export function createOcct2DDocument(entities: readonly OcctDocumentEntity[] = [
 
 export function createOcct2DDocumentStore(entities: readonly OcctDocumentEntity[] = []): Occt2DDocumentStore {
   const document = createOcct2DDocument(entities);
-  return { document, undoStack: [], redoStack: [] };
+  return { document, undoStack: [], redoStack: [], blocks: {} };
 }
 
 /** Commit one atomic edit. A single command is one undo step. */
@@ -92,7 +92,7 @@ export function commitOcct2DEntities(
     document: { schemaVersion: 1, units: 'm', entities: copyEntities(entities) },
     undoStack: [...store.undoStack, previous],
     redoStack: [],
-    blocks: {},
+    blocks: store.blocks ? Object.fromEntries(Object.entries(store.blocks).map(([name, entities]) => [name, copyEntities(entities)])) : {},
   };
 }
 
