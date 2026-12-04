@@ -137,6 +137,31 @@ export function buildAquaCadCommandGeometry(
       const vertices = [point(values.start, 'Spline start'), ...points(values.fit, 'Spline fit points')];
       return [make(id(), 'polyline', splineSamples(vertices, values.closed === true), layer, { closed: values.closed === true })];
     }
+    case 'text': {
+      const location=point(values.location,'Text insertion point'),height=number(values.height,'Text height');
+      const content=String(values.content??'').trim(); if(!content) throw new Error('Text content cannot be empty.');
+      return [make(id(),'line',[location,{x:location.x+0.0001,y:location.y}],layer,{annotation:{kind:'text',text:content,height}})];
+    }
+    case 'leader': {
+      const arrow=point(values.arrow,'Leader arrow point'),landing=point(values.landing,'Leader landing point'),content=String(values.content??'').trim();
+      if(!content||Math.hypot(landing.x-arrow.x,landing.y-arrow.y)<=1e-9) throw new Error('Leader needs distinct points and non-empty text.');
+      return [make(id(),'polyline',[arrow,landing],layer,{annotation:{kind:'leader',text:content,height:0.18}})];
+    }
+    case 'dimlinear':
+    case 'dimaligned': {
+      const first=point(values.first,'First dimension point'),second=point(values.second,'Second dimension point'),location=point(values.location,'Dimension line location');
+      const dx=second.x-first.x,dy=second.y-first.y,length=Math.hypot(dx,dy); if(length<=1e-9) throw new Error('Dimension points must be distinct.');
+      let a:DraftPoint,b:DraftPoint;
+      if(commandId.toLowerCase()==='dimlinear') {
+        if(Math.abs(dx)>=Math.abs(dy)){a={x:first.x,y:location.y};b={x:second.x,y:location.y};}
+        else {a={x:location.x,y:first.y};b={x:location.x,y:second.y};}
+      } else {
+        const nx=-dy/length,ny=dx/length,offset=(location.x-(first.x+second.x)/2)*nx+(location.y-(first.y+second.y)/2)*ny;
+        a={x:first.x+nx*offset,y:first.y+ny*offset};b={x:second.x+nx*offset,y:second.y+ny*offset};
+      }
+      const label={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+      return [make(id(),'line',[first,a],layer),make(id(),'line',[second,b],layer),make(id(),'line',[a,b],layer),make(id(),'line',[label,{x:label.x+0.0001,y:label.y}],layer,{annotation:{kind:'dimension',text:length.toFixed(3)+' m',height:0.16,rotation:Math.atan2(b.y-a.y,b.x-a.x)}})];
+    }
     default:
       throw new Error('No OCCT geometry executor is registered for command: ' + commandId + '.');
   }
