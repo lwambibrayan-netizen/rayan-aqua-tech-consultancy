@@ -326,6 +326,17 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       aquaSessionRef.current=beginAquaCadCommand(locationOnly);
       commandSessionRef.current=null;editSessionRef.current=null;toolRef.current='select';setTool('select');setStatus(locationOnly.steps[0].prompt);return;
     }
+    if (definition?.id === 'select') {
+      commandSessionRef.current = null;
+      aquaSessionRef.current = null;
+      editSessionRef.current = null;
+      toolRef.current = 'select';
+      setTool('select');
+      setDynamicEntry('');
+      setStatus('Select objects by clicking, window or crossing selection.');
+      render();
+      return;
+    }
     if (definition?.id === 'deselect') {
       selectedIdsRef.current.clear();setSelectionVersion(value=>value+1);
       targetWindow.parent.postMessage({type:'AQUACAD_SELECTION_SYNC',selectedIds:[]},window.location.origin);
@@ -656,6 +667,21 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     setStatus('Open CASCADE 2D engine connected to the V3 command bridge.');
     return () => targetWindow.removeEventListener('message', listener);
   }, [execute, onShapesChange, targetWindow]);
+
+  // Keep the OCCT model/document in sync when the host imports or replaces
+  // drawing entities (for example, from DXF), while avoiding duplicate history
+  // entries for changes already committed by this viewport.
+  useEffect(() => {
+    const current = shapesRef.current.filter(shape => !shape.id.startsWith('water-'));
+    if (JSON.stringify(current) === JSON.stringify(initialShapes)) return;
+    const waterEntities = shapesRef.current.filter(shape => shape.id.startsWith('water-'));
+    const next = [...waterEntities, ...initialShapes];
+    documentStoreRef.current = commitOcct2DEntities(documentStoreRef.current, initialShapes);
+    shapesRef.current = next;
+    selectedIdsRef.current = new Set([...selectedIdsRef.current].filter(id => next.some(shape => shape.id === id)));
+    setSelectionVersion(value => value + 1);
+    render();
+  }, [initialShapes]);
 
   useEffect(() => {
     let cancelled = false;
