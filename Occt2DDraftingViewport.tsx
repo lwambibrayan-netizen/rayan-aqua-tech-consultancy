@@ -122,9 +122,19 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
 
   const setActiveTool = useCallback((next: Tool) => {
     toolRef.current = next;
-    commandSessionRef.current = beginOcctCommand(next === 'rect' ? 'rectangle' : next);
+    commandSessionRef.current = null;
+    if (next === 'select') {
+      aquaSessionRef.current = null;
+      setStatus('Select objects or enter a CAD command.');
+    } else {
+      const commandName = next === 'rect' ? 'rectangle' : next;
+      const definition = resolveAquaCadCommand(commandName);
+      aquaSessionRef.current = definition ? beginAquaCadCommand(definition) : null;
+      setStatus((definition?.label ?? next.toUpperCase()) + ': ' + (definition?.steps[0]?.prompt ?? 'Specify first point') + '.');
+    }
+    editSessionRef.current = null;
     setTool(next);
-    setStatus(next === 'select' ? 'Select objects or enter a CAD command.' : next.toUpperCase() + ': ' + commandPrompt(next === 'rect' ? 'rectangle' : next, 0, 'Specify first point') + '.');
+    setDynamicEntry('');
   }, []);
 
   const execute = useCallback((raw: string) => {
