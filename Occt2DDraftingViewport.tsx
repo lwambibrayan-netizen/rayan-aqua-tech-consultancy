@@ -32,6 +32,7 @@ function toOcctEntity(shape: Shape): Occt2DEntity | null {
   if (shape.type === 'rect' && shape.points.length >= 2) {
     return { id: shape.id, type: 'rect', points: [shape.points[0], shape.points[1]] };
   }
+  if(shape.type==='polyline'&&shape.ellipse){return {id:shape.id,type:'ellipse',center:shape.ellipse.center,majorRadius:shape.ellipse.majorRadius,minorRadius:shape.ellipse.minorRadius,rotationRad:shape.ellipse.rotationRad};}
   if (shape.type === 'polyline' && shape.points.length >= 2) {
     return { id: shape.id, type: 'polyline', points: shape.points, closed: shape.closed, bulges: shape.bulges };
   }
