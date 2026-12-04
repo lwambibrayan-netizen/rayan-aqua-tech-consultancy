@@ -55,6 +55,8 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
   const selectionDragRef = useRef<{ start: Occt2DPoint; end: Occt2DPoint } | null>(null);
   const selectedIdsRef = useRef<Set<string>>(new Set());
   const activeLayerRef = useRef('0');
+  const layersRef = useRef<Record<string,{visible:boolean;locked:boolean;color:string}>>({'0':{visible:true,locked:false,color:'#152C3A'}});
+  const blocksRef = useRef<Record<string,Shape[]>>({});
   const [status, setStatus] = useState('Open CASCADE 2D drafting ready.');
   const [tool, setTool] = useState<Tool>('select');
   const [geometryReady, setGeometryReady] = useState(false);
@@ -177,7 +179,36 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       setStatus(definition.steps[0].prompt);
       return;
     }
-    if (definition?.category === 'draw') {
+    if (definition?.id === 'layer') {
+      if (args.length >= 2) {
+        const action=args[0].toUpperCase(),name=args.slice(1).join(' ');
+        const current=layersRef.current[name]??{visible:true,locked:false,color:'#152C3A'};
+        if(action==='NEW'){if(layersRef.current[name]){setStatus('Layer already exists: '+name);return;}layersRef.current[name]={visible:true,locked:false,color:'#152C3A'};setStatus('Layer created: '+name);}
+        else if(action==='SET'){if(!layersRef.current[name]){setStatus('Unknown layer: '+name);return;}activeLayerRef.current=name;setStatus('Current layer: '+name);}
+        else if(action==='ON'||action==='OFF'){layersRef.current[name]={...current,visible:action==='ON'};setStatus('Layer '+name+' '+action.toLowerCase()+'.');}
+        else if(action==='LOCK'||action==='UNLOCK'){layersRef.current[name]={...current,locked:action==='LOCK'};setStatus('Layer '+name+' '+action.toLowerCase()+'.');}
+        else if(action==='DELETE'){if(name==='0'){setStatus('The default layer 0 cannot be deleted.');return;}if(shapesRef.current.some(shape=>shape.layer===name)){setStatus('Move or delete entities on '+name+' before deleting the layer.');return;}delete layersRef.current[name];if(activeLayerRef.current===name)activeLayerRef.current='0';setStatus('Layer deleted: '+name);}
+        else if(action==='COLOR'){setStatus('Layer colour command: use LAYER COLOR name,#RRGGBB.');}
+        else setStatus('Layer action must be NEW, SET, ON, OFF, LOCK, UNLOCK or DELETE.');
+        render();return;
+      }
+      aquaSessionRef.current=beginAquaCadCommand(definition);commandSessionRef.current=null;toolRef.current='select';setTool('select');setStatus('LAYER: enter action and layer name.');return;
+    }
+    if (definition?.id === 'block') {
+      const name=args.join(' ').trim();
+      if(!name||!selected.length){setStatus('BLOCK: select geometry, then enter BLOCK name.');return;}
+      blocksRef.current[name]=shapesRef.current.filter(shape=>selected.includes(shape.id)).map(shape=>({...shape,points:shape.points.map(point=>({...point}))}));
+      setStatus('Block definition saved: '+name+' ('+blocksRef.current[name].length+' entities).');return;
+    }
+    if (definition?.id === 'insert') {
+      const name=args[0],coord=(args[1]||'').split(',').map(Number),scale=Number(args[2]??1),rotation=Number(args[3]??0);
+      const source=blocksRef.current[name];
+      if(!source||coord.length!==2||coord.some(value=>!Number.isFinite(value))||!Number.isFinite(scale)||scale<=0||!Number.isFinite(rotation)){setStatus('INSERT format: name x,y [scale] [rotation-degrees].');return;}
+      const radians=rotation*Math.PI/180,cos=Math.cos(radians),sin=Math.sin(radians);
+      const inserted=source.map(shape=>({...shape,id:'occt-'+crypto.randomUUID(),points:shape.points.map(p=>({x:coord[0]+scale*(p.x*cos-p.y*sin),y:coord[1]+scale*(p.x*sin+p.y*cos)})),...(shape.radius?{radius:shape.radius*scale}:{})}));
+      publish([...shapesRef.current,...inserted]);setStatus('Inserted block '+name+' ('+inserted.length+' entities).');return;
+    }
+    if (definition?.category === 'draw' || definition?.category === 'annotate') {
       aquaSessionRef.current = beginAquaCadCommand(definition);
       commandSessionRef.current = null;
       editSessionRef.current = null;
@@ -439,6 +470,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       ctx.stroke();
     }
     for (const shape of shapesRef.current) {
+      if (layersRef.current[shape.layer]?.visible === false) continue;
       if (shape.annotation && shape.points[0]) {
         const anchor=worldToScreen(shape.points[0],width,height);
         ctx.save(); ctx.fillStyle='#102A3A'; ctx.font=(Math.max(10,shape.annotation.height*viewRef.current.scale))+'px Arial';
