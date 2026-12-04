@@ -287,11 +287,12 @@ test('AquaCAD V3 drawing canvas supports dynamic input, tracking and window/cros
   await command.press('Enter');
   const box = await canvas.boundingBox();
   expect(box).not.toBeNull();
-  const centerX = box.x + box.width / 2;
-  const centerY = box.y + box.height / 2;
-  await page.mouse.move(centerX + 30, centerY - 70);
+  // Select the first line at the exact canvas coordinates where it was drawn.
+  // The previous test window was offset from the actual entity by ~50–80 px,
+  // so it correctly returned an empty selection on the OCCT viewport.
+  await page.mouse.move(box.x + 105, box.y + 105);
   await page.mouse.down();
-  await page.mouse.move(centerX + 115, centerY - 20, { steps: 6 });
+  await page.mouse.move(box.x + 180, box.y + 135, { steps: 6 });
   await page.mouse.up();
   await expect(viewport).toContainText('1 selected');
 
@@ -305,9 +306,10 @@ test('AquaCAD V3 drawing canvas supports dynamic input, tracking and window/cros
 
   await command.fill('SELECT');
   await command.press('Enter');
-  await page.mouse.move(centerX + 195, centerY - 20);
+  // Right-to-left crossing window over the same known line.
+  await page.mouse.move(box.x + 180, box.y + 135);
   await page.mouse.down();
-  await page.mouse.move(centerX + 170, centerY - 70, { steps: 6 });
+  await page.mouse.move(box.x + 105, box.y + 105, { steps: 6 });
   await page.mouse.up();
   await expect(viewport).toContainText('1 selected');
 
@@ -1141,16 +1143,20 @@ test('AquaCAD unified command interpreter executes MOVE and preserves undo/redo 
   await expect(viewport).toContainText('OCCT kernel ready',{timeout:90_000});
   await command.fill('LINE');await command.press('Enter');
   const dynamic=shell.getByLabel('Dynamic coordinate or polar input');
-  await dynamic.fill('1,1');await dynamic.press('Enter');
-  await dynamic.fill('@1<0');await dynamic.press('Enter');await dynamic.press('Enter');
-  await expect(viewport).toContainText('1 entities');
-  await command.fill('SELECT');await command.press('Enter');
+  // Use canvas-positioned geometry so the pick point is deterministic at any
+  // viewport scale/zoom; command coordinates below still exercise the MOVE interpreter.
   const bounds=await canvas.boundingBox();
   expect(bounds).not.toBeNull();
-  await canvas.click({position:{x:bounds.width/2+72,y:bounds.height/2-48}});
+  await canvas.click({position:{x:120,y:120}});
+  await canvas.click({position:{x:168,y:120}});
+  await expect(viewport).toContainText('1 entities');
+  await command.fill('SELECT');await command.press('Enter');
+  await canvas.click({position:{x:144,y:120}});
   await expect(viewport).toContainText('1 selected');
   await command.fill('MOVE');await command.press('Enter');
+  await expect(viewport).toContainText('Specify base point');
   await dynamic.fill('0,0');await dynamic.press('Enter');
+  await expect(viewport).toContainText('Specify destination point');
   await dynamic.fill('0,1');await dynamic.press('Enter');
   await expect(viewport).toContainText('MOVE completed for 1 selected object(s)');
   await command.fill('UNDO');await command.press('Enter');
