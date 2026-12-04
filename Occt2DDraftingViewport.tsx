@@ -155,6 +155,50 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       viewRef.current = fitViewToShapes(shapesRef.current as CanvasShape[], canvas?.clientWidth || 800, canvas?.clientHeight || 600);
       setStatus('Zoom extents applied.'); setSelectionVersion(value => value + 1); return;
     }
+    if (command === 'MEASURE' || command === 'DIST') {
+      const parsePoint = (value: string): Occt2DPoint | null => {
+        const match = value.match(/^([+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)),([+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+))$/);
+        if (!match) return null;
+        const point = { x: Number(match[1]), y: Number(match[2]) };
+        return Number.isFinite(point.x) && Number.isFinite(point.y) ? point : null;
+      };
+      const a = parsePoint(args[0] || ''), b = parsePoint(args[1] || '');
+      if (!a || !b) { setStatus('MEASURE: enter two points as x,y x,y (metres).'); return; }
+      const dx=b.x-a.x, dy=b.y-a.y;
+      setStatus('Distance: '+Math.hypot(dx,dy).toFixed(4)+' m · ΔX '+dx.toFixed(4)+' m · ΔY '+dy.toFixed(4)+' m · Angle '+(Math.atan2(dy,dx)*180/Math.PI).toFixed(2)+'°');
+      return;
+    }
+    if (command === 'AREA') {
+      const entities = shapesRef.current.filter(shape => selected.includes(shape.id));
+      if (!entities.length) { setStatus('AREA: select a closed rectangle, circle or closed polyline first.'); return; }
+      const areas = entities.map(entity => {
+        if (entity.type === 'circle') return Math.PI * (entity.radius || 0) ** 2;
+        if (entity.type === 'rect' && entity.points.length >= 2) return Math.abs((entity.points[1].x-entity.points[0].x)*(entity.points[1].y-entity.points[0].y));
+        if (entity.type === 'polyline' && entity.closed && entity.points.length >= 3) {
+          return Math.abs(entity.points.reduce((sum, point, index) => {
+            const next=entity.points[(index+1)%entity.points.length];
+            return sum+point.x*next.y-next.x*point.y;
+          },0))/2;
+        }
+        return null;
+      });
+      if (areas.some(area => area === null)) { setStatus('AREA: selection contains an open or unsupported boundary.'); return; }
+      const total=(areas as number[]).reduce((sum,area)=>sum+area,0);
+      setStatus('Area: '+total.toFixed(4)+' m² · '+entities.length+' closed object(s).');
+      return;
+    }
+    if (command === 'LIST' || command === 'LI') {
+      const entities=shapesRef.current.filter(shape=>selected.includes(shape.id));
+      if (!entities.length) { setStatus('LIST: select drawing objects first.'); return; }
+      const summary=entities.map(entity => {
+        const length=entity.type==='circle' ? 2*Math.PI*(entity.radius||0)
+          : entity.type==='rect' && entity.points.length>=2 ? 2*(Math.abs(entity.points[1].x-entity.points[0].x)+Math.abs(entity.points[1].y-entity.points[0].y))
+          : entity.points.slice(1).reduce((sum,point,index)=>sum+Math.hypot(point.x-entity.points[index].x,point.y-entity.points[index].y),0);
+        return entity.type.toUpperCase()+' · layer '+entity.layer+' · '+entity.points.length+' point(s) · '+length.toFixed(3)+' m';
+      });
+      setStatus(summary.join(' | '));
+      return;
+    }
     setStatus(definition
       ? definition.label + ': registered command workflow; OCCT operation is not implemented yet.'
       : 'Unknown command: ' + name);
