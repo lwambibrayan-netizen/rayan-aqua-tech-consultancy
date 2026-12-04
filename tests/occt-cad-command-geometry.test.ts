@@ -1,0 +1,49 @@
+import { describe, expect, it } from 'vitest';
+import { buildAquaCadCommandGeometry } from '../occt-cad-command-geometry';
+
+let nextId = 0;
+const build = (command: string, values: Record<string, any>) =>
+  buildAquaCadCommandGeometry(command, values, () => 'entity-' + (++nextId), '0');
+
+describe('OCCT staged command geometry executor', () => {
+  it('creates a chain of real line entities from repeated vertices', () => {
+    const result = build('line', { start: { x: 0, y: 0 }, next: [{ x: 4, y: 0 }, { x: 4, y: 3 }] });
+    expect(result).toHaveLength(2);
+    expect(result[0]).toMatchObject({ type: 'line', points: [{ x: 0, y: 0 }, { x: 4, y: 0 }], layer: '0' });
+    expect(result[1]).toMatchObject({ type: 'line', points: [{ x: 4, y: 0 }, { x: 4, y: 3 }] });
+  });
+
+  it('creates closed and open polylines from staged fit points', () => {
+    expect(build('polyline', { start: { x: 0, y: 0 }, vertex: [{ x: 1, y: 0 }, { x: 1, y: 1 }], closed: true })[0].closed).toBe(true);
+    const spline = build('spline', { start: { x: 0, y: 0 }, fit: [{ x: 1, y: 2 }, { x: 2, y: 0 }] })[0];
+    expect(spline.type).toBe('polyline');
+    expect(spline.points.length).toBeGreaterThan(20);
+    expect(spline.points[0]).toEqual({ x: 0, y: 0 });
+    expect(spline.points[spline.points.length - 1]).toEqual({ x: 2, y: 0 });
+  });
+
+  it('creates circle, length-width rectangle, and regular polygon geometry', () => {
+    expect(build('circle', { center: { x: 2, y: 3 }, radius: 5 })[0]).toMatchObject({ type: 'circle', radius: 5 });
+    expect(build('rectangle', { corner: { x: 1, y: 2 }, length: 8, width: 4 })[0].points).toEqual([{ x: 1, y: 2 }, { x: 9, y: 6 }]);
+    expect(build('polygon', { sides: 6, center: { x: 0, y: 0 }, radius: 2, mode: 'INSCRIBED' })[0].points).toHaveLength(6);
+  });
+
+  it('represents a three-point arc with an exact DXF bulge', () => {
+    const arc = build('arc', { start: { x: 1, y: 0 }, through: { x: 0, y: 1 }, end: { x: -1, y: 0 } })[0];
+    expect(arc.type).toBe('polyline');
+    expect(arc.bulges?.[0]).toBeCloseTo(1, 8);
+  });
+
+  it('creates an ellipse as a closed OCCT-compatible polyline approximation', () => {
+    const ellipse = build('ellipse', { axisStart: { x: -4, y: 0 }, axisEnd: { x: 4, y: 0 }, otherAxis: 2 })[0];
+    expect(ellipse.closed).toBe(true);
+    expect(ellipse.points).toHaveLength(96);
+    expect(Math.max(...ellipse.points.map(p => p.y))).toBeCloseTo(2, 2);
+  });
+
+  it('rejects invalid dimensions and collinear arcs', () => {
+    expect(() => build('circle', { center: { x: 0, y: 0 }, radius: 0 })).toThrow(/greater than/);
+    expect(() => build('arc', { start: { x: 0, y: 0 }, through: { x: 1, y: 1 }, end: { x: 2, y: 2 } })).toThrow(/collinear/);
+    expect(() => build('polygon', { sides: 2, center: { x: 0, y: 0 }, radius: 2 })).toThrow(/integer/);
+  });
+});
