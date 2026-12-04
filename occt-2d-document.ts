@@ -113,3 +113,23 @@ export function redoOcct2DDocument(store: Occt2DDocumentStore): Occt2DDocumentSt
     redoStack: store.redoStack.slice(0, -1),
   };
 }
+
+/** Restore a persisted document and its undo/redo history after validating every snapshot. */
+export function restoreOcct2DDocumentStore(value: unknown, fallbackEntities: readonly OcctDocumentEntity[] = []): Occt2DDocumentStore {
+  if (!value || typeof value !== 'object') return createOcct2DDocumentStore(fallbackEntities);
+  const candidate = value as Partial<Occt2DDocumentStore>;
+  if (!candidate.document || candidate.document.schemaVersion !== 1 || candidate.document.units !== 'm' || !Array.isArray(candidate.document.entities)) {
+    throw new Error('Saved OCCT drawing document has an unsupported schema or missing entity list.');
+  }
+  const undoStack = candidate.undoStack ?? [];
+  const redoStack = candidate.redoStack ?? [];
+  if (!Array.isArray(undoStack) || !Array.isArray(redoStack)) throw new Error('Saved OCCT drawing history is invalid.');
+  validateOcct2DEntities(candidate.document.entities);
+  undoStack.forEach(snapshot => validateOcct2DEntities(snapshot));
+  redoStack.forEach(snapshot => validateOcct2DEntities(snapshot));
+  return {
+    document: createOcct2DDocument(candidate.document.entities),
+    undoStack: undoStack.map(snapshot => copyEntities(snapshot)),
+    redoStack: redoStack.map(snapshot => copyEntities(snapshot)),
+  };
+}
