@@ -512,7 +512,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       if(lockedSelected.length){setStatus('Cannot modify entities on locked layer(s): '+[...new Set(lockedSelected.map(shape=>shape.layer))].join(', '));return;}
       let session=beginAquaCadCommand(definition);
       let seededComplete=false;
-      if(selected.length){
+      if(selected.length&&definition.steps[0]?.kind==='selection'){
         const seeded=advanceAquaCadCommand(session,selected.join(','));
         if(seeded.status==='prompt')session=seeded.session;
         else if(seeded.status==='complete')seededComplete=true;
