@@ -1156,4 +1156,14 @@ test('AquaCAD unified command interpreter executes MOVE and preserves undo/redo 
   await expect(viewport).toContainText('Undo completed.');
   await command.fill('REDO');await command.press('Enter');
   await expect(viewport).toContainText('Redo completed.');
+  await command.fill('QSAVE');await command.press('Enter');
+  await expect.poll(()=>workspace.getSavedDocument('drawing')?.shapes?.length||0,{timeout:30_000}).toBe(1);
+  await page.reload();
+  await page.getByRole('button',{name:/Projects/}).first().click();
+  await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
+  await page.getByRole('button',{name:/CAD & 3D workspace/}).click();
+  const reopenedShell=page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const reopenedViewport=reopenedShell.locator('#vp [data-aquacad-occt-viewport="true"]');
+  await expect(reopenedViewport).toContainText('OCCT kernel ready',{timeout:90_000});
+  await expect(reopenedViewport).toContainText('1 entities');
 });
