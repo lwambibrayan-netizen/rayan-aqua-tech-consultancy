@@ -810,7 +810,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
 
   useEffect(() => {
     const onShellMessage = async (event: MessageEvent) => {
-      if (event.source !== v3FrameRef.current?.contentWindow || event.origin !== window.location.origin) return;
+      if (event.origin !== window.location.origin) return;
       const data = event.data || {};
       if (data.type === 'AQUACAD_CADCRAFT_EVENT') {
         const payload = data.payload || {};
