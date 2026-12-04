@@ -1217,13 +1217,14 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
   useEffect(() => {
     const canvas=canvasRef.current;
     if(!canvas) return;
-    const onPointerDown=(event:PointerEvent)=>nativeCanvasHandlersRef.current.pointerDown(event as unknown as ReactPointerEvent<HTMLCanvasElement>);
-    const onPointerMove=(event:PointerEvent)=>nativeCanvasHandlersRef.current.pointerMove(event as unknown as React.PointerEvent<HTMLCanvasElement>);
-    const onPointerUp=(event:PointerEvent)=>nativeCanvasHandlersRef.current.pointerUp(event as unknown as ReactPointerEvent<HTMLCanvasElement>);
-    const onPointerCancel=()=>nativeCanvasHandlersRef.current.pointerCancel();
-    const onMouseDown=(event:MouseEvent)=>nativeCanvasHandlersRef.current.pointerDown(event as unknown as ReactPointerEvent<HTMLCanvasElement>);
-    const onMouseMove=(event:MouseEvent)=>nativeCanvasHandlersRef.current.pointerMove(event as unknown as React.PointerEvent<HTMLCanvasElement>);
-    const onMouseUp=(event:MouseEvent)=>nativeCanvasHandlersRef.current.pointerUp(event as unknown as ReactPointerEvent<HTMLCanvasElement>);
+    let lastPointerEventAt=0;
+    const onPointerDown=(event:PointerEvent)=>{lastPointerEventAt=Date.now();nativeCanvasHandlersRef.current.pointerDown(event as unknown as ReactPointerEvent<HTMLCanvasElement>);};
+    const onPointerMove=(event:PointerEvent)=>{lastPointerEventAt=Date.now();nativeCanvasHandlersRef.current.pointerMove(event as unknown as React.PointerEvent<HTMLCanvasElement>);};
+    const onPointerUp=(event:PointerEvent)=>{lastPointerEventAt=Date.now();nativeCanvasHandlersRef.current.pointerUp(event as unknown as ReactPointerEvent<HTMLCanvasElement>);};
+    const onPointerCancel=()=>{lastPointerEventAt=Date.now();nativeCanvasHandlersRef.current.pointerCancel();};
+    const onMouseDown=(event:MouseEvent)=>{if(Date.now()-lastPointerEventAt<80)return;nativeCanvasHandlersRef.current.pointerDown(event as unknown as ReactPointerEvent<HTMLCanvasElement>);};
+    const onMouseMove=(event:MouseEvent)=>{if(Date.now()-lastPointerEventAt<80)return;nativeCanvasHandlersRef.current.pointerMove(event as unknown as React.PointerEvent<HTMLCanvasElement>);};
+    const onMouseUp=(event:MouseEvent)=>{if(Date.now()-lastPointerEventAt<80)return;nativeCanvasHandlersRef.current.pointerUp(event as unknown as ReactPointerEvent<HTMLCanvasElement>);};
     const onWheel=(event:WheelEvent)=>nativeCanvasHandlersRef.current.wheel(event as unknown as ReactWheelEvent<HTMLCanvasElement>);
     const onKeyDown=(event:KeyboardEvent)=>nativeCanvasHandlersRef.current.keyDown(event as unknown as React.KeyboardEvent<HTMLCanvasElement>);
     const onContextMenu=(event:MouseEvent)=>event.preventDefault();
