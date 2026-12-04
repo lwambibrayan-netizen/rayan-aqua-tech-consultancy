@@ -93,7 +93,14 @@ export async function buildOcct2DGeometry(entities: readonly Occt2DEntity[]): Pr
         finitePoint(entity.center,'Ellipse centre');
         if(![entity.majorRadius,entity.minorRadius,entity.rotationRad].every(Number.isFinite)||entity.majorRadius<=0||entity.minorRadius<=0||entity.minorRadius>entity.majorRadius)throw new Error('Ellipse radii must be finite, positive and ordered.');
         const center=toKernelPoint(entity.center);
-        const base=await worker.kernel.makeEllipseEdge(center,{x:0,y:0,z:1},entity.majorRadius*MM_PER_METRE,entity.minorRadius*MM_PER_METRE);
+        // occt-wasm exposes the analytic ellipse constructor on the kernel facade,
+        // but the generated worker proxy type currently omits that facade method.
+        // Keep the call strongly typed at this boundary instead of weakening the
+        // whole worker proxy or replacing the analytic edge with sampled segments.
+        const ellipseKernel = worker.kernel as typeof worker.kernel & {
+          makeEllipseEdge: (center: Vec3, normal: Vec3, majorRadius: number, minorRadius: number) => Promise<ShapeHandle>;
+        };
+        const base=await ellipseKernel.makeEllipseEdge(center,{x:0,y:0,z:1},entity.majorRadius*MM_PER_METRE,entity.minorRadius*MM_PER_METRE);
         edges.push(base);
         if(Math.abs(entity.rotationRad)>1e-12){
           const rotated=await worker.kernel.rotate(base,{point:center,direction:{x:0,y:0,z:1}},entity.rotationRad);
