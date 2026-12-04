@@ -11,18 +11,6 @@ import {
 
 const line = (id: string, x2 = 1): OcctDocumentEntity => ({
   id, type: 'line', points: [{ x: 0, y: 0 }, { x: x2, y: 0 }], layer: '0',
-  it('restores a persisted document with undo and redo snapshots intact', () => {
-    const first = createOcct2DDocumentStore([line('l1')]);
-    const edited = commitOcct2DEntities(first, [line('l1'), line('l2', 2)]);
-    const undone = undoOcct2DDocument(edited);
-    const restored = restoreOcct2DDocumentStore(undone);
-    expect(restored.document.entities.map(entity => entity.id)).toEqual(['l1']);
-    expect(restored.redoStack).toHaveLength(1);
-    expect(redoOcct2DDocument(restored).document.entities.map(entity => entity.id)).toEqual(['l1','l2']);
-    expect(() => restoreOcct2DDocumentStore({document:{schemaVersion:9,units:'m',entities:[]},undoStack:[],redoStack:[]})).toThrow(/unsupported schema/);
-    expect(() => restoreOcct2DDocumentStore({...undone,undoStack:[[{...line('bad'),points:[{x:NaN,y:0},{x:1,y:0}]}]]})).toThrow(/finite/);
-  });
-
 });
 
 describe('OCCT 2D serializable document', () => {
@@ -83,4 +71,16 @@ describe('OCCT 2D serializable document', () => {
     expect(() => validateOcct2DEntities([{ ...line('zero'), points: [{ x: 1, y: 1 }, { x: 1, y: 1 }] }])).toThrow(/zero length/);
     expect(() => validateOcct2DEntities([{ id: 'c1', type: 'circle', points: [{ x: 0, y: 0 }], radius: 0, layer: '0' }])).toThrow(/radius/);
   });
+  it('restores a persisted document with undo and redo snapshots intact', () => {
+    const first = createOcct2DDocumentStore([line('l1')]);
+    const edited = commitOcct2DEntities(first, [line('l1'), line('l2', 2)]);
+    const undone = undoOcct2DDocument(edited);
+    const restored = restoreOcct2DDocumentStore(undone);
+    expect(restored.document.entities.map(entity => entity.id)).toEqual(['l1']);
+    expect(restored.redoStack).toHaveLength(1);
+    expect(redoOcct2DDocument(restored).document.entities.map(entity => entity.id)).toEqual(['l1','l2']);
+    expect(() => restoreOcct2DDocumentStore({document:{schemaVersion:9,units:'m',entities:[]},undoStack:[],redoStack:[]})).toThrow(/unsupported schema/);
+    expect(() => restoreOcct2DDocumentStore({...undone,undoStack:[[{...line('bad'),points:[{x:NaN,y:0},{x:1,y:0}]}]]})).toThrow(/finite/);
+  });
+
 });
