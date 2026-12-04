@@ -66,11 +66,14 @@ export function trimDraftLine(target:DraftEntity,boundary:DraftEntity,pick:Draft
   const next:DraftPoint=keepStart?t[0]:t[1];if(Math.hypot(next.x-hit.x,next.y-hit.y)<=1e-12)return null;
   return {...clone(target),points:keepStart?[next,hit]:[hit,next]};
 }
-export function extendDraftLine(target:DraftEntity,boundary:DraftEntity,pick:DraftPoint):DraftEntity{
+export function extendDraftLine(target:DraftEntity,boundary:DraftEntity,_pick:DraftPoint):DraftEntity{
   const t=lineEndpoints(target),b=lineEndpoints(boundary);if(!t||!b)throw new Error('Extend requires straight line entities.');
-  const hit=intersectionPoint(t[0],t[1],b[0],b[1],false);if(!hit)return clone(target);
-  const d0=Math.hypot(pick.x-t[0].x,pick.y-t[0].y),d1=Math.hypot(pick.x-t[1].x,pick.y-t[1].y);
-  return {...clone(target),points:d0<d1?[hit,t[1]]:[t[0],hit]};
+  const [a,end]=t,[c,d]=b,rx=end.x-a.x,ry=end.y-a.y,sx=d.x-c.x,sy=d.y-c.y,den=rx*sy-ry*sx;
+  if(Math.abs(den)<1e-12)return clone(target);
+  const qx=c.x-a.x,qy=c.y-a.y,param=(qx*sy-qy*sx)/den;
+  if(param>=0&&param<=1)return clone(target);
+  const hit=point(a.x+param*rx,a.y+param*ry);
+  return param<0?{...clone(target),points:[hit,end]}:{...clone(target),points:[a,hit]};
 }
 export function eraseDraftEntities(entities:readonly DraftEntity[],ids:readonly string[]):DraftEntity[]{
   const selected=new Set(ids);return entities.filter(e=>!selected.has(e.id)).map(clone);
