@@ -615,9 +615,12 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       if (selectionDragRef.current) {
         cursorWorldRef.current = point; setCursorReadout(point);
         selectionDragRef.current = { ...selectionDragRef.current, end: point };
-      } else if (toolRef.current !== 'select') {
+      } else if (aquaSessionRef.current || toolRef.current !== 'select') {
+        const aqua = aquaSessionRef.current;
+        const accepted = aqua ? Object.values(aqua.values).flatMap(value => Array.isArray(value) ? value : [value])
+          .filter((value): value is { x:number; y:number } => Boolean(value) && typeof value === 'object' && !Array.isArray(value) && 'x' in value && 'y' in value) : [];
         const session = commandSessionRef.current;
-        const startPoint = session?.points[session.points.length - 1];
+        const startPoint = aqua ? accepted[accepted.length - 1] : session?.points[session.points.length - 1];
         const trackedRaw = startPoint ? constrainPoint(startPoint, point, orthoEnabled, polarEnabled) : point;
         const nearest = objectSnapEnabled ? findObjectSnap(trackedRaw, shapesRef.current as CanvasShape[], viewRef.current.scale, 12) : null;
         const snapStep = adaptiveGrid(viewRef.current.scale).minor;
