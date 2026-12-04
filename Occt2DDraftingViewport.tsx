@@ -441,8 +441,13 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       if (data?.type === 'AQUACAD_CADCRAFT_COMMAND') execute(String(data.text || ''));
       if (data?.type === 'AQUACAD_ENGINE_SYNC' && Array.isArray(data.shapes)) {
         const incoming = data.shapes as Shape[];
-        shapesRef.current = incoming;
-        documentStoreRef.current = createOcct2DDocumentStore(incoming);
+        // The parent broadcasts after every viewport edit. Do not reset the
+        // transaction history when the incoming document is byte-for-byte the
+        // same drawing; doing so would silently disable Undo/Redo after save sync.
+        if (JSON.stringify(incoming) !== JSON.stringify(shapesRef.current)) {
+          shapesRef.current = incoming;
+          documentStoreRef.current = createOcct2DDocumentStore(incoming);
+        }
         if (typeof data.currentLayer === 'string' && data.currentLayer.trim()) activeLayerRef.current = data.currentLayer;
         if (Array.isArray(data.layers)) {
           const nextLayers:Record<string,{visible:boolean;locked:boolean;color:string}>={};
