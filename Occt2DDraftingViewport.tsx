@@ -162,6 +162,14 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       } catch(error){setStatus(error instanceof Error?error.message:String(error));}
       return true;
     }
+    if (result.commandId === 'line') {
+      setStatus('LINE ended. All accepted segments are already committed to the OCCT drawing.');
+      return true;
+    }
+    if (layersRef.current[activeLayerRef.current]?.locked) {
+      setStatus('The current layer "'+activeLayerRef.current+'" is locked. Set another current layer before drawing.');
+      return true;
+    }
     if (result.commandId === 'measure') {
       try {
         const first = result.values.first as { x:number; y:number };
