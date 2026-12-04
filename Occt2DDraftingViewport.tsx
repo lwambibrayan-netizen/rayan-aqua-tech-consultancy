@@ -5,7 +5,7 @@ import { getOcctWorker } from './occt-kernel';
 import { acceptOcctCommandPoint, beginOcctCommand, resolveOcctCommand, type OcctCommandSession } from './occt-cad-command-core';
 import { commitOcct2DEntities, createOcct2DDocumentStore, redoOcct2DDocument, undoOcct2DDocument } from './occt-2d-document';
 import { moveDraftEntities, copyDraftEntities, rotateDraftEntities, mirrorDraftEntities, scaleDraftEntities, rectangularArrayDraftEntities, offsetDraftLine, trimDraftLine, extendDraftLine, eraseDraftEntities } from './occt-cad-edit-operations';
-import { adaptiveGrid, canvasToWorld, constrainPoint, findObjectSnap, fitViewToShapes, parseDynamicInput, selectAtPoint, selectByWindow, worldToCanvas, zoomAt, type CanvasShape } from './occt-cad-canvas-core';
+import { clientToCanvas, adaptiveGrid, canvasToWorld, constrainPoint, findObjectSnap, fitViewToShapes, parseDynamicInput, selectAtPoint, selectByWindow, worldToCanvas, zoomAt, type CanvasShape } from './occt-cad-canvas-core';
 type Shape = { id: string; type: 'line' | 'polyline' | 'rect' | 'circle'; points: Occt2DPoint[]; radius?: number; bulges?: number[]; layer: string; closed?: boolean; };
 
 type Props = {
@@ -364,6 +364,10 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     return canvasToWorld({ x, y }, canvas.clientWidth, canvas.clientHeight, viewRef.current);
   };
 
+  const pointerCanvasPoint = (event: { clientX:number; clientY:number }): Occt2DPoint => {
+    const canvas=canvasRef.current!; return clientToCanvas(event.clientX,event.clientY,canvas.getBoundingClientRect());
+  };
+
   const pointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     if (event.button === 1 || event.button === 2) {
       panRef.current = { x: viewRef.current.ox, y: viewRef.current.oy, dragging: true, lastX: event.clientX, lastY: event.clientY };
@@ -371,7 +375,8 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     }
     if (event.button !== 0) return;
     canvasRef.current?.focus();
-    let point = screenToWorld(event.nativeEvent.offsetX, event.nativeEvent.offsetY);
+    const canvasPoint = pointerCanvasPoint(event);
+    let point = screenToWorld(canvasPoint.x, canvasPoint.y);
     cursorWorldRef.current = point; setCursorReadout(point);
     const edit = editSessionRef.current;
     if (edit) {
@@ -467,7 +472,8 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       viewRef.current.oy += event.clientY - panRef.current.lastY;
       panRef.current.lastX = event.clientX; panRef.current.lastY = event.clientY;
     } else {
-      const point = screenToWorld(event.nativeEvent.offsetX, event.nativeEvent.offsetY);
+      const canvasPoint = pointerCanvasPoint(event);
+      const point = screenToWorld(canvasPoint.x, canvasPoint.y);
       if (selectionDragRef.current) {
         cursorWorldRef.current = point; setCursorReadout(point);
         selectionDragRef.current = { ...selectionDragRef.current, end: point };
@@ -490,9 +496,10 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
   const pointerUp = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     panRef.current.dragging = false;
     if (selectionDragRef.current) {
-      const drag = { ...selectionDragRef.current, end: screenToWorld(event.nativeEvent.offsetX, event.nativeEvent.offsetY) };
-      const dx = Math.abs(event.nativeEvent.offsetX - worldToScreen(drag.start, canvasRef.current!.clientWidth, canvasRef.current!.clientHeight).x);
-      const dy = Math.abs(event.nativeEvent.offsetY - worldToScreen(drag.start, canvasRef.current!.clientWidth, canvasRef.current!.clientHeight).y);
+      const canvasPoint = pointerCanvasPoint(event);
+      const drag = { ...selectionDragRef.current, end: screenToWorld(canvasPoint.x, canvasPoint.y) };
+      const dx = Math.abs(canvasPoint.x - worldToScreen(drag.start, canvasRef.current!.clientWidth, canvasRef.current!.clientHeight).x);
+      const dy = Math.abs(canvasPoint.y - worldToScreen(drag.start, canvasRef.current!.clientWidth, canvasRef.current!.clientHeight).y);
       if (dx + dy < 6) {
         selectedIdsRef.current = new Set(selectAtPoint(shapesRef.current as CanvasShape[], drag.end, viewRef.current.scale, 10));
       } else selectedIdsRef.current = new Set(selectByWindow(shapesRef.current as CanvasShape[], drag.start, drag.end));
@@ -510,7 +517,8 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
   const wheel = (event: ReactWheelEvent<HTMLCanvasElement>) => {
     event.preventDefault();
     const canvas = canvasRef.current!;
-    viewRef.current = zoomAt(viewRef.current, { x: event.nativeEvent.offsetX, y: event.nativeEvent.offsetY }, canvas.clientWidth, canvas.clientHeight, event.deltaY < 0 ? 1.15 : 1 / 1.15);
+    const canvasPoint = pointerCanvasPoint(event);
+    viewRef.current = zoomAt(viewRef.current, canvasPoint, canvas.clientWidth, canvas.clientHeight, event.deltaY < 0 ? 1.15 : 1 / 1.15);
     render();
   };
   const keyDown = (event: React.KeyboardEvent<HTMLCanvasElement>) => {
