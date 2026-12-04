@@ -519,19 +519,25 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
   }, []);
 
   useEffect(() => {
-    const handleShortcut=(event:KeyboardEvent)=>{
+    const handleShortcut=(event:KeyboardEvent,syncParent:boolean)=>{
       if(event.key==='F8'){
         event.preventDefault();event.stopPropagation();
         const enabled=!orthoEnabled;setOrthoEnabled(enabled);
-        targetWindow.parent.postMessage({type:'AQUACAD_SETTING',key:'ORTHO',value:enabled},window.location.origin);
+        if(syncParent) targetWindow.parent.postMessage({type:'AQUACAD_SETTING',key:'ORTHO',value:enabled},window.location.origin);
       } else if(event.key==='F10'){
         event.preventDefault();event.stopPropagation();
         const enabled=!polarEnabled;setPolarEnabled(enabled);
-        targetWindow.parent.postMessage({type:'AQUACAD_SETTING',key:'POLAR',value:enabled},window.location.origin);
+        if(syncParent) targetWindow.parent.postMessage({type:'AQUACAD_SETTING',key:'POLAR',value:enabled},window.location.origin);
       }
     };
-    targetWindow.addEventListener('keydown',handleShortcut,true);
-    return ()=>targetWindow.removeEventListener('keydown',handleShortcut,true);
+    const inViewport=(event:KeyboardEvent)=>handleShortcut(event,true);
+    const inHostPage=(event:KeyboardEvent)=>handleShortcut(event,false);
+    targetWindow.addEventListener('keydown',inViewport,true);
+    if(targetWindow!==window) window.addEventListener('keydown',inHostPage,true);
+    return ()=>{
+      targetWindow.removeEventListener('keydown',inViewport,true);
+      if(targetWindow!==window) window.removeEventListener('keydown',inHostPage,true);
+    };
   },[targetWindow,orthoEnabled,polarEnabled]);
 
   useEffect(() => {
