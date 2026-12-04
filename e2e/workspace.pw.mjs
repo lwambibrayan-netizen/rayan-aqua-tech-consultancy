@@ -293,7 +293,7 @@ test('AquaCAD V3 drawing canvas supports dynamic input, tracking and window/cros
   await page.mouse.down();
   await page.mouse.move(centerX + 115, centerY - 20, { steps: 6 });
   await page.mouse.up();
-  await expect(viewport).toContainText('1 object(s) selected');
+  await expect(viewport).toContainText('1 selected');
 
   await command.fill('LINE');
   await command.press('Enter');
@@ -309,7 +309,7 @@ test('AquaCAD V3 drawing canvas supports dynamic input, tracking and window/cros
   await page.mouse.down();
   await page.mouse.move(centerX + 170, centerY - 70, { steps: 6 });
   await page.mouse.up();
-  await expect(viewport).toContainText('1 object(s) selected');
+  await expect(viewport).toContainText('1 selected');
 
   const coordinateReadout = shell.locator('[aria-label="Drawing coordinate readout"]');
   const readCoordinates = async () => {
@@ -1148,7 +1148,7 @@ test('AquaCAD unified command interpreter executes MOVE and preserves undo/redo 
   const bounds=await canvas.boundingBox();
   expect(bounds).not.toBeNull();
   await canvas.click({position:{x:bounds.width/2+72,y:bounds.height/2-48}});
-  await expect(viewport).toContainText('1 object(s) selected');
+  await expect(viewport).toContainText('1 selected');
   await command.fill('MOVE');await command.press('Enter');
   await dynamic.fill('0,0');await dynamic.press('Enter');
   await dynamic.fill('0,1');await dynamic.press('Enter');
