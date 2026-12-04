@@ -936,7 +936,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
   const pointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     if (event.button === 1 || event.button === 2 || (event.button === 0 && panModeRef.current)) {
       panRef.current = { x: viewRef.current.ox, y: viewRef.current.oy, dragging: true, lastX: event.clientX, lastY: event.clientY };
-      event.currentTarget.setPointerCapture(event.pointerId); return;
+      try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* Synthetic shell-forwarded pointers do not own a browser pointer capture. */ } return;
     }
     if (event.button !== 0) return;
     canvasRef.current?.focus();
