@@ -9,6 +9,7 @@ import { Download, FileUp, Layers3, Save, Crosshair, Maximize2, Minimize2, Chevr
 import { api } from './client';
 import { KJDraw, type KJDrawEditor } from '@kanjieteam/kjdraw/react';
 import Occt2DDraftingViewport from './Occt2DDraftingViewport';
+import { createOcct2DDocumentStore, type Occt2DDocumentStore } from './occt-2d-document';
 import { createKJDrawProjectDocument, openKJDrawProjectDocument, importAquaCadShapes, exportAquaCadShapes, syncWaterCadShapes, waterCadToAquaCadShapes, type KJDrawProjectDocument } from './kjdraw-engine-adapter';
 import { isAquaCadNativeCommandInput, executeAquaCadNativeCommandInput } from './kjdraw-native-extensions';
 import { connectPipeEndpoints, createWaterComponent, component3dLength, componentPlanLength, type WaterCadComponent, type WaterCadDocument, type WaterComponentKind } from './water-cad';
@@ -475,7 +476,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
   const [cadcraftDrawing, setCadcraftDrawing] = useState<{name:string;bytesBase64:string}|null>(() => initialData?.cadcraftDrawing || null);
   const cadcraftDrawingRef = useRef<{name:string;bytesBase64:string}|null>(initialData?.cadcraftDrawing || null);
   const cadcraftOpenSentRef = useRef(false);
-  const saveDrawingRef = useRef<()=>Promise<void>>(async()=>{});
+  const saveDrawingRef = useRef<(documentStore?: Occt2DDocumentStore)=>Promise<void>>(async()=>{});
   const kjdrawEditorRef = useRef<KJDrawEditor | null>(null);
   const waterCadSyncBusyRef = useRef(false);
   const waterCadSyncPendingRef = useRef(false);
@@ -2207,7 +2208,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Terrain routing failed.'); }
   }
 
-  async function saveDrawing() {
+  async function saveDrawing(occtDocumentStore?: Occt2DDocumentStore) {
     // OCCT owns the default 2D geometry; CADCraft and KJDraw remain explicit comparison modes.
     const liveDocument = cadEngineMode === 'kjdraw' ? (kjdrawEditorRef.current?.document ?? kjdrawProject?.document) : null;
     const drawingShapes = liveDocument ? exportAquaCadShapes(liveDocument) as Shape[] : shapes;
@@ -2219,8 +2220,11 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
     setBusy(true);
     try {
       setShapes(drawingShapes);
+      const persistedOcctDocumentStore = occtDocumentStore ?? createOcct2DDocumentStore(drawingShapes as any);
       await onSave({
         shapes: drawingShapes,
+        occtDocument: persistedOcctDocumentStore.document,
+        occtDocumentStore: persistedOcctDocumentStore,
         waterCad,
         terrainGrid,
         occtStepModels,
@@ -4507,8 +4511,9 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
           <Occt2DDraftingViewport
             targetWindow={shellViewportElement.ownerDocument.defaultView!}
             initialShapes={shapes}
+            initialDocumentStore={initialData?.occtDocumentStore}
             onShapesChange={next => setShapes(next)}
-            onSave={() => { void saveDrawingRef.current(); }}
+            onSave={documentStore => { void saveDrawingRef.current(documentStore); }}
           />,
           shellViewportElement
         )}
