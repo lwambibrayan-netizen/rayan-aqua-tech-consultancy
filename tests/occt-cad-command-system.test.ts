@@ -77,6 +77,34 @@ describe('AquaCAD staged command interpreter', () => {
     expect(advanceAquaCadCommand(selection.session,'2.5')).toMatchObject({status:'error'});
   });
 
+  it('runs OFFSET, POLARARRAY and PATHARRAY through staged prompts',()=>{
+    let offset=beginAquaCadCommand('OFFSET');
+    let step=advanceAquaCadCommand(offset,'2');
+    if(step.status!=='prompt') throw new Error('Expected OFFSET entity selection prompt');
+    step=advanceAquaCadCommand(step.session,'line-1');
+    if(step.status!=='prompt') throw new Error('Expected OFFSET side-point prompt');
+    const offsetDone=advanceAquaCadCommand(step.session,'5,4');
+    expect(offsetDone).toMatchObject({status:'complete',commandId:'offset',values:{distance:2,entity:['line-1'],side:{x:5,y:4}}});
+
+    let polar=beginAquaCadCommand('POLARARRAY');
+    step=advanceAquaCadCommand(polar,'source-1');
+    if(step.status!=='prompt') throw new Error('Expected POLARARRAY centre prompt');
+    step=advanceAquaCadCommand(step.session,'0,0');
+    if(step.status!=='prompt') throw new Error('Expected POLARARRAY count prompt');
+    step=advanceAquaCadCommand(step.session,'6');
+    if(step.status!=='prompt') throw new Error('Expected POLARARRAY angle prompt');
+    expect(advanceAquaCadCommand(step.session,'360')).toMatchObject({status:'complete',commandId:'polararray',values:{selection:['source-1'],center:{x:0,y:0},count:6,angle:360}});
+
+    let path=beginAquaCadCommand('PATHARRAY');
+    step=advanceAquaCadCommand(path,'source-1,path-1');
+    if(step.status!=='prompt') throw new Error('Expected PATHARRAY path ID prompt');
+    step=advanceAquaCadCommand(step.session,'path-1');
+    if(step.status!=='prompt') throw new Error('Expected PATHARRAY count prompt');
+    step=advanceAquaCadCommand(step.session,'4');
+    if(step.status!=='prompt') throw new Error('Expected PATHARRAY alignment prompt');
+    expect(advanceAquaCadCommand(step.session,'YES')).toMatchObject({status:'complete',commandId:'patharray',values:{selection:['source-1','path-1'],path:'path-1',count:4,align:'YES'}});
+  });
+
   it('cancels the active command without producing a drawing operation', () => {
     expect(advanceAquaCadCommand(beginAquaCadCommand('MOVE'),'ESC')).toEqual({status:'cancelled'});
   });
