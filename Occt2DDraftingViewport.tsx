@@ -255,13 +255,17 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       const copy=source.map(shape=>transformBlockShape(shape,base,{x:0,y:0},1,0));
       blocksRef.current[name]=copy;
       documentStoreRef.current={...documentStoreRef.current,blocks:Object.fromEntries(Object.entries(blocksRef.current).map(([blockName,entities])=>[blockName,entities.map(entity=>({...entity,points:[...entity.points]}))]))};
+      targetWindow.parent.postMessage({type:'AQUACAD_BLOCK_CREATE',name},window.location.origin);
       setStatus('Block definition '+name+' created with '+copy.length+' editable entities.');
       return true;
     }
     if (result.commandId === 'insert') {
       const name=String(result.values.name??'').trim(),source=blocksRef.current[name];
-      if(!source){setStatus('INSERT: block definition not found: '+name);return true;}
       const insertion=asBlockPoint(result.values.insertion),scale=Number(result.values.scale),rotation=Number(result.values.rotation);
+      if(!source){
+        targetWindow.parent.postMessage({type:'AQUACAD_PROJECT_BLOCK_INSERT',name,insertion,scale,rotationDeg:rotation,layer:activeLayerRef.current},window.location.origin);
+        setStatus('Requested saved project block '+name+' for insertion.');return true;
+      }
       if(!Number.isFinite(scale)||scale<=0||!Number.isFinite(rotation)){setStatus('INSERT requires a positive scale and finite rotation.');return true;}
       const inserted=source.map(shape=>transformBlockShape(shape,{x:0,y:0},insertion,scale,rotation));
       publish([...shapesRef.current,...inserted]);
