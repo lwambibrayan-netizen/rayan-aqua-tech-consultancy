@@ -3,6 +3,7 @@ import type { PointerEvent as ReactPointerEvent, WheelEvent as ReactWheelEvent }
 import { buildOcct2DGeometry, type Occt2DEntity, type Occt2DPoint } from './occt-2d-drafting';
 import { getOcctWorker } from './occt-kernel';
 import { acceptOcctCommandPoint, beginOcctCommand, resolveOcctCommand, type OcctCommandSession } from './occt-cad-command-core';
+import { resolveAquaCadCommand } from './occt-cad-command-system';
 import { commitOcct2DEntities, createOcct2DDocumentStore, redoOcct2DDocument, undoOcct2DDocument } from './occt-2d-document';
 import { moveDraftEntities, copyDraftEntities, rotateDraftEntities, mirrorDraftEntities, scaleDraftEntities, rectangularArrayDraftEntities, offsetDraftLine, trimDraftLine, extendDraftLine, eraseDraftEntities } from './occt-cad-edit-operations';
 import { clientToCanvas, adaptiveGrid, canvasToWorld, constrainPoint, findObjectSnap, fitViewToShapes, parseDynamicInput, selectAtPoint, selectByWindow, worldToCanvas, zoomAt, type CanvasShape } from './occt-cad-canvas-core';
@@ -80,8 +81,9 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     const input = raw.trim();
     if (!input) return;
     const [name, ...args] = input.split(/\s+/);
-    const command = name.toUpperCase();
-    const editCommand = command.toUpperCase();
+    const definition = resolveAquaCadCommand(name);
+    const command = (definition?.id ?? name).toUpperCase();
+    const editCommand = command;
     const selected = [...selectedIdsRef.current].filter(id => !id.startsWith('water-'));
     if (editCommand === 'ERASE' || editCommand === 'DELETE' || editCommand === 'E') {
       if (!selected.length) { setStatus('ERASE: select drawing objects first.'); return; }
@@ -141,12 +143,14 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       publish(shapesRef.current.filter(shape => shape.id.startsWith('water-')));
       setStatus('Drawing entities cleared.'); return;
     }
-    if (command === 'ZOOM' && ['E', 'A'].includes((args[0] || 'E').toUpperCase())) {
+    if ((command === 'ZOOM' || command === 'ZOOMEXTENTS') && ['E', 'A'].includes((args[0] || 'E').toUpperCase())) {
       const canvas = canvasRef.current;
       viewRef.current = fitViewToShapes(shapesRef.current as CanvasShape[], canvas?.clientWidth || 800, canvas?.clientHeight || 600);
       setStatus('Zoom extents applied.'); setSelectionVersion(value => value + 1); return;
     }
-    setStatus('Command not yet connected to OCCT 2D: ' + command);
+    setStatus(definition
+      ? definition.label + ': registered command workflow; OCCT operation is not implemented yet.'
+      : 'Unknown command: ' + name);
   }, [onSave, onShapesChange, publish, setActiveTool]);
 
   useEffect(() => {
