@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { PointerEvent as ReactPointerEvent, WheelEvent as ReactWheelEvent } from 'react';
+import type { PointerEvent as ReactPointerEvent, WheelEvent as ReactWheelEvent, MouseEvent as ReactMouseEvent } from 'react';
 import { buildOcct2DGeometry, type Occt2DEntity, type Occt2DPoint } from './occt-2d-drafting';
 import { getOcctWorker } from './occt-kernel';
 import { acceptOcctCommandPoint, beginOcctCommand, finishOcctPolylineCommand, resolveOcctCommand, type OcctCommandSession } from './occt-cad-command-core';
@@ -918,7 +918,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     if (toolRef.current === 'select') {
       snapRef.current = null;
       selectionDragRef.current = { start: point, end: point };
-      event.currentTarget.setPointerCapture(event.pointerId); render();
+      render();
       return;
     }
     const activeSession = commandSessionRef.current;
@@ -992,26 +992,30 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     }
     render();
   };
-  const pointerUp = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+  const pointerUp = (event: ReactPointerEvent<HTMLCanvasElement> | ReactMouseEvent<HTMLCanvasElement>) => {
     panRef.current.dragging = false;
     if (selectionDragRef.current) {
       const canvasPoint = pointerCanvasPoint(event);
       const drag = { ...selectionDragRef.current, end: screenToWorld(canvasPoint.x, canvasPoint.y) };
       const dx = Math.abs(canvasPoint.x - worldToScreen(drag.start, canvasRef.current!.clientWidth, canvasRef.current!.clientHeight).x);
       const dy = Math.abs(canvasPoint.y - worldToScreen(drag.start, canvasRef.current!.clientWidth, canvasRef.current!.clientHeight).y);
-      if (dx + dy < 6) {
-        selectedIdsRef.current = new Set(selectAtPoint(shapesRef.current as CanvasShape[], drag.end, viewRef.current.scale, 10));
+      const clickSelection = dx + dy < 6;
+      const visibleShapes = (shapesRef.current as CanvasShape[]).filter(shape => layersRef.current[(shape as Shape).layer]?.visible !== false);
+      if (clickSelection) {
+        // Pick tolerance is specified in screen pixels and converted to model units
+        // by selectAtPoint. A slightly generous CAD pickbox makes thin entities
+        // selectable on high-DPI and fractional-size canvases.
+        selectedIdsRef.current = new Set(selectAtPoint(visibleShapes, drag.end, viewRef.current.scale, 16));
       } else {
-        // Keep selection geometry in model space. Transforming every entity to screen
-        // pixels before testing mixed window/crossing selection made the result depend
-        // on viewport rounding and could miss valid objects at fractional zoom levels.
-        // The selection rectangle and entities are already expressed in the same
-        // authoritative drawing coordinate system here.
-        selectedIdsRef.current = new Set(selectByWindow(
-          shapesRef.current as CanvasShape[],
-          drag.start,
-          drag.end,
-        ));
+        // Window/crossing tests operate on model-space geometry, not the OCCT render
+        // tessellation. If the rectangle encloses a thin line but numerical rounding
+        // leaves it just outside the strict bounds, use its centre as a normal pick.
+        const windowSelection = selectByWindow(visibleShapes, drag.start, drag.end);
+        if (windowSelection.length) selectedIdsRef.current = new Set(windowSelection);
+        else {
+          const center = { x: (drag.start.x + drag.end.x) / 2, y: (drag.start.y + drag.end.y) / 2 };
+          selectedIdsRef.current = new Set(selectAtPoint(visibleShapes, center, viewRef.current.scale, 16));
+        }
       }
       selectionDragRef.current = null; setSelectionVersion(value => value + 1);
       targetWindow.parent.postMessage({ type: 'AQUACAD_SELECTION_SYNC', selectedIds: [...selectedIdsRef.current] }, window.location.origin);
@@ -1208,7 +1212,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     }
   };
   return <div data-aquacad-occt-viewport="true" style={{ position: 'absolute', inset: 0, background: '#85898D', overflow: 'hidden' }}>
-    <canvas ref={canvasRef} aria-label="Open CASCADE 2D model space" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerCancel} onWheel={wheel} onKeyDown={keyDown} onContextMenu={event => event.preventDefault()} tabIndex={0} style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none', cursor: panRef.current.dragging ? 'grabbing' : 'crosshair', outline: 'none' }} />
+    <canvas ref={canvasRef} aria-label="Open CASCADE 2D model space" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onMouseUp={pointerUp} onPointerCancel={pointerCancel} onWheel={wheel} onKeyDown={keyDown} onContextMenu={event => event.preventDefault()} tabIndex={0} style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none', cursor: panRef.current.dragging ? 'grabbing' : 'crosshair', outline: 'none' }} />
     <div style={{ position: 'absolute', left: 10, bottom: 8, padding: '4px 7px', background: '#e8ecefdd', color: '#1b2832', borderRadius: 3, font: '12px Arial', pointerEvents: 'none' }}>{status}</div>
     {dynamicInputEnabled && cursorReadout && <div aria-label="Drawing coordinate readout" style={{ position: 'absolute', left: 12, top: 10, padding: '5px 8px', background: '#f4f6f8e8', color: '#17232c', border: '1px solid #65727b', borderRadius: 3, font: '12px ui-monospace, monospace', pointerEvents: 'none' }}>X {cursorReadout.x.toFixed(3)} m  Y {cursorReadout.y.toFixed(3)} m{commandSessionRef.current?.points.length ? (() => { const start = commandSessionRef.current!.points[commandSessionRef.current!.points.length - 1]; const current = cursorReadout; return '  L ' + Math.hypot(current.x - start.x, current.y - start.y).toFixed(3) + ' m  A ' + (Math.atan2(current.y - start.y, current.x - start.x) * 180 / Math.PI).toFixed(1) + '°'; })() : ''}{snapRef.current ? '  ' + snapRef.current.kind.toUpperCase() : ''}</div>}
     {dynamicInputEnabled && (tool !== 'select' || Boolean(editSessionRef.current) || Boolean(aquaSessionRef.current)) && <input aria-label="Dynamic coordinate or polar input" value={dynamicEntry} onChange={event => setDynamicEntry(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); if (!dynamicEntry.trim() && commandSessionRef.current?.command === 'line') { commandSessionRef.current = null; toolRef.current='select'; setTool('select'); setStatus('LINE command ended.'); render(); } else if (!dynamicEntry.trim() && commandSessionRef.current?.command === 'polyline') { try { const result=finishOcctPolylineCommand(commandSessionRef.current,()=> 'occt-'+crypto.randomUUID(),activeLayerRef.current,false); if(result.status==='complete'){const entity=result.entity;publish([...shapesRef.current,{id:entity.id,type:'polyline',points:[...entity.points],layer:entity.layer,closed:false}]);} } catch(error) { setStatus(error instanceof Error?error.message:String(error)); } commandSessionRef.current=null;toolRef.current='select';setTool('select');setStatus('Polyline command ended.');render(); } else submitDynamicEntry(); } if (event.key === 'Escape') { setDynamicEntry(''); commandSessionRef.current = null; editSessionRef.current = null; toolRef.current='select'; setTool('select'); setStatus('Command cancelled.'); render(); } }} placeholder={editSessionRef.current ? (editSessionRef.current.command==="ARRAY" ? "rows,cols,row-gap,col-gap" : "Distance / angle / factor") : "X,Y or @distance<angle"} style={{ position: 'absolute', left: 12, top: 42, width: 210, padding: '5px 7px', background: '#f4f6f8ee', color: '#17232c', border: '1px solid #65727b', borderRadius: 3, font: '12px ui-monospace, monospace' }} />}
