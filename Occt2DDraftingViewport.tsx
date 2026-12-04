@@ -64,6 +64,13 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
   const [cursorReadout, setCursorReadout] = useState<Occt2DPoint | null>(null);
   const [dynamicEntry, setDynamicEntry] = useState('');
 
+  const commandPrompt = (command: string, step: number, fallback: string) => {
+    const definition = resolveAquaCadCommand(command);
+    if (!definition) return fallback;
+    if (definition.id === 'rectangle' && step === 1) return 'Specify opposite corner or enter length';
+    return definition.steps[step]?.prompt ?? fallback;
+  };
+
   const publish = useCallback((next: Shape[]) => {
     documentStoreRef.current = commitOcct2DEntities(documentStoreRef.current, next);
     shapesRef.current = next;
@@ -74,7 +81,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     toolRef.current = next;
     commandSessionRef.current = beginOcctCommand(next === 'rect' ? 'rectangle' : next);
     setTool(next);
-    setStatus(next === 'select' ? 'Select objects or enter a CAD command.' : next.toUpperCase() + ': specify first point.');
+    setStatus(next === 'select' ? 'Select objects or enter a CAD command.' : next.toUpperCase() + ': ' + commandPrompt(next === 'rect' ? 'rectangle' : next, 0, 'Specify first point') + '.');
   }, []);
 
   const execute = useCallback((raw: string) => {
@@ -450,7 +457,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     const result = acceptOcctCommandPoint(session, point, () => 'occt-' + crypto.randomUUID(), activeLayerRef.current);
     if (result.status === 'prompt') {
       commandSessionRef.current = result.session;
-      setStatus(toolRef.current.toUpperCase() + ': ' + result.session.prompt + '.');
+      setStatus(toolRef.current.toUpperCase() + ': ' + commandPrompt(result.session.command, result.session.step, result.session.prompt) + '.');
       render();
       return;
     }
@@ -604,7 +611,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       const result = acceptOcctCommandPoint(session, point, () => 'occt-' + crypto.randomUUID(), activeLayerRef.current);
       if (result.status === 'prompt') {
         commandSessionRef.current = result.session;
-        setStatus(toolRef.current.toUpperCase() + ': ' + result.session.prompt + '.');
+        setStatus(toolRef.current.toUpperCase() + ': ' + commandPrompt(result.session.command, result.session.step, result.session.prompt) + '.');
       } else if (result.status === 'complete') {
         const entity = result.entity;
         const nextShape: Shape = entity.type === 'arc'
