@@ -448,6 +448,7 @@ if(window.__AQUACAD_EXTERNAL_ENGINE__){
   if(event.key==='Enter'){
    event.preventDefault();event.stopImmediatePropagation();
    const value=commandInput.value.trim();commandInput.value='';
+   if(value&&typeof window.__AQUACAD_OCCT_EXECUTE__==='function'){window.__AQUACAD_OCCT_EXECUTE__(value);return;}
    window.parent.postMessage({type:'AQUACAD_INPUT',value},location.origin);
   }
  },true);
