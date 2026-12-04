@@ -104,13 +104,24 @@ function pointAlongPath(path:DraftEntity,distance:number):{point:DraftPoint;tang
   const segmentCount=path.type==='line'?1:(path.closed?path.points.length:path.points.length-1);
   let remaining=distance;
   for(let index=0;index<segmentCount;index++){
-    const a=path.points[index],b=path.points[(index+1)%path.points.length],length=Math.hypot(b.x-a.x,b.y-a.y);
-    if(length<=1e-12)continue;
-    if(remaining<=length||index===segmentCount-1){
-      const t=Math.min(1,remaining/length);
-      return {point:point(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t),tangent:point((b.x-a.x)/length,(b.y-a.y)/length)};
+    const a=path.points[index],b=path.points[(index+1)%path.points.length],dx=b.x-a.x,dy=b.y-a.y,chord=Math.hypot(dx,dy);
+    if(chord<=1e-12)continue;
+    const bulge=path.type==='polyline'?(path.bulges?.[index]??0):0;
+    const sweep=4*Math.atan(bulge);
+    const radius=Math.abs(bulge)>1e-12?chord*(1+bulge*bulge)/(4*Math.abs(bulge)):0;
+    const segmentLength=radius?radius*Math.abs(sweep):chord;
+    if(remaining<=segmentLength||index===segmentCount-1){
+      const t=Math.min(1,remaining/segmentLength);
+      if(radius){
+        const offset=chord*(1-bulge*bulge)/(4*bulge),mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+        const center={x:mid.x-dy/chord*offset,y:mid.y+dx/chord*offset};
+        const startAngle=Math.atan2(a.y-center.y,a.x-center.x),angle=startAngle+sweep*t;
+        const tangentAngle=angle+(sweep>=0?Math.PI/2:-Math.PI/2);
+        return {point:point(center.x+radius*Math.cos(angle),center.y+radius*Math.sin(angle)),tangent:point(Math.cos(tangentAngle),Math.sin(tangentAngle))};
+      }
+      return {point:point(a.x+dx*t,a.y+dy*t),tangent:point(dx/chord,dy/chord)};
     }
-    remaining-=length;
+    remaining-=segmentLength;
   }
   return null;
 }
@@ -125,7 +136,10 @@ export function pathArrayDraftEntities(
   const segmentCount=path.type==='line'?1:(path.type==='polyline'?(path.closed?path.points.length:path.points.length-1):0);
   if(!segmentCount)throw new Error('Path array requires a line or polyline path.');
   let totalLength=0;
-  for(let i=0;i<segmentCount;i++)totalLength+=Math.hypot(path.points[(i+1)%path.points.length].x-path.points[i].x,path.points[(i+1)%path.points.length].y-path.points[i].y);
+  for(let i=0;i<segmentCount;i++){
+    const a=path.points[i],b=path.points[(i+1)%path.points.length],chord=Math.hypot(b.x-a.x,b.y-a.y),bulge=path.type==='polyline'?(path.bulges?.[i]??0):0;
+    totalLength+=Math.abs(bulge)>1e-12?(chord*(1+bulge*bulge)/(4*Math.abs(bulge)))*Math.abs(4*Math.atan(bulge)):chord;
+  }
   if(totalLength<=1e-12)throw new Error('Path array path has zero length.');
   const start=path.points[0],output=entities.map(clone);
   for(let index=1;index<count;index++){
