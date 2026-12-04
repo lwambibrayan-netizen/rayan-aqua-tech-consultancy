@@ -45,7 +45,8 @@ describe('OCCT staged command geometry executor', () => {
   it('creates an ellipse as a closed OCCT-compatible polyline approximation', () => {
     const ellipse = build('ellipse', { axisStart: { x: -4, y: 0 }, axisEnd: { x: 4, y: 0 }, otherAxis: 2 })[0];
     expect(ellipse.closed).toBe(true);
-    expect(ellipse.points).toHaveLength(96);
+    expect(ellipse.points).toHaveLength(192);
+    expect(ellipse.ellipse).toMatchObject({center:{x:0,y:0},majorRadius:4,minorRadius:2,rotationRad:0});
     expect(Math.max(...ellipse.points.map(p => p.y))).toBeCloseTo(2, 2);
   });
 
