@@ -188,6 +188,20 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
         if(name==='0') setStatus('The default layer 0 cannot be deleted.');
         else if(shapesRef.current.some(shape=>shape.layer===name)) setStatus('Move or delete entities on '+name+' before deleting the layer.');
         else {delete layersRef.current[name];if(activeLayerRef.current===name)activeLayerRef.current='0';setStatus('Layer deleted: '+name);}
+      } else if(action==='RENAME'||action==='TRANSLATE'||action==='MERGE') {
+        const [source,target]=name.split(',').map(value=>value.trim());
+        if(!source||!target||!layersRef.current[source]||source==='0') setStatus(action+' format: source-layer,target-layer.');
+        else if(action!=='MERGE'&&layersRef.current[target]) setStatus('Target layer already exists: '+target);
+        else if(action==='MERGE'&&!layersRef.current[target]) setStatus('Merge target layer does not exist: '+target);
+        else {
+          if(action!=='MERGE') layersRef.current[target]=layersRef.current[source];
+          delete layersRef.current[source];if(activeLayerRef.current===source)activeLayerRef.current=target;
+          publish(shapesRef.current.map(shape=>shape.layer===source?{...shape,layer:target}:shape));
+          setStatus('Layer '+source+' '+(action==='MERGE'?'merged into ':'renamed to ')+target+'.');
+        }
+      } else if(action==='WALK') {
+        if(!layersRef.current[name]) setStatus('Unknown layer: '+name);
+        else {activeLayerRef.current=name;setStatus('Layer Walk: current layer is '+name+'.');}
       } else if(action==='COLOR') {
         const [layerName,color]=name.split(',');
         if(!/^#[0-9a-f]{6}$/i.test(color||'')||!layersRef.current[layerName]) setStatus('COLOR layer-name,#RRGGBB is required for a known layer.');
@@ -289,6 +303,19 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
         else if(action==='ON'||action==='OFF'){layersRef.current[name]={...current,visible:action==='ON'};setStatus('Layer '+name+' '+action.toLowerCase()+'.');}
         else if(action==='LOCK'||action==='UNLOCK'){layersRef.current[name]={...current,locked:action==='LOCK'};setStatus('Layer '+name+' '+action.toLowerCase()+'.');}
         else if(action==='DELETE'){if(name==='0'){setStatus('The default layer 0 cannot be deleted.');return;}if(shapesRef.current.some(shape=>shape.layer===name)){setStatus('Move or delete entities on '+name+' before deleting the layer.');return;}delete layersRef.current[name];if(activeLayerRef.current===name)activeLayerRef.current='0';setStatus('Layer deleted: '+name);}
+        else if(action==='RENAME'||action==='TRANSLATE'||action==='MERGE'){
+          const [source,target]=name.split(',').map(value=>value.trim());
+          if(!source||!target||!layersRef.current[source]||source==='0'){setStatus(action+' format: source-layer,target-layer (source must exist and cannot be 0).');return;}
+          if(action!=='MERGE'&&layersRef.current[target]){setStatus('Target layer already exists: '+target);return;}
+          if(!layersRef.current[target]&&action==='MERGE'){setStatus('Merge target layer does not exist: '+target);return;}
+          setShapesPlaceholder:
+          const moved=shapesRef.current.map(shape=>shape.layer===source?{...shape,layer:target}:shape);
+          if(action==='RENAME'||action==='TRANSLATE') {layersRef.current[target]=layersRef.current[source];delete layersRef.current[source];}
+          else delete layersRef.current[source];
+          if(activeLayerRef.current===source)activeLayerRef.current=target;
+          publish(moved);setStatus('Layer '+source+' '+(action==='MERGE'?'merged into ':'renamed to ')+target+'.');
+        }
+        else if(action==='WALK'){if(!layersRef.current[name]){setStatus('Unknown layer: '+name);return;}activeLayerRef.current=name;setStatus('Layer Walk: current layer is '+name+'.');}
         else if(action==='COLOR'){
           const [layerName,color]=args.slice(1).join(' ').split(',');
           if(!layerName||!/^#[0-9a-f]{6}$/i.test(color||'')){setStatus('LAYER COLOR format: LAYER COLOR layer-name,#RRGGBB.');return;}
