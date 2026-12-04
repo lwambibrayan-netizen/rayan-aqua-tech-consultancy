@@ -88,6 +88,19 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     const result = advanceAquaCadCommand(session, raw);
     if (result.status === 'prompt') {
       aquaSessionRef.current = result.session;
+      // LINE is continuous in CAD: each accepted endpoint commits the preceding
+      // segment immediately while keeping the command active for another segment.
+      if (result.session.command.id === 'line') {
+        const start = result.session.values.start as { x:number; y:number } | undefined;
+        const endpoints = result.session.values.next as readonly { x:number; y:number }[] | undefined;
+        if (start && endpoints?.length) {
+          const previous = endpoints.length > 1 ? endpoints[endpoints.length - 2] : start;
+          const end = endpoints[endpoints.length - 1];
+          if (Math.hypot(end.x-previous.x,end.y-previous.y)>1e-12) {
+            publish([...shapesRef.current,{id:'occt-'+crypto.randomUUID(),type:'line',points:[previous,end],layer:activeLayerRef.current}]);
+          }
+        }
+      }
       setStatus(result.session.prompt + '.');
       return true;
     }
@@ -522,26 +535,34 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     let point = screenToWorld(canvasPoint.x, canvasPoint.y);
     cursorWorldRef.current = point; setCursorReadout(point);
     const drawingSession = aquaSessionRef.current;
-    if (drawingSession && drawingSession.command.steps[drawingSession.stepIndex]?.kind === 'point') {
-      const accepted = Object.values(drawingSession.values).flatMap(value => Array.isArray(value) ? value : [value])
+    if (drawingSession) {
+      const stepDefinition = drawingSession.command.steps[drawingSession.stepIndex];
+      const pointValues = Object.values(drawingSession.values).flatMap(value => Array.isArray(value) ? value : [value])
         .filter((value): value is { x:number; y:number } => Boolean(value) && typeof value === 'object' && !Array.isArray(value) && 'x' in value && 'y' in value);
-      const previous = accepted[accepted.length - 1];
-      const tracked = previous ? constrainPoint(previous, point, orthoEnabled, polarEnabled) : point;
-      const nearest = objectSnapEnabled ? findObjectSnap(tracked, shapesRef.current as CanvasShape[], viewRef.current.scale, 12) : null;
-      if (nearest) point = nearest.point;
-      else {
-        if (gridSnapEnabled) {
-          const step = adaptiveGrid(viewRef.current.scale).minor;
-          point = { x: Math.round(point.x / step) * step, y: Math.round(point.y / step) * step };
+      const previous = pointValues[pointValues.length - 1];
+      if (stepDefinition?.kind === 'point' || (stepDefinition?.kind === 'distance' && drawingSession.command.id === 'circle')) {
+        const tracked = previous ? constrainPoint(previous, point, orthoEnabled, polarEnabled) : point;
+        const nearest = objectSnapEnabled ? findObjectSnap(tracked, shapesRef.current as CanvasShape[], viewRef.current.scale, 12) : null;
+        if (nearest) point = nearest.point;
+        else {
+          if (gridSnapEnabled && stepDefinition.kind === 'point') {
+            const step = adaptiveGrid(viewRef.current.scale).minor;
+            point = { x: Math.round(point.x / step) * step, y: Math.round(point.y / step) * step };
+          }
+          if (previous && stepDefinition.kind === 'point') point = constrainPoint(previous, point, orthoEnabled, polarEnabled);
         }
-        if (previous) point = constrainPoint(previous, point, orthoEnabled, polarEnabled);
+        snapRef.current = nearest ? { point: nearest.point, kind: nearest.kind } : null;
+        cursorWorldRef.current = point;
+        setCursorReadout(point);
+        if (stepDefinition.kind === 'distance') {
+          const center = drawingSession.values.center as { x:number; y:number };
+          advanceDrawingCommand(String(Math.hypot(point.x-center.x,point.y-center.y)));
+        } else {
+          advanceDrawingCommand(point.x + ',' + point.y);
+        }
+        render();
+        return;
       }
-      snapRef.current = nearest ? { point: nearest.point, kind: nearest.kind } : null;
-      cursorWorldRef.current = point;
-      setCursorReadout(point);
-      advanceDrawingCommand(point.x + ',' + point.y);
-      render();
-      return;
     }
     const edit = editSessionRef.current;
     if (edit) {
