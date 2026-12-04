@@ -88,6 +88,10 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
   const advanceDrawingCommand = useCallback((raw: string) => {
     const session = aquaSessionRef.current;
     if (!session) return false;
+    if ((session.command.category==='draw'||session.command.category==='annotate') && layersRef.current[activeLayerRef.current]?.locked) {
+      setStatus('The current layer "'+activeLayerRef.current+'" is locked. Set another current layer before drawing or annotating.');
+      return true;
+    }
     const result = advanceAquaCadCommand(session, raw);
     if (result.status === 'prompt') {
       aquaSessionRef.current = result.session;
@@ -484,7 +488,8 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
         // The parent broadcasts after every viewport edit. Do not reset the
         // transaction history when the incoming document is byte-for-byte the
         // same drawing; doing so would silently disable Undo/Redo after save sync.
-        if (JSON.stringify(incoming) !== JSON.stringify(shapesRef.current)) {
+        const stableDocumentKey=(items:Shape[])=>JSON.stringify([...items].sort((a,b)=>a.id.localeCompare(b.id)));
+        if (stableDocumentKey(incoming) !== stableDocumentKey(shapesRef.current)) {
           shapesRef.current = incoming;
           documentStoreRef.current = createOcct2DDocumentStore(incoming);
         }
