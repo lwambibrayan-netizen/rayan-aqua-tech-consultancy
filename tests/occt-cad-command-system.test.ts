@@ -41,7 +41,7 @@ describe('AquaCAD staged command interpreter', () => {
     const result=advanceAquaCadCommand(beginAquaCadCommand('LINE'),'@5,2');
     expect(result.status).toBe('prompt');
     if(result.status!=='prompt') throw new Error('Expected next-point prompt');
-    expect(result.session.values.start).toEqual({x:5,y:2});
+    expect(result.session.values.start).toEqual({x:5,y:2,relative:true});
   });
 
   it('validates positive dimensions and integer counts', () => {
