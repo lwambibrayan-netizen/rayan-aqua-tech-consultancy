@@ -435,50 +435,38 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       ctx.arc(p.x, p.y, 6, 0, Math.PI * 2); ctx.moveTo(p.x - 9, p.y); ctx.lineTo(p.x + 9, p.y); ctx.moveTo(p.x, p.y - 9); ctx.lineTo(p.x, p.y + 9); ctx.stroke(); ctx.restore();
     }
     const commandSession = commandSessionRef.current;
+    const aquaSession = aquaSessionRef.current;
     const cursor = cursorWorldRef.current;
-    if (commandSession && cursor && commandSession.points.length > 0 && commandSession.command !== 'select') {
+    if (aquaSession && cursor) {
+      const values = aquaSession.values;
+      const accepted = Object.values(values).flatMap(value => Array.isArray(value) ? value : [value])
+        .filter((value): value is { x:number; y:number } => Boolean(value) && typeof value === 'object' && !Array.isArray(value) && 'x' in value && 'y' in value);
+      const preview = [...accepted, cursor];
+      const first = accepted[0];
+      if (first && aquaSession.command.steps[aquaSession.stepIndex]?.kind === 'point') {
+        const a = worldToScreen(first, width, height), b = worldToScreen(cursor, width, height);
+        ctx.save();
+        ctx.strokeStyle = '#F5A623'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]); ctx.beginPath();
+        if (['line','polyline','spline'].includes(aquaSession.command.id)) {
+          preview.forEach((point,index)=>{const p=worldToScreen(point,width,height);if(index===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y);});
+        } else if (aquaSession.command.id === 'rectangle') {
+          ctx.rect(a.x,a.y,b.x-a.x,b.y-a.y);
+        } else if (aquaSession.command.id === 'circle') {
+          ctx.arc(a.x,a.y,Math.hypot(b.x-a.x,b.y-a.y),0,Math.PI*2);
+        } else if (aquaSession.command.id === 'point') {
+          ctx.moveTo(a.x-5,a.y);ctx.lineTo(a.x+5,a.y);ctx.moveTo(a.x,a.y-5);ctx.lineTo(a.x,a.y+5);
+        }
+        ctx.stroke(); ctx.restore();
+      }
+    } else if (commandSession && cursor && commandSession.points.length > 0 && commandSession.command !== 'select') {
       const first = commandSession.points[0];
       const a = worldToScreen(first, width, height);
       const b = worldToScreen(cursor, width, height);
       ctx.save();
       ctx.strokeStyle = '#F5A623'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]); ctx.beginPath();
-      if (commandSession.command === 'line') {
-        ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
-      } else if (commandSession.command === 'rectangle') {
-        ctx.rect(a.x, a.y, b.x - a.x, b.y - a.y);
-      } else if (commandSession.command === 'circle') {
-        ctx.arc(a.x, a.y, Math.hypot(b.x - a.x, b.y - a.y), 0, Math.PI * 2);
-      } else if (commandSession.command === 'polyline') {
-        const points=[...commandSession.points,cursor];
-        points.forEach((point,index)=>{const p=worldToScreen(point,width,height);if(index===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y);});
-      } else if (commandSession.command === 'arc') {
-        const middle = commandSession.points[1];
-        if (!middle) { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }
-        else {
-          const determinant = 2 * (first.x * (middle.y - cursor.y) + middle.x * (cursor.y - first.y) + cursor.x * (first.y - middle.y));
-          if (Math.abs(determinant) > 1e-12) {
-            const first2 = first.x * first.x + first.y * first.y;
-            const middle2 = middle.x * middle.x + middle.y * middle.y;
-            const end2 = cursor.x * cursor.x + cursor.y * cursor.y;
-            const center = {
-              x: (first2 * (middle.y - cursor.y) + middle2 * (cursor.y - first.y) + end2 * (first.y - middle.y)) / determinant,
-              y: (first2 * (cursor.x - middle.x) + middle2 * (first.x - cursor.x) + end2 * (middle.x - first.x)) / determinant,
-            };
-            const radius = Math.hypot(first.x - center.x, first.y - center.y);
-            const startAngle = Math.atan2(first.y - center.y, first.x - center.x);
-            const midAngle = Math.atan2(middle.y - center.y, middle.x - center.x);
-            const endAngle = Math.atan2(cursor.y - center.y, cursor.x - center.x);
-            const positive = (angle: number) => (angle + Math.PI * 2) % (Math.PI * 2);
-            const midOffset = positive(midAngle - startAngle), endOffset = positive(endAngle - startAngle);
-            const sweep = midOffset <= endOffset ? endOffset : endOffset - Math.PI * 2;
-            for (let step = 0; step <= 32; step++) {
-              const angle = startAngle + sweep * step / 32;
-              const point = worldToScreen({ x: center.x + radius * Math.cos(angle), y: center.y + radius * Math.sin(angle) }, width, height);
-              if (step === 0) ctx.moveTo(point.x, point.y); else ctx.lineTo(point.x, point.y);
-            }
-          }
-        }
-      }
+      if (commandSession.command === 'line') { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }
+      else if (commandSession.command === 'rectangle') { ctx.rect(a.x, a.y, b.x - a.x, b.y - a.y); }
+      else if (commandSession.command === 'circle') { ctx.arc(a.x, a.y, Math.hypot(b.x - a.x, b.y - a.y), 0, Math.PI * 2); }
       ctx.stroke(); ctx.restore();
     }
     ctx.fillStyle = '#1B2832'; ctx.font = '12px Arial'; ctx.fillText(geometryReady ? 'OCCT geometry ready' : 'Building OCCT geometry…', 12, height - 12);
