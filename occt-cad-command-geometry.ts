@@ -100,8 +100,8 @@ export function buildAquaCadCommandGeometry(
       return [make(id(), 'polyline', [a, c], layer, { bulges: [bulge] })];
     }
     case 'polygon': {
-      const sides = number(values.sides, 'Polygon sides', 2);
-      if (!Number.isInteger(sides) || sides > 1000) throw new Error('Polygon sides must be an integer from 3 to 1000.');
+      const sides = Number(values.sides);
+      if (!Number.isInteger(sides) || sides < 3 || sides > 1000) throw new Error('Polygon sides must be an integer from 3 to 1000.');
       const center = point(values.center, 'Polygon centre'), radius = number(values.radius, 'Polygon radius');
       const mode = String(values.mode ?? 'INSCRIBED').toUpperCase();
       if (!['INSCRIBED', 'CIRCUMSCRIBED'].includes(mode)) throw new Error('Polygon mode must be INSCRIBED or CIRCUMSCRIBED.');
