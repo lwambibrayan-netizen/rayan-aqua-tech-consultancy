@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent, WheelEvent as ReactWheelEvent } from 'react';
 import { buildOcct2DGeometry, type Occt2DEntity, type Occt2DPoint } from './occt-2d-drafting';
 import { getOcctWorker } from './occt-kernel';
-import { acceptOcctCommandPoint, beginOcctCommand, resolveOcctCommand, type OcctCommandSession } from './occt-cad-command-core';
+import { acceptOcctCommandPoint, beginOcctCommand, finishOcctPolylineCommand, resolveOcctCommand, type OcctCommandSession } from './occt-cad-command-core';
 import { resolveAquaCadCommand } from './occt-cad-command-system';
 import { commitOcct2DEntities, createOcct2DDocumentStore, redoOcct2DDocument, undoOcct2DDocument } from './occt-2d-document';
 import { moveDraftEntities, copyDraftEntities, rotateDraftEntities, mirrorDraftEntities, scaleDraftEntities, rectangularArrayDraftEntities, offsetDraftLine, trimDraftLine, extendDraftLine, eraseDraftEntities } from './occt-cad-edit-operations';
@@ -16,7 +16,7 @@ type Props = {
   onSave: () => void;
 };
 
-type Tool = 'select' | 'line' | 'circle' | 'rect' | 'arc';
+type Tool = 'select' | 'line' | 'circle' | 'rect' | 'arc' | 'polyline';
 
 function toOcctEntity(shape: Shape): Occt2DEntity | null {
   if (shape.type === 'circle' && shape.points[0] && shape.radius && shape.radius > 0) {
@@ -319,6 +319,9 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
         ctx.rect(a.x, a.y, b.x - a.x, b.y - a.y);
       } else if (commandSession.command === 'circle') {
         ctx.arc(a.x, a.y, Math.hypot(b.x - a.x, b.y - a.y), 0, Math.PI * 2);
+      } else if (commandSession.command === 'polyline') {
+        const points=[...commandSession.points,cursor];
+        points.forEach((point,index)=>{const p=worldToScreen(point,width,height);if(index===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y);});
       } else if (commandSession.command === 'arc') {
         const middle = commandSession.points[1];
         if (!middle) { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }
@@ -529,6 +532,14 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
   const keyDown = (event: React.KeyboardEvent<HTMLCanvasElement>) => {
     if (event.key === 'F8') { event.preventDefault(); const enabled = !orthoEnabled; setOrthoEnabled(enabled); targetWindow.parent.postMessage({ type: 'AQUACAD_SETTING', key: 'ORTHO', value: enabled }, window.location.origin); }
     if (event.key === 'F10') { event.preventDefault(); const enabled = !polarEnabled; setPolarEnabled(enabled); targetWindow.parent.postMessage({ type: 'AQUACAD_SETTING', key: 'POLAR', value: enabled }, window.location.origin); }
+    if (event.key === 'Enter' && commandSessionRef.current?.command === 'polyline') {
+      event.preventDefault();
+      try {
+        const result=finishOcctPolylineCommand(commandSessionRef.current,()=> 'occt-'+crypto.randomUUID(),activeLayerRef.current,false);
+        if(result.status==='complete'){const entity=result.entity;publish([...shapesRef.current,{id:entity.id,type:'polyline',points:[...entity.points],layer:entity.layer,closed:false}]);setStatus('Polyline committed to OCCT drawing document.');}
+      } catch(error) { setStatus(error instanceof Error?error.message:String(error)); }
+      commandSessionRef.current=beginOcctCommand('polyline');setDynamicEntry('');render();return;
+    }
     if (event.key === 'Enter' && commandSessionRef.current) { event.preventDefault(); commandSessionRef.current = null; editSessionRef.current = null; setStatus('Command ended.'); render(); }
     if (event.key === 'Escape') { commandSessionRef.current = null; selectionDragRef.current = null; setStatus('Command cancelled.'); render(); }
   };
@@ -616,7 +627,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     <canvas ref={canvasRef} aria-label="Open CASCADE 2D model space" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerCancel} onWheel={wheel} onKeyDown={keyDown} onContextMenu={event => event.preventDefault()} tabIndex={0} style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none', cursor: panRef.current.dragging ? 'grabbing' : 'crosshair', outline: 'none' }} />
     <div style={{ position: 'absolute', left: 10, bottom: 8, padding: '4px 7px', background: '#e8ecefdd', color: '#1b2832', borderRadius: 3, font: '12px Arial', pointerEvents: 'none' }}>{status}</div>
     {dynamicInputEnabled && cursorReadout && <div aria-label="Drawing coordinate readout" style={{ position: 'absolute', left: 12, top: 10, padding: '5px 8px', background: '#f4f6f8e8', color: '#17232c', border: '1px solid #65727b', borderRadius: 3, font: '12px ui-monospace, monospace', pointerEvents: 'none' }}>X {cursorReadout.x.toFixed(3)} m  Y {cursorReadout.y.toFixed(3)} m{commandSessionRef.current?.points.length ? (() => { const start = commandSessionRef.current!.points[commandSessionRef.current!.points.length - 1]; const current = cursorReadout; return '  L ' + Math.hypot(current.x - start.x, current.y - start.y).toFixed(3) + ' m  A ' + (Math.atan2(current.y - start.y, current.x - start.x) * 180 / Math.PI).toFixed(1) + '°'; })() : ''}{snapRef.current ? '  ' + snapRef.current.kind.toUpperCase() : ''}</div>}
-    {dynamicInputEnabled && (tool !== 'select' || Boolean(editSessionRef.current)) && <input aria-label="Dynamic coordinate or polar input" value={dynamicEntry} onChange={event => setDynamicEntry(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); if (!dynamicEntry.trim() && commandSessionRef.current?.command === 'line') { commandSessionRef.current = null; setStatus('LINE command ended.'); render(); } else submitDynamicEntry(); } if (event.key === 'Escape') { setDynamicEntry(''); commandSessionRef.current = null; editSessionRef.current = null; setStatus('Command cancelled.'); render(); } }} placeholder={editSessionRef.current ? (editSessionRef.current.command==="ARRAY" ? "rows,cols,row-gap,col-gap" : "Distance / angle / factor") : "X,Y or @distance<angle"} style={{ position: 'absolute', left: 12, top: 42, width: 210, padding: '5px 7px', background: '#f4f6f8ee', color: '#17232c', border: '1px solid #65727b', borderRadius: 3, font: '12px ui-monospace, monospace' }} />}
+    {dynamicInputEnabled && (tool !== 'select' || Boolean(editSessionRef.current)) && <input aria-label="Dynamic coordinate or polar input" value={dynamicEntry} onChange={event => setDynamicEntry(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); if (!dynamicEntry.trim() && commandSessionRef.current?.command === 'line') { commandSessionRef.current = null; setStatus('LINE command ended.'); render(); } else if (!dynamicEntry.trim() && commandSessionRef.current?.command === 'polyline') { const result=finishOcctPolylineCommand(commandSessionRef.current,()=> 'occt-'+crypto.randomUUID(),activeLayerRef.current,false); if(result.status==='complete'){const entity=result.entity;publish([...shapesRef.current,{id:entity.id,type:'polyline',points:[...entity.points],layer:entity.layer,closed:false}]);} commandSessionRef.current=beginOcctCommand('polyline');setStatus('Polyline command ended.');render(); } else submitDynamicEntry(); } if (event.key === 'Escape') { setDynamicEntry(''); commandSessionRef.current = null; editSessionRef.current = null; setStatus('Command cancelled.'); render(); } }} placeholder={editSessionRef.current ? (editSessionRef.current.command==="ARRAY" ? "rows,cols,row-gap,col-gap" : "Distance / angle / factor") : "X,Y or @distance<angle"} style={{ position: 'absolute', left: 12, top: 42, width: 210, padding: '5px 7px', background: '#f4f6f8ee', color: '#17232c', border: '1px solid #65727b', borderRadius: 3, font: '12px ui-monospace, monospace' }} />}
     <div style={{ position: 'absolute', right: 10, bottom: 8, padding: '4px 7px', background: '#e8ecefdd', color: '#1b2832', borderRadius: 3, font: '12px Arial', pointerEvents: 'none' }}>{tool.toUpperCase()} · {shapesRef.current.length} entities · {selectedIdsRef.current.size} selected · {objectSnapEnabled ? 'OSNAP' : 'OSNAP off'} · {orthoEnabled ? 'ORTHO' : ''} {polarEnabled ? 'POLAR' : ''} · {!kernelReady ? 'OCCT initializing' : geometryReady ? 'OCCT ready' : 'OCCT building'}</div>
   </div>;
 }
