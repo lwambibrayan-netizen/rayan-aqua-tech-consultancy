@@ -519,6 +519,22 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
   }, []);
 
   useEffect(() => {
+    const handleShortcut=(event:KeyboardEvent)=>{
+      if(event.key==='F8'){
+        event.preventDefault();event.stopPropagation();
+        const enabled=!orthoEnabled;setOrthoEnabled(enabled);
+        targetWindow.parent.postMessage({type:'AQUACAD_SETTING',key:'ORTHO',value:enabled},window.location.origin);
+      } else if(event.key==='F10'){
+        event.preventDefault();event.stopPropagation();
+        const enabled=!polarEnabled;setPolarEnabled(enabled);
+        targetWindow.parent.postMessage({type:'AQUACAD_SETTING',key:'POLAR',value:enabled},window.location.origin);
+      }
+    };
+    targetWindow.addEventListener('keydown',handleShortcut,true);
+    return ()=>targetWindow.removeEventListener('keydown',handleShortcut,true);
+  },[targetWindow,orthoEnabled,polarEnabled]);
+
+  useEffect(() => {
     const listener = (event: MessageEvent) => {
       if (event.source !== targetWindow.parent) return;
       const data = event.data;
@@ -948,8 +964,6 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       render();
       return;
     }
-    if (event.key === 'F8') { event.preventDefault(); const enabled = !orthoEnabled; setOrthoEnabled(enabled); targetWindow.parent.postMessage({ type: 'AQUACAD_SETTING', key: 'ORTHO', value: enabled }, window.location.origin); }
-    if (event.key === 'F10') { event.preventDefault(); const enabled = !polarEnabled; setPolarEnabled(enabled); targetWindow.parent.postMessage({ type: 'AQUACAD_SETTING', key: 'POLAR', value: enabled }, window.location.origin); }
     if (event.key === 'Enter' && commandSessionRef.current?.command === 'polyline') {
       event.preventDefault();
       try {
