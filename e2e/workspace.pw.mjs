@@ -1123,3 +1123,36 @@ test('Aqua auto-route creates a clearance-checked pipe and spool export uses the
   await expect(page.locator('.aquacad-shell .alert').first()).toContainText('Drawing, water network and drafting annotations saved to this project.');
   expect(workspace.getSavedCadDocument()?.waterCad?.components?.some(component=>component.kind==='pipe'&&component.fromNodeId==='SRC-A'&&component.toNodeId==='J-A')).toBe(true);
 });
+
+
+test('AquaCAD unified command interpreter executes MOVE and preserves undo/redo transactions',async({page})=>{
+  test.setTimeout(180_000);
+  await prepareWorkspace(page);
+  await page.goto('/?cadEngine=occt');
+  await page.getByRole('button',{name:/Projects/}).first().click();
+  await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
+  await page.getByRole('button',{name:/CAD & 3D workspace/}).click();
+  const shell=page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const viewport=shell.locator('#vp [data-aquacad-occt-viewport="true"]');
+  const canvas=viewport.locator('canvas[aria-label="Open CASCADE 2D model space"]');
+  const command=shell.locator('#ci');
+  await expect(canvas).toBeVisible();
+  await expect(viewport).toContainText('OCCT kernel ready',{timeout:90_000});
+  await command.fill('LINE');await command.press('Enter');
+  const dynamic=shell.getByLabel('Dynamic coordinate or polar input');
+  await dynamic.fill('1,1');await dynamic.press('Enter');
+  await dynamic.fill('@1<0');await dynamic.press('Enter');
+  await expect(viewport).toContainText('1 entities');
+  const bounds=await canvas.boundingBox();
+  expect(bounds).not.toBeNull();
+  await canvas.click({position:{x:bounds.width/2+72,y:bounds.height/2-48}});
+  await expect(viewport).toContainText('1 object(s) selected');
+  await command.fill('MOVE');await command.press('Enter');
+  await dynamic.fill('0,0');await dynamic.press('Enter');
+  await dynamic.fill('0,1');await dynamic.press('Enter');
+  await expect(viewport).toContainText('MOVE completed for 1 selected object(s)');
+  await command.fill('UNDO');await command.press('Enter');
+  await expect(viewport).toContainText('Undo completed.');
+  await command.fill('REDO');await command.press('Enter');
+  await expect(viewport).toContainText('Redo completed.');
+});
