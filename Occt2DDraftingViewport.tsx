@@ -503,16 +503,6 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       setStatus(command + ': enter corner index,distance in drawing units.');
       return;
     }
-    if (editCommand === 'POLARARRAY' || editCommand === 'PATHARRAY') {
-      if (lockedSelected.length) { setStatus('Cannot modify entities on locked layer(s): '+[...new Set(lockedSelected.map(shape=>shape.layer))].join(', ')); return; }
-      if (!selected.length) { setStatus(editCommand + ': select source entities first.'); return; }
-      editSessionRef.current = { command: editCommand, stage: 0, ids: selected };
-      setDynamicEntry('');
-      setStatus(editCommand === 'POLARARRAY'
-        ? 'POLAR ARRAY: enter centre-x,centre-y,item-count,total-angle.'
-        : 'PATH ARRAY: enter path-entity-id,item-count[,ALIGN]. Include the path in the selection.');
-      return;
-    }
     if (definition?.id === 'select') { panModeRef.current=false; aquaSessionRef.current=null;commandSessionRef.current=null;editSessionRef.current=null;toolRef.current='select';setTool('select');setStatus('SELECT: click an object or drag a window/crossing selection.');return; }
     if (definition?.id === 'pan') { panModeRef.current=true; toolRef.current='select';setTool('select');setStatus('PAN active: drag with the left mouse button or touch. Press Escape to exit.');return; }
     if (editCommand === 'JOIN' || editCommand === 'EXPLODE' || editCommand === 'J' || editCommand === 'X') {
