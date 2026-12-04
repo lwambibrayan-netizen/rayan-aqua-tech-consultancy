@@ -26,6 +26,7 @@ export type Occt2DDocumentStore = Readonly<{
   document: Occt2DDocument;
   undoStack: readonly (readonly OcctDocumentEntity[])[];
   redoStack: readonly (readonly OcctDocumentEntity[])[];
+  blocks?: Readonly<Record<string, readonly OcctDocumentEntity[]>>;
 }>;
 
 function copyEntities(entities: readonly OcctDocumentEntity[]): OcctDocumentEntity[] {
@@ -91,6 +92,7 @@ export function commitOcct2DEntities(
     document: { schemaVersion: 1, units: 'm', entities: copyEntities(entities) },
     undoStack: [...store.undoStack, previous],
     redoStack: [],
+    blocks: {},
   };
 }
 
@@ -101,6 +103,7 @@ export function undoOcct2DDocument(store: Occt2DDocumentStore): Occt2DDocumentSt
     document: { schemaVersion: 1, units: 'm', entities: copyEntities(previous) },
     undoStack: store.undoStack.slice(0, -1),
     redoStack: [...store.redoStack, copyEntities(store.document.entities)],
+    ...(store.blocks ? { blocks: Object.fromEntries(Object.entries(store.blocks).map(([name, entities]) => [name, copyEntities(entities)])) } : {}),
   };
 }
 
@@ -111,6 +114,7 @@ export function redoOcct2DDocument(store: Occt2DDocumentStore): Occt2DDocumentSt
     document: { schemaVersion: 1, units: 'm', entities: copyEntities(next) },
     undoStack: [...store.undoStack, copyEntities(store.document.entities)],
     redoStack: store.redoStack.slice(0, -1),
+    ...(store.blocks ? { blocks: Object.fromEntries(Object.entries(store.blocks).map(([name, entities]) => [name, copyEntities(entities)])) } : {}),
   };
 }
 
@@ -127,9 +131,16 @@ export function restoreOcct2DDocumentStore(value: unknown, fallbackEntities: rea
   validateOcct2DEntities(candidate.document.entities);
   undoStack.forEach(snapshot => validateOcct2DEntities(snapshot));
   redoStack.forEach(snapshot => validateOcct2DEntities(snapshot));
+  const blocks = candidate.blocks ?? {};
+  if (!blocks || typeof blocks !== 'object' || Array.isArray(blocks)) throw new Error('Saved OCCT block definitions are invalid.');
+  for (const [name, entities] of Object.entries(blocks)) {
+    if (!name.trim() || !Array.isArray(entities)) throw new Error('Saved OCCT block definition is invalid: ' + name);
+    validateOcct2DEntities(entities);
+  }
   return {
     document: createOcct2DDocument(candidate.document.entities),
     undoStack: undoStack.map(snapshot => copyEntities(snapshot)),
     redoStack: redoStack.map(snapshot => copyEntities(snapshot)),
+    blocks: Object.fromEntries(Object.entries(blocks).map(([name, entities]) => [name, copyEntities(entities)])),
   };
 }
