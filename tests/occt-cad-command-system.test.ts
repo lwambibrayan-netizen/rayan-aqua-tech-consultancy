@@ -102,7 +102,7 @@ describe('AquaCAD staged command interpreter', () => {
     if(step.status!=='prompt') throw new Error('Expected PATHARRAY count prompt');
     step=advanceAquaCadCommand(step.session,'4');
     if(step.status!=='prompt') throw new Error('Expected PATHARRAY alignment prompt');
-    expect(advanceAquaCadCommand(step.session,'YES')).toMatchObject({status:'complete',commandId:'patharray',values:{selection:['source-1','path-1'],path:'path-1',count:4,align:'YES'}});
+    expect(advanceAquaCadCommand(step.session,'YES')).toMatchObject({status:'complete',commandId:'patharray',values:{selection:['source-1','path-1'],path:['path-1'],count:4,align:'YES'}});
   });
 
   it('stages TRIM and EXTEND boundary and target selections',()=>{
