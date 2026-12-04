@@ -48,8 +48,11 @@ describe('AquaCAD staged command interpreter', () => {
     const circle = beginAquaCadCommand('CIRCLE');
     const center = advanceAquaCadCommand(circle, '0,0');
     if (center.status !== 'prompt') throw new Error('Expected radius prompt');
-    expect(advanceAquaCadCommand(center.session, 'D')).toMatchObject({
-      status: 'prompt', session: { stepIndex: 1, values: { center: { x: 0, y: 0 } } },
+    const diameterPrompt = advanceAquaCadCommand(center.session, 'D');
+    expect(diameterPrompt).toMatchObject({ status: 'prompt', session: { prompt: 'Specify circle diameter' } });
+    if (diameterPrompt.status !== 'prompt') throw new Error('Expected diameter prompt');
+    expect(advanceAquaCadCommand(diameterPrompt.session, '10')).toMatchObject({
+      status: 'complete', commandId: 'circle', values: { center: { x: 0, y: 0 }, radius: 5 },
     });
   });
 
