@@ -93,7 +93,14 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       setStatus('The current layer "'+activeLayerRef.current+'" is locked. Set another current layer before drawing or annotating.');
       return true;
     }
-    const result = advanceAquaCadCommand(session, raw);
+    const activeStep=session.command.steps[session.stepIndex];
+    let commandInput=raw;
+    if(activeStep?.kind==='selection'&&/^(ENTER|DONE|FINISH)$/i.test(raw.trim())){
+      const ids=[...selectedIdsRef.current].filter(id=>!id.startsWith('water-'));
+      if(!ids.length){setStatus(session.command.label+': select at least one drawing object, then press Enter.');return true;}
+      commandInput=ids.join(',');
+    }
+    const result = advanceAquaCadCommand(session, commandInput);
     if (result.status === 'prompt') {
       aquaSessionRef.current = result.session;
       // LINE is continuous in CAD: each accepted endpoint commits the preceding
@@ -120,6 +127,42 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     if (result.status === 'error') {
       aquaSessionRef.current = session;
       setStatus(result.message);
+      return true;
+    }
+    if (['move','copy','rotate','mirror','scale','stretch','array','erase','join','explode'].includes(result.commandId)) {
+      try {
+        const ids=Array.isArray(result.values.selection)?result.values.selection as readonly string[]:[];
+        if(!ids.length) throw new Error(result.commandId.toUpperCase()+': no drawing entities were selected.');
+        const selectedShapes=shapesRef.current.filter(shape=>ids.includes(shape.id));
+        const locked=selectedShapes.filter(shape=>layersRef.current[shape.layer]?.locked);
+        if(locked.length) throw new Error('Cannot modify locked layer(s): '+[...new Set(locked.map(shape=>shape.layer))].join(', '));
+        const asPoint=(key:string):Occt2DPoint=>{const value=result.values[key];if(!value||typeof value!=='object'||Array.isArray(value)||!('x'in value)||!('y'in value))throw new Error('Missing '+key+' point.');return {x:value.x,y:value.y};};
+        let next:DraftEntity[];
+        if(result.commandId==='erase') next=eraseDraftEntities(shapesRef.current,ids);
+        else if(result.commandId==='join') next=joinDraftEntities(shapesRef.current,ids,()=> 'occt-'+crypto.randomUUID());
+        else if(result.commandId==='explode') next=explodeDraftEntities(shapesRef.current,ids,()=> 'occt-'+crypto.randomUUID());
+        else if(result.commandId==='move'||result.commandId==='copy'){
+          const base=asPoint('base'),target=asPoint('target'),dx=target.x-base.x,dy=target.y-base.y;
+          next=result.commandId==='move'?moveDraftEntities(shapesRef.current,ids,dx,dy):copyDraftEntities(shapesRef.current,ids,dx,dy,()=> 'occt-'+crypto.randomUUID());
+        } else if(result.commandId==='rotate') next=rotateDraftEntities(shapesRef.current,ids,asPoint('base'),Number(result.values.angle));
+        else if(result.commandId==='scale') next=scaleDraftEntities(shapesRef.current,ids,asPoint('base'),Number(result.values.factor));
+        else if(result.commandId==='mirror'){
+          const mirrored=mirrorDraftEntities(shapesRef.current,ids,asPoint('axisStart'),asPoint('axisEnd'));
+          if(String(result.values.erase).toUpperCase()==='YES') next=mirrored;
+          else {
+            const copies=mirrored.filter(entity=>ids.includes(entity.id)).map(entity=>({...entity,id:'occt-'+crypto.randomUUID()}));
+            next=[...shapesRef.current,...copies];
+          }
+        } else if(result.commandId==='stretch'){
+          const base=asPoint('base'),target=asPoint('target'),points=selectedShapes.flatMap(shape=>shape.points);
+          const window={minX:Math.min(...points.map(point=>point.x)),minY:Math.min(...points.map(point=>point.y)),maxX:Math.max(...points.map(point=>point.x)),maxY:Math.max(...points.map(point=>point.y))};
+          next=stretchDraftEntities(shapesRef.current,ids,window,target.x-base.x,target.y-base.y);
+        } else {
+          next=rectangularArrayDraftEntities(shapesRef.current,ids,Number(result.values.rows),Number(result.values.columns),Number(result.values.rowSpacing),Number(result.values.columnSpacing),()=> 'occt-'+crypto.randomUUID());
+        }
+        publish(next.map(entity=>({...entity,points:[...entity.points],...(entity.bulges?{bulges:[...entity.bulges]}:{}),...(entity.ellipse?{ellipse:{...entity.ellipse,center:{...entity.ellipse.center}}}:{})})) as Shape[]);
+        setStatus(result.commandId.toUpperCase()+' completed: '+(next.length-shapesRef.current.length)+' new entity/entities.');
+      } catch(error){setStatus(error instanceof Error?error.message:String(error));}
       return true;
     }
     if (['dimangular','dimradius','dimdiameter'].includes(result.commandId)) {
@@ -351,6 +394,20 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       const inserted=source.map(shape=>({...shape,id:'occt-'+crypto.randomUUID(),points:shape.points.map(p=>({x:coord[0]+scale*((p.x-base.x)*cos-(p.y-base.y)*sin),y:coord[1]+scale*((p.x-base.x)*sin+(p.y-base.y)*cos)})),...(shape.radius?{radius:shape.radius*scale}:{})}));
       publish([...shapesRef.current,...inserted]);setStatus('Inserted block '+name+' ('+inserted.length+' entities).');return;
     }
+    const interpreterEdits=['move','copy','rotate','mirror','scale','stretch','array','erase','join','explode'];
+    if(definition&&interpreterEdits.includes(definition.id)){
+      if(lockedSelected.length){setStatus('Cannot modify entities on locked layer(s): '+[...new Set(lockedSelected.map(shape=>shape.layer))].join(', '));return;}
+      let session=beginAquaCadCommand(definition);
+      if(selected.length){
+        const seeded=advanceAquaCadCommand(session,selected.join(','));
+        if(seeded.status==='prompt')session=seeded.session;
+        else if(seeded.status==='error'){setStatus(seeded.message);return;}
+      }
+      aquaSessionRef.current=session;commandSessionRef.current=null;editSessionRef.current=null;
+      toolRef.current='select';setTool('select');setDynamicEntry('');
+      setStatus(session.prompt+(session.command.steps[session.stepIndex]?.kind==='selection'?' — select objects, then press Enter':'.'));
+      return;
+    }
     if (definition?.category === 'draw' || definition?.category === 'annotate') {
       aquaSessionRef.current = beginAquaCadCommand(definition);
       commandSessionRef.current = null;
@@ -379,7 +436,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
         : 'PATH ARRAY: enter path-entity-id,item-count[,ALIGN]. Include the path in the selection.');
       return;
     }
-    if (definition?.id === 'select') { panModeRef.current=false; setActiveTool('select'); setStatus('SELECT: click an object or drag a window/crossing selection.'); return; }
+    if (definition?.id === 'select') { panModeRef.current=false; aquaSessionRef.current=null;commandSessionRef.current=null;editSessionRef.current=null;toolRef.current='select';setTool('select');setStatus('SELECT: click an object or drag a window/crossing selection.');return; }
     if (definition?.id === 'pan') { panModeRef.current=true; toolRef.current='select';setTool('select');setStatus('PAN active: drag with the left mouse button or touch. Press Escape to exit.');return; }
     if (editCommand === 'JOIN' || editCommand === 'EXPLODE' || editCommand === 'J' || editCommand === 'X') {
       if (lockedSelected.length) { setStatus('Cannot modify entities on locked layer(s): '+[...new Set(lockedSelected.map(shape=>shape.layer))].join(', ')); return; }
@@ -772,7 +829,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     let point = screenToWorld(canvasPoint.x, canvasPoint.y);
     cursorWorldRef.current = point; setCursorReadout(point);
     const drawingSession = aquaSessionRef.current;
-    if (drawingSession && toolRef.current !== 'select') {
+    if (drawingSession && drawingSession.command.category !== 'select') {
       const stepDefinition = drawingSession.command.steps[drawingSession.stepIndex];
       const pointValues = Object.values(drawingSession.values).flatMap(value => Array.isArray(value) ? value : [value])
         .filter((value): value is { x:number; y:number } => Boolean(value) && typeof value === 'object' && !Array.isArray(value) && 'x' in value && 'y' in value);
@@ -910,7 +967,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       if (selectionDragRef.current) {
         cursorWorldRef.current = point; setCursorReadout(point);
         selectionDragRef.current = { ...selectionDragRef.current, end: point };
-      } else if (toolRef.current !== 'select') {
+      } else if ((aquaSessionRef.current && aquaSessionRef.current.command.category !== 'select') || toolRef.current !== 'select') {
         const aqua = aquaSessionRef.current;
         const accepted = aqua ? Object.values(aqua.values).flatMap(value => Array.isArray(value) ? value : [value])
           .filter((value): value is { x:number; y:number } => Boolean(value) && typeof value === 'object' && !Array.isArray(value) && 'x' in value && 'y' in value) : [];
@@ -980,7 +1037,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       }
       render();return;
     }
-    if (event.key === 'Enter' && aquaSessionRef.current && toolRef.current !== 'select') {
+    if (event.key === 'Enter' && aquaSessionRef.current && (toolRef.current !== 'select' || aquaSessionRef.current.command.steps[aquaSessionRef.current.stepIndex]?.kind === 'selection')) {
       event.preventDefault();
       advanceDrawingCommand('ENTER');
       setDynamicEntry('');
