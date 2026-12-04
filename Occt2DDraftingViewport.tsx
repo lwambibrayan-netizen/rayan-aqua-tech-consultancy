@@ -772,7 +772,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     let point = screenToWorld(canvasPoint.x, canvasPoint.y);
     cursorWorldRef.current = point; setCursorReadout(point);
     const drawingSession = aquaSessionRef.current;
-    if (drawingSession) {
+    if (drawingSession && toolRef.current !== 'select') {
       const stepDefinition = drawingSession.command.steps[drawingSession.stepIndex];
       const pointValues = Object.values(drawingSession.values).flatMap(value => Array.isArray(value) ? value : [value])
         .filter((value): value is { x:number; y:number } => Boolean(value) && typeof value === 'object' && !Array.isArray(value) && 'x' in value && 'y' in value);
@@ -910,7 +910,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       if (selectionDragRef.current) {
         cursorWorldRef.current = point; setCursorReadout(point);
         selectionDragRef.current = { ...selectionDragRef.current, end: point };
-      } else if (aquaSessionRef.current || toolRef.current !== 'select') {
+      } else if (toolRef.current !== 'select') {
         const aqua = aquaSessionRef.current;
         const accepted = aqua ? Object.values(aqua.values).flatMap(value => Array.isArray(value) ? value : [value])
           .filter((value): value is { x:number; y:number } => Boolean(value) && typeof value === 'object' && !Array.isArray(value) && 'x' in value && 'y' in value) : [];
@@ -980,7 +980,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       }
       render();return;
     }
-    if (event.key === 'Enter' && aquaSessionRef.current) {
+    if (event.key === 'Enter' && aquaSessionRef.current && toolRef.current !== 'select') {
       event.preventDefault();
       advanceDrawingCommand('ENTER');
       setDynamicEntry('');
@@ -990,7 +990,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     if (event.key === 'Escape' && panModeRef.current) {
       event.preventDefault();panModeRef.current=false;panRef.current.dragging=false;setStatus('PAN ended.');render();return;
     }
-    if (event.key === 'Escape' && aquaSessionRef.current) {
+    if (event.key === 'Escape' && aquaSessionRef.current && toolRef.current !== 'select') {
       event.preventDefault();
       aquaSessionRef.current = null;
       setDynamicEntry('');
