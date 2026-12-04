@@ -3,6 +3,7 @@ export type DraftPoint = Readonly<{x:number;y:number}>;
 export type DraftEntity = Readonly<{
   id:string; type:'line'|'polyline'|'rect'|'circle'; points:readonly DraftPoint[];
   radius?:number; bulges?:readonly number[]; layer:string; closed?:boolean;
+  annotation?: Readonly<{kind:'text'|'dimension'|'leader';text:string;height:number;rotation?:number}>;
 }>;
 const clone=(e:DraftEntity):DraftEntity=>({...e,points:e.points.map(p=>({...p})),...(e.bulges?{bulges:[...e.bulges]}:{})});
 const point=(x:number,y:number):DraftPoint=>({x,y});
