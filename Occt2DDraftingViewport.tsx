@@ -157,7 +157,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     }
     if (command === 'MEASURE' || command === 'DIST') {
       const parsePoint = (value: string): Occt2DPoint | null => {
-        const match = value.match(/^([+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)),([+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+))$/);
+        const match = value.match(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+)),([+-]?(?:\d+(?:\.\d*)?|\.\d+))$/);
         if (!match) return null;
         const point = { x: Number(match[1]), y: Number(match[2]) };
         return Number.isFinite(point.x) && Number.isFinite(point.y) ? point : null;
