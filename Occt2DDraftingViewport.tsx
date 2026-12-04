@@ -8,7 +8,7 @@ import { buildAquaCadCommandGeometry } from './occt-cad-command-geometry';
 import { calculateDraftArea, calculateDraftLength, measureDraftPoints } from './occt-cad-inquiry';
 import { createRegularPolygon } from './occt-cad-primitives';
 import { commitOcct2DEntities, createOcct2DDocumentStore, redoOcct2DDocument, undoOcct2DDocument } from './occt-2d-document';
-import { moveDraftEntities, copyDraftEntities, rotateDraftEntities, mirrorDraftEntities, scaleDraftEntities, rectangularArrayDraftEntities, polarArrayDraftEntities, pathArrayDraftEntities, stretchDraftEntities, offsetDraftLine, trimDraftLine, extendDraftLine, eraseDraftEntities } from './occt-cad-edit-operations';
+import { moveDraftEntities, copyDraftEntities, rotateDraftEntities, mirrorDraftEntities, scaleDraftEntities, rectangularArrayDraftEntities, polarArrayDraftEntities, pathArrayDraftEntities, stretchDraftEntities, joinDraftEntities, explodeDraftEntities, offsetDraftLine, trimDraftLine, extendDraftLine, eraseDraftEntities } from './occt-cad-edit-operations';
 import { filletPolylineCorner, chamferPolylineCorner } from './cad-editing';
 import { clientToCanvas, adaptiveGrid, canvasToWorld, constrainPoint, findObjectSnap, fitViewToShapes, parseDynamicInput, selectAtPoint, selectByWindow, worldToCanvas, zoomAt, type CanvasShape } from './occt-cad-canvas-core';
 type Shape = { id: string; type: 'line' | 'polyline' | 'rect' | 'circle'; points: Occt2DPoint[]; radius?: number; bulges?: number[]; layer: string; closed?: boolean; annotation?: {kind:'text'|'dimension'|'leader';text:string;height:number;rotation?:number}; };
@@ -49,6 +49,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
   const aquaSessionRef = useRef<AquaCadCommandSession | null>(null);
   const editSessionRef = useRef<{ command:string; stage:number; ids:string[]; base?:Occt2DPoint; axisStart?:Occt2DPoint; distance?:number } | null>(null);
   const panRef = useRef({ x: 0, y: 0, dragging: false, lastX: 0, lastY: 0 });
+  const panModeRef = useRef(false);
   const viewRef = useRef({ scale: 48, ox: 0, oy: 0 });
   const cursorWorldRef = useRef<Occt2DPoint | null>(null);
   const snapRef = useRef<{ point: Occt2DPoint; kind: string } | null>(null);
@@ -376,6 +377,19 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
         ? 'POLAR ARRAY: enter centre-x,centre-y,item-count,total-angle.'
         : 'PATH ARRAY: enter path-entity-id,item-count[,ALIGN]. Include the path in the selection.');
       return;
+    }
+    if (definition?.id === 'select') { panModeRef.current=false; setActiveTool('select'); setStatus('SELECT: click an object or drag a window/crossing selection.'); return; }
+    if (definition?.id === 'pan') { panModeRef.current=true; toolRef.current='select';setTool('select');setStatus('PAN active: drag with the left mouse button or touch. Press Escape to exit.');return; }
+    if (editCommand === 'JOIN' || editCommand === 'EXPLODE' || editCommand === 'J' || editCommand === 'X') {
+      if (lockedSelected.length) { setStatus('Cannot modify entities on locked layer(s): '+[...new Set(lockedSelected.map(shape=>shape.layer))].join(', ')); return; }
+      if (editCommand === 'JOIN' || editCommand === 'J') {
+        try { if(selected.length<2) throw new Error('JOIN requires at least two selected connected lines or polylines.'); const next=joinDraftEntities(shapesRef.current,selected,()=> 'occt-'+crypto.randomUUID());publish(next.map(entity=>({...entity,points:[...entity.points]})) as Shape[]);setStatus('JOIN completed: selected curves combined into one polyline.'); }
+        catch(error){setStatus(error instanceof Error?error.message:String(error));}
+      } else {
+        try { if(!selected.length) throw new Error('EXPLODE requires selected drawing entities.'); const next=explodeDraftEntities(shapesRef.current,selected,()=> 'occt-'+crypto.randomUUID());publish(next.map(entity=>({...entity,points:[...entity.points]})) as Shape[]);setStatus('EXPLODE completed: compound entities separated into editable components.'); }
+        catch(error){setStatus(error instanceof Error?error.message:String(error));}
+      }
+      render();return;
     }
     if (editCommand === 'ERASE' || editCommand === 'DELETE' || editCommand === 'E') {
       if (lockedSelected.length) { setStatus('Cannot erase entities on locked layer(s): '+[...new Set(lockedSelected.map(shape=>shape.layer))].join(', ')); return; }
@@ -723,7 +737,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
   };
 
   const pointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
-    if (event.button === 1 || event.button === 2) {
+    if (event.button === 1 || event.button === 2 || (event.button === 0 && panModeRef.current)) {
       panRef.current = { x: viewRef.current.ox, y: viewRef.current.oy, dragging: true, lastX: event.clientX, lastY: event.clientY };
       event.currentTarget.setPointerCapture(event.pointerId); return;
     }
@@ -921,6 +935,9 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       setDynamicEntry('');
       render();
       return;
+    }
+    if (event.key === 'Escape' && panModeRef.current) {
+      event.preventDefault();panModeRef.current=false;panRef.current.dragging=false;setStatus('PAN ended.');render();return;
     }
     if (event.key === 'Escape' && aquaSessionRef.current) {
       event.preventDefault();
