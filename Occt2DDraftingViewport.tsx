@@ -8,7 +8,7 @@ import { buildAquaCadCommandGeometry } from './occt-cad-command-geometry';
 import { calculateDraftArea, calculateDraftLength, measureDraftPoints } from './occt-cad-inquiry';
 import { createRegularPolygon } from './occt-cad-primitives';
 import { commitOcct2DEntities, createOcct2DDocumentStore, redoOcct2DDocument, undoOcct2DDocument } from './occt-2d-document';
-import { moveDraftEntities, copyDraftEntities, rotateDraftEntities, mirrorDraftEntities, scaleDraftEntities, rectangularArrayDraftEntities, polarArrayDraftEntities, pathArrayDraftEntities, offsetDraftLine, trimDraftLine, extendDraftLine, eraseDraftEntities } from './occt-cad-edit-operations';
+import { moveDraftEntities, copyDraftEntities, rotateDraftEntities, mirrorDraftEntities, scaleDraftEntities, rectangularArrayDraftEntities, polarArrayDraftEntities, pathArrayDraftEntities, stretchDraftEntities, offsetDraftLine, trimDraftLine, extendDraftLine, eraseDraftEntities } from './occt-cad-edit-operations';
 import { filletPolylineCorner, chamferPolylineCorner } from './cad-editing';
 import { clientToCanvas, adaptiveGrid, canvasToWorld, constrainPoint, findObjectSnap, fitViewToShapes, parseDynamicInput, selectAtPoint, selectByWindow, worldToCanvas, zoomAt, type CanvasShape } from './occt-cad-canvas-core';
 type Shape = { id: string; type: 'line' | 'polyline' | 'rect' | 'circle'; points: Occt2DPoint[]; radius?: number; bulges?: number[]; layer: string; closed?: boolean; annotation?: {kind:'text'|'dimension'|'leader';text:string;height:number;rotation?:number}; };
@@ -383,10 +383,10 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       publish(eraseDraftEntities(shapesRef.current, selected).map(entity => ({...entity,points:[...entity.points]})) as Shape[]);
       selectedIdsRef.current.clear(); setSelectionVersion(value=>value+1); setStatus('Erased '+selected.length+' drawing object(s).'); return;
     }
-    if (['MOVE','M','COPY','CO','ROTATE','RO','MIRROR','MI','SCALE','SC','OFFSET','O','TRIM','TR','EXTEND','EX','ARRAY','ARRAYRECT','POLARARRAY','PATHARRAY','FILLET','CHAMFER'].includes(editCommand)) {
+    if (['MOVE','M','COPY','CO','ROTATE','RO','MIRROR','MI','SCALE','SC','OFFSET','O','TRIM','TR','EXTEND','EX','ARRAY','ARRAYRECT','POLARARRAY','PATHARRAY','FILLET','CHAMFER','STRETCH','S'].includes(editCommand)) {
       if (lockedSelected.length) { setStatus('Cannot modify entities on locked layer(s): '+[...new Set(lockedSelected.map(shape=>shape.layer))].join(', ')); return; }
       if (!selected.length) { setStatus(editCommand+': select drawing objects first, then run the command.'); return; }
-      const operation = ({M:'MOVE',CO:'COPY',RO:'ROTATE',MI:'MIRROR',SC:'SCALE',O:'OFFSET',TR:'TRIM',EX:'EXTEND',ARRAYRECT:'ARRAY'} as Record<string,string>)[editCommand] || editCommand;
+      const operation = ({M:'MOVE',CO:'COPY',RO:'ROTATE',MI:'MIRROR',SC:'SCALE',O:'OFFSET',TR:'TRIM',EX:'EXTEND',ARRAYRECT:'ARRAY',S:'STRETCH'} as Record<string,string>)[editCommand] || editCommand;
       if (operation === 'TRIM' || operation === 'EXTEND') {
         if (selected.length < 2) { setStatus(operation+': select a boundary and a target entity first.'); return; }
         editSessionRef.current = {command:operation,stage:0,ids:selected};
@@ -787,15 +787,20 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
         }
       } else if (edit.command === 'ARRAY') {
         setStatus('ARRAY: enter rows,columns,row-spacing,column-spacing in the dynamic input field.'); render(); return;
-      } else if (edit.command==='MOVE'||edit.command==='COPY'||edit.command==='MIRROR') {
+      } else if (edit.command==='MOVE'||edit.command==='COPY'||edit.command==='MIRROR'||edit.command==='STRETCH') {
         if (edit.stage===0) { editSessionRef.current={...edit,stage:1,base:point,axisStart:point}; setStatus(edit.command+': specify second point.'); render(); return; }
         try {
+          const dx=point.x-(edit.base?.x??0),dy=point.y-(edit.base?.y??0);
+          const selectedEntities=shapesRef.current.filter(shape=>edit.ids.includes(shape.id));
+          const allPoints=selectedEntities.flatMap(shape=>shape.points);
+          const window=allPoints.length?{minX:Math.min(...allPoints.map(p=>p.x)),minY:Math.min(...allPoints.map(p=>p.y)),maxX:Math.max(...allPoints.map(p=>p.x)),maxY:Math.max(...allPoints.map(p=>p.y))}:{minX:0,minY:0,maxX:0,maxY:0};
           const next = edit.command==='MOVE'
-            ? moveDraftEntities(shapesRef.current,edit.ids,point.x-(edit.base?.x??0),point.y-(edit.base?.y??0))
+            ? moveDraftEntities(shapesRef.current,edit.ids,dx,dy)
             : edit.command==='COPY'
-              ? copyDraftEntities(shapesRef.current,edit.ids,point.x-(edit.base?.x??0),point.y-(edit.base?.y??0),()=> 'occt-'+crypto.randomUUID())
-              : mirrorDraftEntities(shapesRef.current,edit.ids,edit.axisStart??edit.base??point,point);
-          publish(next.map(entity=>({...entity,points:[...entity.points]})) as Shape[]); editSessionRef.current=null;setStatus(edit.command+' completed.');
+              ? copyDraftEntities(shapesRef.current,edit.ids,dx,dy,()=> 'occt-'+crypto.randomUUID())
+              : edit.command==='STRETCH'
+                ? stretchDraftEntities(shapesRef.current,edit.ids,window,dx,dy)
+                : mirrorDraftEntities(shapesRef.current,edit.ids,edit.axisStart??edit.base??point);
         } catch(error){setStatus(error instanceof Error?error.message:String(error));}
         render();return;
       } else if (edit.command==='ROTATE'||edit.command==='SCALE') {
