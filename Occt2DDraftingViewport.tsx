@@ -271,14 +271,20 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       const name=args.join(' ').trim();
       if(!name||!selected.length){setStatus('BLOCK: select geometry, then enter BLOCK name.');return;}
       blocksRef.current[name]=shapesRef.current.filter(shape=>selected.includes(shape.id)).map(shape=>({...shape,points:shape.points.map(point=>({...point}))}));
-      setStatus('Block definition saved: '+name+' ('+blocksRef.current[name].length+' entities).');return;
+      targetWindow.parent.postMessage({type:'AQUACAD_BLOCK_CREATE',name},window.location.origin);
+      setStatus('Project block definition requested: '+name+' ('+blocksRef.current[name].length+' entities).');return;
     }
     if (definition?.id === 'insert') {
       const name=args[0],coord=(args[1]||'').split(',').map(Number),scale=Number(args[2]??1),rotation=Number(args[3]??0);
+      if(coord.length!==2||coord.some(value=>!Number.isFinite(value))||!Number.isFinite(scale)||scale<=0||!Number.isFinite(rotation)){setStatus('INSERT format: name x,y [scale] [rotation-degrees].');return;}
       const source=blocksRef.current[name];
-      if(!source||coord.length!==2||coord.some(value=>!Number.isFinite(value))||!Number.isFinite(scale)||scale<=0||!Number.isFinite(rotation)){setStatus('INSERT format: name x,y [scale] [rotation-degrees].');return;}
+      if(!source){
+        targetWindow.parent.postMessage({type:'AQUACAD_PROJECT_BLOCK_INSERT',name,insertion:{x:coord[0],y:coord[1]},scale,rotationDeg:rotation,layer:activeLayerRef.current},window.location.origin);
+        setStatus('Requested saved project block '+name+' for insertion.');return;
+      }
       const radians=rotation*Math.PI/180,cos=Math.cos(radians),sin=Math.sin(radians);
-      const inserted=source.map(shape=>({...shape,id:'occt-'+crypto.randomUUID(),points:shape.points.map(p=>({x:coord[0]+scale*(p.x*cos-p.y*sin),y:coord[1]+scale*(p.x*sin+p.y*cos)})),...(shape.radius?{radius:shape.radius*scale}:{})}));
+      const base=source[0]?.points[0]??{x:0,y:0};
+      const inserted=source.map(shape=>({...shape,id:'occt-'+crypto.randomUUID(),points:shape.points.map(p=>({x:coord[0]+scale*((p.x-base.x)*cos-(p.y-base.y)*sin),y:coord[1]+scale*((p.x-base.x)*sin+(p.y-base.y)*cos)})),...(shape.radius?{radius:shape.radius*scale}:{})}));
       publish([...shapesRef.current,...inserted]);setStatus('Inserted block '+name+' ('+inserted.length+' entities).');return;
     }
     if (definition?.category === 'draw' || definition?.category === 'annotate') {
