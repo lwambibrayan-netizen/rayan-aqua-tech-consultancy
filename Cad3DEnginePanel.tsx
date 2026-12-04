@@ -70,6 +70,7 @@ type Shape = {
   blockDefinitionId?: string;
   blockInstanceId?: string;
   blockName?: string;
+  annotation?: {kind:'text'|'dimension'|'leader';text:string;height:number;rotation?:number};
 };
 type Props = {
   projectId: string;
@@ -1710,13 +1711,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         setDrafting(current => ({ ...current, annotations: [...current.annotations, ...importedAnnotations] }));
       }
 
-      if (kjdrawProject && importedShapes.length) {
-        await importAquaCadShapes(kjdrawProject, importedShapes as Parameters<typeof importAquaCadShapes>[1]);
-        const nativeShapes = exportAquaCadShapes(kjdrawProject.document) as Shape[];
-        setShapes(nativeShapes);
-        setKjdrawStats({ revision: kjdrawProject.document.revision, entityCount: kjdrawProject.document.listEntities().length });
-        setMessage('Imported ' + importedShapes.length + ' geometry entities' + (importedAnnotations.length ? ' and ' + importedAnnotations.length + ' text annotations.' : '.') + ' into the native KJDraw project drawing. Save the project to persist the imported drawing.');
-      } else if (importedShapes.length) {
+      if (importedShapes.length) {
         setShapes(current => [...current, ...importedShapes]);
         setMessage('Imported ' + importedShapes.length + ' drawing entities. OCCT will build the editable 2D geometry in the active drafting workspace.');
       } else {
@@ -2530,7 +2525,14 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
       if (component.kind === 'tee') return buildTeeCentreline(component).map((points, branch) => ({ id: 'W-' + component.id + '-' + branch, type: 'polyline' as const, points: toDrawingPoints(points), layer: waterLayerName(component.kind) }));
       return [{ id: 'W-' + component.id + '-' + index, type: 'circle' as const, points: toDrawingPoints(component.geometry.slice(0, 1)), radius: 0.15 / metresPerUnit, layer: waterLayerName(component.kind) }];
     });
-    const dxf = exportDraftingDxf([...shapes, ...waterDrawing], drafting, metresPerUnit);
+    const occtAnnotations: DraftAnnotation[] = shapes.flatMap(shape => {
+      const annotation=shape.annotation;
+      if(!annotation||!shape.points[0]) return [];
+      if(annotation.kind==='leader') return [{id:shape.id,kind:'leader' as const,layer:shape.layer,points:shape.points.map(point=>({...point})),text:annotation.text,textHeightMm:annotation.height*1000}];
+      return [{id:shape.id,kind:'text' as const,layer:shape.layer,at:{...shape.points[0]},text:annotation.text,heightMm:annotation.height*1000,rotationDeg:(annotation.rotation??0)*180/Math.PI}];
+    });
+    const exportDocument={...drafting,annotations:[...drafting.annotations,...occtAnnotations]};
+    const dxf = exportDraftingDxf([...shapes, ...waterDrawing], exportDocument, metresPerUnit);
     const url = URL.createObjectURL(new Blob([dxf], { type: 'application/dxf' }));
     const anchor = document.createElement('a');
     anchor.href = url;
