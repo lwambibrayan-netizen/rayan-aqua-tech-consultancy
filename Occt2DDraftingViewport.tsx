@@ -504,13 +504,22 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     cursorWorldRef.current = point; setCursorReadout(point);
     const drawingSession = aquaSessionRef.current;
     if (drawingSession && drawingSession.command.steps[drawingSession.stepIndex]?.kind === 'point') {
-      const tracked = constrainPoint(point, point, orthoEnabled, polarEnabled);
+      const accepted = Object.values(drawingSession.values).flatMap(value => Array.isArray(value) ? value : [value])
+        .filter((value): value is { x:number; y:number } => Boolean(value) && typeof value === 'object' && !Array.isArray(value) && 'x' in value && 'y' in value);
+      const previous = accepted[accepted.length - 1];
+      const tracked = previous ? constrainPoint(previous, point, orthoEnabled, polarEnabled) : point;
       const nearest = objectSnapEnabled ? findObjectSnap(tracked, shapesRef.current as CanvasShape[], viewRef.current.scale, 12) : null;
       if (nearest) point = nearest.point;
-      else if (gridSnapEnabled) {
-        const step = adaptiveGrid(viewRef.current.scale).minor;
-        point = { x: Math.round(point.x / step) * step, y: Math.round(point.y / step) * step };
+      else {
+        if (gridSnapEnabled) {
+          const step = adaptiveGrid(viewRef.current.scale).minor;
+          point = { x: Math.round(point.x / step) * step, y: Math.round(point.y / step) * step };
+        }
+        if (previous) point = constrainPoint(previous, point, orthoEnabled, polarEnabled);
       }
+      snapRef.current = nearest ? { point: nearest.point, kind: nearest.kind } : null;
+      cursorWorldRef.current = point;
+      setCursorReadout(point);
       advanceDrawingCommand(point.x + ',' + point.y);
       render();
       return;
