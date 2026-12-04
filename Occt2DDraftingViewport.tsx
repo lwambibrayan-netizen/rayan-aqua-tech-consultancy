@@ -5,6 +5,7 @@ import { getOcctWorker } from './occt-kernel';
 import { acceptOcctCommandPoint, beginOcctCommand, finishOcctPolylineCommand, resolveOcctCommand, type OcctCommandSession } from './occt-cad-command-core';
 import { resolveAquaCadCommand } from './occt-cad-command-system';
 import { calculateDraftArea, calculateDraftLength, measureDraftPoints } from './occt-cad-inquiry';
+import { createRegularPolygon } from './occt-cad-primitives';
 import { commitOcct2DEntities, createOcct2DDocumentStore, redoOcct2DDocument, undoOcct2DDocument } from './occt-2d-document';
 import { moveDraftEntities, copyDraftEntities, rotateDraftEntities, mirrorDraftEntities, scaleDraftEntities, rectangularArrayDraftEntities, offsetDraftLine, trimDraftLine, extendDraftLine, eraseDraftEntities } from './occt-cad-edit-operations';
 import { clientToCanvas, adaptiveGrid, canvasToWorld, constrainPoint, findObjectSnap, fitViewToShapes, parseDynamicInput, selectAtPoint, selectByWindow, worldToCanvas, zoomAt, type CanvasShape } from './occt-cad-canvas-core';
@@ -155,6 +156,21 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       const canvas = canvasRef.current;
       viewRef.current = fitViewToShapes(shapesRef.current as CanvasShape[], canvas?.clientWidth || 800, canvas?.clientHeight || 600);
       setStatus('Zoom extents applied.'); setSelectionVersion(value => value + 1); return;
+    }
+    if (command === 'POLYGON') {
+      const sides=Number(args[0]);
+      const centerMatch=(args[1]||'').match(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+)),([+-]?(?:\d+(?:\.\d*)?|\.\d+))$/);
+      const radius=Number(args[2]);
+      const mode=(args[3]||'INSCRIBED').toUpperCase();
+      if(!centerMatch||!['INSCRIBED','CIRCUMSCRIBED'].includes(mode)){
+        setStatus('POLYGON: enter sides centre-x,centre-y radius [INSCRIBED|CIRCUMSCRIBED].');return;
+      }
+      try {
+        const polygon=createRegularPolygon({x:Number(centerMatch[1]),y:Number(centerMatch[2])},radius,sides,mode.toLowerCase() as 'inscribed'|'circumscribed');
+        publish([...shapesRef.current,{id:'occt-'+crypto.randomUUID(),type:'polyline',points:[...polygon.points],layer:activeLayerRef.current,closed:true}]);
+        setStatus('Regular '+sides+'-sided '+mode.toLowerCase()+' polygon created in the active layer.');
+      } catch(error) { setStatus(error instanceof Error?error.message:String(error)); }
+      return;
     }
     if (command === 'MEASURE' || command === 'DIST') {
       const parsePoint = (value: string): Occt2DPoint | null => {
