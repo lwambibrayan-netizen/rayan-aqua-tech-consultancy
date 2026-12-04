@@ -700,10 +700,13 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
   },[targetWindow,orthoEnabled,polarEnabled]);
 
   useEffect(() => {
+    const host=targetWindow as Window & { __AQUACAD_OCCT_EXECUTE__?: (command:string)=>void };
+    const executeFromHost=(command:string)=>execute(command);
+    host.__AQUACAD_OCCT_EXECUTE__=executeFromHost;
     const listener = (event: MessageEvent) => {
       if (event.origin !== targetWindow.location.origin) return;
       const data = event.data;
-      if (data?.type === 'AQUACAD_CADCRAFT_COMMAND') { const commandText=String(data.text||''); setStatus('Command received: '+commandText); execute(commandText); }
+      if (data?.type === 'AQUACAD_CADCRAFT_COMMAND') { const commandText=String(data.text||''); execute(commandText); }
       if (data?.type === 'AQUACAD_ENGINE_SYNC' && Array.isArray(data.shapes)) {
         const incoming = data.shapes as Shape[];
         // The parent broadcasts after every viewport edit. Do not reset the
@@ -747,7 +750,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     };
     targetWindow.addEventListener('message', listener);
     setStatus('Open CASCADE 2D engine connected to the V3 command bridge.');
-    return () => targetWindow.removeEventListener('message', listener);
+    return () => { targetWindow.removeEventListener('message', listener); if(host.__AQUACAD_OCCT_EXECUTE__===executeFromHost) delete host.__AQUACAD_OCCT_EXECUTE__; };
   }, [execute, onShapesChange, targetWindow]);
 
   // Keep the OCCT model/document in sync when the host imports or replaces
