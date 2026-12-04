@@ -489,6 +489,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
         const next = nextStore.document.entities.map(entity => ({ ...entity, points: [...entity.points] })) as Shape[];
         shapesRef.current = next;
         onShapesChange(next);
+        setSelectionVersion(value => value + 1);
         setStatus('Undo completed.');
       } else setStatus('Nothing to undo.');
       return;
@@ -500,6 +501,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
         const next = nextStore.document.entities.map(entity => ({ ...entity, points: [...entity.points] })) as Shape[];
         shapesRef.current = next;
         onShapesChange(next);
+        setSelectionVersion(value => value + 1);
         setStatus('Redo completed.');
       } else setStatus('Nothing to redo.');
       return;
