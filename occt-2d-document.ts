@@ -14,6 +14,7 @@ export type OcctDocumentEntity = Readonly<{
   bulges?: readonly number[];
   layer: string;
   closed?: boolean;
+  annotation?: Readonly<{kind:'text'|'dimension'|'leader';text:string;height:number;rotation?:number}>;
 }>;
 export type Occt2DDocument = Readonly<{
   schemaVersion: 1;
@@ -60,6 +61,7 @@ export function validateOcct2DEntities(entities: readonly OcctDocumentEntity[]):
       }
     }
     if (entity.type === 'polyline' && entity.points.length < 2) throw new Error('A polyline requires at least two vertices.');
+    if (entity.annotation && (!entity.annotation.text.trim() || !Number.isFinite(entity.annotation.height) || entity.annotation.height <= 0 || (entity.annotation.rotation !== undefined && !Number.isFinite(entity.annotation.rotation)))) throw new Error('Annotation text, height and rotation must be valid.');
     if (entity.bulges?.some(value => !Number.isFinite(value))) throw new Error('Polyline bulge values must be finite.');
     if (entity.type === 'polyline' && entity.bulges && entity.bulges.length !== (entity.closed ? entity.points.length : entity.points.length - 1)) throw new Error('Polyline bulges must contain one value per segment.');
   }
