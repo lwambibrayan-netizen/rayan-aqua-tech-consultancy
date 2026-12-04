@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  acceptOcctCommandPoint, beginOcctCommand, resolveOcctCommand,
+  acceptOcctCommandPoint, beginOcctCommand, finishOcctPolylineCommand, resolveOcctCommand,
 } from '../occt-cad-command-core';
 
 describe('OCCT drafting command registry and prompt state machine', () => {
@@ -10,6 +10,7 @@ describe('OCCT drafting command registry and prompt state machine', () => {
     expect(resolveOcctCommand('RECTANG')).toMatchObject({ id: 'rectangle' });
     expect(resolveOcctCommand('RECTANG 10,10')).toMatchObject({ id: 'rectangle' });
     expect(resolveOcctCommand('ARC')).toMatchObject({ id: 'arc' });
+    expect(resolveOcctCommand('PLINE')).toMatchObject({ id: 'polyline' });
     expect(resolveOcctCommand('not-a-command')).toBeNull();
   });
 
@@ -45,6 +46,18 @@ describe('OCCT drafting command registry and prompt state machine', () => {
     expect(result).toMatchObject({ status: 'complete', entity: { type: 'arc', radius: 1, points: [{ x: 0, y: 0 }] } });
     if (result.status !== 'complete') throw new Error('Expected arc entity');
     expect(result.entity.endAngle! - result.entity.startAngle!).toBeCloseTo(Math.PI);
+  });
+
+  it('collects repeatable polyline vertices and finishes as one document entity', () => {
+    let result=acceptOcctCommandPoint(beginOcctCommand('polyline'),{x:0,y:0},()=> 'pl');
+    if(result.status!=='prompt')throw new Error('Expected polyline vertex prompt');
+    result=acceptOcctCommandPoint(result.session,{x:5,y:0},()=> 'pl');
+    if(result.status!=='prompt')throw new Error('Expected another polyline vertex prompt');
+    result=acceptOcctCommandPoint(result.session,{x:5,y:5},()=> 'pl');
+    if(result.status!=='prompt')throw new Error('Expected another polyline vertex prompt');
+    expect(finishOcctPolylineCommand(result.session,()=> 'pl','0',true)).toMatchObject({
+      status:'complete',entity:{type:'polyline',closed:true,points:[{x:0,y:0},{x:5,y:0},{x:5,y:5}]}
+    });
   });
 
   it('rejects zero-length line, zero-area rectangle, zero-radius circle and non-finite input', () => {
