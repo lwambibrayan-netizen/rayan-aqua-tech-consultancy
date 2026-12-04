@@ -133,7 +133,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     }
     if (['move','copy','rotate','mirror','scale','stretch','array','polararray','patharray','offset','erase','join','explode'].includes(result.commandId)) {
       try {
-        const ids=Array.isArray(result.values.selection)?result.values.selection as readonly string[]:[];
+        const ids=Array.isArray(result.values.selection)?result.values.selection as readonly string[]:Array.isArray(result.values.entity)?result.values.entity as readonly string[]:[];
         if(!ids.length) throw new Error(result.commandId.toUpperCase()+': no drawing entities were selected.');
         const selectedShapes=shapesRef.current.filter(shape=>ids.includes(shape.id));
         const locked=selectedShapes.filter(shape=>layersRef.current[shape.layer]?.locked);
