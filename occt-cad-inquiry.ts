@@ -2,7 +2,7 @@
 export type InquiryPoint = Readonly<{x:number;y:number}>;
 export type InquiryEntity = Readonly<{
   id:string; type:'line'|'polyline'|'rect'|'circle'; points:readonly InquiryPoint[];
-  radius?:number; bulges?:readonly number[]; layer:string; closed?:boolean;
+  radius?:number; bulges?:readonly number[]; ellipse?:Readonly<{center:InquiryPoint;majorRadius:number;minorRadius:number;rotationRad:number}>; layer:string; closed?:boolean;
 }>;
 export type DistanceResult = Readonly<{distance:number;deltaX:number;deltaY:number;angleDegrees:number}>;
 
@@ -12,6 +12,7 @@ export function measureDraftPoints(a:InquiryPoint,b:InquiryPoint):DistanceResult
   return {distance:Math.hypot(deltaX,deltaY),deltaX,deltaY,angleDegrees:Math.atan2(deltaY,deltaX)*180/Math.PI};
 }
 export function calculateDraftArea(entity:InquiryEntity):number|null {
+  if(entity.ellipse) return Math.PI*entity.ellipse.majorRadius*entity.ellipse.minorRadius;
   if(entity.type==='circle') return Number.isFinite(entity.radius)&& (entity.radius??0)>0 ? Math.PI*(entity.radius as number)**2 : null;
   if(entity.type==='rect'&&entity.points.length>=2) return Math.abs((entity.points[1].x-entity.points[0].x)*(entity.points[1].y-entity.points[0].y));
   if(entity.type==='polyline'&&entity.closed&&entity.points.length>=2) {
@@ -35,6 +36,7 @@ export function calculateDraftArea(entity:InquiryEntity):number|null {
   return null;
 }
 export function calculateDraftLength(entity:InquiryEntity):number {
+  if(entity.ellipse){const a=entity.ellipse.majorRadius,b=entity.ellipse.minorRadius,h=((a-b)/(a+b))**2;return Math.PI*(a+b)*(1+3*h/(10+Math.sqrt(4-3*h)));}
   if(entity.type==='circle') return 2*Math.PI*(entity.radius??0);
   if(entity.type==='rect'&&entity.points.length>=2) return 2*(Math.abs(entity.points[1].x-entity.points[0].x)+Math.abs(entity.points[1].y-entity.points[0].y));
   const segmentCount=entity.type==='polyline'&&entity.closed?entity.points.length:Math.max(0,entity.points.length-1);
