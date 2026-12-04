@@ -710,8 +710,8 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
         try {
           const editable = { ...source, points: [...source.points], ...(source.bulges ? { bulges: [...source.bulges] } : {}) };
           const changed = edit.command === 'FILLET'
-            ? filletPolylineCorner(editable, cornerIndex, distance)
-            : chamferPolylineCorner(editable, cornerIndex, distance);
+            ? filletPolylineCorner(editable, cornerIndex - 1, distance)
+            : chamferPolylineCorner(editable, cornerIndex - 1, distance);
           publish(shapesRef.current.map(shape => shape.id === source.id ? { ...changed, points: [...changed.points], ...(changed.bulges ? { bulges: [...changed.bulges] } : {}) } as Shape : shape));
           editSessionRef.current = null;
           setDynamicEntry('');
