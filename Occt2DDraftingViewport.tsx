@@ -3,7 +3,8 @@ import type { PointerEvent as ReactPointerEvent, WheelEvent as ReactWheelEvent }
 import { buildOcct2DGeometry, type Occt2DEntity, type Occt2DPoint } from './occt-2d-drafting';
 import { getOcctWorker } from './occt-kernel';
 import { acceptOcctCommandPoint, beginOcctCommand, finishOcctPolylineCommand, resolveOcctCommand, type OcctCommandSession } from './occt-cad-command-core';
-import { resolveAquaCadCommand } from './occt-cad-command-system';
+import { resolveAquaCadCommand, beginAquaCadCommand, advanceAquaCadCommand, type AquaCadCommandSession } from './occt-cad-command-system';
+import { buildAquaCadCommandGeometry } from './occt-cad-command-geometry';
 import { calculateDraftArea, calculateDraftLength, measureDraftPoints } from './occt-cad-inquiry';
 import { createRegularPolygon } from './occt-cad-primitives';
 import { commitOcct2DEntities, createOcct2DDocumentStore, redoOcct2DDocument, undoOcct2DDocument } from './occt-2d-document';
@@ -44,6 +45,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
   const documentStoreRef = useRef(createOcct2DDocumentStore(initialShapes));
   const toolRef = useRef<Tool>('select');
   const commandSessionRef = useRef<OcctCommandSession | null>(null);
+  const aquaSessionRef = useRef<AquaCadCommandSession | null>(null);
   const editSessionRef = useRef<{ command:string; stage:number; ids:string[]; base?:Occt2DPoint; axisStart?:Occt2DPoint; distance?:number } | null>(null);
   const panRef = useRef({ x: 0, y: 0, dragging: false, lastX: 0, lastY: 0 });
   const viewRef = useRef({ scale: 48, ox: 0, oy: 0 });
@@ -79,6 +81,44 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     onShapesChange(next.filter(shape => !shape.id.startsWith('water-')));
   }, [onShapesChange]);
 
+  const advanceDrawingCommand = useCallback((raw: string) => {
+    const session = aquaSessionRef.current;
+    if (!session) return false;
+    const result = advanceAquaCadCommand(session, raw);
+    if (result.status === 'prompt') {
+      aquaSessionRef.current = result.session;
+      setStatus(result.session.prompt + '.');
+      return true;
+    }
+    aquaSessionRef.current = null;
+    if (result.status === 'cancelled') {
+      setStatus('Drawing command cancelled.');
+      return true;
+    }
+    if (result.status === 'error') {
+      aquaSessionRef.current = session;
+      setStatus(result.message);
+      return true;
+    }
+    try {
+      const entities = buildAquaCadCommandGeometry(
+        result.commandId,
+        result.values,
+        () => 'occt-' + crypto.randomUUID(),
+        activeLayerRef.current,
+      );
+      publish([...shapesRef.current, ...entities.map(entity => ({
+        ...entity,
+        points: [...entity.points],
+        ...(entity.bulges ? { bulges: [...entity.bulges] } : {}),
+      })) as Shape[]]);
+      setStatus(result.commandId.toUpperCase() + ': ' + entities.length + ' OCCT drawing entity/entities committed.');
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : String(error));
+    }
+    return true;
+  }, [publish]);
+
   const setActiveTool = useCallback((next: Tool) => {
     toolRef.current = next;
     commandSessionRef.current = beginOcctCommand(next === 'rect' ? 'rectangle' : next);
@@ -94,6 +134,16 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     const command = (definition?.id ?? name).toUpperCase();
     const editCommand = command;
     const selected = [...selectedIdsRef.current].filter(id => !id.startsWith('water-'));
+    if (definition?.category === 'draw') {
+      aquaSessionRef.current = beginAquaCadCommand(definition);
+      commandSessionRef.current = null;
+      editSessionRef.current = null;
+      toolRef.current = 'select';
+      setTool('select');
+      setDynamicEntry('');
+      setStatus(definition.steps[0]?.prompt ?? definition.description);
+      return;
+    }
     if (editCommand === 'ERASE' || editCommand === 'DELETE' || editCommand === 'E') {
       if (!selected.length) { setStatus('ERASE: select drawing objects first.'); return; }
       publish(eraseDraftEntities(shapesRef.current, selected).map(entity => ({...entity,points:[...entity.points]})) as Shape[]);
@@ -437,6 +487,19 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     const canvasPoint = pointerCanvasPoint(event);
     let point = screenToWorld(canvasPoint.x, canvasPoint.y);
     cursorWorldRef.current = point; setCursorReadout(point);
+    const drawingSession = aquaSessionRef.current;
+    if (drawingSession && drawingSession.command.steps[drawingSession.stepIndex]?.kind === 'point') {
+      const tracked = constrainPoint(point, point, orthoEnabled, polarEnabled);
+      const nearest = objectSnapEnabled ? findObjectSnap(tracked, shapesRef.current as CanvasShape[], viewRef.current.scale, 12) : null;
+      if (nearest) point = nearest.point;
+      else if (gridSnapEnabled) {
+        const step = adaptiveGrid(viewRef.current.scale).minor;
+        point = { x: Math.round(point.x / step) * step, y: Math.round(point.y / step) * step };
+      }
+      advanceDrawingCommand(point.x + ',' + point.y);
+      render();
+      return;
+    }
     const edit = editSessionRef.current;
     if (edit) {
       if (edit.command==='RECTANGLE-WIDTH') { setStatus('RECTANGLE: enter the width in the dynamic input field.'); render(); return; }
@@ -582,6 +645,21 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     render();
   };
   const keyDown = (event: React.KeyboardEvent<HTMLCanvasElement>) => {
+    if (event.key === 'Enter' && aquaSessionRef.current) {
+      event.preventDefault();
+      advanceDrawingCommand('ENTER');
+      setDynamicEntry('');
+      render();
+      return;
+    }
+    if (event.key === 'Escape' && aquaSessionRef.current) {
+      event.preventDefault();
+      aquaSessionRef.current = null;
+      setDynamicEntry('');
+      setStatus('Drawing command cancelled.');
+      render();
+      return;
+    }
     if (event.key === 'F8') { event.preventDefault(); const enabled = !orthoEnabled; setOrthoEnabled(enabled); targetWindow.parent.postMessage({ type: 'AQUACAD_SETTING', key: 'ORTHO', value: enabled }, window.location.origin); }
     if (event.key === 'F10') { event.preventDefault(); const enabled = !polarEnabled; setPolarEnabled(enabled); targetWindow.parent.postMessage({ type: 'AQUACAD_SETTING', key: 'POLAR', value: enabled }, window.location.origin); }
     if (event.key === 'Enter' && commandSessionRef.current?.command === 'polyline') {
@@ -598,6 +676,12 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
 
   const submitDynamicEntry = () => {
     const raw = dynamicEntry.trim();
+    if (aquaSessionRef.current) {
+      if (raw) advanceDrawingCommand(raw);
+      setDynamicEntry('');
+      render();
+      return;
+    }
     const edit = editSessionRef.current;
     if (edit) {
       const values = raw.split(',').map(value=>Number(value.trim()));
