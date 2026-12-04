@@ -84,8 +84,9 @@ export function polarArrayDraftEntities(
   const selected=new Set(ids),source=entities.filter(e=>selected.has(e.id));
   if(!source.length)throw new Error('Select at least one source entity for the polar array.');
   const output=entities.map(clone);
+  const divisor=Math.abs(totalAngleDegrees)>=360-1e-9?count:count-1;
   for(let index=1;index<count;index++){
-    const angle=(totalAngleDegrees*Math.PI/180)*index/(count-1),cos=Math.cos(angle),sin=Math.sin(angle);
+    const angle=(totalAngleDegrees*Math.PI/180)*index/divisor,cos=Math.cos(angle),sin=Math.sin(angle);
     for(const entity of source){
       const transformed=mapPoints(entity,p=>{
         const x=p.x-center.x,y=p.y-center.y;
