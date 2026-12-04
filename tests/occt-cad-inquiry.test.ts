@@ -20,6 +20,13 @@ describe('AquaCAD inquiry calculations',()=>{
     expect(calculateDraftLength(semicircle)).toBeCloseTo(Math.PI+2,8);
   });
 
+  it('calculates exact ellipse area and Ramanujan perimeter from analytic parameters',()=>{
+    const ellipse={id:'e',type:'polyline' as const,points:[{x:4,y:0},{x:-4,y:0}],layer:'0',closed:true,ellipse:{center:{x:0,y:0},majorRadius:4,minorRadius:2,rotationRad:0}};
+    expect(calculateDraftArea(ellipse)).toBeCloseTo(8*Math.PI,10);
+    const expected=Math.PI*(4+2)*(1+3*(1/9)/(10+Math.sqrt(4-3/9)));
+    expect(calculateDraftLength(ellipse)).toBeCloseTo(expected,10);
+  });
+
   it('rejects open boundaries for area and non-finite measurements',()=>{
     expect(calculateDraftArea({id:'p',type:'polyline',points:[{x:0,y:0},{x:1,y:0}],layer:'0'})).toBeNull();
     expect(()=>measureDraftPoints({x:0,y:0},{x:Infinity,y:1})).toThrow(/finite/);
