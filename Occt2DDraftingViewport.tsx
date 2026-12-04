@@ -11,7 +11,7 @@ import { commitOcct2DEntities, createOcct2DDocumentStore, redoOcct2DDocument, un
 import { moveDraftEntities, copyDraftEntities, rotateDraftEntities, mirrorDraftEntities, scaleDraftEntities, rectangularArrayDraftEntities, polarArrayDraftEntities, pathArrayDraftEntities, offsetDraftLine, trimDraftLine, extendDraftLine, eraseDraftEntities } from './occt-cad-edit-operations';
 import { filletPolylineCorner, chamferPolylineCorner } from './cad-editing';
 import { clientToCanvas, adaptiveGrid, canvasToWorld, constrainPoint, findObjectSnap, fitViewToShapes, parseDynamicInput, selectAtPoint, selectByWindow, worldToCanvas, zoomAt, type CanvasShape } from './occt-cad-canvas-core';
-type Shape = { id: string; type: 'line' | 'polyline' | 'rect' | 'circle'; points: Occt2DPoint[]; radius?: number; bulges?: number[]; layer: string; closed?: boolean; };
+type Shape = { id: string; type: 'line' | 'polyline' | 'rect' | 'circle'; points: Occt2DPoint[]; radius?: number; bulges?: number[]; layer: string; closed?: boolean; annotation?: {kind:'text'|'dimension'|'leader';text:string;height:number;rotation?:number}; };
 
 type Props = {
   targetWindow: Window;
@@ -439,8 +439,14 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       ctx.stroke();
     }
     for (const shape of shapesRef.current) {
-      if (!selectedIdsRef.current.has(shape.id)) continue;
-      ctx.save(); ctx.strokeStyle = '#FFB000'; ctx.lineWidth = 2.6; ctx.setLineDash([]);
+      if (shape.annotation && shape.points[0]) {
+        const anchor=worldToScreen(shape.points[0],width,height);
+        ctx.save(); ctx.fillStyle='#102A3A'; ctx.font=(Math.max(10,shape.annotation.height*viewRef.current.scale))+'px Arial';
+        ctx.textBaseline='bottom'; ctx.translate(anchor.x,anchor.y);
+        if(shape.annotation.rotation) ctx.rotate(-shape.annotation.rotation);
+        ctx.fillText(shape.annotation.text,4,-4); ctx.restore();
+      }
+      if (!selectedIdsRef.current.has(shape.id)) continue;      ctx.save(); ctx.strokeStyle = '#FFB000'; ctx.lineWidth = 2.6; ctx.setLineDash([]);
       ctx.beginPath();
       if (shape.type === 'circle' && shape.points[0] && shape.radius) {
         const center = worldToScreen(shape.points[0], width, height); ctx.arc(center.x, center.y, shape.radius * viewRef.current.scale, 0, Math.PI * 2);
