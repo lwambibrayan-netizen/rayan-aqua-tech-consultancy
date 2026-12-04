@@ -5,7 +5,7 @@
  * keyword options, typed values and command lifecycle. Geometry remains owned
  * by the OCCT document/operation layer.
  */
-export type CadCommandValue = string | number | boolean | Readonly<{ x: number; y: number }> | readonly string[];
+export type CadCommandValue = string | number | boolean | Readonly<{ x: number; y: number; relative?: boolean }> | readonly string[];
 export type CadPromptKind = 'point' | 'distance' | 'angle' | 'integer' | 'selection' | 'text' | 'keyword';
 export type CadPromptStep = Readonly<{
   key: string;
@@ -118,7 +118,7 @@ function parsePromptValue(step: CadPromptStep, raw: string): CadCommandValue | n
     const match = value.match(/^(@)?([+-]?(?:\d+(?:\.\d*)?|\.\d+)),([+-]?(?:\d+(?:\.\d*)?|\.\d+))$/);
     if (!match) return null;
     const x=Number(match[2]), y=Number(match[3]);
-    return Number.isFinite(x)&&Number.isFinite(y) ? {x,y} : null;
+    return Number.isFinite(x)&&Number.isFinite(y) ? {x,y,...(match[1]?{relative:true}:{})} : null;
   }
   if (step.kind === 'distance' || step.kind === 'angle' || step.kind === 'integer') {
     const number=Number(value);
