@@ -166,6 +166,33 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       setStatus('LINE ended. All accepted segments are already committed to the OCCT drawing.');
       return true;
     }
+    if (result.commandId === 'layer') {
+      const action=String(result.values.action??'').toUpperCase(),name=String(result.values.name??'').trim();
+      const current=layersRef.current[name]??{visible:true,locked:false,color:'#152C3A'};
+      if(!name){setStatus('Layer name cannot be empty.');return true;}
+      if(action==='NEW'){
+        if(layersRef.current[name]) setStatus('Layer already exists: '+name);
+        else {layersRef.current[name]={visible:true,locked:false,color:'#152C3A'};setStatus('Layer created: '+name);}
+      } else if(action==='SET') {
+        if(!layersRef.current[name]) setStatus('Unknown layer: '+name);
+        else {activeLayerRef.current=name;setStatus('Current layer: '+name);}
+      } else if(action==='ON'||action==='OFF') {
+        layersRef.current[name]={...current,visible:action==='ON'};setStatus('Layer '+name+' '+action.toLowerCase()+'.');
+      } else if(action==='LOCK'||action==='UNLOCK') {
+        layersRef.current[name]={...current,locked:action==='LOCK'};setStatus('Layer '+name+' '+action.toLowerCase()+'.');
+      } else if(action==='DELETE') {
+        if(name==='0') setStatus('The default layer 0 cannot be deleted.');
+        else if(shapesRef.current.some(shape=>shape.layer===name)) setStatus('Move or delete entities on '+name+' before deleting the layer.');
+        else {delete layersRef.current[name];if(activeLayerRef.current===name)activeLayerRef.current='0';setStatus('Layer deleted: '+name);}
+      } else if(action==='COLOR') {
+        const [layerName,color]=name.split(',');
+        if(!/^#[0-9a-f]{6}$/i.test(color||'')||!layersRef.current[layerName]) setStatus('COLOR layer-name,#RRGGBB is required for a known layer.');
+        else {layersRef.current[layerName]={...layersRef.current[layerName],color};setStatus('Layer '+layerName+' colour updated.');}
+      } else setStatus('Unsupported layer action: '+action);
+      setLayerVersion(value=>value+1);
+      targetWindow.parent.postMessage({type:'AQUACAD_LAYERS_SYNC',layers:Object.entries(layersRef.current).map(([layerName,item])=>({name:layerName,...item})),currentLayer:activeLayerRef.current},window.location.origin);
+      return true;
+    }
     if (layersRef.current[activeLayerRef.current]?.locked) {
       setStatus('The current layer "'+activeLayerRef.current+'" is locked. Set another current layer before drawing.');
       return true;
@@ -233,6 +260,11 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       const locationOnly={...definition,steps:[{key:'location',prompt:definition.id==='dimangular'?'Specify angular dimension arc location':'Specify radial dimension line location',kind:'point' as const}]};
       aquaSessionRef.current=beginAquaCadCommand(locationOnly);
       commandSessionRef.current=null;editSessionRef.current=null;toolRef.current='select';setTool('select');setStatus(locationOnly.steps[0].prompt);return;
+    }
+    if (definition?.id === 'deselect') {
+      selectedIdsRef.current.clear();setSelectionVersion(value=>value+1);
+      targetWindow.parent.postMessage({type:'AQUACAD_SELECTION_SYNC',selectedIds:[]},window.location.origin);
+      setStatus('Selection cleared.');return;
     }
     if (definition?.id === 'measure' && args.length === 0) {
       aquaSessionRef.current = beginAquaCadCommand(definition);
