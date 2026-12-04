@@ -722,6 +722,8 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     };
     host.__AQUACAD_OCCT_EXECUTE__=executeFromHost;
     host.__AQUACAD_OCCT_POINTER__=pointerFromHost;
+    const parentHost=targetWindow.parent as Window & {__AQUACAD_OCCT_POINTER__?: (phase:string,x:number,y:number,button?:number,deltaY?:number)=>void};
+    parentHost.__AQUACAD_OCCT_POINTER__=pointerFromHost;
     const listener = (event: MessageEvent) => {
       if (event.origin !== targetWindow.location.origin) return;
       const data = event.data;
@@ -769,7 +771,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     };
     targetWindow.addEventListener('message', listener);
     setStatus('Open CASCADE 2D engine connected to the V3 command bridge.');
-    return () => { targetWindow.removeEventListener('message', listener); if(host.__AQUACAD_OCCT_EXECUTE__===executeFromHost) delete host.__AQUACAD_OCCT_EXECUTE__; if(host.__AQUACAD_OCCT_POINTER__===pointerFromHost) delete host.__AQUACAD_OCCT_POINTER__; };
+    return () => { targetWindow.removeEventListener('message', listener); if(host.__AQUACAD_OCCT_EXECUTE__===executeFromHost) delete host.__AQUACAD_OCCT_EXECUTE__; if(host.__AQUACAD_OCCT_POINTER__===pointerFromHost) delete host.__AQUACAD_OCCT_POINTER__; if(parentHost.__AQUACAD_OCCT_POINTER__===pointerFromHost) delete parentHost.__AQUACAD_OCCT_POINTER__; };
   }, [execute, onShapesChange, targetWindow]);
 
   // Keep the OCCT model/document in sync when the host imports or replaces
