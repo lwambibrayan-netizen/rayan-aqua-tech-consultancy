@@ -101,6 +101,15 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       setStatus(result.message);
       return true;
     }
+    if (result.commandId === 'measure') {
+      try {
+        const first = result.values.first as { x:number; y:number };
+        const second = result.values.second as { x:number; y:number };
+        const measured = measureDraftPoints(first, second);
+        setStatus('Distance: ' + measured.distance.toFixed(4) + ' m · ΔX ' + measured.deltaX.toFixed(4) + ' m · ΔY ' + measured.deltaY.toFixed(4) + ' m · Angle ' + measured.angleDegrees.toFixed(2) + '°');
+      } catch (error) { setStatus(error instanceof Error ? error.message : String(error)); }
+      return true;
+    }
     try {
       const entities = buildAquaCadCommandGeometry(
         result.commandId,
@@ -145,6 +154,16 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     const command = (definition?.id ?? name).toUpperCase();
     const editCommand = command;
     const selected = [...selectedIdsRef.current].filter(id => !id.startsWith('water-'));
+    if (definition?.id === 'measure' && args.length === 0) {
+      aquaSessionRef.current = beginAquaCadCommand(definition);
+      commandSessionRef.current = null;
+      editSessionRef.current = null;
+      toolRef.current = 'select';
+      setTool('select');
+      setDynamicEntry('');
+      setStatus(definition.steps[0].prompt);
+      return;
+    }
     if (definition?.category === 'draw') {
       aquaSessionRef.current = beginAquaCadCommand(definition);
       commandSessionRef.current = null;
