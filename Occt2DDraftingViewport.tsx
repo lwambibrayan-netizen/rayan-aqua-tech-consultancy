@@ -178,7 +178,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
             for(const boundaryId of boundaries){
               const boundary=working.find(shape=>shape.id===boundaryId);
               if(!boundary) throw new Error('Cutting boundary no longer exists: '+boundaryId);
-              const currentTarget=target;
+              const currentTarget: DraftEntity = target as DraftEntity;
               const changed:DraftEntity|null=result.commandId==='trim'
                 ? trimDraftLine(currentTarget,boundary,pick!)
                 : extendDraftLine(currentTarget,boundary,currentTarget.points[1]??currentTarget.points[0]);
