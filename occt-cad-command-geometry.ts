@@ -87,6 +87,14 @@ export function buildAquaCadCommandGeometry(
       const radius = number(values.radius, 'Circle radius');
       return [make(id(), 'circle', [center], layer, { radius })];
     }
+    case 'point': {
+      const location = point(values.location, 'Point location');
+      const halfSize = 0.025;
+      return [
+        make(id(), 'line', [{ x: location.x - halfSize, y: location.y }, { x: location.x + halfSize, y: location.y }], layer),
+        make(id(), 'line', [{ x: location.x, y: location.y - halfSize }, { x: location.x, y: location.y + halfSize }], layer),
+      ];
+    }
     case 'rectangle': {
       const corner = point(values.corner, 'Rectangle first corner');
       const length = number(values.length, 'Rectangle length');
