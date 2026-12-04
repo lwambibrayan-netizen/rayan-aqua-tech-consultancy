@@ -1718,7 +1718,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         setMessage('Imported ' + importedShapes.length + ' geometry entities' + (importedAnnotations.length ? ' and ' + importedAnnotations.length + ' text annotations.' : '.') + ' into the native KJDraw project drawing. Save the project to persist the imported drawing.');
       } else if (importedShapes.length) {
         setShapes(current => [...current, ...importedShapes]);
-        setMessage('Imported ' + importedShapes.length + ' drawing entities into the project drawing document. OCCT will build the editable 2D geometry in the active drafting workspace.');
+        setMessage('Imported ' + importedShapes.length + ' drawing entities. OCCT will build the editable 2D geometry in the active drafting workspace.');
       } else {
         setMessage('Imported ' + importedAnnotations.length + ' text annotations. Save the project to persist them.');
       }
