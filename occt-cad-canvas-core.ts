@@ -185,6 +185,42 @@ export function selectAtCanvasPoint(shapes: readonly CanvasShape[], point: Canva
   }).map(shape=>shape.id);
 }
 
+/** Window/crossing selection in the same CSS-pixel space used to paint the viewport. */
+export function selectByCanvasWindow(
+  shapes: readonly CanvasShape[],
+  start: CanvasPoint,
+  end: CanvasPoint,
+  width: number,
+  height: number,
+  view: CanvasView,
+): string[] {
+  const leftToRight=end.x>=start.x;
+  const bounds={minX:Math.min(start.x,end.x),minY:Math.min(start.y,end.y),maxX:Math.max(start.x,end.x),maxY:Math.max(start.y,end.y)};
+  const inside=(p:CanvasPoint)=>p.x>=bounds.minX&&p.x<=bounds.maxX&&p.y>=bounds.minY&&p.y<=bounds.maxY;
+  const edges:Array<[CanvasPoint,CanvasPoint]>=[
+    [{x:bounds.minX,y:bounds.minY},{x:bounds.maxX,y:bounds.minY}],
+    [{x:bounds.maxX,y:bounds.minY},{x:bounds.maxX,y:bounds.maxY}],
+    [{x:bounds.maxX,y:bounds.maxY},{x:bounds.minX,y:bounds.maxY}],
+    [{x:bounds.minX,y:bounds.maxY},{x:bounds.minX,y:bounds.minY}],
+  ];
+  return shapes.filter(shape=>{
+    if(shape.type==='circle'&&shape.points[0]){
+      const center=worldToCanvas(shape.points[0],width,height,view),radius=(shape.radius??0)*view.scale;
+      const box={minX:center.x-radius,minY:center.y-radius,maxX:center.x+radius,maxY:center.y+radius};
+      return leftToRight
+        ? box.minX>=bounds.minX&&box.maxX<=bounds.maxX&&box.minY>=bounds.minY&&box.maxY<=bounds.maxY
+        : box.maxX>=bounds.minX&&box.minX<=bounds.maxX&&box.maxY>=bounds.minY&&box.minY<=bounds.maxY;
+    }
+    let points=shape.points.map(point=>worldToCanvas(point,width,height,view));
+    if(shape.type==='rect'&&shape.points.length>=2){
+      const a=worldToCanvas(shape.points[0],width,height,view),b=worldToCanvas(shape.points[1],width,height,view);
+      points=[a,{x:b.x,y:a.y},b,{x:a.x,y:b.y},a];
+    } else if(shape.closed&&points.length>2) points=[...points,points[0]];
+    if(leftToRight) return points.every(inside);
+    return points.some(inside)||points.slice(1).some((point,index)=>edges.some(([a,b])=>intersection(points[index],point,a,b)!==null));
+  }).map(shape=>shape.id);
+}
+
 export function selectAtPoint(shapes: readonly CanvasShape[], point: CanvasPoint, scale: number, tolerancePx = 8): string[] {
   const tolerance = tolerancePx / Math.max(scale, EPS);
   return shapes.filter(shape => {
