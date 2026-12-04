@@ -7,7 +7,7 @@ import { resolveAquaCadCommand, beginAquaCadCommand, advanceAquaCadCommand, type
 import { buildAquaCadCommandGeometry } from './occt-cad-command-geometry';
 import { calculateDraftArea, calculateDraftLength, measureDraftPoints } from './occt-cad-inquiry';
 import { createRegularPolygon } from './occt-cad-primitives';
-import { commitOcct2DEntities, createOcct2DDocumentStore, redoOcct2DDocument, undoOcct2DDocument } from './occt-2d-document';
+import { commitOcct2DEntities, createOcct2DDocumentStore, redoOcct2DDocument, undoOcct2DDocument, restoreOcct2DDocumentStore, type Occt2DDocumentStore } from './occt-2d-document';
 import { moveDraftEntities, copyDraftEntities, rotateDraftEntities, mirrorDraftEntities, scaleDraftEntities, rectangularArrayDraftEntities, polarArrayDraftEntities, pathArrayDraftEntities, stretchDraftEntities, joinDraftEntities, explodeDraftEntities, offsetDraftLine, trimDraftLine, extendDraftLine, eraseDraftEntities, type DraftEntity } from './occt-cad-edit-operations';
 import { filletPolylineCorner, chamferPolylineCorner } from './cad-editing';
 import { clientToCanvas, adaptiveGrid, canvasToWorld, constrainPoint, findObjectSnap, fitViewToShapes, parseDynamicInput, selectAtPoint, selectByWindow, worldToCanvas, zoomAt, type CanvasShape } from './occt-cad-canvas-core';
@@ -16,8 +16,9 @@ type Shape = { id: string; type: 'line' | 'polyline' | 'rect' | 'circle'; points
 type Props = {
   targetWindow: Window;
     initialShapes: Shape[];
+  initialDocumentStore?: unknown;
   onShapesChange: (shapes: Shape[]) => void;
-  onSave: () => void;
+  onSave: (documentStore: Occt2DDocumentStore) => void;
 };
 
 type Tool = 'select' | 'line' | 'circle' | 'rect' | 'arc' | 'polyline';
@@ -39,12 +40,12 @@ function toOcctEntity(shape: Shape): Occt2DEntity | null {
   return null;
 }
 
-export default function Occt2DDraftingViewport({ targetWindow, initialShapes, onShapesChange, onSave }: Props) {
+export default function Occt2DDraftingViewport({ targetWindow, initialShapes, initialDocumentStore, onShapesChange, onSave }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const shapesRef = useRef<Shape[]>(initialShapes);
   const pathsRef = useRef<Occt2DPoint[][]>([]);
   const geometryReleaseRef = useRef<(() => Promise<void>) | null>(null);
-  const documentStoreRef = useRef(createOcct2DDocumentStore(initialShapes));
+  const documentStoreRef = useRef(restoreOcct2DDocumentStore(initialDocumentStore, initialShapes));
   const toolRef = useRef<Tool>('select');
   const commandSessionRef = useRef<OcctCommandSession | null>(null);
   const aquaSessionRef = useRef<AquaCadCommandSession | null>(null);
@@ -506,7 +507,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       } else setStatus('Nothing to redo.');
       return;
     }
-    if (command === 'QSAVE' || command === 'SAVE') { onSave(); setStatus('Project save requested.'); return; }
+    if (command === 'QSAVE' || command === 'SAVE') { onSave(documentStoreRef.current); setStatus('Project save requested with OCCT document and edit history.'); return; }
     if (command === 'NEW') {
       publish(shapesRef.current.filter(shape => shape.id.startsWith('water-')));
       setStatus('New drawing started; linked water-network geometry retained.'); return;
