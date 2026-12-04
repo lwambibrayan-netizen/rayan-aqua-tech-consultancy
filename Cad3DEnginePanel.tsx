@@ -917,6 +917,30 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         setMessage('Layer '+target+' assigned to '+ids.length+' selected drawing '+(ids.length===1?'entity.':'entities.')+' in AquaCAD and KJDraw.');
         return;
       }
+      if (data.type === 'AQUACAD_BLOCK_CREATE') {
+        const name=String(data.name||'').trim();
+        if(!name||!selectedShapes.length){setMessage('BLOCK: select geometry and provide a block name.');return;}
+        try{
+          const definition=createBlockDefinition(name,selectedShapes as Shape[]);
+          if(blockDefinitions.some(item=>item.name.toLowerCase()===name.toLowerCase())) throw new Error('A block with this name already exists.');
+          setBlockDefinitions(current=>[...current,definition]);
+          setMessage('Created saved project block definition "'+name+'" from '+definition.entities.length+' selected entities. Save Drawing to persist it.');
+        }catch(error){setMessage(error instanceof Error?error.message:'Project block creation failed.');}
+        return;
+      }
+      if (data.type === 'AQUACAD_PROJECT_BLOCK_INSERT') {
+        const name=String(data.name||'').trim(),definition=blockDefinitions.find(item=>item.name.toLowerCase()===name.toLowerCase());
+        const insertion=data.insertion as {x:number;y:number};
+        const scale=Number(data.scale??1),rotation=Number(data.rotationDeg??0),targetLayer=String(data.layer||layer);
+        if(!definition||!insertion||!Number.isFinite(insertion.x)||!Number.isFinite(insertion.y)||!Number.isFinite(scale)||scale<=0||!Number.isFinite(rotation)){setMessage('Saved project block could not be inserted. Check its name, insertion point, scale and rotation.');return;}
+        try{
+          const placed=instantiateBlock(definition,insertion,rotation,scale,scale,targetLayer);
+          setShapes(current=>[...current,...placed.entities as Shape[]]);
+          setBlockInstances(current=>[...current,placed.instance]);
+          setMessage('Inserted saved project block "'+name+'" with '+placed.entities.length+' entities.');
+        }catch(error){setMessage(error instanceof Error?error.message:'Project block insertion failed.');}
+        return;
+      }
       if (data.type === 'AQUACAD_BLOCK_INSERT') {
         const blockName=String(data.blockName||'').trim();
         const block=ENGINEERING_BLOCK_LIBRARY.find(item=>item.name===blockName);
