@@ -127,11 +127,12 @@ export function buildAquaCadCommandGeometry(
       const major = Math.hypot(b.x - a.x, b.y - a.y) / 2;
       if (major <= 0 || minor > major) throw new Error('Ellipse minor radius must be positive and no greater than its major radius.');
       const center = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, angle = Math.atan2(b.y - a.y, b.x - a.x);
-      const vertices = Array.from({ length: 96 }, (_, index) => {
-        const t = index * 2 * Math.PI / 96, x = major * Math.cos(t), y = minor * Math.sin(t);
+      const ellipse={center,majorRadius:major,minorRadius:minor,rotationRad:angle};
+      const vertices = Array.from({ length: 192 }, (_, index) => {
+        const t = index * 2 * Math.PI / 192, x = major * Math.cos(t), y = minor * Math.sin(t);
         return { x: center.x + x * Math.cos(angle) - y * Math.sin(angle), y: center.y + x * Math.sin(angle) + y * Math.cos(angle) };
       });
-      return [make(id(), 'polyline', vertices, layer, { closed: true })];
+      return [make(id(), 'polyline', vertices, layer, { closed: true,ellipse })];
     }
     case 'spline': {
       const vertices = [point(values.start, 'Spline start'), ...points(values.fit, 'Spline fit points')];
