@@ -143,6 +143,14 @@ export function pathArrayDraftEntities(
   return output;
 }
 
+export type DraftWindow=Readonly<{minX:number;minY:number;maxX:number;maxY:number}>;
+export function stretchDraftEntities(entities:readonly DraftEntity[],ids:readonly string[],window:DraftWindow,dx:number,dy:number):DraftEntity[]{
+  assertVector({x:dx,y:dy});
+  if(![window.minX,window.minY,window.maxX,window.maxY].every(Number.isFinite)||window.minX>window.maxX||window.minY>window.maxY)throw new Error('Stretch window bounds must be finite and ordered.');
+  const selected=new Set(ids);
+  return entities.map(entity=>selected.has(entity.id)?mapPoints(entity,p=>p.x>=window.minX&&p.x<=window.maxX&&p.y>=window.minY&&p.y<=window.maxY?point(p.x+dx,p.y+dy):point(p.x,p.y)):clone(entity));
+}
+
 export function eraseDraftEntities(entities:readonly DraftEntity[],ids:readonly string[]):DraftEntity[]{
   const selected=new Set(ids);return entities.filter(e=>!selected.has(e.id)).map(clone);
 }
