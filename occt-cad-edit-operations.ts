@@ -2,13 +2,21 @@
 export type DraftPoint = Readonly<{x:number;y:number}>;
 export type DraftEntity = Readonly<{
   id:string; type:'line'|'polyline'|'rect'|'circle'; points:readonly DraftPoint[];
-  radius?:number; bulges?:readonly number[]; layer:string; closed?:boolean;
+  radius?:number; bulges?:readonly number[]; ellipse?:Readonly<{center:DraftPoint;majorRadius:number;minorRadius:number;rotationRad:number}>; layer:string; closed?:boolean;
   annotation?: Readonly<{kind:'text'|'dimension'|'leader';text:string;height:number;rotation?:number}>;
 }>;
-const clone=(e:DraftEntity):DraftEntity=>({...e,points:e.points.map(p=>({...p})),...(e.bulges?{bulges:[...e.bulges]}:{})});
+const clone=(e:DraftEntity):DraftEntity=>({...e,points:e.points.map(p=>({...p})),...(e.bulges?{bulges:[...e.bulges]}:{}),...(e.ellipse?{ellipse:{...e.ellipse,center:{...e.ellipse.center}}}:{})});
 const point=(x:number,y:number):DraftPoint=>({x,y});
 const assertVector=(p:DraftPoint)=>{if(!Number.isFinite(p.x)||!Number.isFinite(p.y))throw new Error('Edit coordinates must be finite.');};
-const mapPoints=(e:DraftEntity,fn:(p:DraftPoint)=>DraftPoint):DraftEntity=>({...clone(e),points:e.points.map(fn)});
+const mapPoints=(e:DraftEntity,fn:(p:DraftPoint)=>DraftPoint):DraftEntity=>{
+  const next=clone(e),points=e.points.map(fn);
+  if(!e.ellipse)return {...next,points};
+  const center=fn(e.ellipse.center),angle=e.ellipse.rotationRad;
+  const majorEnd=fn({x:e.ellipse.center.x+e.ellipse.majorRadius*Math.cos(angle),y:e.ellipse.center.y+e.ellipse.majorRadius*Math.sin(angle)});
+  const minorEnd=fn({x:e.ellipse.center.x-e.ellipse.minorRadius*Math.sin(angle),y:e.ellipse.center.y+e.ellipse.minorRadius*Math.cos(angle)});
+  const majorVector={x:majorEnd.x-center.x,y:majorEnd.y-center.y},minorVector={x:minorEnd.x-center.x,y:minorEnd.y-center.y};
+  return {...next,points,ellipse:{center,majorRadius:Math.hypot(majorVector.x,majorVector.y),minorRadius:Math.hypot(minorVector.x,minorVector.y),rotationRad:Math.atan2(majorVector.y,majorVector.x)}};
+};
 export function moveDraftEntities(entities:readonly DraftEntity[],ids:readonly string[],dx:number,dy:number):DraftEntity[]{
   if(!Number.isFinite(dx)||!Number.isFinite(dy))throw new Error('Move displacement must be finite.');
   const selected=new Set(ids); return entities.map(e=>selected.has(e.id)?mapPoints(e,p=>point(p.x+dx,p.y+dy)):clone(e));
