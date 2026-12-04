@@ -646,7 +646,8 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     for (const shape of shapesRef.current) {
       if (layersRef.current[shape.layer]?.visible === false) continue;
       if (shape.annotation && shape.points[0]) {
-        const anchor=worldToScreen(shape.points[0],width,height);
+        const labelPoint=shape.annotation.kind==='leader'?shape.points[shape.points.length-1]:shape.points[0];
+        const anchor=worldToScreen(labelPoint,width,height);
         ctx.save(); ctx.fillStyle='#102A3A'; ctx.font=(Math.max(10,shape.annotation.height*viewRef.current.scale))+'px Arial';
         ctx.textBaseline='bottom'; ctx.translate(anchor.x,anchor.y);
         if(shape.annotation.rotation) ctx.rotate(-shape.annotation.rotation);
