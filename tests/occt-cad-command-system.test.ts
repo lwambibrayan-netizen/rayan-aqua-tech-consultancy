@@ -17,6 +17,8 @@ describe('AquaCAD staged command interpreter', () => {
     expect(resolveAquaCadCommand('RECTANG')).toMatchObject({id:'rectangle'});
     expect(resolveAquaCadCommand('DIMLINEAR')).toMatchObject({id:'dimlinear'});
     expect(resolveAquaCadCommand('QSAVE')).toMatchObject({id:'save'});
+    expect(resolveAquaCadCommand('ARRAYPOLAR')).toMatchObject({id:'polararray'});
+    expect(resolveAquaCadCommand('ARRAYPATH')).toMatchObject({id:'patharray'});
     expect(resolveAquaCadCommand('not-a-command')).toBeNull();
   });
 
