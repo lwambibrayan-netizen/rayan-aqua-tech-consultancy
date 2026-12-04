@@ -71,6 +71,16 @@ describe('OCCT 2D serializable document', () => {
     expect(() => validateOcct2DEntities([{ ...line('zero'), points: [{ x: 1, y: 1 }, { x: 1, y: 1 }] }])).toThrow(/zero length/);
     expect(() => validateOcct2DEntities([{ id: 'c1', type: 'circle', points: [{ x: 0, y: 0 }], radius: 0, layer: '0' }])).toThrow(/radius/);
   });
+  it('preserves reusable block definitions through edits, undo, redo and restore',()=>{
+    const initial=createOcct2DDocumentStore([line('l1')]);
+    const withBlock={...initial,blocks:{PUMP_SYMBOL:[line('b1',2)]}};
+    const edited=commitOcct2DEntities(withBlock,[line('l1'),line('l2')]);
+    expect(edited.blocks?.PUMP_SYMBOL).toHaveLength(1);
+    const restored=restoreOcct2DDocumentStore(undoOcct2DDocument(edited));
+    expect(restored.blocks?.PUMP_SYMBOL?.[0].id).toBe('b1');
+    expect(redoOcct2DDocument(restored).blocks?.PUMP_SYMBOL?.[0].points[1].x).toBe(2);
+  });
+
   it('restores a persisted document with undo and redo snapshots intact', () => {
     const first = createOcct2DDocumentStore([line('l1')]);
     const edited = commitOcct2DEntities(first, [line('l1'), line('l2', 2)]);
