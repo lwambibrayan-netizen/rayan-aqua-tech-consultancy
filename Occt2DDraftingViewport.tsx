@@ -800,7 +800,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
               ? copyDraftEntities(shapesRef.current,edit.ids,dx,dy,()=> 'occt-'+crypto.randomUUID())
               : edit.command==='STRETCH'
                 ? stretchDraftEntities(shapesRef.current,edit.ids,window,dx,dy)
-                : mirrorDraftEntities(shapesRef.current,edit.ids,edit.axisStart??edit.base??point);
+                : mirrorDraftEntities(shapesRef.current,edit.ids,edit.axisStart??edit.base??point,point);
         } catch(error){setStatus(error instanceof Error?error.message:String(error));}
         render();return;
       } else if (edit.command==='ROTATE'||edit.command==='SCALE') {
