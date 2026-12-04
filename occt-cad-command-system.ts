@@ -155,6 +155,20 @@ export function advanceAquaCadCommand(session:AquaCadCommandSession, raw:string)
   if (!session.command.steps.length) return {status:'complete',commandId:session.command.id,values:session.values};
   const step=session.command.steps[session.stepIndex];
   if (!step) return {status:'complete',commandId:session.command.id,values:session.values};
+
+  // CIRCLE supports the conventional Diameter option at its radius prompt.
+  if (session.command.id === 'circle' && step.key === 'radius') {
+    if (session.values._diameter === true) {
+      const diameter = Number(input);
+      if (!Number.isFinite(diameter) || diameter <= 0) return {status:'error',message:'Circle diameter must be greater than zero.'};
+      const values = {...session.values, radius:diameter / 2};
+      delete (values as Record<string, CadCommandValue>)._diameter;
+      return {status:'complete',commandId:'circle',values};
+    }
+    if (/^(D|DI|DIA|DIAM|DIAMETER)$/i.test(input)) {
+      return {status:'prompt',session:{...session,values:{...session.values,_diameter:true},prompt:'Specify circle diameter'}};
+    }
+  }
   if (step.repeat && /^(ENTER|DONE|FINISH|CLOSE)$/i.test(input)) {
     const values={...session.values};
     if (/^CLOSE$/i.test(input)) values.closed=true;
