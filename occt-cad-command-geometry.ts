@@ -144,8 +144,14 @@ export function buildAquaCadCommandGeometry(
     }
     case 'leader': {
       const arrow=point(values.arrow,'Leader arrow point'),landing=point(values.landing,'Leader landing point'),content=String(values.content??'').trim();
-      if(!content||Math.hypot(landing.x-arrow.x,landing.y-arrow.y)<=1e-9) throw new Error('Leader needs distinct points and non-empty text.');
-      return [make(id(),'polyline',[arrow,landing],layer,{annotation:{kind:'leader',text:content,height:0.18}})];
+      const dx=landing.x-arrow.x,dy=landing.y-arrow.y,length=Math.hypot(dx,dy);
+      if(!content||length<=1e-9) throw new Error('Leader needs distinct points and non-empty text.');
+      const ux=dx/length,uy=dy/length,nx=-uy,ny=ux,base={x:arrow.x+ux*0.12,y:arrow.y+uy*0.12},wing=0.06;
+      return [
+        make(id(),'polyline',[arrow,landing],layer,{annotation:{kind:'leader',text:content,height:0.18}}),
+        make(id(),'line',[arrow,{x:base.x+nx*wing,y:base.y+ny*wing}],layer),
+        make(id(),'line',[arrow,{x:base.x-nx*wing,y:base.y-ny*wing}],layer),
+      ];
     }
     case 'dimlinear':
     case 'dimaligned': {
