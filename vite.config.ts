@@ -5,6 +5,6 @@ export default defineConfig({
   plugins: [react()],
   optimizeDeps: { exclude: ['occt-wasm'] },
   worker: { format: 'es' },
-  build: { outDir: 'dist', sourcemap: false, target: 'es2022' },
+  build: { outDir: 'dist', sourcemap: false, target: 'esnext' },
   server: { host: '0.0.0.0' },
 });
