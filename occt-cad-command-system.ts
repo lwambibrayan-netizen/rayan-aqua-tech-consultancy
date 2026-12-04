@@ -5,7 +5,7 @@
  * keyword options, typed values and command lifecycle. Geometry remains owned
  * by the OCCT document/operation layer.
  */
-export type CadCommandValue = string | number | boolean | Readonly<{ x: number; y: number; relative?: boolean }> | readonly string[];
+export type CadCommandValue = string | number | boolean | Readonly<{ x: number; y: number; relative?: boolean }> | readonly string[] | readonly CadCommandValue[];
 export type CadPromptKind = 'point' | 'distance' | 'angle' | 'integer' | 'selection' | 'text' | 'keyword';
 export type CadPromptStep = Readonly<{
   key: string;
