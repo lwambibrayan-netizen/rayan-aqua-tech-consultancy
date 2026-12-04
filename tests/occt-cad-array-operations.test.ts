@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pathArrayDraftEntities, polarArrayDraftEntities, stretchDraftEntities, joinDraftEntities, explodeDraftEntities, type DraftEntity } from '../occt-cad-edit-operations';
+import { pathArrayDraftEntities, polarArrayDraftEntities, stretchDraftEntities, joinDraftEntities, explodeDraftEntities, moveDraftEntities, rotateDraftEntities, scaleDraftEntities, type DraftEntity } from '../occt-cad-edit-operations';
 
 const source: DraftEntity = { id:'source', type:'line', points:[{x:1,y:0},{x:2,y:0}], layer:'0' };
 let id=0;
@@ -52,6 +52,19 @@ describe('OCCT array operations',()=>{
     expect(result).toHaveLength(5);
     expect(result[0]).toMatchObject({type:'polyline',closed:true,bulges:Array(4).fill(Math.tan(Math.PI/8))});
     expect(result.slice(1).every(entity=>entity.type==='line')).toBe(true);
+  });
+
+  it('keeps analytic ellipse parameters synchronized through move, rotate and scale',()=>{
+    const ellipse:DraftEntity={id:'ellipse',type:'polyline',points:[{x:2,y:0},{x:-2,y:0}],closed:true,layer:'0',ellipse:{center:{x:0,y:0},majorRadius:2,minorRadius:1,rotationRad:0}};
+    const moved=moveDraftEntities([ellipse],['ellipse'],3,4)[0];
+    expect(moved.ellipse).toMatchObject({center:{x:3,y:4},majorRadius:2,minorRadius:1});
+    const rotated=rotateDraftEntities([moved],['ellipse'],{x:0,y:0},90)[0];
+    expect(rotated.ellipse?.center.x).toBeCloseTo(-4);
+    expect(rotated.ellipse?.center.y).toBeCloseTo(3);
+    expect(rotated.ellipse?.rotationRad).toBeCloseTo(Math.PI/2);
+    const scaled=scaleDraftEntities([rotated],['ellipse'],{x:0,y:0},2)[0];
+    expect(scaled.ellipse?.majorRadius).toBeCloseTo(4);
+    expect(scaled.ellipse?.minorRadius).toBeCloseTo(2);
   });
 
   it('stretches only vertices inside the crossing window',()=>{
