@@ -131,7 +131,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       setStatus(result.message);
       return true;
     }
-    if (['move','copy','rotate','mirror','scale','stretch','array','erase','join','explode'].includes(result.commandId)) {
+    if (['move','copy','rotate','mirror','scale','stretch','array','polararray','patharray','offset','erase','join','explode'].includes(result.commandId)) {
       try {
         const ids=Array.isArray(result.values.selection)?result.values.selection as readonly string[]:[];
         if(!ids.length) throw new Error(result.commandId.toUpperCase()+': no drawing entities were selected.');
@@ -159,6 +159,15 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
           const base=asPoint('base'),target=asPoint('target'),points=selectedShapes.flatMap(shape=>shape.points);
           const window={minX:Math.min(...points.map(point=>point.x)),minY:Math.min(...points.map(point=>point.y)),maxX:Math.max(...points.map(point=>point.x)),maxY:Math.max(...points.map(point=>point.y))};
           next=stretchDraftEntities(shapesRef.current,ids,window,target.x-base.x,target.y-base.y);
+        } else if(result.commandId==='offset') {
+          const sourceId=Array.isArray(result.values.entity)?String(result.values.entity[0]??''):String(result.values.entity??'');
+          const source=shapesRef.current.find(shape=>shape.id===sourceId);
+          if(!source) throw new Error('OFFSET: select one valid source entity.');
+          next=[...shapesRef.current,offsetDraftLine(source,Number(result.values.distance),asPoint('side'),()=> 'occt-'+crypto.randomUUID())];
+        } else if(result.commandId==='polararray') {
+          next=polarArrayDraftEntities(shapesRef.current,ids,asPoint('center'),Number(result.values.count),Number(result.values.angle),()=> 'occt-'+crypto.randomUUID());
+        } else if(result.commandId==='patharray') {
+          next=pathArrayDraftEntities(shapesRef.current,ids,String(result.values.path??''),Number(result.values.count),String(result.values.align).toUpperCase()==='YES',()=> 'occt-'+crypto.randomUUID());
         } else {
           next=rectangularArrayDraftEntities(shapesRef.current,ids,Number(result.values.rows),Number(result.values.columns),Number(result.values.rowSpacing),Number(result.values.columnSpacing),()=> 'occt-'+crypto.randomUUID());
         }
