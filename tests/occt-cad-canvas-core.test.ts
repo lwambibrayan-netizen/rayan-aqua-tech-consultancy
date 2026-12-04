@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  adaptiveGrid, clientToCanvas, canvasToWorld, constrainPoint, findObjectSnap, fitViewToShapes, parseDynamicInput, selectAtPoint, selectByWindow, worldToCanvas, zoomAt,
+  adaptiveGrid, clientToCanvas, canvasToWorld, constrainPoint, findObjectSnap, fitViewToShapes, parseDynamicInput, selectAtCanvasPoint, selectAtPoint, selectByWindow, worldToCanvas, zoomAt,
   type CanvasShape,
 } from '../occt-cad-canvas-core';
 
@@ -90,6 +90,13 @@ describe('OCCT CAD canvas coordinate and interaction core', () => {
     const cornerCircle: CanvasShape = { id: 'corner-circle', type: 'circle', points: [{ x: 0, y: 0 }], radius: 5 };
     expect(selectByWindow([diagonal], { x: 0, y: 8 }, { x: 2, y: 10 })).toEqual([]);
     expect(selectByWindow([cornerCircle], { x: 5, y: 5 }, { x: 4, y: 4 })).toEqual([]);
+  });
+  it('picks geometry in canvas CSS pixels using the same view transform as rendering',()=>{
+    const view={scale:48,ox:0,oy:0},width=800,height=600;
+    const dynamicLine:CanvasShape={id:'dynamic-line',type:'line',points:[{x:1,y:1},{x:2,y:1}]};
+    const screen=worldToCanvas({x:1.5,y:1},width,height,view);
+    expect(selectAtCanvasPoint([dynamicLine],{x:screen.x,y:screen.y+12},width,height,view,16)).toEqual(['dynamic-line']);
+    expect(selectAtCanvasPoint([dynamicLine],{x:screen.x,y:screen.y+30},width,height,view,16)).toEqual([]);
   });
   it('uses left-to-right window containment and right-to-left crossing overlap', () => {
     const window = selectByWindow(shapes, { x: 29, y: -1 }, { x: 41, y: 11 });
