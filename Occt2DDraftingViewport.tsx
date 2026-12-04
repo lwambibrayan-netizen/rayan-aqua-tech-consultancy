@@ -380,6 +380,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     cursorWorldRef.current = point; setCursorReadout(point);
     const edit = editSessionRef.current;
     if (edit) {
+      if (edit.command==='RECTANGLE-WIDTH') { setStatus('RECTANGLE: enter the width in the dynamic input field.'); render(); return; }
       if (edit.command === 'TRIM' || edit.command === 'EXTEND') {
         const boundary = shapesRef.current.find(shape=>shape.id===edit.ids[0]);
         const target = shapesRef.current.find(shape=>shape.id===edit.ids[1]);
@@ -448,8 +449,10 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       render();
       return;
     }
-    commandSessionRef.current = beginOcctCommand(toolRef.current === 'rect' ? 'rectangle' : toolRef.current);
     if (result.status !== 'complete') return;
+    commandSessionRef.current = result.entity.type === 'line'
+      ? { ...beginOcctCommand('line'), step:1, points:[result.entity.points[1]], prompt:'Specify next point or press Enter to finish' }
+      : beginOcctCommand(toolRef.current === 'rect' ? 'rectangle' : toolRef.current);
     const entity = result.entity;
     const nextShape: Shape = entity.type === 'arc'
       ? (() => {
@@ -524,6 +527,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
   const keyDown = (event: React.KeyboardEvent<HTMLCanvasElement>) => {
     if (event.key === 'F8') { event.preventDefault(); const enabled = !orthoEnabled; setOrthoEnabled(enabled); targetWindow.parent.postMessage({ type: 'AQUACAD_SETTING', key: 'ORTHO', value: enabled }, window.location.origin); }
     if (event.key === 'F10') { event.preventDefault(); const enabled = !polarEnabled; setPolarEnabled(enabled); targetWindow.parent.postMessage({ type: 'AQUACAD_SETTING', key: 'POLAR', value: enabled }, window.location.origin); }
+    if (event.key === 'Enter' && commandSessionRef.current) { event.preventDefault(); commandSessionRef.current = null; editSessionRef.current = null; setStatus('Command ended.'); render(); }
     if (event.key === 'Escape') { commandSessionRef.current = null; selectionDragRef.current = null; setStatus('Command cancelled.'); render(); }
   };
 
@@ -532,6 +536,12 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     const edit = editSessionRef.current;
     if (edit) {
       const values = raw.split(',').map(value=>Number(value.trim()));
+      if (edit.command==='RECTANGLE-WIDTH') {
+        const width=Number(raw), length=edit.distance??0, base=edit.base;
+        if(!base||!Number.isFinite(width)||width<=0){setStatus('Rectangle width must be greater than zero.');return;}
+        const entity:Shape={id:'occt-'+crypto.randomUUID(),type:'rect',points:[base,{x:base.x+length,y:base.y+width}],layer:activeLayerRef.current,closed:true};
+        publish([...shapesRef.current,entity]);editSessionRef.current=null;commandSessionRef.current=beginOcctCommand('rectangle');setDynamicEntry('');setStatus('Rectangle created from length and width.');render();return;
+      }
       if (edit.command==='OFFSET' && edit.stage===0) {
         const distance=Number(raw);
         if (!Number.isFinite(distance)||distance<=0) {setStatus('OFFSET distance must be greater than zero.');return;}
@@ -560,6 +570,18 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     if (!raw || toolRef.current === 'select') return;
     const session = commandSessionRef.current ?? beginOcctCommand(toolRef.current === 'rect' ? 'rectangle' : toolRef.current);
     const previous = session.points[session.points.length - 1];
+    if (session.command==='circle' && session.points.length===1) {
+      const radius=Number(raw);
+      if(!Number.isFinite(radius)||radius<=0){setStatus('Circle radius must be greater than zero.');return;}
+      const entity:Shape={id:'occt-'+crypto.randomUUID(),type:'circle',points:[session.points[0]],radius,layer:activeLayerRef.current};
+      publish([...shapesRef.current,entity]);commandSessionRef.current=beginOcctCommand('circle');setDynamicEntry('');setStatus('Circle created from centre and numeric radius.');render();return;
+    }
+    if (session.command==='rectangle' && session.points.length===1) {
+      const length=Number(raw);
+      if(!Number.isFinite(length)||length<=0){setStatus('Rectangle length must be greater than zero.');return;}
+      editSessionRef.current={command:'RECTANGLE-WIDTH',stage:1,ids:[],base:session.points[0],distance:length};
+      commandSessionRef.current=null;setDynamicEntry('');setStatus('RECTANGLE: enter the width.');return;
+    }
     const point = parseDynamicInput(raw, previous);
     if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) {
       setStatus('Dynamic input: enter X,Y or @distance<angle from the previous point.');
