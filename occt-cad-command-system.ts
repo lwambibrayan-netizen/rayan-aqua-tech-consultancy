@@ -69,7 +69,7 @@ export const AQUACAD_COMMANDS: readonly CadCommandDefinition[] = Object.freeze([
   { id:'redo', label:'Redo', category:'document', aliases:[], description:'Redo the last undone transaction.', workflow:'manage', steps:[] },
   { id:'save', label:'Save Drawing', category:'document', aliases:['QSAVE'], description:'Save the active drawing document.', workflow:'manage', steps:[] },
   { id:'new', label:'New Drawing', category:'document', aliases:[], description:'Create a new drawing document.', workflow:'manage', steps:[] },
-  { id:'zoomextents', label:'Zoom Extents', category:'view', aliases:['ZE','ZEXTENTS'], description:'Fit all drawing entities in model space.', workflow:'manage', steps:[] },
+  { id:'zoomextents', label:'Zoom Extents', category:'view', aliases:['ZE','ZEXTENTS','ZOOM'], description:'Fit all drawing entities in model space.', workflow:'manage', steps:[] },
   { id:'pan', label:'Pan', category:'view', aliases:[], description:'Pan the model-space view.', workflow:'manage', steps:[p('start','Specify pan start point','point'),p('end','Specify pan end point','point')] },
   { id:'measure', label:'Measure', category:'query', aliases:['DIST'], description:'Measure distance between two points.', workflow:'query', steps:[p('first','Specify first point','point'),p('second','Specify second point','point')] },
   { id:'area', label:'Area', category:'query', aliases:[], description:'Calculate area of a closed boundary.', workflow:'query', steps:[p('selection','Select closed boundary','selection')] },
