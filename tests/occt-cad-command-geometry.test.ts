@@ -49,6 +49,18 @@ describe('OCCT staged command geometry executor', () => {
     expect(Math.max(...ellipse.points.map(p => p.y))).toBeCloseTo(2, 2);
   });
 
+  it('creates editable text, leaders and linear/aligned dimension annotations', () => {
+    const text=build('text',{location:{x:1,y:2},height:0.25,content:'Valve chamber'});
+    expect(text[0].annotation).toMatchObject({kind:'text',text:'Valve chamber',height:0.25});
+    const leader=build('leader',{arrow:{x:0,y:0},landing:{x:2,y:1},content:'DN150 DI pipe'});
+    expect(leader[0]).toMatchObject({type:'polyline',annotation:{kind:'leader',text:'DN150 DI pipe'}});
+    const linear=build('dimlinear',{first:{x:0,y:0},second:{x:4,y:0},location:{x:2,y:1}});
+    expect(linear).toHaveLength(4);
+    expect(linear[3].annotation).toMatchObject({kind:'dimension',text:'4.000 m'});
+    const aligned=build('dimaligned',{first:{x:0,y:0},second:{x:3,y:4},location:{x:1,y:3}});
+    expect(aligned[3].annotation?.text).toBe('5.000 m');
+  });
+
   it('rejects invalid dimensions and collinear arcs', () => {
     expect(() => build('circle', { center: { x: 0, y: 0 }, radius: 0 })).toThrow(/greater than/);
     expect(() => build('arc', { start: { x: 0, y: 0 }, through: { x: 1, y: 1 }, end: { x: 2, y: 2 } })).toThrow(/collinear/);
