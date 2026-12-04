@@ -117,6 +117,51 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       setStatus(result.message);
       return true;
     }
+    if (['dimangular','dimradius','dimdiameter'].includes(result.commandId)) {
+      const location=result.values.location as {x:number;y:number};
+      const chosen=shapesRef.current.filter(shape=>selectedIdsRef.current.has(shape.id));
+      const created:Shape[]=[];
+      const makeLine=(a:Occt2DPoint,b:Occt2DPoint,annotation?:Shape['annotation']):Shape=>({id:'occt-'+crypto.randomUUID(),type:'line',points:[a,b],layer:activeLayerRef.current,...(annotation?{annotation}:{})});
+      try {
+        if(result.commandId==='dimangular') {
+          const [one,two]=chosen as [Shape,Shape];
+          const v1={x:one.points[1].x-one.points[0].x,y:one.points[1].y-one.points[0].y},v2={x:two.points[1].x-two.points[0].x,y:two.points[1].y-two.points[0].y};
+          const cross=v1.x*v2.y-v1.y*v2.x;
+          if(Math.abs(cross)<=1e-10) throw new Error('Angular dimension lines are parallel.');
+          const delta={x:two.points[0].x-one.points[0].x,y:two.points[0].y-one.points[0].y};
+          const t=(delta.x*v2.y-delta.y*v2.x)/cross;
+          const center={x:one.points[0].x+t*v1.x,y:one.points[0].y+t*v1.y};
+          const a1=Math.atan2(one.points[0].y-center.y,one.points[0].x-center.x),a2=Math.atan2(two.points[0].y-center.y,two.points[0].x-center.x);
+          let sweep=((a2-a1+Math.PI*3)%(Math.PI*2))-Math.PI;
+          if(Math.abs(sweep)<1e-9) throw new Error('The selected lines do not define an angle.');
+          const radius=Math.hypot(location.x-center.x,location.y-center.y);
+          const arc=Array.from({length:25},(_,i)=>({x:center.x+radius*Math.cos(a1+sweep*i/24),y:center.y+radius*Math.sin(a1+sweep*i/24)}));
+          const degrees=Math.abs(sweep)*180/Math.PI,mid={x:center.x+radius*Math.cos(a1+sweep/2),y:center.y+radius*Math.sin(a1+sweep/2)};
+          created.push({id:'occt-'+crypto.randomUUID(),type:'polyline',points:arc,layer:activeLayerRef.current});
+          created.push(makeLine(mid,{x:mid.x+0.0001,y:mid.y},{kind:'dimension',text:degrees.toFixed(2)+'°',height:0.16}));
+        } else {
+          const entity=chosen[0];
+          let center:Occt2DPoint,radius:number;
+          if(entity.type==='circle'){center=entity.points[0];radius=entity.radius??0;}
+          else {
+            const a=entity.points[0],b=entity.points[1],bulge=entity.bulges?.[0]??0,chord=Math.hypot(b.x-a.x,b.y-a.y);
+            if(Math.abs(bulge)<=1e-12||chord<=1e-12) throw new Error('Selected arc is invalid.');
+            radius=chord*(1+bulge*bulge)/(4*Math.abs(bulge));
+            const offset=chord*(1-bulge*bulge)/(4*bulge),mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+            center={x:mid.x-(b.y-a.y)/chord*offset,y:mid.y+(b.x-a.x)/chord*offset};
+          }
+          const angle=Math.atan2(location.y-center.y,location.x-center.x),unit={x:Math.cos(angle),y:Math.sin(angle)};
+          const first=result.commandId==='dimdiameter'?{x:center.x-radius*unit.x,y:center.y-radius*unit.y}:center;
+          const second=result.commandId==='dimdiameter'?{x:center.x+radius*unit.x,y:center.y+radius*unit.y}:{x:center.x+radius*unit.x,y:center.y+radius*unit.y};
+          const labelPoint={x:(first.x+second.x)/2,y:(first.y+second.y)/2};
+          const value=result.commandId==='dimdiameter'?2*radius:radius;
+          created.push(makeLine(first,second));
+          created.push(makeLine(labelPoint,{x:labelPoint.x+0.0001,y:labelPoint.y},{kind:'dimension',text:(result.commandId==='dimdiameter'?'Ø':'R')+value.toFixed(3)+' m',height:0.16}));
+        }
+        publish([...shapesRef.current,...created]);setStatus(result.commandId.toUpperCase()+' annotation created.');
+      } catch(error){setStatus(error instanceof Error?error.message:String(error));}
+      return true;
+    }
     if (result.commandId === 'measure') {
       try {
         const first = result.values.first as { x:number; y:number };
@@ -170,6 +215,16 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     const command = (definition?.id ?? name).toUpperCase();
     const editCommand = command;
     const selected = [...selectedIdsRef.current].filter(id => !id.startsWith('water-'));
+    if (definition?.id === 'dimangular' || definition?.id === 'dimradius' || definition?.id === 'dimdiameter') {
+      const needed=definition.id==='dimangular'?2:1;
+      const chosen=shapesRef.current.filter(shape=>selected.includes(shape.id));
+      if(chosen.length!==needed){setStatus(definition.label+': select '+needed+' valid drawing object(s) first.');return;}
+      if(definition.id==='dimangular'&&chosen.some(shape=>shape.type!=='line')){setStatus('DIMANGULAR requires two straight line entities.');return;}
+      if(definition.id!=='dimangular'&&chosen.some(shape=>shape.type!=='circle'&&!(shape.type==='polyline'&&shape.bulges?.some(value=>Math.abs(value)>1e-12)))){setStatus(definition.label+': select a circle or circular arc.');return;}
+      const locationOnly={...definition,steps:[{key:'location',prompt:definition.id==='dimangular'?'Specify angular dimension arc location':'Specify radial dimension line location',kind:'point' as const}]};
+      aquaSessionRef.current=beginAquaCadCommand(locationOnly);
+      commandSessionRef.current=null;editSessionRef.current=null;toolRef.current='select';setTool('select');setStatus(locationOnly.steps[0].prompt);return;
+    }
     if (definition?.id === 'measure' && args.length === 0) {
       aquaSessionRef.current = beginAquaCadCommand(definition);
       commandSessionRef.current = null;
