@@ -9,6 +9,7 @@ import { calculateDraftArea, calculateDraftLength, measureDraftPoints } from './
 import { createRegularPolygon } from './occt-cad-primitives';
 import { commitOcct2DEntities, createOcct2DDocumentStore, redoOcct2DDocument, undoOcct2DDocument } from './occt-2d-document';
 import { moveDraftEntities, copyDraftEntities, rotateDraftEntities, mirrorDraftEntities, scaleDraftEntities, rectangularArrayDraftEntities, offsetDraftLine, trimDraftLine, extendDraftLine, eraseDraftEntities } from './occt-cad-edit-operations';
+import { filletPolylineCorner, chamferPolylineCorner } from './cad-editing';
 import { clientToCanvas, adaptiveGrid, canvasToWorld, constrainPoint, findObjectSnap, fitViewToShapes, parseDynamicInput, selectAtPoint, selectByWindow, worldToCanvas, zoomAt, type CanvasShape } from './occt-cad-canvas-core';
 type Shape = { id: string; type: 'line' | 'polyline' | 'rect' | 'circle'; points: Occt2DPoint[]; radius?: number; bulges?: number[]; layer: string; closed?: boolean; };
 
@@ -142,6 +143,13 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       setTool('select');
       setDynamicEntry('');
       setStatus(definition.steps[0]?.prompt ?? definition.description);
+      return;
+    }
+    if (command === 'FILLET' || command === 'CHAMFER') {
+      if (selected.length !== 1) { setStatus(command + ': select one polyline with an internal corner first.'); return; }
+      editSessionRef.current = { command, stage: 0, ids: selected };
+      setDynamicEntry('');
+      setStatus(command + ': enter corner index,distance in drawing units.');
       return;
     }
     if (editCommand === 'ERASE' || editCommand === 'DELETE' || editCommand === 'E') {
@@ -690,6 +698,29 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
         if(!base||!Number.isFinite(width)||width<=0){setStatus('Rectangle width must be greater than zero.');return;}
         const entity:Shape={id:'occt-'+crypto.randomUUID(),type:'rect',points:[base,{x:base.x+length,y:base.y+width}],layer:activeLayerRef.current,closed:true};
         publish([...shapesRef.current,entity]);editSessionRef.current=null;commandSessionRef.current=beginOcctCommand('rectangle');setDynamicEntry('');setStatus('Rectangle created from length and width.');render();return;
+      }
+      if (edit.command === 'FILLET' || edit.command === 'CHAMFER') {
+        const cornerIndex = Number(values[0]);
+        const distance = Number(values[1]);
+        const source = shapesRef.current.find(shape => shape.id === edit.ids[0]);
+        if (!source || source.type !== 'polyline' || !Number.isInteger(cornerIndex) || cornerIndex < 1 || !Number.isFinite(distance) || distance <= 0) {
+          setStatus(edit.command + ': enter a valid internal corner index and positive distance, e.g. 2,0.25.');
+          return;
+        }
+        try {
+          const editable = { ...source, points: [...source.points], ...(source.bulges ? { bulges: [...source.bulges] } : {}) };
+          const changed = edit.command === 'FILLET'
+            ? filletPolylineCorner(editable, cornerIndex, distance)
+            : chamferPolylineCorner(editable, cornerIndex, distance);
+          publish(shapesRef.current.map(shape => shape.id === source.id ? { ...changed, points: [...changed.points], ...(changed.bulges ? { bulges: [...changed.bulges] } : {}) } as Shape : shape));
+          editSessionRef.current = null;
+          setDynamicEntry('');
+          setStatus(edit.command + ' completed on polyline corner ' + cornerIndex + '.');
+        } catch (error) {
+          setStatus(error instanceof Error ? error.message : String(error));
+        }
+        render();
+        return;
       }
       if (edit.command==='OFFSET' && edit.stage===0) {
         const distance=Number(raw);
