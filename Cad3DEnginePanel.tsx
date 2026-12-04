@@ -2549,11 +2549,15 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
       if (component.kind === 'tee') return buildTeeCentreline(component).map((points, branch) => ({ id: 'W-' + component.id + '-' + branch, type: 'polyline' as const, points: toDrawingPoints(points), layer: waterLayerName(component.kind) }));
       return [{ id: 'W-' + component.id + '-' + index, type: 'circle' as const, points: toDrawingPoints(component.geometry.slice(0, 1)), radius: 0.15 / metresPerUnit, layer: waterLayerName(component.kind) }];
     });
-    const occtAnnotations: DraftAnnotation[] = shapes.flatMap(shape => {
+    const occtAnnotations: DraftAnnotation[] = [];
+    shapes.forEach(shape => {
       const annotation=shape.annotation;
-      if(!annotation||!shape.points[0]) return [];
-      if(annotation.kind==='leader') return [{id:shape.id,kind:'leader' as const,layer:shape.layer,points:shape.points.map(point=>({...point})),text:annotation.text,textHeightMm:annotation.height*1000}];
-      return [{id:shape.id,kind:'text' as const,layer:shape.layer,at:{...shape.points[0]},text:annotation.text,heightMm:annotation.height*1000,rotationDeg:(annotation.rotation??0)*180/Math.PI}];
+      if(!annotation||!shape.points[0]) return;
+      if(annotation.kind==='leader') {
+        occtAnnotations.push({id:shape.id,kind:'leader',layer:shape.layer,points:shape.points.map(point=>({...point})),text:annotation.text,textHeightMm:annotation.height*1000});
+      } else {
+        occtAnnotations.push({id:shape.id,kind:'text',layer:shape.layer,at:{...shape.points[0]},text:annotation.text,heightMm:annotation.height*1000,rotationDeg:(annotation.rotation??0)*180/Math.PI});
+      }
     });
     const exportDocument={...drafting,annotations:[...drafting.annotations,...occtAnnotations]};
     const dxf = exportDraftingDxf([...shapes, ...waterDrawing], exportDocument, metresPerUnit);
