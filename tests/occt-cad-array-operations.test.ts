@@ -30,6 +30,13 @@ describe('OCCT array operations',()=>{
     expect(result[2].points[0].y).toBeCloseTo(11,8);
   });
 
+  it('distributes path-array copies by true circular arc length',()=>{
+    const arcPath:DraftEntity={id:'arc-path',type:'polyline',points:[{x:-1,y:0},{x:1,y:0}],bulges:[1],layer:'0'};
+    const result=pathArrayDraftEntities([source,arcPath],['source'],'arc-path',3,false,nextId);
+    expect(result[2].points[0].x).toBeCloseTo(2,8);
+    expect(result[2].points[0].y).toBeCloseTo(-1,8);
+  });
+
   it('stretches only vertices inside the crossing window',()=>{
     const polyline:DraftEntity={id:'poly',type:'polyline',points:[{x:0,y:0},{x:5,y:0},{x:10,y:0}],layer:'0'};
     const result=stretchDraftEntities([polyline],['poly'],{minX:4,minY:-1,maxX:6,maxY:1},0,2);
