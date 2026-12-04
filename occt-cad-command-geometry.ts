@@ -42,13 +42,12 @@ function circumcircle(a: DraftPoint, b: DraftPoint, c: DraftPoint) {
   return { center, radius, start, end };
 }
 function splineSamples(input: DraftPoint[], closed: boolean): DraftPoint[] {
-  if (input.length < 2) throw new Error('A spline needs at least two fit points.');
-  const source = closed ? [...input, input[0], input[1]] : [input[0], ...input, input[input.length - 1]];
+  if (input.length < (closed ? 3 : 2)) throw new Error('A spline needs at least two fit points (three when closed).');
   const result: DraftPoint[] = [];
   const segments = closed ? input.length : input.length - 1;
   for (let i = 0; i < segments; i++) {
-    const p0 = source[closed ? i : i], p1 = source[closed ? i + 1 : i + 1];
-    const p2 = source[closed ? i + 2 : i + 2], p3 = source[closed ? i + 3 : i + 3];
+    const at = (index: number) => input[closed ? (index + input.length) % input.length : Math.max(0, Math.min(input.length - 1, index))];
+    const p0 = at(i - 1), p1 = at(i), p2 = at(i + 1), p3 = at(i + 2);
     for (let step = 0; step < 12; step++) {
       const t = step / 12, t2 = t * t, t3 = t2 * t;
       result.push({
@@ -57,7 +56,7 @@ function splineSamples(input: DraftPoint[], closed: boolean): DraftPoint[] {
       });
     }
   }
-  result.push({ ...input[closed ? 0 : input.length - 1] });
+  if (!closed) result.push({ ...input[input.length - 1] });
   return result;
 }
 
