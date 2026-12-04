@@ -68,6 +68,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
   const [polarEnabled, setPolarEnabled] = useState(false);
   const [dynamicInputEnabled, setDynamicInputEnabled] = useState(true);
   const [selectionVersion, setSelectionVersion] = useState(0);
+  const [layerVersion, setLayerVersion] = useState(0);
   const [cursorReadout, setCursorReadout] = useState<Occt2DPoint | null>(null);
   const [dynamicEntry, setDynamicEntry] = useState('');
 
@@ -188,9 +189,15 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
         else if(action==='ON'||action==='OFF'){layersRef.current[name]={...current,visible:action==='ON'};setStatus('Layer '+name+' '+action.toLowerCase()+'.');}
         else if(action==='LOCK'||action==='UNLOCK'){layersRef.current[name]={...current,locked:action==='LOCK'};setStatus('Layer '+name+' '+action.toLowerCase()+'.');}
         else if(action==='DELETE'){if(name==='0'){setStatus('The default layer 0 cannot be deleted.');return;}if(shapesRef.current.some(shape=>shape.layer===name)){setStatus('Move or delete entities on '+name+' before deleting the layer.');return;}delete layersRef.current[name];if(activeLayerRef.current===name)activeLayerRef.current='0';setStatus('Layer deleted: '+name);}
-        else if(action==='COLOR'){setStatus('Layer colour command: use LAYER COLOR name,#RRGGBB.');}
-        else setStatus('Layer action must be NEW, SET, ON, OFF, LOCK, UNLOCK or DELETE.');
-        render();return;
+        else if(action==='COLOR'){
+          const [layerName,color]=args.slice(1).join(' ').split(',');
+          if(!layerName||!/^#[0-9a-f]{6}$/i.test(color||'')){setStatus('LAYER COLOR format: LAYER COLOR layer-name,#RRGGBB.');return;}
+          const layer=layersRef.current[layerName];
+          if(!layer){setStatus('Unknown layer: '+layerName);return;}
+          layersRef.current[layerName]={...layer,color};setStatus('Layer '+layerName+' colour updated.');
+        }
+        else setStatus('Layer action must be NEW, SET, ON, OFF, LOCK, UNLOCK, COLOR or DELETE.');
+        setLayerVersion(value=>value+1);render();return;
       }
       aquaSessionRef.current=beginAquaCadCommand(definition);commandSessionRef.current=null;toolRef.current='select';setTool('select');setStatus('LAYER: enter action and layer name.');return;
     }
@@ -398,7 +405,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
   useEffect(() => {
     let cancelled = false;
     let nextRelease: (() => Promise<void>) | null = null;
-    const entities = shapesRef.current.map(toOcctEntity).filter((item): item is Occt2DEntity => item !== null);
+    const entities = shapesRef.current.filter(shape => layersRef.current[shape.layer]?.visible !== false).map(toOcctEntity).filter((item): item is Occt2DEntity => item !== null);
     if (!entities.length) {
       pathsRef.current = [];
       setGeometryReady(true);
@@ -420,7 +427,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       if (!cancelled) setStatus('OCCT geometry error: ' + (error instanceof Error ? error.message : String(error)));
     });
     return () => { cancelled = true; void nextRelease; };
-  }, [initialShapes]);
+  }, [initialShapes, layerVersion]);
 
   const worldToScreen = (point: Occt2DPoint, width: number, height: number) => worldToCanvas(point, width, height, viewRef.current);
 
