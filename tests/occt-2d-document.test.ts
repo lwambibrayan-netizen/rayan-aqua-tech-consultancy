@@ -44,6 +44,19 @@ describe('OCCT 2D serializable document', () => {
     expect(() => createOcct2DDocumentStore([{ id: 'p2', type: 'polyline', points: [{ x: 0, y: 0 }, { x: 1, y: 0 }], bulges: [0.5], layer: '0' }])).not.toThrow();
   });
 
+  it('persists annotation metadata in the serializable drawing document', () => {
+    const annotated: OcctDocumentEntity = {
+      id:'txt-1',type:'line',points:[{x:1,y:2},{x:1.0001,y:2}],layer:'TEXT',
+      annotation:{kind:'text',text:'Pump room',height:0.25,rotation:0.2},
+    };
+    const store=createOcct2DDocumentStore([annotated]);
+    expect(store.document.entities[0].annotation).toEqual(annotated.annotation);
+    const next=commitOcct2DEntities(store,[annotated,{...annotated,id:'dim-1',annotation:{kind:'dimension',text:'12.500 m',height:0.16}}]);
+    expect(undoOcct2DDocument(next).document.entities).toHaveLength(1);
+    expect(redoOcct2DDocument(undoOcct2DDocument(next)).document.entities[1].annotation?.text).toBe('12.500 m');
+    expect(()=>validateOcct2DEntities([{...annotated,id:'bad',annotation:{kind:'text',text:'',height:0}}])).toThrow(/Annotation/);
+  });
+
   it('rejects duplicate IDs, non-finite coordinates and invalid primitive geometry', () => {
     expect(() => validateOcct2DEntities([line('same'), line('same')])).toThrow(/Duplicate/);
     expect(() => validateOcct2DEntities([{ ...line('bad'), points: [{ x: Number.NaN, y: 0 }, { x: 1, y: 0 }] }])).toThrow(/finite/);
