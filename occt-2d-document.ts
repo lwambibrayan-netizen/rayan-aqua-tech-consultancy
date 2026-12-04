@@ -12,6 +12,7 @@ export type OcctDocumentEntity = Readonly<{
   points: readonly OcctDocumentPoint[];
   radius?: number;
   bulges?: readonly number[];
+  ellipse?: Readonly<{center:OcctDocumentPoint;majorRadius:number;minorRadius:number;rotationRad:number}>;
   layer: string;
   closed?: boolean;
   annotation?: Readonly<{kind:'text'|'dimension'|'leader';text:string;height:number;rotation?:number}>;
@@ -32,6 +33,7 @@ function copyEntities(entities: readonly OcctDocumentEntity[]): OcctDocumentEnti
     ...entity,
     points: entity.points.map(point => ({ x: point.x, y: point.y })),
     ...(entity.bulges ? { bulges: [...entity.bulges] } : {}),
+    ...(entity.ellipse ? { ellipse: { ...entity.ellipse, center: { ...entity.ellipse.center } } } : {}),
   }));
 }
 
@@ -64,6 +66,7 @@ export function validateOcct2DEntities(entities: readonly OcctDocumentEntity[]):
     if (entity.annotation && (!entity.annotation.text.trim() || !Number.isFinite(entity.annotation.height) || entity.annotation.height <= 0 || (entity.annotation.rotation !== undefined && !Number.isFinite(entity.annotation.rotation)))) throw new Error('Annotation text, height and rotation must be valid.');
     if (entity.bulges?.some(value => !Number.isFinite(value))) throw new Error('Polyline bulge values must be finite.');
     if (entity.type === 'polyline' && entity.bulges && entity.bulges.length !== (entity.closed ? entity.points.length : entity.points.length - 1)) throw new Error('Polyline bulges must contain one value per segment.');
+    if (entity.ellipse && (![entity.ellipse.center.x,entity.ellipse.center.y,entity.ellipse.majorRadius,entity.ellipse.minorRadius,entity.ellipse.rotationRad].every(Number.isFinite) || entity.ellipse.majorRadius<=0 || entity.ellipse.minorRadius<=0 || entity.ellipse.minorRadius>entity.ellipse.majorRadius)) throw new Error('Ellipse metadata must contain a finite centre, positive ordered radii and finite rotation.');
   }
 }
 
