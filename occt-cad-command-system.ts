@@ -1,0 +1,168 @@
+/**
+ * AquaCAD command interpreter for the OCCT drafting workspace.
+ *
+ * CADCraft is used only as a workflow reference: aliases, staged prompts,
+ * keyword options, typed values and command lifecycle. Geometry remains owned
+ * by the OCCT document/operation layer.
+ */
+export type CadCommandValue = string | number | boolean | Readonly<{ x: number; y: number }> | readonly string[];
+export type CadPromptKind = 'point' | 'distance' | 'angle' | 'integer' | 'selection' | 'text' | 'keyword';
+export type CadPromptStep = Readonly<{
+  key: string;
+  prompt: string;
+  kind: CadPromptKind;
+  optional?: boolean;
+  keywords?: readonly string[];
+  repeat?: boolean;
+}>;
+export type CadCommandDefinition = Readonly<{
+  id: string;
+  label: string;
+  category: 'draw' | 'modify' | 'annotate' | 'select' | 'view' | 'document' | 'layer' | 'block' | 'query';
+  aliases: readonly string[];
+  description: string;
+  steps: readonly CadPromptStep[];
+  workflow: 'create' | 'modify' | 'annotate' | 'manage' | 'query';
+}>;
+
+const p = (key: string, prompt: string, kind: CadPromptKind, extra: Partial<CadPromptStep> = {}): CadPromptStep =>
+  ({ key, prompt, kind, ...extra });
+
+export const AQUACAD_COMMANDS: readonly CadCommandDefinition[] = Object.freeze([
+  { id:'line', label:'Line', category:'draw', aliases:['L'], description:'Create connected line segments.', workflow:'create', steps:[p('start','Specify first point','point'),p('next','Specify next point or [Undo]','point',{repeat:true,keywords:['UNDO','U']})] },
+  { id:'polyline', label:'Polyline', category:'draw', aliases:['PL','PLINE'], description:'Create a connected polyline with optional closing.', workflow:'create', steps:[p('start','Specify start point','point'),p('vertex','Specify next vertex or [Arc/Close/Undo]','point',{repeat:true,keywords:['ARC','CLOSE','UNDO']})] },
+  { id:'circle', label:'Circle', category:'draw', aliases:['C'], description:'Create a circle by centre and radius.', workflow:'create', steps:[p('center','Specify centre point','point'),p('radius','Specify radius or [Diameter]','distance',{keywords:['DIAMETER','D']})] },
+  { id:'rectangle', label:'Rectangle', category:'draw', aliases:['REC','RECT','RECTANG'], description:'Create a rectangle by first corner, length and width.', workflow:'create', steps:[p('corner','Specify first corner','point'),p('length','Specify rectangle length','distance'),p('width','Specify rectangle width','distance')] },
+  { id:'arc', label:'Arc', category:'draw', aliases:['A'], description:'Create a three-point circular arc.', workflow:'create', steps:[p('start','Specify arc start point','point'),p('through','Specify point on arc','point'),p('end','Specify arc end point','point')] },
+  { id:'point', label:'Point', category:'draw', aliases:['PO'], description:'Place a point marker.', workflow:'create', steps:[p('location','Specify point location','point')] },
+  { id:'ellipse', label:'Ellipse', category:'draw', aliases:['EL'], description:'Create an ellipse from axis endpoints and radius.', workflow:'create', steps:[p('axisStart','Specify axis start point','point'),p('axisEnd','Specify axis end point','point'),p('otherAxis','Specify other axis distance','distance')] },
+  { id:'polygon', label:'Polygon', category:'draw', aliases:['POL'], description:'Create a regular polygon.', workflow:'create', steps:[p('sides','Enter number of sides','integer'),p('center','Specify polygon centre','point'),p('radius','Specify polygon radius','distance'),p('mode','Inscribed or circumscribed [Inscribed/Circumscribed]','keyword',{keywords:['INSCRIBED','CIRCUMSCRIBED']})] },
+  { id:'spline', label:'Spline', category:'draw', aliases:['SPL'], description:'Create a smooth spline through fit points.', workflow:'create', steps:[p('start','Specify first fit point','point'),p('fit','Specify next fit point or [Close/Finish]','point',{repeat:true,keywords:['CLOSE','FINISH']})] },
+  { id:'move', label:'Move', category:'modify', aliases:['M'], description:'Move selected entities by a displacement.', workflow:'modify', steps:[p('selection','Select objects','selection'),p('base','Specify base point','point'),p('target','Specify destination point','point')] },
+  { id:'copy', label:'Copy', category:'modify', aliases:['CO','CP'], description:'Copy selected entities.', workflow:'modify', steps:[p('selection','Select objects','selection'),p('base','Specify base point','point'),p('target','Specify second point or [Multiple]','point',{keywords:['MULTIPLE','M']})] },
+  { id:'rotate', label:'Rotate', category:'modify', aliases:['RO'], description:'Rotate selected entities about a base point.', workflow:'modify', steps:[p('selection','Select objects','selection'),p('base','Specify base point','point'),p('angle','Specify rotation angle','angle')] },
+  { id:'mirror', label:'Mirror', category:'modify', aliases:['MI'], description:'Mirror selected entities about an axis.', workflow:'modify', steps:[p('selection','Select objects','selection'),p('axisStart','Specify first point of mirror line','point'),p('axisEnd','Specify second point of mirror line','point'),p('erase','Erase source objects? [Yes/No]','keyword',{keywords:['YES','NO']})] },
+  { id:'scale', label:'Scale', category:'modify', aliases:['SC'], description:'Scale selected entities from a base point.', workflow:'modify', steps:[p('selection','Select objects','selection'),p('base','Specify base point','point'),p('factor','Specify scale factor','distance')] },
+  { id:'stretch', label:'Stretch', category:'modify', aliases:['S'], description:'Stretch entities selected by crossing window.', workflow:'modify', steps:[p('selection','Select objects using crossing window','selection'),p('base','Specify base point','point'),p('target','Specify displacement or second point','point')] },
+  { id:'offset', label:'Offset', category:'modify', aliases:['O'], description:'Offset a curve by a specified distance.', workflow:'modify', steps:[p('distance','Specify offset distance','distance'),p('entity','Select object to offset','selection'),p('side','Specify side point','point')] },
+  { id:'trim', label:'Trim', category:'modify', aliases:['TR'], description:'Trim entities against cutting edges.', workflow:'modify', steps:[p('cutters','Select cutting edges','selection'),p('targets','Select objects to trim','selection',{optional:true})] },
+  { id:'extend', label:'Extend', category:'modify', aliases:['EX'], description:'Extend entities to boundary edges.', workflow:'modify', steps:[p('boundaries','Select boundary edges','selection'),p('targets','Select objects to extend','selection',{optional:true})] },
+  { id:'fillet', label:'Fillet', category:'modify', aliases:['F'], description:'Create a tangent fillet between curves.', workflow:'modify', steps:[p('radius','Specify fillet radius','distance'),p('first','Select first object','selection'),p('second','Select second object','selection')] },
+  { id:'chamfer', label:'Chamfer', category:'modify', aliases:['CHA'], description:'Create a bevel between curves.', workflow:'modify', steps:[p('distance1','Specify first chamfer distance','distance'),p('distance2','Specify second chamfer distance','distance'),p('first','Select first object','selection'),p('second','Select second object','selection')] },
+  { id:'array', label:'Array', category:'modify', aliases:['AR'], description:'Create a rectangular array of selected entities.', workflow:'modify', steps:[p('selection','Select objects','selection'),p('rows','Enter number of rows','integer'),p('columns','Enter number of columns','integer'),p('rowSpacing','Specify row spacing','distance'),p('columnSpacing','Specify column spacing','distance')] },
+  { id:'erase', label:'Erase', category:'modify', aliases:['E','DEL','DELETE'], description:'Delete selected drawing entities.', workflow:'modify', steps:[p('selection','Select objects to erase','selection')] },
+  { id:'join', label:'Join', category:'modify', aliases:['J'], description:'Join connected curves into a polyline.', workflow:'modify', steps:[p('selection','Select curves to join','selection')] },
+  { id:'explode', label:'Explode', category:'modify', aliases:['X'], description:'Explode compound entities into components.', workflow:'modify', steps:[p('selection','Select objects to explode','selection')] },
+  { id:'select', label:'Select', category:'select', aliases:['SSEL'], description:'Select drawing entities.', workflow:'manage', steps:[p('selection','Select objects','selection')] },
+  { id:'deselect', label:'Deselect', category:'select', aliases:['NONE'], description:'Clear the current selection.', workflow:'manage', steps:[] },
+  { id:'dimlinear', label:'Linear Dimension', category:'annotate', aliases:['DLI','DIMLIN'], description:'Create a linear dimension.', workflow:'annotate', steps:[p('first','Specify first extension-line origin','point'),p('second','Specify second extension-line origin','point'),p('location','Specify dimension-line location','point')] },
+  { id:'dimaligned', label:'Aligned Dimension', category:'annotate', aliases:['DAL'], description:'Create an aligned dimension.', workflow:'annotate', steps:[p('first','Specify first extension-line origin','point'),p('second','Specify second extension-line origin','point'),p('location','Specify dimension-line location','point')] },
+  { id:'dimangular', label:'Angular Dimension', category:'annotate', aliases:['DAN'], description:'Dimension an angle between two lines.', workflow:'annotate', steps:[p('first','Select first line','selection'),p('second','Select second line','selection'),p('location','Specify arc dimension location','point')] },
+  { id:'dimradius', label:'Radius Dimension', category:'annotate', aliases:['DRA'], description:'Dimension a circle or arc radius.', workflow:'annotate', steps:[p('entity','Select circle or arc','selection'),p('location','Specify dimension-line location','point')] },
+  { id:'dimdiameter', label:'Diameter Dimension', category:'annotate', aliases:['DDI'], description:'Dimension a circle or arc diameter.', workflow:'annotate', steps:[p('entity','Select circle or arc','selection'),p('location','Specify dimension-line location','point')] },
+  { id:'text', label:'Text', category:'annotate', aliases:['DT','MTEXT'], description:'Create editable text annotation.', workflow:'annotate', steps:[p('location','Specify text insertion point','point'),p('height','Specify text height','distance'),p('content','Enter annotation text','text')] },
+  { id:'leader', label:'Leader', category:'annotate', aliases:['LE'], description:'Create a leader with annotation text.', workflow:'annotate', steps:[p('arrow','Specify leader arrow point','point'),p('landing','Specify leader landing point','point'),p('content','Enter leader text','text')] },
+  { id:'layer', label:'Layer Manager', category:'layer', aliases:['LA','LAYER'], description:'Create or manage drawing layers.', workflow:'manage', steps:[p('action','Layer action [New/Set/On/Off/Lock/Unlock/Color/Delete]','keyword',{keywords:['NEW','SET','ON','OFF','LOCK','UNLOCK','COLOR','DELETE']}),p('name','Enter layer name','text')] },
+  { id:'block', label:'Block', category:'block', aliases:['B'], description:'Create a reusable block definition.', workflow:'manage', steps:[p('name','Enter block name','text'),p('selection','Select block geometry','selection'),p('base','Specify block base point','point')] },
+  { id:'insert', label:'Insert', category:'block', aliases:['I'], description:'Insert a block instance.', workflow:'create', steps:[p('name','Enter block name','text'),p('insertion','Specify insertion point','point'),p('scale','Specify insertion scale','distance'),p('rotation','Specify rotation angle','angle')] },
+  { id:'undo', label:'Undo', category:'document', aliases:['U'], description:'Undo the previous drawing transaction.', workflow:'manage', steps:[] },
+  { id:'redo', label:'Redo', category:'document', aliases:[], description:'Redo the last undone transaction.', workflow:'manage', steps:[] },
+  { id:'save', label:'Save Drawing', category:'document', aliases:['QSAVE'], description:'Save the active drawing document.', workflow:'manage', steps:[] },
+  { id:'new', label:'New Drawing', category:'document', aliases:[], description:'Create a new drawing document.', workflow:'manage', steps:[] },
+  { id:'zoomextents', label:'Zoom Extents', category:'view', aliases:['ZE','ZEXTENTS'], description:'Fit all drawing entities in model space.', workflow:'manage', steps:[] },
+  { id:'pan', label:'Pan', category:'view', aliases:[], description:'Pan the model-space view.', workflow:'manage', steps:[p('start','Specify pan start point','point'),p('end','Specify pan end point','point')] },
+  { id:'measure', label:'Measure', category:'query', aliases:['DIST'], description:'Measure distance between two points.', workflow:'query', steps:[p('first','Specify first point','point'),p('second','Specify second point','point')] },
+  { id:'area', label:'Area', category:'query', aliases:[], description:'Calculate area of a closed boundary.', workflow:'query', steps:[p('selection','Select closed boundary','selection')] },
+  { id:'list', label:'List Properties', category:'query', aliases:['LI'], description:'List selected entity properties.', workflow:'query', steps:[p('selection','Select objects','selection')] },
+]);
+
+const aliasIndex = new Map<string, CadCommandDefinition>();
+for (const command of AQUACAD_COMMANDS) {
+  for (const alias of [command.id, command.label, ...command.aliases]) {
+    const key = alias.trim().toUpperCase();
+    const previous = aliasIndex.get(key);
+    if (previous && previous.id !== command.id) throw new Error('Duplicate AquaCAD command alias: ' + key);
+    aliasIndex.set(key, command);
+  }
+}
+
+export function resolveAquaCadCommand(raw: string): CadCommandDefinition | null {
+  const token = raw.trim().split(/\s+/, 1)[0]?.toUpperCase() ?? '';
+  return aliasIndex.get(token) ?? null;
+}
+
+export type AquaCadCommandSession = Readonly<{
+  command: CadCommandDefinition;
+  stepIndex: number;
+  values: Readonly<Record<string, CadCommandValue>>;
+  prompt: string;
+  complete: boolean;
+}>;
+
+export type AquaCadCommandAdvance =
+  | Readonly<{ status:'prompt'; session:AquaCadCommandSession }>
+  | Readonly<{ status:'complete'; commandId:string; values:Readonly<Record<string,CadCommandValue>> }>
+  | Readonly<{ status:'cancelled' }>
+  | Readonly<{ status:'error'; message:string }>;
+
+export function beginAquaCadCommand(command: string | CadCommandDefinition): AquaCadCommandSession {
+  const definition = typeof command === 'string' ? resolveAquaCadCommand(command) : command;
+  if (!definition) throw new Error('Unknown AquaCAD command: ' + command);
+  return { command:definition, stepIndex:0, values:{}, prompt:definition.steps[0]?.prompt ?? definition.description, complete:definition.steps.length===0 };
+}
+
+function parsePromptValue(step: CadPromptStep, raw: string): CadCommandValue | null {
+  const value = raw.trim();
+  if (!value) return step.optional ? '' : null;
+  if (step.kind === 'point') {
+    const match = value.match(/^(@)?([+-]?(?:\d+(?:\.\d*)?|\.\d+)),([+-]?(?:\d+(?:\.\d*)?|\.\d+))$/);
+    if (!match) return null;
+    const x=Number(match[2]), y=Number(match[3]);
+    return Number.isFinite(x)&&Number.isFinite(y) ? {x,y} : null;
+  }
+  if (step.kind === 'distance' || step.kind === 'angle' || step.kind === 'integer') {
+    const number=Number(value);
+    if (!Number.isFinite(number) || (step.kind==='distance'&&number<=0) || (step.kind==='integer'&&(!Number.isInteger(number)||number<1))) return null;
+    return number;
+  }
+  if (step.kind === 'keyword') {
+    const key=value.toUpperCase();
+    const found=step.keywords?.find(item=>item===key||item.startsWith(key));
+    return found ?? null;
+  }
+  if (step.kind === 'selection') {
+    const ids=value.split(/[ ,]+/).filter(Boolean);
+    return ids.length ? ids : null;
+  }
+  return value;
+}
+
+export function advanceAquaCadCommand(session:AquaCadCommandSession, raw:string):AquaCadCommandAdvance {
+  const input=raw.trim();
+  if (/^(ESC|CANCEL)$/i.test(input)) return {status:'cancelled'};
+  if (!session.command.steps.length) return {status:'complete',commandId:session.command.id,values:session.values};
+  const step=session.command.steps[session.stepIndex];
+  if (!step) return {status:'complete',commandId:session.command.id,values:session.values};
+  if (/^(ENTER|DONE|FINISH)$/i.test(input) && step.optional) {
+    const values={...session.values,[step.key]:''};
+    const nextIndex=session.stepIndex+1;
+    return nextIndex>=session.command.steps.length
+      ? {status:'complete',commandId:session.command.id,values}
+      : {status:'prompt',session:{...session,stepIndex:nextIndex,values,prompt:session.command.steps[nextIndex].prompt}};
+  }
+  const value=parsePromptValue(step,input);
+  if (value===null) return {status:'error',message:'Invalid input for '+step.key+'. '+step.prompt};
+  const values={...session.values,[step.key]:value};
+  if (step.repeat && !/^(CLOSE|FINISH|DONE)$/i.test(input)) {
+    return {status:'prompt',session:{...session,values,prompt:step.prompt}};
+  }
+  const nextIndex=session.stepIndex+1;
+  if (nextIndex>=session.command.steps.length) return {status:'complete',commandId:session.command.id,values};
+  return {status:'prompt',session:{...session,stepIndex:nextIndex,values,prompt:session.command.steps[nextIndex].prompt}};
+}
+
+export function cancelAquaCadCommand():AquaCadCommandAdvance { return {status:'cancelled'}; }
+
+export function listAquaCadCommands(category?:CadCommandDefinition['category']):readonly CadCommandDefinition[] {
+  return category ? AQUACAD_COMMANDS.filter(command=>command.category===category) : AQUACAD_COMMANDS;
+}
