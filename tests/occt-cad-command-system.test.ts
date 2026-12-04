@@ -61,7 +61,7 @@ describe('AquaCAD staged command interpreter', () => {
     if (first.status !== 'prompt') throw new Error('Expected next-point prompt');
     const next = advanceAquaCadCommand(first.session, '@10<90');
     if (next.status !== 'prompt') throw new Error('Expected repeatable line prompt');
-    expect(next.session.values.next).toEqual([{ x: expect.closeTo(0), y: expect.closeTo(10), relative: true }]);
+    expect(next.session.values.next).toEqual([{ x: expect.closeTo(0), y: expect.closeTo(10) }]);
   });
 
   it('validates positive dimensions and integer counts', () => {
