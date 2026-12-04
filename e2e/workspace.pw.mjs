@@ -1143,6 +1143,7 @@ test('AquaCAD unified command interpreter executes MOVE and preserves undo/redo 
   await dynamic.fill('1,1');await dynamic.press('Enter');
   await dynamic.fill('@1<0');await dynamic.press('Enter');
   await expect(viewport).toContainText('1 entities');
+  await command.fill('SELECT');await command.press('Enter');
   const bounds=await canvas.boundingBox();
   expect(bounds).not.toBeNull();
   await canvas.click({position:{x:bounds.width/2+72,y:bounds.height/2-48}});
