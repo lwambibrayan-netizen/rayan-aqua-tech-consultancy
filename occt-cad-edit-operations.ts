@@ -169,12 +169,14 @@ export function joinDraftEntities(entities:readonly DraftEntity[],ids:readonly s
   const selected=new Set(ids),source=entities.filter(entity=>selected.has(entity.id));
   if(source.length<2||source.some(entity=>entity.type!=='line'&&entity.type!=='polyline'))throw new Error('JOIN requires at least two selected lines or polylines.');
   if(new Set(source.map(entity=>entity.layer)).size!==1)throw new Error('JOIN entities must belong to the same layer.');
-  const reverse=(entity:DraftEntity):DraftEntity=>({...clone(entity),points:[...entity.points].reverse(),...(entity.bulges?{bulges:[...entity.bulges].reverse().map(value=>-value)}:{})});
-  let chain:DraftEntity={...clone(source[0]),type:'polyline',points:[...source[0].points],closed:false};
-  const remaining=source.slice(1);
+  if(source.some(entity=>entity.type==='polyline'&&entity.closed))throw new Error('JOIN accepts open polylines only.');
   const near=(a:DraftPoint,b:DraftPoint)=>Math.hypot(a.x-b.x,a.y-b.y)<=tolerance;
+  const segmentBulges=(entity:DraftEntity)=>entity.type==='line'?[0]:(entity.bulges?[...entity.bulges]:Array(Math.max(0,entity.points.length-1)).fill(0));
+  const reverse=(entity:DraftEntity):DraftEntity=>({...clone(entity),points:[...entity.points].reverse(),bulges:segmentBulges(entity).reverse().map(value=>-value)});
+  let points=[...source[0].points],bulges=segmentBulges(source[0]);
+  const remaining=source.slice(1);
   while(remaining.length){
-    const end=chain.points[chain.points.length-1],start=chain.points[0];
+    const end=points[points.length-1],start=points[0];
     let found=-1,prepend=false,rev=false;
     for(let i=0;i<remaining.length;i++){
       const item=remaining[i],a=item.points[0],b=item.points[item.points.length-1];
@@ -184,12 +186,14 @@ export function joinDraftEntities(entities:readonly DraftEntity[],ids:readonly s
       if(near(start,a)){found=i;prepend=true;rev=true;break;}
     }
     if(found<0)throw new Error('JOIN could not connect all selected entities into one continuous chain.');
-    const item=rev?reverse(remaining[found]):clone(remaining[found]);
-    if(prepend) chain={...chain,points:[...item.points.slice(0,-1),...chain.points],bulges:undefined};
-    else chain={...chain,points:[...chain.points,...item.points.slice(1)],bulges:undefined};
+    const item=rev?reverse(remaining[found]):remaining[found],itemBulges=segmentBulges(item);
+    if(prepend){points=[...item.points.slice(0,-1),...points];bulges=[...itemBulges,...bulges];}
+    else {points=[...points,...item.points.slice(1)];bulges=[...bulges,...itemBulges];}
     remaining.splice(found,1);
   }
-  const output:DraftEntity={id:createId(),type:'polyline',points:chain.points,layer:chain.layer,closed:near(chain.points[0],chain.points[chain.points.length-1])};
+  const closed=points.length>2&&near(points[0],points[points.length-1]);
+  if(closed)points.pop();
+  const output:DraftEntity={id:createId(),type:'polyline',points,bulges,layer:source[0].layer,closed};
   return [...entities.filter(entity=>!selected.has(entity.id)),output];
 }
 export function explodeDraftEntities(entities:readonly DraftEntity[],ids:readonly string[],createId:()=>string):DraftEntity[]{
