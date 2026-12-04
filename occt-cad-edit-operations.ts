@@ -75,6 +75,72 @@ export function extendDraftLine(target:DraftEntity,boundary:DraftEntity,_pick:Dr
   const hit=point(a.x+param*rx,a.y+param*ry);
   return param<0?{...clone(target),points:[hit,end]}:{...clone(target),points:[a,hit]};
 }
+export function polarArrayDraftEntities(
+  entities:readonly DraftEntity[],ids:readonly string[],center:DraftPoint,count:number,totalAngleDegrees:number,createId:()=>string,
+):DraftEntity[]{
+  assertVector(center);
+  if(!Number.isInteger(count)||count<2||count>10000)throw new Error('Polar array item count must be an integer from 2 to 10000.');
+  if(!Number.isFinite(totalAngleDegrees)||Math.abs(totalAngleDegrees)<=1e-12)throw new Error('Polar array angle must be finite and non-zero.');
+  const selected=new Set(ids),source=entities.filter(e=>selected.has(e.id));
+  if(!source.length)throw new Error('Select at least one source entity for the polar array.');
+  const output=entities.map(clone);
+  for(let index=1;index<count;index++){
+    const angle=(totalAngleDegrees*Math.PI/180)*index/(count-1),cos=Math.cos(angle),sin=Math.sin(angle);
+    for(const entity of source){
+      const transformed=mapPoints(entity,p=>{
+        const x=p.x-center.x,y=p.y-center.y;
+        return point(center.x+x*cos-y*sin,center.y+x*sin+y*cos);
+      });
+      output.push({...transformed,id:createId()});
+    }
+  }
+  return output;
+}
+
+function pointAlongPath(path:DraftEntity,distance:number):{point:DraftPoint;tangent:DraftPoint}|null{
+  if(path.type!=='line'&&path.type!=='polyline')throw new Error('Path array requires a line or polyline path.');
+  const segmentCount=path.type==='line'?1:(path.closed?path.points.length:path.points.length-1);
+  let remaining=distance;
+  for(let index=0;index<segmentCount;index++){
+    const a=path.points[index],b=path.points[(index+1)%path.points.length],length=Math.hypot(b.x-a.x,b.y-a.y);
+    if(length<=1e-12)continue;
+    if(remaining<=length||index===segmentCount-1){
+      const t=Math.min(1,remaining/length);
+      return {point:point(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t),tangent:point((b.x-a.x)/length,(b.y-a.y)/length)};
+    }
+    remaining-=length;
+  }
+  return null;
+}
+export function pathArrayDraftEntities(
+  entities:readonly DraftEntity[],ids:readonly string[],pathId:string,count:number,alignToPath:boolean,createId:()=>string,
+):DraftEntity[]{
+  if(!Number.isInteger(count)||count<2||count>10000)throw new Error('Path array item count must be an integer from 2 to 10000.');
+  const path=entities.find(e=>e.id===pathId);
+  if(!path)throw new Error('Path array could not find path entity '+pathId+'.');
+  const selected=new Set(ids),source=entities.filter(e=>selected.has(e.id)&&e.id!==pathId);
+  if(!source.length)throw new Error('Select source entities separately from the path.');
+  const segmentCount=path.type==='line'?1:(path.type==='polyline'?(path.closed?path.points.length:path.points.length-1):0);
+  if(!segmentCount)throw new Error('Path array requires a line or polyline path.');
+  let totalLength=0;
+  for(let i=0;i<segmentCount;i++)totalLength+=Math.hypot(path.points[(i+1)%path.points.length].x-path.points[i].x,path.points[(i+1)%path.points.length].y-path.points[i].y);
+  if(totalLength<=1e-12)throw new Error('Path array path has zero length.');
+  const start=path.points[0],output=entities.map(clone);
+  for(let index=1;index<count;index++){
+    const sample=pointAlongPath(path,totalLength*index/(count-1));
+    if(!sample)throw new Error('Could not sample the path array location.');
+    const rotation=alignToPath?Math.atan2(sample.tangent.y,sample.tangent.x):0;
+    for(const entity of source){
+      const transformed=mapPoints(entity,p=>{
+        const x=p.x-start.x,y=p.y-start.y,rx=x*Math.cos(rotation)-y*Math.sin(rotation),ry=x*Math.sin(rotation)+y*Math.cos(rotation);
+        return point(sample.point.x+rx,sample.point.y+ry);
+      });
+      output.push({...transformed,id:createId()});
+    }
+  }
+  return output;
+}
+
 export function eraseDraftEntities(entities:readonly DraftEntity[],ids:readonly string[]):DraftEntity[]{
   const selected=new Set(ids);return entities.filter(e=>!selected.has(e.id)).map(clone);
 }
