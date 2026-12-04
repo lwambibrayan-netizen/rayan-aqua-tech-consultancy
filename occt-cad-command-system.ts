@@ -143,6 +143,20 @@ export function advanceAquaCadCommand(session:AquaCadCommandSession, raw:string)
   if (!session.command.steps.length) return {status:'complete',commandId:session.command.id,values:session.values};
   const step=session.command.steps[session.stepIndex];
   if (!step) return {status:'complete',commandId:session.command.id,values:session.values};
+  if (step.repeat && /^(ENTER|DONE|FINISH|CLOSE)$/i.test(input)) {
+    const values={...session.values};
+    if (/^CLOSE$/i.test(input)) values.closed=true;
+    const nextIndex=session.stepIndex+1;
+    return nextIndex>=session.command.steps.length
+      ? {status:'complete',commandId:session.command.id,values}
+      : {status:'prompt',session:{...session,stepIndex:nextIndex,values,prompt:session.command.steps[nextIndex].prompt}};
+  }
+  if (step.repeat && /^(UNDO|U)$/i.test(input)) {
+    const key=step.key;
+    const previous=Array.isArray(session.values[key]) ? [...session.values[key] as readonly CadCommandValue[]] : [];
+    previous.pop();
+    return {status:'prompt',session:{...session,values:{...session.values,[key]:previous},prompt:step.prompt}};
+  }
   if (/^(ENTER|DONE|FINISH)$/i.test(input) && step.optional) {
     const values={...session.values,[step.key]:''};
     const nextIndex=session.stepIndex+1;
@@ -152,10 +166,8 @@ export function advanceAquaCadCommand(session:AquaCadCommandSession, raw:string)
   }
   const value=parsePromptValue(step,input);
   if (value===null) return {status:'error',message:'Invalid input for '+step.key+'. '+step.prompt};
-  const values={...session.values,[step.key]:value};
-  if (step.repeat && !/^(CLOSE|FINISH|DONE)$/i.test(input)) {
-    return {status:'prompt',session:{...session,values,prompt:step.prompt}};
-  }
+  const values={...session.values,[step.key]:step.repeat ? [...(Array.isArray(session.values[step.key]) ? session.values[step.key] as readonly CadCommandValue[] : []),value] : value};
+  if (step.repeat) return {status:'prompt',session:{...session,values,prompt:step.prompt}};
   const nextIndex=session.stepIndex+1;
   if (nextIndex>=session.command.steps.length) return {status:'complete',commandId:session.command.id,values};
   return {status:'prompt',session:{...session,stepIndex:nextIndex,values,prompt:session.command.steps[nextIndex].prompt}};
