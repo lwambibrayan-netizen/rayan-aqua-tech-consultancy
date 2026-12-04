@@ -3565,7 +3565,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         <div className="aquacad-shell-reference-actions">
           <details className="aquacad-shell-help"><summary>Wiring help</summary><div>Connected tools use the project CAD engine. Search by command name or alias, choose a ribbon tool, and use the command line for coordinates and numeric input. Escape cancels the active command; Ctrl+Z undoes and Ctrl+Y redoes.</div></details>
           <button type="button" title="Open / import drawing" onClick={()=>fileRef.current?.click()}>Open</button>
-          <button type="button" title="Save drawing" onClick={saveDrawing} disabled={busy}>Save</button>
+          <button type="button" title="Save drawing" onClick={() => { void saveDrawing(); }} disabled={busy}>Save</button>
           <button type="button" onClick={()=>{const payload=JSON.stringify(ALL_CAD_TOOL_REGISTRY,null,2);const url=URL.createObjectURL(new Blob([payload],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='rayanaqua-cad-tool-registry.json';a.click();URL.revokeObjectURL(url);}}>Export registry JSON</button>
           <span className="aquacad-professional-chip">Professional</span>
         </div>
@@ -3625,7 +3625,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
               </details>
               </div>
               <div className="aquacad-ribbon-group"><strong>Clipboard & Files</strong><div className="aquacad-tool-grid">
-                <button onClick={saveDrawing} disabled={busy}><i>▣</i><span>Save</span></button>
+                <button onClick={() => { void saveDrawing(); }} disabled={busy}><i>▣</i><span>Save</span></button>
                 <button onClick={()=>fileRef.current?.click()}><i>⇩</i><span>Open / Import</span></button>
                 <button onClick={downloadDxf}><i>DXF</i><span>Export DXF</span></button>
                 <button onClick={()=>executeCadAction('export-dxf','Export SVG')}><i>SVG</i><span>Export SVG</span></button>
@@ -3828,7 +3828,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
               <button disabled={!previewShapes} onClick={()=>{setPreviewShapes(null);setMessage('Preview cancelled.')}}><i>×</i><span>Cancel Preview</span></button>
             </div><small className="muted">These controls drive the existing geometry and preview engine. Persistent geometric constraint equations are not yet implemented; this tab does not claim solver-based parametrics.</small></div>}
             {ribbonTab==='Collaborate' && <div className="aquacad-ribbon-group"><strong>Project exchange & review</strong><div className="aquacad-tool-grid">
-              <button onClick={saveDrawing} disabled={busy}><i>▣</i><span>Save project drawing</span></button>
+              <button onClick={() => { void saveDrawing(); }} disabled={busy}><i>▣</i><span>Save project drawing</span></button>
               <button onClick={downloadDxf}><i>DXF</i><span>Export drawing</span></button>
               <button onClick={()=>exportSheetSvg(true)}><i>PDF</i><span>Publish drawing sheet</span></button>
               <button onClick={()=>setMessage('Drawing is saved to the active project. Live co-editing, comments and share links are not enabled in this workspace.') }><i>↗</i><span>Review sharing status</span></button>
@@ -3843,7 +3843,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
             {ribbonTab==='P&ID' && <div className="aquacad-ribbon-group"><strong>Water P&amp;ID documentation</strong><div className="aquacad-tool-grid">
               <button disabled={!waterCad.components.length} onClick={()=>{try{const svg=exportWaterPidSvg(waterCad,projectId+' · Water P&ID');downloadWaterFile('RayanAqua-water-PID.svg',svg,'image/svg+xml');setMessage('P&ID SVG exported from the active project model. Verify tags, connected endpoints and open-end warnings before issue.');}catch(error){setMessage(error instanceof Error?error.message:'P&ID export failed.');}}}><i>PID</i><span>Export P&amp;ID SVG</span></button>
               <button onClick={runEngineeringAudit}><i>✓</i><span>Validate drawing</span></button>
-              <button onClick={saveDrawing} disabled={busy}><i>▣</i><span>Save project model</span></button>
+              <button onClick={() => { void saveDrawing(); }} disabled={busy}><i>▣</i><span>Save project model</span></button>
             </div><small className="muted">Schematic export is connected to the active project network; it is not a scale drawing.</small></div>}
 
           </div>
