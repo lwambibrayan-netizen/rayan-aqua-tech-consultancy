@@ -165,6 +165,55 @@ export function stretchDraftEntities(entities:readonly DraftEntity[],ids:readonl
   return entities.map(entity=>selected.has(entity.id)?mapPoints(entity,p=>p.x>=window.minX&&p.x<=window.maxX&&p.y>=window.minY&&p.y<=window.maxY?point(p.x+dx,p.y+dy):point(p.x,p.y)):clone(entity));
 }
 
+export function joinDraftEntities(entities:readonly DraftEntity[],ids:readonly string[],createId:()=>string,tolerance=1e-6):DraftEntity[]{
+  const selected=new Set(ids),source=entities.filter(entity=>selected.has(entity.id));
+  if(source.length<2||source.some(entity=>entity.type!=='line'&&entity.type!=='polyline'))throw new Error('JOIN requires at least two selected lines or polylines.');
+  if(new Set(source.map(entity=>entity.layer)).size!==1)throw new Error('JOIN entities must belong to the same layer.');
+  const reverse=(entity:DraftEntity):DraftEntity=>({...clone(entity),points:[...entity.points].reverse(),...(entity.bulges?{bulges:[...entity.bulges].reverse().map(value=>-value)}:{})});
+  let chain:DraftEntity={...clone(source[0]),type:'polyline',points:[...source[0].points],closed:false};
+  const remaining=source.slice(1);
+  const near=(a:DraftPoint,b:DraftPoint)=>Math.hypot(a.x-b.x,a.y-b.y)<=tolerance;
+  while(remaining.length){
+    const end=chain.points[chain.points.length-1],start=chain.points[0];
+    let found=-1,prepend=false,rev=false;
+    for(let i=0;i<remaining.length;i++){
+      const item=remaining[i],a=item.points[0],b=item.points[item.points.length-1];
+      if(near(end,a)){found=i;break;}
+      if(near(end,b)){found=i;rev=true;break;}
+      if(near(start,b)){found=i;prepend=true;break;}
+      if(near(start,a)){found=i;prepend=true;rev=true;break;}
+    }
+    if(found<0)throw new Error('JOIN could not connect all selected entities into one continuous chain.');
+    const item=rev?reverse(remaining[found]):clone(remaining[found]);
+    if(prepend) chain={...chain,points:[...item.points.slice(0,-1),...chain.points],bulges:undefined};
+    else chain={...chain,points:[...chain.points,...item.points.slice(1)],bulges:undefined};
+    remaining.splice(found,1);
+  }
+  const output:DraftEntity={id:createId(),type:'polyline',points:chain.points,layer:chain.layer,closed:near(chain.points[0],chain.points[chain.points.length-1])};
+  return [...entities.filter(entity=>!selected.has(entity.id)),output];
+}
+export function explodeDraftEntities(entities:readonly DraftEntity[],ids:readonly string[],createId:()=>string):DraftEntity[]{
+  const selected=new Set(ids),output:DraftEntity[]=[];
+  for(const entity of entities){
+    if(!selected.has(entity.id)){output.push(clone(entity));continue;}
+    if(entity.type==='line'){output.push(clone(entity));continue;}
+    if(entity.type==='circle'){
+      const center=entity.points[0],radius=entity.radius??0,points=Array.from({length:4},(_,i)=>point(center.x+radius*Math.cos(i*Math.PI/2),center.y+radius*Math.sin(i*Math.PI/2)));
+      output.push({...entity,id:createId(),type:'polyline',points,closed:true,bulges:Array(4).fill(Math.tan(Math.PI/8)),radius:undefined});
+      continue;
+    }
+    const vertices=entity.type==='rect'?[entity.points[0],{x:entity.points[1].x,y:entity.points[0].y},entity.points[1],{x:entity.points[0].x,y:entity.points[1].y}]:entity.points;
+    const count=entity.type==='rect'?4:(entity.closed?vertices.length:vertices.length-1);
+    for(let index=0;index<count;index++){
+      const a=vertices[index],b=vertices[(index+1)%vertices.length],bulge=entity.type==='polyline'?(entity.bulges?.[index]??0):0;
+      output.push(Math.abs(bulge)>1e-12
+        ?{id:createId(),type:'polyline',points:[a,b],bulges:[bulge],layer:entity.layer}
+        :{id:createId(),type:'line',points:[a,b],layer:entity.layer});
+    }
+  }
+  return output;
+}
+
 export function eraseDraftEntities(entities:readonly DraftEntity[],ids:readonly string[]):DraftEntity[]{
   const selected=new Set(ids);return entities.filter(e=>!selected.has(e.id)).map(clone);
 }
