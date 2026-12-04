@@ -161,7 +161,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         const ids=Array.isArray(result.values.selection)?result.values.selection as readonly string[]:Array.isArray(result.values.entity)?result.values.entity as readonly string[]:Array.isArray(result.values.targets)?result.values.targets as readonly string[]:[];
         if(!ids.length) throw new Error(result.commandId.toUpperCase()+': no drawing entities were selected.');
         const selectedShapes=shapesRef.current.filter(shape=>ids.includes(shape.id));
-        const cutterIds=[...(Array.isArray(result.values.cutters)?result.values.cutters as readonly string[]:[]),...(Array.isArray(result.values.boundaries)?result.values.boundaries as readonly string[]:[])];
+        const cutterIds=[...(Array.isArray(result.values.cutters)?result.values.cutters as readonly string[]:[]),...(Array.isArray(result.values.boundaries)?result.values.boundaries as readonly string[]:[]),...(Array.isArray(result.values.path)?result.values.path as readonly string[]:[])];
         const locked=[...selectedShapes,...shapesRef.current.filter(shape=>cutterIds.includes(shape.id))].filter(shape=>layersRef.current[shape.layer]?.locked);
         if(locked.length) throw new Error('Cannot modify locked layer(s): '+[...new Set(locked.map(shape=>shape.layer))].join(', '));
         const asPoint=(key:string):Occt2DPoint=>{const value=result.values[key];if(!value||typeof value!=='object'||Array.isArray(value)||!('x'in value)||!('y'in value))throw new Error('Missing '+key+' point.');return {x:value.x,y:value.y};};
@@ -225,7 +225,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         } else if(result.commandId==='polararray') {
           next=polarArrayDraftEntities(shapesRef.current,ids,asPoint('center'),Number(result.values.count),Number(result.values.angle),()=> 'occt-'+crypto.randomUUID());
         } else if(result.commandId==='patharray') {
-          next=pathArrayDraftEntities(shapesRef.current,ids,String(result.values.path??''),Number(result.values.count),String(result.values.align).toUpperCase()==='YES',()=> 'occt-'+crypto.randomUUID());
+          next=pathArrayDraftEntities(shapesRef.current,ids,Array.isArray(result.values.path)?String(result.values.path[0]??''):String(result.values.path??''),Number(result.values.count),String(result.values.align).toUpperCase()==='YES',()=> 'occt-'+crypto.randomUUID());
         } else {
           next=rectangularArrayDraftEntities(shapesRef.current,ids,Number(result.values.rows),Number(result.values.columns),Number(result.values.rowSpacing),Number(result.values.columnSpacing),()=> 'occt-'+crypto.randomUUID());
         }
