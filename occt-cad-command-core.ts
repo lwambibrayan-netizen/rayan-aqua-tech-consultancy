@@ -5,6 +5,8 @@
  * commits completed entities through its document/publish boundary. Geometry
  * construction remains in occt-2d-drafting.ts.
  */
+import { resolveAquaCadCommand } from './occt-cad-command-system';
+
 export type OcctCommandId = 'select' | 'line' | 'circle' | 'rectangle' | 'arc';
 export type OcctCommandPoint = Readonly<{ x: number; y: number }>;
 export type OcctCommandEntity = Readonly<{
@@ -43,13 +45,11 @@ export const OCCT_COMMANDS: readonly OcctCommandSpec[] = Object.freeze([
   { id: 'arc', label: 'Arc', aliases: ['ARC', 'A'], prompts: ['Specify start point', 'Specify point on arc', 'Specify end point'] },
 ]);
 
-const commandByAlias = new Map<string, OcctCommandSpec>(
-  OCCT_COMMANDS.flatMap(spec => [spec.id, ...spec.aliases].map(alias => [alias.toUpperCase(), spec] as const)),
-);
-
+/** Resolve drawing commands through the shared AquaCAD command catalog. */
 export function resolveOcctCommand(input: string): OcctCommandSpec | null {
-  const token = input.trim().split(/\s+/, 1)[0]?.toUpperCase() ?? '';
-  return commandByAlias.get(token) ?? null;
+  const definition = resolveAquaCadCommand(input);
+  if (!definition) return null;
+  return OCCT_COMMANDS.find(spec => spec.id === definition.id) ?? null;
 }
 
 export function beginOcctCommand(command: OcctCommandId): OcctCommandSession {
