@@ -402,7 +402,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
           render();return;
         }
       } else if (edit.command === 'ARRAY') {
-        // Array parameters are supplied through the dynamic input field.
+        setStatus('ARRAY: enter rows,columns,row-spacing,column-spacing in the dynamic input field.'); render(); return;
       } else if (edit.command==='MOVE'||edit.command==='COPY'||edit.command==='MIRROR') {
         if (edit.stage===0) { editSessionRef.current={...edit,stage:1,base:point,axisStart:point}; setStatus(edit.command+': specify second point.'); render(); return; }
         try {
@@ -417,8 +417,6 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       } else if (edit.command==='ROTATE'||edit.command==='SCALE') {
         if (edit.stage===0) { editSessionRef.current={...edit,stage:1,base:point}; setStatus(edit.command+': enter '+(edit.command==='ROTATE'?'rotation angle in degrees':'scale factor')+'.'); render(); return; }
         setStatus(edit.command+': enter the numeric value in the dynamic input field.'); render(); return;
-      } else if (edit.command==='ARRAY') {
-        setStatus('ARRAY: enter rows,columns,row-spacing,column-spacing in the dynamic input field.'); render(); return;
       }
       if (edit.command==='OFFSET' && edit.stage===0) { setStatus('OFFSET: enter distance before selecting the side.'); render(); return; }
     }
