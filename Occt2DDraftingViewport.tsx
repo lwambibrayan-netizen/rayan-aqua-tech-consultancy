@@ -8,7 +8,7 @@ import { buildAquaCadCommandGeometry } from './occt-cad-command-geometry';
 import { calculateDraftArea, calculateDraftLength, measureDraftPoints } from './occt-cad-inquiry';
 import { createRegularPolygon } from './occt-cad-primitives';
 import { commitOcct2DEntities, createOcct2DDocumentStore, redoOcct2DDocument, undoOcct2DDocument } from './occt-2d-document';
-import { moveDraftEntities, copyDraftEntities, rotateDraftEntities, mirrorDraftEntities, scaleDraftEntities, rectangularArrayDraftEntities, offsetDraftLine, trimDraftLine, extendDraftLine, eraseDraftEntities } from './occt-cad-edit-operations';
+import { moveDraftEntities, copyDraftEntities, rotateDraftEntities, mirrorDraftEntities, scaleDraftEntities, rectangularArrayDraftEntities, polarArrayDraftEntities, pathArrayDraftEntities, offsetDraftLine, trimDraftLine, extendDraftLine, eraseDraftEntities } from './occt-cad-edit-operations';
 import { filletPolylineCorner, chamferPolylineCorner } from './cad-editing';
 import { clientToCanvas, adaptiveGrid, canvasToWorld, constrainPoint, findObjectSnap, fitViewToShapes, parseDynamicInput, selectAtPoint, selectByWindow, worldToCanvas, zoomAt, type CanvasShape } from './occt-cad-canvas-core';
 type Shape = { id: string; type: 'line' | 'polyline' | 'rect' | 'circle'; points: Occt2DPoint[]; radius?: number; bulges?: number[]; layer: string; closed?: boolean; };
@@ -150,6 +150,15 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       editSessionRef.current = { command, stage: 0, ids: selected };
       setDynamicEntry('');
       setStatus(command + ': enter corner index,distance in drawing units.');
+      return;
+    }
+    if (editCommand === 'POLARARRAY' || editCommand === 'PATHARRAY') {
+      if (!selected.length) { setStatus(editCommand + ': select source entities first.'); return; }
+      editSessionRef.current = { command: editCommand, stage: 0, ids: selected };
+      setDynamicEntry('');
+      setStatus(editCommand === 'POLARARRAY'
+        ? 'POLAR ARRAY: enter centre-x,centre-y,item-count,total-angle.'
+        : 'PATH ARRAY: enter path-entity-id,item-count[,ALIGN]. Include the path in the selection.');
       return;
     }
     if (editCommand === 'ERASE' || editCommand === 'DELETE' || editCommand === 'E') {
@@ -692,12 +701,38 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     }
     const edit = editSessionRef.current;
     if (edit) {
-      const values = raw.split(',').map(value=>Number(value.trim()));
+      const rawParts = raw.split(',').map(value => value.trim());
+      const values = rawParts.map(value=>Number(value));
       if (edit.command==='RECTANGLE-WIDTH') {
         const width=Number(raw), length=edit.distance??0, base=edit.base;
         if(!base||!Number.isFinite(width)||width<=0){setStatus('Rectangle width must be greater than zero.');return;}
         const entity:Shape={id:'occt-'+crypto.randomUUID(),type:'rect',points:[base,{x:base.x+length,y:base.y+width}],layer:activeLayerRef.current,closed:true};
         publish([...shapesRef.current,entity]);editSessionRef.current=null;commandSessionRef.current=beginOcctCommand('rectangle');setDynamicEntry('');setStatus('Rectangle created from length and width.');render();return;
+      }
+      if (edit.command === 'POLARARRAY') {
+        const center = values.length === 4 ? { x: values[0], y: values[1] } : null;
+        const count = Number(values[2]), angle = Number(values[3]);
+        if (!center || !Number.isFinite(center.x) || !Number.isFinite(center.y)) {
+          setStatus('POLAR ARRAY format: centre-x,centre-y,item-count,total-angle.');
+          return;
+        }
+        try {
+          const next = polarArrayDraftEntities(shapesRef.current, edit.ids, center, count, angle, () => 'occt-' + crypto.randomUUID());
+          publish(next.map(entity => ({ ...entity, points: [...entity.points], ...(entity.bulges ? { bulges: [...entity.bulges] } : {}) })) as Shape[]);
+          editSessionRef.current = null; setDynamicEntry(''); setStatus('Polar array created with ' + count + ' items.');
+        } catch (error) { setStatus(error instanceof Error ? error.message : String(error)); }
+        render(); return;
+      }
+      if (edit.command === 'PATHARRAY') {
+        const pathId = rawParts[0] || '';
+        const count = Number(rawParts[1]);
+        const align = /^(ALIGN|YES|TRUE)$/i.test(rawParts[2] || '');
+        try {
+          const next = pathArrayDraftEntities(shapesRef.current, edit.ids, pathId, count, align, () => 'occt-' + crypto.randomUUID());
+          publish(next.map(entity => ({ ...entity, points: [...entity.points], ...(entity.bulges ? { bulges: [...entity.bulges] } : {}) })) as Shape[]);
+          editSessionRef.current = null; setDynamicEntry(''); setStatus('Path array created with ' + count + ' items.');
+        } catch (error) { setStatus(error instanceof Error ? error.message : String(error)); }
+        render(); return;
       }
       if (edit.command === 'FILLET' || edit.command === 'CHAMFER') {
         const cornerIndex = Number(values[0]);
