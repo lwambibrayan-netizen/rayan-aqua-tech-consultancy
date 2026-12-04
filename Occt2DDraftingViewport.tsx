@@ -1221,6 +1221,9 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     const onPointerMove=(event:PointerEvent)=>nativeCanvasHandlersRef.current.pointerMove(event as unknown as React.PointerEvent<HTMLCanvasElement>);
     const onPointerUp=(event:PointerEvent)=>nativeCanvasHandlersRef.current.pointerUp(event as unknown as ReactPointerEvent<HTMLCanvasElement>);
     const onPointerCancel=()=>nativeCanvasHandlersRef.current.pointerCancel();
+    const onMouseDown=(event:MouseEvent)=>nativeCanvasHandlersRef.current.pointerDown(event as unknown as ReactPointerEvent<HTMLCanvasElement>);
+    const onMouseMove=(event:MouseEvent)=>nativeCanvasHandlersRef.current.pointerMove(event as unknown as React.PointerEvent<HTMLCanvasElement>);
+    const onMouseUp=(event:MouseEvent)=>nativeCanvasHandlersRef.current.pointerUp(event as unknown as ReactPointerEvent<HTMLCanvasElement>);
     const onWheel=(event:WheelEvent)=>nativeCanvasHandlersRef.current.wheel(event as unknown as ReactWheelEvent<HTMLCanvasElement>);
     const onKeyDown=(event:KeyboardEvent)=>nativeCanvasHandlersRef.current.keyDown(event as unknown as React.KeyboardEvent<HTMLCanvasElement>);
     const onContextMenu=(event:MouseEvent)=>event.preventDefault();
@@ -1228,6 +1231,9 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     canvas.addEventListener('pointermove',onPointerMove);
     canvas.addEventListener('pointerup',onPointerUp);
     canvas.addEventListener('pointercancel',onPointerCancel);
+    canvas.addEventListener('mousedown',onMouseDown);
+    canvas.addEventListener('mousemove',onMouseMove);
+    canvas.addEventListener('mouseup',onMouseUp);
     canvas.addEventListener('wheel',onWheel,{passive:false});
     canvas.addEventListener('keydown',onKeyDown);
     canvas.addEventListener('contextmenu',onContextMenu);
@@ -1236,6 +1242,9 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       canvas.removeEventListener('pointermove',onPointerMove);
       canvas.removeEventListener('pointerup',onPointerUp);
       canvas.removeEventListener('pointercancel',onPointerCancel);
+      canvas.removeEventListener('mousedown',onMouseDown);
+      canvas.removeEventListener('mousemove',onMouseMove);
+      canvas.removeEventListener('mouseup',onMouseUp);
       canvas.removeEventListener('wheel',onWheel);
       canvas.removeEventListener('keydown',onKeyDown);
       canvas.removeEventListener('contextmenu',onContextMenu);
