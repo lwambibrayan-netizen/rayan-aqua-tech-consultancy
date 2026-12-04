@@ -22,6 +22,14 @@ describe('OCCT staged command geometry executor', () => {
     expect(spline.points[spline.points.length - 1]).toEqual({ x: 2, y: 0 });
   });
 
+  it('creates a visible point marker from one location', () => {
+    const marker = build('point', { location: { x: 2, y: 3 } });
+    expect(marker).toHaveLength(2);
+    expect(marker[0].type).toBe('line');
+    expect(marker[0].points).toEqual([{ x: 1.975, y: 3 }, { x: 2.025, y: 3 }]);
+    expect(marker[1].points).toEqual([{ x: 2, y: 2.975 }, { x: 2, y: 3.025 }]);
+  });
+
   it('creates circle, length-width rectangle, and regular polygon geometry', () => {
     expect(build('circle', { center: { x: 2, y: 3 }, radius: 5 })[0]).toMatchObject({ type: 'circle', radius: 5 });
     expect(build('rectangle', { corner: { x: 1, y: 2 }, length: 8, width: 4 })[0].points).toEqual([{ x: 1, y: 2 }, { x: 9, y: 6 }]);
