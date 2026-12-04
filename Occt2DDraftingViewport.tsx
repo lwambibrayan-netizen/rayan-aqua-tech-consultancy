@@ -1000,16 +1000,16 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
       if (dx + dy < 6) {
         selectedIdsRef.current = new Set(selectAtPoint(shapesRef.current as CanvasShape[], drag.end, viewRef.current.scale, 10));
       } else {
-        const width=canvasRef.current!.clientWidth,height=canvasRef.current!.clientHeight;
-        const screenStart=worldToScreen(drag.start,width,height),screenEnd=worldToScreen(drag.end,width,height);
-        const screenShapes=(shapesRef.current as CanvasShape[]).map(shape=>({...shape,
-          points:shape.points.map(point=>worldToScreen(point,width,height)),
-          ...(shape.type==='circle'?{radius:(shape.radius??0)*viewRef.current.scale}:{})
-        }));
-        const tolerance=3;
-        const paddedStart={x:screenStart.x+(screenEnd.x>=screenStart.x?-tolerance:tolerance),y:screenStart.y+(screenEnd.y>=screenStart.y?-tolerance:tolerance)};
-        const paddedEnd={x:screenEnd.x+(screenEnd.x>=screenStart.x?tolerance:-tolerance),y:screenEnd.y+(screenEnd.y>=screenStart.y?tolerance:-tolerance)};
-        selectedIdsRef.current = new Set(selectByWindow(screenShapes,paddedStart,paddedEnd));
+        // Keep selection geometry in model space. Transforming every entity to screen
+        // pixels before testing mixed window/crossing selection made the result depend
+        // on viewport rounding and could miss valid objects at fractional zoom levels.
+        // The selection rectangle and entities are already expressed in the same
+        // authoritative drawing coordinate system here.
+        selectedIdsRef.current = new Set(selectByWindow(
+          shapesRef.current as CanvasShape[],
+          drag.start,
+          drag.end,
+        ));
       }
       selectionDragRef.current = null; setSelectionVersion(value => value + 1);
       targetWindow.parent.postMessage({ type: 'AQUACAD_SELECTION_SYNC', selectedIds: [...selectedIdsRef.current] }, window.location.origin);
