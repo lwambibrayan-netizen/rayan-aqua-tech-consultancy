@@ -161,7 +161,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
           next=rectangularArrayDraftEntities(shapesRef.current,ids,Number(result.values.rows),Number(result.values.columns),Number(result.values.rowSpacing),Number(result.values.columnSpacing),()=> 'occt-'+crypto.randomUUID());
         }
         publish(next.map(entity=>({...entity,points:[...entity.points],...(entity.bulges?{bulges:[...entity.bulges]}:{}),...(entity.ellipse?{ellipse:{...entity.ellipse,center:{...entity.ellipse.center}}}:{})})) as Shape[]);
-        setStatus(result.commandId.toUpperCase()+' completed: '+(next.length-shapesRef.current.length)+' new entity/entities.');
+        setStatus(result.commandId.toUpperCase()+' completed for '+ids.length+' selected object(s).');
       } catch(error){setStatus(error instanceof Error?error.message:String(error));}
       return true;
     }
@@ -398,13 +398,16 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, on
     if(definition&&interpreterEdits.includes(definition.id)){
       if(lockedSelected.length){setStatus('Cannot modify entities on locked layer(s): '+[...new Set(lockedSelected.map(shape=>shape.layer))].join(', '));return;}
       let session=beginAquaCadCommand(definition);
+      let seededComplete=false;
       if(selected.length){
         const seeded=advanceAquaCadCommand(session,selected.join(','));
         if(seeded.status==='prompt')session=seeded.session;
+        else if(seeded.status==='complete')seededComplete=true;
         else if(seeded.status==='error'){setStatus(seeded.message);return;}
       }
       aquaSessionRef.current=session;commandSessionRef.current=null;editSessionRef.current=null;
       toolRef.current='select';setTool('select');setDynamicEntry('');
+      if(seededComplete){advanceDrawingCommand('ENTER');return;}
       setStatus(session.prompt+(session.command.steps[session.stepIndex]?.kind==='selection'?' — select objects, then press Enter':'.'));
       return;
     }
