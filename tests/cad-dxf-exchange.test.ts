@@ -4,6 +4,7 @@ import { createDraftingDocument } from '../cad-drafting';
 import { exportDraftingDxf, importDraftingDxf } from '../cad-dxf';
 import { getEngineeringBlock, instantiateEngineeringBlock } from '../cad-object-library';
 import { validateCadEntities } from '../cad-editing';
+import { createWaterComponent, restoreWaterCadComponentsFromDxf, waterComponentToDxfShape } from '../water-cad';
 
 describe('structured DXF exchange', () => {
   it('imports an independently generated ezdxf R2010 drawing with transformed blocks', () => {
@@ -107,6 +108,23 @@ print(json.dumps({
     const imported = importDraftingDxf(exported);
     expect(imported.shapes).toHaveLength(1);
     expect(imported.shapes[0].engineeringData).toEqual(engineeringData);
+  });
+
+  it('round-trips complete water component identity, geometry and engineering properties through DXF', () => {
+    const pipe = createWaterComponent('pipe', 'PIPE-ROUNDTRIP-01', 100, 200);
+    pipe.geometry[1] = { x: 225.5, y: 200, z: 38.4, groundLevelM: 41.2, invertLevelM: 37.9 };
+    pipe.fromNodeId = 'J-01';
+    pipe.toNodeId = 'J-02';
+    pipe.properties.tag = 'RW-160-01';
+    pipe.properties.service = 'RAW_WATER';
+    pipe.properties.lineClass = 'PN16';
+    pipe.properties.hydraulicLengthM = 126.75;
+    pipe.properties.pumpCurvePoints = [{ flowM3h: 0, headM: 55 }, { flowM3h: 15, headM: 40 }];
+    const shape = waterComponentToDxfShape(pipe);
+    const imported = importDraftingDxf(exportDraftingDxf([shape], createDraftingDocument(), 1));
+    const restored = restoreWaterCadComponentsFromDxf(imported.shapes);
+    expect(restored).toHaveLength(1);
+    expect(restored[0]).toEqual(pipe);
   });
 
   it('gives a clear message for unsupported binary DXF files', () => {
