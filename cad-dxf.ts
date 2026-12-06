@@ -325,6 +325,7 @@ export function importDraftingDxf(source:string, metresPerDrawingUnit?:number, s
   const importIdPrefix=`${Date.now().toString(36)}-${Math.random().toString(36).slice(2,8)}`;
   const flush=()=>{
     if(!current)return;
+    const importedShapeCount=shapes.length;
     const v=current.values;
     const get=(code:string)=>v.find(p=>p[0]===code)?.[1];
     const num=(code:string)=>Number(get(code)||0);
@@ -389,6 +390,7 @@ export function importDraftingDxf(source:string, metresPerDrawingUnit?:number, s
     } else if(current.type==='POINT') {
       shapes.push({id,type:'circle',points:[{x:num('10'),y:num('20')}],radius:0.03,layer});
     } else warnings.push('Skipped unsupported DXF entity '+current.type+'.');
+    if(shapes.length>importedShapeCount){const importedShape=shapes[shapes.length-1];if(blockDefinitionId)importedShape.blockDefinitionId=blockDefinitionId;if(blockInstanceId)importedShape.blockInstanceId=blockInstanceId;if(blockName)importedShape.blockName=blockName;}
     current=null;
   };
   for(let i=start+1;i<pairs.length;i++){
@@ -408,6 +410,5 @@ export function importDraftingDxf(source:string, metresPerDrawingUnit?:number, s
     delete metadataShape.engineeringData?.__cadDocumentMetadata;
     if(metadataShape.engineeringData&&!Object.keys(metadataShape.engineeringData).length)delete metadataShape.engineeringData;
   }
-  for(const shape of shapes){if(blockDefinitionId)shape.blockDefinitionId=blockDefinitionId;if(blockInstanceId)shape.blockInstanceId=blockInstanceId;if(blockName)shape.blockName=blockName;}
   return {shapes,annotations,layerNames:[...layers],layers:importedLayers,warnings,metresPerDrawingUnit:detectedMetresPerDrawingUnit,...(documentMetadata?{documentMetadata}:{})};
 }
