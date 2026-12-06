@@ -251,8 +251,7 @@ export function exportDraftingDxf(shapes:DxfShape[], drafting:DraftingDocument, 
   for(const item of drafting.annotations){
     if(item.kind==='text') textEntity(model(item.at),item.text,item.heightMm*(Number(drafting.sheet.scale.split(':')[1])||100)/1000/metresPerDrawingUnit,item.layer,item.rotationDeg,item);
     else if(item.kind==='leader'){
-      const pts=item.points.map(model); annotationGraphic('LWPOLYLINE',['8',item.layer,'90',pts.length,'70','0']);
-      pts.forEach(p=>out.push('10',fmt(p.x),'20',fmt(p.y)));
+      const pts=item.points.map(model); annotationGraphic('LWPOLYLINE',['8',item.layer,'90',pts.length,'70','0',...pts.flatMap(p=>['10',fmt(p.x),'20',fmt(p.y)])]);
       const last=pts[pts.length-1]; textEntity({x:last.x+0.5,y:last.y+0.5},item.text,item.textHeightMm*(Number(drafting.sheet.scale.split(':')[1])||100)/1000/metresPerDrawingUnit,item.layer,0,item);
     } else if(item.kind==='radial'){
       const circle=item.circleId?shapes.find(shape=>shape.id===item.circleId&&shape.type==='circle'):undefined;
@@ -268,8 +267,7 @@ export function exportDraftingDxf(shapes:DxfShape[], drafting:DraftingDocument, 
       const sweep=((end-start+Math.PI*3)%tau)-Math.PI,radius=item.offsetM/metresPerDrawingUnit,arcPoints=Array.from({length:25},(_,i)=>({x:vertex.x+Math.cos(start+sweep*i/24)*radius,y:vertex.y+Math.sin(start+sweep*i/24)*radius}));
       annotationGraphic('LINE',['8',item.layer,'10',fmt(vertex.x),'20',fmt(vertex.y),'11',fmt(rayA.x),'21',fmt(rayA.y)]);
       annotationGraphic('LINE',['8',item.layer,'10',fmt(vertex.x),'20',fmt(vertex.y),'11',fmt(rayB.x),'21',fmt(rayB.y)]);
-      annotationGraphic('LWPOLYLINE',['8',item.layer,'90',String(arcPoints.length),'70','0']);
-      arcPoints.forEach(p=>out.push('10',fmt(p.x),'20',fmt(p.y)));
+      annotationGraphic('LWPOLYLINE',['8',item.layer,'90',String(arcPoints.length),'70','0',...arcPoints.flatMap(p=>['10',fmt(p.x),'20',fmt(p.y)])]);
       const degrees=measureAngularDimension(resolved)*180/Math.PI,middle=arcPoints[Math.floor(arcPoints.length/2)];
       textEntity(middle,degrees.toFixed(item.precision)+'°',2.5*(Number(drafting.sheet.scale.split(':')[1])||100)/1000/metresPerDrawingUnit,item.layer,0,item);
     } else {
