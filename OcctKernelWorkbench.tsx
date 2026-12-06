@@ -25,9 +25,10 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
   const [featureEditDraft,setFeatureEditDraft]=useState<Record<string,number>>({});
   const signature=(initialModels?.a??'')+'\u0000'+(initialModels?.b??'')+'\u0000'+(initialModels?.active??'a');
 
-  async function persistModels(a:ShapeHandle|null,b:ShapeHandle|null,nextActive:'a'|'b',nextDocument=parametricDocument) {
+  async function persistModels(a:ShapeHandle|null,b:ShapeHandle|null,nextActive:'a'|'b',nextDocument=parametricDocument,nextDrawingSvg='') {
     const [stepA,stepB]=await Promise.all([a?exportOcctStep(a):Promise.resolve(null),b?exportOcctStep(b):Promise.resolve(null)]);
-    const next={a:stepA,b:stepB,active:nextActive,technicalDrawingSvg,parametricDocument:nextDocument,featureModelIds:{...featureModelIdsRef.current}} as const;
+    setTechnicalDrawingSvg(nextDrawingSvg);
+    const next={a:stepA,b:stepB,active:nextActive,technicalDrawingSvg:nextDrawingSvg,parametricDocument:nextDocument,featureModelIds:{...featureModelIdsRef.current}} as const;
     lastRestoredRef.current=(stepA??'')+'\u0000'+(stepB??'')+'\u0000'+nextActive;
     onModelsChange?.(next);
   }
@@ -330,6 +331,7 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
       {parametricDocument.features.length===0
         ? <p className="muted" style={{fontSize:11}}>Create or import a solid to begin a persistent, replayable feature history.</p>
         : <div style={{display:'flex',gap:5,flexWrap:'wrap',marginTop:8}}>{parametricDocument.features.map(feature=><button key={feature.id} className={selectedFeatureId===feature.id?'primary-button':'secondary-button'} style={{fontSize:10,padding:'5px 8px'}} onClick={()=>{setSelectedFeatureId(feature.id);setFeatureEditDraft(Object.fromEntries(Object.entries(feature.parameters).filter((entry):entry is [string,number]=>typeof entry[1]==='number')));}}>{feature.name}</button>)}</div>}
+      {parametricDocument.assembly.length>0&&<div style={{display:'flex',gap:6,flexWrap:'wrap',marginTop:8}}>{parametricDocument.assembly.map(component=><span key={component.id} className="muted" style={{fontSize:10,border:'1px solid #d6e0dc',borderRadius:6,padding:'4px 7px'}}>{component.name} · X {component.transform.tx.toFixed(2)} m</span>)}</div>}
       {selectedFeatureId&&parametricDocument.features.some(feature=>feature.id===selectedFeatureId)&&<div style={{display:'flex',gap:8,flexWrap:'wrap',alignItems:'end',marginTop:10}}>
         {Object.entries(featureEditDraft).map(([key,value])=><label key={key} style={{display:'grid',gap:3,fontSize:10}}>{key}<input type="number" step="any" value={value} onChange={event=>setFeatureEditDraft(current=>({...current,[key]:Number(event.target.value)}))} style={{width:112}}/></label>)}
         <button className="secondary-button" disabled={busy||Object.keys(featureEditDraft).length===0} onClick={()=>void run(applyFeatureEdits)}>Apply parameters & rebuild</button>
