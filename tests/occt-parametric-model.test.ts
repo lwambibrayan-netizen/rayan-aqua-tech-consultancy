@@ -1,0 +1,50 @@
+import {describe,expect,it} from 'vitest';
+import {
+  addOcctAssemblyComponent,appendOcctFeature,createOcctParametricDocument,
+  updateOcctFeature,validateOcctParametricDocument,
+  type OcctFeature,type OcctAssemblyComponent,
+} from '../occt-parametric-model';
+const feature=(id:string,operation:OcctFeature['operation'],inputs:string[]=[]):OcctFeature=>({
+  id,name:id,operation,inputs,parameters:{widthM:2},createdAt:'2026-12-06T00:00:00.000Z',updatedAt:'2026-12-06T00:00:00.000Z',
+});
+describe('OCCT parametric model document',()=>{
+  it('validates an ordered feature dependency graph and active feature',()=>{
+    const document=createOcctParametricDocument();
+    const base=feature('BASE','box'),extrusion=feature('EXTRUSION','extrude',['BASE']);
+    const next=appendOcctFeature(appendOcctFeature(document,base),extrusion);
+    expect(validateOcctParametricDocument(next)).toEqual([]);
+    expect(next.revision).toBe(2);
+    expect(next.activeFeatureId).toBe('EXTRUSION');
+  });
+  it('rejects missing feature references and dependency cycles',()=>{
+    const document={...createOcctParametricDocument(),features:[
+      feature('A','extrude',['B']),feature('B','revolve',['A']),
+    ],activeFeatureId:'A'};
+    expect(validateOcctParametricDocument(document).map(issue=>issue.code)).toContain('FEATURE_CYCLE');
+    const missing={...document,features:[feature('A','extrude',['NO-SUCH-FEATURE'])]};
+    expect(validateOcctParametricDocument(missing).map(issue=>issue.code)).toContain('MISSING_FEATURE_INPUT');
+  });
+  it('rejects malformed driving constraints and assembly placements',()=>{
+    const base=feature('BASE','box');
+    const document={...createOcctParametricDocument(),features:[base],constraints:[
+      {id:'DIST-1',kind:'distance' as const,references:['BASE'],value:-2,driving:true},
+    ],assembly:[{
+      id:'PART-1',name:'Part 1',featureId:'BASE',transform:{tx:0,ty:0,tz:0,rx:0,ry:0,rz:Number.NaN},visible:true,fixed:false,
+    } as OcctAssemblyComponent]};
+    const codes=validateOcctParametricDocument(document).map(issue=>issue.code);
+    expect(codes).toContain('CONSTRAINT_DISTANCE');
+    expect(codes).toContain('ASSEMBLY_TRANSFORM');
+  });
+  it('supports feature parameter edits and assembly components as revisioned document changes',()=>{
+    const base=feature('BASE','box');
+    const withBase=appendOcctFeature(createOcctParametricDocument(),base);
+    const edited=updateOcctFeature(withBase,'BASE',{parameters:{widthM:4}});
+    expect(edited.revision).toBe(2);
+    expect(edited.features[0].parameters.widthM).toBe(4);
+    const component:OcctAssemblyComponent={id:'INSTANCE-1',name:'Pump housing',featureId:'BASE',transform:{tx:1,ty:0,tz:0,rx:0,ry:0,rz:0},visible:true,fixed:true};
+    const assembly=addOcctAssemblyComponent(edited,component);
+    expect(assembly.revision).toBe(3);
+    expect(assembly.assembly).toEqual([component]);
+    expect(validateOcctParametricDocument(assembly)).toEqual([]);
+  });
+});
