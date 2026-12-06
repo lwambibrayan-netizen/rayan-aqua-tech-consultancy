@@ -66,6 +66,31 @@ print(stream.getvalue(), end='')
     expect(JSON.parse(String(imported.documentMetadata?.cadBlockInstancesJson))).toEqual(blockInstances);
   });
 
+  it('round-trips associative dimensions, leaders, text and drafting standards without exploding annotation graphics', () => {
+    const drawing = createDraftingDocument();
+    drawing.dimensionStyle = { name:'ISO-TEST', textHeightMm:3, arrowSizeMm:2, extensionOffsetMm:1, extensionBeyondMm:1.5, textGapMm:1, precision:2, decimalSeparator:'.', zeroSuppress:'trailing', unit:'m', prefix:'', suffix:'', tolerance:{mode:'none',upper:0,lower:0} };
+    const annotations = [
+      { id:'DIM-ALIGNED', kind:'aligned' as const, layer:'DIMENSIONS', a:{x:0,y:0}, b:{x:4,y:3}, offsetM:0.5, precision:2, association:{a:{entityId:'BASE-LINE',pointIndex:0},b:{entityId:'BASE-LINE',pointIndex:1}} },
+      { id:'DIM-RADIAL', kind:'radial' as const, layer:'DIMENSIONS', circleId:'BASE-CIRCLE', center:{x:5,y:5}, radiusM:2, dimensionType:'radius' as const, leaderAngleRad:0.75, precision:2 },
+      { id:'DIM-ANGULAR', kind:'angular' as const, layer:'DIMENSIONS', vertex:{x:0,y:0}, rayA:{x:1,y:0}, rayB:{x:0,y:1}, offsetM:1, precision:1, association:{vertex:{entityId:'BASE-LINE',pointIndex:0},rayA:{entityId:'BASE-LINE',pointIndex:1},rayB:{entityId:'BASE-CIRCLE',pointIndex:0}} },
+      { id:'NOTE-1', kind:'text' as const, layer:'TEXT', at:{x:2,y:2}, text:'HDPE PN16', heightMm:2.5, rotationDeg:15 },
+      { id:'LEADER-1', kind:'leader' as const, layer:'TEXT', points:[{x:1,y:1},{x:2,y:2},{x:3,y:2.5}], text:'Valve chamber', textHeightMm:2.5, arrowSizeMm:2 },
+    ];
+    drawing.annotations.push(...annotations);
+    const sourceShapes = [
+      {id:'BASE-LINE',type:'line' as const,points:[{x:0,y:0},{x:4,y:0}],layer:'WATER_PIPE'},
+      {id:'BASE-CIRCLE',type:'circle' as const,points:[{x:5,y:5}],radius:2,layer:'WATER_VALVE'},
+    ];
+    const exported = exportDraftingDxf(sourceShapes, drawing, 1, { cadDimensionStyleJson: JSON.stringify(drawing.dimensionStyle), cadSheetJson: JSON.stringify(drawing.sheet), cadDraftingStandard: drawing.standard });
+    const imported = importDraftingDxf(exported);
+    expect(imported.shapes).toHaveLength(2);
+    expect(imported.annotations.map(item => item.kind)).toEqual(['aligned','radial','angular','text','leader']);
+    expect(imported.annotations.map(({id,...item}) => item)).toEqual(annotations.map(({id,...item}) => item));
+    expect(JSON.parse(String(imported.documentMetadata?.cadDimensionStyleJson))).toEqual(drawing.dimensionStyle);
+    expect(JSON.parse(String(imported.documentMetadata?.cadSheetJson))).toEqual(drawing.sheet);
+    expect(imported.documentMetadata?.cadDraftingStandard).toBe(drawing.standard);
+  });
+
   it('exports an R2000 drawing that passes an independent ezdxf audit', () => {
     const drawing = createDraftingDocument();
     drawing.annotations.push({ id:'AUDIT-TEXT', kind:'text', layer:'LABELS', at:{x:1500,y:2500}, text:'PIPE DN150', heightMm:2.5, rotationDeg:0 });
