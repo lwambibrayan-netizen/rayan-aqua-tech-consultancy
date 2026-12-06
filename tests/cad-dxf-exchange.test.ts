@@ -46,6 +46,26 @@ print(stream.getvalue(), end='')
     expect(validateCadEntities(imported.shapes)).toEqual([]);
   }, 15_000);
 
+  it('preserves editable block definitions, instance identity and source entity links in DXF XDATA', () => {
+    const drawing = createDraftingDocument();
+    const blockDefinitions = [{ id:'BLOCK-VALVE', name:'GATE_VALVE', basePoint:{x:0,y:0}, entities:[{id:'DEF-LINE',type:'line',points:[{x:0,y:0},{x:1,y:0}],layer:'0'}], createdAt:'2026-12-06T00:00:00.000Z', updatedAt:'2026-12-06T00:00:00.000Z', revision:2 }];
+    const blockInstances = [{ id:'INSTANCE-01', definitionId:'BLOCK-VALVE', name:'GATE_VALVE', entityIds:['VALVE-ENTITY-01'], insertion:{x:10,y:20}, rotationDeg:90, scaleX:2, scaleY:2 }];
+    const exported = exportDraftingDxf([{
+      id:'VALVE-ENTITY-01', type:'line', points:[{x:10,y:20},{x:10,y:22}], layer:'WATER_VALVES',
+      blockDefinitionId:'BLOCK-VALVE', blockInstanceId:'INSTANCE-01', blockName:'GATE_VALVE',
+    }], drawing, 1, {
+      cadBlockDefinitionsJson: JSON.stringify(blockDefinitions),
+      cadBlockInstancesJson: JSON.stringify(blockInstances),
+    });
+    const imported = importDraftingDxf(exported);
+    expect(imported.shapes[0].sourceEntityId).toBe('VALVE-ENTITY-01');
+    expect(imported.shapes[0].blockDefinitionId).toBe('BLOCK-VALVE');
+    expect(imported.shapes[0].blockInstanceId).toBe('INSTANCE-01');
+    expect(imported.shapes[0].blockName).toBe('GATE_VALVE');
+    expect(JSON.parse(String(imported.documentMetadata?.cadBlockDefinitionsJson))).toEqual(blockDefinitions);
+    expect(JSON.parse(String(imported.documentMetadata?.cadBlockInstancesJson))).toEqual(blockInstances);
+  });
+
   it('exports an R2000 drawing that passes an independent ezdxf audit', () => {
     const drawing = createDraftingDocument();
     drawing.annotations.push({ id:'AUDIT-TEXT', kind:'text', layer:'LABELS', at:{x:1500,y:2500}, text:'PIPE DN150', heightMm:2.5, rotationDeg:0 });
