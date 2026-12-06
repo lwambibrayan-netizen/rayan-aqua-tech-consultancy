@@ -442,15 +442,15 @@ if(window.__AQUACAD_EXTERNAL_ENGINE__){
 if(window.__AQUACAD_EXTERNAL_ENGINE__){
  window.addEventListener('message',event=>{if(event.source!==window.parent)return;const data=event.data||{};if(data.type==='AQUACAD_MENU_PICK'){const pick=window.__AQUACAD_MENU_PICK__;window.__AQUACAD_MENU_PICK__=null;if(typeof pick==='function')pick(Number(data.index));}else if(data.type==='AQUACAD_MENU_DISMISS'){window.__AQUACAD_MENU_PICK__=null;}});
 }
-if(window.__AQUACAD_EXTERNAL_ENGINE__){
+{
  const commandInput=$('ci');
- commandInput.addEventListener('keydown',event=>{
+ if(commandInput)commandInput.addEventListener('keydown',event=>{
   if(event.key==='Enter'){
    event.preventDefault();event.stopImmediatePropagation();
    const value=commandInput.value.trim();commandInput.value='';
-   // The shell and OCCT viewport share this iframe. Invoke the live
-   // viewport callback synchronously; use the parent bridge only if the
-   // viewport is between mounts and has not registered its callback yet.
+   // Command dispatch is a core V3 shell feature, not an optional external
+   // engine feature. Register it unconditionally so OCCT commands still work
+   // when the external-engine flag is initialized after this shell script.
    if(value){
      if(typeof window.__AQUACAD_OCCT_EXECUTE__==='function')window.__AQUACAD_OCCT_EXECUTE__(value);
      else window.parent.postMessage({type:'AQUACAD_INPUT',value},location.origin);
