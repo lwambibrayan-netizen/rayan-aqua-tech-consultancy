@@ -492,7 +492,7 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
     '0','ELLIPSE','8','EXT_TANK','10','1500','20','500','11','400','21','200','40','0.5','41','0','42',String(Math.PI*2),
     '0','TEXT','8','EXT_LABEL','10','1000','20','500','40','100','1','External valve','0','ENDSEC','0','EOF'].join('\n');
   await page.locator('input[accept=".dxf,.json"]').setInputFiles({ name: 'external-engineering.dxf', mimeType: 'application/dxf', buffer: Buffer.from(externalDxf) });
-  await expect(page.locator('.aquacad-shell .alert').first()).toContainText('Imported 3 drawing entities.');
+  await expect(page.locator('.aquacad-shell .alert').first()).toContainText('Imported 3 editable drawing entities and restored 0 water-network component records.');
   expect(await cadCanvas.locator('[data-shape-id]').count()).toBeGreaterThan(beforeExternalDxf);
   await ribbon.getByRole('tab', { name: 'Output' }).click();
   const dxfDownloadPromise = page.waitForEvent('download');
