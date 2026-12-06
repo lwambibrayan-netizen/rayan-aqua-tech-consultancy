@@ -1198,9 +1198,12 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         const value = String(data.value || '').trim();
         if ((cadEngineMode === 'cadcraft' || cadEngineMode === 'occt') && view === '2d') {
           if (value && cadEngineMode === 'occt') {
-            const occtHost=v3FrameRef.current?.contentWindow as (Window & {__AQUACAD_OCCT_EXECUTE__?: (command:string)=>void}) | null;
-            if(occtHost?.__AQUACAD_OCCT_EXECUTE__) occtHost.__AQUACAD_OCCT_EXECUTE__(value);
-            else v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_CADCRAFT_COMMAND',text:value},window.location.origin);
+            // Use the same-origin message bridge for every command. Calling the
+            // iframe global directly races the React portal lifecycle: the shell
+            // can retain a stale callback while the OCCT viewport is remounted.
+            // The viewport owns the message listener and resolves the latest
+            // execute callback, so command sessions survive selection/render updates.
+            v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_CADCRAFT_COMMAND',text:value},window.location.origin);
           } else if(value) {
             v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_CADCRAFT_COMMAND',text:value},window.location.origin);
           }
