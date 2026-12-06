@@ -226,6 +226,46 @@ print(stream.getvalue(), end='')
     expect(restored[0]).toEqual(tee);
   });
 
+  it('restores edited bend and reducer centreline geometry from DXF while retaining engineering properties', () => {
+    for (const kind of ['bend','reducer'] as const) {
+      const component = createWaterComponent(kind, kind.toUpperCase()+'-EDITED', 10, 20);
+      component.geometry[0] = {x:10,y:20,z:31.2,groundLevelM:33.4,invertLevelM:30.8};
+      component.geometry[1] = {x:12,y:20,z:30.9,groundLevelM:32.8,invertLevelM:30.5};
+      component.properties.nominalDiameterMm = 160;
+      const shape = waterComponentToDxfShape(component);
+      shape.points = [{x:15000,y:25000},{x:18000,y:27000}];
+      const [restored] = restoreWaterCadComponentsFromDxf([shape], 0.001);
+      expect(restored.geometry).toEqual([
+        {x:15,y:25,z:31.2,groundLevelM:33.4,invertLevelM:30.8},
+        {x:18,y:27,z:30.9,groundLevelM:32.8,invertLevelM:30.5},
+      ]);
+      expect(restored.properties.nominalDiameterMm).toBe(160);
+    }
+  });
+
+  it('merges edited tee branches into one updated fitting while retaining vertex elevations', () => {
+    const tee = createWaterComponent('tee', 'TEE-EDITED-01', 100, 200);
+    tee.geometry = [
+      {x:100,y:200,z:12,groundLevelM:14,invertLevelM:11},
+      {x:125,y:200,z:11.8,groundLevelM:13.8,invertLevelM:10.8},
+      {x:100,y:225,z:11.6,groundLevelM:13.5,invertLevelM:10.6},
+    ];
+    const base = waterComponentToDxfShape(tee);
+    const branchEntities = [[0,1],[0,2],[1,2]].map(([start,end],index) => ({
+      ...base, id:'TEE-EDITED-BRANCH-'+index, type:'polyline' as const,
+      points:[tee.geometry[start],tee.geometry[end]].map(point=>({x:point.x,y:point.y})),
+      engineeringData:{...base.engineeringData},
+    }));
+    branchEntities[0].points[1] = {x:130,y:205};
+    branchEntities[2].points[0] = {x:130,y:205};
+    const [restored] = restoreWaterCadComponentsFromDxf(branchEntities);
+    expect(restored.geometry).toEqual([
+      {x:100,y:200,z:12,groundLevelM:14,invertLevelM:11},
+      {x:130,y:205,z:11.8,groundLevelM:13.8,invertLevelM:10.8},
+      {x:100,y:225,z:11.6,groundLevelM:13.5,invertLevelM:10.6},
+    ]);
+  });
+
   it('applies edited DXF pipe plan coordinates while retaining surveyed elevations and specifications', () => {
     const pipe = createWaterComponent('pipe', 'PIPE-EDITED-01', 1, 2);
     pipe.geometry[0] = { x: 1, y: 2, z: 39.5, groundLevelM: 42.1, invertLevelM: 39.1 };
