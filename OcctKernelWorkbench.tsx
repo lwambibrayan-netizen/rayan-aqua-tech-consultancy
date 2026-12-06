@@ -125,7 +125,7 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     setTechnicalDrawingSvg(svg);
     const [stepA,stepB]=await Promise.all([shapeA?exportOcctStep(shapeA):Promise.resolve(null),shapeB?exportOcctStep(shapeB):Promise.resolve(null)]);
     const next={a:stepA,b:stepB,active,technicalDrawingSvg:svg} as const;
-    lastRestoredRef.current=(stepA??'')+'\\u0000'+(stepB??'')+'\\u0000'+active;
+    lastRestoredRef.current=(stepA??'')+'\u0000'+(stepB??'')+'\u0000'+active;
     onModelsChange?.(next);
     setMessage('Generated Front, Top, Right and Isometric views using OCCT hidden-line projection. The SVG is saved with this 3D model.');
   }
