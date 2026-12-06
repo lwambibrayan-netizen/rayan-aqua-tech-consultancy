@@ -152,6 +152,7 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[commandRequest?.token]);
 
+  useEffect(()=>{setTechnicalDrawingSvg(initialModels?.technicalDrawingSvg??'');},[initialModels?.technicalDrawingSvg]);
   useEffect(()=>{
     const host=hostRef.current;if(!host)return;
     const scene=new THREE.Scene();scene.background=new THREE.Color('#f2f6f5');sceneRef.current=scene;
