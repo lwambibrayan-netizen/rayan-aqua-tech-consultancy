@@ -126,7 +126,8 @@ export function waterComponentToDxfShape(component: WaterCadComponent): WaterCad
   };
 }
 
-export function waterComponentFromDxfShape(shape: DxfShape): WaterCadComponent | null {
+export function waterComponentFromDxfShape(shape: DxfShape, metresPerDrawingUnit = 1): WaterCadComponent | null {
+  if (!Number.isFinite(metresPerDrawingUnit) || metresPerDrawingUnit <= 0) throw new Error('DXF water-component calibration must be positive.');
   const serialized = shape.engineeringData?.componentJson;
   if (typeof serialized !== 'string') return null;
   let parsed: unknown;
@@ -142,11 +143,18 @@ export function waterComponentFromDxfShape(shape: DxfShape): WaterCadComponent |
     if (value !== undefined && (typeof value !== 'number' || !Number.isFinite(value))) throw new Error('Invalid '+key+' value in water metadata on DXF entity '+shape.id+'.');
   }
   if (component.properties.pumpCurvePoints?.some(point => !Number.isFinite(point.flowM3h) || !Number.isFinite(point.headM))) throw new Error('Invalid pump curve in water metadata on DXF entity '+shape.id+'.');
+  // The DXF geometry is authoritative for plan position. Keep elevations and
+  // engineering specifications from XDATA while accepting edits made in CAD.
+  if (component.kind === 'pipe' && shape.type === 'polyline' && shape.points.length >= 2) {
+    component.geometry = shape.points.map((point,index) => ({ ...(component.geometry[index] || {}), x:point.x*metresPerDrawingUnit, y:point.y*metresPerDrawingUnit }));
+  } else if (shape.type === 'circle' && shape.points[0]) {
+    component.geometry = [{ ...(component.geometry[0] || {}), x:shape.points[0].x*metresPerDrawingUnit, y:shape.points[0].y*metresPerDrawingUnit }, ...component.geometry.slice(1)];
+  }
   return component;
 }
 
-export function restoreWaterCadComponentsFromDxf(shapes: readonly DxfShape[]): WaterCadComponent[] {
-  return shapes.map(waterComponentFromDxfShape).filter((component): component is WaterCadComponent => component !== null);
+export function restoreWaterCadComponentsFromDxf(shapes: readonly DxfShape[], metresPerDrawingUnit = 1): WaterCadComponent[] {
+  return shapes.map(shape => waterComponentFromDxfShape(shape,metresPerDrawingUnit)).filter((component): component is WaterCadComponent => component !== null);
 }
 
 export type WaterCadDocument = {
