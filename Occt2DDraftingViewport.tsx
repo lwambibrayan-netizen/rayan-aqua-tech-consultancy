@@ -817,7 +817,8 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       pathsRef.current = geometry.edgePaths.map(path => [...path]);
       setGeometryReady(true);
       if (previous) await previous();
-      setStatus('OCCT generated ' + geometry.edgeCount + ' analytic drawing edges.');
+      // A geometry rebuild can finish after a user command. Do not overwrite
+      // the command's completion/prompt status with this background diagnostic.
     }).catch(error => {
       if (!cancelled) setStatus('OCCT geometry error: ' + (error instanceof Error ? error.message : String(error)));
     });
