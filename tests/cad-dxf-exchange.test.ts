@@ -83,6 +83,32 @@ print(json.dumps({
     expect(audit.layers).toContain('VALVES');
   });
 
+  it('preserves AquaCAD water-engineering metadata in DXF XDATA across an external round trip', () => {
+    const engineeringData = {
+      componentId: 'PIPE-001',
+      kind: 'pipe',
+      tag: 'W-001',
+      material: 'HDPE',
+      nominalDiameterMm: 160,
+      internalDiameterMm: 141,
+      pressureClass: 'PN16',
+      designPressureBar: 16,
+      hydraulicLengthM: 125.5,
+      invertInletM: 42.1,
+      invertOutletM: 40.8,
+      service: 'POTABLE_WATER',
+    };
+    const source = [{
+      id: 'PIPE-001', type: 'polyline' as const,
+      points: [{x:0,y:0},{x:125.5,y:0}], layer: 'WATER_PIPE', engineeringData,
+    }];
+    const exported = exportDraftingDxf(source, createDraftingDocument(), 1);
+    expect(exported).toContain('1001\\nRAYANAQUA_WATER');
+    const imported = importDraftingDxf(exported);
+    expect(imported.shapes).toHaveLength(1);
+    expect(imported.shapes[0].engineeringData).toEqual(engineeringData);
+  });
+
   it('gives a clear message for unsupported binary DXF files', () => {
     expect(()=>importDraftingDxf('AutoCAD Binary DXF\r\n\u001a\u0000')).toThrow('Binary DXF is not supported');
   });
