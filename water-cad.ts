@@ -154,7 +154,15 @@ export function waterComponentFromDxfShape(shape: DxfShape, metresPerDrawingUnit
 }
 
 export function restoreWaterCadComponentsFromDxf(shapes: readonly DxfShape[], metresPerDrawingUnit = 1): WaterCadComponent[] {
-  return shapes.map(shape => waterComponentFromDxfShape(shape,metresPerDrawingUnit)).filter((component): component is WaterCadComponent => component !== null);
+  const restored = new Map<string, WaterCadComponent>();
+  for (const shape of shapes) {
+    const component = waterComponentFromDxfShape(shape, metresPerDrawingUnit);
+    if (component && !restored.has(component.id)) restored.set(component.id, component);
+  }
+  // Multi-branch fittings (notably tees) are represented by several editable
+  // DXF entities carrying the same engineering record. Restore one network
+  // component per stable component ID, not one duplicate per visual branch.
+  return [...restored.values()];
 }
 
 export type WaterCadDocument = {
