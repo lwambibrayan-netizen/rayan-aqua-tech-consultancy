@@ -448,10 +448,13 @@ if(window.__AQUACAD_EXTERNAL_ENGINE__){
   if(event.key==='Enter'){
    event.preventDefault();event.stopImmediatePropagation();
    const value=commandInput.value.trim();commandInput.value='';
-   // Always route command-line input through the host message bridge. The
-   // viewport can be remounted while this shell persists; invoking a cached
-   // iframe global here can leave command execution bound to a stale session.
-   if(value)window.parent.postMessage({type:'AQUACAD_INPUT',value},location.origin);
+   // The shell and OCCT viewport share this iframe. Invoke the live
+   // viewport callback synchronously; use the parent bridge only if the
+   // viewport is between mounts and has not registered its callback yet.
+   if(value){
+     if(typeof window.__AQUACAD_OCCT_EXECUTE__==='function')window.__AQUACAD_OCCT_EXECUTE__(value);
+     else window.parent.postMessage({type:'AQUACAD_INPUT',value},location.origin);
+   }
   }
  },true);
 }
