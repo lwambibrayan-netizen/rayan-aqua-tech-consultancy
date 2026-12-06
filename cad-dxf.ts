@@ -348,16 +348,25 @@ export function importDraftingDxf(source:string, metresPerDrawingUnit?:number, s
     const blockInstanceId=typeof engineeringData?.__cadBlockInstanceId==='string'?engineeringData.__cadBlockInstanceId:undefined;
     const blockName=typeof engineeringData?.__cadBlockName==='string'?engineeringData.__cadBlockName:undefined;
     const sourceEntityId=typeof engineeringData?.__cadSourceEntityId==='string'?engineeringData.__cadSourceEntityId:undefined;
-    if(engineeringData){delete engineeringData.__cadBlockDefinitionId;delete engineeringData.__cadBlockInstanceId;delete engineeringData.__cadBlockName;delete engineeringData.__cadSourceEntityId;}
-    if(current.type==='LINE') shapes.push({id,type:'line',points:[{x:num('10'),y:num('20')},{x:num('11'),y:num('21')}],layer,...(engineeringData?{engineeringData}:{})});
+    const annotationGraphic=engineeringData?.__cadAnnotationGraphic===true;
+    const annotationJson=typeof engineeringData?.__cadAnnotationJson==='string'?engineeringData.__cadAnnotationJson:undefined;
+    if(engineeringData){delete engineeringData.__cadBlockDefinitionId;delete engineeringData.__cadBlockInstanceId;delete engineeringData.__cadBlockName;delete engineeringData.__cadSourceEntityId;delete engineeringData.__cadAnnotationGraphic;delete engineeringData.__cadAnnotationJson;}
+    if(current.type==='LINE') { if(!annotationGraphic)shapes.push({id,type:'line',points:[{x:num('10'),y:num('20')},{x:num('11'),y:num('21')}],layer,...(engineeringData?{engineeringData}:{})}); }
     else if(current.type==='CIRCLE') shapes.push({id,type:'circle',points:[{x:num('10'),y:num('20')}],radius:num('40'),layer,...(engineeringData?{engineeringData}:{})});
     else if(current.type==='LWPOLYLINE'){
       const points:{x:number;y:number}[]=[],bulges:number[]=[];let x:number|null=null;
       v.forEach(([code,value])=>{if(code==='10')x=Number(value);else if(code==='20'&&x!==null){points.push({x,y:Number(value)});bulges.push(0);x=null;}else if(code==='42'&&bulges.length)bulges[bulges.length-1]=Number(value);});
-      if(points.length>1){if((num('70')&1)===1)points.push({...points[0]});shapes.push({id,type:'polyline',points,bulges,layer,...(engineeringData?{engineeringData}:{})});}
+      if(points.length>1&&!annotationGraphic){if((num('70')&1)===1)points.push({...points[0]});shapes.push({id,type:'polyline',points,bulges,layer,...(engineeringData?{engineeringData}:{})});}
     } else if(current.type==='TEXT'||current.type==='MTEXT'){
       const raw=v.filter(p=>p[0]==='3'||p[0]==='1').map(p=>p[1]).join('');
-      annotations.push({id,kind:'text',layer,at:{x:num('10')*effectiveMetresPerDrawingUnit,y:num('20')*effectiveMetresPerDrawingUnit},text:raw.replace(/\\P/g,'\n'),heightMm:Math.max(0.5,num('40')*1000*effectiveMetresPerDrawingUnit/scaleDenominator),rotationDeg:num('50')});
+      if(annotationJson){
+        try{
+          const parsed=JSON.parse(annotationJson) as DraftAnnotation;
+          if(parsed&&typeof parsed==='object'&&['text','leader','radial','angular','linear','aligned'].includes(parsed.kind)&&typeof parsed.layer==='string'){
+            annotations.push({...parsed,id,layer} as DraftAnnotation);
+          } else warnings.push('Ignored invalid associative annotation metadata on '+id+'.');
+        }catch{warnings.push('Ignored malformed associative annotation metadata on '+id+'.');}
+      } else annotations.push({id,kind:'text',layer,at:{x:num('10')*effectiveMetresPerDrawingUnit,y:num('20')*effectiveMetresPerDrawingUnit},text:raw.replace(/\\P/g,'\n'),heightMm:Math.max(0.5,num('40')*1000*effectiveMetresPerDrawingUnit/scaleDenominator),rotationDeg:num('50')});
     } else if(current.type==='ARC'){
       const cx=num('10'),cy=num('20'),r=num('40'),a=num('50')*Math.PI/180,b=num('51')*Math.PI/180;
       let sweep=b-a;if(sweep<=0)sweep+=Math.PI*2;
