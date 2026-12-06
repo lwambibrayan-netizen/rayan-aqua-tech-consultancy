@@ -71,6 +71,7 @@ type Shape = {
   blockDefinitionId?: string;
   blockInstanceId?: string;
   blockName?: string;
+  sourceEntityId?: string;
   annotation?: {kind:'text'|'dimension'|'leader';text:string;height:number;rotation?:number};
 };
 type Props = {
