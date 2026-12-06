@@ -1130,7 +1130,7 @@ test('Aqua auto-route creates a clearance-checked pipe and spool export uses the
 
 test('AquaCAD unified command interpreter executes MOVE and preserves undo/redo transactions',async({page})=>{
   test.setTimeout(180_000);
-  await prepareWorkspace(page);
+  const workspace=await prepareWorkspace(page);
   await page.goto('/?cadEngine=occt');
   await page.getByRole('button',{name:/Projects/}).first().click();
   await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
