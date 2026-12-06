@@ -7,7 +7,7 @@ import {
   importOcctStep, inspectOcctShape, releaseOcctShape,
   tessellateOcctShape, renderOcctTechnicalDrawing, rebuildOcctFeatureGraph, type KernelShapeInfo,
 } from './occt-kernel';
-import { appendOcctFeature, createOcctParametricDocument, updateOcctFeature, type OcctFeature, type OcctFeatureOperation, type OcctParametricDocument } from './occt-parametric-model';
+import { addOcctAssemblyComponent, appendOcctFeature, createOcctParametricDocument, updateOcctFeature, type OcctFeature, type OcctFeatureOperation, type OcctParametricDocument } from './occt-parametric-model';
 
 export type SavedOcctModels = Readonly<{a:string|null;b:string|null;active:'a'|'b';technicalDrawingSvg?:string;parametricDocument?:OcctParametricDocument;featureModelIds?:{a:string|null;b:string|null}}>;
 type Props = { initialModels?:SavedOcctModels|null; onModelsChange?:(models:SavedOcctModels)=>void; commandRequest?:{name:string;token:number}|null };
@@ -152,6 +152,36 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
       setShapeA(shape);setShapeB(null);setActive('a');
       setMessage('STEP model imported, checked and saved into the drawing state. Save the drawing to persist it to this project.');
     });
+  }
+  async function addSelectedFeatureToAssembly() {
+    if(!selectedFeatureId||!parametricDocument.features.some(feature=>feature.id===selectedFeatureId))throw new Error('Select an existing feature to add to the assembly.');
+    const sourceFeature=parametricDocument.features.find(feature=>feature.id===selectedFeatureId)!;
+    const index=parametricDocument.assembly.length;
+    const transform={tx:index*2,ty:0,tz:0,rx:0,ry:0,rz:0};
+    const rotate=makeFeature('rotate',{rxRad:transform.rx,ryRad:transform.ry,rzRad:transform.rz},[selectedFeatureId]);
+    let nextDocument=appendOcctFeature(parametricDocument,rotate);
+    const translate=makeFeature('translate',{txM:transform.tx,tyM:transform.ty,tzM:transform.tz},[rotate.id]);
+    nextDocument=appendOcctFeature(nextDocument,translate);
+    const component={id:'OCCT-ASSEMBLY-'+Date.now(),name:sourceFeature.name+' instance '+(index+1),featureId:selectedFeatureId,instanceFeatureId:translate.id,transform,visible:true,fixed:false};
+    nextDocument=addOcctAssemblyComponent(nextDocument,component);
+    const compound=makeFeature('compound',{},nextDocument.assembly.map(item=>item.instanceFeatureId||item.featureId));
+    nextDocument=appendOcctFeature(nextDocument,compound);
+    const rebuilt=await rebuildOcctFeatureGraph(nextDocument),assemblyShape=rebuilt.get(compound.id);
+    if(!assemblyShape){await Promise.all([...rebuilt.values()].map(shape=>releaseOcctShape(shape)));throw new Error('OCCT did not create the assembly compound.');}
+    try{
+      const inspected=await showShape(assemblyShape);
+      if(!inspected.valid)throw new Error('The assembly compound failed OCCT B-rep validity checks.');
+    }catch(error){
+      await Promise.all([...rebuilt.values()].map(shape=>releaseOcctShape(shape)));
+      throw error;
+    }
+    await Promise.all([...rebuilt.values()].filter(shape=>shape!==assemblyShape).map(shape=>releaseOcctShape(shape)));
+    if(shapeA)await releaseOcctShape(shapeA);if(shapeB)await releaseOcctShape(shapeB);
+    setShapeA(assemblyShape);setShapeB(null);setActive('a');
+    setParametricDocument(nextDocument);setSelectedFeatureId(compound.id);setFeatureEditDraft({});
+    featureModelIdsRef.current={a:compound.id,b:null};
+    await persistModels(assemblyShape,null,'a',nextDocument);
+    setMessage('Added '+component.name+' to the OCCT assembly. Component identity and placement are stored in the project feature document.');
   }
   async function applyFeatureEdits() {
     if(!selectedFeatureId)throw new Error('Select a feature from the model history first.');
@@ -303,6 +333,7 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
       {selectedFeatureId&&parametricDocument.features.some(feature=>feature.id===selectedFeatureId)&&<div style={{display:'flex',gap:8,flexWrap:'wrap',alignItems:'end',marginTop:10}}>
         {Object.entries(featureEditDraft).map(([key,value])=><label key={key} style={{display:'grid',gap:3,fontSize:10}}>{key}<input type="number" step="any" value={value} onChange={event=>setFeatureEditDraft(current=>({...current,[key]:Number(event.target.value)}))} style={{width:112}}/></label>)}
         <button className="secondary-button" disabled={busy||Object.keys(featureEditDraft).length===0} onClick={()=>void run(applyFeatureEdits)}>Apply parameters & rebuild</button>
+        <button className="secondary-button" disabled={busy||!selectedFeatureId} onClick={()=>void run(addSelectedFeatureToAssembly)}>Add selected feature to assembly ({parametricDocument.assembly.length})</button>
       </div>}
     </div>
     {technicalDrawingSvg&&<div style={{marginTop:10,border:'1px solid #cbd9d5',borderRadius:8,background:'#f5f7f6',overflow:'auto'}}><div style={{padding:'7px 10px',fontSize:11,fontWeight:600}}>OCCT-generated technical drawing · hidden edges dashed</div><div style={{padding:8}} dangerouslySetInnerHTML={{__html:technicalDrawingSvg}}/></div>}
