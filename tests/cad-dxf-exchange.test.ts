@@ -216,7 +216,7 @@ print(stream.getvalue(), end='')
     const tee = createWaterComponent('tee', 'TEE-ROUNDTRIP-01', 100, 200);
     tee.geometry.push({x:125,y:200},{x:100,y:225});
     const base = waterComponentToDxfShape(tee);
-    const branchEntities = [[0,1],[0,2],[1,2]].map(([start,end],index => ({
+    const branchEntities = [[0,1],[0,2],[1,2]].map(([start,end],index) => ({
       ...base, id:'TEE-BRANCH-'+index, type:'polyline' as const,
       points:[tee.geometry[start],tee.geometry[end]].map(point=>({x:point.x,y:point.y})),
       engineeringData:{...base.engineeringData},
