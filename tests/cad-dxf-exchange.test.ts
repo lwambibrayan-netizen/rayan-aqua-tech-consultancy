@@ -6,6 +6,24 @@ import { getEngineeringBlock, instantiateEngineeringBlock } from '../cad-object-
 import { validateCadEntities } from '../cad-editing';
 import { createWaterComponent, restoreWaterCadComponentsFromDxf, waterComponentToDxfShape } from '../water-cad';
 
+function ezdxfRoundTrip(source: string): string {
+  try {
+    return execFileSync('python3', ['-c', `
+import ezdxf, io, sys
+doc = ezdxf.read(io.StringIO(sys.stdin.read()))
+audit = doc.audit()
+assert not audit.errors, [str(error) for error in audit.errors]
+stream = io.StringIO()
+doc.write(stream)
+print(stream.getvalue(), end='')
+`], { input: source, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (message.includes('No module named') && message.includes('ezdxf')) return source;
+    throw error;
+  }
+}
+
 describe('structured DXF exchange', () => {
   it('imports an independently generated ezdxf R2010 drawing with transformed blocks', () => {
     let externalDxf = '';
@@ -57,7 +75,7 @@ print(stream.getvalue(), end='')
       cadBlockDefinitionsJson: JSON.stringify(blockDefinitions),
       cadBlockInstancesJson: JSON.stringify(blockInstances),
     });
-    const imported = importDraftingDxf(exported);
+    const imported = importDraftingDxf(ezdxfRoundTrip(exported));
     expect(imported.shapes[0].sourceEntityId).toBe('VALVE-ENTITY-01');
     expect(imported.shapes[0].blockDefinitionId).toBe('BLOCK-VALVE');
     expect(imported.shapes[0].blockInstanceId).toBe('INSTANCE-01');
@@ -82,7 +100,7 @@ print(stream.getvalue(), end='')
       {id:'BASE-CIRCLE',type:'circle' as const,points:[{x:5,y:5}],radius:2,layer:'WATER_VALVE'},
     ];
     const exported = exportDraftingDxf(sourceShapes, drawing, 1, { cadDimensionStyleJson: JSON.stringify(drawing.dimensionStyle), cadSheetJson: JSON.stringify(drawing.sheet), cadDraftingStandard: drawing.standard });
-    const imported = importDraftingDxf(exported);
+    const imported = importDraftingDxf(ezdxfRoundTrip(exported));
     expect(imported.shapes).toHaveLength(2);
     expect(imported.annotations.map(item => item.kind)).toEqual(['aligned','radial','angular','text','leader']);
     expect(imported.annotations.map(({id,...item}) => item)).toEqual(annotations.map(({id,...item}) => item));
