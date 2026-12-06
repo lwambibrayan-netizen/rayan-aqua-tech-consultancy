@@ -593,6 +593,14 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await kernelPanel.getByRole('button', { name: 'Create 2 m box' }).click();
   await expect(kernelPanel.getByText(/Valid OpenCascade solid/)).toBeVisible({ timeout: 60_000 });
   await expect(kernelPanel.getByText('8.0000 m³')).toBeVisible({ timeout: 60_000 });
+  await kernelPanel.getByLabel('widthM').fill('3');
+  await kernelPanel.getByRole('button', { name: /Apply parameters & rebuild/ }).click();
+  await expect(kernelPanel.getByText('12.0000 m³')).toBeVisible({ timeout: 60_000 });
+  await kernelPanel.getByRole('button', { name: /Add selected feature to assembly/ }).click();
+  await expect(kernelPanel.getByText(/1 solid\(s\)/)).toBeVisible({ timeout: 60_000 });
+  await kernelPanel.getByRole('button', { name: 'Generate 4-view drawing' }).click();
+  await expect(kernelPanel.getByText(/OCCT-generated technical drawing/)).toBeVisible({ timeout: 60_000 });
+  await expect(kernelPanel.locator('svg').last()).toContainText('FRONT');
   await kernelPanel.getByRole('button', { name: 'Create cylinder' }).click();
   await expect(kernelPanel.getByText(/Operand B loaded/)).toBeVisible({ timeout: 60_000 });
   await kernelPanel.getByRole('button', { name: 'Cut', exact: true }).click();
