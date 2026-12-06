@@ -153,6 +153,30 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
       setMessage('STEP model imported, checked and saved into the drawing state. Save the drawing to persist it to this project.');
     });
   }
+  async function applyFeatureEdits() {
+    if(!selectedFeatureId)throw new Error('Select a feature from the model history first.');
+    const nextDocument=updateOcctFeature(parametricDocument,selectedFeatureId,{parameters:featureEditDraft});
+    const rebuilt=await rebuildOcctFeatureGraph(nextDocument);
+    const nextA=featureModelIdsRef.current.a?rebuilt.get(featureModelIdsRef.current.a)??null:null;
+    const nextB=featureModelIdsRef.current.b?rebuilt.get(featureModelIdsRef.current.b)??null:null;
+    if(!nextA&&!nextB){await Promise.all([...rebuilt.values()].map(shape=>releaseOcctShape(shape)));throw new Error('The edited feature graph did not produce a saved model operand.');}
+    const nextActive: 'a'|'b'=active==='a'?(nextA?'a':'b'):(nextB?'b':'a');
+    const selected=nextActive==='a'?(nextA??nextB):(nextB??nextA);
+    try{
+      if(selected)await showShape(selected);
+    }catch(error){
+      await Promise.all([...rebuilt.values()].map(shape=>releaseOcctShape(shape)));
+      throw error;
+    }
+    const retained=new Set([nextA,nextB].filter((shape):shape is ShapeHandle=>!!shape));
+    await Promise.all([...rebuilt.values()].filter(shape=>!retained.has(shape)).map(shape=>releaseOcctShape(shape)));
+    if(shapeA&&shapeA!==nextA&&shapeA!==nextB)await releaseOcctShape(shapeA);
+    if(shapeB&&shapeB!==nextA&&shapeB!==nextB)await releaseOcctShape(shapeB);
+    setShapeA(nextA);setShapeB(nextB);setActive(nextActive);
+    setParametricDocument(nextDocument);
+    await persistModels(nextA,nextB,nextActive,nextDocument);
+    setMessage('Parametric feature rebuilt successfully. Downstream operations were replayed from the edited feature history.');
+  }
   async function generateTechnicalDrawing() {
     const shape=activeShape();if(!shape)throw new Error('Create or import a solid before generating a technical drawing.');
     const svg=await renderOcctTechnicalDrawing(shape,{width:340,height:250,padding:18,deflectionMm:0.8});
@@ -187,6 +211,7 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
   },[commandRequest?.token]);
 
   useEffect(()=>{setTechnicalDrawingSvg(initialModels?.technicalDrawingSvg??'');},[initialModels?.technicalDrawingSvg]);
+  useEffect(()=>{if(initialModels?.parametricDocument){setParametricDocument(initialModels.parametricDocument);setSelectedFeatureId(initialModels.parametricDocument.activeFeatureId);setFeatureEditDraft({});}featureModelIdsRef.current=initialModels?.featureModelIds??{a:null,b:null};},[initialModels?.parametricDocument,initialModels?.featureModelIds]);
   useEffect(()=>{
     const host=hostRef.current;if(!host)return;
     const scene=new THREE.Scene();scene.background=new THREE.Color('#f2f6f5');sceneRef.current=scene;
@@ -268,6 +293,18 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
       <label className="secondary-button" style={{cursor:'pointer'}}>Import STEP<input ref={stepFileRef} type="file" accept=".step,.stp,application/step" hidden disabled={busy} onChange={event=>{void importFile(event.target.files?.[0]);event.currentTarget.value='';}}/></label>
     </div>
     <div ref={hostRef} style={{height:300,minHeight:240,width:'100%',overflow:'hidden',borderRadius:8,border:'1px solid #d6e0dc'}}/>
+    <div style={{marginTop:10,padding:10,border:'1px solid #cbd9d5',borderRadius:8}}>
+      <div style={{display:'flex',justifyContent:'space-between',gap:8,alignItems:'center',flexWrap:'wrap'}}>
+        <strong>Parametric feature history</strong><span className="muted" style={{fontSize:10}}>Revision {parametricDocument.revision} · {parametricDocument.features.length} feature(s)</span>
+      </div>
+      {parametricDocument.features.length===0
+        ? <p className="muted" style={{fontSize:11}}>Create or import a solid to begin a persistent, replayable feature history.</p>
+        : <div style={{display:'flex',gap:5,flexWrap:'wrap',marginTop:8}}>{parametricDocument.features.map(feature=><button key={feature.id} className={selectedFeatureId===feature.id?'primary-button':'secondary-button'} style={{fontSize:10,padding:'5px 8px'}} onClick={()=>{setSelectedFeatureId(feature.id);setFeatureEditDraft(Object.fromEntries(Object.entries(feature.parameters).filter((entry):entry is [string,number]=>typeof entry[1]==='number')));}}>{feature.name}</button>)}</div>}
+      {selectedFeatureId&&parametricDocument.features.some(feature=>feature.id===selectedFeatureId)&&<div style={{display:'flex',gap:8,flexWrap:'wrap',alignItems:'end',marginTop:10}}>
+        {Object.entries(featureEditDraft).map(([key,value])=><label key={key} style={{display:'grid',gap:3,fontSize:10}}>{key}<input type="number" step="any" value={value} onChange={event=>setFeatureEditDraft(current=>({...current,[key]:Number(event.target.value)}))} style={{width:112}}/></label>)}
+        <button className="secondary-button" disabled={busy||Object.keys(featureEditDraft).length===0} onClick={()=>void run(applyFeatureEdits)}>Apply parameters & rebuild</button>
+      </div>}
+    </div>
     {technicalDrawingSvg&&<div style={{marginTop:10,border:'1px solid #cbd9d5',borderRadius:8,background:'#f5f7f6',overflow:'auto'}}><div style={{padding:'7px 10px',fontSize:11,fontWeight:600}}>OCCT-generated technical drawing · hidden edges dashed</div><div style={{padding:8}} dangerouslySetInnerHTML={{__html:technicalDrawingSvg}}/></div>}
     {info&&<div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(115px,1fr))',gap:7,marginTop:10}}>
       {[['Volume',info.volumeM3.toFixed(4)+' m³'],['Surface',info.surfaceAreaM2.toFixed(4)+' m²'],['Solids',String(info.solidCount)],['Faces',String(info.faceCount)],['Edges',String(info.edgeCount)],['Vertices',String(info.vertexCount)]].map(([label,value])=><div key={label} style={{background:'#f4f7f6',padding:8,borderRadius:7}}><div className="muted" style={{fontSize:10}}>{label}</div><strong style={{fontSize:12}}>{value}</strong></div>)}
