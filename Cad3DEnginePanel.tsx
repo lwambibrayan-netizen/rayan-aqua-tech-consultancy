@@ -4610,7 +4610,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
             targetWindow={shellViewportElement.ownerDocument.defaultView!}
             initialShapes={shapes}
             initialDocumentStore={initialData?.occtDocumentStore}
-            onShapesChange={next => setShapes(next)}
+            onShapesChange={setShapes}
             onSave={documentStore => { void saveDrawingRef.current(documentStore); }}
           />,
           shellViewportElement
