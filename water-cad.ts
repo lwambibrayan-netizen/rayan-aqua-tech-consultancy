@@ -134,8 +134,14 @@ export function waterComponentFromDxfShape(shape: DxfShape): WaterCadComponent |
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Invalid water component metadata on DXF entity '+shape.id+'.');
   const component = parsed as WaterCadComponent;
   const validKinds: WaterComponentKind[] = ['pipe','bend','tee','reducer','valve','pump','tank','chamber','hydrant','meter','air-valve','washout','reservoir','source','junction'];
-  if (typeof component.id !== 'string' || !validKinds.includes(component.kind) || !Array.isArray(component.geometry) || !component.properties || typeof component.properties.tag !== 'string') throw new Error('Incomplete water component metadata on DXF entity '+shape.id+'.');
-  if (component.geometry.some(point => !point || !Number.isFinite(point.x) || !Number.isFinite(point.y))) throw new Error('Invalid water component coordinates on DXF entity '+shape.id+'.');
+  if (typeof component.id !== 'string' || !component.id.trim() || !validKinds.includes(component.kind) || !Array.isArray(component.geometry) || component.geometry.length < 1 || !component.properties || typeof component.properties.tag !== 'string' || !component.properties.tag.trim()) throw new Error('Incomplete water component metadata on DXF entity '+shape.id+'.');
+  if (component.geometry.some(point => !point || !Number.isFinite(point.x) || !Number.isFinite(point.y) || (point.z !== undefined && !Number.isFinite(point.z)) || (point.groundLevelM !== undefined && !Number.isFinite(point.groundLevelM)) || (point.invertLevelM !== undefined && !Number.isFinite(point.invertLevelM)))) throw new Error('Invalid water component coordinates or elevations on DXF entity '+shape.id+'.');
+  const numericProperties: (keyof WaterEngineeringProperties)[] = ['nominalDiameterMm','internalDiameterMm','designPressureBar','roughness','minorLossCoefficient','invertInletM','invertOutletM','coverDepthM','groundStartM','groundEndM','externalDiameterMm','rotationDeg','fittingLengthM','fittingRunLengthM','fittingBranchLengthM','hydraulicLengthM','bendAngleDeg','bendRadiusM','branchDiameterMm','outletDiameterMm','valveSetting','pumpDutyFlowM3h','pumpDutyHeadM','pumpEfficiencyPct','pumpSpeedMultiplier','hydraulicElevationM','hydraulicHeadM','emitterCoefficient','pumpPowerKw','tankCapacityM3','tankOperatingLevelM','tankMinLevelM','tankMaxLevelM','tankMinVolumeM3','tankDiameterM','chamberLengthM','chamberWidthM','chamberDepthM','flowM3h','velocityMinMs','velocityMaxMs'];
+  for (const key of numericProperties) {
+    const value = component.properties[key];
+    if (value !== undefined && (typeof value !== 'number' || !Number.isFinite(value))) throw new Error('Invalid '+key+' value in water metadata on DXF entity '+shape.id+'.');
+  }
+  if (component.properties.pumpCurvePoints?.some(point => !Number.isFinite(point.flowM3h) || !Number.isFinite(point.headM))) throw new Error('Invalid pump curve in water metadata on DXF entity '+shape.id+'.');
   return component;
 }
 
