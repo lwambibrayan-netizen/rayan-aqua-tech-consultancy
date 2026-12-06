@@ -16,7 +16,7 @@ export type OcctModelConstraint = Readonly<{
 }>;
 export type OcctAssemblyTransform = Readonly<{ tx:number;ty:number;tz:number;rx:number;ry:number;rz:number }>;
 export type OcctAssemblyComponent = Readonly<{
-  id:string; name:string; featureId:string; parentId?:string;
+  id:string; name:string; featureId:string; instanceFeatureId?:string; parentId?:string;
   transform:OcctAssemblyTransform; visible:boolean; fixed:boolean; color?:string;
 }>;
 export type OcctParametricDocument = Readonly<{
@@ -59,6 +59,7 @@ export function validateOcctParametricDocument(document:OcctParametricDocument):
     if(!component.id.trim()||componentById.has(component.id))issues.push({code:'ASSEMBLY_ID',message:'Assembly component IDs must be unique and non-empty.',entityId:component.id});
     componentById.set(component.id,component);
     if(!featureById.has(component.featureId))issues.push({code:'ASSEMBLY_FEATURE',message:'Assembly component references a missing feature.',entityId:component.id});
+    if(component.instanceFeatureId&&!featureById.has(component.instanceFeatureId))issues.push({code:'ASSEMBLY_INSTANCE_FEATURE',message:'Assembly placement references a missing transformed feature.',entityId:component.id});
     if(![component.transform.tx,component.transform.ty,component.transform.tz,component.transform.rx,component.transform.ry,component.transform.rz].every(finite))issues.push({code:'ASSEMBLY_TRANSFORM',message:'Assembly transforms must contain finite metre/radian values.',entityId:component.id});
   }
   for(const component of document.assembly)if(component.parentId&&!componentById.has(component.parentId))issues.push({code:'ASSEMBLY_PARENT',message:'Assembly parent does not exist.',entityId:component.id});
