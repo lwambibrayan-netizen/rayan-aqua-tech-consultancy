@@ -258,17 +258,17 @@ export function exportDraftingDxf(shapes:DxfShape[], drafting:DraftingDocument, 
       const circle=item.circleId?shapes.find(shape=>shape.id===item.circleId&&shape.type==='circle'):undefined;
       const center=circle?.points[0]||model(item.center),radius=circle?.radius??item.radiusM/metresPerDrawingUnit,angle=item.leaderAngleRad;
       const edge={x:center.x+Math.cos(angle)*radius,y:center.y+Math.sin(angle)*radius},opposite={x:center.x-Math.cos(angle)*radius,y:center.y-Math.sin(angle)*radius};
-      if(item.dimensionType==='diameter')annotationGraphic('LINE',['8',item.layer,'10',fmt(opposite.x),'20',fmt(opposite.y),'11',fmt(edge.x),'21',fmt(edge.y)]));
-      else out.push(...emitEntity('LINE',['8',item.layer,'10',fmt(center.x),'20',fmt(center.y),'11',fmt(edge.x),'21',fmt(edge.y)]));
+      if(item.dimensionType==='diameter')annotationGraphic('LINE',['8',item.layer,'10',fmt(opposite.x),'20',fmt(opposite.y),'11',fmt(edge.x),'21',fmt(edge.y)]);
+      else annotationGraphic('LINE',['8',item.layer,'10',fmt(center.x),'20',fmt(center.y),'11',fmt(edge.x),'21',fmt(edge.y)]);
       const currentRadius=radius*metresPerDrawingUnit,label=(item.dimensionType==='radius'?'R ':'Ø ')+(item.dimensionType==='radius'?currentRadius:currentRadius*2).toFixed(item.precision);
       textEntity({x:edge.x+0.2,y:edge.y+0.2},label,2.5*(Number(drafting.sheet.scale.split(':')[1])||100)/1000/metresPerDrawingUnit,item.layer,0,item);
     } else if(item.kind==='angular'){
       const resolved=resolveAssociativeAngularDimension(item,shapes,metresPerDrawingUnit),vertex=model(resolved.vertex),rayA=model(resolved.rayA),rayB=model(resolved.rayB),start=Math.atan2(rayA.y-vertex.y,rayA.x-vertex.x);
       const end=Math.atan2(rayB.y-vertex.y,rayB.x-vertex.x),tau=Math.PI*2;
       const sweep=((end-start+Math.PI*3)%tau)-Math.PI,radius=item.offsetM/metresPerDrawingUnit,arcPoints=Array.from({length:25},(_,i)=>({x:vertex.x+Math.cos(start+sweep*i/24)*radius,y:vertex.y+Math.sin(start+sweep*i/24)*radius}));
-      out.push(...emitEntity('LINE',['8',item.layer,'10',fmt(vertex.x),'20',fmt(vertex.y),'11',fmt(rayA.x),'21',fmt(rayA.y)]));
-      out.push(...emitEntity('LINE',['8',item.layer,'10',fmt(vertex.x),'20',fmt(vertex.y),'11',fmt(rayB.x),'21',fmt(rayB.y)]));
-      annotationGraphic('LWPOLYLINE',['8',item.layer,'90',String(arcPoints.length),'70','0']));
+      annotationGraphic('LINE',['8',item.layer,'10',fmt(vertex.x),'20',fmt(vertex.y),'11',fmt(rayA.x),'21',fmt(rayA.y)]);
+      annotationGraphic('LINE',['8',item.layer,'10',fmt(vertex.x),'20',fmt(vertex.y),'11',fmt(rayB.x),'21',fmt(rayB.y)]);
+      annotationGraphic('LWPOLYLINE',['8',item.layer,'90',String(arcPoints.length),'70','0']);
       arcPoints.forEach(p=>out.push('10',fmt(p.x),'20',fmt(p.y)));
       const degrees=measureAngularDimension(resolved)*180/Math.PI,middle=arcPoints[Math.floor(arcPoints.length/2)];
       textEntity(middle,degrees.toFixed(item.precision)+'°',2.5*(Number(drafting.sheet.scale.split(':')[1])||100)/1000/metresPerDrawingUnit,item.layer,0,item);
@@ -278,10 +278,10 @@ export function exportDraftingDxf(shapes:DxfShape[], drafting:DraftingDocument, 
       const denominator=Number(drafting.sheet.scale.split(':')[1])||100,style=drafting.dimensionStyle;
       const extOffset=(style?.extensionOffsetMm||1)*denominator/1000/metresPerDrawingUnit,extBeyond=(style?.extensionBeyondMm||1.5)*denominator/1000/metresPerDrawingUnit;
       const e1={x:a.x+nx*extOffset,y:a.y+ny*extOffset},e2={x:b.x+nx*extOffset,y:b.y+ny*extOffset},e1End={x:p1.x+nx*extBeyond,y:p1.y+ny*extBeyond},e2End={x:p2.x+nx*extBeyond,y:p2.y+ny*extBeyond};
-      for(const [s,e] of [[e1,e1End],[e2,e2End],[p1,p2]]) out.push(...emitEntity('LINE',['8',item.layer,'10',fmt(s.x),'20',fmt(s.y),'11',fmt(e.x),'21',fmt(e.y)]));
+      for(const [s,e] of [[e1,e1End],[e2,e2End],[p1,p2]]) annotationGraphic('LINE',['8',item.layer,'10',fmt(s.x),'20',fmt(s.y),'11',fmt(e.x),'21',fmt(e.y)]);
       const arrow=(style?.arrowSizeMm||2.5)*denominator/1000/metresPerDrawingUnit,ux=dx/len,uy=dy/len;
       for(const [p,sign] of [[p1,1],[p2,-1]] as Array<[{x:number;y:number},number]>){
-        for(const side of [-1,1]){const end={x:p.x+ux*arrow*sign+nx*arrow*0.5*side,y:p.y+uy*arrow*sign+ny*arrow*0.5*side};out.push(...emitEntity('LINE',['8',item.layer,'10',fmt(p.x),'20',fmt(p.y),'11',fmt(end.x),'21',fmt(end.y)]));}
+        for(const side of [-1,1]){const end={x:p.x+ux*arrow*sign+nx*arrow*0.5*side,y:p.y+uy*arrow*sign+ny*arrow*0.5*side};annotationGraphic('LINE',['8',item.layer,'10',fmt(p.x),'20',fmt(p.y),'11',fmt(end.x),'21',fmt(end.y)]);}
       }
       const label=item.textOverride||((item.kind==='aligned'?Math.hypot(item.b.x-item.a.x,item.b.y-item.a.y):Math.abs(item.b.x-item.a.x)).toFixed(item.precision));
       textEntity({x:(p1.x+p2.x)/2,y:(p1.y+p2.y)/2},label,(style?.textHeightMm||2.5)*denominator/1000/metresPerDrawingUnit,item.layer,item.textRotationDeg||0,item);
