@@ -3,7 +3,7 @@
  */
 export type OcctFeatureOperation =
   | 'box' | 'cylinder' | 'sphere' | 'cone' | 'torus' | 'ellipsoid'
-  | 'import-step' | 'fuse' | 'cut' | 'common' | 'extrude' | 'revolve'
+  | 'import-step' | 'fuse' | 'cut' | 'common' | 'compound' | 'extrude' | 'revolve'
   | 'translate' | 'rotate' | 'scale' | 'mirror';
 export type OcctFeature = Readonly<{
   id: string; name: string; operation: OcctFeatureOperation; inputs: string[];
@@ -25,7 +25,7 @@ export type OcctParametricDocument = Readonly<{
 }>;
 export type OcctModelIssue = Readonly<{code:string;message:string;entityId?:string}>;
 const finite=(value:unknown):value is number=>typeof value==='number'&&Number.isFinite(value);
-const requiredInputs:Record<OcctFeatureOperation,number>={box:0,cylinder:0,sphere:0,cone:0,torus:0,ellipsoid:0,'import-step':0,fuse:2,cut:2,common:2,extrude:1,revolve:1,translate:1,rotate:1,scale:1,mirror:1};
+const requiredInputs:Record<OcctFeatureOperation,number>={box:0,cylinder:0,sphere:0,cone:0,torus:0,ellipsoid:0,'import-step':0,fuse:2,cut:2,common:2,compound:-1,extrude:1,revolve:1,translate:1,rotate:1,scale:1,mirror:1};
 export function createOcctParametricDocument():OcctParametricDocument {
   return {schemaVersion:1,revision:0,features:[],constraints:[],assembly:[],activeFeatureId:null};
 }
@@ -34,7 +34,8 @@ export function validateOcctParametricDocument(document:OcctParametricDocument):
   for(const feature of document.features){
     if(!feature.id.trim()||featureById.has(feature.id))issues.push({code:'FEATURE_ID',message:'Feature IDs must be unique and non-empty.',entityId:feature.id});
     featureById.set(feature.id,feature);
-    if(feature.inputs.length!==requiredInputs[feature.operation])issues.push({code:'FEATURE_INPUTS',message:feature.operation+' requires '+requiredInputs[feature.operation]+' input feature(s).',entityId:feature.id});
+    const required=requiredInputs[feature.operation];
+    if(required===-1?feature.inputs.length<1:feature.inputs.length!==required)issues.push({code:'FEATURE_INPUTS',message:feature.operation+(required===-1?' requires at least one':' requires '+required)+' input feature(s).',entityId:feature.id});
     for(const [key,value] of Object.entries(feature.parameters))if(typeof value==='number'&&!finite(value))issues.push({code:'FEATURE_PARAMETER',message:'Parameter '+key+' must be finite.',entityId:feature.id});
   }
   const visiting=new Set<string>(),visited=new Set<string>();
