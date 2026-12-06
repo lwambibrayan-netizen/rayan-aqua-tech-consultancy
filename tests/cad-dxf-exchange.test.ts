@@ -84,7 +84,7 @@ print(json.dumps({
     expect(audit.layers).toContain('VALVES');
   });
 
-  it('preserves AquaCAD water-engineering metadata in DXF XDATA across an external round trip', () => {
+  it('preserves AquaCAD engineering XDATA through an independent ezdxf read/write round trip', () => {
     const engineeringData = {
       componentId: 'PIPE-001',
       kind: 'pipe',
@@ -98,14 +98,36 @@ print(json.dumps({
       invertInletM: 42.1,
       invertOutletM: 40.8,
       service: 'POTABLE_WATER',
+      description: 'Maji ya kunywa — pipeline specification',
     };
     const source = [{
       id: 'PIPE-001', type: 'polyline' as const,
       points: [{x:0,y:0},{x:125.5,y:0}], layer: 'WATER_PIPE', engineeringData,
     }];
     const exported = exportDraftingDxf(source, createDraftingDocument(), 1);
-    expect(exported).toContain('1001\\nRAYANAQUA_WATER');
-    const imported = importDraftingDxf(exported);
+    let externalRoundTrip = '';
+    try {
+      externalRoundTrip = execFileSync('python3', ['-c', `
+import ezdxf, io, json, sys
+doc = ezdxf.read(io.StringIO(sys.stdin.read()))
+assert 'RAYANAQUA_WATER' in doc.appids
+entities = list(doc.modelspace())
+assert len(entities) == 1
+payload = entities[0].get_xdata('RAYANAQUA_WATER')
+serialized = ''.join(item.value for item in payload if item.code == 1000)
+metadata = json.loads(serialized)
+assert metadata['tag'] == 'W-001'
+assert metadata['description'] == 'Maji ya kunywa — pipeline specification'
+stream = io.StringIO()
+doc.write(stream)
+print(stream.getvalue(), end='')
+`], { input: exported, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (message.includes('No module named') && message.includes('ezdxf')) return;
+      throw error;
+    }
+    const imported = importDraftingDxf(externalRoundTrip);
     expect(imported.shapes).toHaveLength(1);
     expect(imported.shapes[0].engineeringData).toEqual(engineeringData);
   });
