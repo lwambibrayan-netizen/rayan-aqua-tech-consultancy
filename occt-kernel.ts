@@ -5,6 +5,7 @@
 import wasmAssetUrl from 'occt-wasm/dist/occt-wasm.wasm?url';
 import type { BoundingBox, Mesh, ShapeHandle, ShapeType, TessellateOptions } from 'occt-wasm';
 import type { OcctWorker as OcctWorkerInstance } from 'occt-wasm/worker';
+import { validateOcctParametricDocument, type OcctFeature, type OcctParametricDocument } from './occt-parametric-model';
 
 /** OCCT uses millimetres internally; the AquaCAD project model uses metres. */
 export const OCCT_INTERNAL_UNITS_PER_METRE = 1000;
@@ -211,6 +212,7 @@ export async function rebuildOcctFeatureGraph(document:OcctParametricDocument):P
         case 'rotate': result=await placeOcctShape(inputs[0],{tx:0,ty:0,tz:0,rx:number(feature,'rxRad',0),ry:number(feature,'ryRad',0),rz:number(feature,'rzRad',0)});break;
         case 'scale': result=await scaleOcctShape(inputs[0],number(feature,'factor'),{x:number(feature,'centerXM',0),y:number(feature,'centerYM',0),z:number(feature,'centerZM',0)});break;
         case 'mirror': result=await mirrorOcctShape(inputs[0],{x:number(feature,'pointXM',0),y:number(feature,'pointYM',0),z:number(feature,'pointZM',0)},{x:number(feature,'normalXM',1),y:number(feature,'normalYM',0),z:number(feature,'normalZM',0)});break;
+        default: throw new Error('Unsupported OCCT feature operation '+String(feature.operation)+'.');
       }
       const info=await inspectOcctShape(result);
       if(!info.valid){await releaseOcctShape(result);throw new Error('OCCT feature '+feature.name+' produced an invalid B-rep shape.');}
@@ -242,7 +244,7 @@ export type OcctTechnicalDrawingOptions=Readonly<{width?:number;height?:number;p
 export async function renderOcctTechnicalDrawing(shape:ShapeHandle,options:OcctTechnicalDrawingOptions={}):Promise<string> {
   const width=options.width??360,height=options.height??260,padding=options.padding??18,deflection=options.deflectionMm??1;
   if(![width,height,padding,deflection].every(Number.isFinite)||width<120||height<120||padding<4||deflection<=0)throw new Error('Technical drawing dimensions and deflection must be valid positive values.');
-  const kernel=await getOcctWorker(),info=await inspectOcctShape(shape);
+  const worker=await getOcctWorker(),kernel=worker.kernel,info=await inspectOcctShape(shape);
   const views=[
     {name:'FRONT',direction:{x:0,y:-1,z:0},xAxis:{x:1,y:0,z:0}},
     {name:'TOP',direction:{x:0,y:0,z:1},xAxis:{x:1,y:0,z:0}},
