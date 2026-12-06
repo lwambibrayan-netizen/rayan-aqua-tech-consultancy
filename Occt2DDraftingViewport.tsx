@@ -778,7 +778,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       }
     };
     targetWindow.addEventListener('message', listener);
-    setStatus('Open CASCADE 2D engine connected to the V3 command bridge.');
+    // Listener registration must not reset the active command prompt/status.
     return () => { targetWindow.removeEventListener('message', listener); if(host.__AQUACAD_OCCT_EXECUTE__===executeFromHost) delete host.__AQUACAD_OCCT_EXECUTE__; if(host.__AQUACAD_OCCT_POINTER__===pointerFromHost) delete host.__AQUACAD_OCCT_POINTER__; if(parentHost.__AQUACAD_OCCT_POINTER__===pointerFromHost) delete parentHost.__AQUACAD_OCCT_POINTER__; };
   }, [execute, onShapesChange, targetWindow]);
 
