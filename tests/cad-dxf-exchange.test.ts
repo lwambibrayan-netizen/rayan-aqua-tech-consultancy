@@ -149,6 +149,21 @@ print(stream.getvalue(), end='')
     expect(restored[0]).toEqual(pipe);
   });
 
+  it('applies edited DXF pipe plan coordinates while retaining surveyed elevations and specifications', () => {
+    const pipe = createWaterComponent('pipe', 'PIPE-EDITED-01', 1, 2);
+    pipe.geometry[0] = { x: 1, y: 2, z: 39.5, groundLevelM: 42.1, invertLevelM: 39.1 };
+    pipe.geometry[1] = { x: 3, y: 2, z: 38.5, groundLevelM: 41.2, invertLevelM: 38.1 };
+    pipe.properties.nominalDiameterMm = 160;
+    const editedShape = waterComponentToDxfShape(pipe);
+    editedShape.points = [{x:1500,y:2500},{x:4500,y:2500}];
+    const [restored] = restoreWaterCadComponentsFromDxf([editedShape], 0.001);
+    expect(restored.geometry).toEqual([
+      {x:1.5,y:2.5,z:39.5,groundLevelM:42.1,invertLevelM:39.1},
+      {x:4.5,y:2.5,z:38.5,groundLevelM:41.2,invertLevelM:38.1},
+    ]);
+    expect(restored.properties.nominalDiameterMm).toBe(160);
+  });
+
   it('gives a clear message for unsupported binary DXF files', () => {
     expect(()=>importDraftingDxf('AutoCAD Binary DXF\r\n\u001a\u0000')).toThrow('Binary DXF is not supported');
   });
