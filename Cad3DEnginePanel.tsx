@@ -12,7 +12,7 @@ import Occt2DDraftingViewport from './Occt2DDraftingViewport';
 import { createOcct2DDocumentStore, type Occt2DDocumentStore } from './occt-2d-document';
 import { createKJDrawProjectDocument, openKJDrawProjectDocument, importAquaCadShapes, exportAquaCadShapes, syncWaterCadShapes, waterCadToAquaCadShapes, type KJDrawProjectDocument } from './kjdraw-engine-adapter';
 import { isAquaCadNativeCommandInput, executeAquaCadNativeCommandInput } from './kjdraw-native-extensions';
-import { connectPipeEndpoints, createWaterComponent, component3dLength, componentPlanLength, type WaterCadComponent, type WaterCadDocument, type WaterComponentKind } from './water-cad';
+import { connectPipeEndpoints, createWaterComponent, component3dLength, componentPlanLength, restoreWaterCadComponentsFromDxf, waterComponentToDxfShape, type WaterCadComponent, type WaterCadDocument, type WaterComponentKind } from './water-cad';
 import { createDraftingDocument, makeAlignedDimension, makeLinearDimension, measureDimension, formatDimension, sheetDimensionsMm, validateDraftingDocument, findAssociativeAnchor, findAssociativeCircle, resolveAssociativeDimension, resolveAssociativeRadialDimension, resolveAssociativeAngularDimension, measureAngularDimension, type DraftingDocument, type DraftAnnotation, type DraftLayer } from './cad-drafting';
 import { exportDraftingDxf, importDraftingDxf, type DxfShape } from './cad-dxf';
 import { DIMENSION_STYLES, formatStyledDimension, validateDimensionStyle, appendDrawingRevision, type DimensionStyle } from './cad-dimension-standards';
@@ -1742,6 +1742,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
       let importedShapes: Shape[] = [];
       let importedAnnotations: DraftAnnotation[] = [];
       let importedLayers: DraftLayer[] = [];
+      let importedWaterComponents: WaterCadComponent[] = [];
       if (file.name.toLowerCase().endsWith('.json')) {
         const data = JSON.parse(text).shapes;
         if (!Array.isArray(data) || !data.length) throw new Error('No supported drawing entities in this file.');
@@ -1750,6 +1751,10 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         const imported = importDraftingDxf(text, calibratedMetresPerUnit ?? undefined, Number(drafting.sheet.scale.split(':')[1]) || 100);
         if (!imported.shapes.length && !imported.annotations.length) throw new Error('The DXF contains no supported drawing geometry or annotations.');
         if (!calibratedMetresPerUnit && imported.metresPerDrawingUnit !== null) setCalibratedMetresPerUnit(imported.metresPerDrawingUnit);
+        // Restore engineering records before assigning fresh drawing-entity IDs.
+        // The DXF geometry remains editable while the original network IDs,
+        // elevations, pipe specs, ports and EPANET properties are retained.
+        importedWaterComponents = restoreWaterCadComponentsFromDxf(imported.shapes);
         importedShapes = imported.shapes.map(shape => ({ ...shape, id: makeId() } as Shape));
         importedAnnotations = imported.annotations;
         importedLayers = imported.layers;
@@ -1766,9 +1771,16 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         setDrafting(current => ({ ...current, annotations: [...current.annotations, ...importedAnnotations] }));
       }
 
+      if (importedWaterComponents.length) {
+        setWaterCad(current => {
+          const existing = new Set(current.components.map(component => component.id));
+          const unique = importedWaterComponents.filter(component => !existing.has(component.id));
+          return { ...current, components: [...current.components, ...unique] };
+        });
+      }
       if (importedShapes.length) {
         setShapes(current => [...current, ...importedShapes]);
-        setMessage('Imported ' + importedShapes.length + ' drawing entities. OCCT will build the editable 2D geometry in the active drafting workspace.');
+        setMessage('Imported ' + importedShapes.length + ' editable drawing entities and restored ' + importedWaterComponents.length + ' water-network component records. OCCT will build the 2D geometry in the active drafting workspace.');
       } else {
         setMessage('Imported ' + importedAnnotations.length + ' text annotations. Save the project to persist them.');
       }
@@ -2577,11 +2589,16 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
     const metresPerUnit = calibratedMetresPerUnit || 1;
     const waterDrawing: DxfShape[] = waterCad.components.flatMap((component, index): DxfShape[] => {
       const toDrawingPoints = (points: {x:number;y:number}[]) => points.map(point => ({ x: point.x / metresPerUnit, y: point.y / metresPerUnit }));
-      if (component.kind === 'pipe') return [{ id: 'W-' + component.id, type: 'polyline' as const, points: toDrawingPoints(component.geometry), layer: waterLayerName(component.kind) }];
-      if (component.kind === 'bend') return [{ id: 'W-' + component.id, type: 'polyline' as const, points: toDrawingPoints(buildBendCentreline(component, 24)), layer: waterLayerName(component.kind) }];
-      if (component.kind === 'reducer') return [{ id: 'W-' + component.id, type: 'polyline' as const, points: toDrawingPoints(buildReducerCentreline(component)), layer: waterLayerName(component.kind) }];
-      if (component.kind === 'tee') return buildTeeCentreline(component).map((points, branch) => ({ id: 'W-' + component.id + '-' + branch, type: 'polyline' as const, points: toDrawingPoints(points), layer: waterLayerName(component.kind) }));
-      return [{ id: 'W-' + component.id + '-' + index, type: 'circle' as const, points: toDrawingPoints(component.geometry.slice(0, 1)), radius: 0.15 / metresPerUnit, layer: waterLayerName(component.kind) }];
+      const metadata = waterComponentToDxfShape(component).engineeringData;
+      const record = (id:string, points:{x:number;y:number}[], type:'polyline'|'circle'='polyline', radius?:number):DxfShape => ({
+        id, type, points:toDrawingPoints(points), ...(radius===undefined?{}:{radius:radius/metresPerUnit}),
+        layer:waterLayerName(component.kind), ...(metadata?{engineeringData:metadata}:{})
+      });
+      if (component.kind === 'pipe') return [record('W-' + component.id, component.geometry)];
+      if (component.kind === 'bend') return [record('W-' + component.id, buildBendCentreline(component, 24))];
+      if (component.kind === 'reducer') return [record('W-' + component.id, buildReducerCentreline(component))];
+      if (component.kind === 'tee') return buildTeeCentreline(component).map((points, branch) => record('W-' + component.id + '-' + branch, points, 'polyline'));
+      return [record('W-' + component.id + '-' + index, component.geometry.slice(0, 1), 'circle', 0.15)];
     });
     const occtAnnotations: DraftAnnotation[] = [];
     const drawingScaleDenominator=Number(drafting.sheet.scale.split(':')[1])||100;
