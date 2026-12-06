@@ -204,6 +204,7 @@ export async function rebuildOcctFeatureGraph(document:OcctParametricDocument):P
         case 'import-step': result=await importOcctStep(text(feature,'stepData'));break;
         case 'fuse': case 'cut': case 'common':
           result=await combineOcctShapes(feature.operation,inputs[0],inputs[1]);break;
+        case 'compound': result=await makeOcctCompound(inputs);break;
         case 'extrude': result=await extrudeOcctShape(inputs[0],{x:number(feature,'vectorXM'),y:number(feature,'vectorYM'),z:number(feature,'vectorZM')});break;
         case 'revolve': result=await revolveOcctShape(inputs[0],{x:number(feature,'pointXM',0),y:number(feature,'pointYM',0),z:number(feature,'pointZM',0)},{x:number(feature,'axisXM',0),y:number(feature,'axisYM',0),z:number(feature,'axisZM',1)},number(feature,'angleRad'));break;
         case 'translate': result=await placeOcctShape(inputs[0],{tx:number(feature,'txM'),ty:number(feature,'tyM'),tz:number(feature,'tzM'),rx:0,ry:0,rz:0});break;
