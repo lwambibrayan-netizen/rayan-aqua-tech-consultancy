@@ -1,7 +1,7 @@
 import { resolveAssociativeAngularDimension, measureAngularDimension, type DraftAnnotation, type DraftingDocument, type DraftLayer } from './cad-drafting';
 export type DxfEngineeringData = Record<string, string | number | boolean | null>;
-export type DxfShape = { id: string; type: 'line'|'polyline'|'rect'|'circle'; points: {x:number;y:number}[]; radius?: number; bulges?: number[]; ellipse?: { center:{x:number;y:number}; majorRadius:number; minorRadius:number; rotationRad:number }; layer: string; engineeringData?: DxfEngineeringData };
-export type DxfImportResult = { shapes: DxfShape[]; annotations: DraftAnnotation[]; layerNames: string[]; layers: DraftLayer[]; warnings: string[]; metresPerDrawingUnit: number | null };
+export type DxfShape = { id: string; type: 'line'|'polyline'|'rect'|'circle'; points: {x:number;y:number}[]; radius?: number; bulges?: number[]; ellipse?: { center:{x:number;y:number}; majorRadius:number; minorRadius:number; rotationRad:number }; layer: string; engineeringData?: DxfEngineeringData; blockDefinitionId?: string; blockInstanceId?: string; blockName?: string };
+export type DxfImportResult = { shapes: DxfShape[]; annotations: DraftAnnotation[]; layerNames: string[]; layers: DraftLayer[]; warnings: string[]; metresPerDrawingUnit: number | null; documentMetadata?: DxfEngineeringData };
 type Pair = [string,string];
 const fmt = (n:number) => Number.isFinite(n) ? String(Number(n.toPrecision(12))) : '0';
 const entity = (kind:string, values:(string|number)[], handle:string) => {
@@ -185,7 +185,7 @@ function sampleCatmullRom(points:{x:number;y:number}[],steps=8):{x:number;y:numb
   out.push({...points[points.length-1]});return out;
 }
 
-export function exportDraftingDxf(shapes:DxfShape[], drafting:DraftingDocument, metresPerDrawingUnit=1):string {
+export function exportDraftingDxf(shapes:DxfShape[], drafting:DraftingDocument, metresPerDrawingUnit=1, documentMetadata?:DxfEngineeringData):string {
   if(!Number.isFinite(metresPerDrawingUnit)||metresPerDrawingUnit<=0) throw new Error('A valid drawing calibration is required for DXF export.');
   const insunitFactors: Array<[number,number]> = [[0.0254,1],[0.3048,2],[1609.344,3],[0.001,4],[0.01,5],[1,6],[1000,7],[2.54e-8,8],[0.0000254,9],[0.9144,10],[1e-10,11],[1e-9,12],[1e-6,13],[0.1,14],[10,15],[100,16],[1e9,17],[149597870700,18],[9.460730472e15,19],[3.085677581e16,20]];
   const insunits=insunitFactors.find(([factor])=>Math.abs(factor-metresPerDrawingUnit)<1e-12)?.[1]??0;
@@ -208,11 +208,12 @@ export function exportDraftingDxf(shapes:DxfShape[], drafting:DraftingDocument, 
   out.push('0','ENDTAB','0','ENDSEC','0','SECTION','2','ENTITIES');
   let nextEntityHandle=4096;
   const emitEntity=(kind:string,values:(string|number)[])=>entity(kind,values,(nextEntityHandle++).toString(16).toUpperCase());
-  for(const shape of shapes){
+  for(const [shapeIndex,shape] of shapes.entries()){
     const layer=shape.layer||'0';
     const appendEngineeringXData=()=>{
-      if(!shape.engineeringData||!Object.keys(shape.engineeringData).length)return;
-      const serialized=JSON.stringify(shape.engineeringData);
+      const metadata={...(shape.engineeringData||{}),...(shape.blockDefinitionId?{__cadBlockDefinitionId:shape.blockDefinitionId}:{}),...(shape.blockInstanceId?{__cadBlockInstanceId:shape.blockInstanceId}:{}),...(shape.blockName?{__cadBlockName:shape.blockName}:{}),...(shapeIndex===0&&documentMetadata?{__cadDocumentMetadata:JSON.stringify(documentMetadata)}:{})};
+      if(!Object.keys(metadata).length)return;
+      const serialized=JSON.stringify(metadata);
       const encoder=new TextEncoder();
       if(encoder.encode(serialized).length>16000)throw new Error('Engineering metadata for '+shape.id+' exceeds the DXF XDATA limit.');
       out.push('1001','RAYANAQUA_WATER');
@@ -333,6 +334,10 @@ export function importDraftingDxf(source:string, metresPerDrawingUnit?:number, s
     const xdataJson=xdataIndex>=0?v.slice(xdataIndex+1).filter(([code])=>code==='1000').map(([,value])=>value).join(''):'';
     let engineeringData:DxfEngineeringData|undefined;
     if(xdataJson){try{const parsed=JSON.parse(xdataJson);if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed))engineeringData=parsed as DxfEngineeringData;else warnings.push('Ignored invalid RAYANAQUA_WATER metadata on '+id+'.');}catch{warnings.push('Ignored malformed RAYANAQUA_WATER metadata on '+id+'.');}}
+    const blockDefinitionId=typeof engineeringData?.__cadBlockDefinitionId==='string'?engineeringData.__cadBlockDefinitionId:undefined;
+    const blockInstanceId=typeof engineeringData?.__cadBlockInstanceId==='string'?engineeringData.__cadBlockInstanceId:undefined;
+    const blockName=typeof engineeringData?.__cadBlockName==='string'?engineeringData.__cadBlockName:undefined;
+    if(engineeringData){delete engineeringData.__cadBlockDefinitionId;delete engineeringData.__cadBlockInstanceId;delete engineeringData.__cadBlockName;}
     if(current.type==='LINE') shapes.push({id,type:'line',points:[{x:num('10'),y:num('20')},{x:num('11'),y:num('21')}],layer,...(engineeringData?{engineeringData}:{})});
     else if(current.type==='CIRCLE') shapes.push({id,type:'circle',points:[{x:num('10'),y:num('20')}],radius:num('40'),layer,...(engineeringData?{engineeringData}:{})});
     else if(current.type==='LWPOLYLINE'){
@@ -395,5 +400,14 @@ export function importDraftingDxf(source:string, metresPerDrawingUnit?:number, s
   if(!shapes.length&&!annotations.length)throw new Error('No supported LINE, CIRCLE, ARC, LWPOLYLINE, TEXT or MTEXT entities found.');
   const importedByName=new Set(importedLayers.map(layer=>layer.name.toUpperCase()));
   for(const name of layers)if(!importedByName.has(name.toUpperCase()))importedLayers.push({name,color:'#666666',lineType:'CONTINUOUS',lineWeightMm:0.18,visible:true,locked:false,plot:true});
-  return {shapes,annotations,layerNames:[...layers],layers:importedLayers,warnings,metresPerDrawingUnit:detectedMetresPerDrawingUnit};
+  const metadataShape=shapes.find(shape=>typeof shape.engineeringData?.__cadDocumentMetadata==='string');
+  let documentMetadata:DxfEngineeringData|undefined;
+  if(metadataShape){
+    try{const parsed=JSON.parse(String(metadataShape.engineeringData?.__cadDocumentMetadata));if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed))documentMetadata=parsed as DxfEngineeringData;else warnings.push('Ignored invalid AquaCAD document metadata.');}
+    catch{warnings.push('Ignored malformed AquaCAD document metadata.');}
+    delete metadataShape.engineeringData?.__cadDocumentMetadata;
+    if(metadataShape.engineeringData&&!Object.keys(metadataShape.engineeringData).length)delete metadataShape.engineeringData;
+  }
+  for(const shape of shapes){if(blockDefinitionId)shape.blockDefinitionId=blockDefinitionId;if(blockInstanceId)shape.blockInstanceId=blockInstanceId;if(blockName)shape.blockName=blockName;}
+  return {shapes,annotations,layerNames:[...layers],layers:importedLayers,warnings,metresPerDrawingUnit:detectedMetresPerDrawingUnit,...(documentMetadata?{documentMetadata}:{})};
 }
