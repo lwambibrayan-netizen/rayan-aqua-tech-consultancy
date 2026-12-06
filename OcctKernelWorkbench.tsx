@@ -5,10 +5,10 @@ import type { Mesh, ShapeHandle } from 'occt-wasm';
 import {
   combineOcctShapes, createOcctBox, createOcctCylinder, createOcctSphere, createOcctCone, createOcctTorus, createOcctEllipsoid, exportOcctStep,
   importOcctStep, inspectOcctShape, releaseOcctShape,
-  tessellateOcctShape, type KernelShapeInfo,
+  tessellateOcctShape, renderOcctTechnicalDrawing, type KernelShapeInfo,
 } from './occt-kernel';
 
-export type SavedOcctModels = Readonly<{a:string|null;b:string|null;active:'a'|'b'}>;
+export type SavedOcctModels = Readonly<{a:string|null;b:string|null;active:'a'|'b';technicalDrawingSvg?:string}>;
 type Props = { initialModels?:SavedOcctModels|null; onModelsChange?:(models:SavedOcctModels)=>void; commandRequest?:{name:string;token:number}|null };
 
 export default function OcctKernelWorkbench({initialModels,onModelsChange,commandRequest}:Props) {
@@ -17,11 +17,12 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
   const [shapeA,setShapeA]=useState<ShapeHandle|null>(null),[shapeB,setShapeB]=useState<ShapeHandle|null>(null);
   const [active,setActive]=useState<'a'|'b'>('a'),[mesh,setMesh]=useState<Mesh|null>(null);
   const [info,setInfo]=useState<KernelShapeInfo|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState('OpenCascade B-rep kernel is ready to initialize on demand.');
+  const [technicalDrawingSvg,setTechnicalDrawingSvg]=useState(initialModels?.technicalDrawingSvg??'');
   const signature=(initialModels?.a??'')+'\u0000'+(initialModels?.b??'')+'\u0000'+(initialModels?.active??'a');
 
   async function persistModels(a:ShapeHandle|null,b:ShapeHandle|null,nextActive:'a'|'b') {
     const [stepA,stepB]=await Promise.all([a?exportOcctStep(a):Promise.resolve(null),b?exportOcctStep(b):Promise.resolve(null)]);
-    const next={a:stepA,b:stepB,active:nextActive} as const;
+    const next={a:stepA,b:stepB,active:nextActive,technicalDrawingSvg} as const;
     lastRestoredRef.current=(stepA??'')+'\u0000'+(stepB??'')+'\u0000'+nextActive;
     onModelsChange?.(next);
   }
@@ -118,6 +119,21 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
       setMessage('STEP model imported, checked and saved into the drawing state. Save the drawing to persist it to this project.');
     });
   }
+  async function generateTechnicalDrawing() {
+    const shape=activeShape();if(!shape)throw new Error('Create or import a solid before generating a technical drawing.');
+    const svg=await renderOcctTechnicalDrawing(shape,{width:340,height:250,padding:18,deflectionMm:0.8});
+    setTechnicalDrawingSvg(svg);
+    const [stepA,stepB]=await Promise.all([shapeA?exportOcctStep(shapeA):Promise.resolve(null),shapeB?exportOcctStep(shapeB):Promise.resolve(null)]);
+    const next={a:stepA,b:stepB,active,technicalDrawingSvg:svg} as const;
+    lastRestoredRef.current=(stepA??'')+'\\u0000'+(stepB??'')+'\\u0000'+active;
+    onModelsChange?.(next);
+    setMessage('Generated Front, Top, Right and Isometric views using OCCT hidden-line projection. The SVG is saved with this 3D model.');
+  }
+  function downloadTechnicalDrawing() {
+    if(!technicalDrawingSvg)return;
+    const url=URL.createObjectURL(new Blob([technicalDrawingSvg],{type:'image/svg+xml'}));
+    const anchor=document.createElement('a');anchor.href=url;anchor.download='rayanaqua-technical-drawing.svg';anchor.click();URL.revokeObjectURL(url);
+  }
   async function downloadStep() {
     const shape=activeShape();if(!shape){setMessage('Create or import a solid first.');return;}
     await run(async()=>{
@@ -212,9 +228,12 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
       <button className="secondary-button" disabled={busy||!shapeA||!shapeB} onClick={()=>void run(()=>booleanOperation('cut'))}>Cut</button>
       <button className="secondary-button" disabled={busy||!shapeA||!shapeB} onClick={()=>void run(()=>booleanOperation('common'))}>Common</button>
       <button className="secondary-button" disabled={busy||!activeShape()||!info?.valid} onClick={()=>void downloadStep()}>Export STEP</button>
+      <button className="secondary-button" disabled={busy||!activeShape()||!info?.valid} onClick={()=>void run(generateTechnicalDrawing)}>Generate 4-view drawing</button>
+      <button className="secondary-button" disabled={!technicalDrawingSvg} onClick={downloadTechnicalDrawing}>Download SVG drawing</button>
       <label className="secondary-button" style={{cursor:'pointer'}}>Import STEP<input ref={stepFileRef} type="file" accept=".step,.stp,application/step" hidden disabled={busy} onChange={event=>{void importFile(event.target.files?.[0]);event.currentTarget.value='';}}/></label>
     </div>
     <div ref={hostRef} style={{height:300,minHeight:240,width:'100%',overflow:'hidden',borderRadius:8,border:'1px solid #d6e0dc'}}/>
+    {technicalDrawingSvg&&<div style={{marginTop:10,border:'1px solid #cbd9d5',borderRadius:8,background:'#f5f7f6',overflow:'auto'}}><div style={{padding:'7px 10px',fontSize:11,fontWeight:600}}>OCCT-generated technical drawing · hidden edges dashed</div><div style={{padding:8}} dangerouslySetInnerHTML={{__html:technicalDrawingSvg}}/></div>}
     {info&&<div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(115px,1fr))',gap:7,marginTop:10}}>
       {[['Volume',info.volumeM3.toFixed(4)+' m³'],['Surface',info.surfaceAreaM2.toFixed(4)+' m²'],['Solids',String(info.solidCount)],['Faces',String(info.faceCount)],['Edges',String(info.edgeCount)],['Vertices',String(info.vertexCount)]].map(([label,value])=><div key={label} style={{background:'#f4f7f6',padding:8,borderRadius:7}}><div className="muted" style={{fontSize:10}}>{label}</div><strong style={{fontSize:12}}>{value}</strong></div>)}
     </div>}
