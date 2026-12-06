@@ -154,15 +154,62 @@ export function waterComponentFromDxfShape(shape: DxfShape, metresPerDrawingUnit
 }
 
 export function restoreWaterCadComponentsFromDxf(shapes: readonly DxfShape[], metresPerDrawingUnit = 1): WaterCadComponent[] {
-  const restored = new Map<string, WaterCadComponent>();
+  if (!Number.isFinite(metresPerDrawingUnit) || metresPerDrawingUnit <= 0) throw new Error('DXF water-component calibration must be positive.');
+  const groups = new Map<string, DxfShape[]>();
   for (const shape of shapes) {
-    const component = waterComponentFromDxfShape(shape, metresPerDrawingUnit);
-    if (component && !restored.has(component.id)) restored.set(component.id, component);
+    const serialized = shape.engineeringData?.componentJson;
+    if (typeof serialized !== 'string') continue;
+    let id: string;
+    try {
+      const parsed = JSON.parse(serialized) as Partial<WaterCadComponent>;
+      if (typeof parsed.id !== 'string' || !parsed.id.trim()) throw new Error('missing component ID');
+      id = parsed.id;
+    } catch {
+      throw new Error('Invalid water engineering metadata on DXF entity '+shape.id+'.');
+    }
+    const group = groups.get(id) || [];
+    group.push(shape);
+    groups.set(id, group);
   }
-  // Multi-branch fittings (notably tees) are represented by several editable
-  // DXF entities carrying the same engineering record. Restore one network
-  // component per stable component ID, not one duplicate per visual branch.
-  return [...restored.values()];
+
+  const restored: WaterCadComponent[] = [];
+  for (const group of groups.values()) {
+    const component = waterComponentFromDxfShape(group[0], metresPerDrawingUnit);
+    if (!component) continue;
+    const toMetres = (point: {x:number;y:number}, index: number): WaterPoint => ({
+      ...(component.geometry[index] || {}), x: point.x * metresPerDrawingUnit, y: point.y * metresPerDrawingUnit,
+    });
+    const polylines = group.filter(shape => shape.type === 'polyline' && shape.points.length >= 2);
+    if (component.kind === 'tee' && polylines.length) {
+      // A tee is drawn as separate editable branches. Reconcile every branch
+      // endpoint back to the nearest original fitting vertex, averaging shared
+      // vertices so edits to either connected branch are reflected consistently.
+      const sums = component.geometry.map(() => ({x:0,y:0,count:0}));
+      for (const shape of polylines) {
+        for (const point of [shape.points[0], shape.points[shape.points.length - 1]]) {
+          let nearest = 0, nearestDistance = Number.POSITIVE_INFINITY;
+          component.geometry.forEach((original,index) => {
+            const distance = Math.hypot(point.x*metresPerDrawingUnit-original.x, point.y*metresPerDrawingUnit-original.y);
+            if (distance < nearestDistance) { nearest=index; nearestDistance=distance; }
+          });
+          sums[nearest].x += point.x*metresPerDrawingUnit;
+          sums[nearest].y += point.y*metresPerDrawingUnit;
+          sums[nearest].count++;
+        }
+      }
+      component.geometry = component.geometry.map((point,index) => sums[index].count
+        ? {...point,x:sums[index].x/sums[index].count,y:sums[index].y/sums[index].count}
+        : point);
+    } else if (['pipe','bend','reducer'].includes(component.kind) && polylines.length) {
+      const shape = polylines[0];
+      component.geometry = shape.points.map((point,index)=>toMetres(point,index));
+    } else {
+      const marker = group.find(shape => shape.type === 'circle' && shape.points[0]);
+      if (marker) component.geometry = [toMetres(marker.points[0],0), ...component.geometry.slice(1)];
+    }
+    restored.push(component);
+  }
+  return restored;
 }
 
 export type WaterCadDocument = {
