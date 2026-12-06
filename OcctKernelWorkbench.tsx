@@ -5,10 +5,11 @@ import type { Mesh, ShapeHandle } from 'occt-wasm';
 import {
   combineOcctShapes, createOcctBox, createOcctCylinder, createOcctSphere, createOcctCone, createOcctTorus, createOcctEllipsoid, exportOcctStep,
   importOcctStep, inspectOcctShape, releaseOcctShape,
-  tessellateOcctShape, renderOcctTechnicalDrawing, type KernelShapeInfo,
+  tessellateOcctShape, renderOcctTechnicalDrawing, rebuildOcctFeatureGraph, type KernelShapeInfo,
 } from './occt-kernel';
+import { appendOcctFeature, createOcctParametricDocument, updateOcctFeature, type OcctFeature, type OcctFeatureOperation, type OcctParametricDocument } from './occt-parametric-model';
 
-export type SavedOcctModels = Readonly<{a:string|null;b:string|null;active:'a'|'b';technicalDrawingSvg?:string}>;
+export type SavedOcctModels = Readonly<{a:string|null;b:string|null;active:'a'|'b';technicalDrawingSvg?:string;parametricDocument?:OcctParametricDocument;featureModelIds?:{a:string|null;b:string|null}}>;
 type Props = { initialModels?:SavedOcctModels|null; onModelsChange?:(models:SavedOcctModels)=>void; commandRequest?:{name:string;token:number}|null };
 
 export default function OcctKernelWorkbench({initialModels,onModelsChange,commandRequest}:Props) {
@@ -18,11 +19,15 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
   const [active,setActive]=useState<'a'|'b'>('a'),[mesh,setMesh]=useState<Mesh|null>(null);
   const [info,setInfo]=useState<KernelShapeInfo|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState('OpenCascade B-rep kernel is ready to initialize on demand.');
   const [technicalDrawingSvg,setTechnicalDrawingSvg]=useState(initialModels?.technicalDrawingSvg??'');
+  const [parametricDocument,setParametricDocument]=useState<OcctParametricDocument>(initialModels?.parametricDocument??createOcctParametricDocument());
+  const featureModelIdsRef=useRef<{a:string|null;b:string|null}>(initialModels?.featureModelIds??{a:null,b:null});
+  const [selectedFeatureId,setSelectedFeatureId]=useState<string|null>(initialModels?.parametricDocument?.activeFeatureId??null);
+  const [featureEditDraft,setFeatureEditDraft]=useState<Record<string,number>>({});
   const signature=(initialModels?.a??'')+'\u0000'+(initialModels?.b??'')+'\u0000'+(initialModels?.active??'a');
 
-  async function persistModels(a:ShapeHandle|null,b:ShapeHandle|null,nextActive:'a'|'b') {
+  async function persistModels(a:ShapeHandle|null,b:ShapeHandle|null,nextActive:'a'|'b',nextDocument=parametricDocument) {
     const [stepA,stepB]=await Promise.all([a?exportOcctStep(a):Promise.resolve(null),b?exportOcctStep(b):Promise.resolve(null)]);
-    const next={a:stepA,b:stepB,active:nextActive,technicalDrawingSvg} as const;
+    const next={a:stepA,b:stepB,active:nextActive,technicalDrawingSvg,parametricDocument:nextDocument,featureModelIds:{...featureModelIdsRef.current}} as const;
     lastRestoredRef.current=(stepA??'')+'\u0000'+(stepB??'')+'\u0000'+nextActive;
     onModelsChange?.(next);
   }
@@ -39,6 +44,11 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     finally{setBusy(false);}
   }
   function activeShape():ShapeHandle|null{return active==='a'?shapeA:shapeB;}
+  function makeFeature(operation:OcctFeatureOperation,parameters:Record<string,number|string|boolean>,inputs:string[]=[]):OcctFeature {
+    const now=new Date().toISOString();
+    return {id:'OCCT-FEATURE-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),name:operation.replace(/-/g,' ').toUpperCase(),operation,inputs,parameters,createdAt:now,updatedAt:now};
+  }
+
   async function makeBox() {
     const shape=await createOcctBox(2,2,2);
     try{
