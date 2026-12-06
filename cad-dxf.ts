@@ -1,6 +1,6 @@
 import { resolveAssociativeAngularDimension, measureAngularDimension, type DraftAnnotation, type DraftingDocument, type DraftLayer } from './cad-drafting';
 export type DxfEngineeringData = Record<string, string | number | boolean | null>;
-export type DxfShape = { id: string; type: 'line'|'polyline'|'rect'|'circle'; points: {x:number;y:number}[]; radius?: number; bulges?: number[]; ellipse?: { center:{x:number;y:number}; majorRadius:number; minorRadius:number; rotationRad:number }; layer: string; engineeringData?: DxfEngineeringData; blockDefinitionId?: string; blockInstanceId?: string; blockName?: string };
+export type DxfShape = { id: string; type: 'line'|'polyline'|'rect'|'circle'; points: {x:number;y:number}[]; radius?: number; bulges?: number[]; ellipse?: { center:{x:number;y:number}; majorRadius:number; minorRadius:number; rotationRad:number }; layer: string; engineeringData?: DxfEngineeringData; blockDefinitionId?: string; blockInstanceId?: string; blockName?: string; sourceEntityId?: string };
 export type DxfImportResult = { shapes: DxfShape[]; annotations: DraftAnnotation[]; layerNames: string[]; layers: DraftLayer[]; warnings: string[]; metresPerDrawingUnit: number | null; documentMetadata?: DxfEngineeringData };
 type Pair = [string,string];
 const fmt = (n:number) => Number.isFinite(n) ? String(Number(n.toPrecision(12))) : '0';
@@ -211,7 +211,7 @@ export function exportDraftingDxf(shapes:DxfShape[], drafting:DraftingDocument, 
   for(const [shapeIndex,shape] of shapes.entries()){
     const layer=shape.layer||'0';
     const appendEngineeringXData=()=>{
-      const metadata={...(shape.engineeringData||{}),...(shape.blockDefinitionId?{__cadBlockDefinitionId:shape.blockDefinitionId}:{}),...(shape.blockInstanceId?{__cadBlockInstanceId:shape.blockInstanceId}:{}),...(shape.blockName?{__cadBlockName:shape.blockName}:{}),...(shapeIndex===0&&documentMetadata?{__cadDocumentMetadata:JSON.stringify(documentMetadata)}:{})};
+      const metadata={...(shape.engineeringData||{}),...(shape.blockDefinitionId?{__cadBlockDefinitionId:shape.blockDefinitionId}:{}),...(shape.blockInstanceId?{__cadBlockInstanceId:shape.blockInstanceId}:{}),...(shape.blockName?{__cadBlockName:shape.blockName}:{}),__cadSourceEntityId:shape.id,...(shapeIndex===0&&documentMetadata?{__cadDocumentMetadata:JSON.stringify(documentMetadata)}:{})};
       if(!Object.keys(metadata).length)return;
       const serialized=JSON.stringify(metadata);
       const encoder=new TextEncoder();
@@ -338,7 +338,8 @@ export function importDraftingDxf(source:string, metresPerDrawingUnit?:number, s
     const blockDefinitionId=typeof engineeringData?.__cadBlockDefinitionId==='string'?engineeringData.__cadBlockDefinitionId:undefined;
     const blockInstanceId=typeof engineeringData?.__cadBlockInstanceId==='string'?engineeringData.__cadBlockInstanceId:undefined;
     const blockName=typeof engineeringData?.__cadBlockName==='string'?engineeringData.__cadBlockName:undefined;
-    if(engineeringData){delete engineeringData.__cadBlockDefinitionId;delete engineeringData.__cadBlockInstanceId;delete engineeringData.__cadBlockName;}
+    const sourceEntityId=typeof engineeringData?.__cadSourceEntityId==='string'?engineeringData.__cadSourceEntityId:undefined;
+    if(engineeringData){delete engineeringData.__cadBlockDefinitionId;delete engineeringData.__cadBlockInstanceId;delete engineeringData.__cadBlockName;delete engineeringData.__cadSourceEntityId;}
     if(current.type==='LINE') shapes.push({id,type:'line',points:[{x:num('10'),y:num('20')},{x:num('11'),y:num('21')}],layer,...(engineeringData?{engineeringData}:{})});
     else if(current.type==='CIRCLE') shapes.push({id,type:'circle',points:[{x:num('10'),y:num('20')}],radius:num('40'),layer,...(engineeringData?{engineeringData}:{})});
     else if(current.type==='LWPOLYLINE'){
@@ -390,7 +391,7 @@ export function importDraftingDxf(source:string, metresPerDrawingUnit?:number, s
     } else if(current.type==='POINT') {
       shapes.push({id,type:'circle',points:[{x:num('10'),y:num('20')}],radius:0.03,layer});
     } else warnings.push('Skipped unsupported DXF entity '+current.type+'.');
-    if(shapes.length>importedShapeCount){const importedShape=shapes[shapes.length-1];if(blockDefinitionId)importedShape.blockDefinitionId=blockDefinitionId;if(blockInstanceId)importedShape.blockInstanceId=blockInstanceId;if(blockName)importedShape.blockName=blockName;}
+    if(shapes.length>importedShapeCount){const importedShape=shapes[shapes.length-1];if(blockDefinitionId)importedShape.blockDefinitionId=blockDefinitionId;if(blockInstanceId)importedShape.blockInstanceId=blockInstanceId;if(blockName)importedShape.blockName=blockName;if(sourceEntityId)importedShape.sourceEntityId=sourceEntityId;}
     current=null;
   };
   for(let i=start+1;i<pairs.length;i++){
