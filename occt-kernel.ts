@@ -152,6 +152,26 @@ export async function deserializeOcctBrep(data:string):Promise<ShapeHandle> {
   if(!data.trim())throw new Error('B-rep serialization data cannot be empty.');
   return (await getOcctWorker()).kernel.fromBREP(data);
 }
+
+export type OcctAssemblyPlacement = Readonly<{ tx:number;ty:number;tz:number;rx:number;ry:number;rz:number }>;
+/** Apply a metre/radian placement to a B-rep without mutating its source handle. */
+export async function placeOcctShape(shape:ShapeHandle,placement:OcctAssemblyPlacement):Promise<ShapeHandle> {
+  const values=[placement.tx,placement.ty,placement.tz,placement.rx,placement.ry,placement.rz];
+  if(!values.every(Number.isFinite))throw new Error('Assembly placement must use finite metre and radian values.');
+  const c=Math.cos(placement.rz),s=Math.sin(placement.rz);
+  const matrix=[c,-s,0,toKernelLength(placement.tx),s,c,0,toKernelLength(placement.ty),0,0,1,toKernelLength(placement.tz)];
+  return (await getOcctWorker()).kernel.transform(shape,matrix);
+}
+/** Create a native OCCT compound from one or more B-rep components. */
+export async function makeOcctCompound(shapes:ShapeHandle[]):Promise<ShapeHandle> {
+  if(!shapes.length)throw new Error('An assembly compound requires at least one component shape.');
+  return (await getOcctWorker()).kernel.makeCompound(shapes);
+}
+/** Generate true OCCT hidden-line orthographic/isometric drawing views as SVG. */
+export async function renderOcctTechnicalDrawing(shape:ShapeHandle,options:MultiviewSvgOptions={}):Promise<string> {
+  return (await getOcctWorker()).kernel.toMultiviewSVG(shape,{views:['front','top','right','iso'],showHidden:true,showLabels:true,showDimensions:true,...options});
+}
+
 export async function releaseAllOcctShapes():Promise<void> {
   await (await getOcctWorker()).kernel.releaseAll();
 }
