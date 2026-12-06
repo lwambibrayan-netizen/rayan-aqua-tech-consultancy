@@ -212,6 +212,20 @@ print(stream.getvalue(), end='')
     expect(restored[0]).toEqual(pipe);
   });
 
+  it('restores a tee as one network component when DXF stores multiple visual branches', () => {
+    const tee = createWaterComponent('tee', 'TEE-ROUNDTRIP-01', 100, 200);
+    tee.geometry.push({x:125,y:200},{x:100,y:225});
+    const base = waterComponentToDxfShape(tee);
+    const branchEntities = [0,1,2].map(index => ({
+      ...base, id:'TEE-BRANCH-'+index, type:'polyline' as const,
+      points:[tee.geometry[0],tee.geometry[index===0?1:index===1?2:3]].map(point=>({x:point.x,y:point.y})),
+      engineeringData:{...base.engineeringData},
+    }));
+    const restored = restoreWaterCadComponentsFromDxf(branchEntities);
+    expect(restored).toHaveLength(1);
+    expect(restored[0]).toEqual(tee);
+  });
+
   it('applies edited DXF pipe plan coordinates while retaining surveyed elevations and specifications', () => {
     const pipe = createWaterComponent('pipe', 'PIPE-EDITED-01', 1, 2);
     pipe.geometry[0] = { x: 1, y: 2, z: 39.5, groundLevelM: 42.1, invertLevelM: 39.1 };
