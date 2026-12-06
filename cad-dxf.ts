@@ -202,8 +202,8 @@ export function exportDraftingDxf(shapes:DxfShape[], drafting:DraftingDocument, 
   ];
   const out:string[]=['0','SECTION','2','HEADER','9','$ACADVER','1','AC1015','9','$INSUNITS','70',String(insunits),'9','$MEASUREMENT','70','1','9','$HANDSEED','5','10000','0','ENDSEC','0','SECTION','2','TABLES','0','TABLE','2','LTYPE','5','10','100','AcDbSymbolTable','70',String(lineTypes.length)];
   for(const [index,item] of lineTypes.entries()) out.push('0','LTYPE','5',(11+index).toString(16).toUpperCase(),'100','AcDbSymbolTableRecord','100','AcDbLinetypeTableRecord','2',item.name,'70','0','3',item.description,'72','65','73',String(item.pattern.length),'40',fmt(item.pattern.reduce((sum,value)=>sum+Math.abs(value),0)),...item.pattern.flatMap(value=>['49',fmt(value),'74','0']));
-  out.push('0','ENDTAB','0','TABLE','2','APPID','5','1F','100','AcDbSymbolTable','70','1','0','APPID','5','20','100','AcDbSymbolTableRecord','100','AcDbRegAppTableRecord','2','RAYANAQUA_WATER','70','0','0','ENDTAB');
-  out.push('0','TABLE','2','LAYER','5','20','100','AcDbSymbolTable','70',String(exportLayers.length));
+  out.push('0','ENDTAB','0','TABLE','2','APPID','5','1F','100','AcDbSymbolTable','70','1','0','APPID','5','21','100','AcDbSymbolTableRecord','100','AcDbRegAppTableRecord','2','RAYANAQUA_WATER','70','0','0','ENDTAB');
+  out.push('0','TABLE','2','LAYER','5','22','100','AcDbSymbolTable','70',String(exportLayers.length));
   for(const [index,layer] of exportLayers.entries()) out.push('0','LAYER','5',(256+index).toString(16).toUpperCase(),'100','AcDbSymbolTableRecord','100','AcDbLayerTableRecord','2',layer.name,'70',layer.locked?'4':'0','62',layer.visible? '7':'-7','420',String(parseInt(layer.color.slice(1),16)),'6',layer.lineType,'370',String(Math.round(layer.lineWeightMm*100)),'290',layer.plot?'1':'0');
   out.push('0','ENDTAB','0','ENDSEC','0','SECTION','2','ENTITIES');
   let nextEntityHandle=4096;
@@ -213,9 +213,17 @@ export function exportDraftingDxf(shapes:DxfShape[], drafting:DraftingDocument, 
     const appendEngineeringXData=()=>{
       if(!shape.engineeringData||!Object.keys(shape.engineeringData).length)return;
       const serialized=JSON.stringify(shape.engineeringData);
-      if(serialized.length>16000)throw new Error('Engineering metadata for '+shape.id+' exceeds the DXF XDATA limit.');
+      const encoder=new TextEncoder();
+      if(encoder.encode(serialized).length>16000)throw new Error('Engineering metadata for '+shape.id+' exceeds the DXF XDATA limit.');
       out.push('1001','RAYANAQUA_WATER');
-      for(let offset=0;offset<serialized.length;offset+=240)out.push('1000',serialized.slice(offset,offset+240));
+      // DXF XDATA strings are limited to 255 bytes. Split on Unicode code
+      // points so UTF-8 descriptions/tags remain valid after external CAD edits.
+      let chunk='';
+      for(const character of serialized){
+        if(encoder.encode(chunk+character).length>240){out.push('1000',chunk);chunk=character;}
+        else chunk+=character;
+      }
+      if(chunk)out.push('1000',chunk);
     };
     if(shape.type==='polyline'&&shape.ellipse){const e=shape.ellipse;out.push(...emitEntity('ELLIPSE',['8',layer,'10',fmt(e.center.x),'20',fmt(e.center.y),'11',fmt(e.majorRadius*Math.cos(e.rotationRad)),'21',fmt(e.majorRadius*Math.sin(e.rotationRad)),'40',fmt(e.minorRadius/e.majorRadius),'41','0','42',fmt(Math.PI*2)]));appendEngineeringXData();continue;}
     if(shape.type==='line') out.push(...emitEntity('LINE',['8',layer,'10',fmt(shape.points[0].x),'20',fmt(shape.points[0].y),'11',fmt(shape.points[1].x),'21',fmt(shape.points[1].y)]));
