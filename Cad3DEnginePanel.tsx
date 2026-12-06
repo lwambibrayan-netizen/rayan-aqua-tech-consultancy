@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { createHistory, pushHistory, undoHistory, redoHistory, objectSnapCandidates, circularArcSnapCandidates, ellipticalCurveSnapCandidates, constrainPointToAngle, DEFAULT_SNAP_PRIORITY } from './cad-geometry';
 import { snapToIsometricGrid, constrainToIsoplaneAxis, isoplaneTextRotationDeg, nextIsoPlane, type IsoPlane } from './cad-isometric';
@@ -478,6 +478,9 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
   const cadcraftDrawingRef = useRef<{name:string;bytesBase64:string}|null>(initialData?.cadcraftDrawing || null);
   const cadcraftOpenSentRef = useRef(false);
   const saveDrawingRef = useRef<(documentStore?: Occt2DDocumentStore)=>Promise<void>>(async()=>{});
+  const handleOcctSave = useCallback((documentStore?: Occt2DDocumentStore) => {
+    void saveDrawingRef.current(documentStore);
+  }, []);
   const kjdrawEditorRef = useRef<KJDrawEditor | null>(null);
   const waterCadSyncBusyRef = useRef(false);
   const waterCadSyncPendingRef = useRef(false);
@@ -4611,7 +4614,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
             initialShapes={shapes}
             initialDocumentStore={initialData?.occtDocumentStore}
             onShapesChange={setShapes}
-            onSave={documentStore => { void saveDrawingRef.current(documentStore); }}
+            onSave={handleOcctSave}
           />,
           shellViewportElement
         )}
