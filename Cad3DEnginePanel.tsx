@@ -1746,6 +1746,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
       let importedWaterComponents: WaterCadComponent[] = [];
       let importedBlockDefinitions: CadBlockDefinition[] = [];
       let importedBlockInstances: CadBlockInstance[] = [];
+      let importedDraftingMetadata: { dimensionStyle?: DimensionStyle; sheet?: DraftingDocument['sheet']; sheets?: DraftingDocument['sheets']; standard?: DraftingDocument['standard'] } = {};
       if (file.name.toLowerCase().endsWith('.json')) {
         const data = JSON.parse(text).shapes;
         if (!Array.isArray(data) || !data.length) throw new Error('No supported drawing entities in this file.');
@@ -1761,6 +1762,14 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         importedShapes = imported.shapes.map(shape => ({ ...shape, id: makeId() } as Shape));
         const blockDefinitionsJson = imported.documentMetadata?.cadBlockDefinitionsJson;
         const blockInstancesJson = imported.documentMetadata?.cadBlockInstancesJson;
+        const dimensionStyleJson = imported.documentMetadata?.cadDimensionStyleJson;
+        const sheetJson = imported.documentMetadata?.cadSheetJson;
+        const sheetsJson = imported.documentMetadata?.cadSheetsJson;
+        const standardValue = imported.documentMetadata?.cadDraftingStandard;
+        if (typeof dimensionStyleJson === 'string') importedDraftingMetadata.dimensionStyle = JSON.parse(dimensionStyleJson) as DimensionStyle;
+        if (typeof sheetJson === 'string') importedDraftingMetadata.sheet = JSON.parse(sheetJson) as DraftingDocument['sheet'];
+        if (typeof sheetsJson === 'string') importedDraftingMetadata.sheets = JSON.parse(sheetsJson) as DraftingDocument['sheets'];
+        if (typeof standardValue === 'string') importedDraftingMetadata.standard = standardValue as DraftingDocument['standard'];
         if (typeof blockDefinitionsJson === 'string') {
           const parsed = JSON.parse(blockDefinitionsJson);
           if (Array.isArray(parsed)) importedBlockDefinitions = parsed as CadBlockDefinition[];
@@ -1778,7 +1787,13 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
             .concat(instance.entityIds.map(id => sourceToImportedId.get(id)).filter((id): id is string => !!id))
             .filter((id, index, all) => all.indexOf(id) === index),
         }));
-        importedAnnotations = imported.annotations;
+        const remapAnchor = (anchor?: {entityId:string;pointIndex:number}) => anchor ? { ...anchor, entityId: sourceToImportedId.get(anchor.entityId) || anchor.entityId } : undefined;
+        importedAnnotations = imported.annotations.map(annotation => {
+          if (annotation.kind === 'linear' || annotation.kind === 'aligned') return { ...annotation, association: annotation.association ? { a: remapAnchor(annotation.association.a), b: remapAnchor(annotation.association.b) } : undefined };
+          if (annotation.kind === 'angular') return { ...annotation, association: annotation.association ? { vertex: remapAnchor(annotation.association.vertex), rayA: remapAnchor(annotation.association.rayA), rayB: remapAnchor(annotation.association.rayB) } : undefined };
+          if (annotation.kind === 'radial' && annotation.circleId) return { ...annotation, circleId: sourceToImportedId.get(annotation.circleId) || annotation.circleId };
+          return annotation;
+        });
         importedLayers = imported.layers;
         if (imported.warnings.length) setMessage('DXF import review: ' + imported.warnings.join(' '));
       }
@@ -1787,10 +1802,18 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         setDrafting(current => {
           const known = new Set(current.layers.map(item => item.name.toUpperCase()));
           const added = importedLayers.filter(item => !known.has(item.name.toUpperCase()));
-          return { ...current, layers: [...current.layers, ...added], annotations: [...current.annotations, ...importedAnnotations] };
+          return { ...current, layers: [...current.layers, ...added], annotations: [...current.annotations, ...importedAnnotations],
+            ...(importedDraftingMetadata.dimensionStyle ? { dimensionStyle: importedDraftingMetadata.dimensionStyle } : {}),
+            ...(importedDraftingMetadata.sheet ? { sheet: importedDraftingMetadata.sheet } : {}),
+            ...(importedDraftingMetadata.sheets ? { sheets: importedDraftingMetadata.sheets } : {}),
+            ...(importedDraftingMetadata.standard ? { standard: importedDraftingMetadata.standard } : {}) };
         });
       } else if (importedAnnotations.length) {
-        setDrafting(current => ({ ...current, annotations: [...current.annotations, ...importedAnnotations] }));
+        setDrafting(current => ({ ...current, annotations: [...current.annotations, ...importedAnnotations],
+          ...(importedDraftingMetadata.dimensionStyle ? { dimensionStyle: importedDraftingMetadata.dimensionStyle } : {}),
+          ...(importedDraftingMetadata.sheet ? { sheet: importedDraftingMetadata.sheet } : {}),
+          ...(importedDraftingMetadata.sheets ? { sheets: importedDraftingMetadata.sheets } : {}),
+          ...(importedDraftingMetadata.standard ? { standard: importedDraftingMetadata.standard } : {}) }));
       }
 
       if (importedWaterComponents.length) {
@@ -2638,7 +2661,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
       occtAnnotations.push({id:shape.id,kind:'text',layer:shape.layer,at:{...at},text:annotation.text,heightMm:paperTextHeightMm,rotationDeg:(annotation.rotation??0)*180/Math.PI});
     });
     const exportDocument={...drafting,annotations:[...drafting.annotations,...occtAnnotations]};
-    const dxf = exportDraftingDxf([...shapes, ...waterDrawing], exportDocument, metresPerUnit, { cadBlockDefinitionsJson: JSON.stringify(blockDefinitions), cadBlockInstancesJson: JSON.stringify(blockInstances) });
+    const dxf = exportDraftingDxf([...shapes, ...waterDrawing], exportDocument, metresPerUnit, { cadBlockDefinitionsJson: JSON.stringify(blockDefinitions), cadBlockInstancesJson: JSON.stringify(blockInstances), cadDimensionStyleJson: JSON.stringify(drafting.dimensionStyle ?? null), cadSheetJson: JSON.stringify(drafting.sheet), cadSheetsJson: JSON.stringify(drafting.sheets), cadDraftingStandard: drafting.standard });
     const url = URL.createObjectURL(new Blob([dxf], { type: 'application/dxf' }));
     const anchor = document.createElement('a');
     anchor.href = url;
