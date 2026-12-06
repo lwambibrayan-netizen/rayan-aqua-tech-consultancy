@@ -236,9 +236,53 @@ export async function mirrorOcctShape(shape:ShapeHandle,point:{x:number;y:number
   if(![point.x,point.y,point.z,normal.x,normal.y,normal.z].every(Number.isFinite)||Math.hypot(normal.x,normal.y,normal.z)<=1e-12)throw new Error('Mirror plane must have a finite point and non-zero normal.');
   return (await getOcctWorker()).kernel.mirror(shape,{x:toKernelLength(point.x),y:toKernelLength(point.y),z:toKernelLength(point.z)},normal);
 }
-/** Generate true OCCT hidden-line orthographic/isometric drawing views as SVG. */
-export async function renderOcctTechnicalDrawing(shape:ShapeHandle,options:MultiviewSvgOptions={}):Promise<string> {
-  return (await getOcctWorker()).kernel.toMultiviewSVG(shape,{views:['front','top','right','iso'],showHidden:true,showLabels:true,showDimensions:true,...options});
+export type OcctTechnicalDrawingOptions=Readonly<{width?:number;height?:number;padding?:number;deflectionMm?:number}>;
+/** Generate four true OCCT hidden-line projections on the worker and compose a drawing-sheet SVG. */
+export async function renderOcctTechnicalDrawing(shape:ShapeHandle,options:OcctTechnicalDrawingOptions={}):Promise<string> {
+  const width=options.width??360,height=options.height??260,padding=options.padding??18,deflection=options.deflectionMm??1;
+  if(![width,height,padding,deflection].every(Number.isFinite)||width<120||height<120||padding<4||deflection<=0)throw new Error('Technical drawing dimensions and deflection must be valid positive values.');
+  const kernel=await getOcctWorker(),info=await inspectOcctShape(shape);
+  const views=[
+    {name:'FRONT',direction:{x:0,y:-1,z:0},xAxis:{x:1,y:0,z:0}},
+    {name:'TOP',direction:{x:0,y:0,z:1},xAxis:{x:1,y:0,z:0}},
+    {name:'RIGHT',direction:{x:1,y:0,z:0},xAxis:{x:0,y:1,z:0}},
+    {name:'ISOMETRIC',direction:{x:1/Math.sqrt(3),y:1/Math.sqrt(3),z:1/Math.sqrt(3)},xAxis:{x:-1/Math.sqrt(2),y:1/Math.sqrt(2),z:0}},
+  ];
+  type Line=number[];type Projected={visible:Line[];hidden:Line[]};
+  const projected:Projected[]=[];
+  for(const view of views){
+    const result=await kernel.projectEdges(shape,{x:0,y:0,z:0},view.direction,view.xAxis);
+    const visible:Line[]=[],hidden:Line[]=[];
+    try{
+      for(const [field,target] of [['visibleOutline',visible],['visibleSmooth',visible],['visibleSharp',visible],['hiddenOutline',hidden],['hiddenSmooth',hidden],['hiddenSharp',hidden]] as const){
+        const handle=result[field];
+        if(Number(handle)===0)continue;
+        const edgeData=await kernel.wireframe(handle,deflection);
+        for(let g=0;g<edgeData.edgeGroups.length;g+=3){
+          const start=edgeData.edgeGroups[g],count=edgeData.edgeGroups[g+1],line:Line=[];
+          for(let i=0;i<count;i+=3)line.push(edgeData.points[start+i],edgeData.points[start+i+1]);
+          if(line.length>=4)target.push(line);
+        }
+      }
+    }finally{
+      for(const field of ['visibleOutline','visibleSmooth','visibleSharp','hiddenOutline','hiddenSmooth','hiddenSharp'] as const){
+        const handle=result[field];if(Number(handle)!==0)await kernel.release(handle);
+      }
+    }
+    projected.push({visible,hidden});
+  }
+  const panel=(data:Projected,label:string,x:number,y:number):string=>{
+    const all=[...data.visible,...data.hidden].flat();
+    if(!all.length)return '<g transform="translate('+x+' '+y+')"><rect width="'+width+'" height="'+height+'" fill="white" stroke="#9aa8a4"/><text x="'+(width/2)+'" y="'+(height/2)+'" text-anchor="middle" fill="#9aa8a4">No projected edges</text><text x="10" y="18" fill="#24332f" font-size="12">'+label+'</text></g>';
+    const xs=all.filter((_,i)=>i%2===0),ys=all.filter((_,i)=>i%2===1),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+    const sx=(width-padding*2)/Math.max(maxX-minX,1e-6),sy=(height-padding*2-18)/Math.max(maxY-minY,1e-6),scale=Math.min(sx,sy);
+    const ox=(width-(maxX-minX)*scale)/2-minX*scale,oy=(height-(maxY-minY)*scale)/2+maxY*scale;
+    const path=(lines:Line[])=>lines.map(line=>line.reduce((d,value,index)=>d+(index%2===0?(index===0?'M':'L')+(ox+value*scale).toFixed(2)+' '+(oy-line[index+1]*scale).toFixed(2):''),'')).join(' ');
+    return '<g transform="translate('+x+' '+y+')"><rect width="'+width+'" height="'+height+'" fill="white" stroke="#9aa8a4"/><text x="10" y="17" fill="#24332f" font-size="12" font-weight="600">'+label+'</text><path d="'+path(data.hidden)+'" fill="none" stroke="#8b9692" stroke-width="1" stroke-dasharray="4 3"/><path d="'+path(data.visible)+'" fill="none" stroke="#172522" stroke-width="1.2"/></g>';
+  };
+  const totalWidth=width*2+padding,totalHeight=height*2+padding+34;
+  const dimension='X '+(info.bounds.xmax-info.bounds.xmin).toFixed(3)+' m  ·  Y '+(info.bounds.ymax-info.bounds.ymin).toFixed(3)+' m  ·  Z '+(info.bounds.zmax-info.bounds.zmin).toFixed(3)+' m';
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="'+totalWidth+'" height="'+totalHeight+'" viewBox="0 0 '+totalWidth+' '+totalHeight+'"><rect width="100%" height="100%" fill="#f5f7f6"/>'+panel(projected[0],'FRONT',0,0)+panel(projected[1],'TOP',width+padding,0)+panel(projected[2],'RIGHT',0,height+padding)+panel(projected[3],'ISOMETRIC',width+padding,height+padding)+'<text x="8" y="'+(totalHeight-8)+'" font-size="11" fill="#34443f">'+dimension+'</text></svg>';
 }
 
 export async function releaseAllOcctShapes():Promise<void> {
