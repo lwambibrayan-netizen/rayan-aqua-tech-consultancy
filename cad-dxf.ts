@@ -208,6 +208,15 @@ export function exportDraftingDxf(shapes:DxfShape[], drafting:DraftingDocument, 
   out.push('0','ENDTAB','0','ENDSEC','0','SECTION','2','ENTITIES');
   let nextEntityHandle=4096;
   const emitEntity=(kind:string,values:(string|number)[])=>entity(kind,values,(nextEntityHandle++).toString(16).toUpperCase());
+  const xdataPairs=(metadata:DxfEngineeringData)=>{
+    const serialized=JSON.stringify(metadata),encoder=new TextEncoder();
+    if(encoder.encode(serialized).length>16000)throw new Error('DXF annotation metadata exceeds the XDATA limit.');
+    const pairs=['1001','RAYANAQUA_WATER'];let chunk='';
+    for(const character of serialized){if(encoder.encode(chunk+character).length>240){pairs.push('1000',chunk);chunk=character;}else chunk+=character;}
+    if(chunk)pairs.push('1000',chunk);
+    return pairs;
+  };
+  const annotationGraphic=(kind:string,values:(string|number)[])=>out.push(...emitEntity(kind,values),...xdataPairs({__cadAnnotationGraphic:true}));
   for(const [shapeIndex,shape] of shapes.entries()){
     const layer=shape.layer||'0';
     const appendEngineeringXData=()=>{
@@ -238,31 +247,31 @@ export function exportDraftingDxf(shapes:DxfShape[], drafting:DraftingDocument, 
     appendEngineeringXData();
   }
   const model = (p:{x:number;y:number})=>({x:p.x/metresPerDrawingUnit,y:p.y/metresPerDrawingUnit});
-  const textEntity=(at:{x:number;y:number},text:string,height:number,layer:string,rotation=0)=>out.push(...emitEntity('TEXT',['8',layer,'10',fmt(at.x),'20',fmt(at.y),'40',fmt(height),'1',text.replace(/\n/g,' '),'50',fmt(rotation)]));
+  const textEntity=(at:{x:number;y:number},text:string,height:number,layer:string,rotation=0,annotation?:DraftAnnotation)=>out.push(...emitEntity('TEXT',['8',layer,'10',fmt(at.x),'20',fmt(at.y),'40',fmt(height),'1',text.replace(/\n/g,' '),'50',fmt(rotation)]),...(annotation?xdataPairs({__cadAnnotationJson:JSON.stringify(annotation)}):[]));
   for(const item of drafting.annotations){
-    if(item.kind==='text') textEntity(model(item.at),item.text,item.heightMm*(Number(drafting.sheet.scale.split(':')[1])||100)/1000/metresPerDrawingUnit,item.layer,item.rotationDeg);
+    if(item.kind==='text') textEntity(model(item.at),item.text,item.heightMm*(Number(drafting.sheet.scale.split(':')[1])||100)/1000/metresPerDrawingUnit,item.layer,item.rotationDeg,item);
     else if(item.kind==='leader'){
-      const pts=item.points.map(model); out.push(...emitEntity('LWPOLYLINE',['8',item.layer,'90',pts.length,'70','0']));
+      const pts=item.points.map(model); annotationGraphic('LWPOLYLINE',['8',item.layer,'90',pts.length,'70','0']);
       pts.forEach(p=>out.push('10',fmt(p.x),'20',fmt(p.y)));
-      const last=pts[pts.length-1]; textEntity({x:last.x+0.5,y:last.y+0.5},item.text,item.textHeightMm*(Number(drafting.sheet.scale.split(':')[1])||100)/1000/metresPerDrawingUnit,item.layer);
+      const last=pts[pts.length-1]; textEntity({x:last.x+0.5,y:last.y+0.5},item.text,item.textHeightMm*(Number(drafting.sheet.scale.split(':')[1])||100)/1000/metresPerDrawingUnit,item.layer,0,item);
     } else if(item.kind==='radial'){
       const circle=item.circleId?shapes.find(shape=>shape.id===item.circleId&&shape.type==='circle'):undefined;
       const center=circle?.points[0]||model(item.center),radius=circle?.radius??item.radiusM/metresPerDrawingUnit,angle=item.leaderAngleRad;
       const edge={x:center.x+Math.cos(angle)*radius,y:center.y+Math.sin(angle)*radius},opposite={x:center.x-Math.cos(angle)*radius,y:center.y-Math.sin(angle)*radius};
-      if(item.dimensionType==='diameter')out.push(...emitEntity('LINE',['8',item.layer,'10',fmt(opposite.x),'20',fmt(opposite.y),'11',fmt(edge.x),'21',fmt(edge.y)]));
+      if(item.dimensionType==='diameter')annotationGraphic('LINE',['8',item.layer,'10',fmt(opposite.x),'20',fmt(opposite.y),'11',fmt(edge.x),'21',fmt(edge.y)]));
       else out.push(...emitEntity('LINE',['8',item.layer,'10',fmt(center.x),'20',fmt(center.y),'11',fmt(edge.x),'21',fmt(edge.y)]));
       const currentRadius=radius*metresPerDrawingUnit,label=(item.dimensionType==='radius'?'R ':'Ø ')+(item.dimensionType==='radius'?currentRadius:currentRadius*2).toFixed(item.precision);
-      textEntity({x:edge.x+0.2,y:edge.y+0.2},label,2.5*(Number(drafting.sheet.scale.split(':')[1])||100)/1000/metresPerDrawingUnit,item.layer);
+      textEntity({x:edge.x+0.2,y:edge.y+0.2},label,2.5*(Number(drafting.sheet.scale.split(':')[1])||100)/1000/metresPerDrawingUnit,item.layer,0,item);
     } else if(item.kind==='angular'){
       const resolved=resolveAssociativeAngularDimension(item,shapes,metresPerDrawingUnit),vertex=model(resolved.vertex),rayA=model(resolved.rayA),rayB=model(resolved.rayB),start=Math.atan2(rayA.y-vertex.y,rayA.x-vertex.x);
       const end=Math.atan2(rayB.y-vertex.y,rayB.x-vertex.x),tau=Math.PI*2;
       const sweep=((end-start+Math.PI*3)%tau)-Math.PI,radius=item.offsetM/metresPerDrawingUnit,arcPoints=Array.from({length:25},(_,i)=>({x:vertex.x+Math.cos(start+sweep*i/24)*radius,y:vertex.y+Math.sin(start+sweep*i/24)*radius}));
       out.push(...emitEntity('LINE',['8',item.layer,'10',fmt(vertex.x),'20',fmt(vertex.y),'11',fmt(rayA.x),'21',fmt(rayA.y)]));
       out.push(...emitEntity('LINE',['8',item.layer,'10',fmt(vertex.x),'20',fmt(vertex.y),'11',fmt(rayB.x),'21',fmt(rayB.y)]));
-      out.push(...emitEntity('LWPOLYLINE',['8',item.layer,'90',String(arcPoints.length),'70','0']));
+      annotationGraphic('LWPOLYLINE',['8',item.layer,'90',String(arcPoints.length),'70','0']));
       arcPoints.forEach(p=>out.push('10',fmt(p.x),'20',fmt(p.y)));
       const degrees=measureAngularDimension(resolved)*180/Math.PI,middle=arcPoints[Math.floor(arcPoints.length/2)];
-      textEntity(middle,degrees.toFixed(item.precision)+'°',2.5*(Number(drafting.sheet.scale.split(':')[1])||100)/1000/metresPerDrawingUnit,item.layer);
+      textEntity(middle,degrees.toFixed(item.precision)+'°',2.5*(Number(drafting.sheet.scale.split(':')[1])||100)/1000/metresPerDrawingUnit,item.layer,0,item);
     } else {
       const a=model(item.a),b=model(item.b),dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len,off=item.offsetM/metresPerDrawingUnit;
       const p1={x:a.x+nx*off,y:a.y+ny*off},p2={x:b.x+nx*off,y:b.y+ny*off};
@@ -275,7 +284,7 @@ export function exportDraftingDxf(shapes:DxfShape[], drafting:DraftingDocument, 
         for(const side of [-1,1]){const end={x:p.x+ux*arrow*sign+nx*arrow*0.5*side,y:p.y+uy*arrow*sign+ny*arrow*0.5*side};out.push(...emitEntity('LINE',['8',item.layer,'10',fmt(p.x),'20',fmt(p.y),'11',fmt(end.x),'21',fmt(end.y)]));}
       }
       const label=item.textOverride||((item.kind==='aligned'?Math.hypot(item.b.x-item.a.x,item.b.y-item.a.y):Math.abs(item.b.x-item.a.x)).toFixed(item.precision));
-      textEntity({x:(p1.x+p2.x)/2,y:(p1.y+p2.y)/2},label,(style?.textHeightMm||2.5)*denominator/1000/metresPerDrawingUnit,item.layer,item.textRotationDeg||0);
+      textEntity({x:(p1.x+p2.x)/2,y:(p1.y+p2.y)/2},label,(style?.textHeightMm||2.5)*denominator/1000/metresPerDrawingUnit,item.layer,item.textRotationDeg||0,item);
     }
   }
   out.push('0','ENDSEC','0','EOF');
