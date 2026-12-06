@@ -1,5 +1,6 @@
 import { resolveAssociativeAngularDimension, measureAngularDimension, type DraftAnnotation, type DraftingDocument, type DraftLayer } from './cad-drafting';
-export type DxfShape = { id: string; type: 'line'|'polyline'|'rect'|'circle'; points: {x:number;y:number}[]; radius?: number; bulges?: number[]; ellipse?: { center:{x:number;y:number}; majorRadius:number; minorRadius:number; rotationRad:number }; layer: string };
+export type DxfEngineeringData = Record<string, string | number | boolean | null>;
+export type DxfShape = { id: string; type: 'line'|'polyline'|'rect'|'circle'; points: {x:number;y:number}[]; radius?: number; bulges?: number[]; ellipse?: { center:{x:number;y:number}; majorRadius:number; minorRadius:number; rotationRad:number }; layer: string; engineeringData?: DxfEngineeringData };
 export type DxfImportResult = { shapes: DxfShape[]; annotations: DraftAnnotation[]; layerNames: string[]; layers: DraftLayer[]; warnings: string[]; metresPerDrawingUnit: number | null };
 type Pair = [string,string];
 const fmt = (n:number) => Number.isFinite(n) ? String(Number(n.toPrecision(12))) : '0';
@@ -208,7 +209,14 @@ export function exportDraftingDxf(shapes:DxfShape[], drafting:DraftingDocument, 
   const emitEntity=(kind:string,values:(string|number)[])=>entity(kind,values,(nextEntityHandle++).toString(16).toUpperCase());
   for(const shape of shapes){
     const layer=shape.layer||'0';
-    if(shape.type==='polyline'&&shape.ellipse){const e=shape.ellipse;out.push(...emitEntity('ELLIPSE',['8',layer,'10',fmt(e.center.x),'20',fmt(e.center.y),'11',fmt(e.majorRadius*Math.cos(e.rotationRad)),'21',fmt(e.majorRadius*Math.sin(e.rotationRad)),'40',fmt(e.minorRadius/e.majorRadius),'41','0','42',fmt(Math.PI*2)]));continue;}
+    const appendEngineeringXData=()=>{
+      if(!shape.engineeringData||!Object.keys(shape.engineeringData).length)return;
+      const serialized=JSON.stringify(shape.engineeringData);
+      if(serialized.length>16000)throw new Error('Engineering metadata for '+shape.id+' exceeds the DXF XDATA limit.');
+      out.push('1001','RAYANAQUA_WATER');
+      for(let offset=0;offset<serialized.length;offset+=240)out.push('1000',serialized.slice(offset,offset+240));
+    };
+    if(shape.type==='polyline'&&shape.ellipse){const e=shape.ellipse;out.push(...emitEntity('ELLIPSE',['8',layer,'10',fmt(e.center.x),'20',fmt(e.center.y),'11',fmt(e.majorRadius*Math.cos(e.rotationRad)),'21',fmt(e.majorRadius*Math.sin(e.rotationRad)),'40',fmt(e.minorRadius/e.majorRadius),'41','0','42',fmt(Math.PI*2)]));appendEngineeringXData();continue;}
     if(shape.type==='line') out.push(...emitEntity('LINE',['8',layer,'10',fmt(shape.points[0].x),'20',fmt(shape.points[0].y),'11',fmt(shape.points[1].x),'21',fmt(shape.points[1].y)]));
     else if(shape.type==='circle') out.push(...emitEntity('CIRCLE',['8',layer,'10',fmt(shape.points[0].x),'20',fmt(shape.points[0].y),'40',fmt(shape.radius||1)]));
     else {
@@ -217,6 +225,7 @@ export function exportDraftingDxf(shapes:DxfShape[], drafting:DraftingDocument, 
       out.push(...emitEntity('LWPOLYLINE',['8',layer,'90',pts.length,'70',isClosed?'1':'0']));
       pts.forEach((p,i)=>out.push('10',fmt(p.x),'20',fmt(p.y),...(shape.bulges?.[i]?[ '42',fmt(shape.bulges[i]) ]:[])));
     }
+    appendEngineeringXData();
   }
   const model = (p:{x:number;y:number})=>({x:p.x/metresPerDrawingUnit,y:p.y/metresPerDrawingUnit});
   const textEntity=(at:{x:number;y:number},text:string,height:number,layer:string,rotation=0)=>out.push(...emitEntity('TEXT',['8',layer,'10',fmt(at.x),'20',fmt(at.y),'40',fmt(height),'1',text.replace(/\n/g,' '),'50',fmt(rotation)]));
@@ -311,12 +320,16 @@ export function importDraftingDxf(source:string, metresPerDrawingUnit?:number, s
     const num=(code:string)=>Number(get(code)||0);
     const layer=get('8')||'0'; layers.add(layer);
     const id=`DXF-${importIdPrefix}-${++seq}`;
-    if(current.type==='LINE') shapes.push({id,type:'line',points:[{x:num('10'),y:num('20')},{x:num('11'),y:num('21')}],layer});
-    else if(current.type==='CIRCLE') shapes.push({id,type:'circle',points:[{x:num('10'),y:num('20')}],radius:num('40'),layer});
+    const xdataIndex=v.findIndex(([code,value])=>code==='1001'&&value==='RAYANAQUA_WATER');
+    const xdataJson=xdataIndex>=0?v.slice(xdataIndex+1).filter(([code])=>code==='1000').map(([,value])=>value).join(''):'';
+    let engineeringData:DxfEngineeringData|undefined;
+    if(xdataJson){try{const parsed=JSON.parse(xdataJson);if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed))engineeringData=parsed as DxfEngineeringData;else warnings.push('Ignored invalid RAYANAQUA_WATER metadata on '+id+'.');}catch{warnings.push('Ignored malformed RAYANAQUA_WATER metadata on '+id+'.');}}
+    if(current.type==='LINE') shapes.push({id,type:'line',points:[{x:num('10'),y:num('20')},{x:num('11'),y:num('21')}],layer,...(engineeringData?{engineeringData}:{})});
+    else if(current.type==='CIRCLE') shapes.push({id,type:'circle',points:[{x:num('10'),y:num('20')}],radius:num('40'),layer,...(engineeringData?{engineeringData}:{})});
     else if(current.type==='LWPOLYLINE'){
       const points:{x:number;y:number}[]=[],bulges:number[]=[];let x:number|null=null;
       v.forEach(([code,value])=>{if(code==='10')x=Number(value);else if(code==='20'&&x!==null){points.push({x,y:Number(value)});bulges.push(0);x=null;}else if(code==='42'&&bulges.length)bulges[bulges.length-1]=Number(value);});
-      if(points.length>1){if((num('70')&1)===1)points.push({...points[0]});shapes.push({id,type:'polyline',points,bulges,layer});}
+      if(points.length>1){if((num('70')&1)===1)points.push({...points[0]});shapes.push({id,type:'polyline',points,bulges,layer,...(engineeringData?{engineeringData}:{})});}
     } else if(current.type==='TEXT'||current.type==='MTEXT'){
       const raw=v.filter(p=>p[0]==='3'||p[0]==='1').map(p=>p[1]).join('');
       annotations.push({id,kind:'text',layer,at:{x:num('10')*effectiveMetresPerDrawingUnit,y:num('20')*effectiveMetresPerDrawingUnit},text:raw.replace(/\\P/g,'\n'),heightMm:Math.max(0.5,num('40')*1000*effectiveMetresPerDrawingUnit/scaleDenominator),rotationDeg:num('50')});
