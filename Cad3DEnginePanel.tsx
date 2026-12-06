@@ -1743,6 +1743,8 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
       let importedAnnotations: DraftAnnotation[] = [];
       let importedLayers: DraftLayer[] = [];
       let importedWaterComponents: WaterCadComponent[] = [];
+      let importedBlockDefinitions: CadBlockDefinition[] = [];
+      let importedBlockInstances: CadBlockInstance[] = [];
       if (file.name.toLowerCase().endsWith('.json')) {
         const data = JSON.parse(text).shapes;
         if (!Array.isArray(data) || !data.length) throw new Error('No supported drawing entities in this file.');
@@ -1756,6 +1758,25 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         // elevations, pipe specs, ports and EPANET properties are retained.
         importedWaterComponents = restoreWaterCadComponentsFromDxf(imported.shapes, imported.metresPerDrawingUnit ?? calibratedMetresPerUnit ?? 1);
         importedShapes = imported.shapes.map(shape => ({ ...shape, id: makeId() } as Shape));
+        const blockDefinitionsJson = imported.documentMetadata?.cadBlockDefinitionsJson;
+        const blockInstancesJson = imported.documentMetadata?.cadBlockInstancesJson;
+        if (typeof blockDefinitionsJson === 'string') {
+          const parsed = JSON.parse(blockDefinitionsJson);
+          if (Array.isArray(parsed)) importedBlockDefinitions = parsed as CadBlockDefinition[];
+        }
+        if (typeof blockInstancesJson === 'string') {
+          const parsed = JSON.parse(blockInstancesJson);
+          if (Array.isArray(parsed)) importedBlockInstances = parsed as CadBlockInstance[];
+        }
+        // DXF creates fresh drawing IDs. Re-link each block instance to the
+        // newly imported entities by the source IDs and persistent instance ID.
+        const sourceToImportedId = new Map(importedShapes.filter(shape => shape.sourceEntityId).map(shape => [shape.sourceEntityId!, shape.id]));
+        importedBlockInstances = importedBlockInstances.map(instance => ({
+          ...instance,
+          entityIds: importedShapes.filter(shape => shape.blockInstanceId === instance.id).map(shape => shape.id)
+            .concat(instance.entityIds.map(id => sourceToImportedId.get(id)).filter((id): id is string => !!id))
+            .filter((id, index, all) => all.indexOf(id) === index),
+        }));
         importedAnnotations = imported.annotations;
         importedLayers = imported.layers;
         if (imported.warnings.length) setMessage('DXF import review: ' + imported.warnings.join(' '));
@@ -1777,6 +1798,12 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
           const unique = importedWaterComponents.filter(component => !existing.has(component.id));
           return { ...current, components: [...current.components, ...unique] };
         });
+      }
+      if (importedBlockDefinitions.length) {
+        setBlockDefinitions(current => [...current.filter(item => !importedBlockDefinitions.some(incoming => incoming.id === item.id)), ...importedBlockDefinitions]);
+      }
+      if (importedBlockInstances.length) {
+        setBlockInstances(current => [...current.filter(item => !importedBlockInstances.some(incoming => incoming.id === item.id)), ...importedBlockInstances]);
       }
       if (importedShapes.length) {
         setShapes(current => [...current, ...importedShapes]);
@@ -2610,7 +2637,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
       occtAnnotations.push({id:shape.id,kind:'text',layer:shape.layer,at:{...at},text:annotation.text,heightMm:paperTextHeightMm,rotationDeg:(annotation.rotation??0)*180/Math.PI});
     });
     const exportDocument={...drafting,annotations:[...drafting.annotations,...occtAnnotations]};
-    const dxf = exportDraftingDxf([...shapes, ...waterDrawing], exportDocument, metresPerUnit);
+    const dxf = exportDraftingDxf([...shapes, ...waterDrawing], exportDocument, metresPerUnit, { cadBlockDefinitionsJson: JSON.stringify(blockDefinitions), cadBlockInstancesJson: JSON.stringify(blockInstances) });
     const url = URL.createObjectURL(new Blob([dxf], { type: 'application/dxf' }));
     const anchor = document.createElement('a');
     anchor.href = url;
