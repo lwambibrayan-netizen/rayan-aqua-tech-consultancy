@@ -3,6 +3,7 @@
  * Geometry is stored in metres in a project-local engineering coordinate system.
  * Elevations are metres on the project's declared vertical datum.
  */
+import type { DxfShape } from './cad-dxf';
 export type WaterComponentKind =
   | 'pipe' | 'bend' | 'tee' | 'reducer' | 'valve' | 'pump'
   | 'tank' | 'chamber' | 'hydrant' | 'meter' | 'air-valve'
@@ -112,6 +113,36 @@ export type WaterComponentCatalogueEntry = {
   properties: Partial<WaterEngineeringProperties>;
   customPorts?: WaterCadComponent['customPorts'];
 };
+export type WaterCadDxfShape = DxfShape & { engineeringData?: { componentJson: string } };
+
+export function waterComponentToDxfShape(component: WaterCadComponent): WaterCadDxfShape {
+  if (component.geometry.length < 1) throw new Error('Water component '+component.id+' has no plan geometry.');
+  const points = component.geometry.map(point => ({ x: point.x, y: point.y }));
+  const type = points.length === 1 ? 'circle' as const : 'polyline' as const;
+  return {
+    id: component.id, type, points, ...(type === 'circle' ? { radius: 0.15 } : {}),
+    layer: 'WATER_' + component.kind.toUpperCase().replace(/[^A-Z0-9]+/g, '_'),
+    engineeringData: { componentJson: JSON.stringify(component) },
+  };
+}
+
+export function waterComponentFromDxfShape(shape: DxfShape): WaterCadComponent | null {
+  const serialized = shape.engineeringData?.componentJson;
+  if (typeof serialized !== 'string') return null;
+  let parsed: unknown;
+  try { parsed = JSON.parse(serialized); } catch { throw new Error('Invalid water engineering metadata on DXF entity '+shape.id+'.'); }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Invalid water component metadata on DXF entity '+shape.id+'.');
+  const component = parsed as WaterCadComponent;
+  const validKinds: WaterComponentKind[] = ['pipe','bend','tee','reducer','valve','pump','tank','chamber','hydrant','meter','air-valve','washout','reservoir','source','junction'];
+  if (typeof component.id !== 'string' || !validKinds.includes(component.kind) || !Array.isArray(component.geometry) || !component.properties || typeof component.properties.tag !== 'string') throw new Error('Incomplete water component metadata on DXF entity '+shape.id+'.');
+  if (component.geometry.some(point => !point || !Number.isFinite(point.x) || !Number.isFinite(point.y))) throw new Error('Invalid water component coordinates on DXF entity '+shape.id+'.');
+  return component;
+}
+
+export function restoreWaterCadComponentsFromDxf(shapes: readonly DxfShape[]): WaterCadComponent[] {
+  return shapes.map(waterComponentFromDxfShape).filter((component): component is WaterCadComponent => component !== null);
+}
+
 export type WaterCadDocument = {
   schemaVersion: 1;
   units: 'm';
