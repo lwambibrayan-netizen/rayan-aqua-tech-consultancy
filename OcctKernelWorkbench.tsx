@@ -54,7 +54,11 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     try{
       const inspected=await showShape(shape);
       if(!inspected.valid)throw new Error('OpenCascade rejected the new box; the previous operands were preserved.');
-      await persistModels(shape,shapeB,'a');
+      const feature=makeFeature('box',{widthM:2,heightM:2,depthM:2});
+      const nextDocument=appendOcctFeature(parametricDocument,feature);
+      featureModelIdsRef.current={...featureModelIdsRef.current,a:feature.id};
+      setParametricDocument(nextDocument);setSelectedFeatureId(feature.id);setFeatureEditDraft({widthM:2,heightM:2,depthM:2});
+      await persistModels(shape,shapeB,'a',nextDocument);
     }catch(error){await releaseOcctShape(shape);const previous=active==='a'?(shapeA??shapeB):(shapeB??shapeA);if(previous)await showShape(previous);else{setInfo(null);setMesh(null);}throw error;}
     if(shapeA)await releaseOcctShape(shapeA);
     setShapeA(shape);setActive('a');
@@ -71,7 +75,12 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     try {
       const inspected=await showShape(shape);
       if(!inspected.valid)throw new Error('OpenCascade rejected the '+name+' primitive; the previous model was preserved.');
-      await persistModels(shape,shapeB,'a');
+      const featureParameters:Record<string,number>=name==='sphere'?{radiusM:1}:name==='cone'?{bottomRadiusM:1,topRadiusM:0,heightM:2}:name==='torus'?{majorRadiusM:1,minorRadiusM:0.3}:name==='ellipsoid'?{radiusXM:1.2,radiusYM:0.8,radiusZM:0.6}:name==='cylinder'?{radiusM:0.65,heightM:2.5}:{widthM:2,heightM:2,depthM:2};
+      const feature=makeFeature(name as OcctFeatureOperation,featureParameters);
+      const nextDocument=appendOcctFeature(parametricDocument,feature);
+      featureModelIdsRef.current={...featureModelIdsRef.current,a:feature.id};
+      setParametricDocument(nextDocument);setSelectedFeatureId(feature.id);setFeatureEditDraft(featureParameters);
+      await persistModels(shape,shapeB,'a',nextDocument);
     } catch(error) {
       await releaseOcctShape(shape);
       const previous=active==='a'?(shapeA??shapeB):(shapeB??shapeA);
@@ -94,7 +103,11 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     try{
       const inspected=await showShape(shape);
       if(!inspected.valid)throw new Error('OpenCascade rejected the new cylinder; the previous operands were preserved.');
-      await persistModels(shapeA,shape,'b');
+      const feature=makeFeature('cylinder',{radiusM:0.65,heightM:2.5});
+      const nextDocument=appendOcctFeature(parametricDocument,feature);
+      featureModelIdsRef.current={...featureModelIdsRef.current,b:feature.id};
+      setParametricDocument(nextDocument);setSelectedFeatureId(feature.id);setFeatureEditDraft({radiusM:0.65,heightM:2.5});
+      await persistModels(shapeA,shape,'b',nextDocument);
     }catch(error){await releaseOcctShape(shape);const previous=active==='a'?(shapeA??shapeB):(shapeB??shapeA);if(previous)await showShape(previous);else{setInfo(null);setMesh(null);}throw error;}
     if(shapeB)await releaseOcctShape(shapeB);
     setShapeB(shape);setActive('b');
@@ -105,7 +118,14 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     try{
       const inspected=await showShape(result);
       if(!inspected.valid)throw new Error('OpenCascade boolean result failed validity checks; original operands were preserved.');
-      await persistModels(result,null,'a');
+      let nextDocument=parametricDocument,modelIds={...featureModelIdsRef.current};
+      if(!modelIds.a){const source=makeFeature('import-step',{stepData:await exportOcctStep(shapeA)});nextDocument=appendOcctFeature(nextDocument,source);modelIds.a=source.id;}
+      if(!modelIds.b){const source=makeFeature('import-step',{stepData:await exportOcctStep(shapeB)});nextDocument=appendOcctFeature(nextDocument,source);modelIds.b=source.id;}
+      const feature=makeFeature(operation,{},[modelIds.a,modelIds.b]);
+      nextDocument=appendOcctFeature(nextDocument,feature);
+      featureModelIdsRef.current={a:feature.id,b:null};
+      setParametricDocument(nextDocument);setSelectedFeatureId(feature.id);setFeatureEditDraft({});
+      await persistModels(result,null,'a',nextDocument);
     }catch(error){await releaseOcctShape(result);await showShape(active==='a'?shapeA:shapeB);throw error;}
     await releaseOcctShape(shapeA);await releaseOcctShape(shapeB);
     setShapeA(result);setShapeB(null);setActive('a');
@@ -117,7 +137,11 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
       try{
         const inspected=await showShape(shape);
         if(!inspected.valid)throw new Error('Imported STEP model failed B-rep validity checks and was not saved.');
-        await persistModels(shape,null,'a');
+        const sourceStep=await exportOcctStep(shape),feature=makeFeature('import-step',{stepData:sourceStep});
+        const nextDocument=appendOcctFeature(parametricDocument,feature);
+        featureModelIdsRef.current={a:feature.id,b:null};
+        setParametricDocument(nextDocument);setSelectedFeatureId(feature.id);setFeatureEditDraft({});
+        await persistModels(shape,null,'a',nextDocument);
       }catch(error){
         await releaseOcctShape(shape);
         const previous=active==='a'?(shapeA??shapeB):(shapeB??shapeA);
@@ -134,7 +158,7 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     const svg=await renderOcctTechnicalDrawing(shape,{width:340,height:250,padding:18,deflectionMm:0.8});
     setTechnicalDrawingSvg(svg);
     const [stepA,stepB]=await Promise.all([shapeA?exportOcctStep(shapeA):Promise.resolve(null),shapeB?exportOcctStep(shapeB):Promise.resolve(null)]);
-    const next={a:stepA,b:stepB,active,technicalDrawingSvg:svg} as const;
+    const next={a:stepA,b:stepB,active,technicalDrawingSvg:svg,parametricDocument,featureModelIds:{...featureModelIdsRef.current}} as const;
     lastRestoredRef.current=(stepA??'')+'\u0000'+(stepB??'')+'\u0000'+active;
     onModelsChange?.(next);
     setMessage('Generated Front, Top, Right and Isometric views using OCCT hidden-line projection. The SVG is saved with this 3D model.');
