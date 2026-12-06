@@ -734,7 +734,11 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         // transaction history when the incoming document is byte-for-byte the
         // same drawing; doing so would silently disable Undo/Redo after save sync.
         const stableDocumentKey=(items:Shape[])=>JSON.stringify([...items].sort((a,b)=>a.id.localeCompare(b.id)));
-        if (stableDocumentKey(incoming) !== stableDocumentKey(shapesRef.current)) {
+        const currentDrawing=shapesRef.current.filter(shape=>!shape.id.startsWith('water-'));
+        const incomingDrawing=incoming.filter(shape=>!shape.id.startsWith('water-'));
+        const documentChanged=stableDocumentKey(incoming)!==stableDocumentKey(shapesRef.current);
+        const drawingChanged=stableDocumentKey(incomingDrawing)!==stableDocumentKey(currentDrawing);
+        if (documentChanged) {
           shapesRef.current = incoming;
           documentStoreRef.current = createOcct2DDocumentStore(incoming);
         }
@@ -758,7 +762,11 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         if (typeof settings.SNAP === 'boolean') setGridSnapEnabled(settings.SNAP);
         if (typeof settings.ORTHO === 'boolean') setOrthoEnabled(settings.ORTHO);
         if (typeof settings.POLAR === 'boolean') setPolarEnabled(settings.POLAR);
-        onShapesChange(incoming.filter(shape => !shape.id.startsWith('water-')));
+        // Parent-to-viewport synchronization is often repeated after parent renders.
+        // Only publish back when the actual user drawing changed; otherwise this
+        // callback creates a new parent array, retriggers AQUACAD_ENGINE_SYNC and
+        // can enter a React update-depth loop that blocks command dispatch.
+        if (drawingChanged) onShapesChange(incomingDrawing);
       }
       if (data?.type === 'AQUACAD_SETTING') {
         if (data.key === 'GRID') { setGridVisible(Boolean(data.value)); setStatus(data.value ? 'Grid enabled.' : 'Grid hidden.'); }
