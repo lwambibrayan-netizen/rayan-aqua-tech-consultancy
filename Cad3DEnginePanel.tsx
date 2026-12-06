@@ -1754,7 +1754,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         // Restore engineering records before assigning fresh drawing-entity IDs.
         // The DXF geometry remains editable while the original network IDs,
         // elevations, pipe specs, ports and EPANET properties are retained.
-        importedWaterComponents = restoreWaterCadComponentsFromDxf(imported.shapes);
+        importedWaterComponents = restoreWaterCadComponentsFromDxf(imported.shapes, imported.metresPerDrawingUnit ?? calibratedMetresPerUnit ?? 1);
         importedShapes = imported.shapes.map(shape => ({ ...shape, id: makeId() } as Shape));
         importedAnnotations = imported.annotations;
         importedLayers = imported.layers;
