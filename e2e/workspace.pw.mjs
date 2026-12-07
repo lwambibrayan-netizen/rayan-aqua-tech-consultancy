@@ -588,11 +588,12 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await ribbon.getByRole('tab', { name: '3D Tools' }).click();
   await page.getByRole('button', { name: /Open 3D View/ }).click();
   await expect(page.getByText('Interactive 3D model viewport')).toBeVisible();
-  const kernelPanel = page.locator('section.panel').filter({ hasText: 'OpenCascade solid kernel' });
+  const kernelPanel = page.locator('section.panel').filter({ hasText: 'Parametric feature history' });
   await expect(kernelPanel).toBeVisible();
   await kernelPanel.getByRole('button', { name: 'Create 2 m box' }).click();
   await expect(kernelPanel.getByText(/Valid OpenCascade solid/)).toBeVisible({ timeout: 60_000 });
   await expect(kernelPanel.getByText('8.0000 m³')).toBeVisible({ timeout: 60_000 });
+  await expect(kernelPanel.getByLabel('widthM')).toHaveCount(1);
   await kernelPanel.getByLabel('widthM').fill('3');
   await kernelPanel.getByRole('button', { name: /Apply parameters & rebuild/ }).click();
   await expect(kernelPanel.getByText('12.0000 m³')).toBeVisible({ timeout: 60_000 });
