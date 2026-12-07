@@ -605,6 +605,7 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await kernelPanel.getByRole('button', { name: 'Generate 4-view drawing' }).click();
   await expect(kernelPanel.getByText(/OCCT-generated technical drawing/)).toBeVisible({ timeout: 60_000 });
   await expect(kernelPanel.locator('svg').last()).toContainText('FRONT');
+  await kernelPanel.getByRole('button', { name: 'BOX', exact: true }).click();
   await kernelPanel.getByLabel('widthM').fill('5');
   await kernelPanel.getByRole('button', { name: /Apply parameters & rebuild/ }).click();
   await expect(kernelPanel.getByText('16.0000 m³')).toBeVisible({ timeout: 60_000 });
