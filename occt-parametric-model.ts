@@ -12,7 +12,7 @@ export type OcctFeature = Readonly<{
 }>;
 export type OcctModelConstraint = Readonly<{
   id: string; kind: 'distance' | 'equal' | 'parallel' | 'perpendicular' | 'coincident' | 'fixed';
-  references: string[]; value?: number; driving: boolean;
+  references: string[]; value?: number; driving: boolean; parameter?: string;
 }>;
 export type OcctAssemblyTransform = Readonly<{ tx:number;ty:number;tz:number;rx:number;ry:number;rz:number }>;
 export type OcctAssemblyComponent = Readonly<{
@@ -64,6 +64,42 @@ export function validateOcctParametricDocument(document:OcctParametricDocument):
   }
   for(const component of document.assembly)if(component.parentId&&!componentById.has(component.parentId))issues.push({code:'ASSEMBLY_PARENT',message:'Assembly parent does not exist.',entityId:component.id});
   return issues;
+}
+/** Solve supported driving scalar constraints against real feature parameters before OCCT rebuild. */
+export function solveOcctParameterConstraints(document:OcctParametricDocument):OcctParametricDocument {
+  const features=document.features.map(feature=>({...feature,parameters:{...feature.parameters}}));
+  const byId=new Map(features.map(feature=>[feature.id,feature]));
+  let changed=false;
+  for(const constraint of document.constraints){
+    if(!constraint.driving)continue;
+    if(!constraint.parameter)throw new Error('Driving '+constraint.kind+' constraint '+constraint.id+' must name a feature parameter.');
+    if(constraint.kind==='distance'||constraint.kind==='fixed'){
+      if(constraint.references.length!==1||!finite(constraint.value)||constraint.value<0)throw new Error('Driving '+constraint.kind+' constraint '+constraint.id+' requires one feature and a non-negative value.');
+      const target=byId.get(constraint.references[0]);
+      if(!target)throw new Error('Constraint '+constraint.id+' references a missing feature.');
+      const current=target.parameters[constraint.parameter];
+      if(current!==undefined&&typeof current!=='number')throw new Error('Constraint '+constraint.id+' targets a non-numeric parameter.');
+      if(current!==constraint.value){target.parameters[constraint.parameter]=constraint.value;changed=true;}
+    }else if(constraint.kind==='equal'){
+      if(constraint.references.length!==2)throw new Error('Driving equal constraint '+constraint.id+' requires exactly two feature references.');
+      const source=byId.get(constraint.references[0]),target=byId.get(constraint.references[1]);
+      if(!source||!target)throw new Error('Constraint '+constraint.id+' references a missing feature.');
+      const value=source.parameters[constraint.parameter];
+      if(typeof value!=='number'||!finite(value))throw new Error('Equal constraint '+constraint.id+' needs a numeric source parameter.');
+      const current=target.parameters[constraint.parameter];
+      if(current!==undefined&&typeof current!=='number')throw new Error('Equal constraint '+constraint.id+' targets a non-numeric parameter.');
+      if(current!==value){target.parameters[constraint.parameter]=value;changed=true;}
+    }else{
+      throw new Error('Driving '+constraint.kind+' constraints require geometric reference solving and cannot be approximated as scalar dimensions.');
+    }
+  }
+  return changed?{...document,revision:document.revision+1,features}:document;
+}
+export function addOcctModelConstraint(document:OcctParametricDocument,constraint:OcctModelConstraint):OcctParametricDocument {
+  const next={...document,revision:document.revision+1,constraints:[...document.constraints,constraint]};
+  const issues=validateOcctParametricDocument(next);
+  if(issues.length)throw new Error('Cannot add OCCT constraint: '+issues[0].message);
+  return solveOcctParameterConstraints(next);
 }
 export function appendOcctFeature(document:OcctParametricDocument,feature:OcctFeature):OcctParametricDocument {
   const next={...document,revision:document.revision+1,features:[...document.features,feature],activeFeatureId:feature.id};
