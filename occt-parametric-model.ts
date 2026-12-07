@@ -53,7 +53,16 @@ export function validateOcctParametricDocument(document:OcctParametricDocument):
     if(!constraint.id.trim())issues.push({code:'CONSTRAINT_ID',message:'Constraint IDs must be non-empty.'});
     if(constraint.references.length<1||constraint.references.some(ref=>!featureById.has(ref)))issues.push({code:'CONSTRAINT_REFERENCE',message:'Constraint references must point to existing model features.',entityId:constraint.id});
     if(constraint.value!==undefined&&!finite(constraint.value))issues.push({code:'CONSTRAINT_VALUE',message:'Constraint value must be finite.',entityId:constraint.id});
-    if(constraint.kind==='distance'&&(!finite(constraint.value)||constraint.value<0))issues.push({code:'CONSTRAINT_DISTANCE',message:'Distance constraints require a non-negative value.',entityId:constraint.id});
+    if((constraint.kind==='distance'||constraint.kind==='fixed')&&(!finite(constraint.value)||constraint.value<0))issues.push({code:'CONSTRAINT_DISTANCE',message:constraint.kind+' constraints require a non-negative value.',entityId:constraint.id});
+    if(constraint.driving){
+      if(!constraint.parameter?.trim())issues.push({code:'CONSTRAINT_PARAMETER',message:'Driving constraints must name a numeric feature parameter.',entityId:constraint.id});
+      if(['distance','fixed'].includes(constraint.kind)&&constraint.references.length!==1)issues.push({code:'CONSTRAINT_ARITY',message:constraint.kind+' constraints require exactly one feature reference.',entityId:constraint.id});
+      if(constraint.kind==='equal'&&constraint.references.length!==2)issues.push({code:'CONSTRAINT_ARITY',message:'Equal constraints require exactly two feature references.',entityId:constraint.id});
+      if(['parallel','perpendicular','coincident'].includes(constraint.kind))issues.push({code:'CONSTRAINT_SOLVER_UNSUPPORTED',message:'Driving '+constraint.kind+' requires geometric references; scalar feature parameters are not a valid substitute.',entityId:constraint.id});
+      const refs=constraint.references.map(id=>featureById.get(id)).filter((feature):feature is OcctFeature=>!!feature);
+      if(constraint.parameter&&refs.some(feature=>feature.parameters[constraint.parameter]!==undefined&&typeof feature.parameters[constraint.parameter]!=='number'))issues.push({code:'CONSTRAINT_PARAMETER_TYPE',message:'Constraint parameter must be numeric on every referenced feature.',entityId:constraint.id});
+      if(constraint.kind==='equal'&&refs.length===2&&refs[0].parameters[constraint.parameter??'']===undefined)issues.push({code:'CONSTRAINT_PARAMETER_SOURCE',message:'Equal constraint source parameter must exist.',entityId:constraint.id});
+    }
   }
   for(const component of document.assembly){
     if(!component.id.trim()||componentById.has(component.id))issues.push({code:'ASSEMBLY_ID',message:'Assembly component IDs must be unique and non-empty.',entityId:component.id});
