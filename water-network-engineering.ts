@@ -380,14 +380,14 @@ export function exportWaterNetworkToEpanet(document: NetworkDocument): EpanetExp
   valves.filter(v => v.properties.valveType === 'check').forEach(v => {
     const [fromNode, toNode] = linkEnds(v);
     if (!fromNode || !toNode || !nodeIds.has(fromNode) || !nodeIds.has(toNode)) warnings.push('Check valve ' + v.id + ' omitted: connect its inlet and outlet ports.');
-    else if (!(v.properties.internalDiameterMm ?? v.properties.nominalDiameterMm)) warnings.push('Check valve ' + v.id + ' omitted: set a positive diameter.');
+    else if (!finite(v.properties.internalDiameterMm ?? v.properties.nominalDiameterMm) || (v.properties.internalDiameterMm ?? v.properties.nominalDiameterMm)! > 0) warnings.push('Check valve ' + v.id + ' omitted: set a positive finite diameter.');
     else lines.push([safeId(v.id), fromNode, toNode, fmt(v.properties.hydraulicLengthM ?? v.properties.fittingLengthM ?? 0.5), fmt(v.properties.internalDiameterMm ?? v.properties.nominalDiameterMm ?? 0), fmt(v.properties.roughness ?? 130), fmt(v.properties.minorLossCoefficient ?? 0), 'CV'].join(' '));
   });
   lines.push('', '[PUMPS]', ';ID Node1 Node2 Parameters');
   pumps.forEach(p => {
     const [fromNode, toNode] = linkEnds(p);
     if (!fromNode || !toNode || !nodeIds.has(fromNode) || !nodeIds.has(toNode)) warnings.push('Pump ' + p.id + ' omitted: connect its inlet and outlet ports.');
-    else if (p.properties.pumpPowerKw && p.properties.pumpPowerKw > 0) lines.push([safeId(p.id),fromNode,toNode,'POWER '+fmt(p.properties.pumpPowerKw)].join(' '));
+    else if (finite(p.properties.pumpPowerKw) && p.properties.pumpPowerKw > 0) lines.push([safeId(p.id),fromNode,toNode,'POWER '+fmt(p.properties.pumpPowerKw*1.34102209)].join(' '));
     else if (!(p.properties.pumpCurvePoints?.length || (p.properties.pumpDutyFlowM3h && p.properties.pumpDutyFlowM3h > 0 && p.properties.pumpDutyHeadM && p.properties.pumpDutyHeadM > 0))) warnings.push('Pump ' + p.id + ' omitted: a valid pump curve, constant power, or positive duty flow and head is required.');
     else lines.push([safeId(p.id), fromNode, toNode, 'HEAD ' + safeId('CURVE_' + p.id), ...(p.properties.pumpSpeedMultiplier!==undefined?['SPEED',fmt(p.properties.pumpSpeedMultiplier)]:[]), ...(p.properties.pumpSpeedPattern?['PATTERN',safeId(p.properties.pumpSpeedPattern)]:[])].join(' '));
   });
