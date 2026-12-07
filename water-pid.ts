@@ -1,4 +1,5 @@
 import type { WaterCadDocument, WaterCadComponent } from './water-cad';
+import { getWaterPorts } from './water-network-engineering';
 
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 const xml = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[char]!));
@@ -9,15 +10,28 @@ export type WaterPidIssue={componentId:string;severity:'error'|'warning';code:st
 export function auditWaterPid(document:WaterCadDocument):WaterPidIssue[]{
  const issues:WaterPidIssue[]=[];
  const ids=new Set<string>();
+ const ports=document.components.flatMap(getWaterPorts);
+ const portById=new Map(ports.map(port=>[port.id,port]));
+ const connectedPorts=new Set<string>();
+ for(const connection of document.connections??[]){
+  const a=portById.get(connection.aPortId),b=portById.get(connection.bPortId);
+  if(!a||!b){issues.push({componentId:a?.componentId??b?.componentId??'network',severity:'error',code:'INVALID_PORT_CONNECTION',message:'Connection '+connection.id+' references a missing port.'});continue;}
+  if(connectedPorts.has(a.id)||connectedPorts.has(b.id))issues.push({componentId:a.componentId,severity:'error',code:'PORT_ALREADY_CONNECTED',message:'A P&ID port is connected more than once.'});
+  connectedPorts.add(a.id);connectedPorts.add(b.id);
+  if(Math.hypot(a.point.x-b.point.x,a.point.y-b.point.y)>0.05)issues.push({componentId:a.componentId,severity:'error',code:'PORT_GAP',message:'Connected P&ID ports '+a.id+' and '+b.id+' are more than 0.05 m apart.'});
+ }
  for(const component of document.components){
   const add=(severity:WaterPidIssue['severity'],code:string,message:string)=>issues.push({componentId:component.id,severity,code,message});
   if(!component.id?.trim()||ids.has(component.id))add('error','DUPLICATE_ID','P&ID component IDs must be unique and non-empty.');
   ids.add(component.id);
   if(!component.properties.tag?.trim())add('warning','MISSING_TAG','Component has no equipment tag.');
   if(component.kind==='pipe'){
-   if(!component.fromNodeId)add('warning','OPEN_START','Pipe start is not linked to a network node.');
-   if(!component.toNodeId)add('warning','OPEN_END','Pipe end is not linked to a network node.');
+   const pipePorts=getWaterPorts(component);
+   if(!component.fromNodeId&&!connectedPorts.has(pipePorts[0]?.id??''))add('warning','OPEN_START','Pipe start is not linked to a network node or fitting port.');
+   if(!component.toNodeId&&!connectedPorts.has(pipePorts[1]?.id??''))add('warning','OPEN_END','Pipe end is not linked to a network node or fitting port.');
    if(!component.properties.nominalDiameterMm||!component.properties.material||!component.properties.pressureClass)add('warning','INCOMPLETE_PIPE_CLASS','Pipe needs nominal diameter, material and pressure class for a complete line designation.');
+  } else if(['bend','tee','reducer','valve','pump','meter'].includes(component.kind)){
+   getWaterPorts(component).forEach(port=>{if(!connectedPorts.has(port.id))add('warning','OPEN_FITTING_PORT',component.kind+' port '+port.id+' is not connected.');});
   }
   if(component.kind==='valve'&&!component.properties.valveType)add('warning','VALVE_TYPE_MISSING','Valve type is not specified.');
   for(const nodeId of [component.fromNodeId,component.toNodeId].filter(Boolean) as string[])if(!document.components.some(item=>item.id===nodeId&&['junction','source','tank','reservoir'].includes(item.kind)))add('error','INVALID_NODE_REFERENCE','Pipe/equipment endpoint references missing or non-node component '+nodeId+'.');
