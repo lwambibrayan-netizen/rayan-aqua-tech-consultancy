@@ -1,7 +1,7 @@
 import {describe,expect,it} from 'vitest';
 import {
   addOcctAssemblyComponent,appendOcctFeature,createOcctParametricDocument,
-  updateOcctFeature,validateOcctParametricDocument,solveOcctParameterConstraints,
+  updateOcctFeature,validateOcctParametricDocument,solveOcctParameterConstraints,addOcctModelConstraint,resolveOcctAssemblyTransforms,
   type OcctFeature,type OcctAssemblyComponent,
 } from '../occt-parametric-model';
 const feature=(id:string,operation:OcctFeature['operation'],inputs:string[]=[]):OcctFeature=>({
@@ -67,5 +67,22 @@ describe('OCCT parametric model document',()=>{
       {id:'PARALLEL',kind:'parallel' as const,references:['BASE'],driving:true,parameter:'widthM'},
     ]};
     expect(()=>solveOcctParameterConstraints(document)).toThrow(/geometric reference solving/);
+  });
+  it('adds a driving dimension and resolves it into the model document',()=>{
+    const base=appendOcctFeature(createOcctParametricDocument(),feature('BASE','box'));
+    const constrained=addOcctModelConstraint(base,{id:'WIDTH',kind:'distance',references:['BASE'],parameter:'widthM',value:5,driving:true});
+    expect(constrained.constraints).toHaveLength(1);
+    expect(constrained.features[0].parameters.widthM).toBe(5);
+  });
+  it('resolves nested assembly placements in world coordinates and rejects parent cycles',()=>{
+    const base=appendOcctFeature(createOcctParametricDocument(),feature('BASE','box'));
+    const parent:OcctAssemblyComponent={id:'PARENT',name:'Parent',featureId:'BASE',transform:{tx:2,ty:0,tz:0,rx:0,ry:Math.PI/2,rz:0},visible:true,fixed:true};
+    const child:OcctAssemblyComponent={id:'CHILD',name:'Child',featureId:'BASE',parentId:'PARENT',transform:{tx:1,ty:0,tz:0,rx:0,ry:0,rz:0},visible:true,fixed:false};
+    const document=addOcctAssemblyComponent(addOcctAssemblyComponent(base,parent),child);
+    const world=resolveOcctAssemblyTransforms(document).get('CHILD')!;
+    expect(world.tx).toBeCloseTo(2);
+    expect(world.tz).toBeCloseTo(-1);
+    const cyclic={...document,assembly:[{...parent,parentId:'CHILD'},child]};
+    expect(validateOcctParametricDocument(cyclic).map(issue=>issue.code)).toContain('ASSEMBLY_CYCLE');
   });
 });
