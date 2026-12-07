@@ -1,5 +1,5 @@
 import { component3dLength, type WaterCadComponent, type WaterCadDocument, type WaterPoint } from './water-cad';
-import type { ProfilePoint } from './water-network-engineering';
+import { buildPipeLongitudinalProfile, type ProfilePoint } from './water-network-engineering';
 
 export type TerrainGrid = {
   width: number;
@@ -116,9 +116,10 @@ export function buildTerrainIssues(document: WaterCadDocument, minimumCoverM = 0
   const issues:TerrainIssue[]=[];
   for(const pipe of document.components.filter(c=>c.kind==='pipe')) {
     const od=(pipe.properties.externalDiameterMm??0)/1000;
-    pipe.geometry.forEach((point,index)=>{
+    const profile=buildPipeLongitudinalProfile(pipe);
+    profile.forEach((point,index)=>{
       if(!finite(point.groundLevelM)||!finite(point.invertLevelM)||!(od>0)) {
-        issues.push({componentId:pipe.id,severity:'warning',code:'TERRAIN_LEVELS_MISSING',message:'Pipe vertex '+(index+1)+' needs surveyed ground, invert and a valid outside diameter.'});
+        issues.push({componentId:pipe.id,severity:'warning',code:'TERRAIN_LEVELS_MISSING',message:'Pipe vertex '+(index+1)+' needs surveyed/interpolated ground, invert and a verified outside diameter.'});
         return;
       }
       const cover=point.groundLevelM-(point.invertLevelM+od);
