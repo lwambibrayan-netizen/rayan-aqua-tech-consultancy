@@ -1,7 +1,7 @@
 import {describe,expect,it} from 'vitest';
 import {
   addOcctAssemblyComponent,appendOcctFeature,createOcctParametricDocument,
-  updateOcctFeature,validateOcctParametricDocument,
+  updateOcctFeature,validateOcctParametricDocument,solveOcctParameterConstraints,
   type OcctFeature,type OcctAssemblyComponent,
 } from '../occt-parametric-model';
 const feature=(id:string,operation:OcctFeature['operation'],inputs:string[]=[]):OcctFeature=>({
@@ -46,5 +46,26 @@ describe('OCCT parametric model document',()=>{
     expect(assembly.revision).toBe(3);
     expect(assembly.assembly).toEqual([component]);
     expect(validateOcctParametricDocument(assembly)).toEqual([]);
+  });
+  it('solves driving distance, fixed and equal constraints into feature parameters',()=>{
+    const base=feature('BASE','box'),target=feature('TARGET','cylinder');
+    let document=appendOcctFeature(appendOcctFeature(createOcctParametricDocument(),base),target);
+    document={...document,constraints:[
+      {id:'WIDTH',kind:'distance',references:['BASE'],parameter:'widthM',value:4,driving:true},
+      {id:'RADIUS',kind:'equal',references:['BASE','TARGET'],parameter:'widthM',driving:true},
+      {id:'HEIGHT',kind:'fixed',references:['TARGET'],parameter:'heightM',value:6,driving:true},
+    ]};
+    const solved=solveOcctParameterConstraints(document);
+    expect(solved.features[0].parameters.widthM).toBe(4);
+    expect(solved.features[1].parameters.widthM).toBe(4);
+    expect(solved.features[1].parameters.heightM).toBe(6);
+    expect(solved.revision).toBe(document.revision+1);
+  });
+  it('refuses to fake geometric driving constraints without geometric references',()=>{
+    const base=feature('BASE','box');
+    const document={...appendOcctFeature(createOcctParametricDocument(),base),constraints:[
+      {id:'PARALLEL',kind:'parallel' as const,references:['BASE'],driving:true,parameter:'widthM'},
+    ]};
+    expect(()=>solveOcctParameterConstraints(document)).toThrow(/geometric reference solving/);
   });
 });
