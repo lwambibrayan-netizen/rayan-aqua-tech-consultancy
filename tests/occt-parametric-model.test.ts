@@ -48,7 +48,7 @@ describe('OCCT parametric model document',()=>{
     expect(validateOcctParametricDocument(assembly)).toEqual([]);
   });
   it('solves driving distance, fixed and equal constraints into feature parameters',()=>{
-    const base=feature('BASE','box'),target=feature('TARGET','cylinder');
+    const base=feature('BASE','box'),target={...feature('TARGET','cylinder'),parameters:{widthM:2,heightM:3}};
     let document=appendOcctFeature(appendOcctFeature(createOcctParametricDocument(),base),target);
     document={...document,constraints:[
       {id:'WIDTH',kind:'distance',references:['BASE'],parameter:'widthM',value:4,driving:true},
