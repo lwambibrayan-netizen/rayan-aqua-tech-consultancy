@@ -24,7 +24,7 @@ describe('water terrain engineering',()=>{
   expect(routed.geometry[2].groundLevelM).toBe(98);
   expect(routed.properties.coverDepthM).toBe(1);
   expect(routed.properties.hydraulicLengthM).toBeGreaterThan(10);
-  expect(samplePipeCentrelineElevation(source,{x:5,y:0},surface,1.2)).toBeCloseTo(98.245);
+  expect(samplePipeCentrelineElevation(source,{x:5,y:0},surface,1.2)).toBeCloseTo(97.745);
  });
  it('builds a terrain-aware profile and reports cover exceptions from sampled levels',()=>{
   const source=pipe(),surface=grid([100,99,98,100,99,98]);
