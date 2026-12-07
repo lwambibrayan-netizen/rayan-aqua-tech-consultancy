@@ -203,7 +203,8 @@ export function buildWaterQuantities(document: WaterCadDocument): QuantityLine[]
   for (const c of document.components) {
     const p = c.properties;
     if (c.kind === 'pipe') {
-      const length = c.properties.hydraulicLengthM ?? component3dLength(c);
+      const savedLength=c.properties.hydraulicLengthM;
+      const length=finite(savedLength)&&savedLength>0?savedLength:component3dLength(c);
       if (length > 0) addLine({ code: 'PIPE', description: 'Supply and install ' + (p.material ?? 'unspecified') + ' pipe DN' + (p.nominalDiameterMm ?? '—'), unit: 'm', quantity: length, material: p.material, nominalDiameterMm: p.nominalDiameterMm });
     } else if (['bend', 'tee', 'reducer', 'valve', 'pump', 'tank', 'reservoir', 'chamber', 'hydrant', 'meter', 'air-valve', 'washout', 'junction', 'source'].includes(c.kind)) {
       const dn = p.nominalDiameterMm ? 'DN' + p.nominalDiameterMm : '';
@@ -224,7 +225,7 @@ export function buildWaterQuantities(document: WaterCadDocument): QuantityLine[]
 }
 
 export function buildPreliminaryBoq(document: WaterCadDocument, trenchWidthM = 0.6, workingDepthM = 1.2): QuantityLine[] {
-  if (!(trenchWidthM > 0) || !(workingDepthM > 0)) throw new Error('Trench width and working depth must be positive.');
+  if (!finite(trenchWidthM) || !finite(workingDepthM) || !(trenchWidthM > 0) || !(workingDepthM > 0)) throw new Error('Trench width and working depth must be positive finite metre values.');
   const lines = buildWaterQuantities(document);
   const pipeLength = lines.filter(l => l.code === 'PIPE').reduce((s, l) => s + l.quantity, 0);
   if (pipeLength > 0) lines.push({ code: 'EXCAVATION', description: 'Preliminary trench excavation (' + fmt(trenchWidthM) + ' m wide × ' + fmt(workingDepthM) + ' m deep)', unit: 'm3', quantity: pipeLength * trenchWidthM * workingDepthM });
