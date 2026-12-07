@@ -140,4 +140,21 @@ describe('water network engineering', () => {
     expect(exported.warnings.some(w => w.includes('P-BAD'))).toBe(true);
     expect(exported.warnings.some(w => w.includes('physical bend'))).toBe(true);
   });
+  it('converts stored pump kW to the horsepower required by EPANET POWER',()=>{
+    const source=createWaterComponent('source','SRC-P',0,0);
+    source.geometry[0].z=100;
+    const junction=createWaterComponent('junction','J-P',10,0);
+    junction.geometry[0].z=95;
+    const pump=createWaterComponent('pump','PU-1',5,0);
+    pump.customPorts=[
+      {id:'in',point:{x:0,y:0,z:100},role:'inlet',diameterMm:110},
+      {id:'out',point:{x:10,y:0,z:95},role:'outlet',diameterMm:110},
+    ];
+    pump.properties.pumpPowerKw=10;
+    const doc:NetworkDocument={schemaVersion:1,units:'m',verticalDatum:'Project datum',horizontalCrs:'EPSG:32737',horizontalUnits:'m',components:[source,junction,pump]};
+    let connected=connectWaterPorts(doc,'SRC-P:P1','PU-1:in',0);
+    connected=connectWaterPorts(connected,'PU-1:out','J-P:P1',0);
+    const exported=exportWaterNetworkToEpanet(connected);
+    expect(exported.input).toContain('PU-1 SRC-P J-P POWER 13.4102');
+  });
 });
