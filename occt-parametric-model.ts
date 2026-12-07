@@ -72,6 +72,15 @@ export function validateOcctParametricDocument(document:OcctParametricDocument):
     if(![component.transform.tx,component.transform.ty,component.transform.tz,component.transform.rx,component.transform.ry,component.transform.rz].every(finite))issues.push({code:'ASSEMBLY_TRANSFORM',message:'Assembly transforms must contain finite metre/radian values.',entityId:component.id});
   }
   for(const component of document.assembly)if(component.parentId&&!componentById.has(component.parentId))issues.push({code:'ASSEMBLY_PARENT',message:'Assembly parent does not exist.',entityId:component.id});
+  const visitingComponents=new Set<string>(),visitedComponents=new Set<string>();
+  const visitComponent=(id:string)=>{
+    if(visitingComponents.has(id)){issues.push({code:'ASSEMBLY_CYCLE',message:'Assembly parent relationships must be acyclic.',entityId:id});return;}
+    if(visitedComponents.has(id))return;
+    const component=componentById.get(id);if(!component)return;
+    visitingComponents.add(id);if(component.parentId)visitComponent(component.parentId);
+    visitingComponents.delete(id);visitedComponents.add(id);
+  };
+  document.assembly.forEach(component=>visitComponent(component.id));
   return issues;
 }
 /** Solve supported driving scalar constraints against real feature parameters before OCCT rebuild. */
@@ -109,6 +118,33 @@ export function addOcctModelConstraint(document:OcctParametricDocument,constrain
   const issues=validateOcctParametricDocument(next);
   if(issues.length)throw new Error('Cannot add OCCT constraint: '+issues[0].message);
   return solveOcctParameterConstraints(next);
+}
+/** Resolve nested component placements into world-space metre/radian transforms. */
+export function resolveOcctAssemblyTransforms(document:OcctParametricDocument):Map<string,OcctAssemblyTransform> {
+  const components=new Map(document.assembly.map(component=>[component.id,component]));
+  const resolved=new Map<string,OcctAssemblyTransform>(),visiting=new Set<string>();
+  const multiply=(a:number[][],b:number[][]):number[][]=>a.map((row,i)=>b[0].map((_,j)=>row.reduce((sum,value,k)=>sum+value*b[k][j],0)));
+  const rotation=(t:OcctAssemblyTransform):number[][]=>{
+    const cx=Math.cos(t.rx),sx=Math.sin(t.rx),cy=Math.cos(t.ry),sy=Math.sin(t.ry),cz=Math.cos(t.rz),sz=Math.sin(t.rz);
+    return [[cz*cy,cz*sy*sx-sz*cx,cz*sy*cx+sz*sx],[sz*cy,sz*sy*sx+cz*cx,sz*sy*cx-cz*sx],[-sy,cy*sx,cy*cx]];
+  };
+  const resolve=(id:string):OcctAssemblyTransform=>{
+    const cached=resolved.get(id);if(cached)return cached;
+    if(visiting.has(id))throw new Error('Assembly parent cycle detected at '+id+'.');
+    const component=components.get(id);if(!component)throw new Error('Missing assembly component '+id+'.');
+    visiting.add(id);
+    const local=component.transform,parent=component.parentId?resolve(component.parentId):{tx:0,ty:0,tz:0,rx:0,ry:0,rz:0};
+    const parentR=rotation(parent),worldR=multiply(parentR,rotation(local));
+    const translated=[local.tx,local.ty,local.tz].map((value,row)=>value+parentR[row][0]*local.tx+parentR[row][1]*local.ty+parentR[row][2]*local.tz);
+    const sy=Math.max(-1,Math.min(1,-worldR[2][0])),ry=Math.asin(sy),cy=Math.cos(ry);
+    const rx=Math.abs(cy)>1e-8?Math.atan2(worldR[2][1],worldR[2][2]):0;
+    const rz=Math.abs(cy)>1e-8?Math.atan2(worldR[1][0],worldR[0][0]):Math.atan2(-worldR[0][1],worldR[1][1]);
+    const result={tx:parent.tx+parentR[0][0]*local.tx+parentR[0][1]*local.ty+parentR[0][2]*local.tz,ty:parent.ty+parentR[1][0]*local.tx+parentR[1][1]*local.ty+parentR[1][2]*local.tz,tz:parent.tz+parentR[2][0]*local.tx+parentR[2][1]*local.ty+parentR[2][2]*local.tz,rx,ry,rz};
+    void translated;
+    visiting.delete(id);resolved.set(id,result);return result;
+  };
+  document.assembly.forEach(component=>resolve(component.id));
+  return resolved;
 }
 export function appendOcctFeature(document:OcctParametricDocument,feature:OcctFeature):OcctParametricDocument {
   const next={...document,revision:document.revision+1,features:[...document.features,feature],activeFeatureId:feature.id};
