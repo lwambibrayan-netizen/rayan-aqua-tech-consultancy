@@ -224,8 +224,9 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     setMessage('Parametric feature rebuilt successfully. Downstream operations were replayed from the edited feature history.'+(updatedDrawingSvg?' The associative four-view drawing was regenerated.':''));
   }
   async function addDrivingDimensionConstraint() {
-    if(!selectedFeatureId||!constraintParameter)throw new Error('Select a feature and numeric parameter before adding a driving dimension.');
-    const constraint={id:'OCCT-CONSTRAINT-'+Date.now(),kind:'distance' as const,references:[selectedFeatureId],parameter:constraintParameter,value:constraintValue,driving:true};
+    const targetFeatureId=selectedFeatureId??activeFeature?.id;
+    if(!targetFeatureId||!constraintParameter)throw new Error('Select a feature and numeric parameter before adding a driving dimension.');
+    const constraint={id:'OCCT-CONSTRAINT-'+Date.now(),kind:'distance' as const,references:[targetFeatureId],parameter:constraintParameter,value:constraintValue,driving:true};
     const nextDocument=addOcctModelConstraint(parametricDocument,constraint);
     await applyFeatureEdits(nextDocument);
     setFeatureEditDraft(current=>({...current,[constraintParameter]:constraintValue}));
