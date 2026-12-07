@@ -39,4 +39,12 @@ describe('water terrain engineering',()=>{
   expect(()=>applyTerrainToPipe(pipe(),grid([100,null,98,100,99,98]),1,0,5)).toThrow(/NoData/);
   expect(()=>buildTerrainIssues({schemaVersion:1,units:'m',verticalDatum:'test',components:[]},2,1)).toThrow(/limits/);
  });
+ it('uses specified endpoint levels when auditing an unsampled intermediate route',()=>{
+  const source=pipe();
+  source.properties.externalDiameterMm=110;
+  source.properties.groundStartM=100;source.properties.groundEndM=99;
+  source.properties.invertInletM=98.89;source.properties.invertOutletM=97.89;
+  source.geometry=[{x:0,y:0},{x:5,y:0},{x:10,y:0}];
+  expect(buildTerrainIssues({schemaVersion:1,units:'m',verticalDatum:'EGM2008',components:[source]},0.9,3)).toEqual([]);
+ });
 });
