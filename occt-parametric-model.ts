@@ -60,8 +60,9 @@ export function validateOcctParametricDocument(document:OcctParametricDocument):
       if(constraint.kind==='equal'&&constraint.references.length!==2)issues.push({code:'CONSTRAINT_ARITY',message:'Equal constraints require exactly two feature references.',entityId:constraint.id});
       if(['parallel','perpendicular','coincident'].includes(constraint.kind))issues.push({code:'CONSTRAINT_SOLVER_UNSUPPORTED',message:'Driving '+constraint.kind+' requires geometric references; scalar feature parameters are not a valid substitute.',entityId:constraint.id});
       const refs=constraint.references.map(id=>featureById.get(id)).filter((feature):feature is OcctFeature=>!!feature);
-      if(constraint.parameter&&refs.some(feature=>typeof feature.parameters[constraint.parameter]!=='number'||!finite(feature.parameters[constraint.parameter])))issues.push({code:'CONSTRAINT_PARAMETER_TYPE',message:'Constraint parameter must exist and be numeric on every referenced feature.',entityId:constraint.id});
-      if(constraint.kind==='equal'&&refs.length===2&&typeof refs[0].parameters[constraint.parameter??'']!=='number')issues.push({code:'CONSTRAINT_PARAMETER_SOURCE',message:'Equal constraint source parameter must exist and be numeric.',entityId:constraint.id});
+      const parameter=constraint.parameter;
+      if(parameter&&refs.some(feature=>typeof feature.parameters[parameter]!=='number'||!finite(feature.parameters[parameter])))issues.push({code:'CONSTRAINT_PARAMETER_TYPE',message:'Constraint parameter must exist and be numeric on every referenced feature.',entityId:constraint.id});
+      if(constraint.kind==='equal'&&refs.length===2&&typeof refs[0].parameters[parameter??'']!=='number')issues.push({code:'CONSTRAINT_PARAMETER_SOURCE',message:'Equal constraint source parameter must exist and be numeric.',entityId:constraint.id});
     }
   }
   for(const component of document.assembly){
