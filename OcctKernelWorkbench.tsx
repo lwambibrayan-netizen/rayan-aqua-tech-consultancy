@@ -263,7 +263,16 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
   },[commandRequest?.token]);
 
   useEffect(()=>{setTechnicalDrawingSvg(initialModels?.technicalDrawingSvg??'');},[initialModels?.technicalDrawingSvg]);
-  useEffect(()=>{if(initialModels?.parametricDocument){setParametricDocument(initialModels.parametricDocument);setSelectedFeatureId(initialModels.parametricDocument.activeFeatureId);setFeatureEditDraft({});}featureModelIdsRef.current=initialModels?.featureModelIds??{a:null,b:null};},[initialModels?.parametricDocument,initialModels?.featureModelIds]);
+  useEffect(()=>{
+    if(initialModels?.parametricDocument){
+      const document=initialModels.parametricDocument;
+      const activeFeature=document.features.find(feature=>feature.id===document.activeFeatureId)??null;
+      setParametricDocument(document);
+      setSelectedFeatureId(activeFeature?.id??null);
+      setFeatureEditDraft(activeFeature?Object.fromEntries(Object.entries(activeFeature.parameters).filter((entry):entry is [string,number]=>typeof entry[1]==='number')):{});
+    }
+    featureModelIdsRef.current=initialModels?.featureModelIds??{a:null,b:null};
+  },[initialModels?.parametricDocument,initialModels?.featureModelIds]);
   useEffect(()=>{
     const host=hostRef.current;if(!host)return;
     const scene=new THREE.Scene();scene.background=new THREE.Color('#f2f6f5');sceneRef.current=scene;
