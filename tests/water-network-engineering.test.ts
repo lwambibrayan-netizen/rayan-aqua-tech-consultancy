@@ -125,6 +125,13 @@ describe('water network engineering', () => {
     expect(schedule.some(line => line.code.includes('VALVE_PRV'))).toBe(true);
   });
 
+  it('falls back to measured route length when saved hydraulic length is invalid',()=>{
+    const doc=document();
+    const pipe=doc.components.find(component=>component.kind==='pipe')!;
+    pipe.properties.hydraulicLengthM=Number.POSITIVE_INFINITY;
+    expect(buildWaterQuantities(doc).find(line=>line.code==='PIPE')?.quantity).toBeCloseTo(10.198,3);
+    expect(()=>buildPreliminaryBoq(doc,Number.POSITIVE_INFINITY,1.2)).toThrow(/positive finite/);
+  });
   it('exports valid network primitives and reports missing or unsupported items', () => {
     const doc = document();
     const badPipe = createWaterComponent('pipe', 'P-BAD', 0, 2);
