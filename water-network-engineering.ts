@@ -380,7 +380,7 @@ export function exportWaterNetworkToEpanet(document: NetworkDocument): EpanetExp
   valves.filter(v => v.properties.valveType === 'check').forEach(v => {
     const [fromNode, toNode] = linkEnds(v);
     if (!fromNode || !toNode || !nodeIds.has(fromNode) || !nodeIds.has(toNode)) warnings.push('Check valve ' + v.id + ' omitted: connect its inlet and outlet ports.');
-    else if (!finite(v.properties.internalDiameterMm ?? v.properties.nominalDiameterMm) || (v.properties.internalDiameterMm ?? v.properties.nominalDiameterMm)! > 0) warnings.push('Check valve ' + v.id + ' omitted: set a positive finite diameter.');
+    else if (!finite(v.properties.internalDiameterMm ?? v.properties.nominalDiameterMm) || (v.properties.internalDiameterMm ?? v.properties.nominalDiameterMm)! <= 0) warnings.push('Check valve ' + v.id + ' omitted: set a positive finite diameter.');
     else lines.push([safeId(v.id), fromNode, toNode, fmt(v.properties.hydraulicLengthM ?? v.properties.fittingLengthM ?? 0.5), fmt(v.properties.internalDiameterMm ?? v.properties.nominalDiameterMm ?? 0), fmt(v.properties.roughness ?? 130), fmt(v.properties.minorLossCoefficient ?? 0), 'CV'].join(' '));
   });
   lines.push('', '[PUMPS]', ';ID Node1 Node2 Parameters');
