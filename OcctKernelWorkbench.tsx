@@ -173,10 +173,16 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     nextDocument=appendOcctFeature(nextDocument,translate);
     const component={...componentDraft,instanceFeatureId:translate.id};
     nextDocument={...nextDocument,revision:nextDocument.revision+1,assembly:nextDocument.assembly.map(item=>item.id===component.id?component:item)};
-    const compound=makeFeature('compound',{},nextDocument.assembly.map(item=>item.instanceFeatureId||item.featureId));
-    nextDocument=appendOcctFeature(nextDocument,compound);
-    const rebuilt=await rebuildOcctFeatureGraph(nextDocument),assemblyShape=rebuilt.get(compound.id);
-    if(!assemblyShape){await Promise.all([...rebuilt.values()].map(shape=>releaseOcctShape(shape)));throw new Error('OCCT did not create the assembly compound.');}
+    // A one-component assembly is already a valid solid. Keep it as a solid
+    // rather than wrapping it in a one-child COMPOUND (whose direct-solid
+    // count is reported as zero by some OCCT builds). Once a second component
+    // is added, materialize the actual compound from all placed instances.
+    const assemblyOutput=nextDocument.assembly.length===1
+      ? translate
+      : makeFeature('compound',{},nextDocument.assembly.map(item=>item.instanceFeatureId||item.featureId));
+    if(assemblyOutput.operation==='compound')nextDocument=appendOcctFeature(nextDocument,assemblyOutput);
+    const rebuilt=await rebuildOcctFeatureGraph(nextDocument),assemblyShape=rebuilt.get(assemblyOutput.id);
+    if(!assemblyShape){await Promise.all([...rebuilt.values()].map(shape=>releaseOcctShape(shape)));throw new Error('OCCT did not create the assembly output.');}
     let updatedDrawingSvg=technicalDrawingSvg;
     try{
       const inspected=await showShape(assemblyShape);
@@ -189,8 +195,8 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     await Promise.all([...rebuilt.values()].filter(shape=>shape!==assemblyShape).map(shape=>releaseOcctShape(shape)));
     if(shapeA)await releaseOcctShape(shapeA);if(shapeB)await releaseOcctShape(shapeB);
     setShapeA(assemblyShape);setShapeB(null);setActive('a');
-    setParametricDocument(nextDocument);setSelectedFeatureId(compound.id);setFeatureEditDraft({});
-    featureModelIdsRef.current={a:compound.id,b:null};
+    setParametricDocument(nextDocument);setSelectedFeatureId(assemblyOutput.id);setFeatureEditDraft({});
+    featureModelIdsRef.current={a:assemblyOutput.id,b:null};
     await persistModels(assemblyShape,null,'a',nextDocument,updatedDrawingSvg);
     setMessage('Added '+component.name+' to the OCCT assembly. Component identity and placement are stored in the project feature document.'+(updatedDrawingSvg?' The associative four-view drawing was regenerated.':''));
   }
