@@ -594,7 +594,7 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await expect(kernelPanel.getByText(/Valid OpenCascade solid/)).toBeVisible({ timeout: 60_000 });
   await expect(kernelPanel.getByText('8.0000 m³')).toBeVisible({ timeout: 60_000 });
   await expect(kernelPanel.getByLabel('widthM').count()).resolves.toBeGreaterThan(0);
-  await kernelPanel.getByLabel('widthM').last().fill('3');
+  await kernelPanel.locator('input[aria-label="widthM"]').last().fill('3');
   await kernelPanel.getByRole('button', { name: /Apply parameters & rebuild/ }).click();
   await expect(kernelPanel.getByText('12.0000 m³')).toBeVisible({ timeout: 60_000 });
   await kernelPanel.getByLabel('Driving dimension').selectOption('widthM');
@@ -607,7 +607,7 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await expect(kernelPanel.getByText(/OCCT-generated technical drawing/)).toBeVisible({ timeout: 60_000 });
   await expect(kernelPanel.locator('svg').last()).toContainText('FRONT');
   await kernelPanel.getByRole('button', { name: 'BOX', exact: true }).click();
-  await kernelPanel.getByLabel('widthM').last().fill('5');
+  await kernelPanel.locator('input[aria-label="widthM"]').last().fill('5');
   await kernelPanel.getByRole('button', { name: /Apply parameters & rebuild/ }).click();
   await expect(kernelPanel.getByText('16.0000 m³')).toBeVisible({ timeout: 60_000 });
   await expect(kernelPanel.getByText(/associative four-view drawing was regenerated/)).toBeVisible({ timeout: 60_000 });
