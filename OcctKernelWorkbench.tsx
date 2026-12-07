@@ -7,7 +7,7 @@ import {
   importOcctStep, inspectOcctShape, releaseOcctShape,
   tessellateOcctShape, renderOcctTechnicalDrawing, rebuildOcctFeatureGraph, type KernelShapeInfo,
 } from './occt-kernel';
-import { addOcctAssemblyComponent, appendOcctFeature, createOcctParametricDocument, updateOcctFeature, type OcctFeature, type OcctFeatureOperation, type OcctParametricDocument } from './occt-parametric-model';
+import { addOcctAssemblyComponent, addOcctModelConstraint, appendOcctFeature, createOcctParametricDocument, solveOcctParameterConstraints, updateOcctFeature, type OcctFeature, type OcctFeatureOperation, type OcctParametricDocument } from './occt-parametric-model';
 
 export type SavedOcctModels = Readonly<{a:string|null;b:string|null;active:'a'|'b';technicalDrawingSvg?:string;parametricDocument?:OcctParametricDocument;featureModelIds?:{a:string|null;b:string|null}}>;
 type Props = { initialModels?:SavedOcctModels|null; onModelsChange?:(models:SavedOcctModels)=>void; commandRequest?:{name:string;token:number}|null };
@@ -23,6 +23,8 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
   const featureModelIdsRef=useRef<{a:string|null;b:string|null}>(initialModels?.featureModelIds??{a:null,b:null});
   const [selectedFeatureId,setSelectedFeatureId]=useState<string|null>(initialModels?.parametricDocument?.activeFeatureId??null);
   const [featureEditDraft,setFeatureEditDraft]=useState<Record<string,number>>({});
+  const [constraintParameter,setConstraintParameter]=useState('');
+  const [constraintValue,setConstraintValue]=useState(1);
   const signature=(initialModels?.a??'')+'\u0000'+(initialModels?.b??'')+'\u0000'+(initialModels?.active??'a');
 
   async function persistModels(a:ShapeHandle|null,b:ShapeHandle|null,nextActive:'a'|'b',nextDocument=parametricDocument,nextDrawingSvg='') {
@@ -184,9 +186,9 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     await persistModels(assemblyShape,null,'a',nextDocument);
     setMessage('Added '+component.name+' to the OCCT assembly. Component identity and placement are stored in the project feature document.');
   }
-  async function applyFeatureEdits() {
-    if(!selectedFeatureId)throw new Error('Select a feature from the model history first.');
-    const nextDocument=updateOcctFeature(parametricDocument,selectedFeatureId,{parameters:featureEditDraft});
+  async function applyFeatureEdits(documentOverride?:OcctParametricDocument) {
+    if(!documentOverride&&!selectedFeatureId)throw new Error('Select a feature from the model history first.');
+    const nextDocument=documentOverride??solveOcctParameterConstraints(updateOcctFeature(parametricDocument,selectedFeatureId!,{parameters:featureEditDraft}));
     const rebuilt=await rebuildOcctFeatureGraph(nextDocument);
     const nextA=featureModelIdsRef.current.a?rebuilt.get(featureModelIdsRef.current.a)??null:null;
     const nextB=featureModelIdsRef.current.b?rebuilt.get(featureModelIdsRef.current.b)??null:null;
@@ -207,6 +209,14 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     setParametricDocument(nextDocument);
     await persistModels(nextA,nextB,nextActive,nextDocument);
     setMessage('Parametric feature rebuilt successfully. Downstream operations were replayed from the edited feature history.');
+  }
+  async function addDrivingDimensionConstraint() {
+    if(!selectedFeatureId||!constraintParameter)throw new Error('Select a feature and numeric parameter before adding a driving dimension.');
+    const constraint={id:'OCCT-CONSTRAINT-'+Date.now(),kind:'distance' as const,references:[selectedFeatureId],parameter:constraintParameter,value:constraintValue,driving:true};
+    const nextDocument=addOcctModelConstraint(parametricDocument,constraint);
+    await applyFeatureEdits(nextDocument);
+    setFeatureEditDraft(current=>({...current,[constraintParameter]:constraintValue}));
+    setMessage('Driving '+constraintParameter+' dimension solved and the dependent OCCT feature graph rebuilt.');
   }
   async function generateTechnicalDrawing() {
     const shape=activeShape();if(!shape)throw new Error('Create or import a solid before generating a technical drawing.');
@@ -331,10 +341,14 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
       {parametricDocument.features.length===0
         ? <p className="muted" style={{fontSize:11}}>Create or import a solid to begin a persistent, replayable feature history.</p>
         : <div style={{display:'flex',gap:5,flexWrap:'wrap',marginTop:8}}>{parametricDocument.features.map(feature=><button key={feature.id} className={selectedFeatureId===feature.id?'primary-button':'secondary-button'} style={{fontSize:10,padding:'5px 8px'}} onClick={()=>{setSelectedFeatureId(feature.id);setFeatureEditDraft(Object.fromEntries(Object.entries(feature.parameters).filter((entry):entry is [string,number]=>typeof entry[1]==='number')));}}>{feature.name}</button>)}</div>}
-      {parametricDocument.assembly.length>0&&<div style={{display:'flex',gap:6,flexWrap:'wrap',marginTop:8}}>{parametricDocument.assembly.map(component=><span key={component.id} className="muted" style={{fontSize:10,border:'1px solid #d6e0dc',borderRadius:6,padding:'4px 7px'}}>{component.name} · X {component.transform.tx.toFixed(2)} m</span>)}</div>}
+      {parametricDocument.assembly.length>0&&<div style={{display:'flex',gap:6,flexWrap:'wrap',marginTop:8}}>{parametricDocument.assembly.map(component=><span key={component.id} className="muted" style={{fontSize:10,border:'1px solid #d6e0dc',borderRadius:6,padding:'4px 7px'}}>{component.name} · X {component.transform.tx.toFixed(2)} m</span>)}</div>
+      {parametricDocument.constraints.length>0&&<div style={{display:'flex',gap:6,flexWrap:'wrap',marginTop:8}} aria-label="Driving parametric constraints">{parametricDocument.constraints.map(constraint=><span key={constraint.id} className="muted" style={{fontSize:10,border:'1px solid #c8d8d2',borderRadius:6,padding:'4px 7px'}}>{constraint.kind} · {constraint.parameter??'geometry'} · {constraint.value??'linked'}</span>)}</div>}}
       {selectedFeatureId&&parametricDocument.features.some(feature=>feature.id===selectedFeatureId)&&<div style={{display:'flex',gap:8,flexWrap:'wrap',alignItems:'end',marginTop:10}}>
         {Object.entries(featureEditDraft).map(([key,value])=><label key={key} style={{display:'grid',gap:3,fontSize:10}}>{key}<input type="number" step="any" value={value} onChange={event=>setFeatureEditDraft(current=>({...current,[key]:Number(event.target.value)}))} style={{width:112}}/></label>)}
         <button className="secondary-button" disabled={busy||Object.keys(featureEditDraft).length===0} onClick={()=>void run(applyFeatureEdits)}>Apply parameters & rebuild</button>
+        <label style={{display:'grid',gap:3,fontSize:10}}>Driving dimension<select value={constraintParameter} onChange={event=>setConstraintParameter(event.target.value)} style={{minWidth:130}}><option value="">Choose parameter</option>{Object.keys(featureEditDraft).map(key=><option key={key} value={key}>{key}</option>)}</select></label>
+        <label style={{display:'grid',gap:3,fontSize:10}}>Target value (m)<input type="number" min="0" step="any" value={constraintValue} onChange={event=>setConstraintValue(Number(event.target.value))} style={{width:100}}/></label>
+        <button className="secondary-button" disabled={busy||!selectedFeatureId||!constraintParameter||!Number.isFinite(constraintValue)||constraintValue<0} onClick={()=>void run(addDrivingDimensionConstraint)}>Add driving dimension</button>
         <button className="secondary-button" disabled={busy||!selectedFeatureId} onClick={()=>void run(addSelectedFeatureToAssembly)}>Add selected feature to assembly ({parametricDocument.assembly.length})</button>
       </div>}
     </div>
