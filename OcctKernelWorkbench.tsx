@@ -195,8 +195,12 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     if(!nextA&&!nextB){await Promise.all([...rebuilt.values()].map(shape=>releaseOcctShape(shape)));throw new Error('The edited feature graph did not produce a saved model operand.');}
     const nextActive: 'a'|'b'=active==='a'?(nextA?'a':'b'):(nextB?'b':'a');
     const selected=nextActive==='a'?(nextA??nextB):(nextB??nextA);
+    let updatedDrawingSvg=technicalDrawingSvg;
     try{
-      if(selected)await showShape(selected);
+      if(selected){
+        await showShape(selected);
+        if(technicalDrawingSvg)updatedDrawingSvg=await renderOcctTechnicalDrawing(selected,{width:340,height:250,padding:18,deflectionMm:0.8});
+      }
     }catch(error){
       await Promise.all([...rebuilt.values()].map(shape=>releaseOcctShape(shape)));
       throw error;
@@ -207,8 +211,8 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     if(shapeB&&shapeB!==nextA&&shapeB!==nextB)await releaseOcctShape(shapeB);
     setShapeA(nextA);setShapeB(nextB);setActive(nextActive);
     setParametricDocument(nextDocument);
-    await persistModels(nextA,nextB,nextActive,nextDocument);
-    setMessage('Parametric feature rebuilt successfully. Downstream operations were replayed from the edited feature history.');
+    await persistModels(nextA,nextB,nextActive,nextDocument,updatedDrawingSvg);
+    setMessage('Parametric feature rebuilt successfully. Downstream operations were replayed from the edited feature history.'+(updatedDrawingSvg?' The associative four-view drawing was regenerated.':''));
   }
   async function addDrivingDimensionConstraint() {
     if(!selectedFeatureId||!constraintParameter)throw new Error('Select a feature and numeric parameter before adding a driving dimension.');
