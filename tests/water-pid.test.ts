@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createWaterComponent, type WaterCadDocument } from '../water-cad';
 import { auditWaterPid, exportWaterPidSvg } from '../water-pid';
+import { connectWaterPorts } from '../water-network-engineering';
 
 describe('water P&ID export', () => {
   it('exports a traceable schematic with model IDs, symbols, units and open-end warnings', () => {
@@ -40,4 +41,16 @@ describe('water P&ID export', () => {
     expect(issues.some(issue=>issue.code==='INVALID_NODE_REFERENCE')).toBe(true);
   });
 
+  it('does not mark a pipe end open when it is connected to a fitting port',()=>{
+    const source=createWaterComponent('source','SRC-1',0,0);
+    const pipe=createWaterComponent('pipe','P-1',0,0);
+    pipe.geometry=[{x:0,y:0},{x:10,y:0}];
+    const valve=createWaterComponent('valve','V-1',10.25,0);
+    let doc:WaterCadDocument={schemaVersion:1,units:'m',verticalDatum:'test',components:[source,pipe,valve]};
+    doc=connectWaterPorts(doc,'SRC-1:P1','P-1:P1',0);
+    doc=connectWaterPorts(doc,'P-1:P2','V-1:P1',0);
+    const issues=auditWaterPid(doc);
+    expect(issues.some(issue=>issue.componentId==='P-1'&&(issue.code==='OPEN_START'||issue.code==='OPEN_END'))).toBe(false);
+    expect(issues.some(issue=>issue.componentId==='V-1'&&issue.code==='OPEN_FITTING_PORT')).toBe(true);
+  });
 });
