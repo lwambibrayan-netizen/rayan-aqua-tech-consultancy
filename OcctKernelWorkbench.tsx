@@ -176,9 +176,11 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     nextDocument=appendOcctFeature(nextDocument,compound);
     const rebuilt=await rebuildOcctFeatureGraph(nextDocument),assemblyShape=rebuilt.get(compound.id);
     if(!assemblyShape){await Promise.all([...rebuilt.values()].map(shape=>releaseOcctShape(shape)));throw new Error('OCCT did not create the assembly compound.');}
+    let updatedDrawingSvg=technicalDrawingSvg;
     try{
       const inspected=await showShape(assemblyShape);
       if(!inspected.valid)throw new Error('The assembly compound failed OCCT B-rep validity checks.');
+      if(technicalDrawingSvg)updatedDrawingSvg=await renderOcctTechnicalDrawing(assemblyShape,{width:340,height:250,padding:18,deflectionMm:0.8});
     }catch(error){
       await Promise.all([...rebuilt.values()].map(shape=>releaseOcctShape(shape)));
       throw error;
@@ -188,8 +190,8 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     setShapeA(assemblyShape);setShapeB(null);setActive('a');
     setParametricDocument(nextDocument);setSelectedFeatureId(compound.id);setFeatureEditDraft({});
     featureModelIdsRef.current={a:compound.id,b:null};
-    await persistModels(assemblyShape,null,'a',nextDocument);
-    setMessage('Added '+component.name+' to the OCCT assembly. Component identity and placement are stored in the project feature document.');
+    await persistModels(assemblyShape,null,'a',nextDocument,updatedDrawingSvg);
+    setMessage('Added '+component.name+' to the OCCT assembly. Component identity and placement are stored in the project feature document.'+(updatedDrawingSvg?' The associative four-view drawing was regenerated.':''));
   }
   async function applyFeatureEdits(documentOverride?:OcctParametricDocument) {
     if(!documentOverride&&!selectedFeatureId)throw new Error('Select a feature from the model history first.');
