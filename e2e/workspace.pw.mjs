@@ -1344,3 +1344,51 @@ test('OCCT staged drawing and annotation commands create editable document entit
   await expect(viewport).toContainText('15 entities');
   await command.fill('QSAVE');await command.press('Enter');
 });
+
+
+test('AquaCAD fillet and chamfer commands modify the selected polyline corner',async({page})=>{
+  test.setTimeout(180_000);
+  const workspace=await prepareWorkspace(page);
+  await page.goto('/?cadEngine=occt');
+  await page.getByRole('button',{name:/Projects/}).first().click();
+  await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
+  await page.getByRole('button',{name:/CAD & 3D workspace/}).click();
+  const shell=page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const viewport=shell.locator('#vp [data-aquacad-occt-viewport="true"]');
+  const canvas=viewport.locator('canvas[aria-label="Open CASCADE 2D model space"]');
+  const command=shell.locator('#ci');
+  await expect(canvas).toBeVisible();
+  await expect(viewport).toContainText('OCCT kernel ready',{timeout:90_000});
+  const dynamic=shell.getByLabel('Dynamic coordinate or polar input');
+
+  await command.fill('POLYLINE');await command.press('Enter');
+  await dynamic.fill('0,0');await dynamic.press('Enter');
+  await dynamic.fill('2,0');await dynamic.press('Enter');
+  await dynamic.fill('2,2');await dynamic.press('Enter');
+  await dynamic.fill('FINISH');await dynamic.press('Enter');
+  await expect(viewport).toContainText('1 entities');
+
+  await command.fill('SELECT');await command.press('Enter');
+  await canvas.click({position:{x:144,y:120}});
+  await expect(viewport).toContainText('1 selected');
+
+  await command.fill('FILLET');await command.press('Enter');
+  await expect(viewport).toContainText('corner index');
+  await dynamic.fill('2');await dynamic.press('Enter');
+  await dynamic.fill('0.25');await dynamic.press('Enter');
+  await expect(viewport).toContainText('FILLET completed for 1 selected object(s)');
+  await command.fill('QSAVE');await command.press('Enter');
+  const afterFillet=workspace.getSavedDocument('drawing')?.shapes?.[0];
+  expect(afterFillet?.type).toBe('polyline');
+  expect(afterFillet?.bulges?.some(value=>Math.abs(value)>1e-8)).toBe(true);
+
+  await command.fill('CHAMFER');await command.press('Enter');
+  await expect(viewport).toContainText('corner index');
+  await dynamic.fill('2');await dynamic.press('Enter');
+  await dynamic.fill('0.2');await dynamic.press('Enter');
+  await expect(viewport).toContainText('CHAMFER completed for 1 selected object(s)');
+  await command.fill('QSAVE');await command.press('Enter');
+  const afterChamfer=workspace.getSavedDocument('drawing')?.shapes?.[0];
+  expect(afterChamfer?.type).toBe('polyline');
+  expect(afterChamfer?.points.length).toBeGreaterThan(3);
+});
