@@ -1371,7 +1371,12 @@ test('AquaCAD fillet and chamfer commands modify the selected polyline corner',a
   await expect(viewport).toContainText('1 entities');
 
   await command.fill('SELECT');await command.press('Enter');
-  await canvas.click({position:{x:144,y:120}});
+  const bounds=await canvas.boundingBox();
+  expect(bounds).not.toBeNull();
+  await page.mouse.move(bounds.x+10,bounds.y+10);
+  await page.mouse.down();
+  await page.mouse.move(bounds.x+bounds.width-10,bounds.y+bounds.height-10,{steps:8});
+  await page.mouse.up();
   await expect(viewport).toContainText('1 selected');
 
   await command.fill('FILLET');await command.press('Enter');
