@@ -931,8 +931,15 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         .filter((value): value is { x:number; y:number } => Boolean(value) && typeof value === 'object' && !Array.isArray(value) && 'x' in value && 'y' in value);
       const preview = [...accepted, cursor];
       const first = accepted[0];
-      if (first && (aquaSession.command.steps[aquaSession.stepIndex]?.kind === 'point' || ((aquaSession.command.id === 'circle' || (aquaSession.command.id === 'rectangle' && aquaSession.stepIndex === 1)) && aquaSession.command.steps[aquaSession.stepIndex]?.kind === 'distance'))) {
-        const a = worldToScreen(first, width, height), b = worldToScreen(cursor, width, height);
+      const activePrompt=aquaSession.command.steps[aquaSession.stepIndex];
+      const rectangleDistancePrompt=aquaSession.command.id==='rectangle'&&activePrompt?.kind==='distance'&&(aquaSession.stepIndex===1||aquaSession.stepIndex===2);
+      if (first && (activePrompt?.kind === 'point' || ((aquaSession.command.id === 'circle' || rectangleDistancePrompt) && activePrompt?.kind === 'distance'))) {
+        const a = worldToScreen(first, width, height);
+        const rawB = worldToScreen(cursor, width, height);
+        const rectangleLength=Number(aquaSession.values.length);
+        const b = aquaSession.command.id==='rectangle'&&aquaSession.stepIndex===2&&Number.isFinite(rectangleLength)
+          ? worldToScreen({x:first.x+rectangleLength,y:first.y+Math.abs(cursor.y-first.y)},width,height)
+          : rawB;
         ctx.save();
         ctx.strokeStyle = '#F5A623'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]); ctx.beginPath();
         if (['line','polyline','spline'].includes(aquaSession.command.id)) {
@@ -996,7 +1003,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       const pointValues = Object.values(drawingSession.values).flatMap(value => Array.isArray(value) ? value : [value])
         .filter((value): value is { x:number; y:number } => Boolean(value) && typeof value === 'object' && !Array.isArray(value) && 'x' in value && 'y' in value);
       const previous = pointValues[pointValues.length - 1];
-      if (stepDefinition?.kind === 'point' || (stepDefinition?.kind === 'distance' && (drawingSession.command.id === 'circle' || (drawingSession.command.id === 'rectangle' && drawingSession.stepIndex === 1)))) {
+      if (stepDefinition?.kind === 'point' || (stepDefinition?.kind === 'distance' && (drawingSession.command.id === 'circle' || (drawingSession.command.id === 'rectangle' && (drawingSession.stepIndex === 1 || drawingSession.stepIndex === 2))))) {
         const tracked = previous ? constrainPoint(previous, point, orthoEnabled, polarEnabled) : point;
         const nearest = objectSnapEnabled ? findObjectSnap(tracked, shapesRef.current as CanvasShape[], viewRef.current.scale, 12) : null;
         if (nearest) point = nearest.point;
@@ -1011,9 +1018,16 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         cursorWorldRef.current = point;
         setCursorReadout(point);
         if (stepDefinition.kind === 'distance') {
-          const center = (drawingSession.command.id === 'circle' ? drawingSession.values.center : drawingSession.values.corner) as { x:number; y:number };
-          if (!center) { setStatus('Specify the first drawing point before entering a distance.'); return; }
-          advanceDrawingCommand(String(Math.hypot(point.x-center.x,point.y-center.y)));
+          const origin = (drawingSession.command.id === 'circle' ? drawingSession.values.center : drawingSession.values.corner) as { x:number; y:number };
+          if (!origin) { setStatus('Specify the first drawing point before entering a distance.'); return; }
+          // RECTANG follows the CADCraft-style staged workflow: first corner,
+          // horizontal length, then vertical width. A canvas click at the width
+          // prompt must advance the active OCCT command instead of falling into
+          // SELECT mode. Numeric width entry remains available in dynamic input.
+          const measured = drawingSession.command.id === 'rectangle' && drawingSession.stepIndex === 2
+            ? Math.abs(point.y-origin.y)
+            : Math.hypot(point.x-origin.x,point.y-origin.y);
+          advanceDrawingCommand(String(measured));
         } else {
           advanceDrawingCommand(point.x + ',' + point.y);
         }
