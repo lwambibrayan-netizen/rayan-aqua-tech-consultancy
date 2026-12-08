@@ -1273,13 +1273,6 @@ test('AquaCAD modify command workflows execute copy, rotate, mirror, scale and a
   await expect(viewport).toContainText('POLARARRAY completed for 1 selected object(s)');
   await expect(viewport).toContainText('9 entities');
 
-  await command.fill('OFFSET');await command.press('Enter');
-  await expect(viewport).toContainText('Specify offset distance');
-  await dynamic.fill('0.5');await dynamic.press('Enter');
-  await expect(viewport).toContainText('Specify side point');
-  await dynamic.fill('1,1');await dynamic.press('Enter');
-  await expect(viewport).toContainText('OFFSET completed for 1 selected object(s)');
-  await expect(viewport).toContainText('10 entities');
 });
 
 
@@ -1466,4 +1459,37 @@ test('AquaCAD join, explode and erase commands update selected drawing entities'
   await dynamic.press('Enter');
   await expect(viewport).toContainText('0 entities');
   await expect(viewport).toContainText('ERASE completed');
+});
+
+
+test('AquaCAD OFFSET prompts for distance, source selection and side and creates a parallel entity',async({page})=>{
+  test.setTimeout(180_000);
+  await prepareWorkspace(page);
+  await page.goto('/?cadEngine=occt');
+  await page.getByRole('button',{name:/Projects/}).first().click();
+  await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
+  await page.getByRole('button',{name:/CAD & 3D workspace/}).click();
+  const shell=page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const viewport=shell.locator('#vp [data-aquacad-occt-viewport="true"]');
+  const canvas=viewport.locator('canvas[aria-label="Open CASCADE 2D model space"]');
+  const command=shell.locator('#ci');
+  await expect(canvas).toBeVisible();
+  await expect(viewport).toContainText('OCCT kernel ready',{timeout:90_000});
+  await command.fill('LINE');await command.press('Enter');
+  await canvas.click({position:{x:120,y:120}});
+  await canvas.click({position:{x:168,y:120}});
+  const dynamic=shell.getByLabel('Dynamic coordinate or polar input');
+  await dynamic.press('Enter');
+  await expect(viewport).toContainText('1 entities');
+
+  await command.fill('OFFSET');await command.press('Enter');
+  await expect(viewport).toContainText('Specify offset distance');
+  await dynamic.fill('0.5');await dynamic.press('Enter');
+  await expect(viewport).toContainText('Select object to offset');
+  await canvas.click({position:{x:144,y:120}});
+  await dynamic.press('Enter');
+  await expect(viewport).toContainText('Specify side point');
+  await dynamic.fill('0,1');await dynamic.press('Enter');
+  await expect(viewport).toContainText('OFFSET completed');
+  await expect(viewport).toContainText('2 entities');
 });
