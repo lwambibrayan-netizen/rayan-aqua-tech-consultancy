@@ -595,7 +595,9 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await expect(kernelPanel.getByText(/Valid OpenCascade solid/)).toBeVisible({ timeout: 60_000 });
   await expect(kernelPanel.getByText('8.0000 m³')).toBeVisible({ timeout: 60_000 });
   await expect(kernelPanel.getByLabel('widthM').count()).resolves.toBeGreaterThan(0);
-  await kernelPanel.locator('input[aria-label="widthM"]').last().fill('3');
+  const widthInput=kernelPanel.locator('input[aria-label="widthM"]').last();
+  await widthInput.fill('3');
+  await expect(widthInput).toHaveValue('3');
   await kernelPanel.getByRole('button', { name: /Apply parameters & rebuild/ }).click();
   await expect(kernelPanel.getByText('12.0000 m³')).toBeVisible({ timeout: 60_000 });
   await kernelPanel.getByLabel('Driving dimension').selectOption('widthM');
@@ -1364,17 +1366,14 @@ test('AquaCAD fillet and chamfer commands modify the selected polyline corner',a
   const dynamic=shell.getByLabel('Dynamic coordinate or polar input');
 
   await command.fill('POLYLINE');await command.press('Enter');
-  await dynamic.fill('0,0');await dynamic.press('Enter');
-  await dynamic.fill('2,0');await dynamic.press('Enter');
-  await dynamic.fill('2,2');await dynamic.press('Enter');
-  await dynamic.fill('FINISH');await dynamic.press('Enter');
+  await canvas.click({position:{x:120,y:120}});
+  await canvas.click({position:{x:168,y:120}});
+  await canvas.click({position:{x:168,y:168}});
+  await dynamic.press('Enter');
   await expect(viewport).toContainText('1 entities');
 
   await command.fill('SELECT');await command.press('Enter');
-  // The first segment lies just right of the canvas centre and below mid-height.
-  const polyBounds=await canvas.boundingBox();
-  expect(polyBounds).not.toBeNull();
-  await canvas.click({position:{x:polyBounds.width*0.535,y:polyBounds.height*0.61}});
+  await canvas.click({position:{x:144,y:120}});
   await expect(viewport).toContainText('1 selected');
 
   await command.fill('FILLET');await command.press('Enter');
@@ -1391,7 +1390,7 @@ test('AquaCAD fillet and chamfer commands modify the selected polyline corner',a
   await command.fill('UNDO');await command.press('Enter');
   await expect(viewport).toContainText('Undo completed.');
   await command.fill('SELECT');await command.press('Enter');
-  await canvas.click({position:{x:polyBounds.width*0.535,y:polyBounds.height*0.61}});
+  await canvas.click({position:{x:144,y:120}});
   await expect(viewport).toContainText('1 selected');
 
   await command.fill('CHAMFER');await command.press('Enter');
@@ -1422,12 +1421,12 @@ test('AquaCAD join, explode and erase commands update selected drawing entities'
   const dynamic=shell.getByLabel('Dynamic coordinate or polar input');
 
   await command.fill('LINE');await command.press('Enter');
-  await dynamic.fill('0,0');await dynamic.press('Enter');
-  await dynamic.fill('2,0');await dynamic.press('Enter');
+  await canvas.click({position:{x:120,y:120}});
+  await canvas.click({position:{x:168,y:120}});
   await dynamic.press('Enter');
   await command.fill('LINE');await command.press('Enter');
-  await dynamic.fill('2,0');await dynamic.press('Enter');
-  await dynamic.fill('2,2');await dynamic.press('Enter');
+  await canvas.click({position:{x:168,y:120}});
+  await canvas.click({position:{x:168,y:168}});
   await dynamic.press('Enter');
   await expect(viewport).toContainText('2 entities');
 
@@ -1435,9 +1434,9 @@ test('AquaCAD join, explode and erase commands update selected drawing entities'
     await command.fill('SELECT');await command.press('Enter');
     const bounds=await canvas.boundingBox();
     expect(bounds).not.toBeNull();
-    await page.mouse.move(bounds.x+8,bounds.y+8);
+    await page.mouse.move(bounds.x+100,bounds.y+100);
     await page.mouse.down();
-    await page.mouse.move(bounds.x+bounds.width-8,bounds.y+bounds.height-8,{steps:8});
+    await page.mouse.move(bounds.x+180,bounds.y+180,{steps:8});
     await page.mouse.up();
     await expect(viewport).toContainText('2 selected');
   };
