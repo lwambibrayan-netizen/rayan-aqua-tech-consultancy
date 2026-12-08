@@ -1655,7 +1655,7 @@ test('OCCT circles accept radius and diameter input and repaint visibly on the d
   await dynamic.fill('0,0');await dynamic.press('Enter');
   await expect(viewport).toContainText('Specify radius');
   await dynamic.fill('2');await dynamic.press('Enter');
-  await expect(viewport).toContainText('1 OCCT drawing entity');
+  await expect(viewport).toContainText('CIRCLE: 1 OCCT drawing entity/entities committed.');
   await expect(viewport).toContainText('1 entities');
 
   // Diameter workflow: centre, D option, then numeric diameter.
@@ -1665,7 +1665,7 @@ test('OCCT circles accept radius and diameter input and repaint visibly on the d
   await dynamic.fill('D');await dynamic.press('Enter');
   await expect(viewport).toContainText('Specify circle diameter');
   await dynamic.fill('6');await dynamic.press('Enter');
-  await expect(viewport).toContainText('2 OCCT drawing entities');
+  await expect(viewport).toContainText('CIRCLE: 2 OCCT drawing entity/entities committed.');
   await expect(viewport).toContainText('2 entities');
 
   await command.fill('QSAVE');await command.press('Enter');
