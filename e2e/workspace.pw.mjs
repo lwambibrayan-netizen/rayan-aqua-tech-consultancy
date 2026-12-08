@@ -1576,3 +1576,59 @@ test('OCCT endpoint object snap locks canvas-picked geometry to the exact source
       Math.hypot(point.x-source.points[1].x,point.y-source.points[1].y)<1e-6));
   expect(snapped,'second line must share the exact first line endpoint').toBeTruthy();
 });
+
+test('OCCT MOVE and COPY preserve source geometry and apply exact base-to-target displacement',async({page})=>{
+  test.setTimeout(180_000);
+  const workspace=await prepareWorkspace(page);
+  await page.goto('/?cadEngine=occt');
+  await page.getByRole('button',{name:/Projects/}).first().click();
+  await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
+  await page.getByRole('button',{name:/CAD & 3D workspace/}).click();
+  const shell=page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const viewport=shell.locator('#vp [data-aquacad-occt-viewport="true"]');
+  const canvas=viewport.locator('canvas[aria-label="Open CASCADE 2D model space"]');
+  const command=shell.locator('#ci');
+  await expect(canvas).toBeVisible();
+  await expect(viewport).toContainText('OCCT kernel ready',{timeout:90_000});
+
+  await command.fill('LINE');await command.press('Enter');
+  await canvas.click({position:{x:120,y:120}});
+  await canvas.click({position:{x:168,y:120}});
+  const dynamic=shell.getByLabel('Dynamic coordinate or polar input');
+  await dynamic.press('Enter');
+  await expect(viewport).toContainText('1 entities');
+
+  // Select the line explicitly, then move it using two canvas points.
+  await command.fill('SELECT');await command.press('Enter');
+  await canvas.click({position:{x:144,y:120}});
+  await expect(viewport).toContainText('1 object(s) selected.');
+  await command.fill('MOVE');await command.press('Enter');
+  await expect(viewport).toContainText('specify base point',{ignoreCase:true});
+  await canvas.click({position:{x:120,y:120}});
+  await expect(viewport).toContainText('specify second point',{ignoreCase:true});
+  await canvas.click({position:{x:140,y:140}});
+  await expect(viewport).toContainText('MOVE completed');
+  await expect(viewport).toContainText('1 entities');
+
+  // Reselect the moved line and copy it by a second exact point displacement.
+  await command.fill('SELECT');await command.press('Enter');
+  await canvas.click({position:{x:164,y:140}});
+  await expect(viewport).toContainText('1 object(s) selected.');
+  await command.fill('COPY');await command.press('Enter');
+  await expect(viewport).toContainText('specify base point',{ignoreCase:true});
+  await canvas.click({position:{x:140,y:140}});
+  await expect(viewport).toContainText('specify second point',{ignoreCase:true});
+  await canvas.click({position:{x:160,y:160}});
+  await expect(viewport).toContainText('COPY completed');
+  await expect(viewport).toContainText('2 entities');
+
+  await command.fill('QSAVE');await command.press('Enter');
+  const drawing=workspace.getSavedDocument('drawing');
+  const entities=drawing?.shapes??drawing?.entities??[];
+  const lines=entities.filter(shape=>shape.type==='line'&&shape.points?.length===2);
+  expect(lines).toHaveLength(2);
+  const ordered=lines.map(shape=>shape.points).sort((a,b)=>a[0].x-b[0].x);
+  const moved=ordered[0],copied=ordered[1];
+  expect(copied[0].x-moved[0].x).toBeCloseTo(moved[1].x-moved[0].x,5);
+  expect(copied[0].y-moved[0].y).toBeCloseTo(moved[1].y-moved[0].y,5);
+});
