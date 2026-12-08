@@ -922,7 +922,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         .filter((value): value is { x:number; y:number } => Boolean(value) && typeof value === 'object' && !Array.isArray(value) && 'x' in value && 'y' in value);
       const preview = [...accepted, cursor];
       const first = accepted[0];
-      if (first && (aquaSession.command.steps[aquaSession.stepIndex]?.kind === 'point' || (aquaSession.command.id === 'circle' && aquaSession.command.steps[aquaSession.stepIndex]?.kind === 'distance'))) {
+      if (first && (aquaSession.command.steps[aquaSession.stepIndex]?.kind === 'point' || ((aquaSession.command.id === 'circle' || (aquaSession.command.id === 'rectangle' && aquaSession.stepIndex === 1)) && aquaSession.command.steps[aquaSession.stepIndex]?.kind === 'distance'))) {
         const a = worldToScreen(first, width, height), b = worldToScreen(cursor, width, height);
         ctx.save();
         ctx.strokeStyle = '#F5A623'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]); ctx.beginPath();
@@ -987,7 +987,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       const pointValues = Object.values(drawingSession.values).flatMap(value => Array.isArray(value) ? value : [value])
         .filter((value): value is { x:number; y:number } => Boolean(value) && typeof value === 'object' && !Array.isArray(value) && 'x' in value && 'y' in value);
       const previous = pointValues[pointValues.length - 1];
-      if (stepDefinition?.kind === 'point' || (stepDefinition?.kind === 'distance' && drawingSession.command.id === 'circle')) {
+      if (stepDefinition?.kind === 'point' || (stepDefinition?.kind === 'distance' && (drawingSession.command.id === 'circle' || (drawingSession.command.id === 'rectangle' && drawingSession.stepIndex === 1)))) {
         const tracked = previous ? constrainPoint(previous, point, orthoEnabled, polarEnabled) : point;
         const nearest = objectSnapEnabled ? findObjectSnap(tracked, shapesRef.current as CanvasShape[], viewRef.current.scale, 12) : null;
         if (nearest) point = nearest.point;
@@ -1002,7 +1002,8 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         cursorWorldRef.current = point;
         setCursorReadout(point);
         if (stepDefinition.kind === 'distance') {
-          const center = drawingSession.values.center as { x:number; y:number };
+          const center = (drawingSession.command.id === 'circle' ? drawingSession.values.center : drawingSession.values.corner) as { x:number; y:number };
+          if (!center) { setStatus('Specify the first drawing point before entering a distance.'); return; }
           advanceDrawingCommand(String(Math.hypot(point.x-center.x,point.y-center.y)));
         } else {
           advanceDrawingCommand(point.x + ',' + point.y);
