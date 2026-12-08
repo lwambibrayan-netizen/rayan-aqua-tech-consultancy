@@ -227,6 +227,10 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     if(shapeB&&shapeB!==nextA&&shapeB!==nextB)await releaseOcctShape(shapeB);
     setShapeA(nextA);setShapeB(nextB);setActive(nextActive);
     setParametricDocument(nextDocument);
+    // Keep the user's chosen source feature active after replaying downstream
+    // geometry. The model output can be a translated/compound feature, but
+    // subsequent assembly insertion must still use the selected source node.
+    setSelectedFeatureId(targetFeatureId??nextDocument.activeFeatureId);
     await persistModels(nextA,nextB,nextActive,nextDocument,updatedDrawingSvg);
     setMessage('Parametric feature rebuilt successfully. Downstream operations were replayed from the edited feature history.'+(updatedDrawingSvg?' The associative four-view drawing was regenerated.':''));
   }
