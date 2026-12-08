@@ -1272,6 +1272,14 @@ test('AquaCAD modify command workflows execute copy, rotate, mirror, scale and a
   await dynamic.fill('360');await dynamic.press('Enter');
   await expect(viewport).toContainText('POLARARRAY completed for 1 selected object(s)');
   await expect(viewport).toContainText('9 entities');
+
+  await command.fill('OFFSET');await command.press('Enter');
+  await expect(viewport).toContainText('Specify offset distance');
+  await dynamic.fill('0.5');await dynamic.press('Enter');
+  await expect(viewport).toContainText('Specify side point');
+  await dynamic.fill('1,1');await dynamic.press('Enter');
+  await expect(viewport).toContainText('OFFSET completed for 1 selected object(s)');
+  await expect(viewport).toContainText('10 entities');
 });
 
 
