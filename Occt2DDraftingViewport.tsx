@@ -111,6 +111,10 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     documentStoreRef.current = commitOcct2DEntities(documentStoreRef.current, next);
     shapesRef.current = next;
     onShapesChange(next.filter(shape => !shape.id.startsWith('water-')));
+    // The canvas renderer is driven by selectionVersion. Publishing geometry
+    // must invalidate that render immediately or new circles/lines can remain
+    // in the document model without being painted until an unrelated UI event.
+    setSelectionVersion(version => version + 1);
   }, [onShapesChange]);
 
   const advanceDrawingCommand = useCallback((raw: string) => {
