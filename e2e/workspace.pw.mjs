@@ -1687,3 +1687,44 @@ test('OCCT circles accept radius and diameter input and repaint visibly on the d
     return count;
   })).toBeGreaterThan(20);
 });
+
+
+test('OCCT CIRCLE supports AutoCAD 2-point and 3-point construction methods', async ({ page }) => {
+  test.setTimeout(180_000);
+  const workspace = await prepareWorkspace(page);
+  await page.goto('/?cadEngine=occt');
+  await page.getByRole('button', { name: /Projects/ }).first().click();
+  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
+  await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
+
+  const shell = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const viewport = shell.locator('#vp [data-aquacad-occt-viewport="true"]');
+  const command = shell.locator('#ci');
+  const dynamic = shell.getByLabel('Dynamic coordinate or polar input');
+  await expect(viewport).toContainText('OCCT kernel ready', { timeout: 90_000 });
+
+  await command.fill('CIRCLE'); await command.press('Enter');
+  await command.fill('2P'); await command.press('Enter');
+  await expect(viewport).toContainText('first endpoint of circle diameter');
+  await dynamic.fill('0,0'); await dynamic.press('Enter');
+  await dynamic.fill('4,0'); await dynamic.press('Enter');
+  await expect(viewport).toContainText('CIRCLE: 1 OCCT drawing entity/entities committed.', { timeout: 30_000 });
+
+  await command.fill('CIRCLE'); await command.press('Enter');
+  await command.fill('3P'); await command.press('Enter');
+  await dynamic.fill('10,0'); await dynamic.press('Enter');
+  await dynamic.fill('12,0'); await dynamic.press('Enter');
+  await dynamic.fill('11,1'); await dynamic.press('Enter');
+  await expect(viewport).toContainText('CIRCLE: 2 OCCT drawing entity/entities committed.', { timeout: 30_000 });
+
+  await command.fill('QSAVE'); await command.press('Enter');
+  await expect.poll(() => workspace.getSavedDocument('drawing')?.shapes?.length || 0, {timeout:30_000}).toBe(2);
+  const circles = workspace.getSavedDocument('drawing').shapes;
+  expect(circles.map(shape => shape.type)).toEqual(['circle','circle']);
+  expect(circles[0].points[0].x).toBeCloseTo(2,5);
+  expect(circles[0].points[0].y).toBeCloseTo(0,5);
+  expect(circles[0].radius).toBeCloseTo(2,5);
+  expect(circles[1].points[0].x).toBeCloseTo(11,5);
+  expect(circles[1].points[0].y).toBeCloseTo(0,5);
+  expect(circles[1].radius).toBeCloseTo(1,5);
+});
