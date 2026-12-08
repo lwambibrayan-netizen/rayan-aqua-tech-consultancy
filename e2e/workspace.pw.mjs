@@ -1450,7 +1450,8 @@ test('AquaCAD join, explode and erase commands update selected drawing entities'
   };
   await selectBothLines();
   await command.fill('JOIN');await command.press('Enter');
-  await dynamic.press('Enter');
+  // JOIN operates on the preselected set and completes synchronously; it does not open a dynamic-input prompt.
+  await expect(viewport).toContainText('JOIN completed',{timeout:15_000});
   await expect(viewport).toContainText('2 entities');
   await expect(viewport).toContainText('JOIN completed');
 
@@ -1459,13 +1460,15 @@ test('AquaCAD join, explode and erase commands update selected drawing entities'
   await canvas.click({position:{x:144,y:120}});
   await expect(viewport).toContainText('1 selected');
   await command.fill('EXPLODE');await command.press('Enter');
-  await dynamic.press('Enter');
+  // EXPLODE also consumes the preselected entity immediately.
+  await expect(viewport).toContainText('EXPLODE completed',{timeout:15_000});
   await expect(viewport).toContainText('3 entities');
   await expect(viewport).toContainText('EXPLODE completed');
 
   await selectBothLines();
   await command.fill('ERASE');await command.press('Enter');
-  await dynamic.press('Enter');
+  // ERASE consumes the preselected set immediately; verify the remaining unrelated entity.
+  await expect(viewport).toContainText('ERASE completed',{timeout:15_000});
   await expect(viewport).toContainText('1 entities');
   await expect(viewport).toContainText('ERASE completed');
 });
