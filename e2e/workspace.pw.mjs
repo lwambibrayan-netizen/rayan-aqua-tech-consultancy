@@ -133,6 +133,7 @@ test('AquaCAD V3 routes 2D commands into the Open CASCADE viewport and saves the
   const bounds = await canvas.boundingBox();
   expect(bounds).not.toBeNull();
   await canvas.click({ position: { x: 120, y: 120 } });
+  await expect(viewport).toContainText('Specify radius or [Diameter]', { timeout: 10_000 });
   await canvas.click({ position: { x: 168, y: 120 } });
   await expect(viewport).toContainText('1 entities', { timeout: 30_000 });
   await expect(viewport).toContainText('OCCT ready', { timeout: 30_000 });
