@@ -917,7 +917,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         .filter((value): value is { x:number; y:number } => Boolean(value) && typeof value === 'object' && !Array.isArray(value) && 'x' in value && 'y' in value);
       const preview = [...accepted, cursor];
       const first = accepted[0];
-      if (first && aquaSession.command.steps[aquaSession.stepIndex]?.kind === 'point') {
+      if (first && (aquaSession.command.steps[aquaSession.stepIndex]?.kind === 'point' || (aquaSession.command.id === 'circle' && aquaSession.command.steps[aquaSession.stepIndex]?.kind === 'distance'))) {
         const a = worldToScreen(first, width, height), b = worldToScreen(cursor, width, height);
         ctx.save();
         ctx.strokeStyle = '#F5A623'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]); ctx.beginPath();
