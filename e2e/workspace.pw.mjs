@@ -1219,6 +1219,7 @@ test('AquaCAD modify command workflows execute copy, rotate, mirror, scale and a
   const viewport=shell.locator('#vp [data-aquacad-occt-viewport="true"]');
   const canvas=viewport.locator('canvas[aria-label="Open CASCADE 2D model space"]');
   const command=shell.locator('#ci');
+  const commandSuggestions=shell.locator('#sug');
   await expect(canvas).toBeVisible();
   await expect(viewport).toContainText('OCCT kernel ready',{timeout:90_000});
   await command.fill('LINE');await command.press('Enter');
