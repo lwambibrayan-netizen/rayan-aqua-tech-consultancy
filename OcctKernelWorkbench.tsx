@@ -184,9 +184,10 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     const rebuilt=await rebuildOcctFeatureGraph(nextDocument),assemblyShape=rebuilt.get(assemblyOutput.id);
     if(!assemblyShape){await Promise.all([...rebuilt.values()].map(shape=>releaseOcctShape(shape)));throw new Error('OCCT did not create the assembly output.');}
     let updatedDrawingSvg=technicalDrawingSvg;
+    let assemblyInfo:KernelShapeInfo;
     try{
-      const inspected=await showShape(assemblyShape);
-      if(!inspected.valid)throw new Error('The assembly compound failed OCCT B-rep validity checks.');
+      assemblyInfo=await showShape(assemblyShape);
+      if(!assemblyInfo.valid)throw new Error('The assembly compound failed OCCT B-rep validity checks.');
       if(technicalDrawingSvg)updatedDrawingSvg=await renderOcctTechnicalDrawing(assemblyShape,{width:340,height:250,padding:18,deflectionMm:0.8});
     }catch(error){
       await Promise.all([...rebuilt.values()].map(shape=>releaseOcctShape(shape)));
@@ -198,7 +199,7 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     setParametricDocument(nextDocument);setSelectedFeatureId(assemblyOutput.id);setFeatureEditDraft({});
     featureModelIdsRef.current={a:assemblyOutput.id,b:null};
     await persistModels(assemblyShape,null,'a',nextDocument,updatedDrawingSvg);
-    setMessage('Added '+component.name+' to the OCCT assembly. Component identity and placement are stored in the project feature document.'+(updatedDrawingSvg?' The associative four-view drawing was regenerated.':''));
+    setMessage('Added '+component.name+' to the OCCT assembly. Component identity and placement are stored in the project feature document. Valid OpenCascade '+assemblyInfo.type+' · '+assemblyInfo.solidCount+' solid(s) · '+assemblyInfo.faceCount+' face(s).'+(updatedDrawingSvg?' The associative four-view drawing was regenerated.':''));
   }
   async function applyFeatureEdits(documentOverride?:OcctParametricDocument) {
     const targetFeatureId=selectedFeatureId??activeFeature?.id;
