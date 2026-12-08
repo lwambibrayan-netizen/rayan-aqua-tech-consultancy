@@ -67,6 +67,49 @@ test('CADCraft remains available as an optional comparison engine', async ({ pag
   // Its command and project-save acceptance is covered by the OCCT viewport test below.
 });
 
+test('CADCraft browser engine draws real line, circle and rectangle entities and renders them', async ({ page }) => {
+  test.setTimeout(180_000);
+  await prepareWorkspace(page);
+  await page.goto('/?cadEngine=cadcraft');
+  await page.getByRole('button', { name: /Projects/ }).first().click();
+  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
+  await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
+
+  const shellFrame = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const cadFrame = shellFrame.frameLocator('iframe#cadcraft-frame');
+  await expect(cadFrame.locator('#cadcraft_canvas')).toBeVisible({ timeout: 45_000 });
+  await expect.poll(async () => cadFrame.locator('body').evaluate(() => Boolean(window.cadcraft?.request)), { timeout: 45_000 }).toBe(true);
+  const request = (method, params = {}) => cadFrame.locator('body').evaluate(
+    async (_, input) => await window.cadcraft.request(input.method, input.params),
+    { method, params }
+  );
+
+  const ping = await request('ping');
+  expect(JSON.stringify(ping)).toContain('pong');
+
+  // Use CADCraft's real command registry/API, not the AquaCAD OCCT command adapter.
+  const line = await request('engine.execute', { command: 'line', params: { points: [[0, 0], [10, 0]] } });
+  expect(JSON.stringify(line)).not.toMatch(/"ok"\s*:\s*false|"error"\s*:/i);
+  const circle = await request('engine.execute', { command: 'circle.cd', params: { center: [5, 5], diameter: 4 } });
+  expect(JSON.stringify(circle)).not.toMatch(/"ok"\s*:\s*false|"error"\s*:/i);
+  const rectangle = await request('engine.execute', { command: 'rectang', params: { p1: [20, 0], dimensions: [10, 5] } });
+  expect(JSON.stringify(rectangle)).not.toMatch(/"ok"\s*:\s*false|"error"\s*:/i);
+
+  const drawing = await request('drawing.inspect', { entities: true, limit: 100 });
+  const drawingJson = JSON.stringify(drawing).toUpperCase();
+  expect(drawingJson).toContain('LINE');
+  expect(drawingJson).toContain('CIRCLE');
+  expect(drawingJson).toContain('LWPOLYLINE');
+  expect(drawingJson).toContain('10');
+  expect(drawingJson).toContain('4');
+
+  const screenshot = await request('ui.screenshot', {});
+  expect(typeof screenshot.pngBase64).toBe('string');
+  expect(screenshot.pngBase64.length).toBeGreaterThan(1000);
+  expect(screenshot.width).toBeGreaterThan(0);
+  expect(screenshot.height).toBeGreaterThan(0);
+});
+
 test('master aquaCAD shell replaces legacy chrome and exposes only connected workspace tools', async ({ page }) => {
   await prepareWorkspace(page);
   await page.goto('/?cadShell=react');
