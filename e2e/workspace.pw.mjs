@@ -1399,3 +1399,58 @@ test('AquaCAD fillet and chamfer commands modify the selected polyline corner',a
   expect(afterChamfer?.type).toBe('polyline');
   expect(afterChamfer?.points.length).toBeGreaterThan(3);
 });
+
+
+test('AquaCAD join, explode and erase commands update selected drawing entities',async({page})=>{
+  test.setTimeout(180_000);
+  await prepareWorkspace(page);
+  await page.goto('/?cadEngine=occt');
+  await page.getByRole('button',{name:/Projects/}).first().click();
+  await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
+  await page.getByRole('button',{name:/CAD & 3D workspace/}).click();
+  const shell=page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const viewport=shell.locator('#vp [data-aquacad-occt-viewport="true"]');
+  const canvas=viewport.locator('canvas[aria-label="Open CASCADE 2D model space"]');
+  const command=shell.locator('#ci');
+  await expect(canvas).toBeVisible();
+  await expect(viewport).toContainText('OCCT kernel ready',{timeout:90_000});
+  const dynamic=shell.getByLabel('Dynamic coordinate or polar input');
+
+  await command.fill('LINE');await command.press('Enter');
+  await dynamic.fill('0,0');await dynamic.press('Enter');
+  await dynamic.fill('2,0');await dynamic.press('Enter');
+  await dynamic.press('Enter');
+  await command.fill('LINE');await command.press('Enter');
+  await dynamic.fill('2,0');await dynamic.press('Enter');
+  await dynamic.fill('2,2');await dynamic.press('Enter');
+  await dynamic.press('Enter');
+  await expect(viewport).toContainText('2 entities');
+
+  const selectAll=async()=>{
+    await command.fill('SELECT');await command.press('Enter');
+    const bounds=await canvas.boundingBox();
+    expect(bounds).not.toBeNull();
+    await page.mouse.move(bounds.x+8,bounds.y+8);
+    await page.mouse.down();
+    await page.mouse.move(bounds.x+bounds.width-8,bounds.y+bounds.height-8,{steps:8});
+    await page.mouse.up();
+    await expect(viewport).toContainText('2 selected');
+  };
+  await selectAll();
+  await command.fill('JOIN');await command.press('Enter');
+  await dynamic.press('Enter');
+  await expect(viewport).toContainText('1 entities');
+  await expect(viewport).toContainText('JOIN completed');
+
+  await selectAll();
+  await command.fill('EXPLODE');await command.press('Enter');
+  await dynamic.press('Enter');
+  await expect(viewport).toContainText('2 entities');
+  await expect(viewport).toContainText('EXPLODE completed');
+
+  await selectAll();
+  await command.fill('ERASE');await command.press('Enter');
+  await dynamic.press('Enter');
+  await expect(viewport).toContainText('0 entities');
+  await expect(viewport).toContainText('ERASE completed');
+});
