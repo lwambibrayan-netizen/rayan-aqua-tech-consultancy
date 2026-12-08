@@ -1151,10 +1151,18 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       const canvasWidth=canvasRef.current!.clientWidth, canvasHeight=canvasRef.current!.clientHeight;
       const screenPick=(screenPoint:Occt2DPoint)=>selectAtCanvasPoint(visibleShapes,screenPoint,canvasWidth,canvasHeight,viewRef.current,16);
       if (clickSelection) {
-        // Use the same CSS-pixel transform as painting. This avoids false misses
-        // when the embedded workspace is scaled or rendered at a fractional DPR.
+        // Single-click selection follows CAD pick semantics: choose only the
+        // nearest entity inside the pick aperture. Shift-click adds/removes one
+        // entity without replacing the existing selection.
         const picked=screenPick(canvasPoint);
-        selectedIdsRef.current = new Set(picked.length ? picked : selectAtPoint(visibleShapes, drag.end, viewRef.current.scale, 16));
+        const nearest=picked[0] ?? selectAtPoint(visibleShapes, drag.end, viewRef.current.scale, 16)[0];
+        if (event.shiftKey) {
+          const next=new Set(selectedIdsRef.current);
+          if (nearest) { if(next.has(nearest)) next.delete(nearest); else next.add(nearest); }
+          selectedIdsRef.current=next;
+        } else {
+          selectedIdsRef.current=new Set(nearest?[nearest]:[]);
+        }
       } else {
         const windowSelection = selectByCanvasWindow(visibleShapes, worldToScreen(drag.start,canvasWidth,canvasHeight), canvasPoint, canvasWidth, canvasHeight, viewRef.current);
         if (windowSelection.length) selectedIdsRef.current = new Set(windowSelection);
