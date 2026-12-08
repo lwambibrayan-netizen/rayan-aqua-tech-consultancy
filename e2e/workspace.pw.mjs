@@ -1632,3 +1632,58 @@ test('OCCT MOVE and COPY preserve source geometry and apply exact base-to-target
   expect(copied[0].x-moved[0].x).toBeCloseTo(moved[1].x-moved[0].x,5);
   expect(copied[0].y-moved[0].y).toBeCloseTo(moved[1].y-moved[0].y,5);
 });
+
+
+test('OCCT circles accept radius and diameter input and repaint visibly on the drawing canvas',async({page})=>{
+  test.setTimeout(180_000);
+  const workspace=await prepareWorkspace(page);
+  await page.goto('/?cadEngine=occt');
+  await page.getByRole('button',{name:/Projects/}).first().click();
+  await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
+  await page.getByRole('button',{name:/CAD & 3D workspace/}).click();
+  const shell=page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const viewport=shell.locator('#vp [data-aquacad-occt-viewport="true"]');
+  const canvas=viewport.locator('canvas[aria-label="Open CASCADE 2D model space"]');
+  const command=shell.locator('#ci');
+  const dynamic=shell.getByLabel('Dynamic coordinate or polar input');
+  await expect(canvas).toBeVisible();
+  await expect(viewport).toContainText('OCCT kernel ready',{timeout:90_000});
+
+  // Radius workflow: centre then a numeric radius.
+  await command.fill('CIRCLE');await command.press('Enter');
+  await expect(viewport).toContainText('Specify centre point');
+  await dynamic.fill('0,0');await dynamic.press('Enter');
+  await expect(viewport).toContainText('Specify radius');
+  await dynamic.fill('2');await dynamic.press('Enter');
+  await expect(viewport).toContainText('1 OCCT drawing entity');
+  await expect(viewport).toContainText('1 entities');
+
+  // Diameter workflow: centre, D option, then numeric diameter.
+  await command.fill('CIRCLE');await command.press('Enter');
+  await dynamic.fill('5,0');await dynamic.press('Enter');
+  await expect(viewport).toContainText('Specify radius');
+  await dynamic.fill('D');await dynamic.press('Enter');
+  await expect(viewport).toContainText('Specify circle diameter');
+  await dynamic.fill('6');await dynamic.press('Enter');
+  await expect(viewport).toContainText('2 OCCT drawing entities');
+  await expect(viewport).toContainText('2 entities');
+
+  await command.fill('QSAVE');await command.press('Enter');
+  const drawing=workspace.getSavedDocument('drawing');
+  const circles=(drawing?.shapes??drawing?.entities??[]).filter(shape=>shape.type==='circle');
+  expect(circles).toHaveLength(2);
+  expect(circles.map(circle=>circle.radius).sort((a,b)=>a-b)).toEqual([2,3]);
+
+  // Verify the OCCT canvas has painted the active-layer circle stroke colour,
+  // not merely stored the geometry in the project document.
+  await expect.poll(()=>canvas.evaluate(element=>{
+    const ctx=element.getContext('2d');
+    if(!ctx)return 0;
+    const pixels=ctx.getImageData(0,0,element.width,element.height).data;
+    let count=0;
+    for(let i=0;i<pixels.length;i+=4){
+      if(pixels[i]===21&&pixels[i+1]===44&&pixels[i+2]===58&&pixels[i+3]>0)count++;
+    }
+    return count;
+  })).toBeGreaterThan(20);
+});
