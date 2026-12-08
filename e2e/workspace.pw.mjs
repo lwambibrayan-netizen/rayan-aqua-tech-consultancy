@@ -1312,6 +1312,8 @@ test('OCCT staged drawing and annotation commands create editable document entit
   await dynamic.fill('6');await dynamic.press('Enter');
   await dynamic.fill('5,5');await dynamic.press('Enter');
   await dynamic.fill('2');await dynamic.press('Enter');
+  await expect(viewport).toContainText('Inscribed or circumscribed');
+  await dynamic.fill('INSCRIBED');await dynamic.press('Enter');
   await expect(viewport).toContainText('4 entities');
 
   await command.fill('SPLINE');await command.press('Enter');
