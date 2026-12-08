@@ -238,7 +238,7 @@ $('q').oninput=e=>{const v=e.target.value.toLowerCase().trim(),r=$('qr');r.repla
  res.forEach((t,i)=>{const b=el('button',i?'':'f',`${t.label}  ·  ${t.locs[0]}${t.alias?'  ('+t.alias+')':''}`);b.onclick=()=>{r.hidden=true;$('q').value='';goTo(t.id)};r.append(b)});r.hidden=!res.length};
 $('q').onkeydown=e=>{if(e.key=='Enter'){const f=$('qr').querySelector('button');if(f)f.click()}if(e.key=='Escape'){$('qr').hidden=true;e.target.blur()}};
 $('ci').oninput=e=>{const v=e.target.value.toLowerCase().trim(),s=$('sug');s.replaceChildren();if(v.length<2||/^[-\d.]+$/.test(v)){s.hidden=true;return}const ks=Object.keys(ALIAS).filter(k=>k.startsWith(v)).slice(0,6);ks.forEach(k=>{const b=el('button',0,k+'   '+REG[ALIAS[k]].locs[0]);b.onclick=()=>{e.target.value='';s.hidden=true;goTo(ALIAS[k])};s.append(b)});s.hidden=!ks.length};
-$('ci').onkeydown=e=>{if(e.key!='Enter')return;const raw=e.target.value.trim(),s=raw.toLowerCase();e.target.value='';$('sug').hidden=true;
+$('ci').onkeydown=e=>{if(e.key==='Escape'){$('sug').hidden=true;return}if(e.key!='Enter')return;const raw=e.target.value.trim(),s=raw.toLowerCase();e.target.value='';$('sug').hidden=true;
  if(renaming){applyRename(raw);return}const h=HH();
  if(!s){if(h&&h.enter)h.enter();else if(lastRun&&!active)run(lastRun);return}
  if(/^-?[\d.]+$/.test(s)){if(h&&h.num)h.num(+s);else log('No numeric input expected here');return}
