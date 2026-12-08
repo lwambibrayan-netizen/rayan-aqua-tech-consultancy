@@ -1271,3 +1271,76 @@ test('AquaCAD modify command workflows execute copy, rotate, mirror, scale and a
   await expect(viewport).toContainText('POLARARRAY completed for 1 selected object(s)');
   await expect(viewport).toContainText('9 entities');
 });
+
+
+test('OCCT staged drawing and annotation commands create editable document entities',async({page})=>{
+  test.setTimeout(180_000);
+  await prepareWorkspace(page);
+  await page.goto('/?cadEngine=occt');
+  await page.getByRole('button',{name:/Projects/}).first().click();
+  await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
+  await page.getByRole('button',{name:/CAD & 3D workspace/}).click();
+  const shell=page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const viewport=shell.locator('#vp [data-aquacad-occt-viewport="true"]');
+  const canvas=viewport.locator('canvas[aria-label="Open CASCADE 2D model space"]');
+  const command=shell.locator('#ci');
+  await expect(canvas).toBeVisible();
+  await expect(viewport).toContainText('OCCT kernel ready',{timeout:90_000});
+  const dynamic=shell.getByLabel('Dynamic coordinate or polar input');
+
+  await command.fill('RECTANGLE');await command.press('Enter');
+  await dynamic.fill('0,0');await dynamic.press('Enter');
+  await expect(viewport).toContainText('rectangle length');
+  await dynamic.fill('4');await dynamic.press('Enter');
+  await expect(viewport).toContainText('rectangle width');
+  await dynamic.fill('2');await dynamic.press('Enter');
+  await expect(viewport).toContainText('1 entities');
+
+  await command.fill('ARC');await command.press('Enter');
+  await dynamic.fill('0,0');await dynamic.press('Enter');
+  await dynamic.fill('1,1');await dynamic.press('Enter');
+  await dynamic.fill('2,0');await dynamic.press('Enter');
+  await expect(viewport).toContainText('2 entities');
+
+  await command.fill('ELLIPSE');await command.press('Enter');
+  await dynamic.fill('0,0');await dynamic.press('Enter');
+  await dynamic.fill('4,0');await dynamic.press('Enter');
+  await dynamic.fill('1');await dynamic.press('Enter');
+  await expect(viewport).toContainText('3 entities');
+
+  await command.fill('POLYGON');await command.press('Enter');
+  await dynamic.fill('6');await dynamic.press('Enter');
+  await dynamic.fill('5,5');await dynamic.press('Enter');
+  await dynamic.fill('2');await dynamic.press('Enter');
+  await expect(viewport).toContainText('4 entities');
+
+  await command.fill('SPLINE');await command.press('Enter');
+  await dynamic.fill('0,4');await dynamic.press('Enter');
+  await dynamic.fill('1,5');await dynamic.press('Enter');
+  await dynamic.fill('2,4');await dynamic.press('Enter');
+  await dynamic.fill('FINISH');await dynamic.press('Enter');
+  await expect(viewport).toContainText('5 entities');
+
+  await command.fill('POINT');await command.press('Enter');
+  await dynamic.fill('6,6');await dynamic.press('Enter');
+  await expect(viewport).toContainText('7 entities');
+
+  await command.fill('TEXT');await command.press('Enter');
+  await dynamic.fill('1,6');await dynamic.press('Enter');
+  await dynamic.fill('0.2');await dynamic.press('Enter');
+  await dynamic.fill('VALVE CHAMBER');await dynamic.press('Enter');
+  await expect(viewport).toContainText('8 entities');
+
+  await command.fill('LEADER');await command.press('Enter');
+  await dynamic.fill('2,6');await dynamic.press('Enter');
+  await dynamic.fill('4,7');await dynamic.press('Enter');
+  await dynamic.fill('DN150 HDPE');await dynamic.press('Enter');
+  await expect(viewport).toContainText('11 entities');
+
+  await command.fill('DIMLINEAR');await command.press('Enter');
+  await dynamic.fill('0,0');await dynamic.press('Enter');
+  await dynamic.fill('4,0');await dynamic.press('Enter');
+  await dynamic.fill('2,-1');await dynamic.press('Enter');
+  await expect(viewport).toContainText('15 entities');
+  await command.fill('QSAVE');await command.press('Enter');
+});
