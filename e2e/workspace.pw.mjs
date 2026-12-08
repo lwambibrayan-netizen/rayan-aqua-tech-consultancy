@@ -1371,8 +1371,10 @@ test('AquaCAD fillet and chamfer commands modify the selected polyline corner',a
   await expect(viewport).toContainText('1 entities');
 
   await command.fill('SELECT');await command.press('Enter');
-  // Dynamic world points 4,4 → 6,4 → 6,6 render around the canvas centre.
-  await canvas.click({position:{x:680,y:193}});
+  // The first segment lies just right of the canvas centre and below mid-height.
+  const polyBounds=await canvas.boundingBox();
+  expect(polyBounds).not.toBeNull();
+  await canvas.click({position:{x:polyBounds.width*0.535,y:polyBounds.height*0.61}});
   await expect(viewport).toContainText('1 selected');
 
   await command.fill('FILLET');await command.press('Enter');
@@ -1389,7 +1391,7 @@ test('AquaCAD fillet and chamfer commands modify the selected polyline corner',a
   await command.fill('UNDO');await command.press('Enter');
   await expect(viewport).toContainText('Undo completed.');
   await command.fill('SELECT');await command.press('Enter');
-  await canvas.click({position:{x:680,y:193}});
+  await canvas.click({position:{x:polyBounds.width*0.535,y:polyBounds.height*0.61}});
   await expect(viewport).toContainText('1 selected');
 
   await command.fill('CHAMFER');await command.press('Enter');
