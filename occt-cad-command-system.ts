@@ -31,7 +31,7 @@ const p = (key: string, prompt: string, kind: CadPromptKind, extra: Partial<CadP
 export const AQUACAD_COMMANDS: readonly CadCommandDefinition[] = Object.freeze([
   { id:'line', label:'Line', category:'draw', aliases:['L'], description:'Create connected line segments.', workflow:'create', steps:[p('start','Specify first point','point'),p('next','Specify next point or [Undo]','point',{repeat:true,keywords:['UNDO','U']})] },
   { id:'polyline', label:'Polyline', category:'draw', aliases:['PL','PLINE'], description:'Create a connected polyline with optional closing.', workflow:'create', steps:[p('start','Specify start point','point'),p('vertex','Specify next vertex or [Arc/Close/Undo]','point',{repeat:true,keywords:['ARC','CLOSE','UNDO']})] },
-  { id:'circle', label:'Circle', category:'draw', aliases:['C'], description:'Create a circle by centre and radius.', workflow:'create', steps:[p('center','Specify centre point','point'),p('radius','Specify radius or [Diameter]','distance',{keywords:['DIAMETER','D']})] },
+  { id:'circle', label:'Circle', category:'draw', aliases:['C'], description:'Create a circle by centre-radius, centre-diameter, 2-point or 3-point method.', workflow:'create', steps:[p('center','Specify centre point or [2P/3P]','point',{keywords:['2P','3P']}),p('radius','Specify radius or [Diameter]','distance',{keywords:['DIAMETER','D']})] },
   { id:'rectangle', label:'Rectangle', category:'draw', aliases:['REC','RECT','RECTANG'], description:'Create a rectangle by first corner, length and width.', workflow:'create', steps:[p('corner','Specify first corner','point'),p('length','Specify rectangle length','distance'),p('width','Specify rectangle width','distance')] },
   { id:'arc', label:'Arc', category:'draw', aliases:['A'], description:'Create a three-point circular arc.', workflow:'create', steps:[p('start','Specify arc start point','point'),p('through','Specify point on arc','point'),p('end','Specify arc end point','point')] },
   { id:'point', label:'Point', category:'draw', aliases:['PO'], description:'Place a point marker.', workflow:'create', steps:[p('location','Specify point location','point')] },
@@ -158,6 +158,30 @@ export function advanceAquaCadCommand(session:AquaCadCommandSession, raw:string)
   const step=session.command.steps[session.stepIndex];
   if (!step) return {status:'complete',commandId:session.command.id,values:session.values};
 
+  // AutoCAD-style CIRCLE construction methods: centre/radius, centre/diameter, 2P and 3P.
+  if (session.command.id === 'circle' && step.key === 'center') {
+    const mode = String(session.values._circleMode ?? '').toUpperCase();
+    if (!mode && /^(2P|3P)$/i.test(input)) {
+      const selected = input.toUpperCase();
+      return {status:'prompt',session:{...session,values:{...session.values,_circleMode:selected,_circlePoints:[]},prompt:selected==='2P'?'Specify first endpoint of circle diameter':'Specify first point on circle'}};
+    }
+    if (mode) {
+      const parsed = parsePromptValue(p('circlePoint','Specify circle construction point','point'),input);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {status:'error',message:'Enter a valid point as X,Y.'};
+      const previous = Array.isArray(session.values._circlePoints) ? session.values._circlePoints as readonly CadCommandValue[] : [];
+      const circlePoints = [...previous, parsed];
+      const required = mode === '2P' ? 2 : 3;
+      if (circlePoints.length < required) {
+        const prompt = mode === '2P' ? 'Specify second endpoint of circle diameter' : 'Specify second point on circle';
+        return {status:'prompt',session:{...session,values:{...session.values,_circlePoints:circlePoints},prompt}};
+      }
+      if (mode === '3P') {
+        // Third point completes the three-point circle; collinearity is rejected by the geometry executor.
+        return {status:'complete',commandId:'circle',values:{...session.values,_circlePoints:circlePoints}};
+      }
+      return {status:'complete',commandId:'circle',values:{...session.values,_circlePoints:circlePoints}};
+    }
+  }
   // CIRCLE supports the conventional Diameter option at its radius prompt.
   if (session.command.id === 'circle' && step.key === 'radius') {
     if (session.values._diameter === true) {
