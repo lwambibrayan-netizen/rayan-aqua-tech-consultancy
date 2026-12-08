@@ -193,10 +193,15 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         else if(result.commandId==='fillet'||result.commandId==='chamfer'){
           if(ids.length!==1) throw new Error(result.commandId.toUpperCase()+': select exactly one polyline.');
           const entity=shapesRef.current.find(shape=>shape.id===ids[0]);
+          const cornerIndex=Number(result.values.cornerIndex);
+          const distance=Number(result.commandId==='fillet'?result.values.radius:result.values.distance);
           if(!entity||entity.type!=='polyline') throw new Error(result.commandId.toUpperCase()+': selected entity must be a polyline.');
+          if(!Number.isInteger(cornerIndex)||cornerIndex<1||!Number.isFinite(distance)||distance<=0) throw new Error(result.commandId.toUpperCase()+': enter a valid one-based internal corner index and positive distance.');
+          // The command prompt presents human-facing corner numbers starting at 1;
+          // the geometry operation indexes the internal vertex array from 0.
           const changed=result.commandId==='fillet'
-            ? filletPolylineCorner(entity,Number(result.values.cornerIndex),Number(result.values.radius))
-            : chamferPolylineCorner(entity,Number(result.values.cornerIndex),Number(result.values.distance));
+            ? filletPolylineCorner(entity,cornerIndex-1,distance)
+            : chamferPolylineCorner(entity,cornerIndex-1,distance);
           next=shapesRef.current.map(shape=>shape.id===entity.id?{...changed,points:[...changed.points]} as Shape:shape);
         }
         else if(result.commandId==='join') next=joinDraftEntities(shapesRef.current,ids,()=> 'occt-'+crypto.randomUUID());
