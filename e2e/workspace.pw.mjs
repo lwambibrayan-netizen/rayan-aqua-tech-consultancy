@@ -1203,3 +1203,71 @@ test('AquaCAD unified command interpreter executes MOVE and preserves undo/redo 
   await expect(reopenedViewport).toContainText('OCCT kernel ready',{timeout:90_000});
   await expect(reopenedViewport).toContainText('1 entities');
 });
+
+
+test('AquaCAD modify command workflows execute copy, rotate, mirror, scale and array geometry',async({page})=>{
+  test.setTimeout(180_000);
+  await prepareWorkspace(page);
+  await page.goto('/?cadEngine=occt');
+  await page.getByRole('button',{name:/Projects/}).first().click();
+  await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
+  await page.getByRole('button',{name:/CAD & 3D workspace/}).click();
+  const shell=page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const viewport=shell.locator('#vp [data-aquacad-occt-viewport="true"]');
+  const canvas=viewport.locator('canvas[aria-label="Open CASCADE 2D model space"]');
+  const command=shell.locator('#ci');
+  await expect(canvas).toBeVisible();
+  await expect(viewport).toContainText('OCCT kernel ready',{timeout:90_000});
+  await command.fill('LINE');await command.press('Enter');
+  await canvas.click({position:{x:120,y:120}});
+  await canvas.click({position:{x:168,y:120}});
+  await expect(viewport).toContainText('1 entities');
+  await command.fill('SELECT');await command.press('Enter');
+  await canvas.click({position:{x:144,y:120}});
+  await expect(viewport).toContainText('1 selected');
+  const dynamic=shell.getByLabel('Dynamic coordinate or polar input');
+
+  await command.fill('COPY');await command.press('Enter');
+  await expect(viewport).toContainText('Specify base point');
+  await dynamic.fill('0,0');await dynamic.press('Enter');
+  await dynamic.fill('2,0');await dynamic.press('Enter');
+  await expect(viewport).toContainText('COPY completed for 1 selected object(s)');
+  await expect(viewport).toContainText('2 entities');
+
+  await command.fill('ROTATE');await command.press('Enter');
+  await expect(viewport).toContainText('Specify base point');
+  await dynamic.fill('0,0');await dynamic.press('Enter');
+  await dynamic.fill('90');await dynamic.press('Enter');
+  await expect(viewport).toContainText('ROTATE completed for 1 selected object(s)');
+
+  await command.fill('SCALE');await command.press('Enter');
+  await expect(viewport).toContainText('Specify base point');
+  await dynamic.fill('0,0');await dynamic.press('Enter');
+  await dynamic.fill('2');await dynamic.press('Enter');
+  await expect(viewport).toContainText('SCALE completed for 1 selected object(s)');
+
+  await command.fill('MIRROR');await command.press('Enter');
+  await expect(viewport).toContainText('first point of mirror line');
+  await dynamic.fill('0,0');await dynamic.press('Enter');
+  await dynamic.fill('0,1');await dynamic.press('Enter');
+  await dynamic.fill('NO');await dynamic.press('Enter');
+  await expect(viewport).toContainText('MIRROR completed for 1 selected object(s)');
+  await expect(viewport).toContainText('3 entities');
+
+  await command.fill('ARRAY');await command.press('Enter');
+  await expect(viewport).toContainText('Enter number of rows');
+  await dynamic.fill('2');await dynamic.press('Enter');
+  await dynamic.fill('2');await dynamic.press('Enter');
+  await dynamic.fill('2');await dynamic.press('Enter');
+  await dynamic.fill('2');await dynamic.press('Enter');
+  await expect(viewport).toContainText('ARRAY completed for 1 selected object(s)');
+  await expect(viewport).toContainText('6 entities');
+
+  await command.fill('POLARARRAY');await command.press('Enter');
+  await expect(viewport).toContainText('Specify array centre');
+  await dynamic.fill('0,0');await dynamic.press('Enter');
+  await dynamic.fill('4');await dynamic.press('Enter');
+  await dynamic.fill('360');await dynamic.press('Enter');
+  await expect(viewport).toContainText('POLARARRAY completed for 1 selected object(s)');
+  await expect(viewport).toContainText('9 entities');
+});
