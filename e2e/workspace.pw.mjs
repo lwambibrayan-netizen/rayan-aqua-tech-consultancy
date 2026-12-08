@@ -67,57 +67,6 @@ test('CADCraft remains available as an optional comparison engine', async ({ pag
   // Its command and project-save acceptance is covered by the OCCT viewport test below.
 });
 
-test('CADCraft browser engine draws line, circle and rectangle through its real command and pointer workflow', async ({ page }) => {
-  test.setTimeout(180_000);
-  await prepareWorkspace(page);
-  await page.goto('/?cadEngine=cadcraft');
-  await page.getByRole('button', { name: /Projects/ }).first().click();
-  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
-  await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
-
-  const shellFrame = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
-  const cadFrame = shellFrame.frameLocator('iframe#cadcraft-frame');
-  await expect(cadFrame.locator('#cadcraft_canvas')).toBeVisible({ timeout: 45_000 });
-  await expect.poll(async () => cadFrame.locator('body').evaluate(() => Boolean(window.cadcraft?.request)), { timeout: 45_000 }).toBe(true);
-  const request = (method, params = {}) => cadFrame.locator('body').evaluate(
-    async (_, input) => await window.cadcraft.request(input.method, input.params),
-    { method, params }
-  );
-
-  expect(JSON.stringify(await request('ping'))).toContain('pong');
-
-  // Drive CADCraft's own command line and drawing-canvas pointer, not the OCCT adapter.
-  await request('cmdline.input', { text: 'LINE' });
-  expect(JSON.stringify(await request('cmdline.state'))).toMatch(/first point/i);
-  await request('ui.pointer', { x: 0, y: 0, space: 'world', button: 0, action: 'click' });
-  await request('ui.pointer', { x: 10, y: 0, space: 'world', button: 0, action: 'click' });
-  await request('cmdline.key', { key: 'enter' });
-
-  await request('cmdline.input', { text: 'CIRCLE' });
-  expect(JSON.stringify(await request('cmdline.state'))).toMatch(/center/i);
-  await request('ui.pointer', { x: 5, y: 5, space: 'world', button: 0, action: 'click' });
-  await request('ui.pointer', { x: 7, y: 5, space: 'world', button: 0, action: 'click' });
-
-  await request('cmdline.input', { text: 'RECTANG' });
-  expect(JSON.stringify(await request('cmdline.state'))).toMatch(/first corner/i);
-  await request('ui.pointer', { x: 20, y: 0, space: 'world', button: 0, action: 'click' });
-  await request('ui.pointer', { x: 30, y: 5, space: 'world', button: 0, action: 'click' });
-
-  const drawing = await request('drawing.inspect', { entities: true, limit: 100 });
-  const drawingJson = JSON.stringify(drawing).toUpperCase();
-  expect(drawingJson).toContain('LINE');
-  expect(drawingJson).toContain('CIRCLE');
-  expect(drawingJson).toContain('LWPOLYLINE');
-  expect(drawingJson).toContain('10');
-  expect(drawingJson).toContain('4');
-
-  const screenshot = await request('ui.screenshot', {});
-  expect(typeof screenshot.pngBase64).toBe('string');
-  expect(screenshot.pngBase64.length).toBeGreaterThan(1000);
-  expect(screenshot.width).toBeGreaterThan(0);
-  expect(screenshot.height).toBeGreaterThan(0);
-});
-
 test('master aquaCAD shell replaces legacy chrome and exposes only connected workspace tools', async ({ page }) => {
   await prepareWorkspace(page);
   await page.goto('/?cadShell=react');
@@ -179,20 +128,37 @@ test('AquaCAD V3 routes 2D commands into the Open CASCADE viewport and saves the
   await expect(canvas).toBeVisible({ timeout: 90_000 });
   await expect(viewport).toContainText('OCCT kernel ready', { timeout: 90_000 });
   const commandLine = shellFrame.locator('#ci');
-  await commandLine.fill('CIRCLE');
-  await commandLine.press('Enter');
   const bounds = await canvas.boundingBox();
   expect(bounds).not.toBeNull();
-  await canvas.click({ position: { x: 120, y: 120 } });
-  await expect(viewport).toContainText('Specify radius or [Diameter]', { timeout: 10_000 });
-  await canvas.click({ position: { x: 168, y: 120 } });
+
+  // Verify the actual OCCT canvas creates geometry for the core drawing commands.
+  await commandLine.fill('LINE');
+  await commandLine.press('Enter');
+  await canvas.click({ position: { x: 80, y: 80 } });
+  await canvas.click({ position: { x: 130, y: 80 } });
+  await commandLine.press('Enter');
   await expect(viewport).toContainText('1 entities', { timeout: 30_000 });
+
+  await commandLine.fill('CIRCLE');
+  await commandLine.press('Enter');
+  await canvas.click({ position: { x: 120, y: 160 } });
+  await expect(viewport).toContainText('Specify radius or [Diameter]', { timeout: 10_000 });
+  await canvas.click({ position: { x: 168, y: 160 } });
+  await expect(viewport).toContainText('2 entities', { timeout: 30_000 });
+
+  await commandLine.fill('RECTANG');
+  await commandLine.press('Enter');
+  await canvas.click({ position: { x: 210, y: 80 } });
+  await expect(viewport).toContainText(/other corner|second corner/i, { timeout: 10_000 });
+  await canvas.click({ position: { x: 270, y: 120 } });
+  await expect(viewport).toContainText('3 entities', { timeout: 30_000 });
   await expect(viewport).toContainText('OCCT ready', { timeout: 30_000 });
 
   await commandLine.fill('QSAVE');
   await commandLine.press('Enter');
-  await expect.poll(() => workspace.getSavedDocument('drawing')?.shapes?.length || 0, { timeout: 30_000 }).toBe(1);
-  expect(workspace.getSavedDocument('drawing')?.shapes?.[0]?.type).toBe('circle');
+  await expect.poll(() => workspace.getSavedDocument('drawing')?.shapes?.length || 0, { timeout: 30_000 }).toBe(3);
+  const savedTypes = workspace.getSavedDocument('drawing')?.shapes?.map(shape => shape.type) ?? [];
+  expect(savedTypes).toEqual(expect.arrayContaining(['line', 'circle', 'rectangle']));
 });
 
 async function prepareWorkspace(page, initialDrawing = null, initialDocuments = {}) {
