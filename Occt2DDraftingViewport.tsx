@@ -1189,13 +1189,10 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         }
       } else {
         const windowSelection = selectByCanvasWindow(visibleShapes, worldToScreen(drag.start,canvasWidth,canvasHeight), canvasPoint, canvasWidth, canvasHeight, viewRef.current);
-        if (windowSelection.length) selectedIdsRef.current = new Set(windowSelection);
-        else {
-          const centerScreen={x:(worldToScreen(drag.start,canvasWidth,canvasHeight).x+canvasPoint.x)/2,y:(worldToScreen(drag.start,canvasWidth,canvasHeight).y+canvasPoint.y)/2};
-          const picked=screenPick(centerScreen);
-          const centerWorld = { x: (drag.start.x + drag.end.x) / 2, y: (drag.start.y + drag.end.y) / 2 };
-          selectedIdsRef.current = new Set(picked.length ? picked : selectAtPoint(visibleShapes, centerWorld, viewRef.current.scale, 16));
-        }
+        // A drag is a window/crossing selection, never a fuzzy point pick.
+        // Falling back to the drag centre caused near-miss empty windows to
+        // select geometry outside the window, which violates CAD pick semantics.
+        selectedIdsRef.current = new Set(windowSelection);
       }
       selectionDragRef.current = null; setSelectionVersion(value => value + 1);
       targetWindow.parent.postMessage({ type: 'AQUACAD_SELECTION_SYNC', selectedIds: [...selectedIdsRef.current] }, window.location.origin);
