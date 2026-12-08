@@ -613,6 +613,10 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await expect(kernelPanel.getByText('16.0000 m³')).toBeVisible({ timeout: 60_000 });
   await expect(kernelPanel.getByText(/associative four-view drawing was regenerated/)).toBeVisible({ timeout: 60_000 });
   await expect(kernelPanel.getByText(/OCCT-generated technical drawing/)).toBeVisible();
+  // Re-select the source primitive after graph rebuild: rebuild keeps the
+  // active assembly output selected, while the next instance must reference
+  // the intended BOX feature rather than the previous TRANSLATE output.
+  await kernelPanel.getByRole('button', { name: 'BOX', exact: true }).click();
   await kernelPanel.getByLabel('Assembly parent').selectOption({ label: 'BOX instance 1' });
   await kernelPanel.getByRole('button', { name: /Add selected feature to assembly \(1\)/ }).click();
   await expect(kernelPanel.getByText(/BOX instance 2 · X 2\.00 m · child/)).toBeVisible({ timeout: 60_000 });
