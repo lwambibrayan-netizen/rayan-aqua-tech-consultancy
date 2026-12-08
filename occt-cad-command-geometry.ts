@@ -83,6 +83,21 @@ export function buildAquaCadCommandGeometry(
       return [make(id(), 'polyline', vertices, layer, { closed })];
     }
     case 'circle': {
+      const mode = String(values._circleMode ?? '').toUpperCase();
+      if (mode === '2P' || mode === '3P') {
+        const construction = points(values._circlePoints, 'Circle construction points');
+        if (mode === '2P') {
+          if (construction.length !== 2) throw new Error('A 2-point circle needs exactly two diameter endpoints.');
+          const [a,b] = construction;
+          const center = {x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+          const radius = Math.hypot(b.x-a.x,b.y-a.y)/2;
+          if (radius <= 1e-12) throw new Error('Circle diameter endpoints must be distinct.');
+          return [make(id(), 'circle', [center], layer, { radius })];
+        }
+        if (construction.length !== 3) throw new Error('A 3-point circle needs exactly three points.');
+        const circle = circumcircle(construction[0],construction[1],construction[2]);
+        return [make(id(), 'circle', [circle.center], layer, { radius:circle.radius })];
+      }
       const center = point(values.center, 'Circle centre');
       const radius = number(values.radius, 'Circle radius');
       return [make(id(), 'circle', [center], layer, { radius })];
