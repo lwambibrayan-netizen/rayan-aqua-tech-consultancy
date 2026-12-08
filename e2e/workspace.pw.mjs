@@ -1430,29 +1430,30 @@ test('AquaCAD join, explode and erase commands update selected drawing entities'
   await dynamic.press('Enter');
   await expect(viewport).toContainText('2 entities');
 
-  const selectAll=async()=>{
+  const selectBothLines=async()=>{
+    await command.fill('DESELECT');await command.press('Enter');
     await command.fill('SELECT');await command.press('Enter');
-    const bounds=await canvas.boundingBox();
-    expect(bounds).not.toBeNull();
-    await page.mouse.move(bounds.x+100,bounds.y+100);
-    await page.mouse.down();
-    await page.mouse.move(bounds.x+180,bounds.y+180,{steps:8});
-    await page.mouse.up();
+    await canvas.click({position:{x:144,y:120}});
+    await expect(viewport).toContainText('1 selected');
+    await canvas.click({position:{x:168,y:144},modifiers:['Shift']});
     await expect(viewport).toContainText('2 selected');
   };
-  await selectAll();
+  await selectBothLines();
   await command.fill('JOIN');await command.press('Enter');
   await dynamic.press('Enter');
   await expect(viewport).toContainText('1 entities');
   await expect(viewport).toContainText('JOIN completed');
 
-  await selectAll();
+  await command.fill('DESELECT');await command.press('Enter');
+  await command.fill('SELECT');await command.press('Enter');
+  await canvas.click({position:{x:144,y:120}});
+  await expect(viewport).toContainText('1 selected');
   await command.fill('EXPLODE');await command.press('Enter');
   await dynamic.press('Enter');
   await expect(viewport).toContainText('2 entities');
   await expect(viewport).toContainText('EXPLODE completed');
 
-  await selectAll();
+  await selectBothLines();
   await command.fill('ERASE');await command.press('Enter');
   await dynamic.press('Enter');
   await expect(viewport).toContainText('0 entities');
