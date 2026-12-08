@@ -879,25 +879,34 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     }
     for (const shape of shapesRef.current) {
       if (layersRef.current[shape.layer]?.visible === false) continue;
-      if (shape.annotation && shape.points[0]) {
-        const labelPoint=shape.annotation.kind==='leader'?shape.points[shape.points.length-1]:shape.points[0];
-        const anchor=worldToScreen(labelPoint,width,height);
-        ctx.save(); ctx.fillStyle='#102A3A'; ctx.font=(Math.max(10,shape.annotation.height*viewRef.current.scale))+'px Arial';
-        ctx.textBaseline='bottom'; ctx.translate(anchor.x,anchor.y);
-        if(shape.annotation.rotation) ctx.rotate(-shape.annotation.rotation);
-        ctx.fillText(shape.annotation.text,4,-4); ctx.restore();
-      }
-      if (!selectedIdsRef.current.has(shape.id)) continue;      ctx.save(); ctx.strokeStyle = '#FFB000'; ctx.lineWidth = 2.6; ctx.setLineDash([]);
+      const selected = selectedIdsRef.current.has(shape.id);
+      ctx.save();
+      ctx.strokeStyle = selected ? '#FFB000' : (layersRef.current[shape.layer]?.color || '#152C3A');
+      ctx.lineWidth = selected ? 2.6 : 1.8;
+      ctx.setLineDash([]);
       ctx.beginPath();
-      if (shape.type === 'circle' && shape.points[0] && shape.radius) {
-        const center = worldToScreen(shape.points[0], width, height); ctx.arc(center.x, center.y, shape.radius * viewRef.current.scale, 0, Math.PI * 2);
+      if (shape.type === 'circle' && shape.points[0] && Number.isFinite(shape.radius) && (shape.radius ?? 0) > 0) {
+        const center = worldToScreen(shape.points[0], width, height);
+        ctx.arc(center.x, center.y, (shape.radius ?? 0) * viewRef.current.scale, 0, Math.PI * 2);
+      } else if (shape.type === 'polyline' && shape.ellipse) {
+        const center = worldToScreen(shape.ellipse.center, width, height);
+        ctx.ellipse(center.x, center.y,
+          shape.ellipse.majorRadius * viewRef.current.scale,
+          shape.ellipse.minorRadius * viewRef.current.scale,
+          -shape.ellipse.rotationRad, 0, Math.PI * 2);
       } else {
         const points = shape.type === 'rect' && shape.points.length >= 2
           ? [shape.points[0], { x: shape.points[1].x, y: shape.points[0].y }, shape.points[1], { x: shape.points[0].x, y: shape.points[1].y }, shape.points[0]]
           : shape.points;
-        points.forEach((point, index) => { const p = worldToScreen(point, width, height); if (index === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); });
+        points.forEach((point, index) => {
+          const screen = worldToScreen(point, width, height);
+          if (index === 0) ctx.moveTo(screen.x, screen.y);
+          else ctx.lineTo(screen.x, screen.y);
+        });
+        if (shape.type === 'polyline' && shape.closed && points.length > 2) ctx.closePath();
       }
-      ctx.stroke(); ctx.restore();
+      ctx.stroke();
+      ctx.restore();
     }
     const selection = selectionDragRef.current;
     if (selection) {
