@@ -1429,7 +1429,12 @@ test('AquaCAD join, explode and erase commands update selected drawing entities'
   await canvas.click({position:{x:168,y:120}});
   await canvas.click({position:{x:168,y:168}});
   await dynamic.press('Enter');
-  await expect(viewport).toContainText('2 entities');
+  // Keep a third, unrelated entity to prove ERASE respects the selection set.
+  await command.fill('LINE');await command.press('Enter');
+  await canvas.click({position:{x:300,y:300}});
+  await canvas.click({position:{x:340,y:300}});
+  await dynamic.press('Enter');
+  await expect(viewport).toContainText('3 entities');
 
   const selectBothLines=async()=>{
     await command.fill('DESELECT');await command.press('Enter');
@@ -1442,7 +1447,7 @@ test('AquaCAD join, explode and erase commands update selected drawing entities'
   await selectBothLines();
   await command.fill('JOIN');await command.press('Enter');
   await dynamic.press('Enter');
-  await expect(viewport).toContainText('1 entities');
+  await expect(viewport).toContainText('2 entities');
   await expect(viewport).toContainText('JOIN completed');
 
   await command.fill('DESELECT');await command.press('Enter');
@@ -1451,13 +1456,13 @@ test('AquaCAD join, explode and erase commands update selected drawing entities'
   await expect(viewport).toContainText('1 selected');
   await command.fill('EXPLODE');await command.press('Enter');
   await dynamic.press('Enter');
-  await expect(viewport).toContainText('2 entities');
+  await expect(viewport).toContainText('3 entities');
   await expect(viewport).toContainText('EXPLODE completed');
 
   await selectBothLines();
   await command.fill('ERASE');await command.press('Enter');
   await dynamic.press('Enter');
-  await expect(viewport).toContainText('0 entities');
+  await expect(viewport).toContainText('1 entities');
   await expect(viewport).toContainText('ERASE completed');
 });
 
