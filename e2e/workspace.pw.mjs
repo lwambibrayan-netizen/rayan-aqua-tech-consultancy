@@ -148,8 +148,11 @@ test('AquaCAD V3 routes 2D commands into the Open CASCADE viewport and saves the
 
   await commandLine.fill('RECTANG');
   await commandLine.press('Enter');
+  await expect(viewport).toContainText('Specify first corner', { timeout: 10_000 });
   await canvas.click({ position: { x: 210, y: 80 } });
-  await expect(viewport).toContainText(/other corner|second corner/i, { timeout: 10_000 });
+  await expect(viewport).toContainText('Specify rectangle length', { timeout: 10_000 });
+  await canvas.click({ position: { x: 270, y: 80 } });
+  await expect(viewport).toContainText('Specify rectangle width', { timeout: 10_000 });
   await canvas.click({ position: { x: 270, y: 120 } });
   await expect(viewport).toContainText('3 entities', { timeout: 30_000 });
   await expect(viewport).toContainText('OCCT ready', { timeout: 30_000 });
@@ -158,7 +161,7 @@ test('AquaCAD V3 routes 2D commands into the Open CASCADE viewport and saves the
   await commandLine.press('Enter');
   await expect.poll(() => workspace.getSavedDocument('drawing')?.shapes?.length || 0, { timeout: 30_000 }).toBe(3);
   const savedTypes = workspace.getSavedDocument('drawing')?.shapes?.map(shape => shape.type) ?? [];
-  expect(savedTypes).toEqual(expect.arrayContaining(['line', 'circle', 'rectangle']));
+  expect(savedTypes).toEqual(expect.arrayContaining(['line', 'circle', 'rect']));
 });
 
 async function prepareWorkspace(page, initialDrawing = null, initialDocuments = {}) {
