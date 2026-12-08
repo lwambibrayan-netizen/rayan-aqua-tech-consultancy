@@ -169,20 +169,26 @@ export function selectAtCanvasPoint(shapes: readonly CanvasShape[], point: Canva
     const t=length2<=EPS?0:Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/length2));
     return distance(p,{x:a.x+t*dx,y:a.y+t*dy});
   };
-  return shapes.filter(shape => {
+  // Rank overlapping pick-aperture hits by actual cursor-to-geometry distance.
+  // A CAD click selects one nearest entity; it must not select every nearby edge.
+  return shapes.map(shape => {
+    let nearest=Number.POSITIVE_INFINITY;
     if (shape.type === 'circle' && shape.points[0]) {
       const center=screen(shape.points[0]);
-      const radius=(shape.radius??0)*view.scale;
-      return Math.abs(distance(point,center)-radius)<=tolerancePx || distance(point,center)<=tolerancePx;
+      const radial=distance(point,center), radius=(shape.radius??0)*view.scale;
+      nearest=Math.min(Math.abs(radial-radius),radial);
+    } else {
+      let points=shape.points.map(screen);
+      if(shape.type==='rect'&&shape.points.length>=2){
+        const a=screen(shape.points[0]),b=screen(shape.points[1]);
+        points=[a,{x:b.x,y:a.y},b,{x:a.x,y:b.y},a];
+      } else if(shape.closed&&points.length>2) points=[...points,points[0]];
+      for(let i=0;i<points.length-1;i++) nearest=Math.min(nearest,pointSegmentDistance(point,points[i],points[i+1]));
     }
-    let points=shape.points.map(screen);
-    if(shape.type==='rect'&&shape.points.length>=2){
-      const a=screen(shape.points[0]),b=screen(shape.points[1]);
-      points=[a,{x:b.x,y:a.y},b,{x:a.x,y:b.y},a];
-    } else if(shape.closed&&points.length>2) points=[...points,points[0]];
-    for(let i=0;i<points.length-1;i++) if(pointSegmentDistance(point,points[i],points[i+1])<=tolerancePx) return true;
-    return false;
-  }).map(shape=>shape.id);
+    return {id:shape.id,distance:nearest};
+  }).filter(hit=>hit.distance<=tolerancePx)
+    .sort((a,b)=>a.distance-b.distance)
+    .map(hit=>hit.id);
 }
 
 /** Window/crossing selection in the same CSS-pixel space used to paint the viewport. */
