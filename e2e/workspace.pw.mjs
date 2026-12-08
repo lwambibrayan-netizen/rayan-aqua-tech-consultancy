@@ -1389,6 +1389,18 @@ test('AquaCAD fillet and chamfer commands modify the selected polyline corner',a
   expect(afterFillet?.type).toBe('polyline');
   expect(afterFillet?.bulges?.some(value=>Math.abs(value)>1e-8)).toBe(true);
 
+  // Restore the straight source corner before testing CHAMFER independently.
+  await command.fill('UNDO');await command.press('Enter');
+  await expect(viewport).toContainText('Undo completed.');
+  await command.fill('SELECT');await command.press('Enter');
+  const reselectionBounds=await canvas.boundingBox();
+  expect(reselectionBounds).not.toBeNull();
+  await page.mouse.move(reselectionBounds.x+10,reselectionBounds.y+10);
+  await page.mouse.down();
+  await page.mouse.move(reselectionBounds.x+reselectionBounds.width-10,reselectionBounds.y+reselectionBounds.height-10,{steps:8});
+  await page.mouse.up();
+  await expect(viewport).toContainText('1 selected');
+
   await command.fill('CHAMFER');await command.press('Enter');
   await expect(viewport).toContainText('corner index');
   await dynamic.fill('2');await dynamic.press('Enter');
