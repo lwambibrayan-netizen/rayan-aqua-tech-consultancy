@@ -1525,3 +1525,46 @@ test('AquaCAD OFFSET prompts for distance, source selection and side and creates
   await expect(viewport).toContainText('OFFSET completed');
   await expect(viewport).toContainText('2 entities');
 });
+
+test('OCCT endpoint object snap locks canvas-picked geometry to the exact source endpoint',async({page})=>{
+  test.setTimeout(180_000);
+  const workspace=await prepareWorkspace(page);
+  await page.goto('/?cadEngine=occt');
+  await page.getByRole('button',{name:/Projects/}).first().click();
+  await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
+  await page.getByRole('button',{name:/CAD & 3D workspace/}).click();
+  const shell=page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const viewport=shell.locator('#vp [data-aquacad-occt-viewport="true"]');
+  const canvas=viewport.locator('canvas[aria-label="Open CASCADE 2D model space"]');
+  const command=shell.locator('#ci');
+  const dynamic=shell.getByLabel('Dynamic coordinate or polar input');
+  await expect(canvas).toBeVisible();
+  await expect(viewport).toContainText('OCCT kernel ready',{timeout:90_000});
+
+  // First segment establishes a known endpoint at the second canvas click.
+  await command.fill('LINE');await command.press('Enter');
+  await canvas.click({position:{x:120,y:120}});
+  await canvas.click({position:{x:180,y:120}});
+  await dynamic.press('Enter');
+  await expect(viewport).toContainText('1 entities');
+
+  // Start the next segment 7 px away from the existing endpoint. With the
+  // 12 px object-snap aperture enabled, the stored point must be the endpoint,
+  // not the raw cursor position.
+  await command.fill('LINE');await command.press('Enter');
+  await canvas.click({position:{x:186,y:124}});
+  await canvas.click({position:{x:230,y:164}});
+  await dynamic.press('Enter');
+  await expect(viewport).toContainText('2 entities');
+
+  await command.fill('QSAVE');await command.press('Enter');
+  const drawing=workspace.getSavedDocument('drawing');
+  const entities=drawing?.shapes??drawing?.entities??[];
+  expect(entities.length).toBeGreaterThanOrEqual(2);
+  const source=entities.find(shape=>shape.type==='line'&&shape.points?.length===2);
+  expect(source).toBeTruthy();
+  const snapped=entities.filter(shape=>shape.type==='line'&&shape.points?.length===2)
+    .find(shape=>shape.id!==source.id&&shape.points.some(point=>
+      Math.hypot(point.x-source.points[1].x,point.y-source.points[1].y)<1e-6));
+  expect(snapped,'second line must share the exact first line endpoint').toBeTruthy();
+});
