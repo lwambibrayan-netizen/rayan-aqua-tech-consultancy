@@ -334,6 +334,14 @@ test('AquaCAD V3 drawing canvas supports dynamic input, tracking and window/cros
   await page.mouse.up();
   await expect(viewport).toContainText('1 selected');
 
+  // A narrow empty crossing window just above the segment must not fall back
+  // to a fuzzy pick at its centre (the centre is within the 16 px pick radius).
+  await page.mouse.move(box.x + 140, box.y + 112);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 152, box.y + 116, { steps: 4 });
+  await page.mouse.up();
+  await expect(viewport).toContainText('0 object(s) selected.');
+
   const coordinateReadout = shell.locator('[aria-label="Drawing coordinate readout"]');
   const readCoordinates = async () => {
     const value = await coordinateReadout.textContent();
