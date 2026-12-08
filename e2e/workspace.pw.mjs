@@ -1431,6 +1431,7 @@ test('AquaCAD join, explode and erase commands update selected drawing entities'
   await dynamic.press('Enter');
   // Keep a third, unrelated entity to prove ERASE respects the selection set.
   await command.fill('LINE');await command.press('Enter');
+  await command.press('Escape'); // dismiss any stale command suggestions before returning focus to model space
   await canvas.click({position:{x:300,y:300}});
   await canvas.click({position:{x:340,y:300}});
   await dynamic.press('Enter');
