@@ -67,7 +67,7 @@ test('CADCraft remains available as an optional comparison engine', async ({ pag
   // Its command and project-save acceptance is covered by the OCCT viewport test below.
 });
 
-test('CADCraft browser engine draws real line, circle and rectangle entities and renders them', async ({ page }) => {
+test('CADCraft browser engine draws line, circle and rectangle through its real command and pointer workflow', async ({ page }) => {
   test.setTimeout(180_000);
   await prepareWorkspace(page);
   await page.goto('/?cadEngine=cadcraft');
@@ -84,16 +84,24 @@ test('CADCraft browser engine draws real line, circle and rectangle entities and
     { method, params }
   );
 
-  const ping = await request('ping');
-  expect(JSON.stringify(ping)).toContain('pong');
+  expect(JSON.stringify(await request('ping'))).toContain('pong');
 
-  // Use CADCraft's real command registry/API, not the AquaCAD OCCT command adapter.
-  const line = await request('engine.execute', { command: 'line', params: { points: [[0, 0], [10, 0]] } });
-  expect(JSON.stringify(line)).not.toMatch(/"ok"\s*:\s*false|"error"\s*:/i);
-  const circle = await request('engine.execute', { command: 'circle.cd', params: { center: [5, 5], diameter: 4 } });
-  expect(JSON.stringify(circle)).not.toMatch(/"ok"\s*:\s*false|"error"\s*:/i);
-  const rectangle = await request('engine.execute', { command: 'rectang', params: { p1: [20, 0], dimensions: [10, 5] } });
-  expect(JSON.stringify(rectangle)).not.toMatch(/"ok"\s*:\s*false|"error"\s*:/i);
+  // Drive CADCraft's own command line and drawing-canvas pointer, not the OCCT adapter.
+  await request('cmdline.input', { text: 'LINE' });
+  expect(JSON.stringify(await request('cmdline.state'))).toMatch(/first point/i);
+  await request('ui.pointer', { x: 0, y: 0, space: 'world', button: 0, action: 'click' });
+  await request('ui.pointer', { x: 10, y: 0, space: 'world', button: 0, action: 'click' });
+  await request('cmdline.key', { key: 'enter' });
+
+  await request('cmdline.input', { text: 'CIRCLE' });
+  expect(JSON.stringify(await request('cmdline.state'))).toMatch(/center/i);
+  await request('ui.pointer', { x: 5, y: 5, space: 'world', button: 0, action: 'click' });
+  await request('ui.pointer', { x: 7, y: 5, space: 'world', button: 0, action: 'click' });
+
+  await request('cmdline.input', { text: 'RECTANG' });
+  expect(JSON.stringify(await request('cmdline.state'))).toMatch(/first corner/i);
+  await request('ui.pointer', { x: 20, y: 0, space: 'world', button: 0, action: 'click' });
+  await request('ui.pointer', { x: 30, y: 5, space: 'world', button: 0, action: 'click' });
 
   const drawing = await request('drawing.inspect', { entities: true, limit: 100 });
   const drawingJson = JSON.stringify(drawing).toUpperCase();
