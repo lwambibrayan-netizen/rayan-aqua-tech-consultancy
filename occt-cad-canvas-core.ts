@@ -123,7 +123,10 @@ export function findObjectSnap(cursor: CanvasPoint, shapes: readonly CanvasShape
   // Match AutoCAD's object-snap ordering for ambiguous near-equal candidates.
   // Keep the nearest solution generally, but prefer an endpoint over a nearly
   // coincident perpendicular projection and use a stable priority for true ties.
-  const priority: Record<SnapKind, number> = { endpoint: 0, midpoint: 1, center: 2, quadrant: 3, intersection: 4, perpendicular: 5, tangent: 6 };
+  // A true geometric intersection must win over a coincident segment midpoint or circle quadrant.
+  // Endpoint remains first (matching endpoint acquisition), then intersection, followed by
+  // the individual-entity modes. Distance still decides whenever candidates are not tied.
+  const priority: Record<SnapKind, number> = { endpoint: 0, intersection: 1, midpoint: 2, center: 3, quadrant: 4, perpendicular: 5, tangent: 6 };
   if (!candidates.length) return null;
   const nearestDistance = Math.min(...candidates.map(candidate => candidate.distancePx));
   const endpoint = candidates
