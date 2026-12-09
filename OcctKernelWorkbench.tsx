@@ -187,7 +187,7 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     // count is reported as zero by some OCCT builds). Once a second component
     // is added, materialize the actual compound from all placed instances.
     const assemblyOutput=nextDocument.assembly.length===1
-      ? translate
+      ? nextDocument.features.find(feature=>feature.id===instanceFeatureId)!
       : makeFeature('compound',{},nextDocument.assembly.map(item=>item.instanceFeatureId||item.featureId));
     if(assemblyOutput.operation==='compound')nextDocument=appendOcctFeature(nextDocument,assemblyOutput);
     const rebuilt=await rebuildOcctFeatureGraph(nextDocument),assemblyShape=rebuilt.get(assemblyOutput.id);
