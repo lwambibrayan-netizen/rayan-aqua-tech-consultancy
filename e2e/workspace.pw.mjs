@@ -1634,6 +1634,80 @@ test('OCCT MOVE and COPY preserve source geometry and apply exact base-to-target
 });
 
 
+test('OCCT TRIM removes the clicked segment and EXTEND reaches the selected boundary endpoint',async({page})=>{
+  test.setTimeout(180_000);
+  const workspace=await prepareWorkspace(page);
+  await page.goto('/?cadEngine=occt');
+  await page.getByRole('button',{name:/Projects/}).first().click();
+  await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
+  await page.getByRole('button',{name:/CAD & 3D workspace/}).click();
+  const shell=page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const viewport=shell.locator('#vp [data-aquacad-occt-viewport="true"]');
+  const canvas=viewport.locator('canvas[aria-label="Open CASCADE 2D model space"]');
+  const command=shell.locator('#ci');
+  const dynamic=shell.getByLabel('Dynamic coordinate or polar input');
+  await expect(canvas).toBeVisible();
+  await expect(viewport).toContainText('OCCT kernel ready',{timeout:90_000});
+
+  // TRIM: vertical boundary crosses a horizontal target. Clicking the left
+  // segment must remove that segment and preserve the right segment.
+  await command.fill('LINE');await command.press('Enter');
+  await canvas.click({position:{x:144,y:80}});
+  await canvas.click({position:{x:144,y:200}});
+  await dynamic.press('Enter');
+  await command.fill('LINE');await command.press('Enter');
+  await canvas.click({position:{x:100,y:120}});
+  await canvas.click({position:{x:188,y:120}});
+  await dynamic.press('Enter');
+  await expect(viewport).toContainText('2 entities');
+  await command.fill('SELECT');await command.press('Enter');
+  await canvas.click({position:{x:144,y:100}});
+  await expect(viewport).toContainText('1 object(s) selected.');
+  await canvas.click({position:{x:120,y:120},modifiers:['Shift']});
+  await expect(viewport).toContainText('2 object(s) selected.');
+  await command.fill('TRIM');await command.press('Enter');
+  await canvas.click({position:{x:120,y:120}});
+  await expect(viewport).toContainText('TRIM completed');
+  await command.fill('QSAVE');await command.press('Enter');
+  let entities=workspace.getSavedDocument('drawing')?.shapes??[];
+  expect(entities).toHaveLength(2);
+  const boundary=entities.find(entity=>entity.type==='line'&&entity.points.every(point=>Math.abs(point.x-144)<1e-5));
+  const trimmed=entities.find(entity=>entity.type==='line'&&entity.id!==boundary?.id);
+  expect(boundary).toBeTruthy();
+  expect(trimmed).toBeTruthy();
+  expect(Math.min(...trimmed.points.map(point=>point.x))).toBeCloseTo(144,4);
+  expect(Math.max(...trimmed.points.map(point=>point.x))).toBeGreaterThan(144);
+
+  // EXTEND: target ends short of a vertical boundary. Pick its right endpoint;
+  // the resulting endpoint must meet the boundary without changing the target's
+  // opposite endpoint or the boundary entity.
+  await command.fill('LINE');await command.press('Enter');
+  await canvas.click({position:{x:144,y:240}});
+  await canvas.click({position:{x:180,y:240}});
+  await dynamic.press('Enter');
+  await command.fill('LINE');await command.press('Enter');
+  await canvas.click({position:{x:200,y:200}});
+  await canvas.click({position:{x:200,y:280}});
+  await dynamic.press('Enter');
+  await expect(viewport).toContainText('4 entities');
+  await command.fill('DESELECT');await command.press('Enter');
+  await command.fill('SELECT');await command.press('Enter');
+  await canvas.click({position:{x:200,y:220}});
+  await expect(viewport).toContainText('1 object(s) selected.');
+  await canvas.click({position:{x:176,y:240},modifiers:['Shift']});
+  await expect(viewport).toContainText('2 object(s) selected.');
+  await command.fill('EXTEND');await command.press('Enter');
+  await canvas.click({position:{x:176,y:240}});
+  await expect(viewport).toContainText('EXTEND completed');
+  await command.fill('QSAVE');await command.press('Enter');
+  entities=workspace.getSavedDocument('drawing')?.shapes??[];
+  expect(entities).toHaveLength(4);
+  const extended=entities.find(entity=>entity.type==='line'&&entity.points.some(point=>Math.abs(point.y-240)<1e-5)&&entity.points.every(point=>point.x>=143&&point.x<=201));
+  expect(extended).toBeTruthy();
+  expect(Math.max(...extended.points.map(point=>point.x))).toBeCloseTo(200,3);
+  expect(Math.min(...extended.points.map(point=>point.x))).toBeCloseTo(144,3);
+});
+
 test('OCCT circles accept radius and diameter input and repaint visibly on the drawing canvas',async({page})=>{
   test.setTimeout(180_000);
   const workspace=await prepareWorkspace(page);
