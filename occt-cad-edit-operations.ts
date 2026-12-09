@@ -57,8 +57,17 @@ function lineEndpoints(e:DraftEntity):readonly [DraftPoint,DraftPoint]|null{
   return null;
 }
 export function offsetDraftLine(entity:DraftEntity,distance:number,side:DraftPoint,createId:()=>string):DraftEntity{
-  const ends=lineEndpoints(entity);if(!ends)throw new Error('Offset currently requires a straight line entity.');
   if(!Number.isFinite(distance)||distance<=0)throw new Error('Offset distance must be greater than zero.');
+  assertVector(side);
+  if(entity.type==='circle'){
+    const center=entity.points[0],radius=entity.radius??0;
+    if(!center||!Number.isFinite(radius)||radius<=1e-12)throw new Error('Cannot offset a circle with an invalid radius.');
+    const outward=Math.hypot(side.x-center.x,side.y-center.y)>=radius;
+    const nextRadius=radius+(outward?distance:-distance);
+    if(nextRadius<=1e-12)throw new Error('Offset distance would collapse the circle.');
+    return {...clone(entity),id:createId(),radius:nextRadius};
+  }
+  const ends=lineEndpoints(entity);if(!ends)throw new Error('Offset currently supports straight lines and circles.');
   const [a,b]=ends,dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(len<=1e-12)throw new Error('Cannot offset a zero-length line.');
   const nx=-dy/len,ny=dx/len,mid=point((a.x+b.x)/2,(a.y+b.y)/2),sign=(side.x-mid.x)*nx+(side.y-mid.y)*ny>=0?1:-1;
   return {id:createId(),type:'line',points:[point(a.x+nx*distance*sign,a.y+ny*distance*sign),point(b.x+nx*distance*sign,b.y+ny*distance*sign)],layer:entity.layer};
