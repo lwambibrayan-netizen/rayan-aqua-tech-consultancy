@@ -1103,7 +1103,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       } else if (edit.command === 'ARRAY') {
         setStatus('ARRAY: enter rows,columns,row-spacing,column-spacing in the dynamic input field.'); render(); return;
       } else if (edit.command==='MOVE'||edit.command==='COPY'||edit.command==='MIRROR'||edit.command==='STRETCH') {
-        if (edit.stage===0) { editSessionRef.current={...edit,stage:1,base:point,axisStart:point}; setStatus(edit.command+': specify second point.'); render(); return; }
+        if (edit.stage===0) { editSessionRef.current={...edit,stage:1,base:point,axisStart:point}; setStatus(edit.command+': specify destination point.'); render(); return; }
         try {
           const dx=point.x-(edit.base?.x??0),dy=point.y-(edit.base?.y??0);
           const selectedEntities=shapesRef.current.filter(shape=>edit.ids.includes(shape.id));
