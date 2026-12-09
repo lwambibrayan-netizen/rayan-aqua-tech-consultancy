@@ -1422,6 +1422,7 @@ test('AquaCAD fillet and chamfer commands modify the selected polyline corner',a
   await dynamic.fill('0.25');await dynamic.press('Enter');
   await expect(viewport).toContainText('FILLET completed for 1 selected object(s)');
   await command.fill('QSAVE');await command.press('Enter');
+  await expect.poll(()=>workspace.getSavedDocument('drawing')?.shapes?.length??0,{timeout:30_000}).toBe(1);
   const afterFillet=workspace.getSavedDocument('drawing')?.shapes?.[0];
   expect(afterFillet?.type).toBe('polyline');
   expect(afterFillet?.bulges?.some(value=>Math.abs(value)>1e-8)).toBe(true);
@@ -1574,6 +1575,7 @@ test('OCCT endpoint object snap locks canvas-picked geometry to the exact source
   await expect(viewport).toContainText('2 entities');
 
   await command.fill('QSAVE');await command.press('Enter');
+  await expect.poll(()=>workspace.getSavedDocument('drawing')?.shapes?.length??0,{timeout:30_000}).toBe(2);
   const drawing=workspace.getSavedDocument('drawing');
   const entities=drawing?.shapes??drawing?.entities??[];
   expect(entities.length).toBeGreaterThanOrEqual(2);
@@ -1788,6 +1790,7 @@ test('OCCT circles accept radius and diameter input and repaint visibly on the d
   await expect(viewport).toContainText('3 entities');
 
   await command.fill('QSAVE');await command.press('Enter');
+  await expect.poll(()=>workspace.getSavedDocument('drawing')?.shapes?.length??0,{timeout:30_000}).toBe(3);
   const drawing=workspace.getSavedDocument('drawing');
   const circles=(drawing?.shapes??drawing?.entities??[]).filter(shape=>shape.type==='circle');
   expect(circles).toHaveLength(3);
