@@ -63,7 +63,7 @@ function addCandidate(out: CanvasSnap[], point: CanvasPoint, kind: SnapKind, cur
   const distancePx = distance(point, cursor) * scale;
   if (distancePx <= tolerance) out.push({ point, kind, distancePx });
 }
-export function findObjectSnap(cursor: CanvasPoint, shapes: readonly CanvasShape[], scale: number, tolerancePx = 12): CanvasSnap | null {
+export function findObjectSnap(cursor: CanvasPoint, shapes: readonly CanvasShape[], scale: number, tolerancePx = 12, fromPoint?: CanvasPoint): CanvasSnap | null {
   const candidates: CanvasSnap[] = [];
   const allSegments = shapes.flatMap(shape => segments(shape));
   for (const shape of shapes) {
@@ -74,11 +74,14 @@ export function findObjectSnap(cursor: CanvasPoint, shapes: readonly CanvasShape
       for (const quadrant of [{x:center.x+radius,y:center.y},{x:center.x,y:center.y+radius},{x:center.x-radius,y:center.y},{x:center.x,y:center.y-radius}]) {
         addCandidate(candidates, quadrant, 'quadrant', cursor, scale, tolerancePx);
       }
-      const vx = cursor.x - center.x, vy = cursor.y - center.y, length = Math.hypot(vx, vy);
-      if (length > radius + EPS) {
-        const base = { x: center.x + vx * radius * radius / (length * length), y: center.y + vy * radius * radius / (length * length) };
-        const offset = radius * Math.sqrt(length * length - radius * radius) / (length * length);
-        for (const sign of [-1, 1]) addCandidate(candidates, { x: base.x - sign * vy * offset, y: base.y + sign * vx * offset }, 'tangent', cursor, scale, tolerancePx);
+      // Tangent snaps are defined by the previous construction point, not the cursor.
+      if (fromPoint) {
+        const vx = fromPoint.x - center.x, vy = fromPoint.y - center.y, length = Math.hypot(vx, vy);
+        if (length > radius + EPS) {
+          const base = { x: center.x + vx * radius * radius / (length * length), y: center.y + vy * radius * radius / (length * length) };
+          const offset = radius * Math.sqrt(length * length - radius * radius) / (length * length);
+          for (const sign of [-1, 1]) addCandidate(candidates, { x: base.x - sign * vy * offset, y: base.y + sign * vx * offset }, 'tangent', cursor, scale, tolerancePx);
+        }
       }
     } else {
       for (const p of shape.points) addCandidate(candidates, p, 'endpoint', cursor, scale, tolerancePx);
