@@ -1669,6 +1669,7 @@ test('OCCT TRIM removes the clicked segment and EXTEND reaches the selected boun
   await dynamic.press('Enter');
   await expect(viewport).toContainText('2 entities');
   await command.fill('QSAVE');await command.press('Enter');
+  await expect.poll(()=>workspace.getSavedDocument('drawing')?.shapes?.length??0,{timeout:30_000}).toBe(2);
   const beforeTrim=workspace.getSavedDocument('drawing')?.shapes??[];
   expect(beforeTrim).toHaveLength(2);
   const originalTarget=beforeTrim.find(entity=>entity.type==='line'&&Math.abs(entity.points[0].y-entity.points[1].y)<1e-6);
@@ -1688,6 +1689,7 @@ test('OCCT TRIM removes the clicked segment and EXTEND reaches the selected boun
   await canvas.click({position:{x:120,y:120}});
   await expect(viewport).toContainText('TRIM completed');
   await command.fill('QSAVE');await command.press('Enter');
+  await expect.poll(()=>workspace.getSavedDocument('drawing')?.shapes?.length??0,{timeout:30_000}).toBe(2);
   let entities=workspace.getSavedDocument('drawing')?.shapes??[];
   expect(entities).toHaveLength(2);
   const boundary=entities.find(entity=>entity.id===originalBoundary.id);
