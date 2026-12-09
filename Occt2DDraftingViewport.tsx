@@ -1009,7 +1009,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       const previous = pointValues[pointValues.length - 1];
       if (stepDefinition?.kind === 'point' || (stepDefinition?.kind === 'distance' && (drawingSession.command.id === 'circle' || (drawingSession.command.id === 'rectangle' && (drawingSession.stepIndex === 1 || drawingSession.stepIndex === 2))))) {
         const tracked = previous ? constrainPoint(previous, point, orthoEnabled, polarEnabled) : point;
-        const nearest = objectSnapEnabled ? findObjectSnap(tracked, shapesRef.current as CanvasShape[], viewRef.current.scale, 12) : null;
+        const nearest = objectSnapEnabled ? findObjectSnap(tracked, shapesRef.current as CanvasShape[], viewRef.current.scale, 12, previous) : null;
         if (nearest) point = nearest.point;
         else {
           if (gridSnapEnabled && stepDefinition.kind === 'point') {
@@ -1100,7 +1100,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     const startPoint = activeSession?.points[activeSession.points.length - 1];
     const trackedRaw = startPoint ? constrainPoint(startPoint, point, orthoEnabled, polarEnabled) : point;
     const snapShapes = shapesRef.current as CanvasShape[];
-    const nearest = objectSnapEnabled ? findObjectSnap(trackedRaw, snapShapes, viewRef.current.scale, 12) : null;
+    const nearest = objectSnapEnabled ? findObjectSnap(trackedRaw, snapShapes, viewRef.current.scale, 12, startPoint) : null;
     if (nearest) {
       point = nearest.point; snapRef.current = { point, kind: nearest.kind };
     } else {
@@ -1155,7 +1155,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         const session = commandSessionRef.current;
         const startPoint = aqua ? accepted[accepted.length - 1] : session?.points[session.points.length - 1];
         const trackedRaw = startPoint ? constrainPoint(startPoint, point, orthoEnabled, polarEnabled) : point;
-        const nearest = objectSnapEnabled ? findObjectSnap(trackedRaw, shapesRef.current as CanvasShape[], viewRef.current.scale, 12) : null;
+        const nearest = objectSnapEnabled ? findObjectSnap(trackedRaw, shapesRef.current as CanvasShape[], viewRef.current.scale, 12, startPoint) : null;
         const snapStep = adaptiveGrid(viewRef.current.scale).minor;
         const gridPoint = gridSnapEnabled ? { x: Math.round(point.x / snapStep) * snapStep, y: Math.round(point.y / snapStep) * snapStep } : point;
         const trackedPoint = nearest?.point ?? (startPoint ? constrainPoint(startPoint, gridPoint, orthoEnabled, polarEnabled) : gridPoint);
