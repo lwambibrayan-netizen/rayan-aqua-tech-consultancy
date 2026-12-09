@@ -458,6 +458,9 @@ if(window.__AQUACAD_EXTERNAL_ENGINE__){
    if(value){
      if(typeof window.__AQUACAD_OCCT_EXECUTE__==='function')window.__AQUACAD_OCCT_EXECUTE__(value);
      else window.parent.postMessage({type:'AQUACAD_INPUT',value},location.origin);
+   }else if(lastRun){
+     // AutoCAD behaviour: Enter on an empty command line repeats the last command.
+     run(lastRun);
    }
   }
  },true);
