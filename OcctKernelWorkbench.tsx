@@ -167,11 +167,20 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     const componentDraft={id:'OCCT-ASSEMBLY-'+Date.now(),name:sourceFeature.name+' instance '+(index+1),featureId:selectedFeatureId,parentId:assemblyParentId||undefined,transform,visible:true,fixed:false};
     let nextDocument=addOcctAssemblyComponent(parametricDocument,componentDraft);
     const worldTransform=resolveOcctAssemblyTransforms(nextDocument).get(componentDraft.id)!;
-    const rotate=makeFeature('rotate',{rxRad:worldTransform.rx,ryRad:worldTransform.ry,rzRad:worldTransform.rz},[selectedFeatureId]);
-    nextDocument=appendOcctFeature(nextDocument,rotate);
-    const translate=makeFeature('translate',{txM:worldTransform.tx,tyM:worldTransform.ty,tzM:worldTransform.tz},[rotate.id]);
-    nextDocument=appendOcctFeature(nextDocument,translate);
-    const component={...componentDraft,instanceFeatureId:translate.id};
+    // Do not send an identity placement through OCCT's general transform builder:
+    // the root assembly component is already at the origin, so its source B-rep is
+    // the authoritative instance. Keeping that handle avoids changing a single
+    // solid into a transformed wrapper before assembly solid-count inspection.
+    const identityPlacement=[worldTransform.tx,worldTransform.ty,worldTransform.tz,worldTransform.rx,worldTransform.ry,worldTransform.rz].every(value=>Math.abs(value)<1e-12);
+    let instanceFeatureId=selectedFeatureId;
+    if(!identityPlacement){
+      const rotate=makeFeature('rotate',{rxRad:worldTransform.rx,ryRad:worldTransform.ry,rzRad:worldTransform.rz},[selectedFeatureId]);
+      nextDocument=appendOcctFeature(nextDocument,rotate);
+      const translate=makeFeature('translate',{txM:worldTransform.tx,tyM:worldTransform.ty,tzM:worldTransform.tz},[rotate.id]);
+      nextDocument=appendOcctFeature(nextDocument,translate);
+      instanceFeatureId=translate.id;
+    }
+    const component={...componentDraft,instanceFeatureId};
     nextDocument={...nextDocument,revision:nextDocument.revision+1,assembly:nextDocument.assembly.map(item=>item.id===component.id?component:item)};
     // A one-component assembly is already a valid solid. Keep it as a solid
     // rather than wrapping it in a one-child COMPOUND (whose direct-solid
