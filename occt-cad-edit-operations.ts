@@ -102,6 +102,19 @@ export function extendDraftLine(target:DraftEntity,boundary:DraftEntity,pick:Dra
   if(pickedStart)return param<0?{...clone(target),points:[hit,end]}:clone(target);
   return param>1?{...clone(target),points:[a,hit]}:clone(target);
 }
+
+// EXTEND's target-selection workflow identifies the entity, not a precise
+// endpoint pick. Choose the endpoint nearest the infinite-line intersection
+// so reversed line direction cannot cause the wrong end to be extended.
+export function extendDraftLineToBoundary(target:DraftEntity,boundary:DraftEntity):DraftEntity{
+  const t=lineEndpoints(target),b=lineEndpoints(boundary);
+  if(!t||!b)throw new Error('Extend requires straight line entities.');
+  const hit=intersectionPoint(t[0],t[1],b[0],b[1],false);
+  if(!hit)return clone(target);
+  const [start,end]=t;
+  const pick=Math.hypot(hit.x-start.x,hit.y-start.y)<=Math.hypot(hit.x-end.x,hit.y-end.y)?start:end;
+  return extendDraftLine(target,boundary,pick);
+}
 export function polarArrayDraftEntities(
   entities:readonly DraftEntity[],ids:readonly string[],center:DraftPoint,count:number,totalAngleDegrees:number,createId:()=>string,
 ):DraftEntity[]{
