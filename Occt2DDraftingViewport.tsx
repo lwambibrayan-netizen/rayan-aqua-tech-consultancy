@@ -413,6 +413,14 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     const input = raw.trim();
     if (!input) return;
     const [name, ...args] = input.split(/\s+/);
+    // While a staged command is active, unrecognised command-line tokens are
+    // prompt answers (for example CIRCLE > 2P / 3P), not new commands.
+    // A recognised command still cancels/replaces the current session.
+    const activeDrawingSession = aquaSessionRef.current;
+    if (activeDrawingSession && !resolveAquaCadCommand(name) && !/^(ESC|CANCEL)$/i.test(name)) {
+      advanceDrawingCommand(input);
+      return;
+    }
     const definition = resolveAquaCadCommand(name);
     const command = (definition?.id ?? name).toUpperCase();
     const editCommand = command;
