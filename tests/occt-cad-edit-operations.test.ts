@@ -37,9 +37,14 @@ describe('OCCT drawing edit operations',()=>{
     expect(along[2].points).toEqual([{x:5,y:1},{x:6,y:1}]);
     expect(along[3].points).toEqual([{x:10,y:1},{x:11,y:1}]);
   });
-  it('offsets a line on the picked side',()=>{
+  it('offsets lines and circles on the picked side',()=>{
     const offset=offsetDraftLine(line,2,{x:5,y:4},()=> 'offset');
     expect(offset.points).toEqual([{x:0,y:2},{x:10,y:2}]);
+    const outside=offsetDraftLine(circle,1,{x:8,y:5},()=> 'circle-out');
+    expect(outside.type).toBe('circle');expect(outside.radius).toBe(3);
+    const inside=offsetDraftLine(circle,1,{x:5,y:5},()=> 'circle-in');
+    expect(inside.radius).toBe(1);
+    expect(()=>offsetDraftLine(circle,2,{x:5,y:5},()=> 'collapse')).toThrow(/collapse/);
   });
   it('trims or extends a line at a boundary intersection',()=>{
     const boundary:DraftEntity={id:'b',type:'line',points:[{x:5,y:-5},{x:5,y:5}],layer:'0'};
