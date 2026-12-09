@@ -59,7 +59,7 @@ describe('OCCT CAD canvas coordinate and interaction core', () => {
     expect(findObjectSnap({ x: 7, y: 0.1 }, [shapes[0]], 100)?.kind).toBe('perpendicular');
     // Cursor is placed on the actual upper tangent point from (30, 0) to the circle.
     // Keep the aperture tight so the nearby east quadrant is not a competing candidate.
-    expect(findObjectSnap({ x: 22.5, y: 4.3301270189 }, [shapes[2]], 1, 1)?.kind).toBe('tangent');
+    expect(findObjectSnap({ x: 22.5, y: 4.3301270189 }, [shapes[2]], 1, 1, { x: 30, y: 0 })?.kind).toBe('tangent');
   });
   it('finds line-circle and circle-circle intersections', () => {
     const lineCircle: CanvasShape[] = [
