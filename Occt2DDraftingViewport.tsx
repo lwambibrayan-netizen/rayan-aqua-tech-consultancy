@@ -133,6 +133,25 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     }
     const result = advanceAquaCadCommand(session, commandInput);
     if (result.status === 'prompt') {
+      // TRIM's two selection phases are handled by the command interpreter;
+      // once its pick-point prompt is reached, hand the final canvas pick to
+      // the OCCT edit transaction. This avoids the select-tool pointer path
+      // swallowing the trim pick after a selection-stage Enter.
+      if (result.session.command.id === 'trim' && result.session.command.steps[result.session.stepIndex]?.key === 'pick') {
+        const cutters = result.session.values.cutters;
+        const targets = result.session.values.targets;
+        const boundaryIds = Array.isArray(cutters) ? cutters as readonly string[] : [];
+        const targetIds = Array.isArray(targets) ? targets as readonly string[] : [];
+        if (!boundaryIds.length || !targetIds.length) {
+          aquaSessionRef.current = result.session;
+          setStatus('TRIM requires at least one cutting edge and one target object.');
+          return true;
+        }
+        aquaSessionRef.current = null;
+        editSessionRef.current = { command:'TRIM', stage:0, ids:[boundaryIds[0],targetIds[0]] };
+        setStatus(result.session.prompt + '.');
+        return true;
+      }
       aquaSessionRef.current = result.session;
       // LINE is continuous in CAD: each accepted endpoint commits the preceding
       // segment immediately while keeping the command active for another segment.
@@ -527,6 +546,17 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     const interpreterEdits=['move','copy','rotate','mirror','scale','stretch','array','polararray','patharray','offset','trim','extend','fillet','chamfer','erase','join','explode'];
     if(definition&&interpreterEdits.includes(definition.id)){
       if(lockedSelected.length){setStatus('Cannot modify entities on locked layer(s): '+[...new Set(lockedSelected.map(shape=>shape.layer))].join(', '));return;}
+      // MOVE/COPY use the same explicit two-point OCCT edit transaction as
+      // the canvas editing tools. Keeping the base/target lifecycle in one
+      // session prevents a command prompt from falling back to SELECT.
+      if ((definition.id === 'move' || definition.id === 'copy') && selected.length) {
+        aquaSessionRef.current = null;
+        commandSessionRef.current = null;
+        editSessionRef.current = { command:definition.id.toUpperCase(), stage:0, ids:selected };
+        toolRef.current = 'select'; setTool('select'); setDynamicEntry('');
+        setStatus(definition.id.toUpperCase()+': specify base point.');
+        return;
+      }
       let session=beginAquaCadCommand(definition);
       let seededComplete=false;
       if(selected.length&&definition.steps[0]?.kind==='selection'){
