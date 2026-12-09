@@ -546,18 +546,15 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     const interpreterEdits=['move','copy','rotate','mirror','scale','stretch','array','polararray','patharray','offset','trim','extend','fillet','chamfer','erase','join','explode'];
     if(definition&&interpreterEdits.includes(definition.id)){
       if(lockedSelected.length){setStatus('Cannot modify entities on locked layer(s): '+[...new Set(lockedSelected.map(shape=>shape.layer))].join(', '));return;}
-      // MOVE/COPY use the same explicit two-point OCCT edit transaction as
-      // the canvas editing tools. Keeping the base/target lifecycle in one
-      // session prevents a command prompt from falling back to SELECT.
-      if ((definition.id === 'move' || definition.id === 'copy') && selected.length) {
-        aquaSessionRef.current = null;
-        commandSessionRef.current = null;
-        editSessionRef.current = { command:definition.id.toUpperCase(), stage:0, ids:selected };
-        toolRef.current = 'select'; setTool('select'); setDynamicEntry('');
-        setStatus(definition.id.toUpperCase()+': Specify base point.');
-        return;
-      }
+      // Keep MOVE/COPY in the unified interpreter session. Canvas points are
+      // accepted by the same session that owns the prompts and final geometry
+      // commit; do not split the command across the legacy editSessionRef.
       let session=beginAquaCadCommand(definition);
+      if (selected.length && (definition.id === 'move' || definition.id === 'copy')) {
+        const seeded=advanceAquaCadCommand(session,selected.join(','));
+        if (seeded.status === 'prompt') session=seeded.session;
+        else if (seeded.status === 'error') { setStatus(seeded.message); return; }
+      }
       let seededComplete=false;
       if(selected.length&&definition.steps[0]?.kind==='selection'){
         const seeded=advanceAquaCadCommand(session,selected.join(','));
