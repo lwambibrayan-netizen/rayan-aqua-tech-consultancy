@@ -1660,6 +1660,13 @@ test('OCCT TRIM removes the clicked segment and EXTEND reaches the selected boun
   await canvas.click({position:{x:188,y:120}});
   await dynamic.press('Enter');
   await expect(viewport).toContainText('2 entities');
+  await command.fill('QSAVE');await command.press('Enter');
+  const beforeTrim=workspace.getSavedDocument('drawing')?.shapes??[];
+  expect(beforeTrim).toHaveLength(2);
+  const originalTarget=beforeTrim.find(entity=>entity.type==='line'&&Math.abs(entity.points[0].y-entity.points[1].y)<1e-6);
+  expect(originalTarget).toBeTruthy();
+  const originalBoundary=beforeTrim.find(entity=>entity.id!==originalTarget.id);
+  expect(originalBoundary).toBeTruthy();
   await command.fill('SELECT');await command.press('Enter');
   await canvas.click({position:{x:144,y:100}});
   await expect(viewport).toContainText('1 object(s) selected.');
@@ -1675,12 +1682,16 @@ test('OCCT TRIM removes the clicked segment and EXTEND reaches the selected boun
   const trimmed=entities.find(entity=>entity.type==='line'&&entity.id!==boundary?.id);
   expect(boundary).toBeTruthy();
   expect(trimmed).toBeTruthy();
-  expect(Math.min(...trimmed.points.map(point=>point.x))).toBeCloseTo(144,4);
-  expect(Math.max(...trimmed.points.map(point=>point.x))).toBeGreaterThan(144);
+  expect(boundary.id).toBe(originalBoundary.id);
+  expect(trimmed.id).toBe(originalTarget.id);
+  const boundaryX=boundary.points[0].x;
+  expect(trimmed.points.some(point=>Math.abs(point.x-boundaryX)<1e-6)).toBe(true);
+  const retainedEnd=originalTarget.points.reduce((a,b)=>a.x>b.x?a:b);
+  expect(trimmed.points.some(point=>Math.hypot(point.x-retainedEnd.x,point.y-retainedEnd.y)<1e-6)).toBe(true);
 
-  // EXTEND: target ends short of a vertical boundary. Pick its right endpoint;
-  // the resulting endpoint must meet the boundary without changing the target's
-  // opposite endpoint or the boundary entity.
+  // EXTEND: add a second target and boundary. Save their baseline geometry so
+  // assertions use model coordinates rather than assuming canvas pixels equal
+  // drawing units.
   await command.fill('LINE');await command.press('Enter');
   await canvas.click({position:{x:144,y:240}});
   await canvas.click({position:{x:180,y:240}});
@@ -1690,6 +1701,14 @@ test('OCCT TRIM removes the clicked segment and EXTEND reaches the selected boun
   await canvas.click({position:{x:200,y:280}});
   await dynamic.press('Enter');
   await expect(viewport).toContainText('4 entities');
+  await command.fill('QSAVE');await command.press('Enter');
+  const beforeExtend=workspace.getSavedDocument('drawing')?.shapes??[];
+  const extendTarget=beforeExtend.find(entity=>entity.type==='line'&&Math.abs(entity.points[0].y-entity.points[1].y)<1e-6&&entity.id!==originalTarget.id);
+  expect(extendTarget).toBeTruthy();
+  const extendBoundary=beforeExtend.find(entity=>entity.type==='line'&&Math.abs(entity.points[0].x-entity.points[1].x)<1e-6&&entity.id!==originalBoundary.id);
+  expect(extendBoundary).toBeTruthy();
+  const originalExtendPoints=extendTarget.points.map(point=>({...point}));
+  const extendBoundaryX=extendBoundary.points[0].x;
   await command.fill('DESELECT');await command.press('Enter');
   await command.fill('SELECT');await command.press('Enter');
   await canvas.click({position:{x:200,y:220}});
@@ -1702,10 +1721,12 @@ test('OCCT TRIM removes the clicked segment and EXTEND reaches the selected boun
   await command.fill('QSAVE');await command.press('Enter');
   entities=workspace.getSavedDocument('drawing')?.shapes??[];
   expect(entities).toHaveLength(4);
-  const extended=entities.find(entity=>entity.type==='line'&&entity.points.some(point=>Math.abs(point.y-240)<1e-5)&&entity.points.every(point=>point.x>=143&&point.x<=201));
+  const extended=entities.find(entity=>entity.id===extendTarget.id);
   expect(extended).toBeTruthy();
-  expect(Math.max(...extended.points.map(point=>point.x))).toBeCloseTo(200,3);
-  expect(Math.min(...extended.points.map(point=>point.x))).toBeCloseTo(144,3);
+  expect(extended.points.some(point=>Math.abs(point.x-extendBoundaryX)<1e-6)).toBe(true);
+  const untouchedEndpoint=originalExtendPoints.reduce((a,b)=>a.x<b.x?a:b);
+  expect(extended.points.some(point=>Math.hypot(point.x-untouchedEndpoint.x,point.y-untouchedEndpoint.y)<1e-6)).toBe(true);
+  expect(entities.find(entity=>entity.id===extendBoundary.id).points).toEqual(extendBoundary.points);
 });
 
 test('OCCT circles accept radius and diameter input and repaint visibly on the drawing canvas',async({page})=>{
