@@ -2307,7 +2307,20 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
   async function saveDrawing(occtDocumentStore?: Occt2DDocumentStore) {
     // OCCT owns the default 2D geometry; CADCraft and KJDraw remain explicit comparison modes.
     const liveDocument = cadEngineMode === 'kjdraw' ? (kjdrawEditorRef.current?.document ?? kjdrawProject?.document) : null;
-    const drawingShapes = liveDocument ? exportAquaCadShapes(liveDocument) as Shape[] : shapes;
+    // In OCCT mode the viewport commits geometry synchronously to its document
+    // transaction before React's parent setShapes state update is flushed.
+    // QSAVE can therefore run in the same browser task and observe stale React
+    // state. Persist the exact transaction supplied by the viewport instead
+    // of the lagging React mirror; keep water-linked entities out of the CAD
+    // document drawing-shape list just as onShapesChange does.
+    const transactionShapes = cadEngineMode === 'occt' && occtDocumentStore
+      ? occtDocumentStore.document.entities.filter(entity => !entity.id.startsWith('water-')).map(entity => ({
+          ...entity,
+          points: entity.points.map(point => ({ ...point })),
+          ...(entity.bulges ? { bulges: [...entity.bulges] } : {}),
+        })) as Shape[]
+      : null;
+    const drawingShapes = liveDocument ? exportAquaCadShapes(liveDocument) as Shape[] : transactionShapes ?? shapes;
     const geometryIssues = validateCadEntities(drawingShapes);
     if (geometryIssues.length) {
       setMessage('Save blocked by CAD geometry validation: ' + geometryIssues.slice(0, 5).join(' '));
