@@ -1263,9 +1263,9 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         // actual OCCT viewport canvas. The hidden KJDraw/React comparison
         // engines must never consume input intended for the active OCCT model.
         if (cadEngineMode === 'occt') {
-          const occtHost=v3FrameRef.current?.contentWindow as (Window & {__AQUACAD_OCCT_POINTER__?: (phase:string,x:number,y:number,button?:number,deltaY?:number)=>void}) | null;
+          const occtHost=v3FrameRef.current?.contentWindow as (Window & {__AQUACAD_OCCT_POINTER__?: (phase:string,x:number,y:number,button?:number,deltaY?:number,modifiers?:{shiftKey?:boolean;ctrlKey?:boolean;altKey?:boolean;metaKey?:boolean})=>void}) | null;
           if(occtHost?.__AQUACAD_OCCT_POINTER__){
-            occtHost.__AQUACAD_OCCT_POINTER__(String(data.phase||''),Number(data.x)||0,Number(data.y)||0,Number(data.button)||0,Number(data.deltaY)||0);
+            occtHost.__AQUACAD_OCCT_POINTER__(String(data.phase||''),Number(data.x)||0,Number(data.y)||0,Number(data.button)||0,Number(data.deltaY)||0,{shiftKey:Boolean(data.shiftKey),ctrlKey:Boolean(data.ctrlKey),altKey:Boolean(data.altKey),metaKey:Boolean(data.metaKey)});
             return;
           }
           const occtCanvas = v3FrameRef.current?.contentWindow?.document.querySelector<HTMLCanvasElement>('[data-aquacad-occt-viewport="true"] canvas[aria-label="Open CASCADE 2D model space"]');
