@@ -554,7 +554,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         commandSessionRef.current = null;
         editSessionRef.current = { command:definition.id.toUpperCase(), stage:0, ids:selected };
         toolRef.current = 'select'; setTool('select'); setDynamicEntry('');
-        setStatus(definition.id.toUpperCase()+': specify base point.');
+        setStatus(definition.id.toUpperCase()+': Specify base point.');
         return;
       }
       let session=beginAquaCadCommand(definition);
@@ -1418,6 +1418,32 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
             ? rotateDraftEntities(shapesRef.current,edit.ids,edit.base??{x:0,y:0},amount)
             : scaleDraftEntities(shapesRef.current,edit.ids,edit.base??{x:0,y:0},amount);
           publish(next.map(entity=>({...entity,points:[...entity.points]})) as Shape[]);editSessionRef.current=null;setDynamicEntry('');setStatus(edit.command+' completed.');
+        } catch(error){setStatus(error instanceof Error?error.message:String(error));}
+        render();return;
+      }
+      if (edit.command==='MOVE'||edit.command==='COPY') {
+        const point=parseDynamicInput(raw,edit.stage===1?edit.base:undefined);
+        if(!point||!Number.isFinite(point.x)||!Number.isFinite(point.y)){
+          setStatus(edit.command+': enter a point as X,Y or @X,Y.');
+          return;
+        }
+        if(edit.stage===0){
+          editSessionRef.current={...edit,stage:1,base:point};
+          setDynamicEntry('');
+          setStatus(edit.command+': Specify destination point.');
+          render();
+          return;
+        }
+        try {
+          const base=edit.base??{x:0,y:0};
+          const dx=point.x-base.x,dy=point.y-base.y;
+          const next=edit.command==='MOVE'
+            ? moveDraftEntities(shapesRef.current,edit.ids,dx,dy)
+            : copyDraftEntities(shapesRef.current,edit.ids,dx,dy,()=> 'occt-'+crypto.randomUUID());
+          publish(next.map(entity=>({...entity,points:[...entity.points],...(entity.bulges?{bulges:[...entity.bulges]}:{})})) as Shape[]);
+          editSessionRef.current=null;
+          setDynamicEntry('');
+          setStatus(edit.command+' completed for '+edit.ids.length+' selected object(s).');
         } catch(error){setStatus(error instanceof Error?error.message:String(error));}
         render();return;
       }
