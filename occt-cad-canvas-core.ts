@@ -1,7 +1,7 @@
 /** Geometry and coordinate primitives for the OCCT-backed 2D canvas. */
 export type CanvasPoint = Readonly<{ x: number; y: number }>;
 export type CanvasView = { scale: number; ox: number; oy: number };
-export type SnapKind = 'endpoint' | 'midpoint' | 'center' | 'intersection' | 'perpendicular' | 'tangent';
+export type SnapKind = 'endpoint' | 'midpoint' | 'center' | 'quadrant' | 'intersection' | 'perpendicular' | 'tangent';
 export type CanvasSnap = Readonly<{ point: CanvasPoint; kind: SnapKind; distancePx: number }>;
 export type CanvasShape = Readonly<{ id: string; type: 'line' | 'polyline' | 'rect' | 'circle'; points: readonly CanvasPoint[]; radius?: number; closed?: boolean }>;
 export type CanvasBounds = Readonly<{ minX: number; minY: number; maxX: number; maxY: number }>;
@@ -70,6 +70,10 @@ export function findObjectSnap(cursor: CanvasPoint, shapes: readonly CanvasShape
     if (shape.type === 'circle' && shape.points[0] && (shape.radius ?? 0) > 0) {
       const center = shape.points[0], radius = shape.radius!;
       addCandidate(candidates, center, 'center', cursor, scale, tolerancePx);
+      // AutoCAD QUADRANT object snap: exact cardinal points on a circle.
+      for (const quadrant of [{x:center.x+radius,y:center.y},{x:center.x,y:center.y+radius},{x:center.x-radius,y:center.y},{x:center.x,y:center.y-radius}]) {
+        addCandidate(candidates, quadrant, 'quadrant', cursor, scale, tolerancePx);
+      }
       const vx = cursor.x - center.x, vy = cursor.y - center.y, length = Math.hypot(vx, vy);
       if (length > radius + EPS) {
         const base = { x: center.x + vx * radius * radius / (length * length), y: center.y + vy * radius * radius / (length * length) };
@@ -116,7 +120,7 @@ export function findObjectSnap(cursor: CanvasPoint, shapes: readonly CanvasShape
       if (p) addCandidate(candidates, p, 'intersection', cursor, scale, tolerancePx);
     }
   }
-  const priority: Record<SnapKind, number> = { endpoint: 0, intersection: 1, midpoint: 2, center: 3, tangent: 4, perpendicular: 5 };
+  const priority: Record<SnapKind, number> = { endpoint: 0, intersection: 1, midpoint: 2, center: 3, quadrant: 4, tangent: 5, perpendicular: 6 };
   return candidates.sort((a, b) => {
     const difference = a.distancePx - b.distancePx;
     if (Math.abs(difference) <= 1e-6) return priority[a.kind] - priority[b.kind];
