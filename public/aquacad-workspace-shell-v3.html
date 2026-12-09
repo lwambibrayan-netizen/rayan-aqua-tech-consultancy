@@ -456,6 +456,9 @@ if(window.__AQUACAD_EXTERNAL_ENGINE__){
    // engine feature. Register it unconditionally so OCCT commands still work
    // when the external-engine flag is initialized after this shell script.
    if(value){
+     const commandToken=value.trim().split(/\\s+/,1)[0].toLowerCase();
+     const repeatedCommand=ALIAS[commandToken];
+     if(repeatedCommand)lastRun=repeatedCommand;
      if(typeof window.__AQUACAD_OCCT_EXECUTE__==='function')window.__AQUACAD_OCCT_EXECUTE__(value);
      else window.parent.postMessage({type:'AQUACAD_INPUT',value},location.origin);
    }else if(lastRun){
