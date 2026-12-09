@@ -120,7 +120,9 @@ export function findObjectSnap(cursor: CanvasPoint, shapes: readonly CanvasShape
       if (p) addCandidate(candidates, p, 'intersection', cursor, scale, tolerancePx);
     }
   }
-  const priority: Record<SnapKind, number> = { endpoint: 0, intersection: 1, midpoint: 2, center: 3, quadrant: 4, tangent: 5, perpendicular: 6 };
+  // Prefer an explicitly requested tangent solution over a nearby quadrant when
+  // both are inside the pick aperture; this avoids stealing tangent picks on circles.
+  const priority: Record<SnapKind, number> = { endpoint: 0, intersection: 1, midpoint: 2, center: 3, tangent: 4, quadrant: 5, perpendicular: 6 };
   return candidates.sort((a, b) => {
     const difference = a.distancePx - b.distancePx;
     if (Math.abs(difference) <= 1e-6) return priority[a.kind] - priority[b.kind];
