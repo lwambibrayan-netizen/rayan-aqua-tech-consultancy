@@ -1026,6 +1026,10 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* Synthetic shell-forwarded pointers do not own a browser pointer capture. */ } return;
     }
     if (event.button !== 0) return;
+    // A command-owned click must not leave a prior selection gesture pending.
+    // pointerUp consumes selectionDragRef unconditionally, so stale state here
+    // can overwrite MOVE/TRIM command completion with a SELECT result.
+    selectionDragRef.current = null;
     canvasRef.current?.focus();
     const canvasPoint = pointerCanvasPoint(event);
     let point = screenToWorld(canvasPoint.x, canvasPoint.y);
