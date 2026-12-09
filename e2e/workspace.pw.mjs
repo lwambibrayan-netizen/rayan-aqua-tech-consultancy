@@ -1613,7 +1613,7 @@ test('OCCT MOVE and COPY preserve source geometry and apply exact base-to-target
   await command.fill('MOVE');await command.press('Enter');
   await expect(viewport).toContainText('specify base point',{ignoreCase:true});
   await canvas.click({position:{x:120,y:120}});
-  await expect(viewport).toContainText('specify second point',{ignoreCase:true});
+  await expect(viewport).toContainText('specify destination point',{ignoreCase:true});
   await canvas.click({position:{x:140,y:140}});
   await expect(viewport).toContainText('MOVE completed');
   await expect(viewport).toContainText('1 entities');
@@ -1681,6 +1681,10 @@ test('OCCT TRIM removes the clicked segment and EXTEND reaches the selected boun
   await canvas.click({position:{x:120,y:120},modifiers:['Shift']});
   await expect(viewport).toContainText('2 object(s) selected.');
   await command.fill('TRIM');await command.press('Enter');
+  await expect(viewport).toContainText('Select objects to trim');
+  await canvas.click({position:{x:120,y:120}});
+  await dynamic.press('Enter');
+  await expect(viewport).toContainText('Specify the portion to remove');
   await canvas.click({position:{x:120,y:120}});
   await expect(viewport).toContainText('TRIM completed');
   await command.fill('QSAVE');await command.press('Enter');
@@ -1724,7 +1728,9 @@ test('OCCT TRIM removes the clicked segment and EXTEND reaches the selected boun
   await canvas.click({position:{x:176,y:240},modifiers:['Shift']});
   await expect(viewport).toContainText('2 object(s) selected.');
   await command.fill('EXTEND');await command.press('Enter');
+  await expect(viewport).toContainText('Select objects to extend');
   await canvas.click({position:{x:176,y:240}});
+  await dynamic.press('Enter');
   await expect(viewport).toContainText('EXTEND completed');
   await command.fill('QSAVE');await command.press('Enter');
   entities=workspace.getSavedDocument('drawing')?.shapes??[];
@@ -1768,7 +1774,7 @@ test('OCCT circles accept radius and diameter input and repaint visibly on the d
   await dynamic.fill('D');await dynamic.press('Enter');
   await expect(viewport).toContainText('Specify circle diameter');
   await dynamic.fill('6');await dynamic.press('Enter');
-  await expect(viewport).toContainText('CIRCLE: 2 OCCT drawing entity/entities committed.');
+  await expect(viewport).toContainText('CIRCLE: 1 OCCT drawing entity/entities committed.');
   await expect(viewport).toContainText('2 entities');
 
   // AutoCAD parity: Enter on an empty permanent command line repeats CIRCLE.
@@ -1776,7 +1782,7 @@ test('OCCT circles accept radius and diameter input and repaint visibly on the d
   await expect(viewport).toContainText('Specify centre point');
   await dynamic.fill('10,0'); await dynamic.press('Enter');
   await dynamic.fill('1.5'); await dynamic.press('Enter');
-  await expect(viewport).toContainText('CIRCLE: 3 OCCT drawing entity/entities committed.');
+  await expect(viewport).toContainText('CIRCLE: 1 OCCT drawing entity/entities committed.');
   await expect(viewport).toContainText('3 entities');
 
   await command.fill('QSAVE');await command.press('Enter');
