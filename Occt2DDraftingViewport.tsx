@@ -1031,8 +1031,12 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     let point = screenToWorld(canvasPoint.x, canvasPoint.y);
     cursorWorldRef.current = point; setCursorReadout(point);
     const drawingSession = aquaSessionRef.current;
-    if (drawingSession && drawingSession.command.category !== 'select') {
-      const stepDefinition = drawingSession.command.steps[drawingSession.stepIndex];
+    const stepDefinition = drawingSession?.command.steps[drawingSession.stepIndex];
+    // Selection stages must use the normal pick/window-selection path. Once
+    // the interpreter advances to a point/distance stage, its active command
+    // owns the canvas click even when its category is "select" (e.g. MOVE,
+    // COPY and TRIM). Routing by category here silently drops those picks.
+    if (drawingSession && stepDefinition?.kind !== 'selection') {
       const pointValues = Object.values(drawingSession.values).flatMap(value => Array.isArray(value) ? value : [value])
         .filter((value): value is { x:number; y:number } => Boolean(value) && typeof value === 'object' && !Array.isArray(value) && 'x' in value && 'y' in value);
       const previous = pointValues[pointValues.length - 1];
@@ -1177,7 +1181,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       if (selectionDragRef.current) {
         cursorWorldRef.current = point; setCursorReadout(point);
         selectionDragRef.current = { ...selectionDragRef.current, end: point };
-      } else if ((aquaSessionRef.current && aquaSessionRef.current.command.category !== 'select') || toolRef.current !== 'select') {
+      } else if ((aquaSessionRef.current && aquaSessionRef.current.command.steps[aquaSessionRef.current.stepIndex]?.kind !== 'selection') || toolRef.current !== 'select') {
         const aqua = aquaSessionRef.current;
         const accepted = aqua ? Object.values(aqua.values).flatMap(value => Array.isArray(value) ? value : [value])
           .filter((value): value is { x:number; y:number } => Boolean(value) && typeof value === 'object' && !Array.isArray(value) && 'x' in value && 'y' in value) : [];
