@@ -719,16 +719,16 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
   useEffect(() => {
     const host=targetWindow as Window & {
       __AQUACAD_OCCT_EXECUTE__?: (command:string)=>void;
-      __AQUACAD_OCCT_POINTER__?: (phase:string,x:number,y:number,button?:number,deltaY?:number)=>void;
+      __AQUACAD_OCCT_POINTER__?: (phase:string,x:number,y:number,button?:number,deltaY?:number,modifiers?:{shiftKey?:boolean;ctrlKey?:boolean;altKey?:boolean;metaKey?:boolean})=>void;
     };
     const executeFromHost=(command:string)=>execute(command);
-    const pointerFromHost=(phase:string,x:number,y:number,button=0,deltaY=0)=>{
+    const pointerFromHost=(phase:string,x:number,y:number,button=0,deltaY=0,modifiers:{shiftKey?:boolean;ctrlKey?:boolean;altKey?:boolean;metaKey?:boolean}={})=>{
       const canvas=canvasRef.current;if(!canvas)return;
       const rect=canvas.getBoundingClientRect();
       const event={
         clientX:rect.left+Math.max(0,Math.min(1,x))*rect.width,
         clientY:rect.top+Math.max(0,Math.min(1,y))*rect.height,
-        button,pointerId:1,currentTarget:canvas,deltaY,
+        button,pointerId:1,currentTarget:canvas,deltaY,shiftKey:Boolean(modifiers.shiftKey),ctrlKey:Boolean(modifiers.ctrlKey),altKey:Boolean(modifiers.altKey),metaKey:Boolean(modifiers.metaKey),
         preventDefault:()=>{},stopPropagation:()=>{},
       };
       if(phase==='pointerdown') nativeCanvasHandlersRef.current.pointerDown(event as unknown as ReactPointerEvent<HTMLCanvasElement>);
@@ -739,7 +739,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     };
     host.__AQUACAD_OCCT_EXECUTE__=executeFromHost;
     host.__AQUACAD_OCCT_POINTER__=pointerFromHost;
-    const parentHost=targetWindow.parent as Window & {__AQUACAD_OCCT_POINTER__?: (phase:string,x:number,y:number,button?:number,deltaY?:number)=>void};
+    const parentHost=targetWindow.parent as Window & {__AQUACAD_OCCT_POINTER__?: (phase:string,x:number,y:number,button?:number,deltaY?:number,modifiers?:{shiftKey?:boolean;ctrlKey?:boolean;altKey?:boolean;metaKey?:boolean})=>void};
     parentHost.__AQUACAD_OCCT_POINTER__=pointerFromHost;
     const listener = (event: MessageEvent) => {
       if (event.origin !== targetWindow.location.origin) return;
