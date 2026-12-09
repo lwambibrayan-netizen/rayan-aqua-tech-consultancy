@@ -126,7 +126,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     }
     const activeStep=session.command.steps[session.stepIndex];
     let commandInput=raw;
-    if(activeStep?.kind==='selection'&&/^(ENTER|DONE|FINISH)$/i.test(raw.trim())){
+    if(activeStep?.kind==='selection'&&(!raw.trim()||/^(ENTER|DONE|FINISH)$/i.test(raw.trim()))){
       const ids=[...selectedIdsRef.current].filter(id=>!id.startsWith('water-'));
       if(!ids.length&&!activeStep.optional){setStatus(session.command.label+': select at least one drawing object, then press Enter.');return true;}
       commandInput=ids.join(',');
@@ -546,15 +546,9 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     const interpreterEdits=['move','copy','rotate','mirror','scale','stretch','array','polararray','patharray','offset','trim','extend','fillet','chamfer','erase','join','explode'];
     if(definition&&interpreterEdits.includes(definition.id)){
       if(lockedSelected.length){setStatus('Cannot modify entities on locked layer(s): '+[...new Set(lockedSelected.map(shape=>shape.layer))].join(', '));return;}
-      // Keep MOVE/COPY in the unified interpreter session. Canvas points are
-      // accepted by the same session that owns the prompts and final geometry
-      // commit; do not split the command across the legacy editSessionRef.
+      // Seed the preselected objects exactly once. The same session owns
+      // the subsequent point prompts and final OCCT geometry transaction.
       let session=beginAquaCadCommand(definition);
-      if (selected.length && (definition.id === 'move' || definition.id === 'copy')) {
-        const seeded=advanceAquaCadCommand(session,selected.join(','));
-        if (seeded.status === 'prompt') session=seeded.session;
-        else if (seeded.status === 'error') { setStatus(seeded.message); return; }
-      }
       let seededComplete=false;
       if(selected.length&&definition.steps[0]?.kind==='selection'){
         const seeded=advanceAquaCadCommand(session,selected.join(','));
