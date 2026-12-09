@@ -43,11 +43,20 @@ describe('OCCT drawing edit operations',()=>{
   });
   it('trims or extends a line at a boundary intersection',()=>{
     const boundary:DraftEntity={id:'b',type:'line',points:[{x:5,y:-5},{x:5,y:5}],layer:'0'};
-    const trimmed=trimDraftLine(line,boundary,{x:9,y:0});
-    expect(trimmed?.points).toEqual([{x:5,y:0},{x:10,y:0}]);
+    // AutoCAD TRIM removes the segment clicked by the user.
+    const trimRight=trimDraftLine(line,boundary,{x:9,y:0});
+    expect(trimRight?.points).toEqual([{x:0,y:0},{x:5,y:0}]);
+    const trimLeft=trimDraftLine(line,boundary,{x:1,y:0});
+    expect(trimLeft?.points).toEqual([{x:5,y:0},{x:10,y:0}]);
     const shortLine:DraftEntity={...line,points:[{x:0,y:0},{x:4,y:0}]};
     const extended=extendDraftLine(shortLine,boundary,{x:3.9,y:0});
     expect(extended.points[1]).toEqual({x:5,y:0});
+    // Clicking the opposite endpoint must not extend the right endpoint.
+    const wrongEnd=extendDraftLine(shortLine,boundary,{x:0.1,y:0});
+    expect(wrongEnd.points).toEqual(shortLine.points);
+    const parallel:DraftEntity={id:'parallel',type:'line',points:[{x:0,y:2},{x:10,y:2}],layer:'0'};
+    expect(trimDraftLine(line,parallel,{x:8,y:0})?.points).toEqual(line.points);
+    expect(extendDraftLine(shortLine,parallel,{x:3.9,y:0}).points).toEqual(shortLine.points);
   });
   it('rejects invalid scale, array counts, and degenerate mirror axes',()=>{
     expect(()=>scaleDraftEntities([line],['l1'],{x:0,y:0},0)).toThrow();
