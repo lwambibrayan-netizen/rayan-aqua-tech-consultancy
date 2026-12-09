@@ -120,16 +120,18 @@ export function findObjectSnap(cursor: CanvasPoint, shapes: readonly CanvasShape
       if (p) addCandidate(candidates, p, 'intersection', cursor, scale, tolerancePx);
     }
   }
-  // Prefer an explicitly requested tangent solution over a nearby quadrant when
-  // both are inside the pick aperture; this avoids stealing tangent picks on circles.
-  const priority: Record<SnapKind, number> = { endpoint: 0, intersection: 1, midpoint: 2, center: 3, tangent: 4, quadrant: 5, perpendicular: 6 };
-  return candidates.sort((a, b) => {
-    const difference = a.distancePx - b.distancePx;
-    if (Math.abs(difference) <= 1e-6) return priority[a.kind] - priority[b.kind];
-    if (Math.abs(difference) <= 2 && a.kind === 'endpoint' && b.kind === 'perpendicular') return -1;
-    if (Math.abs(difference) <= 2 && b.kind === 'endpoint' && a.kind === 'perpendicular') return 1;
-    return difference;
-  })[0] ?? null;
+  // Match AutoCAD's object-snap ordering for ambiguous near-equal candidates.
+  // Keep the nearest solution generally, but prefer an endpoint over a nearly
+  // coincident perpendicular projection and use a stable priority for true ties.
+  const priority: Record<SnapKind, number> = { endpoint: 0, midpoint: 1, center: 2, quadrant: 3, intersection: 4, perpendicular: 5, tangent: 6 };
+  if (!candidates.length) return null;
+  const nearestDistance = Math.min(...candidates.map(candidate => candidate.distancePx));
+  const endpoint = candidates
+    .filter(candidate => candidate.kind === 'endpoint' && candidate.distancePx <= nearestDistance + 2)
+    .sort((a, b) => a.distancePx - b.distancePx)[0];
+  if (endpoint) return endpoint;
+  const tied = candidates.filter(candidate => candidate.distancePx <= nearestDistance + 0.05);
+  return tied.sort((a, b) => priority[a.kind] - priority[b.kind] || a.distancePx - b.distancePx)[0] ?? null;
 }
 /** Parse absolute X,Y, relative @X,Y, or polar distance<angle input in metres/degrees. */
 export function parseDynamicInput(value: string, origin?: CanvasPoint): CanvasPoint | null {
