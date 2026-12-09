@@ -1832,7 +1832,8 @@ test('OCCT CIRCLE supports AutoCAD 2-point and 3-point construction methods', as
   await dynamic.fill('10,0'); await dynamic.press('Enter');
   await dynamic.fill('12,0'); await dynamic.press('Enter');
   await dynamic.fill('11,1'); await dynamic.press('Enter');
-  await expect(viewport).toContainText('CIRCLE: 2 OCCT drawing entity/entities committed.', { timeout: 30_000 });
+  // Each 2P/3P command commits one circle; the saved-document assertion below verifies the cumulative total.
+  await expect(viewport).toContainText('CIRCLE: 1 OCCT drawing entity/entities committed.', { timeout: 30_000 });
 
   await command.fill('QSAVE'); await command.press('Enter');
   await expect.poll(() => workspace.getSavedDocument('drawing')?.shapes?.length || 0, {timeout:30_000}).toBe(2);
