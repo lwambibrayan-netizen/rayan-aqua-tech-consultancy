@@ -132,8 +132,12 @@ export function findObjectSnap(cursor: CanvasPoint, shapes: readonly CanvasShape
   const priority: Record<SnapKind, number> = { endpoint: 0, intersection: 1, midpoint: 2, center: 3, quadrant: 4, perpendicular: 5, tangent: 6 };
   if (!candidates.length) return null;
   const nearestDistance = Math.min(...candidates.map(candidate => candidate.distancePx));
+  // Endpoint acquisition is an explicit CAD snap mode, not merely a tie-break
+  // against perpendicular projection. If an endpoint is inside the pick aperture,
+  // lock to the closest endpoint; otherwise a slightly closer perpendicular foot
+  // can steal a deliberate endpoint pick and leave connected pipework disconnected.
   const endpoint = candidates
-    .filter(candidate => candidate.kind === 'endpoint' && candidate.distancePx <= nearestDistance + 2)
+    .filter(candidate => candidate.kind === 'endpoint')
     .sort((a, b) => a.distancePx - b.distancePx)[0];
   if (endpoint) return endpoint;
   const tied = candidates.filter(candidate => candidate.distancePx <= nearestDistance + 0.05);
