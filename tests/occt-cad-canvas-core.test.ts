@@ -55,6 +55,7 @@ describe('OCCT CAD canvas coordinate and interaction core', () => {
     expect(findObjectSnap({ x: 5, y: 0 }, shapes, 100)?.kind).toBe('intersection');
     expect(findObjectSnap({ x: 5, y: 0.03 }, [shapes[0]], 100)?.kind).toBe('midpoint');
     expect(findObjectSnap({ x: 20.01, y: 0 }, shapes, 100)?.kind).toBe('center');
+    expect(findObjectSnap({ x: 25, y: 0.02 }, [shapes[2]], 100)?.kind).toBe('quadrant');
     expect(findObjectSnap({ x: 7, y: 0.1 }, [shapes[0]], 100)?.kind).toBe('perpendicular');
     expect(findObjectSnap({ x: 30, y: 0 }, [shapes[2]], 1, 12)?.kind).toBe('tangent');
   });
