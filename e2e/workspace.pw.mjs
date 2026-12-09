@@ -128,6 +128,14 @@ test('AquaCAD V3 routes 2D commands into the Open CASCADE viewport and saves the
   await expect(canvas).toBeVisible({ timeout: 90_000 });
   await expect(viewport).toContainText('OCCT kernel ready', { timeout: 90_000 });
   const commandLine = shellFrame.locator('#ci');
+  // The command window is intentionally fixed below the viewport: no close control,
+  // and Ctrl+9 restores input focus rather than hiding the command prompt.
+  await expect(shellFrame.locator('#cl')).toBeVisible();
+  await expect(shellFrame.locator('#cx')).toHaveCount(0);
+  await canvas.focus();
+  await page.keyboard.press('Control+9');
+  await expect(shellFrame.locator('#cl')).toBeVisible();
+  await expect(commandLine).toBeFocused();
   const bounds = await canvas.boundingBox();
   expect(bounds).not.toBeNull();
 
