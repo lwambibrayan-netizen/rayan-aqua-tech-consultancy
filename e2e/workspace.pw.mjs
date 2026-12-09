@@ -1678,7 +1678,7 @@ test('OCCT TRIM removes the clicked segment and EXTEND reaches the selected boun
   await command.fill('QSAVE');await command.press('Enter');
   let entities=workspace.getSavedDocument('drawing')?.shapes??[];
   expect(entities).toHaveLength(2);
-  const boundary=entities.find(entity=>entity.type==='line'&&entity.points.every(point=>Math.abs(point.x-144)<1e-5));
+  const boundary=entities.find(entity=>entity.id===originalBoundary.id);
   const trimmed=entities.find(entity=>entity.type==='line'&&entity.id!==boundary?.id);
   expect(boundary).toBeTruthy();
   expect(trimmed).toBeTruthy();
