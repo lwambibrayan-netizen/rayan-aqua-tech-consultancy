@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  copyDraftEntities, eraseDraftEntities, extendDraftLine, mirrorDraftEntities,
+  copyDraftEntities, eraseDraftEntities, extendDraftLine, extendDraftLineToBoundary, mirrorDraftEntities,
   moveDraftEntities, offsetDraftLine, rectangularArrayDraftEntities, polarArrayDraftEntities, pathArrayDraftEntities,
   rotateDraftEntities, scaleDraftEntities, trimDraftLine, type DraftEntity,
 } from '../occt-cad-edit-operations';
@@ -59,6 +59,9 @@ describe('OCCT drawing edit operations',()=>{
     // Clicking the opposite endpoint must not extend the right endpoint.
     const wrongEnd=extendDraftLine(shortLine,boundary,{x:0.1,y:0});
     expect(wrongEnd.points).toEqual(shortLine.points);
+    const reversed:DraftEntity={...shortLine,points:[{x:4,y:0},{x:0,y:0}]};
+    expect(extendDraftLineToBoundary(reversed,boundary).points).toEqual([{x:4,y:0},{x:5,y:0}]);
+    expect(extendDraftLineToBoundary(shortLine,boundary).points).toEqual([{x:0,y:0},{x:5,y:0}]);
     const parallel:DraftEntity={id:'parallel',type:'line',points:[{x:0,y:2},{x:10,y:2}],layer:'0'};
     expect(trimDraftLine(line,parallel,{x:8,y:0})?.points).toEqual(line.points);
     expect(extendDraftLine(shortLine,parallel,{x:3.9,y:0}).points).toEqual(shortLine.points);
