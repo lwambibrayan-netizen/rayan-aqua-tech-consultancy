@@ -71,18 +71,27 @@ function intersectionPoint(a:DraftPoint,b:DraftPoint,c:DraftPoint,d:DraftPoint,s
 export function trimDraftLine(target:DraftEntity,boundary:DraftEntity,pick:DraftPoint):DraftEntity|null{
   const t=lineEndpoints(target),b=lineEndpoints(boundary);if(!t||!b)throw new Error('Trim requires straight line entities.');
   const hit=intersectionPoint(t[0],t[1],b[0],b[1]);if(!hit)return clone(target);
-  const keepStart=Math.hypot(pick.x-t[0].x,pick.y-t[0].y)<Math.hypot(pick.x-t[1].x,pick.y-t[1].y);
-  const next:DraftPoint=keepStart?t[0]:t[1];if(Math.hypot(next.x-hit.x,next.y-hit.y)<=1e-12)return null;
-  return {...clone(target),points:keepStart?[next,hit]:[hit,next]};
+  // AutoCAD TRIM removes the side under the pick cursor and keeps the
+  // opposite side. The old implementation retained the picked side, which
+  // made a click on the left segment trim the right segment instead.
+  const removeStart=Math.hypot(pick.x-t[0].x,pick.y-t[0].y)<Math.hypot(pick.x-t[1].x,pick.y-t[1].y);
+  const keepPoint:DraftPoint=removeStart?t[1]:t[0];
+  if(Math.hypot(keepPoint.x-hit.x,keepPoint.y-hit.y)<=1e-12)return null;
+  return {...clone(target),points:removeStart?[hit,keepPoint]:[keepPoint,hit]};
 }
-export function extendDraftLine(target:DraftEntity,boundary:DraftEntity,_pick:DraftPoint):DraftEntity{
+export function extendDraftLine(target:DraftEntity,boundary:DraftEntity,pick:DraftPoint):DraftEntity{
   const t=lineEndpoints(target),b=lineEndpoints(boundary);if(!t||!b)throw new Error('Extend requires straight line entities.');
+  assertVector(pick);
   const [a,end]=t,[c,d]=b,rx=end.x-a.x,ry=end.y-a.y,sx=d.x-c.x,sy=d.y-c.y,den=rx*sy-ry*sx;
   if(Math.abs(den)<1e-12)return clone(target);
   const qx=c.x-a.x,qy=c.y-a.y,param=(qx*sy-qy*sx)/den;
   if(param>=0&&param<=1)return clone(target);
   const hit=point(a.x+param*rx,a.y+param*ry);
-  return param<0?{...clone(target),points:[hit,end]}:{...clone(target),points:[a,hit]};
+  // Extend only the endpoint on the side the user picked. A click near the
+  // opposite end must not silently extend a different endpoint.
+  const pickedStart=Math.hypot(pick.x-a.x,pick.y-a.y)<=Math.hypot(pick.x-end.x,pick.y-end.y);
+  if(pickedStart)return param<0?{...clone(target),points:[hit,end]}:clone(target);
+  return param>1?{...clone(target),points:[a,hit]}:clone(target);
 }
 export function polarArrayDraftEntities(
   entities:readonly DraftEntity[],ids:readonly string[],center:DraftPoint,count:number,totalAngleDegrees:number,createId:()=>string,
