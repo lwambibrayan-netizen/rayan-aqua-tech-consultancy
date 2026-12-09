@@ -543,7 +543,11 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       aquaSessionRef.current=beginAquaCadCommand(definition);commandSessionRef.current=null;editSessionRef.current=null;
       toolRef.current='select';setTool('select');setStatus(definition.steps[0].prompt);return;
     }
-    const interpreterEdits=['move','copy','rotate','mirror','scale','stretch','array','polararray','patharray','offset','trim','extend','fillet','chamfer','erase','join','explode'];
+    // MOVE/COPY/TRIM/EXTEND use the viewport's edit transaction below. They require
+    // entity selection plus point-pick semantics, which are owned by editSessionRef;
+    // routing them through the generic staged interpreter created two competing
+    // command owners and allowed SELECT pointer-up handling to consume edit picks.
+    const interpreterEdits=['rotate','mirror','scale','stretch','array','polararray','patharray','offset','fillet','chamfer','erase','join','explode'];
     if(definition&&interpreterEdits.includes(definition.id)){
       if(lockedSelected.length){setStatus('Cannot modify entities on locked layer(s): '+[...new Set(lockedSelected.map(shape=>shape.layer))].join(', '));return;}
       // Seed the preselected objects exactly once. The same session owns
