@@ -1771,11 +1771,19 @@ test('OCCT circles accept radius and diameter input and repaint visibly on the d
   await expect(viewport).toContainText('CIRCLE: 2 OCCT drawing entity/entities committed.');
   await expect(viewport).toContainText('2 entities');
 
+  // AutoCAD parity: Enter on an empty permanent command line repeats CIRCLE.
+  await command.fill(''); await command.press('Enter');
+  await expect(viewport).toContainText('Specify centre point');
+  await dynamic.fill('10,0'); await dynamic.press('Enter');
+  await dynamic.fill('1.5'); await dynamic.press('Enter');
+  await expect(viewport).toContainText('CIRCLE: 3 OCCT drawing entity/entities committed.');
+  await expect(viewport).toContainText('3 entities');
+
   await command.fill('QSAVE');await command.press('Enter');
   const drawing=workspace.getSavedDocument('drawing');
   const circles=(drawing?.shapes??drawing?.entities??[]).filter(shape=>shape.type==='circle');
-  expect(circles).toHaveLength(2);
-  expect(circles.map(circle=>circle.radius).sort((a,b)=>a-b)).toEqual([2,3]);
+  expect(circles).toHaveLength(3);
+  expect(circles.map(circle=>circle.radius).sort((a,b)=>a-b)).toEqual([1.5,2,3]);
 
   // Verify the OCCT canvas has painted the active-layer circle stroke colour,
   // not merely stored the geometry in the project document.
