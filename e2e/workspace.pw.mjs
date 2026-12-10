@@ -1727,6 +1727,10 @@ test('OCCT TRIM removes the clicked segment and EXTEND reaches the selected boun
   await dynamic.press('Enter');
   await expect(viewport).toContainText('4 entities');
   await command.fill('QSAVE');await command.press('Enter');
+  // QSAVE is asynchronous across the iframe-to-parent persistence bridge.
+  // Wait for both new entities before inspecting the saved snapshot; otherwise
+  // this test can read the pre-EXTEND drawing and falsely report no target.
+  await expect.poll(()=>workspace.getSavedDocument('drawing')?.shapes?.length??0,{timeout:30_000}).toBe(4);
   const beforeExtend=workspace.getSavedDocument('drawing')?.shapes??[];
   const extendTarget=beforeExtend.find(entity=>entity.type==='line'&&Math.abs(entity.points[0].y-entity.points[1].y)<1e-6&&entity.id!==originalTarget.id);
   expect(extendTarget).toBeTruthy();
@@ -1746,6 +1750,7 @@ test('OCCT TRIM removes the clicked segment and EXTEND reaches the selected boun
   await dynamic.press('Enter');
   await expect(viewport).toContainText('EXTEND completed');
   await command.fill('QSAVE');await command.press('Enter');
+  await expect.poll(()=>workspace.getSavedDocument('drawing')?.shapes?.find(entity=>entity.id===extendTarget.id)?.points?.some(point=>Math.abs(point.x-extendBoundaryX)<1e-6)??false,{timeout:30_000}).toBe(true);
   entities=workspace.getSavedDocument('drawing')?.shapes??[];
   expect(entities).toHaveLength(4);
   const extended=entities.find(entity=>entity.id===extendTarget.id);
