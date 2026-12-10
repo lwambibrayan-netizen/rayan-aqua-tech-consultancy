@@ -1062,6 +1062,9 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         if (drawingSession.command.id === 'circle' && stepDefinition.key === 'radius') return values.center as {x:number;y:number} | undefined;
         if (drawingSession.command.id === 'rectangle' && (stepDefinition.key === 'length' || stepDefinition.key === 'width')) return values.corner as {x:number;y:number} | undefined;
         if (drawingSession.command.id === 'polygon' && stepDefinition.key === 'radius') return values.center as {x:number;y:number} | undefined;
+        if (drawingSession.command.id === 'text' && stepDefinition.key === 'height') return values.location as {x:number;y:number} | undefined;
+        if (drawingSession.command.id === 'insert' && stepDefinition.key === 'scale') return values.insertion as {x:number;y:number} | undefined;
+        if (drawingSession.command.id === 'scale' && stepDefinition.key === 'factor') return values.base as {x:number;y:number} | undefined;
         if (drawingSession.command.id === 'ellipse' && stepDefinition.key === 'otherAxis') {
           const a = values.axisStart as {x:number;y:number} | undefined;
           const b = values.axisEnd as {x:number;y:number} | undefined;
@@ -1069,7 +1072,14 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         }
         return null;
       })();
-      if (stepDefinition?.kind === 'point' || (stepDefinition?.kind === 'distance' && distanceOrigin)) {
+      const angleOrigin = stepDefinition?.kind === 'angle'
+        ? drawingSession.command.id === 'rotate'
+          ? drawingSession.values.base as {x:number;y:number} | undefined
+          : drawingSession.command.id === 'insert'
+            ? drawingSession.values.insertion as {x:number;y:number} | undefined
+            : null
+        : null;
+      if (stepDefinition?.kind === 'point' || (stepDefinition?.kind === 'distance' && distanceOrigin) || (stepDefinition?.kind === 'angle' && angleOrigin)) {
         const tracked = previous ? constrainPoint(previous, point, orthoEnabled, polarEnabled) : point;
         const nearest = objectSnapEnabled ? findObjectSnap(tracked, shapesRef.current as CanvasShape[], viewRef.current.scale, 12, previous) : null;
         if (nearest) point = nearest.point;
@@ -1086,14 +1096,16 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         if (stepDefinition.kind === 'distance') {
           const origin = distanceOrigin as { x:number; y:number } | null;
           if (!origin) { setStatus('Specify the reference point before selecting a distance.'); return; }
-          // RECTANG follows the CADCraft-style staged workflow: first corner,
-          // horizontal length, then vertical width. A canvas click at the width
-          // prompt must advance the active OCCT command instead of falling into
-          // SELECT mode. Numeric width entry remains available in dynamic input.
-          const measured = drawingSession.command.id === 'rectangle' && drawingSession.command.steps[drawingSession.stepIndex]?.key === 'width'
+          // A click supplies the measured distance for anchored prompts; numeric
+          // input remains available for exact values and distance-first commands.
+          const measured = drawingSession.command.id === 'rectangle' && stepDefinition.key === 'width'
             ? Math.abs(point.y-origin.y)
             : Math.hypot(point.x-origin.x,point.y-origin.y);
           advanceDrawingCommand(String(measured));
+        } else if (stepDefinition.kind === 'angle') {
+          const origin = angleOrigin as {x:number;y:number};
+          const angle = Math.atan2(point.y-origin.y,point.x-origin.x) * 180 / Math.PI;
+          advanceDrawingCommand(String(angle));
         } else {
           advanceDrawingCommand(point.x + ',' + point.y);
         }
