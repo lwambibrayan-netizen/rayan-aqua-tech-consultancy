@@ -552,10 +552,26 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       aquaSessionRef.current=beginAquaCadCommand(definition);commandSessionRef.current=null;editSessionRef.current=null;
       toolRef.current='select';setTool('select');setStatus(definition.steps[0].prompt);return;
     }
-    // All modify commands use the same staged interpreter and command-session
-    // lifecycle. TRIM transfers only its final geometry pick to the edit executor
-    // after the interpreter has completed both selection stages.
-    const interpreterEdits=['move','copy','rotate','mirror','scale','stretch','array','polararray','patharray','offset','trim','extend','fillet','chamfer','erase','join','explode'];
+    // Canvas-first edit commands stay in one pointer-owned transaction.
+    // Their selection is already established before command dispatch; routing
+    // their base/destination or trim/extend pick through the prompt interpreter
+    // created a second owner for the same canvas clicks and lost completion.
+    const canvasEditTransactions=['move','copy','trim','extend'];
+    if(definition&&canvasEditTransactions.includes(definition.id)){
+      if(lockedSelected.length){setStatus('Cannot modify entities on locked layer(s): '+[...new Set(lockedSelected.map(shape=>shape.layer))].join(', '));return;}
+      const required=definition.id==='trim'||definition.id==='extend'?2:1;
+      if(selected.length<required){setStatus(definition.label+': select '+(required===2?'a boundary and a target entity':'at least one drawing object')+' first.');return;}
+      editSessionRef.current={command:definition.id.toUpperCase(),stage:0,ids:selected};
+      aquaSessionRef.current=null;commandSessionRef.current=null;selectionDragRef.current=null;
+      toolRef.current='select';setTool('select');setDynamicEntry('');
+      setStatus(definition.id==='trim'||definition.id==='extend'
+        ?definition.label+': click the portion of the target to '+(definition.id==='trim'?'remove':'extend')+'.'
+        :definition.label+': specify base point.');
+      return;
+    }
+    // The remaining modify commands use the staged interpreter and commit once
+    // their final prompt value has been accepted.
+    const interpreterEdits=['rotate','mirror','scale','stretch','array','polararray','patharray','offset','fillet','chamfer','erase','join','explode'];
     if(definition&&interpreterEdits.includes(definition.id)){
       if(lockedSelected.length){setStatus('Cannot modify entities on locked layer(s): '+[...new Set(lockedSelected.map(shape=>shape.layer))].join(', '));return;}
       // Seed the preselected objects exactly once. The same session owns
