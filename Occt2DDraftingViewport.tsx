@@ -978,7 +978,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       const first = accepted[0];
       const activePrompt=aquaSession.command.steps[aquaSession.stepIndex];
       const rectangleDistancePrompt=aquaSession.command.id==='rectangle'&&activePrompt?.kind==='distance'&&(aquaSession.stepIndex===1||aquaSession.stepIndex===2);
-      if (first && (activePrompt?.kind === 'point' || ((aquaSession.command.id === 'circle' || rectangleDistancePrompt) && activePrompt?.kind === 'distance'))) {
+      if (first && (activePrompt?.kind === 'point' || (activePrompt?.kind === 'distance' && ['circle','rectangle','polygon','ellipse','text','insert','scale'].includes(aquaSession.command.id)))) {
         const a = worldToScreen(first, width, height);
         const rawB = worldToScreen(cursor, width, height);
         const rectangleLength=Number(aquaSession.values.length);
@@ -993,10 +993,68 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
           ctx.rect(a.x,a.y,b.x-a.x,b.y-a.y);
         } else if (aquaSession.command.id === 'circle') {
           ctx.arc(a.x,a.y,Math.hypot(b.x-a.x,b.y-a.y),0,Math.PI*2);
+        } else if (aquaSession.command.id === 'ellipse') {
+          const axisStart=aquaSession.values.axisStart as {x:number;y:number}|undefined;
+          const axisEnd=aquaSession.values.axisEnd as {x:number;y:number}|undefined;
+          if(axisStart&&axisEnd){
+            const center={x:(axisStart.x+axisEnd.x)/2,y:(axisStart.y+axisEnd.y)/2};
+            const major=Math.hypot(axisEnd.x-axisStart.x,axisEnd.y-axisStart.y)/2;
+            const minor=Math.hypot(cursor.x-center.x,cursor.y-center.y);
+            const cp=worldToScreen(center,width,height);
+            ctx.ellipse(cp.x,cp.y,major*viewRef.current.scale,minor*viewRef.current.scale,-Math.atan2(axisEnd.y-axisStart.y,axisEnd.x-axisStart.x),0,Math.PI*2);
+          } else {
+            ctx.moveTo(a.x,a.y);ctx.lineTo(rawB.x,rawB.y);
+          }
+        } else if (aquaSession.command.id === 'polygon') {
+          const sides=Number(aquaSession.values.sides);
+          const radius=Math.hypot(cursor.x-first.x,cursor.y-first.y);
+          if(Number.isInteger(sides)&&sides>=3&&sides<=1000&&radius>0){
+            const mode=String(aquaSession.values.mode??'INSCRIBED').toUpperCase();
+            const vertexRadius=mode==='CIRCUMSCRIBED'?radius/Math.cos(Math.PI/sides):radius;
+            const offset=mode==='CIRCUMSCRIBED'?-Math.PI/sides:0;
+            for(let index=0;index<sides;index++){
+              const angle=offset+index*2*Math.PI/sides;
+              const p=worldToScreen({x:first.x+vertexRadius*Math.cos(angle),y:first.y+vertexRadius*Math.sin(angle)},width,height);
+              if(index===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y);
+            }
+            ctx.closePath();
+          }
+        } else if (aquaSession.command.id === 'arc') {
+          const start=aquaSession.values.start as {x:number;y:number}|undefined;
+          const through=aquaSession.values.through as {x:number;y:number}|undefined;
+          if(start&&through){
+            const determinant=2*(start.x*(through.y-cursor.y)+through.x*(cursor.y-start.y)+cursor.x*(start.y-through.y));
+            if(Math.abs(determinant)>1e-10){
+              const aa=start.x*start.x+start.y*start.y,bb=through.x*through.x+through.y*through.y,cc=cursor.x*cursor.x+cursor.y*cursor.y;
+              const center={x:(aa*(through.y-cursor.y)+bb*(cursor.y-start.y)+cc*(start.y-through.y))/determinant,y:(aa*(cursor.x-through.x)+bb*(start.x-cursor.x)+cc*(through.x-start.x))/determinant};
+              const radius=Math.hypot(start.x-center.x,start.y-center.y);
+              const a0=Math.atan2(start.y-center.y,start.x-center.x),am=Math.atan2(through.y-center.y,through.x-center.x),a1=Math.atan2(cursor.y-center.y,cursor.x-center.x);
+              const ccw=(from:number,to:number)=>(to-from+Math.PI*2)%(Math.PI*2);
+              const total=ccw(a0,a1),throughSweep=ccw(a0,am),direction=throughSweep<=total?1:-1,sweep=direction===1?total:ccw(a1,a0);
+              for(let index=0;index<=32;index++){
+                const angle=a0+direction*sweep*index/32,p=worldToScreen({x:center.x+radius*Math.cos(angle),y:center.y+radius*Math.sin(angle)},width,height);
+                if(index===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y);
+              }
+            } else {ctx.moveTo(a.x,a.y);ctx.lineTo(rawB.x,rawB.y);}
+          } else {ctx.moveTo(a.x,a.y);ctx.lineTo(rawB.x,rawB.y);}
+        } else if (aquaSession.command.id === 'leader') {
+          const arrow=aquaSession.values.arrow as {x:number;y:number}|undefined;
+          if(arrow){const p=worldToScreen(arrow,width,height);ctx.moveTo(p.x,p.y);ctx.lineTo(rawB.x,rawB.y);}
+          else {ctx.moveTo(a.x,a.y);ctx.lineTo(rawB.x,rawB.y);}
         } else if (aquaSession.command.id === 'point') {
           ctx.moveTo(a.x-5,a.y);ctx.lineTo(a.x+5,a.y);ctx.moveTo(a.x,a.y-5);ctx.lineTo(a.x,a.y+5);
+        } else if (aquaSession.command.id === 'dimlinear' || aquaSession.command.id === 'dimaligned') {
+          const firstPoint=aquaSession.values.first as {x:number;y:number}|undefined;
+          const secondPoint=aquaSession.values.second as {x:number;y:number}|undefined;
+          if(firstPoint&&secondPoint){const p1=worldToScreen(firstPoint,width,height),p2=worldToScreen(secondPoint,width,height);ctx.moveTo(p1.x,p1.y);ctx.lineTo(rawB.x,rawB.y);ctx.moveTo(p2.x,p2.y);ctx.lineTo(rawB.x,rawB.y);}
         }
-        ctx.stroke(); ctx.restore();
+        ctx.stroke();
+        if(aquaSession.command.id==='text'){
+          const location=aquaSession.values.location as {x:number;y:number}|undefined;
+          const height=Number(aquaSession.values.height);
+          if(location&&height>0){const p=worldToScreen(location,width,height);ctx.setLineDash([]);ctx.font=Math.max(10,height*viewRef.current.scale)+'px Arial';ctx.fillStyle='#F5A623';ctx.fillText('Text',p.x,p.y);}
+        }
+        ctx.restore();
       }
     } else if (commandSession && cursor && commandSession.points.length > 0 && commandSession.command !== 'select') {
       const first = commandSession.points[0];
