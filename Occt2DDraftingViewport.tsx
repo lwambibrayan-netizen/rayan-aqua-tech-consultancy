@@ -978,7 +978,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       const first = accepted[0];
       const activePrompt=aquaSession.command.steps[aquaSession.stepIndex];
       const rectangleDistancePrompt=aquaSession.command.id==='rectangle'&&activePrompt?.kind==='distance'&&(aquaSession.stepIndex===1||aquaSession.stepIndex===2);
-      if (first && (activePrompt?.kind === 'point' || (activePrompt?.kind === 'distance' && ['circle','rectangle','polygon','ellipse','text','insert','scale'].includes(aquaSession.command.id)))) {
+      if (first && (activePrompt?.kind === 'point' || (activePrompt?.kind === 'distance' && ['circle','rectangle','polygon','ellipse','text','insert','scale'].includes(aquaSession.command.id)) || (activePrompt?.kind === 'text' && ['text','leader'].includes(aquaSession.command.id)))) {
         const a = worldToScreen(first, width, height);
         const rawB = worldToScreen(cursor, width, height);
         const rectangleLength=Number(aquaSession.values.length);
@@ -1051,8 +1051,8 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         ctx.stroke();
         if(aquaSession.command.id==='text'){
           const location=aquaSession.values.location as {x:number;y:number}|undefined;
-          const height=Number(aquaSession.values.height);
-          if(location&&height>0){const p=worldToScreen(location,width,height);ctx.setLineDash([]);ctx.font=Math.max(10,height*viewRef.current.scale)+'px Arial';ctx.fillStyle='#F5A623';ctx.fillText('Text',p.x,p.y);}
+          const textHeight=Number(aquaSession.values.height);
+          if(location&&textHeight>0){const p=worldToScreen(location,width,height);ctx.setLineDash([]);ctx.font=Math.max(10,textHeight*viewRef.current.scale)+'px Arial';ctx.fillStyle='#F5A623';ctx.fillText('Text',p.x,p.y);}
         }
         ctx.restore();
       }
