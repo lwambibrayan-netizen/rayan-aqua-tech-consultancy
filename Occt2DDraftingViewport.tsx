@@ -552,26 +552,10 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       aquaSessionRef.current=beginAquaCadCommand(definition);commandSessionRef.current=null;editSessionRef.current=null;
       toolRef.current='select';setTool('select');setStatus(definition.steps[0].prompt);return;
     }
-    // Canvas-first edit commands stay in one pointer-owned transaction.
-    // Their selection is already established before command dispatch; routing
-    // their base/destination or trim/extend pick through the prompt interpreter
-    // created a second owner for the same canvas clicks and lost completion.
-    const canvasEditTransactions=['move','copy','trim','extend'];
-    if(definition&&canvasEditTransactions.includes(definition.id)){
-      if(lockedSelected.length){setStatus('Cannot modify entities on locked layer(s): '+[...new Set(lockedSelected.map(shape=>shape.layer))].join(', '));return;}
-      const required=definition.id==='trim'||definition.id==='extend'?2:1;
-      if(selected.length<required){setStatus(definition.label+': select '+(required===2?'a boundary and a target entity':'at least one drawing object')+' first.');return;}
-      editSessionRef.current={command:definition.id.toUpperCase(),stage:0,ids:selected};
-      aquaSessionRef.current=null;commandSessionRef.current=null;selectionDragRef.current=null;
-      toolRef.current='select';setTool('select');setDynamicEntry('');
-      setStatus(definition.id==='trim'||definition.id==='extend'
-        ?definition.label+': click the portion of the target to '+(definition.id==='trim'?'remove':'extend')+'.'
-        :definition.label+': specify base point.');
-      return;
-    }
-    // The remaining modify commands use the staged interpreter and commit once
-    // their final prompt value has been accepted.
-    const interpreterEdits=['rotate','mirror','scale','stretch','array','polararray','patharray','offset','fillet','chamfer','erase','join','explode'];
+    // All modify commands use the same staged interpreter and command-session
+    // lifecycle. TRIM transfers only its final geometry pick to the edit executor
+    // after the interpreter has completed both selection stages.
+    const interpreterEdits=['move','copy','rotate','mirror','scale','stretch','array','polararray','patharray','offset','trim','extend','fillet','chamfer','erase','join','explode'];
     if(definition&&interpreterEdits.includes(definition.id)){
       if(lockedSelected.length){setStatus('Cannot modify entities on locked layer(s): '+[...new Set(lockedSelected.map(shape=>shape.layer))].join(', '));return;}
       // Seed the preselected objects exactly once. The same session owns
@@ -1331,35 +1315,44 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
   useEffect(() => {
     const canvas=canvasRef.current;
     if(!canvas) return;
-    let lastPointerEventAt=0;
-    const onPointerDown=(event:PointerEvent)=>{lastPointerEventAt=Date.now();nativeCanvasHandlersRef.current.pointerDown(event as unknown as ReactPointerEvent<HTMLCanvasElement>);};
-    const onPointerMove=(event:PointerEvent)=>{lastPointerEventAt=Date.now();nativeCanvasHandlersRef.current.pointerMove(event as unknown as React.PointerEvent<HTMLCanvasElement>);};
-    const onPointerUp=(event:PointerEvent)=>{lastPointerEventAt=Date.now();nativeCanvasHandlersRef.current.pointerUp(event as unknown as ReactPointerEvent<HTMLCanvasElement>);};
-    const onPointerCancel=()=>{lastPointerEventAt=Date.now();nativeCanvasHandlersRef.current.pointerCancel();};
-    const onMouseDown=(event:MouseEvent)=>{if(Date.now()-lastPointerEventAt<80)return;nativeCanvasHandlersRef.current.pointerDown(event as unknown as ReactPointerEvent<HTMLCanvasElement>);};
-    const onMouseMove=(event:MouseEvent)=>{if(Date.now()-lastPointerEventAt<80)return;nativeCanvasHandlersRef.current.pointerMove(event as unknown as React.PointerEvent<HTMLCanvasElement>);};
-    const onMouseUp=(event:MouseEvent)=>{if(Date.now()-lastPointerEventAt<80)return;nativeCanvasHandlersRef.current.pointerUp(event as unknown as ReactPointerEvent<HTMLCanvasElement>);};
+    // Pointer Events already generate compatibility mouse events. Register
+    // exactly one input family so a slow OCCT commit can never turn the same
+    // physical click into a second command/selection click.
+    const supportsPointerEvents=typeof targetWindow.PointerEvent==='function';
+    const onPointerDown=(event:PointerEvent)=>nativeCanvasHandlersRef.current.pointerDown(event as unknown as ReactPointerEvent<HTMLCanvasElement>);
+    const onPointerMove=(event:PointerEvent)=>nativeCanvasHandlersRef.current.pointerMove(event as unknown as React.PointerEvent<HTMLCanvasElement>);
+    const onPointerUp=(event:PointerEvent)=>nativeCanvasHandlersRef.current.pointerUp(event as unknown as ReactPointerEvent<HTMLCanvasElement>);
+    const onPointerCancel=()=>nativeCanvasHandlersRef.current.pointerCancel();
+    const onMouseDown=(event:MouseEvent)=>nativeCanvasHandlersRef.current.pointerDown(event as unknown as ReactPointerEvent<HTMLCanvasElement>);
+    const onMouseMove=(event:MouseEvent)=>nativeCanvasHandlersRef.current.pointerMove(event as unknown as React.PointerEvent<HTMLCanvasElement>);
+    const onMouseUp=(event:MouseEvent)=>nativeCanvasHandlersRef.current.pointerUp(event as unknown as ReactPointerEvent<HTMLCanvasElement>);
     const onWheel=(event:WheelEvent)=>nativeCanvasHandlersRef.current.wheel(event as unknown as ReactWheelEvent<HTMLCanvasElement>);
     const onKeyDown=(event:KeyboardEvent)=>nativeCanvasHandlersRef.current.keyDown(event as unknown as React.KeyboardEvent<HTMLCanvasElement>);
     const onContextMenu=(event:MouseEvent)=>event.preventDefault();
-    canvas.addEventListener('pointerdown',onPointerDown);
-    canvas.addEventListener('pointermove',onPointerMove);
-    canvas.addEventListener('pointerup',onPointerUp);
-    canvas.addEventListener('pointercancel',onPointerCancel);
-    canvas.addEventListener('mousedown',onMouseDown);
-    canvas.addEventListener('mousemove',onMouseMove);
-    canvas.addEventListener('mouseup',onMouseUp);
+    if(supportsPointerEvents){
+      canvas.addEventListener('pointerdown',onPointerDown);
+      canvas.addEventListener('pointermove',onPointerMove);
+      canvas.addEventListener('pointerup',onPointerUp);
+      canvas.addEventListener('pointercancel',onPointerCancel);
+    }else{
+      canvas.addEventListener('mousedown',onMouseDown);
+      canvas.addEventListener('mousemove',onMouseMove);
+      canvas.addEventListener('mouseup',onMouseUp);
+    }
     canvas.addEventListener('wheel',onWheel,{passive:false});
     canvas.addEventListener('keydown',onKeyDown);
     canvas.addEventListener('contextmenu',onContextMenu);
     return ()=>{
-      canvas.removeEventListener('pointerdown',onPointerDown);
-      canvas.removeEventListener('pointermove',onPointerMove);
-      canvas.removeEventListener('pointerup',onPointerUp);
-      canvas.removeEventListener('pointercancel',onPointerCancel);
-      canvas.removeEventListener('mousedown',onMouseDown);
-      canvas.removeEventListener('mousemove',onMouseMove);
-      canvas.removeEventListener('mouseup',onMouseUp);
+      if(supportsPointerEvents){
+        canvas.removeEventListener('pointerdown',onPointerDown);
+        canvas.removeEventListener('pointermove',onPointerMove);
+        canvas.removeEventListener('pointerup',onPointerUp);
+        canvas.removeEventListener('pointercancel',onPointerCancel);
+      }else{
+        canvas.removeEventListener('mousedown',onMouseDown);
+        canvas.removeEventListener('mousemove',onMouseMove);
+        canvas.removeEventListener('mouseup',onMouseUp);
+      }
       canvas.removeEventListener('wheel',onWheel);
       canvas.removeEventListener('keydown',onKeyDown);
       canvas.removeEventListener('contextmenu',onContextMenu);
