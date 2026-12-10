@@ -1877,6 +1877,14 @@ test('OCCT staged commands accept mouse-picked text height and rotation angle', 
   await expect(canvas).toBeVisible();
   await expect(viewport).toContainText('OCCT kernel ready',{timeout:90_000});
 
+  // This test verifies raw mouse distance measurement. The project fixture has
+  // existing geometry near the text-height pick, so disable OSNAP explicitly;
+  // endpoint snapping is covered independently by the dedicated OSNAP test.
+  const osnap=shell.getByRole('button',{name:'OSNAP'});
+  await expect(osnap).toHaveAttribute('aria-pressed','true');
+  await osnap.click();
+  await expect(osnap).toHaveAttribute('aria-pressed','false');
+
   // Text height is defined by the pointer distance from its insertion point.
   await command.fill('TEXT');await command.press('Enter');
   await canvas.click({position:{x:120,y:180}});
