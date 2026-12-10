@@ -1318,7 +1318,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     // Pointer Events already generate compatibility mouse events. Register
     // exactly one input family so a slow OCCT commit can never turn the same
     // physical click into a second command/selection click.
-    const supportsPointerEvents=typeof targetWindow.PointerEvent==='function';
+    const supportsPointerEvents='PointerEvent' in targetWindow;
     const onPointerDown=(event:PointerEvent)=>nativeCanvasHandlersRef.current.pointerDown(event as unknown as ReactPointerEvent<HTMLCanvasElement>);
     const onPointerMove=(event:PointerEvent)=>nativeCanvasHandlersRef.current.pointerMove(event as unknown as React.PointerEvent<HTMLCanvasElement>);
     const onPointerUp=(event:PointerEvent)=>nativeCanvasHandlersRef.current.pointerUp(event as unknown as ReactPointerEvent<HTMLCanvasElement>);
