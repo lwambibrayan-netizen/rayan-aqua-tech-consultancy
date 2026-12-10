@@ -441,6 +441,15 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       return;
     }
     const definition = resolveAquaCadCommand(name);
+    // A recognized command replaces the previous command atomically. Never
+    // leave the interpreter, legacy edit transaction, or drawing-point session
+    // active alongside the newly dispatched command.
+    if (definition) {
+      aquaSessionRef.current = null;
+      commandSessionRef.current = null;
+      editSessionRef.current = null;
+      selectionDragRef.current = null;
+    }
     const command = (definition?.id ?? name).toUpperCase();
     const editCommand = command;
     const selected = [...selectedIdsRef.current].filter(id => !id.startsWith('water-'));
@@ -543,11 +552,10 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       aquaSessionRef.current=beginAquaCadCommand(definition);commandSessionRef.current=null;editSessionRef.current=null;
       toolRef.current='select';setTool('select');setStatus(definition.steps[0].prompt);return;
     }
-    // MOVE/COPY/TRIM/EXTEND use the viewport's edit transaction below. They require
-    // entity selection plus point-pick semantics, which are owned by editSessionRef;
-    // routing them through the generic staged interpreter created two competing
-    // command owners and allowed SELECT pointer-up handling to consume edit picks.
-    const interpreterEdits=['rotate','mirror','scale','stretch','array','polararray','patharray','offset','fillet','chamfer','erase','join','explode'];
+    // All modify commands use the same staged interpreter and command-session
+    // lifecycle. TRIM transfers only its final geometry pick to the edit executor
+    // after the interpreter has completed both selection stages.
+    const interpreterEdits=['move','copy','rotate','mirror','scale','stretch','array','polararray','patharray','offset','trim','extend','fillet','chamfer','erase','join','explode'];
     if(definition&&interpreterEdits.includes(definition.id)){
       if(lockedSelected.length){setStatus('Cannot modify entities on locked layer(s): '+[...new Set(lockedSelected.map(shape=>shape.layer))].join(', '));return;}
       // Seed the preselected objects exactly once. The same session owns
