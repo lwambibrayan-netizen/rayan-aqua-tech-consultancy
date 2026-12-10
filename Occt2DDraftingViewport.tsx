@@ -1056,6 +1056,59 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         }
         ctx.restore();
       }
+
+      // Ghost geometry for cursor-driven edit stages. Source entities remain
+      // untouched until the confirming click advances and commits the command.
+      const editId=aquaSession.command.id;
+      const editStep=aquaSession.command.steps[aquaSession.stepIndex];
+      const selectedValue=aquaSession.values.selection;
+      const selectedIds=Array.isArray(selectedValue)?selectedValue as readonly string[]:[];
+      const baseValue=aquaSession.values.base as {x:number;y:number}|undefined;
+      const axisValue=aquaSession.values.axisStart as {x:number;y:number}|undefined;
+      const pointStage=editStep?.kind==='point';
+      const distanceStage=editStep?.kind==='distance';
+      const angleStage=editStep?.kind==='angle';
+      const selectedShapes=shapesRef.current.filter(shape=>selectedIds.includes(shape.id));
+      let ghostShapes:Shape[]=[];
+      if(selectedShapes.length&&['move','copy','rotate','scale','stretch','mirror'].includes(editId)){
+        if((editId==='move'||editId==='copy'||editId==='stretch')&&pointStage&&baseValue){
+          const dx=cursor.x-baseValue.x,dy=cursor.y-baseValue.y;
+          if(editId==='stretch'){
+            const all=selectedShapes.flatMap(shape=>shape.points);
+            if(all.length){
+              const bounds={minX:Math.min(...all.map(p=>p.x)),minY:Math.min(...all.map(p=>p.y)),maxX:Math.max(...all.map(p=>p.x)),maxY:Math.max(...all.map(p=>p.y))};
+              ghostShapes=selectedShapes.map(shape=>({...shape,points:shape.points.map(p=>p.x>=bounds.minX&&p.x<=bounds.maxX&&p.y>=bounds.minY&&p.y<=bounds.maxY?{x:p.x+dx,y:p.y+dy}:p)}));
+            }
+          } else ghostShapes=selectedShapes.map(shape=>({...shape,points:shape.points.map(p=>({x:p.x+dx,y:p.y+dy}))}));
+        } else if(editId==='rotate'&&angleStage&&baseValue){
+          const angle=Math.atan2(cursor.y-baseValue.y,cursor.x-baseValue.x),cos=Math.cos(angle),sin=Math.sin(angle);
+          ghostShapes=selectedShapes.map(shape=>({...shape,points:shape.points.map(p=>{const x=p.x-baseValue.x,y=p.y-baseValue.y;return{x:baseValue.x+x*cos-y*sin,y:baseValue.y+x*sin+y*cos};})}));
+        } else if(editId==='scale'&&distanceStage&&baseValue){
+          const factor=Math.hypot(cursor.x-baseValue.x,cursor.y-baseValue.y);
+          if(factor>1e-9)ghostShapes=selectedShapes.map(shape=>({...shape,points:shape.points.map(p=>({x:baseValue.x+(p.x-baseValue.x)*factor,y:baseValue.y+(p.y-baseValue.y)*factor})),...(shape.radius!==undefined?{radius:shape.radius*factor}:{})}));
+        } else if(editId==='mirror'&&pointStage&&axisValue){
+          const dx=cursor.x-axisValue.x,dy=cursor.y-axisValue.y,len=Math.hypot(dx,dy);
+          if(len>1e-9){const ux=dx/len,uy=dy/len;ghostShapes=selectedShapes.map(shape=>({...shape,points:shape.points.map(p=>{const x=p.x-axisValue.x,y=p.y-axisValue.y,dot=x*ux+y*uy;return{x:axisValue.x+2*dot*ux-x,y:axisValue.y+2*dot*uy-y};})}));}
+        }
+      }
+      if(ghostShapes.length){
+        ctx.save();ctx.strokeStyle='#F5A623';ctx.lineWidth=1.6;ctx.setLineDash([5,4]);
+        for(const shape of ghostShapes){
+          ctx.beginPath();
+          if(shape.type==='circle'&&shape.points[0]&&(shape.radius??0)>0){
+            const center=worldToScreen(shape.points[0],width,height);ctx.arc(center.x,center.y,(shape.radius??0)*viewRef.current.scale,0,Math.PI*2);
+          }else if(shape.type==='polyline'&&shape.ellipse){
+            const center=worldToScreen(shape.ellipse.center,width,height);
+            ctx.ellipse(center.x,center.y,shape.ellipse.majorRadius*viewRef.current.scale,shape.ellipse.minorRadius*viewRef.current.scale,-shape.ellipse.rotationRad,0,Math.PI*2);
+          }else{
+            const points=shape.type==='rect'&&shape.points.length>=2?[shape.points[0],{x:shape.points[1].x,y:shape.points[0].y},shape.points[1],{x:shape.points[0].x,y:shape.points[1].y},shape.points[0]]:shape.points;
+            points.forEach((point,index)=>{const p=worldToScreen(point,width,height);if(index===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y);});
+            if(shape.type==='polyline'&&shape.closed)ctx.closePath();
+          }
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
     } else if (commandSession && cursor && commandSession.points.length > 0 && commandSession.command !== 'select') {
       const first = commandSession.points[0];
       const a = worldToScreen(first, width, height);
