@@ -1885,11 +1885,26 @@ test('OCCT staged commands accept mouse-picked text height and rotation angle', 
   await osnap.click();
   await expect(osnap).toHaveAttribute('aria-pressed','false');
 
+  // Read the viewport's actual world coordinates after each mouse click.
+  // Pixel-to-model scale varies with the project viewport zoom, so the test
+  // must compare the saved height with the measured world-space distance.
+  const readWorldPoint=async()=>{
+    const readout=shell.getByLabel('Drawing coordinate readout');
+    await expect(readout).toBeVisible();
+    const match=(await readout.innerText()).match(/X\\s+(-?\\d+(?:\\.\\d+)?)\\s*m\\s+Y\\s+(-?\\d+(?:\\.\\d+)?)\\s*m/);
+    expect(match,'world-coordinate readout should expose the pointer location').not.toBeNull();
+    return {x:Number(match[1]),y:Number(match[2])};
+  };
+
   // Text height is defined by the pointer distance from its insertion point.
   await command.fill('TEXT');await command.press('Enter');
   await canvas.click({position:{x:120,y:180}});
+  const textInsertion=await readWorldPoint();
   await expect(viewport).toContainText('Specify text height');
   await canvas.click({position:{x:126,y:180}});
+  const textHeightPoint=await readWorldPoint();
+  const measuredTextHeight=Math.hypot(textHeightPoint.x-textInsertion.x,textHeightPoint.y-textInsertion.y);
+  expect(measuredTextHeight).toBeGreaterThan(0);
   await expect(viewport).toContainText('Enter annotation text');
   await dynamic.fill('Mouse placed note');await dynamic.press('Enter');
   await expect(viewport).toContainText('TEXT: 1 OCCT drawing entity/entities committed.');
@@ -1916,7 +1931,7 @@ test('OCCT staged commands accept mouse-picked text height and rotation angle', 
   const entities=workspace.getSavedDocument('drawing')?.shapes??[];
   const note=entities.find(entity=>entity.annotation?.kind==='text');
   expect(note).toBeTruthy();
-  expect(note.annotation.height).toBeCloseTo(0.25,2);
+  expect(note.annotation.height).toBeCloseTo(measuredTextHeight,2);
   const line=entities.find(entity=>entity.type==='line'&&!entity.annotation);
   expect(line).toBeTruthy();
   const vector={x:line.points[1].x-line.points[0].x,y:line.points[1].y-line.points[0].y};
