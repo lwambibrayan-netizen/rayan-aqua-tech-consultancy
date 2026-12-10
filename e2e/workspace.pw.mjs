@@ -1891,7 +1891,7 @@ test('OCCT staged commands accept mouse-picked text height and rotation angle', 
   const readWorldPoint=async()=>{
     const readout=shell.getByLabel('Drawing coordinate readout');
     await expect(readout).toBeVisible();
-    const match=(await readout.innerText()).match(/X\\s+(-?\\d+(?:\\.\\d+)?)\\s*m\\s+Y\\s+(-?\\d+(?:\\.\\d+)?)\\s*m/);
+    const match=(await readout.innerText()).match(/X\s+(-?\d+(?:\.\d+)?)\s*m\s+Y\s+(-?\d+(?:\.\d+)?)\s*m/);
     expect(match,'world-coordinate readout should expose the pointer location').not.toBeNull();
     return {x:Number(match[1]),y:Number(match[2])};
   };
