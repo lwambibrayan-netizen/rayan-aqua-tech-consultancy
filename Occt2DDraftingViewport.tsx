@@ -1056,7 +1056,20 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       const pointValues = Object.values(drawingSession.values).flatMap(value => Array.isArray(value) ? value : [value])
         .filter((value): value is { x:number; y:number } => Boolean(value) && typeof value === 'object' && !Array.isArray(value) && 'x' in value && 'y' in value);
       const previous = pointValues[pointValues.length - 1];
-      if (stepDefinition?.kind === 'point' || (stepDefinition?.kind === 'distance' && (drawingSession.command.id === 'circle' || (drawingSession.command.id === 'rectangle' && (drawingSession.stepIndex === 1 || drawingSession.stepIndex === 2))))) {
+      const distanceOrigin = (() => {
+        if (stepDefinition?.kind !== 'distance') return null;
+        const values = drawingSession.values;
+        if (drawingSession.command.id === 'circle' && stepDefinition.key === 'radius') return values.center as {x:number;y:number} | undefined;
+        if (drawingSession.command.id === 'rectangle' && (stepDefinition.key === 'length' || stepDefinition.key === 'width')) return values.corner as {x:number;y:number} | undefined;
+        if (drawingSession.command.id === 'polygon' && stepDefinition.key === 'radius') return values.center as {x:number;y:number} | undefined;
+        if (drawingSession.command.id === 'ellipse' && stepDefinition.key === 'otherAxis') {
+          const a = values.axisStart as {x:number;y:number} | undefined;
+          const b = values.axisEnd as {x:number;y:number} | undefined;
+          return a && b ? {x:(a.x+b.x)/2,y:(a.y+b.y)/2} : null;
+        }
+        return null;
+      })();
+      if (stepDefinition?.kind === 'point' || (stepDefinition?.kind === 'distance' && distanceOrigin)) {
         const tracked = previous ? constrainPoint(previous, point, orthoEnabled, polarEnabled) : point;
         const nearest = objectSnapEnabled ? findObjectSnap(tracked, shapesRef.current as CanvasShape[], viewRef.current.scale, 12, previous) : null;
         if (nearest) point = nearest.point;
@@ -1071,13 +1084,13 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         cursorWorldRef.current = point;
         setCursorReadout(point);
         if (stepDefinition.kind === 'distance') {
-          const origin = (drawingSession.command.id === 'circle' ? drawingSession.values.center : drawingSession.values.corner) as { x:number; y:number };
-          if (!origin) { setStatus('Specify the first drawing point before entering a distance.'); return; }
+          const origin = distanceOrigin as { x:number; y:number } | null;
+          if (!origin) { setStatus('Specify the reference point before selecting a distance.'); return; }
           // RECTANG follows the CADCraft-style staged workflow: first corner,
           // horizontal length, then vertical width. A canvas click at the width
           // prompt must advance the active OCCT command instead of falling into
           // SELECT mode. Numeric width entry remains available in dynamic input.
-          const measured = drawingSession.command.id === 'rectangle' && drawingSession.stepIndex === 2
+          const measured = drawingSession.command.id === 'rectangle' && drawingSession.command.steps[drawingSession.stepIndex]?.key === 'width'
             ? Math.abs(point.y-origin.y)
             : Math.hypot(point.x-origin.x,point.y-origin.y);
           advanceDrawingCommand(String(measured));
