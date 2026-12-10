@@ -1639,8 +1639,14 @@ test('OCCT MOVE and COPY preserve source geometry and apply exact base-to-target
   expect(lines).toHaveLength(2);
   const ordered=lines.map(shape=>shape.points).sort((a,b)=>a[0].x-b[0].x);
   const moved=ordered[0],copied=ordered[1];
-  expect(copied[0].x-moved[0].x).toBeCloseTo(moved[1].x-moved[0].x,5);
-  expect(copied[0].y-moved[0].y).toBeCloseTo(moved[1].y-moved[0].y,5);
+  // COPY was specified from canvas (140,140) to (160,160): a 20 px
+  // right/down vector. The original test incorrectly compared this offset
+  // with the source line's 48 px length, expecting 1 unit instead of 20/48.
+  // At the unchanged 48 px/unit viewport scale, the exact world vector is
+  // (+20/48, -20/48); verify the persisted copy against that input vector.
+  const expectedCopyOffset=20/48;
+  expect(copied[0].x-moved[0].x).toBeCloseTo(expectedCopyOffset,5);
+  expect(copied[0].y-moved[0].y).toBeCloseTo(-expectedCopyOffset,5);
 });
 
 
