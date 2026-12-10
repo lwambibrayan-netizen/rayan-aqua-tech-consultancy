@@ -1633,6 +1633,9 @@ test('OCCT MOVE and COPY preserve source geometry and apply exact base-to-target
   await expect(viewport).toContainText('2 entities');
 
   await command.fill('QSAVE');await command.press('Enter');
+  // QSAVE crosses the iframe-to-parent persistence bridge; wait for the saved
+  // document snapshot instead of reading the previous asynchronous snapshot.
+  await expect.poll(()=>workspace.getSavedDocument('drawing')?.shapes?.length??0,{timeout:30_000}).toBe(2);
   const drawing=workspace.getSavedDocument('drawing');
   const entities=drawing?.shapes??drawing?.entities??[];
   const lines=entities.filter(shape=>shape.type==='line'&&shape.points?.length===2);
