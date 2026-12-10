@@ -1857,3 +1857,57 @@ test('OCCT CIRCLE supports AutoCAD 2-point and 3-point construction methods', as
   expect(circles[1].points[0].y).toBeCloseTo(0,5);
   expect(circles[1].radius).toBeCloseTo(1,5);
 });
+
+
+test('OCCT staged commands accept mouse-picked text height and rotation angle', async ({page}) => {
+  test.setTimeout(180_000);
+  const workspace=await prepareWorkspace(page);
+  await page.goto('/?cadEngine=occt');
+  await page.getByRole('button',{name:/Projects/}).first().click();
+  await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
+  await page.getByRole('button',{name:/CAD & 3D workspace/}).click();
+  const shell=page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const viewport=shell.locator('#vp [data-aquacad-occt-viewport="true"]');
+  const canvas=viewport.locator('canvas[aria-label="Open CASCADE 2D model space"]');
+  const command=shell.locator('#ci');
+  const dynamic=shell.getByLabel('Dynamic coordinate or polar input');
+  await expect(canvas).toBeVisible();
+  await expect(viewport).toContainText('OCCT kernel ready',{timeout:90_000});
+
+  // Text height is defined by the pointer distance from its insertion point.
+  await command.fill('TEXT');await command.press('Enter');
+  await canvas.click({position:{x:120,y:180}});
+  await expect(viewport).toContainText('Specify text height');
+  await canvas.click({position:{x:132,y:180}});
+  await expect(viewport).toContainText('Enter annotation text');
+  await dynamic.fill('Mouse placed note');await dynamic.press('Enter');
+  await expect(viewport).toContainText('TEXT: 1 OCCT drawing entity/entities committed.');
+
+  // Create a line, select it with a mouse click, then set ROTATE's angle
+  // with the pointer rather than typing a numeric angle.
+  await command.fill('LINE');await command.press('Enter');
+  await canvas.click({position:{x:120,y:120}});
+  await canvas.click({position:{x:168,y:120}});
+  await dynamic.press('Enter');
+  await expect(viewport).toContainText('2 entities');
+  await command.fill('SELECT');await command.press('Enter');
+  await canvas.click({position:{x:144,y:120}});
+  await expect(viewport).toContainText('1 object(s) selected.');
+  await command.fill('ROTATE');await command.press('Enter');
+  await expect(viewport).toContainText('Specify base point');
+  await canvas.click({position:{x:120,y:120}});
+  await expect(viewport).toContainText('Specify rotation angle');
+  await canvas.click({position:{x:120,y:72}});
+  await expect(viewport).toContainText('ROTATE completed');
+
+  await command.fill('QSAVE');await command.press('Enter');
+  await expect.poll(()=>workspace.getSavedDocument('drawing')?.shapes?.length??0,{timeout:30_000}).toBe(2);
+  const entities=workspace.getSavedDocument('drawing')?.shapes??[];
+  const note=entities.find(entity=>entity.annotation?.kind==='text');
+  expect(note).toBeTruthy();
+  expect(note.annotation.height).toBeCloseTo(0.25,2);
+  const line=entities.find(entity=>entity.type==='line'&&!entity.annotation);
+  expect(line).toBeTruthy();
+  const vector={x:line.points[1].x-line.points[0].x,y:line.points[1].y-line.points[0].y};
+  expect(Math.abs(vector.y)).toBeGreaterThan(Math.abs(vector.x)*0.99);
+});
