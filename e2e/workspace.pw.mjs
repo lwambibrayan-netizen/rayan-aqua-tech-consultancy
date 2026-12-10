@@ -1881,7 +1881,7 @@ test('OCCT staged commands accept mouse-picked text height and rotation angle', 
   await command.fill('TEXT');await command.press('Enter');
   await canvas.click({position:{x:120,y:180}});
   await expect(viewport).toContainText('Specify text height');
-  await canvas.click({position:{x:132,y:180}});
+  await canvas.click({position:{x:126,y:180}});
   await expect(viewport).toContainText('Enter annotation text');
   await dynamic.fill('Mouse placed note');await dynamic.press('Enter');
   await expect(viewport).toContainText('TEXT: 1 OCCT drawing entity/entities committed.');
