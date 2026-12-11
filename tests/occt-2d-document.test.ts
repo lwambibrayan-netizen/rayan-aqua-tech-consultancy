@@ -81,6 +81,16 @@ describe('OCCT 2D serializable document', () => {
     expect(redoOcct2DDocument(restored).blocks?.PUMP_SYMBOL?.[0].points[1].x).toBe(2);
   });
 
+  it('persists paper layouts, plot settings, constraints and xrefs through commit, undo, redo and restore', () => {
+    const first=createOcct2DDocumentStore([line('l1')]);
+    const services={layouts:[{id:'layout',name:'A3',sheet:'A3' as const,orientation:'landscape' as const,widthMm:420,heightMm:297,marginMm:10,viewports:[{id:'vp',name:'Main',xMm:20,yMm:20,widthMm:380,heightMm:257,center:{x:0,y:0},scale:100,rotationDeg:0,locked:true,visible:true}]}],plotSettings:[{layoutId:'layout',device:'PDF' as const,paperUnits:'mm' as const,scale:'1:1' as const,lineweights:true,monochrome:false,fitToPage:false}],constraints:[{id:'fixed',kind:'fixed' as const,a:'node-1',point:{x:0,y:0}}],xrefs:[{id:'xref',name:'base',source:'base.dxf',status:'resolved' as const,revision:'r1',visible:true,locked:true,insertion:{x:0,y:0},scale:{x:1,y:1},rotationDeg:0}]};
+    const withServices={...first,services};
+    const edited=commitOcct2DEntities(withServices,[line('l1'),line('l2')]);
+    const restored=restoreOcct2DDocumentStore(undoOcct2DDocument(edited));
+    expect(restored.services).toEqual(services);
+    expect(redoOcct2DDocument(restored).services?.xrefs[0].revision).toBe('r1');
+  });
+
   it('restores a persisted document with undo and redo snapshots intact', () => {
     const first = createOcct2DDocumentStore([line('l1')]);
     const edited = commitOcct2DEntities(first, [line('l1'), line('l2', 2)]);
