@@ -11,7 +11,7 @@ import { commitOcct2DEntities, createOcct2DDocumentStore, redoOcct2DDocument, un
 import { moveDraftEntities, copyDraftEntities, rotateDraftEntities, mirrorDraftEntities, scaleDraftEntities, rectangularArrayDraftEntities, polarArrayDraftEntities, pathArrayDraftEntities, stretchDraftEntities, joinDraftEntities, explodeDraftEntities, offsetDraftLine, trimDraftLine, extendDraftLine, extendDraftLineToBoundary, eraseDraftEntities, type DraftEntity } from './occt-cad-edit-operations';
 import { filletPolylineCorner, chamferPolylineCorner } from './cad-editing';
 import { cadLayerDashPattern, cadLayerOpacity, cadLayerStrokeWidth } from './occt-cad-layer-rendering';
-import { clientToCanvas, adaptiveGrid, canvasToWorld, constrainPoint, findObjectSnap, fitViewToShapes, parseDynamicInput, selectAtCanvasPoint, selectAtPoint, selectByCanvasWindow, selectByWindow, worldToCanvas, zoomAt, type CanvasShape } from './occt-cad-canvas-core';
+import { clientToCanvas, adaptiveGrid, canvasToWorld, constrainPoint, findObjectSnap, fitViewToShapes, parseDynamicInput, selectAtCanvasPoint, selectAtPoint, selectByCanvasWindow, selectByFence, selectByLasso, selectByWindow, worldToCanvas, zoomAt, type CanvasShape } from './occt-cad-canvas-core';
 type Shape = { id: string; type: 'line' | 'polyline' | 'rect' | 'circle'; points: Occt2DPoint[]; radius?: number; bulges?: number[]; ellipse?: {center:Occt2DPoint;majorRadius:number;minorRadius:number;rotationRad:number}; layer: string; closed?: boolean; annotation?: {kind:'text'|'dimension'|'leader';text:string;height:number;rotation?:number}; };
 
 type Props = {
@@ -180,6 +180,17 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     if (result.status === 'error') {
       aquaSessionRef.current = session;
       setStatus(result.message);
+      return true;
+    }
+    if(result.commandId==='fence'||result.commandId==='lasso'){
+      const rawPoints=Array.isArray(result.values.points)?result.values.points:[];
+      const points=rawPoints.filter((value):value is {x:number;y:number}=>Boolean(value)&&typeof value==='object'&&!Array.isArray(value)&&'x'in value&&'y'in value&&Number.isFinite((value as {x:number;y:number}).x)&&Number.isFinite((value as {x:number;y:number}).y));
+      if(points.length<(result.commandId==='fence'?2:3)){setStatus(result.commandId.toUpperCase()+': specify at least '+(result.commandId==='fence'?2:3)+' points.');return true;}
+      const ids=result.commandId==='fence'?selectByFence(shapesRef.current as CanvasShape[],points):selectByLasso(shapesRef.current as CanvasShape[],points);
+      ids.forEach(id=>selectedIdsRef.current.add(id));
+      setSelectionVersion(value=>value+1);
+      targetWindow.parent.postMessage({type:'AQUACAD_SELECTION_SYNC',selectedIds:[...selectedIdsRef.current]},window.location.origin);
+      setStatus((result.commandId==='fence'?'FENCE':'LASSO')+' selected '+ids.length+' object(s).');
       return true;
     }
     if (['move','copy','rotate','mirror','scale','stretch','array','polararray','patharray','offset','trim','extend','fillet','chamfer','erase','join','explode'].includes(result.commandId)) {
@@ -496,6 +507,13 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       selectedIdsRef.current.clear();setSelectionVersion(value=>value+1);
       targetWindow.parent.postMessage({type:'AQUACAD_SELECTION_SYNC',selectedIds:[]},window.location.origin);
       setStatus('Selection cleared.');return;
+    }
+    if(definition?.id==='fence'||definition?.id==='lasso'){
+      aquaSessionRef.current=beginAquaCadCommand(definition);
+      commandSessionRef.current=null;editSessionRef.current=null;
+      toolRef.current='select';setTool('select');setDynamicEntry('');
+      setStatus(definition.steps[0].prompt+' — press Enter to finish.');
+      return;
     }
     if (definition?.id === 'measure' && args.length === 0) {
       aquaSessionRef.current = beginAquaCadCommand(definition);
@@ -1035,7 +1053,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
           : rawB;
         ctx.save();
         ctx.strokeStyle = '#F5A623'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]); ctx.beginPath();
-        if (['line','polyline','spline'].includes(aquaSession.command.id)) {
+        if (['line','polyline','spline','fence','lasso'].includes(aquaSession.command.id)) {
           preview.forEach((point,index)=>{const p=worldToScreen(point,width,height);if(index===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y);});
         } else if (aquaSession.command.id === 'rectangle') {
           ctx.rect(a.x,a.y,b.x-a.x,b.y-a.y);

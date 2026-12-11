@@ -333,3 +333,41 @@ export function selectByWindow(shapes: readonly CanvasShape[], a: CanvasPoint, b
     return lineSegments.some(([p, q]) => inside(p) || inside(q) || edges.some(([r, t]) => intersection(p, q, r, t) !== null));
   }).map(shape => shape.id);
 }
+
+/** Select every entity crossed by a two-or-more-point fence path. */
+export function selectByFence(shapes:readonly CanvasShape[],fence:readonly CanvasPoint[]):string[]{
+  if(fence.length<2)return[];
+  const fenceSegments:Array<[CanvasPoint,CanvasPoint]>=fence.slice(1).map((point,index)=>[fence[index],point]);
+  const pointSegmentDistance=(p:CanvasPoint,a:CanvasPoint,b:CanvasPoint)=>distance(project(p,a,b),p);
+  return shapes.filter(shape=>{
+    if(shape.type==='circle'&&shape.points[0]){
+      const center=shape.points[0],radius=shape.radius??0;
+      return fenceSegments.some(([a,b])=>pointSegmentDistance(center,a,b)<=radius+EPS);
+    }
+    return segments(shape).some(([a,b])=>fenceSegments.some(([c,d])=>intersection(a,b,c,d)!==null));
+  }).map(shape=>shape.id);
+}
+/** Crossing lasso selection: geometry inside the polygon or crossing its boundary is selected. */
+export function selectByLasso(shapes:readonly CanvasShape[],polygon:readonly CanvasPoint[]):string[]{
+  if(polygon.length<3)return[];
+  const edges:Array<[CanvasPoint,CanvasPoint]>=polygon.map((point,index)=>[point,polygon[(index+1)%polygon.length]]);
+  const inside=(point:CanvasPoint)=>{
+    let hit=false;
+    for(let i=0,j=polygon.length-1;i<polygon.length;j=i++){
+      const a=polygon[i],b=polygon[j];
+      if(((a.y>point.y)!==(b.y>point.y))&&(point.x<(b.x-a.x)*(point.y-a.y)/(b.y-a.y)+a.x))hit=!hit;
+    }
+    return hit;
+  };
+  const pointSegmentDistance=(p:CanvasPoint,a:CanvasPoint,b:CanvasPoint)=>distance(project(p,a,b),p);
+  return shapes.filter(shape=>{
+    if(shape.type==='circle'&&shape.points[0]){
+      const center=shape.points[0],radius=shape.radius??0;
+      return inside(center)||edges.some(([a,b])=>pointSegmentDistance(center,a,b)<=radius+EPS)||polygon.some(point=>distance(point,center)<=radius+EPS);
+    }
+    const entitySegments=segments(shape);
+    if(shape.points.some(inside))return true;
+    if(entitySegments.some(([a,b])=>edges.some(([c,d])=>intersection(a,b,c,d)!==null)))return true;
+    return false;
+  }).map(shape=>shape.id);
+}

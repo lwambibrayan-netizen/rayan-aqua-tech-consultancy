@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  adaptiveGrid, clientToCanvas, canvasToWorld, constrainPoint, findObjectSnap, fitViewToShapes, parseDynamicInput, selectAtCanvasPoint, selectAtPoint, selectByCanvasWindow, selectByWindow, worldToCanvas, zoomAt,
+  adaptiveGrid, clientToCanvas, canvasToWorld, constrainPoint, findObjectSnap, fitViewToShapes, parseDynamicInput, selectAtCanvasPoint, selectAtPoint, selectByCanvasWindow, selectByFence, selectByLasso, selectByWindow, worldToCanvas, zoomAt,
   type CanvasShape,
 } from '../occt-cad-canvas-core';
 
@@ -132,6 +132,19 @@ describe('OCCT CAD canvas coordinate and interaction core', () => {
     expect(crossing).toContain('circle-a');
     expect(selectAtPoint(shapes, { x: 5, y: 0.01 }, 100)).toContain('line-a');
     expect(selectAtPoint(shapes, { x: 20, y: 0 }, 100)).toContain('circle-a');
+  });
+  it('selects entities crossed by a multi-segment fence path',()=>{
+    const path:CanvasPoint[]=[{x:4,y:-2},{x:4,y:2},{x:6,y:2},{x:6,y:-2}];
+    expect(selectByFence(shapes,path)).toContain('line-a');
+    expect(selectByFence(shapes,path)).toContain('line-b');
+    expect(selectByFence(shapes,[])).toEqual([]);
+  });
+  it('selects entities inside or crossing a lasso polygon',()=>{
+    const polygon:CanvasPoint[]=[{x:3,y:-2},{x:8,y:-2},{x:8,y:2},{x:3,y:2}];
+    expect(selectByLasso(shapes,polygon)).toContain('line-a');
+    expect(selectByLasso(shapes,polygon)).toContain('line-b');
+    expect(selectByLasso(shapes,polygon)).not.toContain('circle-a');
+    expect(selectByLasso(shapes,[])).toEqual([]);
   });
   it('selects a dynamic-input line using the viewport world-space drag rectangle', () => {
     const dynamicLine: CanvasShape = { id: 'dynamic-line', type: 'line', points: [{ x: 1, y: 1 }, { x: 2, y: 1 }] };

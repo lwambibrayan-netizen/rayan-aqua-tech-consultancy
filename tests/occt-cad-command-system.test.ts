@@ -22,6 +22,19 @@ describe('AquaCAD staged command interpreter', () => {
     expect(resolveAquaCadCommand('not-a-command')).toBeNull();
   });
 
+  it('exposes fence and lasso selection commands as repeatable point workflows',()=>{
+    for(const name of ['FENCE','LASSO']){
+      const definition=resolveAquaCadCommand(name);
+      expect(definition?.category).toBe('select');
+      expect(definition?.steps[0]).toMatchObject({kind:'point',repeat:true});
+      let session=beginAquaCadCommand(name);
+      const first=advanceAquaCadCommand(session,'0,0');
+      expect(first.status).toBe('prompt');
+      if(first.status!=='prompt')throw new Error('Expected another selection-path point.');
+      session=first.session;
+      expect(advanceAquaCadCommand(session,'ENTER')).toMatchObject({status:'complete',commandId:name.toLowerCase()});
+    }
+  });
   it('advances a line prompt through multiple vertices and finishes on Enter', () => {
     let session=beginAquaCadCommand('LINE');
     let result=advanceAquaCadCommand(session,'0,0');
