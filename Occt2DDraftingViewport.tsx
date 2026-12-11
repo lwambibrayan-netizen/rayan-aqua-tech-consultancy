@@ -67,6 +67,17 @@ function applyDocumentConstraints(shapes:readonly Shape[],constraints:readonly C
 }
 
 
+
+function toCadPlotEntities(shapes:readonly Shape[]):CadPlotEntity[]{
+ return shapes.filter(shape=>!shape.id.startsWith('water-')).map(shape=>{
+  if(shape.annotation)return{id:shape.id,type:'text' as const,points:[shape.points[0]],text:shape.annotation.text,height:shape.annotation.height,rotationDeg:(shape.annotation.rotation??0)*180/Math.PI,layer:shape.layer};
+  if(shape.type==='circle')return{id:shape.id,type:'circle' as const,points:[shape.points[0]],radius:shape.radius??0.01,layer:shape.layer};
+  if(shape.type==='rect')return{id:shape.id,type:'rect' as const,points:[shape.points[0],shape.points[1]] as const,layer:shape.layer};
+  if(shape.type==='line')return{id:shape.id,type:'line' as const,points:[shape.points[0],shape.points[1]] as const,layer:shape.layer};
+  return{id:shape.id,type:'polyline' as const,points:shape.points,closed:shape.closed,layer:shape.layer};
+ });
+}
+
 function xrefAnnotationShapes(annotation:DraftAnnotation):Shape[]{
  const textShape=(id:string,at:Occt2DPoint,text:string,height:number,rotation=0):Shape=>({id,type:'line',points:[at,{x:at.x+0.0001,y:at.y}],layer:annotation.layer,annotation:{kind:'text',text,height,rotation}});
  const line=(id:string,a:Occt2DPoint,b:Occt2DPoint):Shape=>({id,type:'line',points:[a,b],layer:annotation.layer});
@@ -826,6 +837,18 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         const next=upsertPaperLayout(services,{...layout,viewports:layout.viewports.map(item=>item.id===viewportId?{...item,scale}:item)});
         documentStoreRef.current={...documentStoreRef.current,services:next};onSave(documentStoreRef.current);setStatus('Viewport scale updated.');return;
       }
+      if(action==='PREVIEW'){
+        const requested=args.slice(1).join(' ').trim(),layout=services.layouts.find(item=>item.id===requested||item.name.toLowerCase()===requested.toLowerCase())??services.layouts.find(item=>item.id===services.activeLayoutId)??services.layouts[0];
+        if(!layout){setStatus('LAYOUT PREVIEW: create a paper layout first.');return;}
+        const entities=toCadPlotEntities(shapesRef.current),all=entities.flatMap(entity=>entity.points),minX=all.length?Math.min(...all.map(point=>point.x)):0,maxX=all.length?Math.max(...all.map(point=>point.x)):10,minY=all.length?Math.min(...all.map(point=>point.y)):0,maxY=all.length?Math.max(...all.map(point=>point.y)):10;
+        const radius=entities.reduce((value,entity)=>Math.max(value,entity.radius??0),0),width=Math.max(maxX-minX+2*radius,0.1),height=Math.max(maxY-minY+2*radius,0.1);
+        const previewLayout={...layout,viewports:layout.viewports.map((viewport,index)=>index===0?{...viewport,center:{x:(minX+maxX)/2,y:(minY+maxY)/2},scale:fitViewportScale(width,height,viewport.widthMm,viewport.heightMm)}:viewport)};
+        const styles=Object.fromEntries(Object.entries(layersRef.current).map(([name,style])=>[name,{visible:style.visible&&!style.frozen,plot:style.plot,color:style.color,lineWeightMm:style.lineWeightMm}]));
+        const svg=renderCadLayoutSvg(previewLayout,entities,createPlotSettings(previewLayout,'SVG',{fitToPage:true}),styles),url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));
+        const popup=targetWindow.open(url,'_blank');
+        if(!popup){URL.revokeObjectURL(url);setStatus('LAYOUT PREVIEW was blocked by the browser. Allow pop-ups for this workspace and retry.');return;}
+        targetWindow.setTimeout(()=>URL.revokeObjectURL(url),60000);setStatus('Paper-space preview opened for '+layout.name+'.');return;
+      }
       if(action==='TITLE'){
         const [layoutName,title,project,drawnBy,drawingNumber,revision]=args.slice(1).join(' ').split('|').map(value=>value.trim());
         const layout=services.layouts.find(item=>item.id===layoutName||item.name.toLowerCase()===layoutName?.toLowerCase());
@@ -845,7 +868,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         documentStoreRef.current={...documentStoreRef.current,services:next};onSave(documentStoreRef.current);
         setStatus('Viewport geometry and scale updated for '+layout.name+'.');return;
       }
-      setStatus('LAYOUT actions: LIST, NEW, SET, DELETE, VIEWPORT, ADDVIEWPORT, DELETEVIEWPORT, VIEWPORTSCALE, TITLE.');return;
+      setStatus('LAYOUT actions: LIST, NEW, SET, DELETE, VIEWPORT, ADDVIEWPORT, DELETEVIEWPORT, VIEWPORTSCALE, TITLE, PREVIEW.');return;
     }
 
     if(definition?.id==='xref'){
@@ -1062,13 +1085,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
           const scale=fitViewportScale(width,height,viewport.widthMm,viewport.heightMm);
           layout={...layout,viewports:[{...viewport,center:{x:(minX+maxX)/2,y:(minY+maxY)/2},scale}]};
         }
-        const entities:CadPlotEntity[]=shapesRef.current.filter(shape=>!shape.id.startsWith('water-')).map(shape=>{
-          if(shape.annotation)return{id:shape.id,type:'text' as const,points:[shape.points[0]],text:shape.annotation.text,height:shape.annotation.height,rotationDeg:(shape.annotation.rotation??0)*180/Math.PI,layer:shape.layer};
-          if(shape.type==='circle')return{id:shape.id,type:'circle' as const,points:[shape.points[0]],radius:shape.radius??0.01,layer:shape.layer};
-          if(shape.type==='rect')return{id:shape.id,type:'rect' as const,points:[shape.points[0],shape.points[1]] as const,layer:shape.layer};
-          if(shape.type==='line')return{id:shape.id,type:'line' as const,points:[shape.points[0],shape.points[1]] as const,layer:shape.layer};
-          return{id:shape.id,type:'polyline' as const,points:shape.points,closed:shape.closed,layer:shape.layer};
-        });
+        const entities=toCadPlotEntities(shapesRef.current);
         const layerStyles=Object.fromEntries(Object.entries(layersRef.current).map(([name,style])=>[name,{visible:style.visible&&!style.frozen,plot:style.plot,color:style.color,lineWeightMm:style.lineWeightMm}]));
         let services=currentServices??{layouts:[],plotSettings:[],constraints:[],xrefs:[]};
         if(!savedLayout)services=upsertPaperLayout(services,layout);
