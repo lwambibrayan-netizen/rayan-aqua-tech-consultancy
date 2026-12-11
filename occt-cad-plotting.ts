@@ -35,7 +35,10 @@ function svgEntity(entity:CadPlotEntity,layout:CadPaperLayout,v:CadPaperLayout['
  const weight=settings.lineweights?(layers[entity.layer]?.lineWeightMm??0.18):0.18;
  const common=`fill="none" stroke="${color}" stroke-width="${fmt(weight)}" vector-effect="none"`;
  if(entity.type==='line')return `<path ${common} d="M ${fmt(pts[0].x)} ${fmt(pts[0].y)} L ${fmt(pts[1].x)} ${fmt(pts[1].y)}"/>`;
- if(entity.type==='rect')return `<rect ${common} x="${fmt(Math.min(pts[0].x,pts[1].x))}" y="${fmt(Math.min(pts[0].y,pts[1].y))}" width="${fmt(Math.abs(pts[1].x-pts[0].x))}" height="${fmt(Math.abs(pts[1].y-pts[0].y))}"/>`;
+ if(entity.type==='rect'){
+  const corners=[pts[0],{x:pts[1].x,y:pts[0].y},pts[1],{x:pts[0].x,y:pts[1].y}];
+  return `<path ${common} d="M ${corners.map(p=>fmt(p.x)+' '+fmt(p.y)).join(' L ')} Z"/>`;
+ }
  if(entity.type==='circle'){
   const center=pts[0],radius=entity.radius*1000/v.scale;
   return `<circle ${common} cx="${fmt(center.x)}" cy="${fmt(center.y)}" r="${fmt(radius)}"/>`;
@@ -103,7 +106,10 @@ export function renderCadLayoutPdf(layout:CadPaperLayout,entities:readonly CadPl
    const lw=settings.lineweights?(layers[entity.layer]?.lineWeightMm??0.18):0.18;
    ops.push(`${color} RG ${fmt(lw*72/25.4)} w`);
    if(entity.type==='line')ops.push(pdfPathPoint(p[0],pageH)+' m '+pdfPathPoint(p[1],pageH)+' l S');
-   else if(entity.type==='rect'){const x=Math.min(p[0].x,p[1].x),y=Math.min(p[0].y,p[1].y),ww=Math.abs(p[1].x-p[0].x),hh=Math.abs(p[1].y-p[0].y);ops.push(`${fmt(x*72/25.4)} ${fmt(pageH-(y+hh)*72/25.4)} ${fmt(ww*72/25.4)} ${fmt(hh*72/25.4)} re S`);}
+    else if(entity.type==='rect'){
+     const corners=[p[0],{x:p[1].x,y:p[0].y},p[1],{x:p[0].x,y:p[1].y}];
+     ops.push(pdfPathPoint(corners[0],pageH)+' m '+corners.slice(1).map(point=>pdfPathPoint(point,pageH)+' l').join(' ')+' h S');
+    }
    else if(entity.type==='circle'){
     const cx=p[0].x*72/25.4,cy=pageH-p[0].y*72/25.4,r=entity.radius*1000/v.scale*72/25.4,k=r*0.5522847498;
     ops.push(`${fmt(cx+r)} ${fmt(cy)} m ${fmt(cx+r)} ${fmt(cy+k)} ${fmt(cx+k)} ${fmt(cy+r)} ${fmt(cx)} ${fmt(cy+r)} c ${fmt(cx-k)} ${fmt(cy+r)} ${fmt(cx-r)} ${fmt(cy+k)} ${fmt(cx-r)} ${fmt(cy)} c ${fmt(cx-r)} ${fmt(cy-k)} ${fmt(cx-k)} ${fmt(cy-r)} ${fmt(cx)} ${fmt(cy-r)} c ${fmt(cx+k)} ${fmt(cy-r)} ${fmt(cx+r)} ${fmt(cy-k)} ${fmt(cx+r)} ${fmt(cy)} c S`);
