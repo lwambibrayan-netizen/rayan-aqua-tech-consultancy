@@ -1181,7 +1181,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       publish(shapesRef.current.filter(shape => shape.id.startsWith('water-')));
       setStatus('Drawing entities cleared.'); return;
     }
-    if ((command === 'ZOOM' || command === 'ZOOMEXTENTS') && ['E', 'A'].includes((args[0] || 'E').toUpperCase())) {
+    if (['ZOOM','ZOOMEXTENTS','ZE','ZEXTENTS'].includes(command) && (!args.length||['E','A','EXTENTS'].includes((args[0]||'').toUpperCase()))) {
       const canvas = canvasRef.current;
       viewRef.current = fitViewToShapes(shapesRef.current as CanvasShape[], canvas?.clientWidth || 800, canvas?.clientHeight || 600);
       setStatus('Zoom extents applied.'); setSelectionVersion(value => value + 1); return;
