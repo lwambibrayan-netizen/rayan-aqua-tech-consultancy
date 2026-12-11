@@ -1165,7 +1165,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
           layout={...layout,viewports:[{...viewport,center:{x:(minX+maxX)/2,y:(minY+maxY)/2},scale}]};
         }
         const entities=toCadPlotEntities(shapesRef.current);
-        const layerStyles=Object.fromEntries(Object.entries(layersRef.current).map(([name,style])=>[name,{visible:style.visible&&!style.frozen,plot:style.plot,color:style.color,lineWeightMm:style.lineWeightMm,transparency:style.transparency}]));
+        const layerStyles=Object.fromEntries(Object.entries(layersRef.current).map(([name,style])=>[name,{visible:style.visible&&!style.frozen,plot:style.plot,color:style.color,lineWeightMm:style.lineWeightMm,lineType:style.lineType,transparency:style.transparency}]));
         let services=currentServices??{layouts:[],plotSettings:[],constraints:[],xrefs:[]};
         if(!savedLayout)services=upsertPaperLayout(services,layout);
         const savedSettings=services.plotSettings.find(item=>item.layoutId===layout.id);
