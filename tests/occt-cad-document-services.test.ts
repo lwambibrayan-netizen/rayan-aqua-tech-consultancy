@@ -36,4 +36,12 @@ describe('OCCT document services',()=>{
   expect(result[0].radius).toBe(4);
  });
 
+
+ it('solves tangent circle-to-line constraints and concentric centres',()=>{
+  const tangent=solveCadConstraints([{id:'circle:0',point:{x:4,y:2},radius:2},{id:'line:0',point:{x:0,y:0}},{id:'line:1',point:{x:10,y:0}}],[{id:'t',kind:'tangent',a:'circle:0',b:'line:0',c:'line:1'}]);
+  expect(Math.abs(tangent[0].point.y)).toBeCloseTo(2);
+  const concentric=solveCadConstraints([{id:'a:0',point:{x:0,y:0}},{id:'b:0',point:{x:4,y:5}}],[{id:'c',kind:'coincident',a:'a:0',b:'b:0'}]);
+  expect(concentric[0].point).toEqual(concentric[1].point);
+ });
+
 });

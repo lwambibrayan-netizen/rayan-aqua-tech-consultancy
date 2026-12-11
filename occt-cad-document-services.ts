@@ -23,6 +23,7 @@ export type CadConstraint =
  | Readonly<{id:string;kind:'fixed';a:string;point:CadPoint}>
  | Readonly<{id:string;kind:'distance';a:string;b:string;value:number}>
  | Readonly<{id:string;kind:'radius';a:string;value:number}>
+ | Readonly<{id:string;kind:'tangent';a:string;b:string;c:string}>
  | Readonly<{id:string;kind:'angle';a:string;b:string;degrees:number}>
  | Readonly<{id:string;kind:'parallel'|'perpendicular'|'equal';a:string;b:string;c:string;d:string}>;
 export type CadConstraintPoint = Readonly<{id:string;point:CadPoint;radius?:number}>;
@@ -69,6 +70,7 @@ export function validateCadDocumentServices(value:CadDocumentServices):void{
   if(!c.id.trim())throw new Error('Constraint ID is required.');
   if(('a'in c)&&!c.a.trim())throw new Error('Constraint point reference is required.');
   if('b' in c && !c.b.trim())throw new Error('Constraint point reference is required.');
+  if(c.kind==='tangent'&&!c.c.trim())throw new Error('Tangent constraint requires circle centre and two line endpoints.');
   if((c.kind==='parallel'||c.kind==='perpendicular'||c.kind==='equal')&&(!c.c.trim()||!c.d.trim()))throw new Error('Four point references are required for segment constraints.');
   if(('value'in c)&&(!finite(c.value)||c.value<0||(c.kind==='radius'&&c.value<=0)))throw new Error('Constraint value must be finite and non-negative; radius must be positive.');
   if(c.kind==='fixed'&&!point(c.point))throw new Error('Fixed constraint point must be finite.');
@@ -108,6 +110,7 @@ export function solveCadConstraints(points:readonly CadConstraintPoint[],constra
   if(c.kind==='fixed')return dist(get(c.a),c.point);
   const a=get(c.a);
   if(c.kind==='radius'){if(a.radius===undefined)throw new Error('Radius constraint requires a circle centre point: '+c.a);return Math.abs(a.radius-c.value);}
+  if(c.kind==='tangent'){const b=get(c.b),end=get(c.c),dx=end.x-b.x,dy=end.y-b.y,len=Math.hypot(dx,dy);if(a.radius===undefined||len<=tolerance)throw new Error('TANGENT requires a circle centre with radius and a non-zero line.');return Math.abs(Math.abs((dx*(a.y-b.y)-dy*(a.x-b.x))/len)-a.radius);}
   const b=get(c.b);
   if(c.kind==='coincident')return dist(a,b);
   if(c.kind==='horizontal')return Math.abs(a.y-b.y);
@@ -132,6 +135,7 @@ export function solveCadConstraints(points:readonly CadConstraintPoint[],constra
   for(const c of constraints){
    if(c.kind==='fixed'){set(get(c.a),c.point);continue;}
    if(c.kind==='radius'){const circle=get(c.a);if(circle.radius===undefined)throw new Error('Radius constraint requires a circle centre point: '+c.a);circle.radius=c.value;continue;}
+   if(c.kind==='tangent'){const center=get(c.a),start=get(c.b),end=get(c.c),dx=end.x-start.x,dy=end.y-start.y,len=Math.hypot(dx,dy);if(center.radius===undefined||len<=tolerance)throw new Error('TANGENT requires a circle centre with radius and a non-zero line.');const signed=(dx*(center.y-start.y)-dy*(center.x-start.x))/len,side=signed<0?-1:1,nx=-dy/len,ny=dx/len,projection={x:center.x-nx*signed,y:center.y-ny*signed},target={x:projection.x+nx*side*center.radius,y:projection.y+ny*side*center.radius};if(fixed.has(c.a)){if(dist(center,target)>tolerance)throw new Error('Constraint conflict: fixed circle centre cannot satisfy TANGENT.');}else set(center,target);continue;}
    const a=get(c.a),b=get(c.b),aFixed=fixed.has(c.a),bFixed=fixed.has(c.b);
    if(c.kind==='coincident'){
     const target=aFixed?{...a}:bFixed?{...b}:{x:(a.x+b.x)/2,y:(a.y+b.y)/2};

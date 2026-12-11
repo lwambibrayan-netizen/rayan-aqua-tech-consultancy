@@ -688,12 +688,15 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       const parseXY=(value:string)=>{const pair=value.split(',').map(Number);if(pair.length!==2||pair.some(n=>!Number.isFinite(n)))throw new Error('Fixed point coordinates must be x,y.');return{x:pair[0],y:pair[1]};};
       let constraint:CadConstraint;
       try{
-        if(['COINCIDENT','HORIZONTAL','VERTICAL'].includes(kind)){
+        if(['COINCIDENT','CONCENTRIC','HORIZONTAL','VERTICAL'].includes(kind)){
           if(values.length!==2)throw new Error(kind+' requires two point references.');
-          constraint={id,kind:kind.toLowerCase() as 'coincident'|'horizontal'|'vertical',a:parsePointRef(values[0]),b:parsePointRef(values[1])};
+          constraint={id,kind:(kind==='CONCENTRIC'?'coincident':kind.toLowerCase()) as 'coincident'|'horizontal'|'vertical',a:parsePointRef(values[0]),b:parsePointRef(values[1])};
         }else if(kind==='FIXED'){
           if(values.length!==2)throw new Error('FIXED requires point-reference and x,y.');
           constraint={id,kind:'fixed',a:parsePointRef(values[0]),point:parseXY(values[1])};
+        }else if(kind==='TANGENT'){
+          if(values.length!==3)throw new Error('TANGENT requires circle-centre, line-start and line-end point references.');
+          constraint={id,kind:'tangent',a:parsePointRef(values[0]),b:parsePointRef(values[1]),c:parsePointRef(values[2])};
         }else if(kind==='RADIUS'||kind==='DIAMETER'){
           if(values.length!==2)throw new Error(kind+' requires a circle centre reference and a value.');
           const amount=Number(values[1]);if(!Number.isFinite(amount)||amount<=0)throw new Error(kind+' must be positive.');
@@ -705,7 +708,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         }else if(['PARALLEL','PERPENDICULAR','EQUAL'].includes(kind)){
           if(values.length!==4)throw new Error(kind+' requires four point references defining two segments.');
           constraint={id,kind:kind.toLowerCase() as 'parallel'|'perpendicular'|'equal',a:parsePointRef(values[0]),b:parsePointRef(values[1]),c:parsePointRef(values[2]),d:parsePointRef(values[3])};
-        }else throw new Error('Supported constraints: COINCIDENT, HORIZONTAL, VERTICAL, FIXED, DISTANCE, RADIUS, DIAMETER, ANGLE, PARALLEL, PERPENDICULAR, EQUAL.');
+        }else throw new Error('Supported constraints: COINCIDENT, CONCENTRIC, HORIZONTAL, VERTICAL, FIXED, DISTANCE, RADIUS, DIAMETER, ANGLE, PARALLEL, PERPENDICULAR, EQUAL, TANGENT.');
         const nextConstraints=[...services.constraints,constraint];
         applyDocumentConstraints(shapesRef.current,nextConstraints);
         documentStoreRef.current={...documentStoreRef.current,services:{...services,constraints:nextConstraints}};
