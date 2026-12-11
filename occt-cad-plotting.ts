@@ -118,7 +118,7 @@ function pdfHatchOperations(entity:CadPlotEntity,layout:CadPaperLayout,v:CadPape
  const minX=Math.min(...bounds.map(point=>point.x)),maxX=Math.max(...bounds.map(point=>point.x)),minY=Math.min(...bounds.map(point=>point.y)),maxY=Math.max(...bounds.map(point=>point.y));
  const center={x:(minX+maxX)/2,y:(minY+maxY)/2},diag=Math.hypot(maxX-minX,maxY-minY)*2,spacing=Math.max(1,Math.min(30,entity.hatch.scale*5*1000/v.scale))*72/25.4;
  const base=(entity.hatch.angle+v.rotationDeg)*Math.PI/180,families=entity.hatch.pattern==='ANSI31'?[base]:entity.hatch.pattern==='ANSI32'?[base,base+Math.PI/2]:[base,base+Math.PI/3,base+2*Math.PI/3];
- const commands=['q',path+' W n',color+' RG '+fmt(Math.max(0.15,weight*0.6)*72/25.4)+' w'];
+ const commands=['q',path+' W n',color+' RG '+fmt(Math.max(0.15,weight*0.6)*72/25.4)+' w','[] 0 d'];
  for(const angle of families){const dx=Math.cos(angle),dy=Math.sin(angle),nx=-dy,ny=dx,projections=bounds.map(point=>(point.x-center.x)*nx+(point.y-center.y)*ny),low=Math.min(...projections)-spacing,high=Math.max(...projections)+spacing;for(let offset=low;offset<=high;offset+=spacing){const a={x:center.x+nx*offset-dx*diag,y:center.y+ny*offset-dy*diag},b={x:center.x+nx*offset+dx*diag,y:center.y+ny*offset+dy*diag};commands.push(fmt(a.x)+' '+fmt(a.y)+' m '+fmt(b.x)+' '+fmt(b.y)+' l');}}
  commands.push('S','Q');return commands;
 }
