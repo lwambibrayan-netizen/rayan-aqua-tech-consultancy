@@ -295,7 +295,7 @@ export function breakDraftLine(
   if(left.t>1e-10)pieces.push({...clone(source),points:[{...a},left.point]});
   if(right.t<1-1e-10)pieces.push({...clone(source),id:createId(),points:[right.point,{...b}]});
   if(!pieces.length)throw new Error('BREAK would remove the entire line.');
-  return [...entities.filter(entity=>entity.id!==id),...pieces];
+  return entities.flatMap(entity=>entity.id===id?pieces:[clone(entity)]);
 }
 
 /** Align selected geometry from a two-point source vector to a two-point target vector. */

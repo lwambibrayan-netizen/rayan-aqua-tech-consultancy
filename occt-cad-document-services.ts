@@ -23,7 +23,8 @@ export type CadConstraint =
  | Readonly<{id:string;kind:'fixed';a:string;point:CadPoint}>
  | Readonly<{id:string;kind:'distance';a:string;b:string;value:number}>
  | Readonly<{id:string;kind:'radius';a:string;value:number}>
- | Readonly<{id:string;kind:'angle';a:string;b:string;degrees:number}>;
+ | Readonly<{id:string;kind:'angle';a:string;b:string;degrees:number}>
+ | Readonly<{id:string;kind:'parallel'|'perpendicular'|'equal';a:string;b:string;c:string;d:string}>;
 export type CadConstraintPoint = Readonly<{id:string;point:CadPoint}>;
 export type CadXref = Readonly<{
   id:string; name:string; source:string; status:'resolved'|'unresolved'|'out-of-date';
@@ -90,29 +91,86 @@ export function validatePlotRequest(layout:CadPaperLayout,settings:CadPlotSettin
  if(settings.paperUnits!=='mm'||settings.scale!=='1:1')errors.push('Plot output must use paper millimetres at 1:1.');
  return errors;
 }
-export function solveCadConstraints(points:readonly CadConstraintPoint[],constraints:readonly CadConstraint[],iterations=32,tolerance=1e-8):CadConstraintPoint[]{
+export function solveCadConstraints(points:readonly CadConstraintPoint[],constraints:readonly CadConstraint[],iterations=64,tolerance=1e-8):CadConstraintPoint[]{
  unique(points,'Constraint point');
  if(!Number.isInteger(iterations)||iterations<1||!finite(tolerance)||tolerance<=0)throw new Error('Solver settings are invalid.');
  const map=new Map(points.map(p=>[p.id,{x:p.point.x,y:p.point.y}]));
  if(points.some(p=>!point(p.point)))throw new Error('Constraint coordinates must be finite.');
  const get=(id:string)=>{const p=map.get(id);if(!p)throw new Error('Constraint references missing point '+id);return p;};
- const move=(p: {x:number;y:number},x:number,y:number)=>{p.x=x;p.y=y;};
- for(const c of constraints)if(c.kind==='radius')throw new Error('Radius constraints require circle geometry and cannot be solved by point constraints.');
+ const fixed=new Map<string,CadPoint>();
+ for(const c of constraints)if(c.kind==='fixed')fixed.set(c.a,c.point);
+ const dist=(a:CadPoint,b:CadPoint)=>Math.hypot(a.x-b.x,a.y-b.y);
+ const set=(target:{x:number;y:number},value:CadPoint)=>{target.x=value.x;target.y=value.y;};
+ const residual=(c:CadConstraint):number=>{
+  if(c.kind==='fixed')return dist(get(c.a),c.point);
+  const a=get(c.a);
+  if(c.kind==='radius')throw new Error('Radius constraints require a circle-geometry solver.');
+  const b=get(c.b);
+  if(c.kind==='coincident')return dist(a,b);
+  if(c.kind==='horizontal')return Math.abs(a.y-b.y);
+  if(c.kind==='vertical')return Math.abs(a.x-b.x);
+  if(c.kind==='distance')return Math.abs(dist(a,b)-c.value);
+  if(c.kind==='angle'){const angle=Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI;return Math.abs(((angle-c.degrees+540)%360)-180);}
+  const cPoint=get(c.c),d=get(c.d),v1={x:b.x-a.x,y:b.y-a.y},v2={x:d.x-cPoint.x,y:d.y-cPoint.y};
+  const l1=Math.hypot(v1.x,v1.y),l2=Math.hypot(v2.x,v2.y);
+  if(l1<=tolerance||l2<=tolerance)return Infinity;
+  if(c.kind==='parallel')return Math.abs(v1.x*v2.y-v1.y*v2.x)/(l1*l2);
+  if(c.kind==='perpendicular')return Math.abs((v1.x*v2.x+v1.y*v2.y)/(l1*l2));
+  return Math.abs(l1-l2);
+ };
+ const movePair=(aId:string,bId:string,targetA:CadPoint,targetB:CadPoint)=>{
+  const a=get(aId),b=get(bId),aFixed=fixed.has(aId),bFixed=fixed.has(bId);
+  if(aFixed&&bFixed){if(dist(a,targetA)>tolerance||dist(b,targetB)>tolerance)throw new Error('Constraint conflict: fixed points prevent the requested geometry.');return;}
+  if(aFixed){set(b,targetB);return;}
+  if(bFixed){set(a,targetA);return;}
+  set(a,targetA);set(b,targetB);
+ };
  for(let pass=0;pass<iterations;pass++){
-  let maxError=0;
   for(const c of constraints){
-   if(c.kind==='fixed'){const p=get(c.a);maxError=Math.max(maxError,Math.hypot(p.x-c.point.x,p.y-c.point.y));move(p,c.point.x,c.point.y);continue;}
-   if(c.kind==='radius')throw new Error('Radius constraints require circle geometry and cannot be solved by point constraints.');
-   const a=get(c.a),b=get(c.b);
-   if(c.kind==='coincident'){const x=(a.x+b.x)/2,y=(a.y+b.y)/2;maxError=Math.max(maxError,Math.hypot(a.x-b.x,a.y-b.y));move(a,x,y);move(b,x,y);}
-   else if(c.kind==='horizontal'){maxError=Math.max(maxError,Math.abs(a.y-b.y));const y=(a.y+b.y)/2;a.y=y;b.y=y;}
-   else if(c.kind==='vertical'){maxError=Math.max(maxError,Math.abs(a.x-b.x));const x=(a.x+b.x)/2;a.x=x;b.x=x;}
-   else if(c.kind==='distance'){const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(len<=tolerance&&c.value>tolerance)throw new Error('Cannot solve a positive distance from coincident points.');const ux=len?dx/len:1,uy=len?dy/len:0,delta=(len-c.value)/2;maxError=Math.max(maxError,Math.abs(len-c.value));a.x+=ux*delta;a.y+=uy*delta;b.x-=ux*delta;b.y-=uy*delta;}
-   else if(c.kind==='angle'){const len=Math.hypot(b.x-a.x,b.y-a.y);if(len<=tolerance)throw new Error('Cannot constrain the angle of a zero-length segment.');const r=c.degrees*Math.PI/180;b.x=a.x+len*Math.cos(r);b.y=a.y+len*Math.sin(r);}
+   if(c.kind==='fixed'){set(get(c.a),c.point);continue;}
+   if(c.kind==='radius')throw new Error('Radius constraints require a circle-geometry solver.');
+   const a=get(c.a),b=get(c.b),aFixed=fixed.has(c.a),bFixed=fixed.has(c.b);
+   if(c.kind==='coincident'){
+    const target=aFixed?{...a}:bFixed?{...b}:{x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+    movePair(c.a,c.b,target,target);
+   }else if(c.kind==='horizontal'||c.kind==='vertical'){
+    if(c.kind==='horizontal'){
+     const y=aFixed?a.y:bFixed?b.y:(a.y+b.y)/2;
+     movePair(c.a,c.b,{x:a.x,y},{x:b.x,y});
+    }else{
+     const x=aFixed?a.x:bFixed?b.x:(a.x+b.x)/2;
+     movePair(c.a,c.b,{x,y:a.y},{x,y:b.y});
+    }
+   }else if(c.kind==='distance'){
+    const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
+    if(len<=tolerance&&c.value>tolerance)throw new Error('Cannot solve a positive distance from coincident points.');
+    const ux=len?dx/len:1,uy=len?dy/len:0;
+    const targetA={x:a.x,y:a.y},targetB={x:a.x+ux*c.value,y:a.y+uy*c.value};
+    if(aFixed)movePair(c.a,c.b,a,targetB);
+    else if(bFixed)movePair(c.a,c.b,{x:b.x-ux*c.value,y:b.y-uy*c.value},b);
+    else movePair(c.a,c.b,{x:a.x-ux*(len-c.value)/2,y:a.y-uy*(len-c.value)/2},{x:b.x+ux*(c.value-len)/2,y:b.y+uy*(c.value-len)/2});
+   }else if(c.kind==='angle'){
+    const length=dist(a,b);if(length<=tolerance)throw new Error('Cannot constrain the angle of a zero-length segment.');
+    const angle=c.degrees*Math.PI/180,vector={x:length*Math.cos(angle),y:length*Math.sin(angle)};
+    if(bFixed)set(a,{x:b.x-vector.x,y:b.y-vector.y});else set(b,{x:a.x+vector.x,y:a.y+vector.y});
+   }else{
+    const cp=get(c.c),d=get(c.d),v1={x:b.x-a.x,y:b.y-a.y},v2={x:d.x-cp.x,y:d.y-cp.y};
+    const l1=Math.hypot(v1.x,v1.y),l2=Math.hypot(v2.x,v2.y);
+    if(l1<=tolerance||l2<=tolerance)throw new Error('Parallel, perpendicular and equal constraints require non-zero segments.');
+    const angle=Math.atan2(v1.y,v1.x)+(c.kind==='perpendicular'?Math.PI/2:0);
+    const length=c.kind==='equal'?l1:l2;
+    const targetD={x:cp.x+Math.cos(angle)*length,y:cp.y+Math.sin(angle)*length};
+    const targetC={x:d.x-Math.cos(angle)*length,y:d.y-Math.sin(angle)*length};
+    if(fixed.has(c.c))set(d,targetD);else set(cp,targetC);
+   }
   }
-  if(maxError<=tolerance)break;
+  let error=0;
+  for(const c of constraints)error=Math.max(error,residual(c));
+  if(error<=tolerance)return [...map].map(([id,p])=>({id,point:{...p}}));
  }
- return [...map].map(([id,p])=>({id,point:p}));
+ const remaining=Math.max(0,...constraints.map(residual));
+ if(remaining>tolerance*10)throw new Error('Constraint solver did not converge; residual '+remaining.toExponential(2)+'. Check for conflicting constraints.');
+ return [...map].map(([id,p])=>({id,point:{...p}}));
 }
 export function attachExternalReference(services:CadDocumentServices,xref:CadXref):CadDocumentServices{
  const next={...services,xrefs:[...services.xrefs.filter(x=>x.id!==xref.id),xref]};validateCadDocumentServices(next);return next;
@@ -130,4 +188,17 @@ export function resolveExternalReferencePath(source:string,basePath:string):stri
  const normalized:string[]=[];
  for(const part of parts){if(!part||part==='.')continue;if(part==='..'){if(normalized.length)normalized.pop();}else normalized.push(part);}
  return normalized.join('/');
+}
+
+export function setExternalReferenceState(services:CadDocumentServices,id:string,patch:Readonly<{visible?:boolean;locked?:boolean}>):CadDocumentServices{
+ const found=services.xrefs.find(x=>x.id===id);if(!found)throw new Error('External reference not found: '+id);
+ return {...services,xrefs:services.xrefs.map(x=>x.id===id?{...x,...patch}:x)};
+}
+export function detachExternalReference(services:CadDocumentServices,id:string):CadDocumentServices{
+ if(!services.xrefs.some(x=>x.id===id))throw new Error('External reference not found: '+id);
+ return {...services,xrefs:services.xrefs.filter(x=>x.id!==id)};
+}
+export function removePaperLayout(services:CadDocumentServices,id:string):CadDocumentServices{
+ if(!services.layouts.some(x=>x.id===id))throw new Error('Paper layout not found: '+id);
+ return {...services,layouts:services.layouts.filter(x=>x.id!==id),plotSettings:services.plotSettings.filter(x=>x.layoutId!==id)};
 }
