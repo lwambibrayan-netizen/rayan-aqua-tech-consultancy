@@ -2088,7 +2088,7 @@ test('OCCT paper-space layouts, parametric constraints and advanced edit command
   await expect(viewport).toContainText('Title block saved for Field.');
   const [preview]=await Promise.all([page.waitForEvent('popup'),(async()=>{await command.fill('LAYOUT PREVIEW Field');await command.press('Enter');})()]);
   await preview.waitForLoadState();await expect(preview.locator('svg')).toBeVisible();await preview.close();
-  await expect(viewport).toContainText('Paper-space preview opened for Field.');
+  await expect(viewport).toContainText('Paper-space preview opened for Field using saved viewport scales and centres.');
   const [download]=await Promise.all([
     page.waitForEvent('download'),
     (async()=>{await command.fill('PLOT SVG');await command.press('Enter');})()
