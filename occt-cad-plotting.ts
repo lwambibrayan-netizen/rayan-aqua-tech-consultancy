@@ -79,6 +79,11 @@ export function renderCadLayoutSvg(layout:CadPaperLayout,entities:readonly CadPl
   body.push(`<rect x="${fmt(v.xMm)}" y="${fmt(v.yMm)}" width="${fmt(v.widthMm)}" height="${fmt(v.heightMm)}" fill="none" stroke="#444" stroke-width="0.25"/>`);
  });
  body.push(`<text x="${fmt(layout.marginMm)}" y="${fmt(layout.heightMm-layout.marginMm/2)}" font-size="3" fill="#555">${esc(layout.name)}</text>`);
+ if(layout.titleBlock){
+  const x=layout.widthMm-layout.marginMm-100,y=layout.heightMm-layout.marginMm-24,t=layout.titleBlock;
+  body.push('<g fill="none" stroke="#555" stroke-width="0.25"><rect x="'+fmt(x)+'" y="'+fmt(y)+'" width="100" height="24"/></g>');
+  body.push('<g fill="#222" font-size="2.5"><text x="'+fmt(x+2)+'" y="'+fmt(y+5)+'">'+esc(t.title)+'</text><text x="'+fmt(x+2)+'" y="'+fmt(y+10)+'">'+esc(t.project)+'</text><text x="'+fmt(x+2)+'" y="'+fmt(y+15)+'">'+esc(t.drawingNumber)+' · Rev '+esc(t.revision)+'</text><text x="'+fmt(x+2)+'" y="'+fmt(y+20)+'">Drawn by: '+esc(t.drawnBy)+'</text></g>');
+ }
  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${fmt(layout.widthMm)}mm" height="${fmt(layout.heightMm)}mm" viewBox="0 0 ${fmt(layout.widthMm)} ${fmt(layout.heightMm)}">${body.join('')}</svg>`;
 }
 function pdfEscape(value:string):string{return value.replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)');}

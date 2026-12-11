@@ -8,10 +8,11 @@ export type CadLayoutViewport = Readonly<{
   id:string; name:string; xMm:number; yMm:number; widthMm:number; heightMm:number;
   center:CadPoint; scale:number; rotationDeg:number; locked:boolean; visible:boolean;
 }>;
+export type CadTitleBlock = Readonly<{title:string;project:string;drawnBy:string;drawingNumber:string;revision:string}>;
 export type CadPaperLayout = Readonly<{
   id:string; name:string; sheet:'A4'|'A3'|'A2'|'A1'|'A0'|'LETTER'|'LEGAL';
   orientation:'portrait'|'landscape'; widthMm:number; heightMm:number;
-  marginMm:number; viewports:readonly CadLayoutViewport[];
+  marginMm:number; viewports:readonly CadLayoutViewport[]; titleBlock?:CadTitleBlock;
 }>;
 export type CadPlotSettings = Readonly<{
   layoutId:string; device:'PDF'|'SVG'; paperUnits:'mm'; scale:'1:1';
@@ -50,6 +51,7 @@ export const EMPTY_CAD_DOCUMENT_SERVICES:CadDocumentServices=Object.freeze({layo
 export function validatePaperLayout(layout:CadPaperLayout):string[]{
  const errors:string[]=[];
  if(!layout.id.trim()||!layout.name.trim())errors.push('Layout ID and name are required.');
+ if(layout.titleBlock&&Object.values(layout.titleBlock).some(value=>typeof value!=='string'||value.length>256))errors.push('Title block fields must be text no longer than 256 characters.');
  if(!finite(layout.widthMm)||!finite(layout.heightMm)||layout.widthMm<=0||layout.heightMm<=0)errors.push('Paper dimensions must be positive.');
  if(!finite(layout.marginMm)||layout.marginMm<0||layout.marginMm*2>=Math.min(layout.widthMm,layout.heightMm))errors.push('Printable margin is invalid.');
  const ids=new Set<string>();

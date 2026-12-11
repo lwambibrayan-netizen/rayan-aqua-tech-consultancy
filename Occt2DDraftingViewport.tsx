@@ -753,6 +753,14 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         documentStoreRef.current={...documentStoreRef.current,services:{...next,activeLayoutId:services.activeLayoutId===target.id?(next.layouts[0]?.id):services.activeLayoutId}};
         onSave(documentStoreRef.current);setStatus('Paper layout '+target.name+' deleted.');return;
       }
+      if(action==='TITLE'){
+        const [layoutName,title,project,drawnBy,drawingNumber,revision]=args.slice(1).join(' ').split('|').map(value=>value.trim());
+        const layout=services.layouts.find(item=>item.id===layoutName||item.name.toLowerCase()===layoutName?.toLowerCase());
+        if(!layout||!title||!project){setStatus('LAYOUT TITLE format: TITLE layout-name|title|project|drawn-by|drawing-number|revision.');return;}
+        const updated={...layout,titleBlock:{title,project,drawnBy:drawnBy??'',drawingNumber:drawingNumber??'',revision:revision??'A'}};
+        const next=upsertPaperLayout(services,updated);documentStoreRef.current={...documentStoreRef.current,services:next};onSave(documentStoreRef.current);
+        setStatus('Title block saved for '+layout.name+'.');return;
+      }
       if(action==='VIEWPORT'){
         const [layoutName,raw]=args.slice(1).join(' ').split('|'),layout=services.layouts.find(item=>item.id===layoutName||item.name.toLowerCase()===layoutName?.toLowerCase());
         const values=(raw||'').split(',').map(Number);
@@ -764,7 +772,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         documentStoreRef.current={...documentStoreRef.current,services:next};onSave(documentStoreRef.current);
         setStatus('Viewport geometry and scale updated for '+layout.name+'.');return;
       }
-      setStatus('LAYOUT actions: LIST, NEW, SET, DELETE, VIEWPORT.');return;
+      setStatus('LAYOUT actions: LIST, NEW, SET, DELETE, VIEWPORT, TITLE.');return;
     }
 
     if(definition?.id==='xref'){
