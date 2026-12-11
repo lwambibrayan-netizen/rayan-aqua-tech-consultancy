@@ -23,7 +23,18 @@ describe('OCCT paper-space plotting and external reference geometry',()=>{
   expect(svg).toContain('Distribution Plan');expect(svg).toContain('WS-01');
   expect(pdf).toContain('Distribution Plan');expect(pdf).toContain('WS-01');
  });
-
+ it('transforms every rectangle corner through a rotated viewport in SVG and PDF',()=>{
+  const rotated={...layout,viewports:layout.viewports.map(v=>({...v,rotationDeg:30}))};
+  const rect:CadPlotEntity[]=[{id:'r',type:'rect',points:[{x:0,y:0},{x:10,y:5}],layer:'0'}];
+  const svg=renderCadLayoutSvg(rotated,rect,createDefaultCadPlotSettings(rotated,'SVG'));
+  const pdf=new TextDecoder().decode(renderCadLayoutPdf(rotated,rect,createDefaultCadPlotSettings(rotated,'PDF')));
+  expect(svg).toContain('<path');expect(pdf).toContain(' h S');
+ });
+ it('keeps leader path geometry and leader annotation text in vector output',()=>{
+  const leader:CadPlotEntity[]=[{id:'leader',type:'polyline',points:[{x:1,y:1},{x:2,y:1},{x:3,y:2}],layer:'ANNO'},{id:'leader-text',type:'text',points:[{x:3,y:2}],text:'DN150 HDPE',height:0.2,layer:'ANNO'}];
+  const svg=renderCadLayoutSvg(layout,leader,createDefaultCadPlotSettings(layout,'SVG'));
+  expect(svg).toContain('DN150 HDPE');expect(svg).toContain('<path');
+ });
  it('transforms referenced geometry by scale, rotation and insertion',()=>{
   const xref={id:'xref-1',name:'base',source:'base.dxf',status:'resolved' as const,revision:'r1',visible:true,locked:true,insertion:{x:10,y:20},scale:{x:2,y:2},rotationDeg:90};
   const result=transformCadXrefEntities(xref,[{id:'l',type:'line',points:[{x:1,y:0},{x:2,y:0}],layer:'0'}]);

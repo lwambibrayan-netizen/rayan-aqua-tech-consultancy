@@ -1411,6 +1411,11 @@ test('OCCT staged drawing and annotation commands create editable document entit
   await dynamic.fill('2,-1');await dynamic.press('Enter');
   await expect(viewport).toContainText('15 entities');
   await command.fill('QSAVE');await command.press('Enter');
+  const [plotDownload]=await Promise.all([page.waitForEvent('download'),(async()=>{await command.fill('PLOT SVG');await command.press('Enter');})()]);
+  const plotPath=await plotDownload.path();expect(plotPath).toBeTruthy();
+  const plotSvg=await readFile(plotPath,'utf8');
+  expect(plotSvg).toContain('DN150 HDPE');expect(plotSvg).toContain('VALVE CHAMBER');
+  expect(plotSvg).toContain('<path');
 });
 
 
