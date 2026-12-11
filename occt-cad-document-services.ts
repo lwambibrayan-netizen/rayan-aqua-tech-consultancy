@@ -65,7 +65,7 @@ export function validateCadDocumentServices(value:CadDocumentServices):void{
  for(const c of value.constraints){
   if(!c.id.trim())throw new Error('Constraint ID is required.');
   if(('a'in c)&&!c.a.trim())throw new Error('Constraint point reference is required.');
-  if(('b'in c)&&!c.b.trim())throw new Error('Constraint point reference is required.');
+  if('b' in c && !c.b.trim())throw new Error('Constraint point reference is required.');
   if(('value'in c)&&(!finite(c.value)||c.value<0))throw new Error('Constraint value must be finite and non-negative.');
   if(c.kind==='fixed'&&!point(c.point))throw new Error('Fixed constraint point must be finite.');
   if(c.kind==='angle'&&!finite(c.degrees))throw new Error('Constraint angle must be finite.');
@@ -118,7 +118,8 @@ export function attachExternalReference(services:CadDocumentServices,xref:CadXre
 }
 export function markExternalReferenceReloaded(services:CadDocumentServices,id:string,revision:string|null):CadDocumentServices{
  const found=services.xrefs.find(x=>x.id===id);if(!found)throw new Error('External reference not found: '+id);
- const xrefs=services.xrefs.map(x=>x.id===id?{...x,revision,status:revision===null?'unresolved':'resolved'}:x);
+ const status:CadXref['status']=revision===null?'unresolved':'resolved';
+ const xrefs=services.xrefs.map(x=>x.id===id?{...x,revision,status}:x);
  return{...services,xrefs};
 }
 export function resolveExternalReferencePath(source:string,basePath:string):string{
