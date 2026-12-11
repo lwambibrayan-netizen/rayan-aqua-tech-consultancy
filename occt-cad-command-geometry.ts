@@ -164,7 +164,7 @@ export function buildAquaCadCommandGeometry(
       const arrow=point(values.arrow,'Leader arrow point'),landing=point(values.landing,'Leader landing point'),content=String(values.content??'').trim();
       const dx=landing.x-arrow.x,dy=landing.y-arrow.y,length=Math.hypot(dx,dy);
       if(!content||length<=1e-9) throw new Error('Leader needs distinct points and non-empty text.');
-      const ux=dx/length,uy=dy/length,nx=-uy,ny=ux,base={x:arrow.x+ux*0.12,y:arrow.y+uy*0.12},wing=0.06;
+      const ux=dx/length,uy=dy/length,nx=-uy,ny=ux,arrowSize=dimensionStyle.arrowSize,base={x:arrow.x+ux*arrowSize,y:arrow.y+uy*arrowSize},wing=arrowSize*0.5;
       return [
         make(id(),'polyline',[arrow,landing],layer,{annotation:{kind:'leader',text:content,height:dimensionStyle.textHeight}}),
         make(id(),'line',[arrow,{x:base.x+nx*wing,y:base.y+ny*wing}],layer),
@@ -183,8 +183,12 @@ export function buildAquaCadCommandGeometry(
         const nx=-dy/length,ny=dx/length,offset=(location.x-(first.x+second.x)/2)*nx+(location.y-(first.y+second.y)/2)*ny;
         a={x:first.x+nx*offset,y:first.y+ny*offset};b={x:second.x+nx*offset,y:second.y+ny*offset};
       }
-      const label={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
-      return [make(id(),'line',[first,a],layer),make(id(),'line',[second,b],layer),make(id(),'line',[a,b],layer),make(id(),'line',[label,{x:label.x+0.0001,y:label.y}],layer,{annotation:{kind:'dimension',text:length.toFixed(dimensionStyle.precision)+dimensionStyle.suffix,height:dimensionStyle.textHeight,rotation:Math.atan2(b.y-a.y,b.x-a.x)}})];
+      const label={x:(a.x+b.x)/2,y:(a.y+b.y)/2},ux=(b.x-a.x)/Math.hypot(b.x-a.x,b.y-a.y),uy=(b.y-a.y)/Math.hypot(b.x-a.x,b.y-a.y),nx=-uy,ny=ux,arrow=Math.min(dimensionStyle.arrowSize,length/3),wing=arrow*0.35;
+      const arrowLines:[[DraftPoint,DraftPoint],[DraftPoint,DraftPoint],[DraftPoint,DraftPoint],[DraftPoint,DraftPoint]]=[
+        [a,{x:a.x+ux*arrow+nx*wing,y:a.y+uy*arrow+ny*wing}],[a,{x:a.x+ux*arrow-nx*wing,y:a.y+uy*arrow-ny*wing}],
+        [b,{x:b.x-ux*arrow+nx*wing,y:b.y-uy*arrow+ny*wing}],[b,{x:b.x-ux*arrow-nx*wing,y:b.y-uy*arrow-ny*wing}],
+      ];
+      return [make(id(),'line',[first,a],layer),make(id(),'line',[second,b],layer),make(id(),'line',[a,b],layer),...arrowLines.map(points=>make(id(),'line',points,layer)),make(id(),'line',[label,{x:label.x+0.0001,y:label.y}],layer,{annotation:{kind:'dimension',text:length.toFixed(dimensionStyle.precision)+dimensionStyle.suffix,height:dimensionStyle.textHeight,rotation:Math.atan2(b.y-a.y,b.x-a.x)}})];
     }
     default:
       throw new Error('No OCCT geometry executor is registered for command: ' + commandId + '.');
