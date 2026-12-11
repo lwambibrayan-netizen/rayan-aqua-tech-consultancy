@@ -990,7 +990,17 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         let services=currentServices??{layouts:[],plotSettings:[],constraints:[],xrefs:[]};
         if(!savedLayout)services=upsertPaperLayout(services,layout);
         const savedSettings=services.plotSettings.find(item=>item.layoutId===layout.id);
-        const settings=savedSettings?{...savedSettings,device:device as 'PDF'|'SVG'}:createPlotSettings(layout,device as 'PDF'|'SVG');
+        const options=args.slice(1).map(value=>value.toUpperCase());
+        const settingsBase=savedSettings?{...savedSettings,device:device as 'PDF'|'SVG'}:createPlotSettings(layout,device as 'PDF'|'SVG');
+        const settings={...settingsBase,monochrome:options.includes('MONOCHROME')?true:settingsBase.monochrome,lineweights:options.includes('NOLINEWEIGHTS')?false:settingsBase.lineweights,fitToPage:options.includes('FIT')?true:settingsBase.fitToPage};
+        if(settings.fitToPage){
+          const model=shapesRef.current.filter(shape=>!shape.id.startsWith('water-')),all=model.flatMap(shape=>shape.points);
+          const minX=all.length?Math.min(...all.map(point=>point.x)):0,maxX=all.length?Math.max(...all.map(point=>point.x)):10;
+          const minY=all.length?Math.min(...all.map(point=>point.y)):0,maxY=all.length?Math.max(...all.map(point=>point.y)):10;
+          const radius=model.reduce((value,shape)=>Math.max(value,shape.radius??0),0),width=Math.max(maxX-minX+2*radius,0.1),height=Math.max(maxY-minY+2*radius,0.1);
+          layout={...layout,viewports:layout.viewports.map((viewport,index)=>index===0?{...viewport,center:{x:(minX+maxX)/2,y:(minY+maxY)/2},scale:fitViewportScale(width,height,viewport.widthMm,viewport.heightMm)}:viewport)};
+          services=upsertPaperLayout(services,layout);
+        }
         services={...services,plotSettings:[...services.plotSettings.filter(item=>item.layoutId!==layout.id),settings]};
         documentStoreRef.current={...documentStoreRef.current,services};
         const bytes=device==='PDF'?renderCadLayoutPdf(layout,entities,settings,layerStyles):new TextEncoder().encode(renderCadLayoutSvg(layout,entities,settings,layerStyles));
