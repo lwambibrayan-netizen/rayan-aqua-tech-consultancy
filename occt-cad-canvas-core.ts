@@ -257,6 +257,19 @@ export function selectAtCanvasPoint(shapes: readonly CanvasShape[], point: Canva
         points=[a,{x:b.x,y:a.y},b,{x:a.x,y:b.y},a];
       } else if(shape.closed&&points.length>2) points=[...points,points[0]];
       for(let i=0;i<points.length-1;i++) nearest=Math.min(nearest,pointSegmentDistance(point,points[i],points[i+1]));
+      // Closed planar entities are selectable by their filled interior as well
+      // as their outline, matching CAD pick semantics for rectangles and loops.
+      if(shape.type==='rect'&&shape.points.length>=2){
+        const a=screen(shape.points[0]),b=screen(shape.points[1]);
+        if(point.x>=Math.min(a.x,b.x)&&point.x<=Math.max(a.x,b.x)&&point.y>=Math.min(a.y,b.y)&&point.y<=Math.max(a.y,b.y))nearest=0;
+      } else if(shape.closed&&points.length>=4){
+        let inside=false;
+        for(let i=0,j=points.length-1;i<points.length;j=i++){
+          const a=points[i],b=points[j];
+          if(((a.y>point.y)!==(b.y>point.y))&&(point.x<(b.x-a.x)*(point.y-a.y)/(b.y-a.y)+a.x))inside=!inside;
+        }
+        if(inside)nearest=0;
+      }
     }
     return {id:shape.id,distance:nearest};
   }).filter(hit=>hit.distance<=tolerancePx)
