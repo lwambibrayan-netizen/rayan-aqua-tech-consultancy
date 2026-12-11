@@ -139,6 +139,10 @@ describe('OCCT CAD canvas coordinate and interaction core', () => {
     expect(selectByFence(shapes,path)).toContain('line-b');
     // Rectangle selection includes its fourth edge, not only the first three.
     expect(selectByFence(shapes,[{x:30,y:2},{x:30,y:8}])).toContain('rect-a');
+    // A fence overlapping a rectangle edge is a crossing selection, even when
+    // the two segments are collinear (the strict intersection helper excludes this case).
+    expect(selectByFence(shapes,[{x:30,y:2},{x:30,y:8}])).toContain('rect-a');
+    expect(selectByFence([{id:'edge',type:'line',points:[{x:0,y:0},{x:10,y:0}]}],[{x:3,y:0},{x:7,y:0}])).toContain('edge');
     expect(selectByFence(shapes,[])).toEqual([]);
   });
   it('selects entities inside or crossing a lasso polygon',()=>{

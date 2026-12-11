@@ -48,6 +48,13 @@ function segments(shape: CanvasShape): Array<[CanvasPoint, CanvasPoint]> {
   if (shape.closed && points.length > 2) result.push([points[points.length - 1], points[0]]);
   return result;
 }
+function segmentsIntersectInclusive(a:CanvasPoint,b:CanvasPoint,c:CanvasPoint,d:CanvasPoint):boolean{
+  const orient=(p:CanvasPoint,q:CanvasPoint,r:CanvasPoint)=>(q.x-p.x)*(r.y-p.y)-(q.y-p.y)*(r.x-p.x);
+  const onSegment=(p:CanvasPoint,q:CanvasPoint,r:CanvasPoint)=>Math.min(p.x,r.x)-EPS<=q.x&&q.x<=Math.max(p.x,r.x)+EPS&&Math.min(p.y,r.y)-EPS<=q.y&&q.y<=Math.max(p.y,r.y)+EPS;
+  const o1=orient(a,b,c),o2=orient(a,b,d),o3=orient(c,d,a),o4=orient(c,d,b);
+  if(((o1>EPS&&o2< -EPS)||(o1< -EPS&&o2>EPS))&&((o3>EPS&&o4< -EPS)||(o3< -EPS&&o4>EPS)))return true;
+  return (Math.abs(o1)<=EPS&&onSegment(a,c,b))||(Math.abs(o2)<=EPS&&onSegment(a,d,b))||(Math.abs(o3)<=EPS&&onSegment(c,a,d))||(Math.abs(o4)<=EPS&&onSegment(c,b,d));
+}
 function intersection(a: CanvasPoint, b: CanvasPoint, c: CanvasPoint, d: CanvasPoint): CanvasPoint | null {
   const r = { x: b.x - a.x, y: b.y - a.y }, s = { x: d.x - c.x, y: d.y - c.y };
   const cross = r.x * s.y - r.y * s.x;
@@ -346,7 +353,7 @@ export function selectByFence(shapes:readonly CanvasShape[],fence:readonly Canva
       const center=shape.points[0],radius=shape.radius??0;
       return fenceSegments.some(([a,b])=>pointSegmentDistance(center,a,b)<=radius+EPS);
     }
-    return segments(shape).some(([a,b])=>fenceSegments.some(([c,d])=>intersection(a,b,c,d)!==null));
+    return segments(shape).some(([a,b])=>fenceSegments.some(([c,d])=>segmentsIntersectInclusive(a,b,c,d)));
   }).map(shape=>shape.id);
 }
 /** Crossing lasso selection: geometry inside the polygon or crossing its boundary is selected. */
