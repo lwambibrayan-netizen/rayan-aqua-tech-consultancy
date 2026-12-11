@@ -19,6 +19,8 @@ describe('AquaCAD staged command interpreter', () => {
     expect(resolveAquaCadCommand('QSAVE')).toMatchObject({id:'save'});
     expect(resolveAquaCadCommand('ARRAYPOLAR')).toMatchObject({id:'polararray'});
     expect(resolveAquaCadCommand('ARRAYPATH')).toMatchObject({id:'patharray'});
+    expect(resolveAquaCadCommand('H')).toMatchObject({id:'hatch'});
+    expect(resolveAquaCadCommand('UNHATCH')).toMatchObject({id:'unhatch'});
     expect(resolveAquaCadCommand('not-a-command')).toBeNull();
   });
 

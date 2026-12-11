@@ -13,7 +13,7 @@ import { filletPolylineCorner, chamferPolylineCorner } from './cad-editing';
 import { cadLayerDashPattern, cadLayerOpacity, cadLayerStrokeWidth } from './occt-cad-layer-rendering';
 import { clientToCanvas, adaptiveGrid, canvasToWorld, constrainPoint, findObjectSnap, fitViewToShapes, parseDynamicInput, selectAtCanvasPoint, selectAtPoint, selectByCanvasWindow, selectByFence, selectByLasso, selectByWindow, worldToCanvas, zoomAt, type CanvasShape } from './occt-cad-canvas-core';
 import { getEntityGrips, applyEntityGrip, type CadGrip } from './occt-cad-grips';
-type Shape = { id: string; type: 'line' | 'polyline' | 'rect' | 'circle'; points: Occt2DPoint[]; radius?: number; bulges?: number[]; ellipse?: {center:Occt2DPoint;majorRadius:number;minorRadius:number;rotationRad:number}; layer: string; closed?: boolean; annotation?: {kind:'text'|'dimension'|'leader';text:string;height:number;rotation?:number}; };
+type Shape = { id: string; type: 'line' | 'polyline' | 'rect' | 'circle'; points: Occt2DPoint[]; radius?: number; bulges?: number[]; ellipse?: {center:Occt2DPoint;majorRadius:number;minorRadius:number;rotationRad:number}; layer: string; closed?: boolean; annotation?: {kind:'text'|'dimension'|'leader';text:string;height:number;rotation?:number}; hatch?:{pattern:'ANSI31'|'ANSI32'|'ANSI33'|'SOLID';scale:number;angle:number}; };
 
 type Props = {
   targetWindow: Window;
@@ -427,6 +427,25 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         setStatus('Distance: ' + measured.distance.toFixed(4) + ' m · ΔX ' + measured.deltaX.toFixed(4) + ' m · ΔY ' + measured.deltaY.toFixed(4) + ' m · Angle ' + measured.angleDegrees.toFixed(2) + '°');
       } catch (error) { setStatus(error instanceof Error ? error.message : String(error)); }
       return true;
+    }
+    if(result.commandId==='hatch'||result.commandId==='unhatch'){
+      const ids=Array.isArray(result.values.selection)?result.values.selection as readonly string[]:[];
+      if(!ids.length){setStatus(result.commandId.toUpperCase()+': select at least one boundary.');return true;}
+      const pattern=String(result.values.pattern||'ANSI31').toUpperCase();
+      const scale=Number(result.values.scale??1),angle=Number(result.values.angle??45);
+      if(result.commandId==='hatch'&&(!['ANSI31','ANSI32','ANSI33','SOLID'].includes(pattern)||!Number.isFinite(scale)||scale<=0||!Number.isFinite(angle))){
+        setStatus('HATCH requires a supported pattern, positive scale and finite angle.');return true;
+      }
+      let changed=0;
+      const next=shapesRef.current.map(shape=>{
+        if(!ids.includes(shape.id))return shape;
+        if(result.commandId==='unhatch'){if(!shape.hatch)return shape;const copy={...shape};delete copy.hatch;changed++;return copy;}
+        if(shape.type!=='circle'&&shape.type!=='rect'&&!(shape.type==='polyline'&&shape.closed)){
+          setStatus('HATCH skipped '+shape.id+': boundary must be a circle, rectangle or closed polyline.');return shape;
+        }
+        changed++;return {...shape,hatch:{pattern:pattern as Shape['hatch'] extends infer H?H extends {pattern:infer P}?P:never:never,scale,angle}};
+      });
+      publish(next);setStatus((result.commandId==='hatch'?'HATCH applied to ':'HATCH removed from ')+changed+' boundary/boundaries.');return true;
     }
     try {
       const entities = buildAquaCadCommandGeometry(
@@ -1026,6 +1045,22 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         if (shape.type === 'polyline' && shape.closed && points.length > 2) ctx.closePath();
       }
       ctx.stroke();
+      if(shape.hatch&&(shape.type==='circle'||shape.type==='rect'||(shape.type==='polyline'&&shape.closed))){
+        ctx.save();ctx.clip();
+        if(shape.hatch.pattern==='SOLID'){ctx.fillStyle=layerStyle?.color??'#152C3A';ctx.globalAlpha=cadLayerOpacity(layerStyle?.transparency??0)*0.28;ctx.fill();}
+        else{
+          const spacing=Math.max(3,Math.min(200,shape.hatch.scale*12*viewRef.current.scale));
+          const diagonal=Math.hypot(width,height),centerX=width/2,centerY=height/2;
+          ctx.translate(centerX,centerY);ctx.rotate(-shape.hatch.angle*Math.PI/180);
+          ctx.strokeStyle=layerStyle?.color??'#152C3A';ctx.globalAlpha=cadLayerOpacity(layerStyle?.transparency??0)*0.75;ctx.lineWidth=0.8;ctx.setLineDash([]);
+          const families=shape.hatch.pattern==='ANSI32'?2:shape.hatch.pattern==='ANSI33'?3:1;
+          for(let family=0;family<families;family++){
+            const offset=family*spacing/families;
+            for(let y=-diagonal;y<=diagonal;y+=spacing){ctx.beginPath();ctx.moveTo(-diagonal,y+offset);ctx.lineTo(diagonal,y+offset);ctx.stroke();}
+          }
+        }
+        ctx.restore();
+      }
       ctx.restore();
     }
     // Selected entities expose AutoCAD-style square grips. These are screen-space
