@@ -130,6 +130,7 @@ export function solveCadConstraints(points:readonly CadConstraintPoint[],constra
   if(c.kind==='vertical')return Math.abs(a.x-b.x);
   if(c.kind==='distance')return Math.abs(dist(a,b)-c.value);
   if(c.kind==='angle'){const angle=Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI;return Math.abs(((angle-c.degrees+540)%360)-180);}
+  if(!('c' in c))throw new Error('Segment relation constraint is missing its second segment.');
   const cPoint=get(c.c),d=get(c.d),v1={x:b.x-a.x,y:b.y-a.y},v2={x:d.x-cPoint.x,y:d.y-cPoint.y};
   const l1=Math.hypot(v1.x,v1.y),l2=Math.hypot(v2.x,v2.y);
   if(l1<=tolerance||l2<=tolerance)return Infinity;
@@ -175,6 +176,7 @@ export function solveCadConstraints(points:readonly CadConstraintPoint[],constra
     if(aFixed&&bFixed){if(dist(b,{x:a.x+vector.x,y:a.y+vector.y})>tolerance)throw new Error('Constraint conflict: fixed points prevent the requested angle.');}
     else if(bFixed)set(a,{x:b.x-vector.x,y:b.y-vector.y});else set(b,{x:a.x+vector.x,y:a.y+vector.y});
    }else{
+    if(!('c' in c))throw new Error('Segment relation constraint is missing its second segment.');
     const cp=get(c.c),d=get(c.d),v1={x:b.x-a.x,y:b.y-a.y},v2={x:d.x-cp.x,y:d.y-cp.y};
     const l1=Math.hypot(v1.x,v1.y),l2=Math.hypot(v2.x,v2.y);
     if(l1<=tolerance||l2<=tolerance)throw new Error('Parallel, perpendicular and equal constraints require non-zero segments.');
