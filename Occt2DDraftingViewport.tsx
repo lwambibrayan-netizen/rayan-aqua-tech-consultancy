@@ -10,6 +10,7 @@ import { createRegularPolygon } from './occt-cad-primitives';
 import { commitOcct2DEntities, createOcct2DDocumentStore, redoOcct2DDocument, undoOcct2DDocument, restoreOcct2DDocumentStore, type Occt2DDocumentStore } from './occt-2d-document';
 import { moveDraftEntities, copyDraftEntities, rotateDraftEntities, mirrorDraftEntities, scaleDraftEntities, rectangularArrayDraftEntities, polarArrayDraftEntities, pathArrayDraftEntities, stretchDraftEntities, joinDraftEntities, explodeDraftEntities, offsetDraftLine, trimDraftLine, extendDraftLine, extendDraftLineToBoundary, eraseDraftEntities, type DraftEntity } from './occt-cad-edit-operations';
 import { filletPolylineCorner, chamferPolylineCorner } from './cad-editing';
+import { cadLayerDashPattern, cadLayerOpacity, cadLayerStrokeWidth } from './occt-cad-layer-rendering';
 import { clientToCanvas, adaptiveGrid, canvasToWorld, constrainPoint, findObjectSnap, fitViewToShapes, parseDynamicInput, selectAtCanvasPoint, selectAtPoint, selectByCanvasWindow, selectByWindow, worldToCanvas, zoomAt, type CanvasShape } from './occt-cad-canvas-core';
 type Shape = { id: string; type: 'line' | 'polyline' | 'rect' | 'circle'; points: Occt2DPoint[]; radius?: number; bulges?: number[]; ellipse?: {center:Occt2DPoint;majorRadius:number;minorRadius:number;rotationRad:number}; layer: string; closed?: boolean; annotation?: {kind:'text'|'dimension'|'leader';text:string;height:number;rotation?:number}; };
 
@@ -21,6 +22,8 @@ type Props = {
   onSave: (documentStore: Occt2DDocumentStore) => void;
 };
 
+type LayerStyle={visible:boolean;locked:boolean;color:string;lineType:'CONTINUOUS'|'DASHED'|'CENTER'|'HIDDEN'|'PHANTOM';lineWeightMm:number;transparency:number;plot:boolean;frozen:boolean};
+const defaultLayerStyle=():LayerStyle=>({visible:true,locked:false,color:'#152C3A',lineType:'CONTINUOUS',lineWeightMm:0.18,transparency:0,plot:true,frozen:false});
 type Tool = 'select' | 'line' | 'circle' | 'rect' | 'arc' | 'polyline';
 
 function asBlockPoint(value: unknown): Occt2DPoint {
@@ -83,7 +86,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
   const selectionDragRef = useRef<{ start: Occt2DPoint; end: Occt2DPoint } | null>(null);
   const selectedIdsRef = useRef<Set<string>>(new Set());
   const activeLayerRef = useRef('0');
-  const layersRef = useRef<Record<string,{visible:boolean;locked:boolean;color:string}>>({'0':{visible:true,locked:false,color:'#152C3A'}});
+  const layersRef = useRef<Record<string,LayerStyle>>({'0':defaultLayerStyle()});
   const blocksRef = useRef<Record<string,Shape[]>>(Object.fromEntries(Object.entries(documentStoreRef.current.blocks??{}).map(([name,entities])=>[name,entities.map(entity=>({...entity,points:[...entity.points]})) as Shape[]])));
   const [status, setStatus] = useState('Open CASCADE 2D drafting ready.');
   const [tool, setTool] = useState<Tool>('select');
@@ -339,11 +342,11 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     }
     if (result.commandId === 'layer') {
       const action=String(result.values.action??'').toUpperCase(),name=String(result.values.name??'').trim();
-      const current=layersRef.current[name]??{visible:true,locked:false,color:'#152C3A'};
+      const current=layersRef.current[name]??defaultLayerStyle();
       if(!name){setStatus('Layer name cannot be empty.');return true;}
       if(action==='NEW'){
         if(layersRef.current[name]) setStatus('Layer already exists: '+name);
-        else {layersRef.current[name]={visible:true,locked:false,color:'#152C3A'};setStatus('Layer created: '+name);}
+        else {layersRef.current[name]=defaultLayerStyle();setStatus('Layer created: '+name);}
       } else if(action==='SET') {
         if(!layersRef.current[name]) setStatus('Unknown layer: '+name);
         else {activeLayerRef.current=name;setStatus('Current layer: '+name);}
@@ -370,9 +373,23 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         if(!layersRef.current[name]) setStatus('Unknown layer: '+name);
         else {activeLayerRef.current=name;setStatus('Layer Walk: current layer is '+name+'.');}
       } else if(action==='COLOR') {
-        const [layerName,color]=name.split(',');
+        const [layerName,color]=name.split(',').map(value=>value.trim());
         if(!/^#[0-9a-f]{6}$/i.test(color||'')||!layersRef.current[layerName]) setStatus('COLOR layer-name,#RRGGBB is required for a known layer.');
         else {layersRef.current[layerName]={...layersRef.current[layerName],color};setStatus('Layer '+layerName+' colour updated.');}
+      } else if(action==='LINETYPE') {
+        const [layerName,rawType]=name.split(',').map(value=>value.trim()),lineType=rawType?.toUpperCase();
+        if(!layersRef.current[layerName]||!['CONTINUOUS','DASHED','CENTER','HIDDEN','PHANTOM'].includes(lineType||''))setStatus('LINETYPE format: layer-name,CONTINUOUS|DASHED|CENTER|HIDDEN|PHANTOM.');
+        else {layersRef.current[layerName]={...layersRef.current[layerName],lineType:lineType as LayerStyle['lineType']};setStatus('Layer '+layerName+' linetype set to '+lineType+'.');}
+      } else if(action==='LINEWEIGHT'||action==='TRANSPARENCY') {
+        const [layerName,rawValue]=name.split(',').map(value=>value.trim()),value=Number(rawValue),valid=action==='LINEWEIGHT'?Number.isFinite(value)&&value>=0&&value<=2.11:Number.isFinite(value)&&value>=0&&value<=90;
+        if(!layersRef.current[layerName]||!valid)setStatus(action+' format: layer-name,'+(action==='LINEWEIGHT'?'0–2.11 mm.':'0–90%.'));
+        else {layersRef.current[layerName]=action==='LINEWEIGHT'?{...layersRef.current[layerName],lineWeightMm:value}:{...layersRef.current[layerName],transparency:value};setStatus('Layer '+layerName+' '+action.toLowerCase()+' updated.');}
+      } else if(action==='FREEZE'||action==='THAW') {
+        if(!layersRef.current[name])setStatus('Unknown layer: '+name);
+        else {layersRef.current[name]={...layersRef.current[name],frozen:action==='FREEZE'};setStatus('Layer '+name+' '+action.toLowerCase()+'.');}
+      } else if(action==='PLOT'||action==='NOPLOT') {
+        if(!layersRef.current[name])setStatus('Unknown layer: '+name);
+        else {layersRef.current[name]={...layersRef.current[name],plot:action==='PLOT'};setStatus('Layer '+name+' plot '+(action==='PLOT'?'enabled':'disabled')+'.');}
       } else setStatus('Unsupported layer action: '+action);
       setLayerVersion(value=>value+1);
       targetWindow.parent.postMessage({type:'AQUACAD_LAYERS_SYNC',layers:Object.entries(layersRef.current).map(([layerName,item])=>({name:layerName,...item})),currentLayer:activeLayerRef.current},window.location.origin);
@@ -512,13 +529,39 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         }
         else if(action==='WALK'){if(!layersRef.current[name]){setStatus('Unknown layer: '+name);return;}activeLayerRef.current=name;setStatus('Layer Walk: current layer is '+name+'.');}
         else if(action==='COLOR'){
-          const [layerName,color]=args.slice(1).join(' ').split(',');
+          const [layerName,color]=args.slice(1).join(' ').split(',').map(value=>value.trim());
           if(!layerName||!/^#[0-9a-f]{6}$/i.test(color||'')){setStatus('LAYER COLOR format: LAYER COLOR layer-name,#RRGGBB.');return;}
           const layer=layersRef.current[layerName];
           if(!layer){setStatus('Unknown layer: '+layerName);return;}
           layersRef.current[layerName]={...layer,color};setStatus('Layer '+layerName+' colour updated.');
         }
-        else setStatus('Layer action must be NEW, SET, ON, OFF, LOCK, UNLOCK, COLOR or DELETE.');
+        else if(['LINETYPE','LINEWEIGHT','TRANSPARENCY'].includes(action)){
+          const [layerName,rawValue]=args.slice(1).join(' ').split(',').map(value=>value.trim()),layer=layersRef.current[layerName],value=Number(rawValue);
+          if(!layer){setStatus('Unknown layer: '+layerName);return;}
+          if(action==='LINETYPE'){
+            const lineType=String(rawValue||'').toUpperCase();
+            if(!['CONTINUOUS','DASHED','CENTER','HIDDEN','PHANTOM'].includes(lineType)){setStatus('Unsupported linetype: '+lineType);return;}
+            layersRef.current[layerName]={...layer,lineType:lineType as LayerStyle['lineType']};
+          }else if(action==='LINEWEIGHT'){
+            if(!Number.isFinite(value)||value<0||value>2.11){setStatus('LINEWEIGHT must be between 0 and 2.11 mm.');return;}
+            layersRef.current[layerName]={...layer,lineWeightMm:value};
+          }else{
+            if(!Number.isFinite(value)||value<0||value>90){setStatus('TRANSPARENCY must be between 0 and 90%.');return;}
+            layersRef.current[layerName]={...layer,transparency:value};
+          }
+          setStatus('Layer '+layerName+' '+action.toLowerCase()+' updated.');
+        }
+        else if(action==='FREEZE'||action==='THAW'){
+          const layerName=args.slice(1).join(' ').trim(),layer=layersRef.current[layerName];
+          if(!layer){setStatus('Unknown layer: '+layerName);return;}
+          layersRef.current[layerName]={...layer,frozen:action==='FREEZE'};setStatus('Layer '+layerName+' '+action.toLowerCase()+'.');
+        }
+        else if(action==='PLOT'||action==='NOPLOT'){
+          const layerName=args.slice(1).join(' ').trim(),layer=layersRef.current[layerName];
+          if(!layer){setStatus('Unknown layer: '+layerName);return;}
+          layersRef.current[layerName]={...layer,plot:action==='PLOT'};setStatus('Layer '+layerName+' plot '+(action==='PLOT'?'enabled':'disabled')+'.');
+        }
+        else setStatus('Layer action must be NEW, SET, ON, OFF, LOCK, UNLOCK, COLOR, LINETYPE, LINEWEIGHT, TRANSPARENCY, FREEZE, THAW, PLOT, NOPLOT or DELETE.');
         setLayerVersion(value=>value+1);
         targetWindow.parent.postMessage({type:'AQUACAD_LAYERS_SYNC',layers:Object.entries(layersRef.current).map(([name,item])=>({name,...item})),currentLayer:activeLayerRef.current},window.location.origin);
         render();return;
@@ -794,12 +837,15 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         }
         if (typeof data.currentLayer === 'string' && data.currentLayer.trim()) activeLayerRef.current = data.currentLayer;
         if (Array.isArray(data.layers)) {
-          const nextLayers:Record<string,{visible:boolean;locked:boolean;color:string}>={};
-          for (const item of data.layers as Array<{name?:string;visible?:boolean;locked?:boolean;color?:string}>) {
+          const nextLayers:Record<string,LayerStyle>={};
+          for (const item of data.layers as Array<{name?:string;visible?:boolean;locked?:boolean;color?:string;lineType?:string;lineWeightMm?:number;transparency?:number;plot?:boolean;frozen?:boolean}>) {
             const name=String(item.name||'').trim(); if(!name) continue;
-            nextLayers[name]={visible:item.visible!==false,locked:Boolean(item.locked),color:/^#[0-9a-f]{6}$/i.test(String(item.color||''))?String(item.color):'#152C3A'};
+            const base=defaultLayerStyle();
+            const lineTypes=['CONTINUOUS','DASHED','CENTER','HIDDEN','PHANTOM'];
+            const lineType=lineTypes.includes(String(item.lineType||'').toUpperCase())?String(item.lineType).toUpperCase() as LayerStyle['lineType']:'CONTINUOUS';
+            nextLayers[name]={visible:item.visible!==false,locked:Boolean(item.locked),color:/^#[0-9a-f]{6}$/i.test(String(item.color||''))?String(item.color):base.color,lineType,lineWeightMm:Number.isFinite(item.lineWeightMm)?Math.max(0,Math.min(2.11,Number(item.lineWeightMm))):base.lineWeightMm,transparency:Number.isFinite(item.transparency)?Math.max(0,Math.min(90,Number(item.transparency))):0,plot:item.plot!==false,frozen:Boolean(item.frozen)};
           }
-          layersRef.current={...nextLayers,'0':nextLayers['0']??{visible:true,locked:false,color:'#152C3A'}};
+          layersRef.current={...nextLayers,'0':nextLayers['0']??defaultLayerStyle()};
           setLayerVersion(value=>value+1);
         }
         if (Array.isArray(data.selectedIds)) {
@@ -923,12 +969,14 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       ctx.stroke();
     }
     for (const shape of shapesRef.current) {
-      if (layersRef.current[shape.layer]?.visible === false) continue;
+      const layerStyle=layersRef.current[shape.layer];
+      if (layerStyle?.visible === false || layerStyle?.frozen) continue;
       const selected = selectedIdsRef.current.has(shape.id);
       ctx.save();
       ctx.strokeStyle = selected ? '#FFB000' : (layersRef.current[shape.layer]?.color || '#152C3A');
-      ctx.lineWidth = selected ? 2.6 : 1.8;
-      ctx.setLineDash([]);
+      ctx.lineWidth = selected ? 2.6 : cadLayerStrokeWidth(layerStyle?.lineWeightMm ?? 0.18);
+      ctx.globalAlpha = selected ? 1 : cadLayerOpacity(layerStyle?.transparency ?? 0);
+      ctx.setLineDash(selected ? [] : cadLayerDashPattern(layerStyle?.lineType ?? 'CONTINUOUS',viewRef.current.scale));
       ctx.beginPath();
       if (shape.type === 'circle' && shape.points[0] && Number.isFinite(shape.radius) && (shape.radius ?? 0) > 0) {
         const center = worldToScreen(shape.points[0], width, height);
@@ -1121,7 +1169,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       ctx.stroke(); ctx.restore();
     }
     ctx.fillStyle = '#1B2832'; ctx.font = '12px Arial'; ctx.fillText(geometryReady ? 'OCCT geometry ready' : 'Building OCCT geometry…', 12, height - 12);
-  }, [geometryReady, gridVisible, selectionVersion]);
+  }, [geometryReady, gridVisible, selectionVersion, layerVersion]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
