@@ -116,6 +116,12 @@ export function renderCadLayoutPdf(layout:CadPaperLayout,entities:readonly CadPl
   ops.push('0.25 w 0.2 G',`${fmt(v.xMm*72/25.4)} ${fmt(pageH-(v.yMm+v.heightMm)*72/25.4)} ${fmt(v.widthMm*72/25.4)} ${fmt(v.heightMm*72/25.4)} re S`);
  });
  ops.push('BT /F1 8 Tf '+fmt(layout.marginMm*72/25.4)+' '+fmt(layout.marginMm*72/25.4)+' Td ('+pdfEscape(layout.name)+') Tj ET');
+ if(layout.titleBlock){
+  const t=layout.titleBlock,x=layout.widthMm-layout.marginMm-100,y=layout.heightMm-layout.marginMm-24;
+  ops.push('0.25 w 0.3 G '+fmt(x*72/25.4)+' '+fmt(pageH-(y+24)*72/25.4)+' '+fmt(100*72/25.4)+' '+fmt(24*72/25.4)+' re S');
+  const fields=[t.title,t.project,t.drawingNumber+' · Rev '+t.revision,'Drawn by: '+t.drawnBy];
+  fields.forEach((value,index)=>ops.push('BT /F1 7 Tf '+fmt((x+2)*72/25.4)+' '+fmt(pageH-(y+5+index*5)*72/25.4)+' Td ('+pdfEscape(value)+') Tj ET'));
+ }
  const stream=ops.join('\n'),objects=[
   '<< /Type /Catalog /Pages 2 0 R >>',
   '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
