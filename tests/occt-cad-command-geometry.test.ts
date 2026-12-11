@@ -58,10 +58,16 @@ describe('OCCT staged command geometry executor', () => {
     expect(leader[0]).toMatchObject({type:'polyline',annotation:{kind:'leader',text:'DN150 DI pipe'}});
     expect(leader.slice(1).every(entity=>entity.type==='line')).toBe(true);
     const linear=build('dimlinear',{first:{x:0,y:0},second:{x:4,y:0},location:{x:2,y:1}});
-    expect(linear).toHaveLength(4);
-    expect(linear[3].annotation).toMatchObject({kind:'dimension',text:'4.000 m'});
+    expect(linear).toHaveLength(8);
+    expect(linear[7].annotation).toMatchObject({kind:'dimension',text:'4.000 m'});
     const aligned=build('dimaligned',{first:{x:0,y:0},second:{x:3,y:4},location:{x:1,y:3}});
-    expect(aligned[3].annotation?.text).toBe('5.000 m');
+    expect(aligned[7].annotation?.text).toBe('5.000 m');
+  });
+
+  it('applies saved dimension text, precision, suffix and arrow size settings',()=>{
+    const styled=buildAquaCadCommandGeometry('dimlinear',{first:{x:0,y:0},second:{x:4,y:0},location:{x:2,y:1}},()=> 'styled','0',{textHeight:0.3,arrowSize:0.2,precision:1,suffix:' mm'});
+    expect(styled).toHaveLength(8);
+    expect(styled[7].annotation).toMatchObject({text:'4.0 mm',height:0.3});
   });
 
   it('rejects invalid dimensions and collinear arcs', () => {
