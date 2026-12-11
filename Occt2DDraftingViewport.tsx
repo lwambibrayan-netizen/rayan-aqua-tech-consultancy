@@ -12,6 +12,7 @@ import { moveDraftEntities, copyDraftEntities, rotateDraftEntities, mirrorDraftE
 import { filletPolylineCorner, chamferPolylineCorner } from './cad-editing';
 import { cadLayerDashPattern, cadLayerOpacity, cadLayerStrokeWidth } from './occt-cad-layer-rendering';
 import { clientToCanvas, adaptiveGrid, canvasToWorld, constrainPoint, findObjectSnap, fitViewToShapes, parseDynamicInput, selectAtCanvasPoint, selectAtPoint, selectByCanvasWindow, selectByFence, selectByLasso, selectByWindow, worldToCanvas, zoomAt, type CanvasShape } from './occt-cad-canvas-core';
+import { getEntityGrips, applyEntityGrip, type CadGrip } from './occt-cad-grips';
 type Shape = { id: string; type: 'line' | 'polyline' | 'rect' | 'circle'; points: Occt2DPoint[]; radius?: number; bulges?: number[]; ellipse?: {center:Occt2DPoint;majorRadius:number;minorRadius:number;rotationRad:number}; layer: string; closed?: boolean; annotation?: {kind:'text'|'dimension'|'leader';text:string;height:number;rotation?:number}; };
 
 type Props = {
@@ -84,6 +85,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
   const cursorWorldRef = useRef<Occt2DPoint | null>(null);
   const snapRef = useRef<{ point: Occt2DPoint; kind: string } | null>(null);
   const selectionDragRef = useRef<{ start: Occt2DPoint; end: Occt2DPoint } | null>(null);
+  const gripDragRef = useRef<{shapeId:string;grip:CadGrip;point:Occt2DPoint}|null>(null);
   const selectedIdsRef = useRef<Set<string>>(new Set());
   const activeLayerRef = useRef('0');
   const layersRef = useRef<Record<string,LayerStyle>>({'0':defaultLayerStyle()});
@@ -1019,6 +1021,16 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       ctx.stroke();
       ctx.restore();
     }
+    // Selected entities expose AutoCAD-style square grips. These are screen-space
+    // controls; geometry remains in drawing units and is committed through publish().
+    for(const shape of shapesRef.current){
+      if(!selectedIdsRef.current.has(shape.id))continue;
+      for(const grip of getEntityGrips(shape as CanvasShape)){
+        const p=grip.point,screen=worldToScreen(p,width,height);
+        ctx.save();ctx.fillStyle=gripDragRef.current?.shapeId===shape.id&&gripDragRef.current.grip.id===grip.id?'#FFB000':'#FFFFFF';
+        ctx.strokeStyle='#1769AA';ctx.lineWidth=1.25;ctx.fillRect(screen.x-4,screen.y-4,8,8);ctx.strokeRect(screen.x-4,screen.y-4,8,8);ctx.restore();
+      }
+    }
     const selection = selectionDragRef.current;
     if (selection) {
       const a = worldToScreen(selection.start, width, height), b = worldToScreen(selection.end, width, height);
@@ -1215,6 +1227,24 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* Synthetic shell-forwarded pointers do not own a browser pointer capture. */ } return;
     }
     if (event.button !== 0) return;
+    if(!aquaSessionRef.current&&!editSessionRef.current&&toolRef.current==='select'){
+      const canvasPoint=pointerCanvasPoint(event),scale=viewRef.current.scale;
+      let nearest:{shapeId:string;grip:CadGrip;point:Occt2DPoint;distance:number}|null=null;
+      for(const shape of shapesRef.current){
+        if(!selectedIdsRef.current.has(shape.id))continue;
+        for(const grip of getEntityGrips(shape as CanvasShape)){
+          const screen=worldToCanvas(grip.point,canvasRef.current!.clientWidth,canvasRef.current!.clientHeight,viewRef.current);
+          const d=Math.hypot(screen.x-canvasPoint.x,screen.y-canvasPoint.y);
+          if(d<=9&&(!nearest||d<nearest.distance))nearest={shapeId:shape.id,grip,point:grip.point,distance:d};
+        }
+      }
+      if(nearest){
+        gripDragRef.current={shapeId:nearest.shapeId,grip:nearest.grip,point:nearest.point};
+        try{event.currentTarget.setPointerCapture(event.pointerId);}catch{/* forwarded pointer */}
+        setStatus('Grip: drag the selected geometry handle to edit it.');
+        render();return;
+      }
+    }
     // A command-owned click must not leave a prior selection gesture pending.
     // pointerUp consumes selectionDragRef unconditionally, so stale state here
     // can overwrite MOVE/TRIM command completion with a SELECT result.
@@ -1389,6 +1419,11 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
   };
 
   const pointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    if(gripDragRef.current){
+      const canvasPoint=pointerCanvasPoint(event),point=screenToWorld(canvasPoint.x,canvasPoint.y);
+      gripDragRef.current={...gripDragRef.current,point};
+      cursorWorldRef.current=point;setCursorReadout(point);render();return;
+    }
     if (panRef.current.dragging) {
       viewRef.current.ox += event.clientX - panRef.current.lastX;
       viewRef.current.oy += event.clientY - panRef.current.lastY;
@@ -1420,6 +1455,11 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
   };
   const pointerUp = (event: ReactPointerEvent<HTMLCanvasElement> | ReactMouseEvent<HTMLCanvasElement>) => {
     panRef.current.dragging = false;
+    if(gripDragRef.current){
+      const drag=gripDragRef.current;gripDragRef.current=null;
+      const next=shapesRef.current.map(shape=>shape.id===drag.shapeId?applyEntityGrip(shape as CanvasShape,drag.grip,drag.point) as Shape:shape);
+      publish(next);setStatus('Grip edit committed to OCCT drawing geometry.');render();return;
+    }
     if (selectionDragRef.current) {
       const canvasPoint = pointerCanvasPoint(event);
       const drag = { ...selectionDragRef.current, end: screenToWorld(canvasPoint.x, canvasPoint.y) };
@@ -1457,6 +1497,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
   };
   const pointerCancel = () => {
     panRef.current.dragging = false;
+    gripDragRef.current=null;
     selectionDragRef.current = null;
     render();
   };
