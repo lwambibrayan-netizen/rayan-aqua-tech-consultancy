@@ -38,9 +38,11 @@ export function adaptiveGrid(scale: number): { minor: number; major: number } {
 }
 
 function segments(shape: CanvasShape): Array<[CanvasPoint, CanvasPoint]> {
-  const points = shape.type === 'rect' && shape.points.length >= 2
-    ? [{ x: shape.points[0].x, y: shape.points[0].y }, { x: shape.points[1].x, y: shape.points[0].y }, { x: shape.points[1].x, y: shape.points[1].y }, { x: shape.points[0].x, y: shape.points[1].y }]
-    : shape.points;
+  if(shape.type==='rect'&&shape.points.length>=2){
+    const a=shape.points[0],b=shape.points[1],topRight={x:b.x,y:a.y},bottomLeft={x:a.x,y:b.y};
+    return [[a,topRight],[topRight,b],[b,bottomLeft],[bottomLeft,a]];
+  }
+  const points=shape.points;
   const result: Array<[CanvasPoint, CanvasPoint]> = [];
   for (let i = 0; i < points.length - 1; i++) result.push([points[i], points[i + 1]]);
   if (shape.closed && points.length > 2) result.push([points[points.length - 1], points[0]]);

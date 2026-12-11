@@ -137,6 +137,8 @@ describe('OCCT CAD canvas coordinate and interaction core', () => {
     const path:CanvasPoint[]=[{x:4,y:-2},{x:4,y:2},{x:6,y:2},{x:6,y:-2}];
     expect(selectByFence(shapes,path)).toContain('line-a');
     expect(selectByFence(shapes,path)).toContain('line-b');
+    // Rectangle selection includes its fourth edge, not only the first three.
+    expect(selectByFence(shapes,[{x:30,y:2},{x:30,y:8}])).toContain('rect-a');
     expect(selectByFence(shapes,[])).toEqual([]);
   });
   it('selects entities inside or crossing a lasso polygon',()=>{
