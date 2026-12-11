@@ -44,6 +44,12 @@ describe('OCCT paper-space plotting and external reference geometry',()=>{
   const pdf=new TextDecoder().decode(renderCadLayoutPdf(layout,hatched,createDefaultCadPlotSettings(layout,'PDF')));
   expect(svg).toContain('<pattern');expect(svg).toContain('url(#hatch-hatch-area-layout-model-viewport-1)');
   expect(pdf).toContain(' W n');expect(pdf).toContain(' rg ');
+ }); it('preserves layer linetype and transparency in vector plots',()=>{
+  const styled:CadPlotEntity[]=[{id:'dashed-pipe',type:'line',points:[{x:0,y:0},{x:10,y:0}],layer:'WATER'}],styles={WATER:{lineType:'DASHED' as const,transparency:25}};
+  const svg=renderCadLayoutSvg(layout,styled,createDefaultCadPlotSettings(layout,'SVG'),styles);
+  const pdf=new TextDecoder().decode(renderCadLayoutPdf(layout,styled,createDefaultCadPlotSettings(layout,'PDF'),styles));
+  expect(svg).toContain('stroke-dasharray="3 1.5"');expect(svg).toContain('stroke-opacity="0.75"');
+  expect(pdf).toContain('] 0 d');
  });
  it('transforms referenced geometry by scale, rotation and insertion',()=>{
   const xref={id:'xref-1',name:'base',source:'base.dxf',status:'resolved' as const,revision:'r1',visible:true,locked:true,insertion:{x:10,y:20},scale:{x:2,y:2},rotationDeg:90};
