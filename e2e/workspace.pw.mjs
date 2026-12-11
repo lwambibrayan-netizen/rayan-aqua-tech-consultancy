@@ -2094,11 +2094,15 @@ test('OCCT XREF attaches, renders, hides, reloads, locks and detaches an externa
     '0','SECTION','2','ENTITIES','0','LINE','8','0','10','0','20','0','11','10','21','0','0','ENDSEC','0','EOF'
   ].join('\n');
   const attachChooser=page.waitForEvent('filechooser');
-  await command.fill('XREF ATTACH');await command.press('Enter');
+  await command.fill('XREF ATTACH 5,10 2 90');await command.press('Enter');
   const chooser=await attachChooser;
   await chooser.setFiles({name:'BasePlan.dxf',mimeType:'application/dxf',buffer:Buffer.from(dxf)});
   await expect(viewport).toContainText('XREF attached: BasePlan',{timeout:30_000});
   await expect(viewport).toContainText('1 entities');
+  await expect.poll(()=>workspace.getSavedDocument('drawing')?.services?.xrefs?.length??0,{timeout:30_000}).toBe(1);
+  expect(workspace.getSavedDocument('drawing').services.xrefs[0]).toMatchObject({insertion:{x:5,y:10},scale:{x:2,y:2},rotationDeg:90});
+  const referenced=workspace.getSavedDocument('drawing').shapes[0];
+  expect(referenced.points[0]).toEqual({x:5,y:10});expect(referenced.points[1]).toEqual({x:5,y:30});
   await command.fill('XREF LIST');await command.press('Enter');
   await expect(viewport).toContainText('BasePlan [resolved]');
   await command.fill('XREF HIDE BasePlan');await command.press('Enter');
