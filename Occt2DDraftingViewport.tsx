@@ -842,6 +842,18 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         onSave(documentStoreRef.current);setStatus('Paper layout '+layoutName+' created on '+sheetToken+' sheet.');return;
       }
       const target=services.layouts.find(item=>item.id===name||item.name.toLowerCase()===name.toLowerCase());
+      if(action==='SHEET'||action==='ORIENTATION'){
+        const [layoutName,rawValue]=args.slice(1).join(' ').split('|'),layout=services.layouts.find(item=>item.id===layoutName||item.name.toLowerCase()===layoutName?.toLowerCase());
+        if(!layout){setStatus('LAYOUT '+action+': specify an existing layout name.');return;}
+        const sizes:Record<string,[number,number]>={A4:[297,210],A3:[420,297],A2:[594,420],A1:[841,594],A0:[1189,841],LETTER:[279.4,215.9],LEGAL:[355.6,215.9]};
+        const sheet=action==='SHEET'?(rawValue||'').toUpperCase():layout.sheet,orientation=action==='ORIENTATION'?(rawValue||'').toLowerCase():layout.orientation;
+        if(!sizes[sheet]||!['portrait','landscape'].includes(orientation)){setStatus('LAYOUT '+action+' requires a supported sheet and portrait or landscape orientation.');return;}
+        let [widthMm,heightMm]=sizes[sheet];if((orientation==='landscape'&&heightMm>widthMm)||(orientation==='portrait'&&widthMm>heightMm))[widthMm,heightMm]=[heightMm,widthMm];
+        const innerWidth=layout.widthMm-2*layout.marginMm,innerHeight=layout.heightMm-2*layout.marginMm,sx=(widthMm-2*layout.marginMm)/innerWidth,sy=(heightMm-2*layout.marginMm)/innerHeight;
+        const viewports=layout.viewports.map(item=>({...item,xMm:layout.marginMm+(item.xMm-layout.marginMm)*sx,yMm:layout.marginMm+(item.yMm-layout.marginMm)*sy,widthMm:item.widthMm*sx,heightMm:item.heightMm*sy}));
+        const next=upsertPaperLayout(services,{...layout,sheet:sheet as CadPaperLayout['sheet'],orientation:orientation as 'portrait'|'landscape',widthMm,heightMm,viewports});
+        documentStoreRef.current={...documentStoreRef.current,services:next};onSave(documentStoreRef.current);setStatus('Layout '+layout.name+' set to '+sheet+' '+orientation+'.');return;
+      }
       if(action==='SET'){
         if(!target){setStatus('LAYOUT SET: layout not found: '+name);return;}
         documentStoreRef.current={...documentStoreRef.current,services:{...services,activeLayoutId:target.id}};
@@ -918,7 +930,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         documentStoreRef.current={...documentStoreRef.current,services:next};onSave(documentStoreRef.current);
         setStatus('Viewport geometry and scale updated for '+layout.name+'.');return;
       }
-      setStatus('LAYOUT actions: LIST, NEW, SET, DELETE, VIEWPORT, ADDVIEWPORT, DELETEVIEWPORT, VIEWPORTSCALE, VIEWPORTCAMERA, AUTOFIT, TITLE, PREVIEW.');return;
+      setStatus('LAYOUT actions: LIST, NEW, SET, DELETE, SHEET, ORIENTATION, VIEWPORT, ADDVIEWPORT, DELETEVIEWPORT, VIEWPORTSCALE, VIEWPORTCAMERA, AUTOFIT, TITLE, PREVIEW.');return;
     }
 
     if(definition?.id==='xref'){
