@@ -44,7 +44,7 @@ function svgEntity(entity:CadPlotEntity,layout:CadPaperLayout,v:CadPaperLayout['
   const opacity=Math.max(0,Math.min(1,1-(layers[entity.layer]?.transparency??0)/100));
   if(entity.hatch.pattern==='SOLID')hatchFill=boundary.replace('/>',` fill="${color}" fill-opacity="${fmt(0.28*opacity)}" stroke="none"/>`);
   else if(boundary){
-   const id='hatch-'+entity.id.replace(/[^a-zA-Z0-9_-]/g,'-'),spacing=fmt(Math.max(1,Math.min(30,entity.hatch.scale*5*1000/v.scale))),angle=fmt(-(entity.hatch.angle+v.rotationDeg));
+   const id='hatch-'+entity.id+'-'+v.id.replace(/[^a-zA-Z0-9_-]/g,'-'),spacing=fmt(Math.max(1,Math.min(30,entity.hatch.scale*5*1000/v.scale))),angle=fmt(-(entity.hatch.angle+v.rotationDeg));
    const lines=entity.hatch.pattern==='ANSI31'?`M 0 0 L ${spacing} ${spacing}`:entity.hatch.pattern==='ANSI32'?`M 0 0 L ${spacing} ${spacing} M 0 ${spacing} L ${spacing} 0`:`M 0 0 L ${spacing} ${spacing} M 0 ${spacing} L ${spacing} 0 M ${fmt(Number(spacing)/2)} 0 L ${fmt(Number(spacing)/2)} ${spacing}`;
    hatchFill=`<defs><pattern id="${id}" width="${spacing}" height="${spacing}" patternUnits="userSpaceOnUse" patternTransform="rotate(${angle})"><path d="${lines}" fill="none" stroke="${color}" stroke-width="${fmt(Math.max(0.15,weight*0.6))}"/></pattern></defs>`+boundary.replace('/>',` fill="url(#${id})" fill-opacity="${fmt(opacity)}" stroke="none"/>`);
   }
