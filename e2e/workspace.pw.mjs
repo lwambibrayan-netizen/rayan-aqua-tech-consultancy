@@ -1942,3 +1942,55 @@ test('OCCT staged commands accept mouse-picked text height and rotation angle', 
   const vector={x:line.points[1].x-line.points[0].x,y:line.points[1].y-line.points[0].y};
   expect(Math.abs(vector.y)).toBeGreaterThan(Math.abs(vector.x)*0.99);
 });
+
+
+test('OCCT hatch patterns and direct grip edits persist in the drawing',async({page})=>{
+  test.setTimeout(180_000);
+  const workspace=await prepareWorkspace(page);
+  await page.goto('/?cadEngine=occt');
+  await page.getByRole('button',{name:/Projects/}).first().click();
+  await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
+  await page.getByRole('button',{name:/CAD & 3D workspace/}).click();
+  const shell=page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const viewport=shell.locator('#vp [data-aquacad-occt-viewport="true"]');
+  const canvas=viewport.locator('canvas[aria-label="Open CASCADE 2D model space"]');
+  const command=shell.locator('#ci');
+  const dynamic=shell.getByLabel('Dynamic coordinate or polar input');
+  await expect(canvas).toBeVisible();
+  await expect(viewport).toContainText('OCCT kernel ready',{timeout:90_000});
+
+  await command.fill('RECTANG');await command.press('Enter');
+  await canvas.click({position:{x:210,y:80}});
+  await canvas.click({position:{x:270,y:80}});
+  await canvas.click({position:{x:270,y:120}});
+  await expect(viewport).toContainText('1 OCCT drawing entity/entities committed.',{timeout:30_000});
+  await command.fill('SELECT');await command.press('Enter');
+  await canvas.click({position:{x:240,y:100}});
+  await expect(viewport).toContainText('1 object(s) selected.');
+
+  await command.fill('HATCH');await command.press('Enter');
+  await expect(viewport).toContainText('Select closed boundaries');
+  await dynamic.press('Enter');
+  await expect(viewport).toContainText('Hatch pattern');
+  await dynamic.fill('ANSI31');await dynamic.press('Enter');
+  await expect(viewport).toContainText('Specify hatch scale');
+  await dynamic.fill('1');await dynamic.press('Enter');
+  await expect(viewport).toContainText('Specify hatch angle');
+  await dynamic.fill('45');await dynamic.press('Enter');
+  await expect(viewport).toContainText('HATCH applied to 1 boundary');
+
+  await command.fill('QSAVE');await command.press('Enter');
+  await expect.poll(()=>workspace.getSavedDocument('drawing')?.shapes?.length??0,{timeout:30_000}).toBe(1);
+  const hatched=workspace.getSavedDocument('drawing')?.shapes?.[0];
+  expect(hatched?.hatch).toMatchObject({pattern:'ANSI31',scale:1,angle:45});
+  const before=hatched.points[1];
+
+  // Selected-entity grips are drawn at geometry vertices. Drag the rectangle's
+  // opposite corner and verify the edit is saved in model coordinates.
+  await canvas.dragTo(canvas,{sourcePosition:{x:270,y:120},targetPosition:{x:300,y:150}});
+  await command.fill('QSAVE');await command.press('Enter');
+  await expect.poll(()=>workspace.getSavedDocument('drawing')?.shapes?.[0]?.points?.[1]?.x,{timeout:30_000}).not.toBe(before.x);
+  const after=workspace.getSavedDocument('drawing')?.shapes?.[0];
+  expect(after.points[1].x).not.toBe(before.x);
+  expect(after.points[1].y).not.toBe(before.y);
+});
