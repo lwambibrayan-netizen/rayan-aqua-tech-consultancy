@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  copyDraftEntities, eraseDraftEntities, extendDraftLine, extendDraftLineToBoundary, mirrorDraftEntities,
+  alignDraftEntities, breakDraftLine, copyDraftEntities, eraseDraftEntities, extendDraftLine, extendDraftLineToBoundary, lengthenDraftLine, mirrorDraftEntities,
   moveDraftEntities, offsetDraftLine, rectangularArrayDraftEntities, polarArrayDraftEntities, pathArrayDraftEntities,
   rotateDraftEntities, scaleDraftEntities, trimDraftLine, type DraftEntity,
 } from '../occt-cad-edit-operations';
@@ -66,6 +66,22 @@ describe('OCCT drawing edit operations',()=>{
     expect(trimDraftLine(line,parallel,{x:8,y:0})?.points).toEqual(line.points);
     expect(extendDraftLine(shortLine,parallel,{x:3.9,y:0}).points).toEqual(shortLine.points);
   });
+
+  it('lengthens, breaks and aligns selected geometry without touching other entities',()=>{
+    const lengthened=lengthenDraftLine(line,5);
+    expect(lengthened.points[1]).toEqual({x:15,y:0});
+    expect(()=>lengthenDraftLine(line,-10)).toThrow(/collapse/);
+    const broken=breakDraftLine([line,circle],'l1',{x:3,y:0},{x:7,y:0},()=> 'l2');
+    expect(broken).toHaveLength(3);
+    expect(broken[0].points).toEqual([{x:0,y:0},{x:3,y:0}]);
+    expect(broken[1].points).toEqual([{x:7,y:0},{x:10,y:0}]);
+    expect(broken[2]).toEqual(circle);
+    const aligned=alignDraftEntities([line,circle],['l1'],{x:0,y:0},{x:10,y:0},{x:20,y:20},{x:20,y:40},true);
+    expect(aligned[0].points[0]).toEqual({x:20,y:20});
+    expect(aligned[0].points[1].y).toBeCloseTo(40);
+    expect(aligned[1]).toEqual(circle);
+  });
+
   it('rejects invalid scale, array counts, and degenerate mirror axes',()=>{
     expect(()=>scaleDraftEntities([line],['l1'],{x:0,y:0},0)).toThrow();
     expect(()=>rectangularArrayDraftEntities([line],['l1'],0,2,1,1,()=> 'x')).toThrow();

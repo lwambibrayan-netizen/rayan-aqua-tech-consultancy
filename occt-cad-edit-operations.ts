@@ -260,3 +260,61 @@ export function explodeDraftEntities(entities:readonly DraftEntity[],ids:readonl
 export function eraseDraftEntities(entities:readonly DraftEntity[],ids:readonly string[]):DraftEntity[]{
   const selected=new Set(ids);return entities.filter(e=>!selected.has(e.id)).map(clone);
 }
+
+
+/** Extend the terminal end of a straight line by a signed model-space distance. */
+export function lengthenDraftLine(entity:DraftEntity,distance:number):DraftEntity{
+  if(entity.type!=='line'||entity.points.length!==2)throw new Error('LENGTHEN currently requires one straight line.');
+  if(!Number.isFinite(distance)||Math.abs(distance)<=1e-12)throw new Error('LENGTHEN distance must be finite and non-zero.');
+  const [start,end]=entity.points,dx=end.x-start.x,dy=end.y-start.y,length=Math.hypot(dx,dy);
+  if(length<=1e-12)throw new Error('Cannot lengthen a zero-length line.');
+  const nextLength=length+distance;
+  if(nextLength<=1e-12)throw new Error('LENGTHEN would collapse or reverse the line.');
+  return {...clone(entity),points:[{...start},{x:start.x+dx/length*nextLength,y:start.y+dy/length*nextLength}]};
+}
+
+/** Break a straight line between two picked points, retaining both outside pieces. */
+export function breakDraftLine(
+  entities:readonly DraftEntity[],id:string,first:DraftPoint,second:DraftPoint,createId:()=>string,tolerance=1e-6,
+):DraftEntity[]{
+  assertVector(first);assertVector(second);
+  const source=entities.find(entity=>entity.id===id);
+  if(!source||source.type!=='line'||source.points.length!==2)throw new Error('BREAK currently requires one straight line.');
+  const [a,b]=source.points,dx=b.x-a.x,dy=b.y-a.y,length2=dx*dx+dy*dy;
+  if(length2<=1e-24)throw new Error('Cannot break a zero-length line.');
+  const project=(p:DraftPoint)=>{
+    const t=((p.x-a.x)*dx+(p.y-a.y)*dy)/length2;
+    const q={x:a.x+t*dx,y:a.y+t*dy};
+    if(t<=0||t>=1||Math.hypot(q.x-p.x,q.y-p.y)>tolerance)throw new Error('BREAK points must lie on the interior of the selected line.');
+    return {t,point:q};
+  };
+  const p1=project(first),p2=project(second);
+  if(Math.abs(p1.t-p2.t)<=1e-10)throw new Error('BREAK points must be different.');
+  const [left,right]=p1.t<p2.t?[p1,p2]:[p2,p1];
+  const pieces:DraftEntity[]=[];
+  if(left.t>1e-10)pieces.push({...clone(source),points:[{...a},left.point]});
+  if(right.t<1-1e-10)pieces.push({...clone(source),id:createId(),points:[right.point,{...b}]});
+  if(!pieces.length)throw new Error('BREAK would remove the entire line.');
+  return [...entities.filter(entity=>entity.id!==id),...pieces];
+}
+
+/** Align selected geometry from a two-point source vector to a two-point target vector. */
+export function alignDraftEntities(
+  entities:readonly DraftEntity[],ids:readonly string[],sourceA:DraftPoint,sourceB:DraftPoint,targetA:DraftPoint,targetB:DraftPoint,scaleToFit=true,
+):DraftEntity[]{
+  [sourceA,sourceB,targetA,targetB].forEach(assertVector);
+  const sx=sourceB.x-sourceA.x,sy=sourceB.y-sourceA.y,tx=targetB.x-targetA.x,ty=targetB.y-targetA.y;
+  const sourceLength=Math.hypot(sx,sy),targetLength=Math.hypot(tx,ty);
+  if(sourceLength<=1e-12||targetLength<=1e-12)throw new Error('ALIGN source and target point pairs must be distinct.');
+  const angle=Math.atan2(ty,tx)-Math.atan2(sy,sx),cos=Math.cos(angle),sin=Math.sin(angle);
+  const factor=scaleToFit?targetLength/sourceLength:1,selected=new Set(ids);
+  if(!entities.some(entity=>selected.has(entity.id)))throw new Error('ALIGN requires selected source geometry.');
+  return entities.map(entity=>{
+    if(!selected.has(entity.id))return clone(entity);
+    const transformed=mapPoints(entity,p=>{
+      const x=(p.x-sourceA.x)*factor,y=(p.y-sourceA.y)*factor;
+      return point(targetA.x+x*cos-y*sin,targetA.y+x*sin+y*cos);
+    });
+    return entity.type==='circle'?{...transformed,radius:(entity.radius??0)*factor}:transformed;
+  });
+}
