@@ -757,14 +757,14 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
 
     if(definition?.id==='dimstyle'){
       const action=(args[0]||'LIST').toUpperCase(),value=args.slice(1).join(' ').trim(),services=documentStoreRef.current.services??{layouts:[],plotSettings:[],constraints:[],xrefs:[]},style=services.dimensionStyle??DEFAULT_CAD_DIMENSION_STYLE;
-      if(action==='LIST'){setStatus('DIMSTYLE: text '+style.textHeight+' m · arrows '+style.arrowSize+' m · precision '+style.precision+' · suffix "'+style.suffix+'".');return;}
+      if(action==='LIST'){const units=services.units??DEFAULT_CAD_UNITS_SETTINGS,factor=cadUnitFactor(units.displayUnits);setStatus('DIMSTYLE: text '+(style.textHeight/factor).toFixed(units.linearPrecision)+' '+units.displayUnits+' · arrows '+(style.arrowSize/factor).toFixed(units.linearPrecision)+' '+units.displayUnits+' · precision '+style.precision+' · suffix "'+style.suffix+'".');return;}
       const number=Number(value),unitFactor=cadUnitFactor((services.units??DEFAULT_CAD_UNITS_SETTINGS).displayUnits);
       let nextStyle=style;
       if(action==='TEXTHEIGHT'&&Number.isFinite(number)&&number>0)nextStyle={...style,textHeight:number*unitFactor};
       else if(action==='ARROWSIZE'&&Number.isFinite(number)&&number>0)nextStyle={...style,arrowSize:number*unitFactor};
       else if(action==='PRECISION'&&Number.isInteger(number)&&number>=0&&number<=8)nextStyle={...style,precision:number};
       else if(action==='SUFFIX'&&value.length<=16)nextStyle={...style,suffix:value};
-      else {setStatus('DIMSTYLE actions: LIST, TEXTHEIGHT positive-metres, ARROWSIZE positive-metres, PRECISION 0–8, SUFFIX text.');return;}
+      else {setStatus('DIMSTYLE actions: LIST, TEXTHEIGHT positive drawing-units, ARROWSIZE positive drawing-units, PRECISION 0–8, SUFFIX text.');return;}
       documentStoreRef.current={...documentStoreRef.current,services:{...services,dimensionStyle:nextStyle}};
       onSave(documentStoreRef.current);setStatus('Dimension style '+action.toLowerCase()+' updated.');return;
     }
