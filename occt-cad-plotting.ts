@@ -10,11 +10,11 @@ import {
 
 export type CadPlotHatch=Readonly<{pattern:'ANSI31'|'ANSI32'|'ANSI33'|'SOLID';scale:number;angle:number}>;
 export type CadPlotEntity =
-  | Readonly<{id:string;type:'line';points:readonly [CadPoint,CadPoint];layer:string}>
+  | Readonly<{id:string;type:'line';points:readonly [CadPoint,CadPoint];layer:string;hatch?:CadPlotHatch}>
   | Readonly<{id:string;type:'polyline';points:readonly CadPoint[];closed?:boolean;layer:string;hatch?:CadPlotHatch}>
   | Readonly<{id:string;type:'rect';points:readonly [CadPoint,CadPoint];layer:string;hatch?:CadPlotHatch}>
   | Readonly<{id:string;type:'circle';points:readonly [CadPoint];radius:number;layer:string;hatch?:CadPlotHatch}>
-  | Readonly<{id:string;type:'text';points:readonly [CadPoint];text:string;height:number;rotationDeg?:number;layer:string}>;
+  | Readonly<{id:string;type:'text';points:readonly [CadPoint];text:string;height:number;rotationDeg?:number;layer:string;hatch?:CadPlotHatch}>;
 export type CadPlotLayerStyle = Readonly<{visible?:boolean;plot?:boolean;color?:string;lineWeightMm?:number;transparency?:number}>;
 export type CadPlotLayerMap = Readonly<Record<string,CadPlotLayerStyle>>;
 const finite=(n:number)=>Number.isFinite(n);
@@ -41,12 +41,12 @@ function svgEntity(entity:CadPlotEntity,layout:CadPaperLayout,v:CadPaperLayout['
   if(entity.type==='circle')boundary=`<circle cx="${fmt(pts[0].x)}" cy="${fmt(pts[0].y)}" r="${fmt(entity.radius*1000/v.scale)}"/>`;
   else if(entity.type==='rect'){const model=[entity.points[0],{x:entity.points[1].x,y:entity.points[0].y},entity.points[1],{x:entity.points[0].x,y:entity.points[1].y}],corners=model.map(point=>paperPoint(layout,v,point));boundary=`<path d="M ${corners.map(p=>fmt(p.x)+' '+fmt(p.y)).join(' L ')} Z"/>`;}
   else if(pts.length>=3)boundary=`<path d="M ${pts.map(p=>fmt(p.x)+' '+fmt(p.y)).join(' L ')} Z"/>`;
-  const opacity=fmt(Math.max(0,Math.min(1,1-(layers[entity.layer]?.transparency??0)/100)));
+  const opacity=Math.max(0,Math.min(1,1-(layers[entity.layer]?.transparency??0)/100));
   if(entity.hatch.pattern==='SOLID')hatchFill=boundary.replace('/>',` fill="${color}" fill-opacity="${fmt(0.28*opacity)}" stroke="none"/>`);
   else if(boundary){
    const id='hatch-'+entity.id.replace(/[^a-zA-Z0-9_-]/g,'-'),spacing=fmt(Math.max(1,Math.min(30,entity.hatch.scale*5*1000/v.scale))),angle=fmt(-(entity.hatch.angle+v.rotationDeg));
    const lines=entity.hatch.pattern==='ANSI31'?`M 0 0 L ${spacing} ${spacing}`:entity.hatch.pattern==='ANSI32'?`M 0 0 L ${spacing} ${spacing} M 0 ${spacing} L ${spacing} 0`:`M 0 0 L ${spacing} ${spacing} M 0 ${spacing} L ${spacing} 0 M ${fmt(Number(spacing)/2)} 0 L ${fmt(Number(spacing)/2)} ${spacing}`;
-   hatchFill=`<defs><pattern id="${id}" width="${spacing}" height="${spacing}" patternUnits="userSpaceOnUse" patternTransform="rotate(${angle})"><path d="${lines}" fill="none" stroke="${color}" stroke-width="${fmt(Math.max(0.15,weight*0.6))}"/></pattern></defs>`+boundary.replace('/>',` fill="url(#${id})" fill-opacity="${opacity}" stroke="none"/>`);
+   hatchFill=`<defs><pattern id="${id}" width="${spacing}" height="${spacing}" patternUnits="userSpaceOnUse" patternTransform="rotate(${angle})"><path d="${lines}" fill="none" stroke="${color}" stroke-width="${fmt(Math.max(0.15,weight*0.6))}"/></pattern></defs>`+boundary.replace('/>',` fill="url(#${id})" fill-opacity="${fmt(opacity)}" stroke="none"/>`);
   }
  }
  if(entity.type==='line')return `<path ${common} d="M ${fmt(pts[0].x)} ${fmt(pts[0].y)} L ${fmt(pts[1].x)} ${fmt(pts[1].y)}"/>`;

@@ -98,7 +98,7 @@ function convertCadInputToMetres(raw:string,kind:string,factor:number):string{
 }
 
 function toCadPlotEntities(shapes:readonly Shape[]):CadPlotEntity[]{
- return shapes.filter(shape=>!shape.id.startsWith('water-')).flatMap(shape=>{
+ return shapes.filter(shape=>!shape.id.startsWith('water-')).flatMap<CadPlotEntity>(shape=>{
   if(shape.annotation?.kind==='leader'){
    const points=shape.points.map(point=>({...point})),label=points[points.length-1]??points[0];
    const leader=points.length>1?[{id:shape.id+':leader',type:'polyline' as const,points,layer:shape.layer}]:[];
