@@ -16,7 +16,7 @@ import { clientToCanvas, adaptiveGrid, canvasToWorld, constrainPoint, findObject
 import { getEntityGrips, applyEntityGrip, type CadGrip } from './occt-cad-grips';
 import { createDefaultCadPaperLayout, renderCadLayoutSvg, renderCadLayoutPdf, type CadPlotEntity } from './occt-cad-plotting';
 import { fitViewportScale } from './cad-paper-space';
-import { upsertPaperLayout, createPlotSettings, attachExternalReference, detachExternalReference, setExternalReferenceState, removePaperLayout, type CadXref } from './occt-cad-document-services';
+import { upsertPaperLayout, createPlotSettings, attachExternalReference, detachExternalReference, setExternalReferenceState, removePaperLayout, solveCadConstraints, type CadConstraint, type CadConstraintPoint, type CadXref } from './occt-cad-document-services';
 type Shape = { id: string; type: 'line' | 'polyline' | 'rect' | 'circle'; points: Occt2DPoint[]; radius?: number; bulges?: number[]; ellipse?: {center:Occt2DPoint;majorRadius:number;minorRadius:number;rotationRad:number}; layer: string; closed?: boolean; annotation?: {kind:'text'|'dimension'|'leader';text:string;height:number;rotation?:number}; hatch?:{pattern:'ANSI31'|'ANSI32'|'ANSI33'|'SOLID';scale:number;angle:number}; };
 
 type Props = {
@@ -56,6 +56,14 @@ function transformBlockShape(shape:Shape,base:Occt2DPoint,insertion:Occt2DPoint,
   };
 }
 
+
+
+function applyDocumentConstraints(shapes:readonly Shape[],constraints:readonly CadConstraint[]):Shape[]{
+ if(!constraints.length)return shapes.map(shape=>({...shape,points:shape.points.map(point=>({...point}))}));
+ const points:CadConstraintPoint[]=shapes.flatMap(shape=>shape.points.map((point,index)=>({id:shape.id+':'+index,point})));
+ const solved=solveCadConstraints(points,constraints),lookup=new Map(solved.map(item=>[item.id,item.point]));
+ return shapes.map(shape=>({...shape,points:shape.points.map((point,index)=>lookup.get(shape.id+':'+index)??point)}));
+}
 
 function transformXrefShape(shape:Shape,xref:CadXref):Shape{
  const angle=xref.rotationDeg*Math.PI/180,cos=Math.cos(angle),sin=Math.sin(angle);
@@ -127,9 +135,12 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
   };
 
   const publish = useCallback((next: Shape[]) => {
-    documentStoreRef.current = commitOcct2DEntities(documentStoreRef.current, next);
-    shapesRef.current = next;
-    onShapesChange(next.filter(shape => !shape.id.startsWith('water-')));
+    let constrained=next;
+    try { constrained=applyDocumentConstraints(next,documentStoreRef.current.services?.constraints??[]); }
+    catch(error){setStatus('Geometry change rejected by parametric constraints: '+(error instanceof Error?error.message:String(error)));return;}
+    documentStoreRef.current = commitOcct2DEntities(documentStoreRef.current, constrained);
+    shapesRef.current = constrained;
+    onShapesChange(constrained.filter(shape => !shape.id.startsWith('water-')));
     // The canvas renderer is driven by selectionVersion. Publishing geometry
     // must invalidate that render immediately or new circles/lines can remain
     // in the document model without being painted until an unrelated UI event.
@@ -641,6 +652,56 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       aquaSessionRef.current=beginAquaCadCommand(definition);commandSessionRef.current=null;toolRef.current='select';setTool('select');setStatus('LAYER: enter action and layer name.');return;
     }
 
+
+
+    if(definition?.id==='constraint'){
+      const action=(args[0]||'LIST').toUpperCase(),services=documentStoreRef.current.services??{layouts:[],plotSettings:[],constraints:[],xrefs:[]};
+      if(action==='LIST'){
+        setStatus(services.constraints.length?services.constraints.map(item=>item.id+' '+item.kind.toUpperCase()).join(' · '):'No geometric constraints are defined.');
+        return;
+      }
+      if(action==='CLEAR'){
+        documentStoreRef.current={...documentStoreRef.current,services:{...services,constraints:[]}};
+        onSave(documentStoreRef.current);setStatus('All parametric constraints cleared.');return;
+      }
+      if(action==='DELETE'){
+        const id=args[1];if(!id||!services.constraints.some(item=>item.id===id)){setStatus('CONSTRAINT DELETE: constraint ID not found.');return;}
+        documentStoreRef.current={...documentStoreRef.current,services:{...services,constraints:services.constraints.filter(item=>item.id!==id)}};
+        onSave(documentStoreRef.current);setStatus('Constraint '+id+' deleted.');return;
+      }
+      if(action==='SOLVE'){
+        try{const next=applyDocumentConstraints(shapesRef.current,services.constraints);publish(next);setStatus('Parametric constraint solve completed ('+services.constraints.length+' constraints).');}
+        catch(error){setStatus('Constraint solve failed: '+(error instanceof Error?error.message:String(error)));}
+        return;
+      }
+      if(action!=='ADD'){setStatus('CONSTRAINT actions: ADD, LIST, DELETE, SOLVE, CLEAR.');return;}
+      const kind=(args[1]||'').toUpperCase(),values=args.slice(2),id='constraint-'+crypto.randomUUID();
+      const parsePointRef=(value:string)=>{if(!/^[^\\s:]+(?:[^\\s]*)?:\\d+$/.test(value))throw new Error('Point references use entity-id:index, e.g. occt-id:0.');return value;};
+      const parseXY=(value:string)=>{const pair=value.split(',').map(Number);if(pair.length!==2||pair.some(n=>!Number.isFinite(n)))throw new Error('Fixed point coordinates must be x,y.');return{x:pair[0],y:pair[1]};};
+      let constraint:CadConstraint;
+      try{
+        if(['COINCIDENT','HORIZONTAL','VERTICAL'].includes(kind)){
+          if(values.length!==2)throw new Error(kind+' requires two point references.');
+          constraint={id,kind:kind.toLowerCase() as 'coincident'|'horizontal'|'vertical',a:parsePointRef(values[0]),b:parsePointRef(values[1])};
+        }else if(kind==='FIXED'){
+          if(values.length!==2)throw new Error('FIXED requires point-reference and x,y.');
+          constraint={id,kind:'fixed',a:parsePointRef(values[0]),point:parseXY(values[1])};
+        }else if(kind==='DISTANCE'||kind==='ANGLE'){
+          if(values.length!==3)throw new Error(kind+' requires two point references and a value.');
+          const value=Number(values[2]);if(!Number.isFinite(value)||(kind==='DISTANCE'&&value<0))throw new Error(kind+' value must be finite and valid.');
+          constraint=kind==='DISTANCE'?{id,kind:'distance',a:parsePointRef(values[0]),b:parsePointRef(values[1]),value}:{id,kind:'angle',a:parsePointRef(values[0]),b:parsePointRef(values[1]),degrees:value};
+        }else if(['PARALLEL','PERPENDICULAR','EQUAL'].includes(kind)){
+          if(values.length!==4)throw new Error(kind+' requires four point references defining two segments.');
+          constraint={id,kind:kind.toLowerCase() as 'parallel'|'perpendicular'|'equal',a:parsePointRef(values[0]),b:parsePointRef(values[1]),c:parsePointRef(values[2]),d:parsePointRef(values[3])};
+        }else throw new Error('Supported constraints: COINCIDENT, HORIZONTAL, VERTICAL, FIXED, DISTANCE, ANGLE, PARALLEL, PERPENDICULAR, EQUAL.');
+        const nextConstraints=[...services.constraints,constraint];
+        applyDocumentConstraints(shapesRef.current,nextConstraints);
+        documentStoreRef.current={...documentStoreRef.current,services:{...services,constraints:nextConstraints}};
+        publish(shapesRef.current);
+        setStatus(kind+' constraint applied and saved as '+id+'.');
+      }catch(error){setStatus('CONSTRAINT '+kind+': '+(error instanceof Error?error.message:String(error)));}
+      return;
+    }
 
     if(definition?.id==='layout'){
       const action=(args[0]||'LIST').toUpperCase(),services=documentStoreRef.current.services??{layouts:[],plotSettings:[],constraints:[],xrefs:[]};
