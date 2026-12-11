@@ -9,7 +9,7 @@ import { buildAquaCadCommandGeometry } from './occt-cad-command-geometry';
 import { calculateDraftArea, calculateDraftLength, measureDraftPoints } from './occt-cad-inquiry';
 import { createRegularPolygon } from './occt-cad-primitives';
 import { commitOcct2DEntities, createOcct2DDocumentStore, redoOcct2DDocument, undoOcct2DDocument, restoreOcct2DDocumentStore, type Occt2DDocumentStore } from './occt-2d-document';
-import { moveDraftEntities, copyDraftEntities, rotateDraftEntities, mirrorDraftEntities, scaleDraftEntities, rectangularArrayDraftEntities, polarArrayDraftEntities, pathArrayDraftEntities, stretchDraftEntities, joinDraftEntities, explodeDraftEntities, offsetDraftLine, trimDraftLine, extendDraftLine, extendDraftLineToBoundary, lengthenDraftLine, breakDraftLine, alignDraftEntities, eraseDraftEntities, type DraftEntity } from './occt-cad-edit-operations';
+import { moveDraftEntities, copyDraftEntities, rotateDraftEntities, mirrorDraftEntities, scaleDraftEntities, rectangularArrayDraftEntities, polarArrayDraftEntities, pathArrayDraftEntities, stretchDraftEntities, joinDraftEntities, explodeDraftEntities, offsetDraftLine, trimDraftLine, extendDraftLine, extendDraftLineToBoundary, lengthenDraftLine, breakDraftLine, alignDraftEntities, divideDraftPath, measureDraftPath, eraseDraftEntities, type DraftEntity } from './occt-cad-edit-operations';
 import { filletPolylineCorner, chamferPolylineCorner } from './cad-editing';
 import { cadLayerDashPattern, cadLayerOpacity, cadLayerStrokeWidth } from './occt-cad-layer-rendering';
 import { clientToCanvas, adaptiveGrid, canvasToWorld, constrainPoint, findObjectSnap, fitViewToShapes, parseDynamicInput, selectAtCanvasPoint, selectAtPoint, selectByCanvasWindow, selectByFence, selectByLasso, selectByWindow, worldToCanvas, zoomAt, type CanvasShape } from './occt-cad-canvas-core';
@@ -227,7 +227,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       setStatus((result.commandId==='fence'?'FENCE':'LASSO')+' selected '+ids.length+' object(s).');
       return true;
     }
-    if (['move','copy','rotate','mirror','scale','stretch','array','polararray','patharray','offset','trim','extend','fillet','chamfer','lengthen','break','align','erase','join','explode'].includes(result.commandId)) {
+    if (['move','copy','rotate','mirror','scale','stretch','array','polararray','patharray','offset','trim','extend','fillet','chamfer','lengthen','break','align','divide','measurepath','erase','join','explode'].includes(result.commandId)) {
       try {
         const ids=Array.isArray(result.values.selection)?result.values.selection as readonly string[]:Array.isArray(result.values.entity)?result.values.entity as readonly string[]:Array.isArray(result.values.targets)?result.values.targets as readonly string[]:[];
         if(!ids.length) throw new Error(result.commandId.toUpperCase()+': no drawing entities were selected.');
@@ -238,6 +238,14 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         const asPoint=(key:string):Occt2DPoint=>{const value=result.values[key];if(!value||typeof value!=='object'||Array.isArray(value)||!('x'in value)||!('y'in value))throw new Error('Missing '+key+' point.');return {x:value.x,y:value.y};};
         let next:DraftEntity[];
         if(result.commandId==='erase') next=eraseDraftEntities(shapesRef.current,ids);
+        
+        else if(result.commandId==='divide'||result.commandId==='measurepath'){
+          if(ids.length!==1)throw new Error(result.commandId.toUpperCase()+' requires exactly one line or polyline.');
+          const source=shapesRef.current.find(shape=>shape.id===ids[0]);
+          if(!source)throw new Error('Selected path could not be found.');
+          const markers=result.commandId==='divide'?divideDraftPath(source,Number(result.values.segments),()=> 'occt-'+crypto.randomUUID()):measureDraftPath(source,Number(result.values.distance),()=> 'occt-'+crypto.randomUUID());
+          next=[...shapesRef.current,...markers];
+        }
         else if(result.commandId==='lengthen'){
           if(ids.length!==1)throw new Error('LENGTHEN requires exactly one straight line.');
           const source=shapesRef.current.find(shape=>shape.id===ids[0]);
@@ -838,7 +846,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     // All modify commands use the same staged interpreter and command-session
     // lifecycle. TRIM transfers only its final geometry pick to the edit executor
     // after the interpreter has completed both selection stages.
-    const interpreterEdits=['move','copy','rotate','mirror','scale','stretch','array','polararray','patharray','offset','trim','extend','fillet','chamfer','lengthen','break','align','erase','join','explode'];
+    const interpreterEdits=['move','copy','rotate','mirror','scale','stretch','array','polararray','patharray','offset','trim','extend','fillet','chamfer','lengthen','break','align','divide','measurepath','erase','join','explode'];
     if(definition&&interpreterEdits.includes(definition.id)){
       if(lockedSelected.length){setStatus('Cannot modify entities on locked layer(s): '+[...new Set(lockedSelected.map(shape=>shape.layer))].join(', '));return;}
       // Seed the preselected objects exactly once. The same session owns

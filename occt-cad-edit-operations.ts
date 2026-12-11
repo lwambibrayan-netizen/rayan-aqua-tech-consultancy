@@ -318,3 +318,35 @@ export function alignDraftEntities(
     return entity.type==='circle'?{...transformed,radius:(entity.radius??0)*factor}:transformed;
   });
 }
+
+function draftPathLength(path:DraftEntity):number{
+ if(path.type!=='line'&&path.type!=='polyline')throw new Error('DIVIDE and MEASUREPATH require a line or polyline.');
+ const count=path.type==='line'?1:(path.closed?path.points.length:path.points.length-1);
+ let total=0;
+ for(let i=0;i<count;i++){
+  const a=path.points[i],b=path.points[(i+1)%path.points.length],chord=Math.hypot(b.x-a.x,b.y-a.y),bulge=path.type==='polyline'?(path.bulges?.[i]??0):0;
+  total+=Math.abs(bulge)>1e-12?(chord*(1+bulge*bulge)/(4*Math.abs(bulge)))*Math.abs(4*Math.atan(bulge)):chord;
+ }
+ if(total<=1e-12)throw new Error('Selected path has zero length.');
+ return total;
+}
+function createPathMarkers(path:DraftEntity,spacing:number,createId:()=>string):DraftEntity[]{
+ if(!Number.isFinite(spacing)||spacing<=0)throw new Error('Marker spacing must be greater than zero.');
+ const total=draftPathLength(path),markers:DraftEntity[]=[];
+ for(let distance=spacing;distance<total-1e-9;distance+=spacing){
+  const sample=pointAlongPath(path,distance);
+  if(!sample)throw new Error('Could not sample selected path.');
+  markers.push({id:createId(),type:'circle',points:[sample.point],radius:0.02,layer:path.layer});
+  if(markers.length>10000)throw new Error('Marker count exceeds the 10000 entity safety limit.');
+ }
+ return markers;
+}
+/** DIVIDE creates N-1 editable point-marker circles at equal path intervals. */
+export function divideDraftPath(path:DraftEntity,segments:number,createId:()=>string):DraftEntity[]{
+ if(!Number.isInteger(segments)||segments<2||segments>10000)throw new Error('DIVIDE segment count must be an integer from 2 to 10000.');
+ return createPathMarkers(path,draftPathLength(path)/segments,createId);
+}
+/** MEASUREPATH creates editable point-marker circles at a fixed path interval. */
+export function measureDraftPath(path:DraftEntity,interval:number,createId:()=>string):DraftEntity[]{
+ return createPathMarkers(path,interval,createId);
+}

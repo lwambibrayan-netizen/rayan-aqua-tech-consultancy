@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  alignDraftEntities, breakDraftLine, copyDraftEntities, eraseDraftEntities, extendDraftLine, extendDraftLineToBoundary, lengthenDraftLine, mirrorDraftEntities,
+  alignDraftEntities, breakDraftLine, divideDraftPath, measureDraftPath, copyDraftEntities, eraseDraftEntities, extendDraftLine, extendDraftLineToBoundary, lengthenDraftLine, mirrorDraftEntities,
   moveDraftEntities, offsetDraftLine, rectangularArrayDraftEntities, polarArrayDraftEntities, pathArrayDraftEntities,
   rotateDraftEntities, scaleDraftEntities, trimDraftLine, type DraftEntity,
 } from '../occt-cad-edit-operations';
@@ -79,6 +79,14 @@ describe('OCCT drawing edit operations',()=>{
     expect(aligned[0].points[0]).toEqual({x:20,y:20});
     expect(aligned[0].points[1].y).toBeCloseTo(40);
     expect(aligned[1]).toEqual(circle);
+  });
+  it('DIVIDE and MEASUREPATH place equal-distance markers on paths',()=>{
+    const divided=divideDraftPath(line,4,()=> 'division-'+Math.random());
+    expect(divided).toHaveLength(3);
+    expect(divided.map(item=>item.points[0].x)).toEqual([2.5,5,7.5]);
+    const measured=measureDraftPath(line,3,()=> 'measure-'+Math.random());
+    expect(measured.map(item=>item.points[0].x)).toEqual([3,6,9]);
+    expect(()=>divideDraftPath(line,1,()=> 'x')).toThrow();
   });
   it('rejects invalid scale, array counts, and degenerate mirror axes',()=>{
     expect(()=>scaleDraftEntities([line],['l1'],{x:0,y:0},0)).toThrow();
