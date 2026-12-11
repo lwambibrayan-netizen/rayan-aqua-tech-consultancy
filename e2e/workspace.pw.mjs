@@ -2059,7 +2059,7 @@ test('OCCT paper-space layouts, parametric constraints and advanced edit command
   await expect(viewport).toContainText('HORIZONTAL');
   await expect(viewport).toContainText('DISTANCE');
   await command.fill('QSAVE');await command.press('Enter');
-  await expect.poll(()=>workspace.getSavedDocument('drawing')?.services?.constraints?.length??0,{timeout:30_000}).toBe(2);
+  await expect.poll(()=>workspace.getSavedDocument('drawing')?.occtDocumentStore?.services?.constraints?.length??0,{timeout:30_000}).toBe(2);
   const constrained=workspace.getSavedDocument('drawing').shapes.find(shape=>shape.id===line.id);
   expect(Math.hypot(constrained.points[1].x-constrained.points[0].x,constrained.points[1].y-constrained.points[0].y)).toBeCloseTo(12,5);
 
@@ -2096,13 +2096,13 @@ test('OCCT paper-space layouts, parametric constraints and advanced edit command
   expect(download.suggestedFilename()).toMatch(/field.*\.svg$/);
   await expect(viewport).toContainText('SVG sheet exported');
   await command.fill('QSAVE');await command.press('Enter');
-  await expect.poll(()=>workspace.getSavedDocument('drawing')?.services?.activeLayoutId,{timeout:30_000}).not.toBeUndefined();
-  expect(workspace.getSavedDocument('drawing').services.dimensionStyle).toMatchObject({textHeight:0.25,precision:2,suffix:'mm'});
-  expect(workspace.getSavedDocument('drawing').services.layouts[0].name).toBe('Field');
-  expect(workspace.getSavedDocument('drawing').services.layouts[0]).toMatchObject({sheet:'A3',orientation:'portrait',widthMm:297,heightMm:420});
-  expect(workspace.getSavedDocument('drawing').services.layouts[0].viewports).toHaveLength(2);
-  expect(workspace.getSavedDocument('drawing').services.layouts[0].viewports[0]).toMatchObject({center:{x:2,y:3},rotationDeg:15});
-  expect(workspace.getSavedDocument('drawing').services.layouts[0].titleBlock).toMatchObject({title:'Water Supply Network',project:'Voi Water Supply',drawingNumber:'WS-001',revision:'A'});
+  await expect.poll(()=>workspace.getSavedDocument('drawing')?.occtDocumentStore?.services?.activeLayoutId,{timeout:30_000}).not.toBeUndefined();
+  expect(workspace.getSavedDocument('drawing').occtDocumentStore.services.dimensionStyle).toMatchObject({textHeight:0.25,precision:2,suffix:'mm'});
+  expect(workspace.getSavedDocument('drawing').occtDocumentStore.services.layouts[0].name).toBe('Field');
+  expect(workspace.getSavedDocument('drawing').occtDocumentStore.services.layouts[0]).toMatchObject({sheet:'A3',orientation:'portrait',widthMm:297,heightMm:420});
+  expect(workspace.getSavedDocument('drawing').occtDocumentStore.services.layouts[0].viewports).toHaveLength(2);
+  expect(workspace.getSavedDocument('drawing').occtDocumentStore.services.layouts[0].viewports[0]).toMatchObject({center:{x:2,y:3},rotationDeg:15});
+  expect(workspace.getSavedDocument('drawing').occtDocumentStore.services.layouts[0].titleBlock).toMatchObject({title:'Water Supply Network',project:'Voi Water Supply',drawingNumber:'WS-001',revision:'A'});
 });
 
 test('OCCT XREF attaches, renders, hides, reloads, locks and detaches an external DXF',async({page})=>{
@@ -2129,8 +2129,8 @@ test('OCCT XREF attaches, renders, hides, reloads, locks and detaches an externa
   await chooser.setFiles({name:'BasePlan.dxf',mimeType:'application/dxf',buffer:Buffer.from(dxf)});
   await expect(viewport).toContainText('XREF attached: BasePlan',{timeout:30_000});
   await expect(viewport).toContainText('1 entities');
-  await expect.poll(()=>workspace.getSavedDocument('drawing')?.services?.xrefs?.length??0,{timeout:30_000}).toBe(1);
-  expect(workspace.getSavedDocument('drawing').services.xrefs[0]).toMatchObject({insertion:{x:5,y:10},scale:{x:2,y:2},rotationDeg:90});
+  await expect.poll(()=>workspace.getSavedDocument('drawing')?.occtDocumentStore?.services?.xrefs?.length??0,{timeout:30_000}).toBe(1);
+  expect(workspace.getSavedDocument('drawing').occtDocumentStore.services.xrefs[0]).toMatchObject({insertion:{x:5,y:10},scale:{x:2,y:2},rotationDeg:90});
   const referenced=workspace.getSavedDocument('drawing').shapes[0];
   expect(referenced.points[0]).toEqual({x:5,y:10});expect(referenced.points[1]).toEqual({x:5,y:30});
   await command.fill('XREF LIST');await command.press('Enter');
@@ -2151,7 +2151,7 @@ test('OCCT XREF attaches, renders, hides, reloads, locks and detaches an externa
   await command.fill('XREF DETACH BasePlan');await command.press('Enter');
   await expect(viewport).toContainText('XREF BasePlan detached.');
   await command.fill('QSAVE');await command.press('Enter');
-  await expect.poll(()=>workspace.getSavedDocument('drawing')?.services?.xrefs?.length??-1,{timeout:30_000}).toBe(0);
+  await expect.poll(()=>workspace.getSavedDocument('drawing')?.occtDocumentStore?.services?.xrefs?.length??-1,{timeout:30_000}).toBe(0);
   expect(workspace.getSavedDocument('drawing')?.shapes??[]).toHaveLength(0);
 });
 
@@ -2312,7 +2312,7 @@ test('OCCT drawing units convert typed coordinates into metre-based model geomet
   const line=workspace.getSavedDocument('drawing').shapes[0];
   expect(line.points[0]).toEqual({x:0,y:0});
   expect(line.points[1].x).toBeCloseTo(1,8);
-  expect(workspace.getSavedDocument('drawing').services.units).toMatchObject({displayUnits:'mm',linearPrecision:2,angularPrecision:1});
+  expect(workspace.getSavedDocument('drawing').occtDocumentStore.services.units).toMatchObject({displayUnits:'mm',linearPrecision:2,angularPrecision:1});
 });
 
 
@@ -2375,11 +2375,11 @@ test('OCCT XREF imports SVG vector underlays into the external-reference lifecyc
   const chooser=await chooserEvent;
   await chooser.setFiles({name:'site-underlay.svg',mimeType:'image/svg+xml',buffer:Buffer.from(svg)});
   await expect(viewport).toContainText('XREF attached: site-underlay',{timeout:30_000});
-  await expect.poll(()=>workspace.getSavedDocument('drawing')?.services?.xrefs?.length??0,{timeout:30_000}).toBe(1);
+  await expect.poll(()=>workspace.getSavedDocument('drawing')?.occtDocumentStore?.services?.xrefs?.length??0,{timeout:30_000}).toBe(1);
   expect(workspace.getSavedDocument('drawing').shapes.length).toBeGreaterThanOrEqual(3);
   await command.fill('XREF HIDE site-underlay');await command.press('Enter');
   await expect(viewport).toContainText('hidden from model space');
   await command.fill('XREF DETACH site-underlay');await command.press('Enter');
   await expect(viewport).toContainText('detached.');
-  await expect.poll(()=>workspace.getSavedDocument('drawing')?.services?.xrefs?.length??-1,{timeout:30_000}).toBe(0);
+  await expect.poll(()=>workspace.getSavedDocument('drawing')?.occtDocumentStore?.services?.xrefs?.length??-1,{timeout:30_000}).toBe(0);
 });
