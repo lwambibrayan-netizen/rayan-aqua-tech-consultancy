@@ -33,6 +33,9 @@ export type CadXref = Readonly<{
   revision:string|null; visible:boolean; locked:boolean; insertion:CadPoint;
   scale:CadPoint; rotationDeg:number;
 }>;
+export type CadDrawingUnits = 'm'|'mm'|'cm'|'ft';
+export type CadUnitsSettings = Readonly<{displayUnits:CadDrawingUnits;linearPrecision:number;angularPrecision:number}>;
+export const DEFAULT_CAD_UNITS_SETTINGS:CadUnitsSettings=Object.freeze({displayUnits:'m',linearPrecision:3,angularPrecision:1});
 export type CadDimensionStyle = Readonly<{textHeight:number;arrowSize:number;precision:number;suffix:string}>;
 export const DEFAULT_CAD_DIMENSION_STYLE:CadDimensionStyle=Object.freeze({textHeight:0.16,arrowSize:0.12,precision:3,suffix:' m'});
 export type CadDocumentServices = Readonly<{
@@ -42,6 +45,7 @@ export type CadDocumentServices = Readonly<{
   xrefs:readonly CadXref[];
   activeLayoutId?:string;
   dimensionStyle?:CadDimensionStyle;
+  units?:CadUnitsSettings;
 }>;
 const finite=(n:number)=>Number.isFinite(n);
 const point=(p:CadPoint)=>finite(p.x)&&finite(p.y);
@@ -49,7 +53,7 @@ const unique=(values:readonly {id:string}[],label:string)=> {
   const ids=new Set<string>();
   for(const v of values){if(!v.id.trim()||ids.has(v.id))throw new Error(label+' IDs must be unique and non-empty.');ids.add(v.id);}
 };
-export const EMPTY_CAD_DOCUMENT_SERVICES:CadDocumentServices=Object.freeze({layouts:[],plotSettings:[],constraints:[],xrefs:[],dimensionStyle:DEFAULT_CAD_DIMENSION_STYLE});
+export const EMPTY_CAD_DOCUMENT_SERVICES:CadDocumentServices=Object.freeze({layouts:[],plotSettings:[],constraints:[],xrefs:[],dimensionStyle:DEFAULT_CAD_DIMENSION_STYLE,units:DEFAULT_CAD_UNITS_SETTINGS});
 
 export function validatePaperLayout(layout:CadPaperLayout):string[]{
  const errors:string[]=[];
@@ -67,6 +71,8 @@ export function validatePaperLayout(layout:CadPaperLayout):string[]{
 }
 export function validateCadDocumentServices(value:CadDocumentServices):void{
  unique(value.layouts,'Layout');unique(value.constraints,'Constraint');unique(value.xrefs,'External reference');
+ const units=value.units??DEFAULT_CAD_UNITS_SETTINGS;
+ if(!['m','mm','cm','ft'].includes(units.displayUnits)||!Number.isInteger(units.linearPrecision)||units.linearPrecision<0||units.linearPrecision>8||!Number.isInteger(units.angularPrecision)||units.angularPrecision<0||units.angularPrecision>6)throw new Error('Drawing unit and precision settings are invalid.');
  const dimensionStyle=value.dimensionStyle??DEFAULT_CAD_DIMENSION_STYLE;
  if(!finite(dimensionStyle.textHeight)||dimensionStyle.textHeight<=0||!finite(dimensionStyle.arrowSize)||dimensionStyle.arrowSize<=0||!Number.isInteger(dimensionStyle.precision)||dimensionStyle.precision<0||dimensionStyle.precision>8||typeof dimensionStyle.suffix!=='string'||dimensionStyle.suffix.length>16)throw new Error('Dimension style settings are invalid.');
  for(const layout of value.layouts){const errors=validatePaperLayout(layout);if(errors.length)throw new Error(errors.join(' '));}
