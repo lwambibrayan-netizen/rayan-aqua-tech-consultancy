@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  alignDraftEntities, breakDraftLine, divideDraftPath, measureDraftPath, matchDraftProperties, copyDraftEntities, eraseDraftEntities, extendDraftLine, extendDraftLineToBoundary, lengthenDraftLine, mirrorDraftEntities,
+  alignDraftEntities, breakDraftLine, divideDraftPath, measureDraftPath, matchDraftProperties, reverseDraftEntities, copyDraftEntities, eraseDraftEntities, extendDraftLine, extendDraftLineToBoundary, lengthenDraftLine, mirrorDraftEntities,
   moveDraftEntities, offsetDraftLine, rectangularArrayDraftEntities, polarArrayDraftEntities, pathArrayDraftEntities,
   rotateDraftEntities, scaleDraftEntities, trimDraftLine, type DraftEntity,
 } from '../occt-cad-edit-operations';
@@ -96,6 +96,14 @@ describe('OCCT drawing edit operations',()=>{
     expect(matched[1].hatch).toEqual(source.hatch);
     expect(matched[1].points).toEqual(target.points);
     expect(matched[1].radius).toBe(target.radius);
+  });
+  it('REVERSE reverses line and polyline direction while preserving geometry',()=>{
+    const reversed=reverseDraftEntities([line],['l1']);
+    expect(reversed[0].points).toEqual([{x:10,y:0},{x:0,y:0}]);
+    const poly:DraftEntity={id:'p',type:'polyline',points:[{x:0,y:0},{x:2,y:0},{x:2,y:2}],bulges:[0.5,0],layer:'0'};
+    const result=reverseDraftEntities([poly],['p'])[0];
+    expect(result.points).toEqual([...poly.points].reverse());
+    expect(result.bulges).toEqual([0,-0.5]);
   });
   it('rejects invalid scale, array counts, and degenerate mirror axes',()=>{
     expect(()=>scaleDraftEntities([line],['l1'],{x:0,y:0},0)).toThrow();
