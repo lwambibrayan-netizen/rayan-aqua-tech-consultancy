@@ -19,7 +19,9 @@ describe('OCCT paper-space plotting and external reference geometry',()=>{
  it('transforms referenced geometry by scale, rotation and insertion',()=>{
   const xref={id:'xref-1',name:'base',source:'base.dxf',status:'resolved' as const,revision:'r1',visible:true,locked:true,insertion:{x:10,y:20},scale:{x:2,y:2},rotationDeg:90};
   const result=transformCadXrefEntities(xref,[{id:'l',type:'line',points:[{x:1,y:0},{x:2,y:0}],layer:'0'}]);
-  expect(result[0].points[0].x).toBeCloseTo(10);expect(result[0].points[0].y).toBeCloseTo(22);
-  expect(result[0].points[1].x).toBeCloseTo(10);expect(result[0].points[1].y).toBeCloseTo(24);
+  expect(result).toHaveLength(1);
+  const transformed=result[0];
+  expect(transformed?.points[0]?.x).toBeCloseTo(10);expect(transformed?.points[0]?.y).toBeCloseTo(22);
+  expect(transformed?.points[1]?.x).toBeCloseTo(10);expect(transformed?.points[1]?.y).toBeCloseTo(24);
  });
 });
