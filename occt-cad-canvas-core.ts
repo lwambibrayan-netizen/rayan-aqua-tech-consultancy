@@ -130,9 +130,9 @@ export function findObjectSnap(cursor: CanvasPoint, shapes: readonly CanvasShape
   for (let i = 0; i < allSegments.length; i++) {
     const [a, b] = allSegments[i];
     const nearest = projectInfinite(cursor, a, b);
-    if (nearest && nearest.parameter >= -EPS && nearest.parameter <= 1 + EPS) {
+    if (nearest && nearest.parameter >= -EPS && nearest.parameter <= 1 + EPS && !fromPoint) {
       addCandidate(candidates, nearest.point, 'nearest', cursor, scale, tolerancePx);
-    } else if (nearest) {
+    } else if (nearest && (nearest.parameter < -EPS || nearest.parameter > 1 + EPS)) {
       // EXTENSION is acquired only beyond a finite segment endpoint, not along its body.
       addCandidate(candidates, nearest.point, 'extension', cursor, scale, tolerancePx);
     }

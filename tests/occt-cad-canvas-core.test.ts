@@ -63,10 +63,10 @@ describe('OCCT CAD canvas coordinate and interaction core', () => {
   });
   it('supports nearest, perpendicular, extension, parallel and apparent-intersection snaps', () => {
     const segment: CanvasShape = { id:'finite', type:'line', points:[{x:0,y:0},{x:10,y:0}] };
-    expect(findObjectSnap({x:5,y:0.04},[segment],100)?.kind).toBe('endpoint');
-    expect(findObjectSnap({x:5,y:0.04},[segment],100)?.point).toEqual({x:0,y:0});
-    // The perpendicular foot is derived from the previous construction point.
-    expect(findObjectSnap({x:5,y:0},[segment],100,12,{x:5,y:2})?.kind).toBe('perpendicular');
+    expect(findObjectSnap({x:4,y:0.04},[segment],100)?.kind).toBe('nearest');
+    expect(findObjectSnap({x:4,y:0.04},[segment],100)?.point).toEqual({x:4,y:0});
+    // With a construction origin, perpendicular acquisition is evaluated from that origin.
+    expect(findObjectSnap({x:5.04,y:0},[segment],100,12,{x:5,y:2})?.kind).toBe('perpendicular');
     expect(findObjectSnap({x:12,y:0.02},[segment],100)?.kind).toBe('extension');
     expect(findObjectSnap({x:5,y:2.03},[segment],100,12,{x:0,y:2})?.kind).toBe('parallel');
     const separated:CanvasShape[]=[
