@@ -72,7 +72,7 @@ function applyDocumentConstraints(shapes:readonly Shape[],constraints:readonly C
 function cadUnitFactor(unit:'m'|'mm'|'cm'|'ft'):number{return unit==='mm'?0.001:unit==='cm'?0.01:unit==='ft'?0.3048:1;}
 function convertCadInputToMetres(raw:string,kind:string,factor:number):string{
  if(factor===1)return raw;
- const numeric='[+-]?(?:\\\\d+(?:\\\\.\\\\d*)?|\\\\.\\\\d+)(?:[eE][+-]?\\\\d+)?';
+ const numeric='[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?';
  if(kind==='distance'&&new RegExp('^'+numeric+'
  return shapes.filter(shape=>!shape.id.startsWith('water-')).map(shape=>{
   if(shape.annotation)return{id:shape.id,type:'text' as const,points:[shape.points[0]],text:shape.annotation.text,height:shape.annotation.height,rotationDeg:(shape.annotation.rotation??0)*180/Math.PI,layer:shape.layer};
