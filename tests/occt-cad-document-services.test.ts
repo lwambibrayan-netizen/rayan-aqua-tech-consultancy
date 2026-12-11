@@ -18,6 +18,9 @@ describe('OCCT document services',()=>{
   const p=parallel.find(v=>v.id==='b')!.point,q=parallel.find(v=>v.id==='a')!.point,r=parallel.find(v=>v.id==='d')!.point,s=parallel.find(v=>v.id==='c')!.point;
   expect((p.x-q.x)*(r.y-s.y)-(p.y-q.y)*(r.x-s.x)).toBeCloseTo(0);
   const perpendicular=solveCadConstraints(points,[{id:'p',kind:'perpendicular',a:'a',b:'b',c:'c',d:'d'}]);
+  const equal=solveCadConstraints(points,[{id:'e',kind:'equal',a:'a',b:'b',c:'c',d:'d'}]);
+  const eb=equal.find(v=>v.id==='b')!.point,ea=equal.find(v=>v.id==='a')!.point,ed=equal.find(v=>v.id==='d')!.point,ec=equal.find(v=>v.id==='c')!.point;
+  expect(Math.hypot(eb.x-ea.x,eb.y-ea.y)).toBeCloseTo(Math.hypot(ed.x-ec.x,ed.y-ec.y));
   const pb=perpendicular.find(v=>v.id==='b')!.point,pa=perpendicular.find(v=>v.id==='a')!.point,pd=perpendicular.find(v=>v.id==='d')!.point,pc=perpendicular.find(v=>v.id==='c')!.point;
   expect((pb.x-pa.x)*(pd.x-pc.x)+(pb.y-pa.y)*(pd.y-pc.y)).toBeCloseTo(0);
  });
