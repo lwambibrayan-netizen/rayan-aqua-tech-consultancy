@@ -2018,3 +2018,102 @@ test('OCCT hatch patterns and direct grip edits persist in the drawing',async({p
   expect(after.points[1].x).not.toBe(before.x);
   expect(after.points[1].y).not.toBe(before.y);
 });
+
+
+test('OCCT paper-space layouts, parametric constraints and advanced edit commands are connected',async({page})=>{
+  test.setTimeout(180_000);
+  const workspace=await prepareWorkspace(page);
+  await page.goto('/?cadEngine=occt');
+  await page.getByRole('button',{name:/Projects/}).first().click();
+  await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
+  await page.getByRole('button',{name:/CAD & 3D workspace/}).click();
+  const shell=page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const viewport=shell.locator('#vp [data-aquacad-occt-viewport="true"]');
+  const canvas=viewport.locator('canvas[aria-label="Open CASCADE 2D model space"]');
+  const command=shell.locator('#ci');
+  const dynamic=shell.getByLabel('Dynamic coordinate or polar input');
+  await expect(canvas).toBeVisible();
+  await expect(viewport).toContainText('OCCT kernel ready',{timeout:90_000});
+
+  await command.fill('LINE');await command.press('Enter');
+  await dynamic.fill('0,0');await dynamic.press('Enter');
+  await dynamic.fill('10,0');await dynamic.press('Enter');
+  await dynamic.press('Enter');
+  await command.fill('QSAVE');await command.press('Enter');
+  await expect.poll(()=>workspace.getSavedDocument('drawing')?.shapes?.length??0,{timeout:30_000}).toBe(1);
+  const line=workspace.getSavedDocument('drawing').shapes[0];
+
+  await command.fill('CONSTRAINT ADD HORIZONTAL '+line.id+':0 '+line.id+':1');await command.press('Enter');
+  await expect(viewport).toContainText('HORIZONTAL constraint applied');
+  await command.fill('CONSTRAINT ADD DISTANCE '+line.id+':0 '+line.id+':1 12');await command.press('Enter');
+  await expect(viewport).toContainText('DISTANCE constraint applied');
+  await command.fill('CONSTRAINT LIST');await command.press('Enter');
+  await expect(viewport).toContainText('HORIZONTAL');
+  await expect(viewport).toContainText('DISTANCE');
+  await command.fill('QSAVE');await command.press('Enter');
+  await expect.poll(()=>workspace.getSavedDocument('drawing')?.services?.constraints?.length??0,{timeout:30_000}).toBe(2);
+  const constrained=workspace.getSavedDocument('drawing').shapes.find(shape=>shape.id===line.id);
+  expect(Math.hypot(constrained.points[1].x-constrained.points[0].x,constrained.points[1].y-constrained.points[0].y)).toBeCloseTo(12,5);
+
+  await command.fill('LAYOUT NEW Field A4');await command.press('Enter');
+  await expect(viewport).toContainText('Paper layout Field created');
+  await command.fill('LAYOUT VIEWPORT Field|20,20,250,170,50');await command.press('Enter');
+  await expect(viewport).toContainText('Viewport geometry and scale updated');
+  await command.fill('LAYOUT SET Field');await command.press('Enter');
+  await expect(viewport).toContainText('Active paper layout: Field');
+  const [download]=await Promise.all([
+    page.waitForEvent('download'),
+    (async()=>{await command.fill('PLOT SVG');await command.press('Enter');})()
+  ]);
+  expect(download.suggestedFilename()).toMatch(/field.*\\.svg$/);
+  await expect(viewport).toContainText('SVG sheet exported');
+  await command.fill('QSAVE');await command.press('Enter');
+  await expect.poll(()=>workspace.getSavedDocument('drawing')?.services?.activeLayoutId,{timeout:30_000}).not.toBeUndefined();
+  expect(workspace.getSavedDocument('drawing').services.layouts[0].name).toBe('Field');
+});
+
+test('OCCT XREF attaches, renders, hides, reloads, locks and detaches an external DXF',async({page})=>{
+  test.setTimeout(180_000);
+  const workspace=await prepareWorkspace(page);
+  await page.goto('/?cadEngine=occt');
+  await page.getByRole('button',{name:/Projects/}).first().click();
+  await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
+  await page.getByRole('button',{name:/CAD & 3D workspace/}).click();
+  const shell=page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const viewport=shell.locator('#vp [data-aquacad-occt-viewport="true"]');
+  const canvas=viewport.locator('canvas[aria-label="Open CASCADE 2D model space"]');
+  const command=shell.locator('#ci');
+  await expect(canvas).toBeVisible();
+  await expect(viewport).toContainText('OCCT kernel ready',{timeout:90_000});
+  const dxf=[
+    '0','SECTION','2','HEADER','9','$ACADVER','1','AC1015','9','$INSUNITS','70','6','0','ENDSEC',
+    '0','SECTION','2','TABLES','0','TABLE','2','LAYER','70','1','0','LAYER','2','0','70','0','62','7','6','CONTINUOUS','0','ENDTAB','0','ENDSEC',
+    '0','SECTION','2','ENTITIES','0','LINE','8','0','10','0','20','0','11','10','21','0','0','ENDSEC','0','EOF'
+  ].join('\\n');
+  const attachChooser=page.waitForEvent('filechooser');
+  await command.fill('XREF ATTACH');await command.press('Enter');
+  const chooser=await attachChooser;
+  await chooser.setFiles({name:'BasePlan.dxf',mimeType:'application/dxf',buffer:Buffer.from(dxf)});
+  await expect(viewport).toContainText('XREF attached: BasePlan',{timeout:30_000});
+  await expect(viewport).toContainText('1 entities');
+  await command.fill('XREF LIST');await command.press('Enter');
+  await expect(viewport).toContainText('BasePlan [resolved]');
+  await command.fill('XREF HIDE BasePlan');await command.press('Enter');
+  await expect(viewport).toContainText('hidden from model space');
+  await command.fill('XREF SHOW BasePlan');await command.press('Enter');
+  await expect(viewport).toContainText('shown.');
+  await command.fill('XREF LOCK BasePlan');await command.press('Enter');
+  await expect(viewport).toContainText('locked.');
+  await command.fill('XREF UNLOCK BasePlan');await command.press('Enter');
+  await expect(viewport).toContainText('unlocked.');
+  const reloadChooser=page.waitForEvent('filechooser');
+  await command.fill('XREF RELOAD BasePlan');await command.press('Enter');
+  const reload=await reloadChooser;
+  await reload.setFiles({name:'BasePlan.dxf',mimeType:'application/dxf',buffer:Buffer.from(dxf)});
+  await expect(viewport).toContainText('XREF reloaded: BasePlan',{timeout:30_000});
+  await command.fill('XREF DETACH BasePlan');await command.press('Enter');
+  await expect(viewport).toContainText('XREF BasePlan detached.');
+  await command.fill('QSAVE');await command.press('Enter');
+  await expect.poll(()=>workspace.getSavedDocument('drawing')?.services?.xrefs?.length??-1,{timeout:30_000}).toBe(0);
+  expect(workspace.getSavedDocument('drawing')?.shapes??[]).toHaveLength(0);
+});
