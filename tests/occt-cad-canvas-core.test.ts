@@ -61,6 +61,20 @@ describe('OCCT CAD canvas coordinate and interaction core', () => {
     // Keep the aperture tight so the nearby east quadrant is not a competing candidate.
     expect(findObjectSnap({ x: 22.5, y: 4.3301270189 }, [shapes[2]], 1, 1, { x: 30, y: 0 })?.kind).toBe('tangent');
   });
+  it('supports nearest, perpendicular, extension, parallel and apparent-intersection snaps', () => {
+    const segment: CanvasShape = { id:'finite', type:'line', points:[{x:0,y:0},{x:10,y:0}] };
+    expect(findObjectSnap({x:5,y:0.04},[segment],100)?.kind).toBe('endpoint');
+    expect(findObjectSnap({x:5,y:0.04},[segment],100)?.point).toEqual({x:0,y:0});
+    // The perpendicular foot is derived from the previous construction point.
+    expect(findObjectSnap({x:5,y:0},[segment],100,12,{x:5,y:2})?.kind).toBe('perpendicular');
+    expect(findObjectSnap({x:12,y:0.02},[segment],100)?.kind).toBe('extension');
+    expect(findObjectSnap({x:5,y:2.03},[segment],100,12,{x:0,y:2})?.kind).toBe('parallel');
+    const separated:CanvasShape[]=[
+      {id:'short-horizontal',type:'line',points:[{x:0,y:0},{x:2,y:0}]},
+      {id:'short-vertical',type:'line',points:[{x:5,y:-2},{x:5,y:2}]},
+    ];
+    expect(findObjectSnap({x:5,y:0},separated,100)?.kind).toBe('apparentIntersection');
+  });
   it('finds line-circle and circle-circle intersections', () => {
     const lineCircle: CanvasShape[] = [
       { id: 'secant', type: 'line', points: [{ x: 15, y: -10 }, { x: 15, y: 10 }] },

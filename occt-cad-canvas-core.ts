@@ -1,7 +1,7 @@
 /** Geometry and coordinate primitives for the OCCT-backed 2D canvas. */
 export type CanvasPoint = Readonly<{ x: number; y: number }>;
 export type CanvasView = { scale: number; ox: number; oy: number };
-export type SnapKind = 'endpoint' | 'midpoint' | 'center' | 'quadrant' | 'intersection' | 'perpendicular' | 'tangent';
+export type SnapKind = 'endpoint' | 'midpoint' | 'center' | 'quadrant' | 'intersection' | 'apparentIntersection' | 'nearest' | 'perpendicular' | 'tangent' | 'extension' | 'parallel';
 export type CanvasSnap = Readonly<{ point: CanvasPoint; kind: SnapKind; distancePx: number }>;
 export type CanvasShape = Readonly<{ id: string; type: 'line' | 'polyline' | 'rect' | 'circle'; points: readonly CanvasPoint[]; radius?: number; closed?: boolean }>;
 export type CanvasBounds = Readonly<{ minX: number; minY: number; maxX: number; maxY: number }>;
@@ -58,6 +58,18 @@ function project(point: CanvasPoint, a: CanvasPoint, b: CanvasPoint): CanvasPoin
   const ab = { x: b.x - a.x, y: b.y - a.y }, length2 = dot(ab, ab);
   const t = length2 <= EPS ? 0 : Math.max(0, Math.min(1, dot({ x: point.x - a.x, y: point.y - a.y }, ab) / length2));
   return lerp(a, b, t);
+}
+function projectInfinite(point: CanvasPoint, a: CanvasPoint, b: CanvasPoint): { point: CanvasPoint; parameter: number } | null {
+  const dx=b.x-a.x,dy=b.y-a.y,length2=dx*dx+dy*dy;
+  if(length2<=EPS)return null;
+  const parameter=((point.x-a.x)*dx+(point.y-a.y)*dy)/length2;
+  return {point:{x:a.x+parameter*dx,y:a.y+parameter*dy},parameter};
+}
+function infiniteIntersection(a:CanvasPoint,b:CanvasPoint,c:CanvasPoint,d:CanvasPoint):CanvasPoint|null {
+  const r={x:b.x-a.x,y:b.y-a.y},s={x:d.x-c.x,y:d.y-c.y},cross=r.x*s.y-r.y*s.x;
+  if(Math.abs(cross)<EPS)return null;
+  const q={x:c.x-a.x,y:c.y-a.y},t=(q.x*s.y-q.y*s.x)/cross;
+  return {x:a.x+t*r.x,y:a.y+t*r.y};
 }
 function addCandidate(out: CanvasSnap[], point: CanvasPoint, kind: SnapKind, cursor: CanvasPoint, scale: number, tolerance: number) {
   const distancePx = distance(point, cursor) * scale;
@@ -117,10 +129,37 @@ export function findObjectSnap(cursor: CanvasPoint, shapes: readonly CanvasShape
   }
   for (let i = 0; i < allSegments.length; i++) {
     const [a, b] = allSegments[i];
-    addCandidate(candidates, project(cursor, a, b), 'perpendicular', cursor, scale, tolerancePx);
+    const nearest = projectInfinite(cursor, a, b);
+    if (nearest && nearest.parameter >= -EPS && nearest.parameter <= 1 + EPS) {
+      addCandidate(candidates, nearest.point, 'nearest', cursor, scale, tolerancePx);
+    } else if (nearest) {
+      // EXTENSION is acquired only beyond a finite segment endpoint, not along its body.
+      addCandidate(candidates, nearest.point, 'extension', cursor, scale, tolerancePx);
+    }
+    if (fromPoint) {
+      const perpendicular = projectInfinite(fromPoint, a, b);
+      if (perpendicular && perpendicular.parameter >= -EPS && perpendicular.parameter <= 1 + EPS) {
+        addCandidate(candidates, perpendicular.point, 'perpendicular', cursor, scale, tolerancePx);
+      }
+      const dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy);
+      if(length>EPS){
+        const parallelProjection=((cursor.x-fromPoint.x)*dx+(cursor.y-fromPoint.y)*dy)/(length*length);
+        addCandidate(candidates,{x:fromPoint.x+parallelProjection*dx,y:fromPoint.y+parallelProjection*dy},'parallel',cursor,scale,tolerancePx);
+      }
+    }
     for (let j = i + 1; j < allSegments.length; j++) {
-      const p = intersection(a, b, allSegments[j][0], allSegments[j][1]);
+      const [c,d] = allSegments[j];
+      const p = intersection(a, b, c, d);
       if (p) addCandidate(candidates, p, 'intersection', cursor, scale, tolerancePx);
+      else {
+        const apparent = infiniteIntersection(a,b,c,d);
+        if(apparent) {
+          const first=projectInfinite(apparent,a,b),second=projectInfinite(apparent,c,d);
+          if(first&&second&&(first.parameter < -EPS||first.parameter>1+EPS||second.parameter < -EPS||second.parameter>1+EPS)){
+            addCandidate(candidates,apparent,'apparentIntersection',cursor,scale,tolerancePx);
+          }
+        }
+      }
     }
   }
   // Match AutoCAD's object-snap ordering for ambiguous near-equal candidates.
@@ -129,7 +168,7 @@ export function findObjectSnap(cursor: CanvasPoint, shapes: readonly CanvasShape
   // A true geometric intersection must win over a coincident segment midpoint or circle quadrant.
   // Endpoint remains first (matching endpoint acquisition), then intersection, followed by
   // the individual-entity modes. Distance still decides whenever candidates are not tied.
-  const priority: Record<SnapKind, number> = { endpoint: 0, intersection: 1, midpoint: 2, center: 3, quadrant: 4, perpendicular: 5, tangent: 6 };
+  const priority: Record<SnapKind, number> = { endpoint: 0, intersection: 1, apparentIntersection: 2, midpoint: 3, center: 4, quadrant: 5, nearest: 6, perpendicular: 7, tangent: 8, extension: 9, parallel: 10 };
   if (!candidates.length) return null;
   const nearestDistance = Math.min(...candidates.map(candidate => candidate.distancePx));
   // Endpoint acquisition is an explicit CAD snap mode, not merely a tie-break
