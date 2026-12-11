@@ -818,9 +818,9 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
           constraint={id,kind:kind.toLowerCase() as 'parallel'|'perpendicular'|'equal',a:parsePointRef(values[0]),b:parsePointRef(values[1]),c:parsePointRef(values[2]),d:parsePointRef(values[3])};
         }else throw new Error('Supported constraints: COINCIDENT, CONCENTRIC, HORIZONTAL, VERTICAL, FIXED, DISTANCE, RADIUS, DIAMETER, ANGLE, PARALLEL, PERPENDICULAR, EQUAL, TANGENT.');
         const nextConstraints=[...services.constraints,constraint];
-        applyDocumentConstraints(shapesRef.current,nextConstraints);
+        const constrained=applyDocumentConstraints(shapesRef.current,nextConstraints);
         documentStoreRef.current={...documentStoreRef.current,services:{...services,constraints:nextConstraints}};
-        publish(shapesRef.current);
+        publish(constrained);
         setStatus(kind+' constraint applied and saved as '+id+'.');
       }catch(error){setStatus('CONSTRAINT '+kind+': '+(error instanceof Error?error.message:String(error)));}
       return;
