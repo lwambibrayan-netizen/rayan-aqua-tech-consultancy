@@ -77,10 +77,15 @@ function toOcctEntity(shape: Shape): Occt2DEntity | null {
 
 
 
+function constraintEntityIds(constraint:CadConstraint):string[]{
+ const refs:string[]=[];if('a'in constraint)refs.push(constraint.a);if('b'in constraint)refs.push(constraint.b);if('c'in constraint)refs.push(constraint.c);if('d'in constraint)refs.push(constraint.d);
+ return refs.map(reference=>reference.slice(0,reference.lastIndexOf(':')));
+}
 function applyDocumentConstraints(shapes:readonly Shape[],constraints:readonly CadConstraint[]):Shape[]{
  if(!constraints.length)return shapes.map(shape=>({...shape,points:shape.points.map(point=>({...point}))}));
+ const available=new Set(shapes.map(shape=>shape.id)),activeConstraints=constraints.filter(constraint=>constraintEntityIds(constraint).every(id=>available.has(id)));
  const points:CadConstraintPoint[]=shapes.flatMap(shape=>shape.points.map((point,index)=>({id:shape.id+':'+index,point,...(shape.type==='circle'&&index===0?{radius:shape.radius??0}:{})})));
- const solved=solveCadConstraints(points,constraints),lookup=new Map(solved.map(item=>[item.id,item.point])),radiusLookup=new Map(solved.map(item=>[item.id,item.radius]));
+ const solved=solveCadConstraints(points,activeConstraints),lookup=new Map(solved.map(item=>[item.id,item.point])),radiusLookup=new Map(solved.map(item=>[item.id,item.radius]));
  return shapes.map(shape=>{const radius=radiusLookup.get(shape.id+':0');return {...shape,points:shape.points.map((point,index)=>lookup.get(shape.id+':'+index)??point),...(shape.type==='circle'&&radius!==undefined?{radius}:{})};});
 }
 function cadUnitFactor(unit:'m'|'mm'|'cm'|'ft'):number{return unit==='mm'?0.001:unit==='cm'?0.01:unit==='ft'?0.3048:1;}
@@ -190,6 +195,12 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
   };
 
   const publish = useCallback((next: Shape[]) => {
+    const services=documentStoreRef.current.services;
+    if(services?.constraints.length){
+      const available=new Set(next.map(shape=>shape.id)),xrefPrefixes=services.xrefs.map(xref=>xref.id+':');
+      const retained=services.constraints.filter(constraint=>constraintEntityIds(constraint).every(id=>available.has(id)||xrefPrefixes.some(prefix=>id.startsWith(prefix))));
+      if(retained.length!==services.constraints.length)documentStoreRef.current={...documentStoreRef.current,services:{...services,constraints:retained}};
+    }
     let constrained=next;
     try { constrained=applyDocumentConstraints(next,documentStoreRef.current.services?.constraints??[]); }
     catch(error){setStatus('Geometry change rejected by parametric constraints: '+(error instanceof Error?error.message:String(error)));return;}
