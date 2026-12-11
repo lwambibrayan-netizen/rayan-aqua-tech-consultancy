@@ -1,5 +1,6 @@
 import type { CadCommandValue } from './occt-cad-command-system';
 import type { DraftEntity, DraftPoint } from './occt-cad-edit-operations';
+import { DEFAULT_CAD_DIMENSION_STYLE, type CadDimensionStyle } from './occt-cad-document-services';
 
 export type ExecutableDraftEntity = DraftEntity & { id: string; layer: string };
 
@@ -66,6 +67,7 @@ export function buildAquaCadCommandGeometry(
   values: Readonly<Record<string, CadCommandValue>>,
   createId: () => string,
   layer: string,
+  dimensionStyle:CadDimensionStyle=DEFAULT_CAD_DIMENSION_STYLE,
 ): ExecutableDraftEntity[] {
   const id = () => createId();
   switch (commandId.toLowerCase()) {
@@ -164,7 +166,7 @@ export function buildAquaCadCommandGeometry(
       if(!content||length<=1e-9) throw new Error('Leader needs distinct points and non-empty text.');
       const ux=dx/length,uy=dy/length,nx=-uy,ny=ux,base={x:arrow.x+ux*0.12,y:arrow.y+uy*0.12},wing=0.06;
       return [
-        make(id(),'polyline',[arrow,landing],layer,{annotation:{kind:'leader',text:content,height:0.18}}),
+        make(id(),'polyline',[arrow,landing],layer,{annotation:{kind:'leader',text:content,height:dimensionStyle.textHeight}}),
         make(id(),'line',[arrow,{x:base.x+nx*wing,y:base.y+ny*wing}],layer),
         make(id(),'line',[arrow,{x:base.x-nx*wing,y:base.y-ny*wing}],layer),
       ];
@@ -182,7 +184,7 @@ export function buildAquaCadCommandGeometry(
         a={x:first.x+nx*offset,y:first.y+ny*offset};b={x:second.x+nx*offset,y:second.y+ny*offset};
       }
       const label={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
-      return [make(id(),'line',[first,a],layer),make(id(),'line',[second,b],layer),make(id(),'line',[a,b],layer),make(id(),'line',[label,{x:label.x+0.0001,y:label.y}],layer,{annotation:{kind:'dimension',text:length.toFixed(3)+' m',height:0.16,rotation:Math.atan2(b.y-a.y,b.x-a.x)}})];
+      return [make(id(),'line',[first,a],layer),make(id(),'line',[second,b],layer),make(id(),'line',[a,b],layer),make(id(),'line',[label,{x:label.x+0.0001,y:label.y}],layer,{annotation:{kind:'dimension',text:length.toFixed(dimensionStyle.precision)+dimensionStyle.suffix,height:dimensionStyle.textHeight,rotation:Math.atan2(b.y-a.y,b.x-a.x)}})];
     }
     default:
       throw new Error('No OCCT geometry executor is registered for command: ' + commandId + '.');

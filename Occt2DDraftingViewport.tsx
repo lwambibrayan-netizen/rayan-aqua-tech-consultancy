@@ -16,7 +16,7 @@ import { clientToCanvas, adaptiveGrid, canvasToWorld, constrainPoint, findObject
 import { getEntityGrips, applyEntityGrip, type CadGrip } from './occt-cad-grips';
 import { createDefaultCadPaperLayout, renderCadLayoutSvg, renderCadLayoutPdf, type CadPlotEntity } from './occt-cad-plotting';
 import { fitViewportScale } from './cad-paper-space';
-import { upsertPaperLayout, createPlotSettings, attachExternalReference, detachExternalReference, setExternalReferenceState, removePaperLayout, solveCadConstraints, type CadConstraint, type CadConstraintPoint, type CadXref } from './occt-cad-document-services';
+import { upsertPaperLayout, createPlotSettings, DEFAULT_CAD_DIMENSION_STYLE, attachExternalReference, detachExternalReference, setExternalReferenceState, removePaperLayout, solveCadConstraints, type CadConstraint, type CadConstraintPoint, type CadXref } from './occt-cad-document-services';
 type Shape = { id: string; type: 'line' | 'polyline' | 'rect' | 'circle'; points: Occt2DPoint[]; radius?: number; bulges?: number[]; ellipse?: {center:Occt2DPoint;majorRadius:number;minorRadius:number;rotationRad:number}; layer: string; closed?: boolean; annotation?: {kind:'text'|'dimension'|'leader';text:string;height:number;rotation?:number}; hatch?:{pattern:'ANSI31'|'ANSI32'|'ANSI33'|'SOLID';scale:number;angle:number}; };
 
 type Props = {
@@ -380,9 +380,9 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
           const first=result.commandId==='dimdiameter'?{x:center.x-radius*unit.x,y:center.y-radius*unit.y}:center;
           const second=result.commandId==='dimdiameter'?{x:center.x+radius*unit.x,y:center.y+radius*unit.y}:{x:center.x+radius*unit.x,y:center.y+radius*unit.y};
           const labelPoint={x:(first.x+second.x)/2,y:(first.y+second.y)/2};
-          const value=result.commandId==='dimdiameter'?2*radius:radius;
+          const value=result.commandId==='dimdiameter'?2*radius:radius,style=documentStoreRef.current.services?.dimensionStyle??DEFAULT_CAD_DIMENSION_STYLE;
           created.push(makeLine(first,second));
-          created.push(makeLine(labelPoint,{x:labelPoint.x+0.0001,y:labelPoint.y},{kind:'dimension',text:(result.commandId==='dimdiameter'?'Ø':'R')+value.toFixed(3)+' m',height:0.16}));
+          created.push(makeLine(labelPoint,{x:labelPoint.x+0.0001,y:labelPoint.y},{kind:'dimension',text:(result.commandId==='dimdiameter'?'Ø':'R')+value.toFixed(style.precision)+style.suffix,height:style.textHeight}));
         }
         publish([...shapesRef.current,...created]);setStatus(result.commandId.toUpperCase()+' annotation created.');
       } catch(error){setStatus(error instanceof Error?error.message:String(error));}
@@ -511,6 +511,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         result.values,
         () => 'occt-' + crypto.randomUUID(),
         activeLayerRef.current,
+        documentStoreRef.current.services?.dimensionStyle??DEFAULT_CAD_DIMENSION_STYLE,
       );
       publish([...shapesRef.current, ...entities.map(entity => ({
         ...entity,
@@ -682,6 +683,21 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     if(definition?.id==='grid'){setGridVisible(value=>!value);setStatus('Grid display toggled.');return;}
     if(definition?.id==='snap'){setGridSnapEnabled(value=>!value);setStatus('Grid snap toggled.');return;}
     if(definition?.id==='dynmode'){setDynamicInputEnabled(value=>!value);setStatus('Dynamic input mode toggled.');return;}
+
+
+    if(definition?.id==='dimstyle'){
+      const action=(args[0]||'LIST').toUpperCase(),value=args.slice(1).join(' ').trim(),services=documentStoreRef.current.services??{layouts:[],plotSettings:[],constraints:[],xrefs:[]},style=services.dimensionStyle??DEFAULT_CAD_DIMENSION_STYLE;
+      if(action==='LIST'){setStatus('DIMSTYLE: text '+style.textHeight+' m · arrows '+style.arrowSize+' m · precision '+style.precision+' · suffix "'+style.suffix+'".');return;}
+      const number=Number(value);
+      let nextStyle=style;
+      if(action==='TEXTHEIGHT'&&Number.isFinite(number)&&number>0)nextStyle={...style,textHeight:number};
+      else if(action==='ARROWSIZE'&&Number.isFinite(number)&&number>0)nextStyle={...style,arrowSize:number};
+      else if(action==='PRECISION'&&Number.isInteger(number)&&number>=0&&number<=8)nextStyle={...style,precision:number};
+      else if(action==='SUFFIX'&&value.length<=16)nextStyle={...style,suffix:value};
+      else {setStatus('DIMSTYLE actions: LIST, TEXTHEIGHT positive-metres, ARROWSIZE positive-metres, PRECISION 0–8, SUFFIX text.');return;}
+      documentStoreRef.current={...documentStoreRef.current,services:{...services,dimensionStyle:nextStyle}};
+      onSave(documentStoreRef.current);setStatus('Dimension style '+action.toLowerCase()+' updated.');return;
+    }
 
     if(definition?.id==='constraint'){
       const action=(args[0]||'LIST').toUpperCase(),services=documentStoreRef.current.services??{layouts:[],plotSettings:[],constraints:[],xrefs:[]};
