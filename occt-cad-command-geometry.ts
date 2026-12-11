@@ -183,7 +183,7 @@ export function buildAquaCadCommandGeometry(
         const nx=-dy/length,ny=dx/length,offset=(location.x-(first.x+second.x)/2)*nx+(location.y-(first.y+second.y)/2)*ny;
         a={x:first.x+nx*offset,y:first.y+ny*offset};b={x:second.x+nx*offset,y:second.y+ny*offset};
       }
-      const label={x:(a.x+b.x)/2,y:(a.y+b.y)/2},ux=(b.x-a.x)/Math.hypot(b.x-a.x,b.y-a.y),uy=(b.y-a.y)/Math.hypot(b.x-a.x,b.y-a.y),nx=-uy,ny=ux,arrow=Math.min(dimensionStyle.arrowSize,length/3),wing=arrow*0.35;
+      const label={x:(a.x+b.x)/2,y:(a.y+b.y)/2},dimensionLength=Math.hypot(b.x-a.x,b.y-a.y),ux=(b.x-a.x)/dimensionLength,uy=(b.y-a.y)/dimensionLength,nx=-uy,ny=ux,arrow=Math.min(dimensionStyle.arrowSize,dimensionLength/3),wing=arrow*0.35;
       const arrowLines:[[DraftPoint,DraftPoint],[DraftPoint,DraftPoint],[DraftPoint,DraftPoint],[DraftPoint,DraftPoint]]=[
         [a,{x:a.x+ux*arrow+nx*wing,y:a.y+uy*arrow+ny*wing}],[a,{x:a.x+ux*arrow-nx*wing,y:a.y+uy*arrow-ny*wing}],
         [b,{x:b.x-ux*arrow+nx*wing,y:b.y-uy*arrow+ny*wing}],[b,{x:b.x-ux*arrow-nx*wing,y:b.y-uy*arrow-ny*wing}],
