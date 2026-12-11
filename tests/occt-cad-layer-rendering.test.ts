@@ -9,8 +9,8 @@ describe('OCCT CAD layer display styles',()=>{
   expect(cadLayerDashPattern('PHANTOM',48)).toEqual([24,6,3.84,6,3.84,6]);
  });
  it('keeps physical lineweights within a readable screen range',()=>{
-  expect(cadLayerStrokeWidth(0.18)).toBeCloseTo(0.6803,3);
-  expect(cadLayerStrokeWidth(0)).toBe(0.75);
+  expect(cadLayerStrokeWidth(0.18)).toBe(1);
+  expect(cadLayerStrokeWidth(0)).toBe(1);
   expect(cadLayerStrokeWidth(9)).toBe(5);
  });
  it('maps layer transparency to bounded canvas opacity',()=>{

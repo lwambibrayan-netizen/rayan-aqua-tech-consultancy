@@ -15,7 +15,7 @@ export function cadLayerDashPattern(lineType:CadLayerLineType,viewScale:number):
 /** Plot lineweight is physical; keep its on-screen preview bounded and readable. */
 export function cadLayerStrokeWidth(lineWeightMm:number):number{
   if(!Number.isFinite(lineWeightMm)||lineWeightMm<0)return 1.8;
-  return Math.max(0.75,Math.min(5,lineWeightMm*96/25.4));
+  return Math.max(1,Math.min(5,lineWeightMm*96/25.4));
 }
 export function cadLayerOpacity(transparency:number):number{
   if(!Number.isFinite(transparency))return 1;
