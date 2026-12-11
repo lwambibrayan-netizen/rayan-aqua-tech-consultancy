@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { importDraftingDxf } from './cad-dxf';
+import type { DraftAnnotation } from './cad-drafting';
 import type { PointerEvent as ReactPointerEvent, WheelEvent as ReactWheelEvent, MouseEvent as ReactMouseEvent } from 'react';
 import { buildOcct2DGeometry, type Occt2DEntity, type Occt2DPoint } from './occt-2d-drafting';
 import { getOcctWorker } from './occt-kernel';
@@ -63,6 +64,30 @@ function applyDocumentConstraints(shapes:readonly Shape[],constraints:readonly C
  const points:CadConstraintPoint[]=shapes.flatMap(shape=>shape.points.map((point,index)=>({id:shape.id+':'+index,point,...(shape.type==='circle'&&index===0?{radius:shape.radius??0}:{})})));
  const solved=solveCadConstraints(points,constraints),lookup=new Map(solved.map(item=>[item.id,item.point]));
  return shapes.map(shape=>{const center=lookup.get(shape.id+':0');return {...shape,points:shape.points.map((point,index)=>lookup.get(shape.id+':'+index)??point),...(shape.type==='circle'&&center?.radius!==undefined?{radius:center.radius}:{})};});
+}
+
+
+function xrefAnnotationShapes(annotation:DraftAnnotation):Shape[]{
+ const textShape=(id:string,at:Occt2DPoint,text:string,height:number,rotation=0):Shape=>({id,type:'line',points:[at,{x:at.x+0.0001,y:at.y}],layer:annotation.layer,annotation:{kind:'text',text,height,rotation}});
+ const line=(id:string,a:Occt2DPoint,b:Occt2DPoint):Shape=>({id,type:'line',points:[a,b],layer:annotation.layer});
+ if(annotation.kind==='text')return [textShape(annotation.id,annotation.at,annotation.text,annotation.heightMm*0.1,annotation.rotationDeg*Math.PI/180)];
+ if(annotation.kind==='leader')return [{id:annotation.id,type:'polyline',points:annotation.points.map(point=>({...point})),layer:annotation.layer,annotation:{kind:'leader',text:annotation.text,height:annotation.textHeightMm*0.1}}];
+ if(annotation.kind==='linear'||annotation.kind==='aligned'){
+  const dx=annotation.b.x-annotation.a.x,dy=annotation.b.y-annotation.a.y,length=Math.hypot(dx,dy);
+  if(length<=1e-12)return [];
+  const nx=-dy/length,ny=dx/length,offset=annotation.offsetM,a={x:annotation.a.x+nx*offset,y:annotation.a.y+ny*offset},b={x:annotation.b.x+nx*offset,y:annotation.b.y+ny*offset},mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+  const label=annotation.textOverride??length.toFixed(annotation.precision)+' m';
+  return [line(annotation.id+':ext-a',annotation.a,a),line(annotation.id+':ext-b',annotation.b,b),line(annotation.id+':dim',a,b),textShape(annotation.id+':label',mid,label,0.16,Math.atan2(dy,dx))];
+ }
+ if(annotation.kind==='radial'){
+  const end={x:annotation.center.x+annotation.radiusM*Math.cos(annotation.leaderAngleRad),y:annotation.center.y+annotation.radiusM*Math.sin(annotation.leaderAngleRad)},label=annotation.dimensionType==='diameter'?'Ø'+(annotation.radiusM*2).toFixed(annotation.precision)+' m':'R'+annotation.radiusM.toFixed(annotation.precision)+' m';
+  return [line(annotation.id+':radius',annotation.center,end),textShape(annotation.id+':label',end,label,0.16,annotation.leaderAngleRad)];
+ }
+ const angleA=Math.atan2(annotation.rayA.y-annotation.vertex.y,annotation.rayA.x-annotation.vertex.x),angleB=Math.atan2(annotation.rayB.y-annotation.vertex.y,annotation.rayB.x-annotation.vertex.x);
+ let sweep=angleB-angleA;while(sweep<=-Math.PI)sweep+=Math.PI*2;while(sweep>Math.PI)sweep-=Math.PI*2;
+ const radius=Math.max(Math.abs(annotation.offsetM),0.1),arc=Array.from({length:17},(_,index)=>{const angle=angleA+sweep*index/16;return{x:annotation.vertex.x+radius*Math.cos(angle),y:annotation.vertex.y+radius*Math.sin(angle)};});
+ const degrees=Math.abs(sweep)*180/Math.PI,midAngle=angleA+sweep/2,at={x:annotation.vertex.x+(radius+0.12)*Math.cos(midAngle),y:annotation.vertex.y+(radius+0.12)*Math.sin(midAngle)};
+ return [line(annotation.id+':ray-a',annotation.vertex,annotation.rayA),line(annotation.id+':ray-b',annotation.vertex,annotation.rayB),{id:annotation.id+':arc',type:'polyline',points:arc,layer:annotation.layer},textShape(annotation.id+':label',at,degrees.toFixed(annotation.precision)+'°',0.16,midAngle)];
 }
 
 function transformXrefShape(shape:Shape,xref:CadXref):Shape{
@@ -838,6 +863,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
             const xref:CadXref=replace?{...replace,source:file.name,status:'resolved',revision:file.size+'-'+file.lastModified,...(transform?{insertion:transform.insertion,scale:{x:transform.scale,y:transform.scale},rotationDeg:transform.rotationDeg}:{})}:{id:'xref-'+crypto.randomUUID(),name:file.name.replace(/\.dxf$/i,''),source:file.name,status:'resolved',revision:file.size+'-'+file.lastModified,visible:true,locked:false,insertion:transform?.insertion??{x:0,y:0},scale:{x:transform?.scale??1,y:transform?.scale??1},rotationDeg:transform?.rotationDeg??0};
             const metresPerUnit=imported.metresPerDrawingUnit??1;
             const sourceShapes=imported.shapes.map(shape=>({...shape,points:shape.points.map(point=>({x:point.x*metresPerUnit,y:point.y*metresPerUnit})),...(shape.radius!==undefined?{radius:shape.radius*metresPerUnit}:{}),...(shape.ellipse?{ellipse:{...shape.ellipse,center:{x:shape.ellipse.center.x*metresPerUnit,y:shape.ellipse.center.y*metresPerUnit},majorRadius:shape.ellipse.majorRadius*metresPerUnit,minorRadius:shape.ellipse.minorRadius*metresPerUnit}}:{})})) as Shape[];
+            sourceShapes.push(...imported.annotations.flatMap(annotation=>xrefAnnotationShapes(annotation)));
             blocksRef.current['__XREF__'+xref.id]=sourceShapes;
             const transformed=sourceShapes.map(shape=>transformXrefShape(shape,xref));
             const nextServices=attachExternalReference({...services,xrefs:services.xrefs.filter(item=>item.id!==xref.id)},xref);
