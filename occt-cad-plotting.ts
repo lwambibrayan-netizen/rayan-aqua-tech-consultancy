@@ -15,7 +15,7 @@ export type CadPlotEntity =
   | Readonly<{id:string;type:'rect';points:readonly [CadPoint,CadPoint];layer:string;hatch?:CadPlotHatch}>
   | Readonly<{id:string;type:'circle';points:readonly [CadPoint];radius:number;layer:string;hatch?:CadPlotHatch}>
   | Readonly<{id:string;type:'text';points:readonly [CadPoint];text:string;height:number;rotationDeg?:number;layer:string;hatch?:CadPlotHatch}>;
-export type CadPlotLayerStyle = Readonly<{visible?:boolean;plot?:boolean;color?:string;lineWeightMm?:number;transparency?:number}>;
+export type CadPlotLayerStyle = Readonly<{visible?:boolean;plot?:boolean;color?:string;lineWeightMm?:number;lineType?:'CONTINUOUS'|'DASHED'|'CENTER'|'HIDDEN'|'PHANTOM';transparency?:number}>;
 export type CadPlotLayerMap = Readonly<Record<string,CadPlotLayerStyle>>;
 const finite=(n:number)=>Number.isFinite(n);
 const esc=(value:string)=>value.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -33,8 +33,8 @@ function entityColor(entity:CadPlotEntity,layers:CadPlotLayerMap,settings:CadPlo
 }
 function svgEntity(entity:CadPlotEntity,layout:CadPaperLayout,v:CadPaperLayout['viewports'][number],layers:CadPlotLayerMap,settings:CadPlotSettings):string{
  const pts=entity.points.map(p=>paperPoint(layout,v,p)),color=entityColor(entity,layers,settings);
- const weight=settings.lineweights?(layers[entity.layer]?.lineWeightMm??0.18):0.18;
- const common=`fill="none" stroke="${color}" stroke-width="${fmt(weight)}" vector-effect="none"`;
+ const weight=settings.lineweights?(layers[entity.layer]?.lineWeightMm??0.18):0.18,lineType=layers[entity.layer]?.lineType??'CONTINUOUS',dash:Record<string,string>={DASHED:'3 1.5',CENTER:'6 1.5 1 1.5',HIDDEN:'1.5 1.5',PHANTOM:'6 1.5 1 1.5 1 1.5'},opacity=Math.max(0,Math.min(1,1-(layers[entity.layer]?.transparency??0)/100));
+ const common=`fill="none" stroke="${color}" stroke-opacity="${fmt(opacity)}" stroke-width="${fmt(weight)}"${dash[lineType]?` stroke-dasharray="${dash[lineType]}"`:''} vector-effect="none"`;
  let hatchFill='';
  if(entity.hatch&&entity.type!=='line'&&entity.type!=='text'&&(entity.type!=='polyline'||entity.closed)){
   let boundary='';
@@ -136,7 +136,8 @@ export function renderCadLayoutPdf(layout:CadPaperLayout,entities:readonly CadPl
    const color=settings.monochrome?'0 0 0':((layers[entity.layer]?.color??'#152c3a').match(/[0-9a-f]{2}/gi)||['15','2c','3a']).slice(0,3).map(x=>fmt(parseInt(x,16)/255)).join(' ');
    const lw=settings.lineweights?(layers[entity.layer]?.lineWeightMm??0.18):0.18;
    ops.push(...pdfHatchOperations(entity,layout,v,pageH,color,lw));
-   ops.push(`${color} RG ${fmt(lw*72/25.4)} w`);
+   const dash:Record<string,number[]>={DASHED:[3,1.5],CENTER:[6,1.5,1,1.5],HIDDEN:[1.5,1.5],PHANTOM:[6,1.5,1,1.5,1,1.5]},dashValues=dash[layers[entity.layer]?.lineType??'CONTINUOUS']??[];
+   ops.push(`${color} RG ${fmt(lw*72/25.4)} w`,dashValues.length?'['+dashValues.map(value=>fmt(value*72/25.4)).join(' ')+'] 0 d':'[] 0 d');
    if(entity.type==='line')ops.push(pdfPathPoint(p[0],pageH)+' m '+pdfPathPoint(p[1],pageH)+' l S');
     else if(entity.type==='rect'){
      const model=[entity.points[0],{x:entity.points[1].x,y:entity.points[0].y},entity.points[1],{x:entity.points[0].x,y:entity.points[1].y}],corners=model.map(point=>paperPoint(layout,v,point));

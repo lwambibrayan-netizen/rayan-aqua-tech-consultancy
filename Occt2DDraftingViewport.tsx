@@ -900,7 +900,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         const requested=args.slice(1).join(' ').trim(),layout=services.layouts.find(item=>item.id===requested||item.name.toLowerCase()===requested.toLowerCase())??services.layouts.find(item=>item.id===services.activeLayoutId)??services.layouts[0];
         if(!layout){setStatus('LAYOUT PREVIEW: create a paper layout first.');return;}
         const entities=toCadPlotEntities(shapesRef.current);
-        const styles=Object.fromEntries(Object.entries(layersRef.current).map(([name,style])=>[name,{visible:style.visible&&!style.frozen,plot:style.plot,color:style.color,lineWeightMm:style.lineWeightMm,transparency:style.transparency}]));
+        const styles=Object.fromEntries(Object.entries(layersRef.current).map(([name,style])=>[name,{visible:style.visible&&!style.frozen,plot:style.plot,color:style.color,lineWeightMm:style.lineWeightMm,lineType:style.lineType,transparency:style.transparency}]));
         const svg=renderCadLayoutSvg(layout,entities,createPlotSettings(layout,'SVG'),styles),url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));
         const popup=targetWindow.open(url,'_blank');
         if(!popup){URL.revokeObjectURL(url);setStatus('LAYOUT PREVIEW was blocked by the browser. Allow pop-ups for this workspace and retry.');return;}
