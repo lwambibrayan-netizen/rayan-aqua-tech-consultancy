@@ -2070,6 +2070,9 @@ test('OCCT paper-space layouts, parametric constraints and advanced edit command
   await expect(viewport).toContainText('Active paper layout: Field');
   await command.fill('LAYOUT TITLE Field|Water Supply Network|Voi Water Supply|Engineer|WS-001|A');await command.press('Enter');
   await expect(viewport).toContainText('Title block saved for Field.');
+  const [preview]=await Promise.all([page.waitForEvent('popup'),(async()=>{await command.fill('LAYOUT PREVIEW Field');await command.press('Enter');})()]);
+  await preview.waitForLoadState();await expect(preview.locator('svg')).toBeVisible();await preview.close();
+  await expect(viewport).toContainText('Paper-space preview opened for Field.');
   const [download]=await Promise.all([
     page.waitForEvent('download'),
     (async()=>{await command.fill('PLOT SVG');await command.press('Enter');})()
