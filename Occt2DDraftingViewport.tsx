@@ -766,6 +766,25 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         documentStoreRef.current={...documentStoreRef.current,services:{...next,activeLayoutId:services.activeLayoutId===target.id?(next.layouts[0]?.id):services.activeLayoutId}};
         onSave(documentStoreRef.current);setStatus('Paper layout '+target.name+' deleted.');return;
       }
+      if(action==='ADDVIEWPORT'){
+        const [layoutName,raw]=args.slice(1).join(' ').split('|'),layout=services.layouts.find(item=>item.id===layoutName||item.name.toLowerCase()===layoutName?.toLowerCase()),values=(raw||'').split(',').map(Number);
+        if(!layout||values.length!==5||values.some(value=>!Number.isFinite(value))||values[2]<=0||values[3]<=0||values[4]<=0){setStatus('LAYOUT ADDVIEWPORT format: ADDVIEWPORT layout-name|x-mm,y-mm,width-mm,height-mm,scale.');return;}
+        const viewport={id:'viewport-'+crypto.randomUUID(),name:'Viewport '+(layout.viewports.length+1),xMm:values[0],yMm:values[1],widthMm:values[2],heightMm:values[3],center:{x:0,y:0},scale:values[4],rotationDeg:0,locked:true,visible:true};
+        const next=upsertPaperLayout(services,{...layout,viewports:[...layout.viewports,viewport]});
+        documentStoreRef.current={...documentStoreRef.current,services:next};onSave(documentStoreRef.current);setStatus('Paper viewport '+viewport.name+' added to '+layout.name+'.');return;
+      }
+      if(action==='DELETEVIEWPORT'){
+        const [layoutName,viewportId]=args.slice(1).join(' ').split('|'),layout=services.layouts.find(item=>item.id===layoutName||item.name.toLowerCase()===layoutName?.toLowerCase());
+        if(!layout||!layout.viewports.some(item=>item.id===viewportId)){setStatus('LAYOUT DELETEVIEWPORT requires a valid layout name and viewport ID.');return;}
+        const next=upsertPaperLayout(services,{...layout,viewports:layout.viewports.filter(item=>item.id!==viewportId)});
+        documentStoreRef.current={...documentStoreRef.current,services:next};onSave(documentStoreRef.current);setStatus('Paper viewport removed from '+layout.name+'.');return;
+      }
+      if(action==='VIEWPORTSCALE'){
+        const [layoutName,viewportId,rawScale]=args.slice(1).join(' ').split('|'),layout=services.layouts.find(item=>item.id===layoutName||item.name.toLowerCase()===layoutName?.toLowerCase()),scale=Number(rawScale);
+        if(!layout||!Number.isFinite(scale)||scale<=0||!layout.viewports.some(item=>item.id===viewportId)){setStatus('LAYOUT VIEWPORTSCALE format: VIEWPORTSCALE layout-name|viewport-id|positive-scale.');return;}
+        const next=upsertPaperLayout(services,{...layout,viewports:layout.viewports.map(item=>item.id===viewportId?{...item,scale}:item)});
+        documentStoreRef.current={...documentStoreRef.current,services:next};onSave(documentStoreRef.current);setStatus('Viewport scale updated.');return;
+      }
       if(action==='TITLE'){
         const [layoutName,title,project,drawnBy,drawingNumber,revision]=args.slice(1).join(' ').split('|').map(value=>value.trim());
         const layout=services.layouts.find(item=>item.id===layoutName||item.name.toLowerCase()===layoutName?.toLowerCase());
@@ -785,7 +804,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         documentStoreRef.current={...documentStoreRef.current,services:next};onSave(documentStoreRef.current);
         setStatus('Viewport geometry and scale updated for '+layout.name+'.');return;
       }
-      setStatus('LAYOUT actions: LIST, NEW, SET, DELETE, VIEWPORT, TITLE.');return;
+      setStatus('LAYOUT actions: LIST, NEW, SET, DELETE, VIEWPORT, ADDVIEWPORT, DELETEVIEWPORT, VIEWPORTSCALE, TITLE.');return;
     }
 
     if(definition?.id==='xref'){
