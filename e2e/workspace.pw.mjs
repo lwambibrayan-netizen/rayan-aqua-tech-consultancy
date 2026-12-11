@@ -2269,3 +2269,30 @@ test('OCCT precision modes are available from the shared command line',async({pa
   await expect(dynamic).toBeVisible();
   await page.keyboard.press('Escape');
 });
+
+
+test('OCCT drawing units convert typed coordinates into metre-based model geometry',async({page})=>{
+  test.setTimeout(180_000);
+  const workspace=await prepareWorkspace(page);
+  await page.goto('/?cadEngine=occt');
+  await page.getByRole('button',{name:/Projects/}).first().click();
+  await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
+  await page.getByRole('button',{name:/CAD & 3D workspace/}).click();
+  const shell=page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const viewport=shell.locator('#vp [data-aquacad-occt-viewport="true"]');
+  const command=shell.locator('#ci');
+  const dynamic=shell.getByLabel('Dynamic coordinate or polar input');
+  await expect(viewport).toContainText('OCCT kernel ready',{timeout:90_000});
+  await command.fill('UNITS MM 2 1');await command.press('Enter');
+  await expect(viewport).toContainText('Drawing units set to MM');
+  await command.fill('LINE');await command.press('Enter');
+  await dynamic.fill('0,0');await dynamic.press('Enter');
+  await dynamic.fill('1000,0');await dynamic.press('Enter');
+  await dynamic.press('Enter');
+  await command.fill('QSAVE');await command.press('Enter');
+  await expect.poll(()=>workspace.getSavedDocument('drawing')?.shapes?.length??0,{timeout:30_000}).toBe(1);
+  const line=workspace.getSavedDocument('drawing').shapes[0];
+  expect(line.points[0]).toEqual({x:0,y:0});
+  expect(line.points[1].x).toBeCloseTo(1,8);
+  expect(workspace.getSavedDocument('drawing').services.units).toMatchObject({displayUnits:'mm',linearPrecision:2,angularPrecision:1});
+});
