@@ -16,6 +16,14 @@ describe('OCCT paper-space plotting and external reference geometry',()=>{
   const pdf=new TextDecoder().decode(bytes);
   expect(pdf.startsWith('%PDF-1.4')).toBe(true);expect(pdf).toContain('xref');expect(pdf).toContain(' re S');
  });
+ it('prints persistent title block fields in both SVG and PDF outputs',()=>{
+  const titled={...layout,titleBlock:{title:'Distribution Plan',project:'Voi Water Supply',drawnBy:'Engineer',drawingNumber:'WS-01',revision:'B'}};
+  const svg=renderCadLayoutSvg(titled,entities,createDefaultCadPlotSettings(titled,'SVG'));
+  const pdf=new TextDecoder().decode(renderCadLayoutPdf(titled,entities,createDefaultCadPlotSettings(titled,'PDF')));
+  expect(svg).toContain('Distribution Plan');expect(svg).toContain('WS-01');
+  expect(pdf).toContain('Distribution Plan');expect(pdf).toContain('WS-01');
+ });
+
  it('transforms referenced geometry by scale, rotation and insertion',()=>{
   const xref={id:'xref-1',name:'base',source:'base.dxf',status:'resolved' as const,revision:'r1',visible:true,locked:true,insertion:{x:10,y:20},scale:{x:2,y:2},rotationDeg:90};
   const result=transformCadXrefEntities(xref,[{id:'l',type:'line',points:[{x:1,y:0},{x:2,y:0}],layer:'0'}]);
