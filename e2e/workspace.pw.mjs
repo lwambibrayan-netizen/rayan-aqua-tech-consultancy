@@ -2117,3 +2117,76 @@ test('OCCT XREF attaches, renders, hides, reloads, locks and detaches an externa
   await expect.poll(()=>workspace.getSavedDocument('drawing')?.services?.xrefs?.length??-1,{timeout:30_000}).toBe(0);
   expect(workspace.getSavedDocument('drawing')?.shapes??[]).toHaveLength(0);
 });
+
+
+test('OCCT LENGTHEN DIVIDE BREAK and ALIGN execute through the shared command interpreter',async({page})=>{
+  test.setTimeout(180_000);
+  const workspace=await prepareWorkspace(page);
+  await page.goto('/?cadEngine=occt');
+  await page.getByRole('button',{name:/Projects/}).first().click();
+  await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
+  await page.getByRole('button',{name:/CAD & 3D workspace/}).click();
+  const shell=page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const viewport=shell.locator('#vp [data-aquacad-occt-viewport="true"]');
+  const canvas=viewport.locator('canvas[aria-label="Open CASCADE 2D model space"]');
+  const command=shell.locator('#ci');
+  const dynamic=shell.getByLabel('Dynamic coordinate or polar input');
+  await expect(canvas).toBeVisible();
+  await expect(viewport).toContainText('OCCT kernel ready',{timeout:90_000});
+
+  await command.fill('LINE');await command.press('Enter');
+  await canvas.click({position:{x:120,y:120}});
+  await canvas.click({position:{x:200,y:120}});
+  await dynamic.press('Enter');
+  await command.fill('QSAVE');await command.press('Enter');
+  await expect.poll(()=>workspace.getSavedDocument('drawing')?.shapes?.length??0,{timeout:30_000}).toBe(1);
+  const original=workspace.getSavedDocument('drawing').shapes[0];
+  const originalLength=Math.hypot(original.points[1].x-original.points[0].x,original.points[1].y-original.points[0].y);
+
+  await command.fill('SELECT');await command.press('Enter');
+  await canvas.click({position:{x:128,y:120}});
+  await expect(viewport).toContainText('1 object(s) selected.');
+  await command.fill('LENGTHEN');await command.press('Enter');
+  await dynamic.fill('2');await dynamic.press('Enter');
+  await expect(viewport).toContainText('LENGTHEN completed');
+  await command.fill('QSAVE');await command.press('Enter');
+  await expect.poll(()=>workspace.getSavedDocument('drawing')?.shapes?.[0]?.points?.[1]?.x,{timeout:30_000}).not.toBe(original.points[1].x);
+  const lengthened=workspace.getSavedDocument('drawing').shapes[0];
+  expect(Math.hypot(lengthened.points[1].x-lengthened.points[0].x,lengthened.points[1].y-lengthened.points[0].y)).toBeCloseTo(originalLength+2,4);
+
+  await command.fill('DESELECT');await command.press('Enter');
+  await command.fill('SELECT');await command.press('Enter');
+  await canvas.click({position:{x:128,y:120}});
+  await command.fill('DIVIDE');await command.press('Enter');
+  await dynamic.fill('4');await dynamic.press('Enter');
+  await expect(viewport).toContainText('DIVIDE completed');
+  await command.fill('QSAVE');await command.press('Enter');
+  await expect.poll(()=>workspace.getSavedDocument('drawing')?.shapes?.length??0,{timeout:30_000}).toBe(4);
+  expect(workspace.getSavedDocument('drawing').shapes.filter(shape=>shape.type==='circle')).toHaveLength(3);
+
+  await command.fill('DESELECT');await command.press('Enter');
+  await command.fill('SELECT');await command.press('Enter');
+  await canvas.click({position:{x:128,y:120}});
+  await command.fill('BREAK');await command.press('Enter');
+  const beforeBreak=workspace.getSavedDocument('drawing').shapes.find(shape=>shape.type==='line');
+  const first={x:beforeBreak.points[0].x+(beforeBreak.points[1].x-beforeBreak.points[0].x)*0.3,y:beforeBreak.points[0].y+(beforeBreak.points[1].y-beforeBreak.points[0].y)*0.3};
+  const second={x:beforeBreak.points[0].x+(beforeBreak.points[1].x-beforeBreak.points[0].x)*0.6,y:beforeBreak.points[0].y+(beforeBreak.points[1].y-beforeBreak.points[0].y)*0.6};
+  await dynamic.fill(first.x+','+first.y);await dynamic.press('Enter');
+  await dynamic.fill(second.x+','+second.y);await dynamic.press('Enter');
+  await expect(viewport).toContainText('BREAK completed');
+  await command.fill('QSAVE');await command.press('Enter');
+  await expect.poll(()=>workspace.getSavedDocument('drawing')?.shapes?.filter(shape=>shape.type==='line').length??0,{timeout:30_000}).toBe(2);
+
+  const segment=workspace.getSavedDocument('drawing').shapes.find(shape=>shape.type==='line');
+  await command.fill('DESELECT');await command.press('Enter');
+  await command.fill('SELECT');await command.press('Enter');
+  await canvas.click({position:{x:128,y:120}});
+  await command.fill('ALIGN');await command.press('Enter');
+  const a=segment.points[0],b=segment.points[1],length=Math.hypot(b.x-a.x,b.y-a.y);
+  for(const value of [a.x+','+a.y,b.x+','+b.y,'20,20',(20+length)+',20','NO']){
+    await dynamic.fill(value);await dynamic.press('Enter');
+  }
+  await expect(viewport).toContainText('ALIGN completed');
+  await command.fill('QSAVE');await command.press('Enter');
+  await expect.poll(()=>workspace.getSavedDocument('drawing')?.shapes?.find(shape=>shape.id===segment.id)?.points?.[0]?.x,{timeout:30_000}).toBeCloseTo(20,3);
+});
