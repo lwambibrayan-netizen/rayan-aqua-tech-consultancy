@@ -779,7 +779,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
           try{
             const imported=importDraftingDxf(await file.text());
             if(!imported.shapes.length)throw new Error('The selected DXF contains no supported model-space geometry.');
-            const xref:CadXref=replace?{...replace,source:file.name,status:'resolved',revision:file.size+'-'+file.lastModified,...(transform?{insertion:transform.insertion,scale:{x:transform.scale,y:transform.scale},rotationDeg:transform.rotationDeg}:{})}:{id:'xref-'+crypto.randomUUID(),name:file.name.replace(/\\.dxf$/i,''),source:file.name,status:'resolved',revision:file.size+'-'+file.lastModified,visible:true,locked:false,insertion:transform?.insertion??{x:0,y:0},scale:{x:transform?.scale??1,y:transform?.scale??1},rotationDeg:transform?.rotationDeg??0};
+            const xref:CadXref=replace?{...replace,source:file.name,status:'resolved',revision:file.size+'-'+file.lastModified,...(transform?{insertion:transform.insertion,scale:{x:transform.scale,y:transform.scale},rotationDeg:transform.rotationDeg}:{})}:{id:'xref-'+crypto.randomUUID(),name:file.name.replace(/\.dxf$/i,''),source:file.name,status:'resolved',revision:file.size+'-'+file.lastModified,visible:true,locked:false,insertion:transform?.insertion??{x:0,y:0},scale:{x:transform?.scale??1,y:transform?.scale??1},rotationDeg:transform?.rotationDeg??0};
             const sourceShapes=imported.shapes.map(shape=>({...shape,points:shape.points.map(point=>({...point}))})) as Shape[];
             blocksRef.current['__XREF__'+xref.id]=sourceShapes;
             const transformed=sourceShapes.map(shape=>transformXrefShape(shape,xref));
