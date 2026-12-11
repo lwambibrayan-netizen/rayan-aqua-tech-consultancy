@@ -1,0 +1,25 @@
+import {describe,it,expect} from 'vitest';
+import {createDefaultCadPaperLayout,createDefaultCadPlotSettings,renderCadLayoutSvg,renderCadLayoutPdf,transformCadXrefEntities,type CadPlotEntity} from '../occt-cad-plotting';
+const layout=createDefaultCadPaperLayout();
+const entities:CadPlotEntity[]=[
+ {id:'l1',type:'line',points:[{x:0,y:0},{x:10,y:0}],layer:'0'},
+ {id:'c1',type:'circle',points:[{x:5,y:5}],radius:1,layer:'0'},
+ {id:'t1',type:'text',points:[{x:1,y:2}],text:'Pump room',height:0.2,layer:'TEXT'},
+];
+describe('OCCT paper-space plotting and external reference geometry',()=>{
+ it('renders a sheet and model viewport as physical-size SVG',()=>{
+  const svg=renderCadLayoutSvg(layout,entities,createDefaultCadPlotSettings(layout,'SVG'));
+  expect(svg).toContain('width="420mm"');expect(svg).toContain('<circle');expect(svg).toContain('Pump room');
+ });
+ it('creates a valid PDF document with vector drawing commands',()=>{
+  const bytes=renderCadLayoutPdf(layout,entities,createDefaultCadPlotSettings(layout,'PDF'));
+  const pdf=new TextDecoder().decode(bytes);
+  expect(pdf.startsWith('%PDF-1.4')).toBe(true);expect(pdf).toContain('xref');expect(pdf).toContain(' re S');
+ });
+ it('transforms referenced geometry by scale, rotation and insertion',()=>{
+  const xref={id:'xref-1',name:'base',source:'base.dxf',status:'resolved' as const,revision:'r1',visible:true,locked:true,insertion:{x:10,y:20},scale:{x:2,y:2},rotationDeg:90};
+  const result=transformCadXrefEntities(xref,[{id:'l',type:'line',points:[{x:1,y:0},{x:2,y:0}],layer:'0'}]);
+  expect(result[0].points[0].x).toBeCloseTo(10);expect(result[0].points[0].y).toBeCloseTo(22);
+  expect(result[0].points[1].x).toBeCloseTo(10);expect(result[0].points[1].y).toBeCloseTo(24);
+ });
+});

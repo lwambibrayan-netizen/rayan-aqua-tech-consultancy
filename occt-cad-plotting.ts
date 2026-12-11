@@ -1,0 +1,127 @@
+import {
+  createPlotSettings,
+  validatePlotRequest,
+  validatePaperLayout,
+  type CadPaperLayout,
+  type CadPlotSettings,
+  type CadXref,
+  type CadPoint,
+} from './occt-cad-document-services';
+
+export type CadPlotEntity =
+  | Readonly<{id:string;type:'line';points:readonly [CadPoint,CadPoint];layer:string}>
+  | Readonly<{id:string;type:'polyline';points:readonly CadPoint[];closed?:boolean;layer:string}>
+  | Readonly<{id:string;type:'rect';points:readonly [CadPoint,CadPoint];layer:string}>
+  | Readonly<{id:string;type:'circle';points:readonly [CadPoint];radius:number;layer:string}>
+  | Readonly<{id:string;type:'text';points:readonly [CadPoint];text:string;height:number;rotationDeg?:number;layer:string}>;
+export type CadPlotLayerStyle = Readonly<{visible?:boolean;plot?:boolean;color?:string;lineWeightMm?:number}>;
+export type CadPlotLayerMap = Readonly<Record<string,CadPlotLayerStyle>>;
+const finite=(n:number)=>Number.isFinite(n);
+const esc=(value:string)=>value.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const fmt=(n:number)=>Number(n.toFixed(5)).toString();
+function paperPoint(layout:CadPaperLayout,v:CadPaperLayout['viewports'][number],p:CadPoint):CadPoint{
+ const angle=v.rotationDeg*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle),scale=1000/v.scale;
+ const dx=p.x-v.center.x,dy=p.y-v.center.y;
+ return{x:v.xMm+v.widthMm/2+scale*(dx*c-dy*s),y:v.yMm+v.heightMm/2-scale*(dx*s+dy*c)};
+}
+function visibleEntity(entity:CadPlotEntity,layers:CadPlotLayerMap):boolean{
+ const style=layers[entity.layer];return style?.visible!==false&&style?.plot!==false;
+}
+function entityColor(entity:CadPlotEntity,layers:CadPlotLayerMap,settings:CadPlotSettings):string{
+ return settings.monochrome?'#000000':(layers[entity.layer]?.color||'#152c3a');
+}
+function svgEntity(entity:CadPlotEntity,layout:CadPaperLayout,v:CadPaperLayout['viewports'][number],layers:CadPlotLayerMap,settings:CadPlotSettings):string{
+ const pts=entity.points.map(p=>paperPoint(layout,v,p)),color=entityColor(entity,layers,settings);
+ const weight=settings.lineweights?(layers[entity.layer]?.lineWeightMm??0.18):0.18;
+ const common=`fill="none" stroke="${color}" stroke-width="${fmt(weight)}" vector-effect="none"`;
+ if(entity.type==='line')return `<path ${common} d="M ${fmt(pts[0].x)} ${fmt(pts[0].y)} L ${fmt(pts[1].x)} ${fmt(pts[1].y)}"/>`;
+ if(entity.type==='rect')return `<rect ${common} x="${fmt(Math.min(pts[0].x,pts[1].x))}" y="${fmt(Math.min(pts[0].y,pts[1].y))}" width="${fmt(Math.abs(pts[1].x-pts[0].x))}" height="${fmt(Math.abs(pts[1].y-pts[0].y))}"/>`;
+ if(entity.type==='circle'){
+  const center=pts[0],radius=entity.radius*1000/v.scale;
+  return `<circle ${common} cx="${fmt(center.x)}" cy="${fmt(center.y)}" r="${fmt(radius)}"/>`;
+ }
+ if(entity.type==='text'){
+  const p=pts[0],height=entity.height*1000/v.scale,rotation=entity.rotationDeg??0;
+  return `<text x="${fmt(p.x)}" y="${fmt(p.y)}" font-size="${fmt(height)}" fill="${color}" transform="rotate(${fmt(-rotation)} ${fmt(p.x)} ${fmt(p.y)})">${esc(entity.text)}</text>`;
+ }
+ if(pts.length<2)return '';
+ return `<path ${common} d="M ${pts.map(p=>fmt(p.x)+' '+fmt(p.y)).join(' L ')}${entity.closed?' Z':''}"/>`;
+}
+export function createDefaultCadPaperLayout(id='layout-model',name='Model layout',sheet:'A4'|'A3'|'A2'|'A1'|'A0'='A3'):CadPaperLayout{
+ const sizes={A4:[297,210],A3:[420,297],A2:[594,420],A1:[841,594],A0:[1189,841]} as const;
+ const [widthMm,heightMm]=sizes[sheet];
+ return{id,name,sheet,orientation:'landscape',widthMm,heightMm,marginMm:10,viewports:[{id:id+'-viewport-1',name:'Model viewport',xMm:20,yMm:20,widthMm:widthMm-40,heightMm:heightMm-40,center:{x:0,y:0},scale:100,rotationDeg:0,locked:true,visible:true}]};
+}
+export function createDefaultCadPlotSettings(layout:CadPaperLayout,device:'PDF'|'SVG'='PDF'):CadPlotSettings{
+ return createPlotSettings(layout,device,{lineweights:true,monochrome:false,fitToPage:false});
+}
+export function transformCadXrefEntities(xref:CadXref,entities:readonly CadPlotEntity[]):CadPlotEntity[]{
+ if(![xref.insertion.x,xref.insertion.y,xref.scale.x,xref.scale.y,xref.rotationDeg].every(finite)||xref.scale.x===0||xref.scale.y===0)throw new Error('External reference transform is invalid.');
+ const angle=xref.rotationDeg*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
+ const transform=(p:CadPoint):CadPoint=>{const x=p.x*xref.scale.x,y=p.y*xref.scale.y;return{x:xref.insertion.x+x*c-y*s,y:xref.insertion.y+x*s+y*c};};
+ return entities.map((entity,index)=>{
+  const points=entity.points.map(transform);
+  const id=xref.id+':'+entity.id+':'+index;
+  if(entity.type==='circle')return{...entity,id,points:[points[0]],radius:entity.radius*Math.sqrt(Math.abs(xref.scale.x*xref.scale.y))};
+  return{...entity,id,points} as CadPlotEntity;
+ });
+}
+export function renderCadLayoutSvg(layout:CadPaperLayout,entities:readonly CadPlotEntity[],settings:CadPlotSettings,layers:CadPlotLayerMap={}):string{
+ const errors=[...validatePaperLayout(layout),...validatePlotRequest(layout,settings)];
+ if(errors.length)throw new Error(errors.join(' '));
+ const body:string[]=[`<rect x="0" y="0" width="${fmt(layout.widthMm)}" height="${fmt(layout.heightMm)}" fill="#fff"/>`];
+ body.push(`<rect x="${fmt(layout.marginMm)}" y="${fmt(layout.marginMm)}" width="${fmt(layout.widthMm-2*layout.marginMm)}" height="${fmt(layout.heightMm-2*layout.marginMm)}" fill="none" stroke="#777" stroke-width="0.2"/>`);
+ layout.viewports.filter(v=>v.visible).forEach((v,index)=>{
+  body.push(`<defs><clipPath id="vp-${index}"><rect x="${fmt(v.xMm)}" y="${fmt(v.yMm)}" width="${fmt(v.widthMm)}" height="${fmt(v.heightMm)}"/></clipPath></defs>`);
+  body.push(`<g clip-path="url(#vp-${index})">`);
+  for(const entity of entities)if(visibleEntity(entity,layers))body.push(svgEntity(entity,layout,v,layers,settings));
+  body.push('</g>');
+  body.push(`<rect x="${fmt(v.xMm)}" y="${fmt(v.yMm)}" width="${fmt(v.widthMm)}" height="${fmt(v.heightMm)}" fill="none" stroke="#444" stroke-width="0.25"/>`);
+ });
+ body.push(`<text x="${fmt(layout.marginMm)}" y="${fmt(layout.heightMm-layout.marginMm/2)}" font-size="3" fill="#555">${esc(layout.name)}</text>`);
+ return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${fmt(layout.widthMm)}mm" height="${fmt(layout.heightMm)}mm" viewBox="0 0 ${fmt(layout.widthMm)} ${fmt(layout.heightMm)}">${body.join('')}</svg>`;
+}
+function pdfEscape(value:string):string{return value.replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)');}
+function pdfPathPoint(p:CadPoint,heightPt:number):string{return fmt(p.x*72/25.4)+' '+fmt(heightPt-p.y*72/25.4);}
+export function renderCadLayoutPdf(layout:CadPaperLayout,entities:readonly CadPlotEntity[],settings:CadPlotSettings,layers:CadPlotLayerMap={}):Uint8Array{
+ const errors=[...validatePaperLayout(layout),...validatePlotRequest(layout,settings)];if(errors.length)throw new Error(errors.join(' '));
+ const pageW=layout.widthMm*72/25.4,pageH=layout.heightMm*72/25.4,ops:string[]=['1 J 1 j'];
+ const rect=(x:number,y:number,w:number,h:number)=>`${fmt(x*72/25.4)} ${fmt(pageH-(y+h)*72/25.4)} ${fmt(w*72/25.4)} ${fmt(h*72/25.4)} re S`;
+ ops.push('0.4 w 0.35 G',rect(layout.marginMm,layout.marginMm,layout.widthMm-2*layout.marginMm,layout.heightMm-2*layout.marginMm));
+ layout.viewports.filter(v=>v.visible).forEach(v=>{
+  const left=v.xMm*72/25.4,bottom=pageH-(v.yMm+v.heightMm)*72/25.4,w=v.widthMm*72/25.4,h=v.heightMm*72/25.4;
+  ops.push('q',`${fmt(left)} ${fmt(bottom)} ${fmt(w)} ${fmt(h)} re W n`);
+  for(const entity of entities){
+   if(!visibleEntity(entity,layers))continue;
+   const p=entity.points.map(point=>paperPoint(layout,v,point));
+   const color=settings.monochrome?'0 0 0':((layers[entity.layer]?.color??'#152c3a').match(/[0-9a-f]{2}/gi)||['15','2c','3a']).slice(0,3).map(x=>fmt(parseInt(x,16)/255)).join(' ');
+   const lw=settings.lineweights?(layers[entity.layer]?.lineWeightMm??0.18):0.18;
+   ops.push(`${color} RG ${fmt(lw*72/25.4)} w`);
+   if(entity.type==='line')ops.push(pdfPathPoint(p[0],pageH)+' m '+pdfPathPoint(p[1],pageH)+' l S');
+   else if(entity.type==='rect'){const x=Math.min(p[0].x,p[1].x),y=Math.min(p[0].y,p[1].y),ww=Math.abs(p[1].x-p[0].x),hh=Math.abs(p[1].y-p[0].y);ops.push(`${fmt(x*72/25.4)} ${fmt(pageH-(y+hh)*72/25.4)} ${fmt(ww*72/25.4)} ${fmt(hh*72/25.4)} re S`);}
+   else if(entity.type==='circle'){
+    const cx=p[0].x*72/25.4,cy=pageH-p[0].y*72/25.4,r=entity.radius*1000/v.scale*72/25.4,k=r*0.5522847498;
+    ops.push(`${fmt(cx+r)} ${fmt(cy)} m ${fmt(cx+r)} ${fmt(cy+k)} ${fmt(cx+k)} ${fmt(cy+r)} ${fmt(cx)} ${fmt(cy+r)} c ${fmt(cx-k)} ${fmt(cy+r)} ${fmt(cx-r)} ${fmt(cy+k)} ${fmt(cx-r)} ${fmt(cy)} c ${fmt(cx-r)} ${fmt(cy-k)} ${fmt(cx-k)} ${fmt(cy-r)} ${fmt(cx)} ${fmt(cy-r)} c ${fmt(cx+k)} ${fmt(cy-r)} ${fmt(cx+r)} ${fmt(cy-k)} ${fmt(cx+r)} ${fmt(cy)} c S`);
+   }else if(entity.type==='text'){
+    const height=entity.height*1000/v.scale*72/25.4;
+    ops.push(`BT /F1 ${fmt(height)} Tf ${fmt(p[0].x*72/25.4)} ${fmt(pageH-p[0].y*72/25.4)} Td (${pdfEscape(entity.text)}) Tj ET`);
+   }else if(p.length>=2){ops.push(pdfPathPoint(p[0],pageH)+' m '+p.slice(1).map(q=>pdfPathPoint(q,pageH)+' l').join(' ')+(entity.closed?' h':'')+' S');}
+  }
+  ops.push('Q');
+  ops.push('0.25 w 0.2 G',`${fmt(v.xMm*72/25.4)} ${fmt(pageH-(v.yMm+v.heightMm)*72/25.4)} ${fmt(v.widthMm*72/25.4)} ${fmt(v.heightMm*72/25.4)} re S`);
+ });
+ ops.push('BT /F1 8 Tf '+fmt(layout.marginMm*72/25.4)+' '+fmt(layout.marginMm*72/25.4)+' Td ('+pdfEscape(layout.name)+') Tj ET');
+ const stream=ops.join('\n'),objects=[
+  '<< /Type /Catalog /Pages 2 0 R >>',
+  '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+  `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${fmt(pageW)} ${fmt(pageH)}] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>`,
+  `<< /Length ${new TextEncoder().encode(stream).length} >>\nstream\n${stream}\nendstream`,
+  '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'
+ ];
+ let pdf='%PDF-1.4\n',offsets=[0];
+ objects.forEach((object,index)=>{offsets.push(new TextEncoder().encode(pdf).length);pdf+=(index+1)+' 0 obj\n'+object+'\nendobj\n';});
+ const xrefOffset=new TextEncoder().encode(pdf).length;
+ pdf+='xref\n0 '+(objects.length+1)+'\n0000000000 65535 f \n'+offsets.slice(1).map(offset=>String(offset).padStart(10,'0')+' 00000 n \n').join('');
+ pdf+='trailer\n<< /Size '+(objects.length+1)+' /Root 1 0 R >>\nstartxref\n'+xrefOffset+'\n%%EOF';
+ return new TextEncoder().encode(pdf);
+}
