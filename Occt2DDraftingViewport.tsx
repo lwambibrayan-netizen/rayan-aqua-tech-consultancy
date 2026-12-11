@@ -13,6 +13,9 @@ import { filletPolylineCorner, chamferPolylineCorner } from './cad-editing';
 import { cadLayerDashPattern, cadLayerOpacity, cadLayerStrokeWidth } from './occt-cad-layer-rendering';
 import { clientToCanvas, adaptiveGrid, canvasToWorld, constrainPoint, findObjectSnap, fitViewToShapes, parseDynamicInput, selectAtCanvasPoint, selectAtPoint, selectByCanvasWindow, selectByFence, selectByLasso, selectByWindow, worldToCanvas, zoomAt, type CanvasShape } from './occt-cad-canvas-core';
 import { getEntityGrips, applyEntityGrip, type CadGrip } from './occt-cad-grips';
+import { createDefaultCadPaperLayout, createDefaultCadPlotSettings, renderCadLayoutSvg, renderCadLayoutPdf, type CadPlotEntity } from './occt-cad-plotting';
+import { fitViewportScale } from './cad-paper-space';
+import { upsertPaperLayout, createPlotSettings } from './occt-cad-document-services';
 type Shape = { id: string; type: 'line' | 'polyline' | 'rect' | 'circle'; points: Occt2DPoint[]; radius?: number; bulges?: number[]; ellipse?: {center:Occt2DPoint;majorRadius:number;minorRadius:number;rotationRad:number}; layer: string; closed?: boolean; annotation?: {kind:'text'|'dimension'|'leader';text:string;height:number;rotation?:number}; hatch?:{pattern:'ANSI31'|'ANSI32'|'ANSI33'|'SOLID';scale:number;angle:number}; };
 
 type Props = {
@@ -738,6 +741,51 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         setSelectionVersion(value => value + 1);
         setStatus('Redo completed.');
       } else setStatus('Nothing to redo.');
+      return;
+    }
+    if (command === 'PLOT') {
+      const device=(args[0]||'PDF').toUpperCase();
+      if(device!=='PDF'&&device!=='SVG'){setStatus('PLOT: choose PDF or SVG.');return;}
+      try {
+        const currentServices=documentStoreRef.current.services;
+        const savedLayout=currentServices?.layouts[0];
+        let layout=savedLayout??createDefaultCadPaperLayout();
+        if(!savedLayout){
+          const model=shapesRef.current.filter(shape=>!shape.id.startsWith('water-'));
+          const all=model.flatMap(shape=>shape.points);
+          const minX=all.length?Math.min(...all.map(p=>p.x)):0,maxX=all.length?Math.max(...all.map(p=>p.x)):10;
+          const minY=all.length?Math.min(...all.map(p=>p.y)):0,maxY=all.length?Math.max(...all.map(p=>p.y)):10;
+          const radius=model.reduce((value,shape)=>Math.max(value,shape.radius??0),0);
+          const width=Math.max(maxX-minX+2*radius,0.1),height=Math.max(maxY-minY+2*radius,0.1);
+          const viewport=layout.viewports[0];
+          const scale=fitViewportScale(width,height,viewport.widthMm,viewport.heightMm);
+          layout={...layout,viewports:[{...viewport,center:{x:(minX+maxX)/2,y:(minY+maxY)/2},scale}]};
+        }
+        const entities:CadPlotEntity[]=shapesRef.current.filter(shape=>!shape.id.startsWith('water-')).map(shape=>{
+          if(shape.annotation)return{id:shape.id,type:'text' as const,points:[shape.points[0]],text:shape.annotation.text,height:shape.annotation.height,rotationDeg:(shape.annotation.rotation??0)*180/Math.PI,layer:shape.layer};
+          if(shape.type==='circle')return{id:shape.id,type:'circle' as const,points:[shape.points[0]],radius:shape.radius??0.01,layer:shape.layer};
+          if(shape.type==='rect')return{id:shape.id,type:'rect' as const,points:[shape.points[0],shape.points[1]] as const,layer:shape.layer};
+          if(shape.type==='line')return{id:shape.id,type:'line' as const,points:[shape.points[0],shape.points[1]] as const,layer:shape.layer};
+          return{id:shape.id,type:'polyline' as const,points:shape.points,closed:shape.closed,layer:shape.layer};
+        });
+        const layerStyles=Object.fromEntries(Object.entries(layersRef.current).map(([name,style])=>[name,{visible:style.visible&&!style.frozen,plot:style.plot,color:style.color,lineWeightMm:style.lineWeightMm}]));
+        let services=currentServices??{layouts:[],plotSettings:[],constraints:[],xrefs:[]};
+        if(!savedLayout)services=upsertPaperLayout(services,layout);
+        const savedSettings=services.plotSettings.find(item=>item.layoutId===layout.id);
+        const settings=savedSettings?{...savedSettings,device:device as 'PDF'|'SVG'}:createPlotSettings(layout,device as 'PDF'|'SVG');
+        services={...services,plotSettings:[...services.plotSettings.filter(item=>item.layoutId!==layout.id),settings]};
+        documentStoreRef.current={...documentStoreRef.current,services};
+        const bytes=device==='PDF'?renderCadLayoutPdf(layout,entities,settings,layerStyles):new TextEncoder().encode(renderCadLayoutSvg(layout,entities,settings,layerStyles));
+        const mime=device==='PDF'?'application/pdf':'image/svg+xml';
+        const blob=new targetWindow.Blob([bytes],{type:mime});
+        const url=targetWindow.URL.createObjectURL(blob);
+        const link=targetWindow.document.createElement('a');
+        link.href=url;link.download='aquacad-'+layout.name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.'+device.toLowerCase();
+        targetWindow.document.body.appendChild(link);link.click();link.remove();
+        targetWindow.setTimeout(()=>targetWindow.URL.revokeObjectURL(url),1500);
+        onSave(documentStoreRef.current);
+        setStatus('PLOT: '+device+' sheet exported at paper scale 1:1 ('+entities.length+' model entities).');
+      } catch(error){setStatus('PLOT failed: '+(error instanceof Error?error.message:String(error)));}
       return;
     }
     if (command === 'QSAVE' || command === 'SAVE') { onSave(documentStoreRef.current); setStatus('Project save requested with OCCT document and edit history.'); return; }
