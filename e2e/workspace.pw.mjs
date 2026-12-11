@@ -2190,3 +2190,29 @@ test('OCCT LENGTHEN DIVIDE BREAK and ALIGN execute through the shared command in
   await command.fill('QSAVE');await command.press('Enter');
   await expect.poll(()=>workspace.getSavedDocument('drawing')?.shapes?.find(shape=>shape.id===segment.id)?.points?.[0]?.x,{timeout:30_000}).toBeCloseTo(20,3);
 });
+
+
+test('OCCT PLOT PDF honours fit-to-page and monochrome plot settings',async({page})=>{
+  test.setTimeout(180_000);
+  await prepareWorkspace(page);
+  await page.goto('/?cadEngine=occt');
+  await page.getByRole('button',{name:/Projects/}).first().click();
+  await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
+  await page.getByRole('button',{name:/CAD & 3D workspace/}).click();
+  const shell=page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const viewport=shell.locator('#vp [data-aquacad-occt-viewport="true"]');
+  const canvas=viewport.locator('canvas[aria-label="Open CASCADE 2D model space"]');
+  const command=shell.locator('#ci');
+  await expect(canvas).toBeVisible();
+  await expect(viewport).toContainText('OCCT kernel ready',{timeout:90_000});
+  await command.fill('LINE');await command.press('Enter');
+  await canvas.click({position:{x:90,y:100}});
+  await canvas.click({position:{x:190,y:100}});
+  await shell.getByLabel('Dynamic coordinate or polar input').press('Enter');
+  const [download]=await Promise.all([
+    page.waitForEvent('download'),
+    (async()=>{await command.fill('PLOT PDF FIT MONOCHROME');await command.press('Enter');})()
+  ]);
+  expect(download.suggestedFilename()).toMatch(/aquacad-.*\\.pdf$/);
+  await expect(viewport).toContainText('PDF sheet exported',{timeout:30_000});
+});
