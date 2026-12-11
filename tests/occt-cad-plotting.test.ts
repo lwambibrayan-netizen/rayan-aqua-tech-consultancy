@@ -38,6 +38,12 @@ describe('OCCT paper-space plotting and external reference geometry',()=>{
   const rotated:CadPlotEntity[]=[{id:'rotated-note',type:'text',points:[{x:2,y:3}],text:'Pipe invert',height:0.2,rotationDeg:30,layer:'TEXT'}];
   const pdf=new TextDecoder().decode(renderCadLayoutPdf({...layout,viewports:layout.viewports.map(v=>({...v,rotationDeg:15}))},rotated,createDefaultCadPlotSettings(layout,'PDF')));
   expect(pdf).toContain(' Tm (Pipe invert) Tj');
+ }); it('plots associative ANSI and solid hatch fills in SVG and PDF',()=>{
+  const hatched:CadPlotEntity[]=[{id:'hatch-area',type:'rect',points:[{x:0,y:0},{x:8,y:5}],layer:'WATER',hatch:{pattern:'ANSI31',scale:1,angle:45}},{id:'solid-area',type:'circle',points:[{x:5,y:5}],radius:1,layer:'WATER',hatch:{pattern:'SOLID',scale:1,angle:0}}];
+  const svg=renderCadLayoutSvg(layout,hatched,createDefaultCadPlotSettings(layout,'SVG'));
+  const pdf=new TextDecoder().decode(renderCadLayoutPdf(layout,hatched,createDefaultCadPlotSettings(layout,'PDF')));
+  expect(svg).toContain('<pattern');expect(svg).toContain('url(#hatch-hatch-area)');
+  expect(pdf).toContain(' W n');expect(pdf).toContain(' rg ');
  });
  it('transforms referenced geometry by scale, rotation and insertion',()=>{
   const xref={id:'xref-1',name:'base',source:'base.dxf',status:'resolved' as const,revision:'r1',visible:true,locked:true,insertion:{x:10,y:20},scale:{x:2,y:2},rotationDeg:90};
