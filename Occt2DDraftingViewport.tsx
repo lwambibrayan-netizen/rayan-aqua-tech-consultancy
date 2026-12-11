@@ -882,6 +882,12 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         if(!popup){URL.revokeObjectURL(url);setStatus('LAYOUT PREVIEW was blocked by the browser. Allow pop-ups for this workspace and retry.');return;}
         targetWindow.setTimeout(()=>URL.revokeObjectURL(url),60000);setStatus('Paper-space preview opened for '+layout.name+' using saved viewport scales and centres.');return;
       }
+      if(action==='VIEWPORTCAMERA'){
+        const [layoutName,viewportName,rawCamera]=args.slice(1).join(' ').split('|'),layout=services.layouts.find(item=>item.id===layoutName||item.name.toLowerCase()===layoutName?.toLowerCase()),viewport=layout?.viewports.find(item=>item.id===viewportName||item.name.toLowerCase()===viewportName?.toLowerCase()),camera=(rawCamera||'').split(',').map(Number);
+        if(!layout||!viewport||camera.length!==3||camera.some(value=>!Number.isFinite(value))){setStatus('LAYOUT VIEWPORTCAMERA format: VIEWPORTCAMERA layout|viewport|center-x,center-y,rotation-degrees.');return;}
+        const factor=cadUnitFactor((services.units??DEFAULT_CAD_UNITS_SETTINGS).displayUnits),next=upsertPaperLayout(services,{...layout,viewports:layout.viewports.map(item=>item.id===viewport.id?{...item,center:{x:camera[0]*factor,y:camera[1]*factor},rotationDeg:camera[2]}:item)});
+        documentStoreRef.current={...documentStoreRef.current,services:next};onSave(documentStoreRef.current);setStatus('Viewport '+viewport.name+' camera centre and rotation updated.');return;
+      }
       if(action==='AUTOFIT'){
         const [layoutName,viewportName]=args.slice(1).join(' ').split('|'),layout=services.layouts.find(item=>item.id===layoutName||item.name.toLowerCase()===layoutName?.toLowerCase());
         if(!layout){setStatus('LAYOUT AUTOFIT: specify an existing layout name.');return;}
@@ -912,7 +918,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         documentStoreRef.current={...documentStoreRef.current,services:next};onSave(documentStoreRef.current);
         setStatus('Viewport geometry and scale updated for '+layout.name+'.');return;
       }
-      setStatus('LAYOUT actions: LIST, NEW, SET, DELETE, VIEWPORT, ADDVIEWPORT, DELETEVIEWPORT, VIEWPORTSCALE, AUTOFIT, TITLE, PREVIEW.');return;
+      setStatus('LAYOUT actions: LIST, NEW, SET, DELETE, VIEWPORT, ADDVIEWPORT, DELETEVIEWPORT, VIEWPORTSCALE, VIEWPORTCAMERA, AUTOFIT, TITLE, PREVIEW.');return;
     }
 
     if(definition?.id==='xref'){
