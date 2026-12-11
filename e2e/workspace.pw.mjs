@@ -2241,6 +2241,8 @@ test('OCCT precision modes are available from the shared command line',async({pa
   await expect(viewport).toContainText('Grid display toggled.');
   await command.fill('SNAP');await command.press('Enter');
   await expect(viewport).toContainText('Grid snap toggled.');
+  await command.fill('LINE');await command.press('Enter');
+  await expect(dynamic).toBeVisible();
   await command.fill('DYNMODE');await command.press('Enter');
   await expect(viewport).toContainText('Dynamic input mode toggled.');
   await expect(dynamic).toHaveCount(0);
