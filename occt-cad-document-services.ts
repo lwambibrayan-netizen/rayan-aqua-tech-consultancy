@@ -180,7 +180,7 @@ export function solveCadConstraints(points:readonly CadConstraintPoint[],constra
  }
  const remaining=Math.max(0,...constraints.map(residual));
  if(remaining>tolerance*10)throw new Error('Constraint solver did not converge; residual '+remaining.toExponential(2)+'. Check for conflicting constraints.');
- return [...map].map(([id,p])=>({id,point:{...p}}));
+ return [...map].map(([id,p])=>({id,point:{x:p.x,y:p.y},...(p.radius!==undefined?{radius:p.radius}:{})}));
 }
 export function attachExternalReference(services:CadDocumentServices,xref:CadXref):CadDocumentServices{
  const next={...services,xrefs:[...services.xrefs.filter(x=>x.id!==xref.id),xref]};validateCadDocumentServices(next);return next;
