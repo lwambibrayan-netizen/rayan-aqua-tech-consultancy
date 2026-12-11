@@ -100,6 +100,28 @@ export function renderCadLayoutSvg(layout:CadPaperLayout,entities:readonly CadPl
 }
 function pdfEscape(value:string):string{return value.replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)');}
 function pdfPathPoint(p:CadPoint,heightPt:number):string{return fmt(p.x*72/25.4)+' '+fmt(heightPt-p.y*72/25.4);}
+function pdfHatchOperations(entity:CadPlotEntity,layout:CadPaperLayout,v:CadPaperLayout['viewports'][number],pageH:number,color:string,weight:number):string[]{
+ if(!entity.hatch||entity.type==='line'||entity.type==='text'||(entity.type==='polyline'&&!entity.closed))return [];
+ let path='',bounds:CadPoint[]=[];
+ if(entity.type==='circle'){
+  const center=paperPoint(layout,v,entity.points[0]),cx=center.x*72/25.4,cy=pageH-center.y*72/25.4,r=entity.radius*1000/v.scale*72/25.4,k=r*0.5522847498;
+  path=`${fmt(cx+r)} ${fmt(cy)} m ${fmt(cx+r)} ${fmt(cy+k)} ${fmt(cx+k)} ${fmt(cy+r)} ${fmt(cx)} ${fmt(cy+r)} c ${fmt(cx-k)} ${fmt(cy+r)} ${fmt(cx-r)} ${fmt(cy+k)} ${fmt(cx-r)} ${fmt(cy)} c ${fmt(cx-r)} ${fmt(cy-k)} ${fmt(cx-k)} ${fmt(cy-r)} ${fmt(cx)} ${fmt(cy-r)} c ${fmt(cx+k)} ${fmt(cy-r)} ${fmt(cx+r)} ${fmt(cy-k)} ${fmt(cx+r)} ${fmt(cy)} c h`;
+  bounds=[{x:cx-r,y:cy-r},{x:cx+r,y:cy+r}];
+ }else{
+  const model=entity.type==='rect'?[entity.points[0],{x:entity.points[1].x,y:entity.points[0].y},entity.points[1],{x:entity.points[0].x,y:entity.points[1].y}]:entity.points;
+  bounds=model.map(point=>{const paper=paperPoint(layout,v,point);return{x:paper.x*72/25.4,y:pageH-paper.y*72/25.4};});
+  if(bounds.length<3)return [];
+  path=pdfPathPoint(model[0],pageH);
+  path=bounds[0].x+' '+bounds[0].y+' m '+bounds.slice(1).map(point=>fmt(point.x)+' '+fmt(point.y)+' l').join(' ')+' h';
+ }
+ if(entity.hatch.pattern==='SOLID')return ['q '+color+' rg '+path+' f Q'];
+ const minX=Math.min(...bounds.map(point=>point.x)),maxX=Math.max(...bounds.map(point=>point.x)),minY=Math.min(...bounds.map(point=>point.y)),maxY=Math.max(...bounds.map(point=>point.y));
+ const center={x:(minX+maxX)/2,y:(minY+maxY)/2},diag=Math.hypot(maxX-minX,maxY-minY)*2,spacing=Math.max(1,Math.min(30,entity.hatch.scale*5*1000/v.scale))*72/25.4;
+ const base=(entity.hatch.angle+v.rotationDeg)*Math.PI/180,families=entity.hatch.pattern==='ANSI31'?[base]:entity.hatch.pattern==='ANSI32'?[base,base+Math.PI/2]:[base,base+Math.PI/3,base+2*Math.PI/3];
+ const commands=['q',path+' W n',color+' RG '+fmt(Math.max(0.15,weight*0.6)*72/25.4)+' w'];
+ for(const angle of families){const dx=Math.cos(angle),dy=Math.sin(angle),nx=-dy,ny=dx,projections=bounds.map(point=>(point.x-center.x)*nx+(point.y-center.y)*ny),low=Math.min(...projections)-spacing,high=Math.max(...projections)+spacing;for(let offset=low;offset<=high;offset+=spacing){const a={x:center.x+nx*offset-dx*diag,y:center.y+ny*offset-dy*diag},b={x:center.x+nx*offset+dx*diag,y:center.y+ny*offset+dy*diag};commands.push(fmt(a.x)+' '+fmt(a.y)+' m '+fmt(b.x)+' '+fmt(b.y)+' l');}}
+ commands.push('S','Q');return commands;
+}
 export function renderCadLayoutPdf(layout:CadPaperLayout,entities:readonly CadPlotEntity[],settings:CadPlotSettings,layers:CadPlotLayerMap={}):Uint8Array{
  const errors=[...validatePaperLayout(layout),...validatePlotRequest(layout,settings)];if(errors.length)throw new Error(errors.join(' '));
  const pageW=layout.widthMm*72/25.4,pageH=layout.heightMm*72/25.4,ops:string[]=['1 J 1 j'];
@@ -113,6 +135,7 @@ export function renderCadLayoutPdf(layout:CadPaperLayout,entities:readonly CadPl
    const p=entity.points.map(point=>paperPoint(layout,v,point));
    const color=settings.monochrome?'0 0 0':((layers[entity.layer]?.color??'#152c3a').match(/[0-9a-f]{2}/gi)||['15','2c','3a']).slice(0,3).map(x=>fmt(parseInt(x,16)/255)).join(' ');
    const lw=settings.lineweights?(layers[entity.layer]?.lineWeightMm??0.18):0.18;
+   ops.push(...pdfHatchOperations(entity,layout,v,pageH,color,lw));
    ops.push(`${color} RG ${fmt(lw*72/25.4)} w`);
    if(entity.type==='line')ops.push(pdfPathPoint(p[0],pageH)+' m '+pdfPathPoint(p[1],pageH)+' l S');
     else if(entity.type==='rect'){
