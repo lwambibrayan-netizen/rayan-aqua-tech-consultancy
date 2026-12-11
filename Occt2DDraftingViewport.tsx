@@ -652,7 +652,8 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       let session=beginAquaCadCommand(definition);
       let seededComplete=false;
       if(selected.length&&definition.steps[0]?.kind==='selection'){
-        const seeded=advanceAquaCadCommand(session,selected.join(','));
+        const seedIds=definition.id==='trim'||definition.id==='extend'?selected.slice(0,1):selected;
+        const seeded=advanceAquaCadCommand(session,seedIds.join(','));
         if(seeded.status==='prompt')session=seeded.session;
         else if(seeded.status==='complete')seededComplete=true;
         else if(seeded.status==='error'){setStatus(seeded.message);return;}
