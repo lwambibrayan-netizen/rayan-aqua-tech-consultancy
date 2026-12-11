@@ -69,6 +69,7 @@ export function validateCadDocumentServices(value:CadDocumentServices):void{
   if(!c.id.trim())throw new Error('Constraint ID is required.');
   if(('a'in c)&&!c.a.trim())throw new Error('Constraint point reference is required.');
   if('b' in c && !c.b.trim())throw new Error('Constraint point reference is required.');
+  if((c.kind==='parallel'||c.kind==='perpendicular'||c.kind==='equal')&&(!c.c.trim()||!c.d.trim()))throw new Error('Four point references are required for segment constraints.');
   if(('value'in c)&&(!finite(c.value)||c.value<0))throw new Error('Constraint value must be finite and non-negative.');
   if(c.kind==='fixed'&&!point(c.point))throw new Error('Fixed constraint point must be finite.');
   if(c.kind==='angle'&&!finite(c.degrees))throw new Error('Constraint angle must be finite.');
@@ -154,7 +155,8 @@ export function solveCadConstraints(points:readonly CadConstraintPoint[],constra
    }else if(c.kind==='angle'){
     const length=dist(a,b);if(length<=tolerance)throw new Error('Cannot constrain the angle of a zero-length segment.');
     const angle=c.degrees*Math.PI/180,vector={x:length*Math.cos(angle),y:length*Math.sin(angle)};
-    if(bFixed)set(a,{x:b.x-vector.x,y:b.y-vector.y});else set(b,{x:a.x+vector.x,y:a.y+vector.y});
+    if(aFixed&&bFixed){if(dist(b,{x:a.x+vector.x,y:a.y+vector.y})>tolerance)throw new Error('Constraint conflict: fixed points prevent the requested angle.');}
+    else if(bFixed)set(a,{x:b.x-vector.x,y:b.y-vector.y});else set(b,{x:a.x+vector.x,y:a.y+vector.y});
    }else{
     const cp=get(c.c),d=get(c.d),v1={x:b.x-a.x,y:b.y-a.y},v2={x:d.x-cp.x,y:d.y-cp.y};
     const l1=Math.hypot(v1.x,v1.y),l2=Math.hypot(v2.x,v2.y);
@@ -163,7 +165,9 @@ export function solveCadConstraints(points:readonly CadConstraintPoint[],constra
     const length=c.kind==='equal'?l1:l2;
     const targetD={x:cp.x+Math.cos(angle)*length,y:cp.y+Math.sin(angle)*length};
     const targetC={x:d.x-Math.cos(angle)*length,y:d.y-Math.sin(angle)*length};
-    if(fixed.has(c.c))set(d,targetD);else set(cp,targetC);
+    const cFixed=fixed.has(c.c),dFixed=fixed.has(c.d);
+    if(cFixed&&dFixed){if(dist(cp,targetC)>tolerance||dist(d,targetD)>tolerance)throw new Error('Constraint conflict: fixed segment endpoints prevent the requested relation.');}
+    else if(cFixed)set(d,targetD);else set(cp,targetC);
    }
   }
   let error=0;

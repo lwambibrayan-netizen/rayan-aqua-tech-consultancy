@@ -676,7 +676,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       }
       if(action!=='ADD'){setStatus('CONSTRAINT actions: ADD, LIST, DELETE, SOLVE, CLEAR.');return;}
       const kind=(args[1]||'').toUpperCase(),values=args.slice(2),id='constraint-'+crypto.randomUUID();
-      const parsePointRef=(value:string)=>{if(!/^[^\\s:]+(?:[^\\s]*)?:\\d+$/.test(value))throw new Error('Point references use entity-id:index, e.g. occt-id:0.');return value;};
+      const parsePointRef=(value:string)=>{if(!/^.+:\d+$/.test(value))throw new Error('Point references use entity-id:index, e.g. occt-id:0.');return value;};
       const parseXY=(value:string)=>{const pair=value.split(',').map(Number);if(pair.length!==2||pair.some(n=>!Number.isFinite(n)))throw new Error('Fixed point coordinates must be x,y.');return{x:pair[0],y:pair[1]};};
       let constraint:CadConstraint;
       try{
