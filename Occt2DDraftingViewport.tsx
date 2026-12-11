@@ -97,12 +97,17 @@ function convertCadInputToMetres(raw:string,kind:string,factor:number):string{
 }
 
 function toCadPlotEntities(shapes:readonly Shape[]):CadPlotEntity[]{
- return shapes.filter(shape=>!shape.id.startsWith('water-')).map(shape=>{
-  if(shape.annotation)return{id:shape.id,type:'text' as const,points:[shape.points[0]],text:shape.annotation.text,height:shape.annotation.height,rotationDeg:(shape.annotation.rotation??0)*180/Math.PI,layer:shape.layer};
-  if(shape.type==='circle')return{id:shape.id,type:'circle' as const,points:[shape.points[0]],radius:shape.radius??0.01,layer:shape.layer};
-  if(shape.type==='rect')return{id:shape.id,type:'rect' as const,points:[shape.points[0],shape.points[1]] as const,layer:shape.layer};
-  if(shape.type==='line')return{id:shape.id,type:'line' as const,points:[shape.points[0],shape.points[1]] as const,layer:shape.layer};
-  return{id:shape.id,type:'polyline' as const,points:shape.points,closed:shape.closed,layer:shape.layer};
+ return shapes.filter(shape=>!shape.id.startsWith('water-')).flatMap(shape=>{
+  if(shape.annotation?.kind==='leader'){
+   const points=shape.points.map(point=>({...point})),label=points[points.length-1]??points[0];
+   const leader=points.length>1?[{id:shape.id+':leader',type:'polyline' as const,points,layer:shape.layer}]:[];
+   return [...leader,{id:shape.id+':leader-label',type:'text' as const,points:[label],text:shape.annotation.text,height:shape.annotation.height,layer:shape.layer}];
+  }
+  if(shape.annotation)return[{id:shape.id,type:'text' as const,points:[shape.points[0]],text:shape.annotation.text,height:shape.annotation.height,rotationDeg:(shape.annotation.rotation??0)*180/Math.PI,layer:shape.layer}];
+  if(shape.type==='circle')return[{id:shape.id,type:'circle' as const,points:[shape.points[0]],radius:shape.radius??0.01,layer:shape.layer}];
+  if(shape.type==='rect')return[{id:shape.id,type:'rect' as const,points:[shape.points[0],shape.points[1]] as const,layer:shape.layer}];
+  if(shape.type==='line')return[{id:shape.id,type:'line' as const,points:[shape.points[0],shape.points[1]] as const,layer:shape.layer}];
+  return[{id:shape.id,type:'polyline' as const,points:shape.points,closed:shape.closed,layer:shape.layer}];
  });
 }
 
