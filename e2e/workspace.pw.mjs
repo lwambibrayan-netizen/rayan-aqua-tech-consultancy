@@ -2301,3 +2301,44 @@ test('OCCT drawing units convert typed coordinates into metre-based model geomet
   expect(line.points[1].x).toBeCloseTo(1,8);
   expect(workspace.getSavedDocument('drawing').services.units).toMatchObject({displayUnits:'mm',linearPrecision:2,angularPrecision:1});
 });
+
+
+test('OCCT REVERSE and MATCHPROP execute through the unified selection workflow',async({page})=>{
+  test.setTimeout(180_000);
+  const workspace=await prepareWorkspace(page);
+  await page.goto('/?cadEngine=occt');
+  await page.getByRole('button',{name:/Projects/}).first().click();
+  await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
+  await page.getByRole('button',{name:/CAD & 3D workspace/}).click();
+  const shell=page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const viewport=shell.locator('#vp [data-aquacad-occt-viewport="true"]');
+  const canvas=viewport.locator('canvas[aria-label="Open CASCADE 2D model space"]');
+  const command=shell.locator('#ci'),dynamic=shell.getByLabel('Dynamic coordinate or polar input');
+  await expect(canvas).toBeVisible();await expect(viewport).toContainText('OCCT kernel ready',{timeout:90_000});
+  await command.fill('LAYER NEW SOURCE');await command.press('Enter');
+  await command.fill('LAYER SET SOURCE');await command.press('Enter');
+  await command.fill('LINE');await command.press('Enter');
+  await canvas.click({position:{x:120,y:120}});await canvas.click({position:{x:200,y:120}});await dynamic.press('Enter');
+  await command.fill('LAYER SET 0');await command.press('Enter');
+  await command.fill('LINE');await command.press('Enter');
+  await canvas.click({position:{x:120,y:180}});await canvas.click({position:{x:200,y:180}});await dynamic.press('Enter');
+  await command.fill('QSAVE');await command.press('Enter');
+  await expect.poll(()=>workspace.getSavedDocument('drawing')?.shapes?.length??0,{timeout:30_000}).toBe(2);
+  const [source,target]=workspace.getSavedDocument('drawing').shapes;
+  const sourceStart={...source.points[0]},sourceEnd={...source.points[1]};
+  await command.fill('SELECT');await command.press('Enter');await canvas.click({position:{x:145,y:120}});
+  await expect(viewport).toContainText('1 object(s) selected.');
+  await command.fill('REVERSE');await command.press('Enter');
+  await expect(viewport).toContainText('REVERSE completed');
+  await command.fill('QSAVE');await command.press('Enter');
+  await expect.poll(()=>workspace.getSavedDocument('drawing')?.shapes?.[0]?.points?.[0]?.x,{timeout:30_000}).toBe(sourceEnd.x);
+  expect(workspace.getSavedDocument('drawing').shapes.find(shape=>shape.id===source.id).points).toEqual([sourceEnd,sourceStart]);
+  await command.fill('DESELECT');await command.press('Enter');
+  await command.fill('SELECT');await command.press('Enter');await canvas.click({position:{x:145,y:120}});
+  await command.fill('MATCHPROP');await command.press('Enter');
+  await expect(viewport).toContainText('Select destination objects');
+  await canvas.click({position:{x:145,y:180}});await dynamic.press('Enter');
+  await expect(viewport).toContainText('MATCHPROP copied source properties');
+  await command.fill('QSAVE');await command.press('Enter');
+  await expect.poll(()=>workspace.getSavedDocument('drawing')?.shapes?.find(shape=>shape.id===target.id)?.layer,{timeout:30_000}).toBe('SOURCE');
+});
