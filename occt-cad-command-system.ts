@@ -85,6 +85,13 @@ export const AQUACAD_COMMANDS: readonly CadCommandDefinition[] = Object.freeze([
   { id:'redo', label:'Redo', category:'document', aliases:[], description:'Redo the last undone transaction.', workflow:'manage', steps:[] },
   { id:'save', label:'Save Drawing', category:'document', aliases:['QSAVE'], description:'Save the active drawing document.', workflow:'manage', steps:[] },
   { id:'new', label:'New Drawing', category:'document', aliases:[], description:'Create a new drawing document.', workflow:'manage', steps:[] },
+
+  { id:'osnap', label:'Object Snap', category:'view', aliases:['OSNAP','F3'], description:'Toggle precision object snapping.', workflow:'manage', steps:[] },
+  { id:'ortho', label:'Ortho Mode', category:'view', aliases:['ORTHO','F8'], description:'Toggle orthographic cursor constraint.', workflow:'manage', steps:[] },
+  { id:'polar', label:'Polar Tracking', category:'view', aliases:['POLAR','F10'], description:'Toggle polar tracking.', workflow:'manage', steps:[] },
+  { id:'grid', label:'Grid Display', category:'view', aliases:['GRID'], description:'Toggle model-space grid visibility.', workflow:'manage', steps:[] },
+  { id:'snap', label:'Grid Snap', category:'view', aliases:['SNAP'], description:'Toggle grid snap precision.', workflow:'manage', steps:[] },
+  { id:'dynmode', label:'Dynamic Input', category:'view', aliases:['DYNMODE'], description:'Toggle dynamic coordinate input.', workflow:'manage', steps:[] },
   { id:'zoomextents', label:'Zoom Extents', category:'view', aliases:['ZE','ZEXTENTS','ZOOM'], description:'Fit all drawing entities in model space.', workflow:'manage', steps:[] },
   { id:'pan', label:'Pan', category:'view', aliases:[], description:'Pan the model-space view.', workflow:'manage', steps:[p('start','Specify pan start point','point'),p('end','Specify pan end point','point')] },
   { id:'measure', label:'Measure', category:'query', aliases:['DIST'], description:'Measure distance between two points.', workflow:'query', steps:[p('first','Specify first point','point'),p('second','Specify second point','point')] },

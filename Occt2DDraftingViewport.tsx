@@ -662,6 +662,14 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
 
 
 
+
+    if(definition?.id==='osnap'){setObjectSnapEnabled(value=>!value);setStatus('Object snap mode toggled.');return;}
+    if(definition?.id==='ortho'){setOrthoEnabled(value=>!value);setStatus('Ortho mode toggled.');return;}
+    if(definition?.id==='polar'){setPolarEnabled(value=>!value);setStatus('Polar tracking toggled.');return;}
+    if(definition?.id==='grid'){setGridVisible(value=>!value);setStatus('Grid display toggled.');return;}
+    if(definition?.id==='snap'){setGridSnapEnabled(value=>!value);setStatus('Grid snap toggled.');return;}
+    if(definition?.id==='dynmode'){setDynamicInputEnabled(value=>!value);setStatus('Dynamic input mode toggled.');return;}
+
     if(definition?.id==='constraint'){
       const action=(args[0]||'LIST').toUpperCase(),services=documentStoreRef.current.services??{layouts:[],plotSettings:[],constraints:[],xrefs:[]};
       if(action==='LIST'){
@@ -954,7 +962,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       if(device!=='PDF'&&device!=='SVG'){setStatus('PLOT: choose PDF or SVG.');return;}
       try {
         const currentServices=documentStoreRef.current.services;
-        const savedLayout=currentServices?.layouts.find(item=>item.id===currentServices.activeLayoutId)??currentServices?.layouts[0];
+        const savedLayout=currentServices?(currentServices.layouts.find(item=>item.id===currentServices.activeLayoutId)??currentServices.layouts[0]):undefined;
         let layout=savedLayout??createDefaultCadPaperLayout();
         if(!savedLayout){
           const model=shapesRef.current.filter(shape=>!shape.id.startsWith('water-'));
