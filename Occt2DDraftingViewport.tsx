@@ -1011,9 +1011,9 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         onSave(documentStoreRef.current);setStatus('XREF '+existing.name+' '+(action==='LOCK'?'locked':'unlocked')+'.');return;
       }
       if(action==='DETACH'){
+        documentStoreRef.current={...documentStoreRef.current,services:detachExternalReference(services,existing.id)};
         publish(shapesRef.current.filter(shape=>!shape.id.startsWith(existing.id+':')));
         delete blocksRef.current['__XREF__'+existing.id];persistBlocks();
-        documentStoreRef.current={...documentStoreRef.current,services:detachExternalReference(services,existing.id)};
         onSave(documentStoreRef.current);setStatus('XREF '+existing.name+' detached.');return;
       }
       setStatus('XREF action not supported: '+action+'.');return;
