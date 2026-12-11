@@ -2344,3 +2344,31 @@ test('OCCT REVERSE and MATCHPROP execute through the unified selection workflow'
   await command.fill('QSAVE');await command.press('Enter');
   await expect.poll(()=>workspace.getSavedDocument('drawing')?.shapes?.find(shape=>shape.id===target.id)?.layer,{timeout:30_000}).toBe('SOURCE');
 });
+
+
+test('OCCT XREF imports SVG vector underlays into the external-reference lifecycle',async({page})=>{
+  test.setTimeout(180_000);
+  const workspace=await prepareWorkspace(page);
+  await page.goto('/?cadEngine=occt');
+  await page.getByRole('button',{name:/Projects/}).first().click();
+  await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
+  await page.getByRole('button',{name:/CAD & 3D workspace/}).click();
+  const shell=page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const viewport=shell.locator('#vp [data-aquacad-occt-viewport="true"]');
+  const canvas=viewport.locator('canvas[aria-label="Open CASCADE 2D model space"]');
+  const command=shell.locator('#ci');
+  await expect(canvas).toBeVisible();await expect(viewport).toContainText('OCCT kernel ready',{timeout:90_000});
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><line x1="10" y1="10" x2="90" y2="10"/><circle cx="50" cy="50" r="12"/><polygon points="10,80 90,80 50,95"/></svg>';
+  const chooserEvent=page.waitForEvent('filechooser');
+  await command.fill('XREF ATTACH 3,4 1 0');await command.press('Enter');
+  const chooser=await chooserEvent;
+  await chooser.setFiles({name:'site-underlay.svg',mimeType:'image/svg+xml',buffer:Buffer.from(svg)});
+  await expect(viewport).toContainText('XREF attached: site-underlay',{timeout:30_000});
+  await expect.poll(()=>workspace.getSavedDocument('drawing')?.services?.xrefs?.length??0,{timeout:30_000}).toBe(1);
+  expect(workspace.getSavedDocument('drawing').shapes.length).toBeGreaterThanOrEqual(3);
+  await command.fill('XREF HIDE site-underlay');await command.press('Enter');
+  await expect(viewport).toContainText('hidden from model space');
+  await command.fill('XREF DETACH site-underlay');await command.press('Enter');
+  await expect(viewport).toContainText('detached.');
+  await expect.poll(()=>workspace.getSavedDocument('drawing')?.services?.xrefs?.length??-1,{timeout:30_000}).toBe(0);
+});
