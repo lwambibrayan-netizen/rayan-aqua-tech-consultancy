@@ -233,7 +233,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         if(!ids.length) throw new Error(result.commandId.toUpperCase()+': no drawing entities were selected.');
         const selectedShapes=shapesRef.current.filter(shape=>ids.includes(shape.id));
         const cutterIds=[...(Array.isArray(result.values.cutters)?result.values.cutters as readonly string[]:[]),...(Array.isArray(result.values.boundaries)?result.values.boundaries as readonly string[]:[]),...(Array.isArray(result.values.path)?result.values.path as readonly string[]:[])];
-        const locked=[...selectedShapes,...shapesRef.current.filter(shape=>cutterIds.includes(shape.id))].filter(shape=>layersRef.current[shape.layer]?.locked);
+        const locked=[...selectedShapes,...shapesRef.current.filter(shape=>cutterIds.includes(shape.id))].filter(shape=>layersRef.current[shape.layer]?.locked||(documentStoreRef.current.services?.xrefs??[]).some(xref=>xref.locked&&shape.id.startsWith(xref.id+':')));
         if(locked.length) throw new Error('Cannot modify locked layer(s): '+[...new Set(locked.map(shape=>shape.layer))].join(', '));
         const asPoint=(key:string):Occt2DPoint=>{const value=result.values[key];if(!value||typeof value!=='object'||Array.isArray(value)||!('x'in value)||!('y'in value))throw new Error('Missing '+key+' point.');return {x:value.x,y:value.y};};
         let next:DraftEntity[];
@@ -1529,6 +1529,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       let nearest:{shapeId:string;grip:CadGrip;point:Occt2DPoint;distance:number}|null=null;
       for(const shape of shapesRef.current){
         if(!selectedIdsRef.current.has(shape.id))continue;
+        if((documentStoreRef.current.services?.xrefs??[]).some(xref=>xref.locked&&shape.id.startsWith(xref.id+':')))continue;
         for(const grip of getEntityGrips(shape as CanvasShape)){
           const screen=worldToCanvas(grip.point,canvasRef.current!.clientWidth,canvasRef.current!.clientHeight,viewRef.current);
           const d=Math.hypot(screen.x-canvasPoint.x,screen.y-canvasPoint.y);
