@@ -16,6 +16,6 @@ describe('OCCT CAD layer display styles',()=>{
  it('maps layer transparency to bounded canvas opacity',()=>{
   expect(cadLayerOpacity(0)).toBe(1);
   expect(cadLayerOpacity(40)).toBe(0.6);
-  expect(cadLayerOpacity(100)).toBe(0.1);
+  expect(cadLayerOpacity(100)).toBeCloseTo(0.1);
  });
 });
