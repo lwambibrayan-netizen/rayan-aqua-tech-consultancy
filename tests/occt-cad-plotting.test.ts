@@ -34,6 +34,10 @@ describe('OCCT paper-space plotting and external reference geometry',()=>{
   const leader:CadPlotEntity[]=[{id:'leader',type:'polyline',points:[{x:1,y:1},{x:2,y:1},{x:3,y:2}],layer:'ANNO'},{id:'leader-text',type:'text',points:[{x:3,y:2}],text:'DN150 HDPE',height:0.2,layer:'ANNO'}];
   const svg=renderCadLayoutSvg(layout,leader,createDefaultCadPlotSettings(layout,'SVG'));
   expect(svg).toContain('DN150 HDPE');expect(svg).toContain('<path');
+ }); it('retains annotation rotation in PDF text matrices',()=>{
+  const rotated:CadPlotEntity[]=[{id:'rotated-note',type:'text',points:[{x:2,y:3}],text:'Pipe invert',height:0.2,rotationDeg:30,layer:'TEXT'}];
+  const pdf=new TextDecoder().decode(renderCadLayoutPdf({...layout,viewports:layout.viewports.map(v=>({...v,rotationDeg:15}))},rotated,createDefaultCadPlotSettings(layout,'PDF')));
+  expect(pdf).toContain(' Tm (Pipe invert) Tj');
  });
  it('transforms referenced geometry by scale, rotation and insertion',()=>{
   const xref={id:'xref-1',name:'base',source:'base.dxf',status:'resolved' as const,revision:'r1',visible:true,locked:true,insertion:{x:10,y:20},scale:{x:2,y:2},rotationDeg:90};
