@@ -780,7 +780,8 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
             const imported=importDraftingDxf(await file.text());
             if(!imported.shapes.length)throw new Error('The selected DXF contains no supported model-space geometry.');
             const xref:CadXref=replace?{...replace,source:file.name,status:'resolved',revision:file.size+'-'+file.lastModified,...(transform?{insertion:transform.insertion,scale:{x:transform.scale,y:transform.scale},rotationDeg:transform.rotationDeg}:{})}:{id:'xref-'+crypto.randomUUID(),name:file.name.replace(/\.dxf$/i,''),source:file.name,status:'resolved',revision:file.size+'-'+file.lastModified,visible:true,locked:false,insertion:transform?.insertion??{x:0,y:0},scale:{x:transform?.scale??1,y:transform?.scale??1},rotationDeg:transform?.rotationDeg??0};
-            const sourceShapes=imported.shapes.map(shape=>({...shape,points:shape.points.map(point=>({...point}))})) as Shape[];
+            const metresPerUnit=imported.metresPerDrawingUnit??1;
+            const sourceShapes=imported.shapes.map(shape=>({...shape,points:shape.points.map(point=>({x:point.x*metresPerUnit,y:point.y*metresPerUnit})),...(shape.radius!==undefined?{radius:shape.radius*metresPerUnit}:{}),...(shape.ellipse?{ellipse:{...shape.ellipse,center:{x:shape.ellipse.center.x*metresPerUnit,y:shape.ellipse.center.y*metresPerUnit},majorRadius:shape.ellipse.majorRadius*metresPerUnit,minorRadius:shape.ellipse.minorRadius*metresPerUnit}}:{})})) as Shape[];
             blocksRef.current['__XREF__'+xref.id]=sourceShapes;
             const transformed=sourceShapes.map(shape=>transformXrefShape(shape,xref));
             const nextServices=attachExternalReference({...services,xrefs:services.xrefs.filter(item=>item.id!==xref.id)},xref);
