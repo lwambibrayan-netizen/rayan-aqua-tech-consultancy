@@ -42,7 +42,7 @@ describe('OCCT paper-space plotting and external reference geometry',()=>{
   const hatched:CadPlotEntity[]=[{id:'hatch-area',type:'rect',points:[{x:0,y:0},{x:8,y:5}],layer:'WATER',hatch:{pattern:'ANSI31',scale:1,angle:45}},{id:'solid-area',type:'circle',points:[{x:5,y:5}],radius:1,layer:'WATER',hatch:{pattern:'SOLID',scale:1,angle:0}}];
   const svg=renderCadLayoutSvg(layout,hatched,createDefaultCadPlotSettings(layout,'SVG'));
   const pdf=new TextDecoder().decode(renderCadLayoutPdf(layout,hatched,createDefaultCadPlotSettings(layout,'PDF')));
-  expect(svg).toContain('<pattern');expect(svg).toContain('url(#hatch-hatch-area)');
+  expect(svg).toContain('<pattern');expect(svg).toContain('url(#hatch-hatch-area-layout-model-viewport-1)');
   expect(pdf).toContain(' W n');expect(pdf).toContain(' rg ');
  });
  it('transforms referenced geometry by scale, rotation and insertion',()=>{
