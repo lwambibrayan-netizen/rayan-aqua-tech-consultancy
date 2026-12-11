@@ -172,6 +172,30 @@ test('AquaCAD V3 routes 2D commands into the Open CASCADE viewport and saves the
   expect(savedTypes).toEqual(expect.arrayContaining(['line', 'circle', 'rect']));
 });
 
+test('OCCT PLOT exports the current model as a paper-space SVG download', async ({ page }) => {
+  test.setTimeout(180_000);
+  await prepareWorkspace(page);
+  await page.goto('/?cadEngine=occt');
+  await page.getByRole('button', { name: /Projects/ }).first().click();
+  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
+  await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
+  const shellFrame = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const viewport = shellFrame.locator('#vp [data-aquacad-occt-viewport="true"]');
+  const canvas = viewport.locator('canvas[aria-label="Open CASCADE 2D model space"]');
+  const commandLine = shellFrame.locator('#ci');
+  await expect(canvas).toBeVisible({timeout:90_000});
+  await expect(viewport).toContainText('OCCT kernel ready',{timeout:90_000});
+  await commandLine.fill('LINE');await commandLine.press('Enter');
+  await canvas.click({position:{x:90,y:100}});await canvas.click({position:{x:170,y:100}});
+  await commandLine.press('Enter');
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    (async()=>{await commandLine.fill('PLOT SVG');await commandLine.press('Enter');})()
+  ]);
+  expect(download.suggestedFilename()).toMatch(/aquacad-.*\.svg$/);
+  await expect(viewport).toContainText('SVG sheet exported',{timeout:30_000});
+});
+
 async function prepareWorkspace(page, initialDrawing = null, initialDocuments = {}) {
   await page.addInitScript(() => {
     const now = Math.floor(Date.now() / 1000);
