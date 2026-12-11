@@ -2022,6 +2022,9 @@ test('OCCT hatch patterns and direct grip edits persist in the drawing',async({p
   const after=workspace.getSavedDocument('drawing')?.shapes?.[0];
   expect(after.points[1].x).not.toBe(before.x);
   expect(after.points[1].y).not.toBe(before.y);
+  const [plotDownload]=await Promise.all([page.waitForEvent('download'),(async()=>{await command.fill('PLOT SVG');await command.press('Enter');})()]);
+  const plotSvg=await readFile(await plotDownload.path(),'utf8');
+  expect(plotSvg).toContain('<pattern');expect(plotSvg).toContain('url(#hatch-');
 });
 
 
