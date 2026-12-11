@@ -510,8 +510,8 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     if (definition?.id === 'layer') {
       if (args.length >= 2) {
         const action=args[0].toUpperCase(),name=args.slice(1).join(' ');
-        const current=layersRef.current[name]??{visible:true,locked:false,color:'#152C3A'};
-        if(action==='NEW'){if(layersRef.current[name]){setStatus('Layer already exists: '+name);return;}layersRef.current[name]={visible:true,locked:false,color:'#152C3A'};setStatus('Layer created: '+name);}
+        const current=layersRef.current[name]??defaultLayerStyle();
+        if(action==='NEW'){if(layersRef.current[name]){setStatus('Layer already exists: '+name);return;}layersRef.current[name]=defaultLayerStyle();setStatus('Layer created: '+name);}
         else if(action==='SET'){if(!layersRef.current[name]){setStatus('Unknown layer: '+name);return;}activeLayerRef.current=name;setStatus('Current layer: '+name);}
         else if(action==='ON'||action==='OFF'){layersRef.current[name]={...current,visible:action==='ON'};setStatus('Layer '+name+' '+action.toLowerCase()+'.');}
         else if(action==='LOCK'||action==='UNLOCK'){layersRef.current[name]={...current,locked:action==='LOCK'};setStatus('Layer '+name+' '+action.toLowerCase()+'.');}
