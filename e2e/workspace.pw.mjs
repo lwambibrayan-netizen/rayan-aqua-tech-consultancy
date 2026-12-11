@@ -2216,3 +2216,34 @@ test('OCCT PLOT PDF honours fit-to-page and monochrome plot settings',async({pag
   expect(download.suggestedFilename()).toMatch(/aquacad-.*\.pdf$/);
   await expect(viewport).toContainText('PDF sheet exported',{timeout:30_000});
 });
+
+
+test('OCCT precision modes are available from the shared command line',async({page})=>{
+  test.setTimeout(180_000);
+  await prepareWorkspace(page);
+  await page.goto('/?cadEngine=occt');
+  await page.getByRole('button',{name:/Projects/}).first().click();
+  await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
+  await page.getByRole('button',{name:/CAD & 3D workspace/}).click();
+  const shell=page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const viewport=shell.locator('#vp [data-aquacad-occt-viewport="true"]');
+  const command=shell.locator('#ci');
+  const dynamic=shell.getByLabel('Dynamic coordinate or polar input');
+  await expect(viewport).toContainText('OCCT kernel ready',{timeout:90_000});
+  await command.fill('OSNAP');await command.press('Enter');
+  await expect(viewport).toContainText('Object snap mode toggled.');
+  await expect(viewport).toContainText('OSNAP off');
+  await command.fill('ORTHO');await command.press('Enter');
+  await expect(viewport).toContainText('ORTHO ON');
+  await command.fill('POLAR');await command.press('Enter');
+  await expect(viewport).toContainText('POLAR ON');
+  await command.fill('GRID');await command.press('Enter');
+  await expect(viewport).toContainText('Grid display toggled.');
+  await command.fill('SNAP');await command.press('Enter');
+  await expect(viewport).toContainText('Grid snap toggled.');
+  await command.fill('DYNMODE');await command.press('Enter');
+  await expect(viewport).toContainText('Dynamic input mode toggled.');
+  await expect(dynamic).toHaveCount(0);
+  await command.fill('DYNMODE');await command.press('Enter');
+  await expect(dynamic).toBeVisible();
+});
