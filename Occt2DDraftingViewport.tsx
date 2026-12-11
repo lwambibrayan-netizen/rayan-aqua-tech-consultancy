@@ -778,7 +778,8 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       if(action!=='ADD'){setStatus('CONSTRAINT actions: ADD, LIST, DELETE, SOLVE, CLEAR.');return;}
       const kind=(args[1]||'').toUpperCase(),values=args.slice(2),id='constraint-'+crypto.randomUUID();
       const parsePointRef=(value:string)=>{if(!/^.+:\d+$/.test(value))throw new Error('Point references use entity-id:index, e.g. occt-id:0.');return value;};
-      const parseXY=(value:string)=>{const pair=value.split(',').map(Number);if(pair.length!==2||pair.some(n=>!Number.isFinite(n)))throw new Error('Fixed point coordinates must be x,y.');return{x:pair[0],y:pair[1]};};
+      const unitFactor=cadUnitFactor((services.units??DEFAULT_CAD_UNITS_SETTINGS).displayUnits);
+      const parseXY=(value:string)=>{const pair=value.split(',').map(Number);if(pair.length!==2||pair.some(n=>!Number.isFinite(n)))throw new Error('Fixed point coordinates must be x,y.');return{x:pair[0]*unitFactor,y:pair[1]*unitFactor};};
       let constraint:CadConstraint;
       try{
         if(['COINCIDENT','CONCENTRIC','HORIZONTAL','VERTICAL'].includes(kind)){
@@ -792,12 +793,12 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
           constraint={id,kind:'tangent',a:parsePointRef(values[0]),b:parsePointRef(values[1]),c:parsePointRef(values[2])};
         }else if(kind==='RADIUS'||kind==='DIAMETER'){
           if(values.length!==2)throw new Error(kind+' requires a circle centre reference and a value.');
-          const amount=Number(values[1]);if(!Number.isFinite(amount)||amount<=0)throw new Error(kind+' must be positive.');
+          const amount=Number(values[1])*unitFactor;if(!Number.isFinite(amount)||amount<=0)throw new Error(kind+' must be positive.');
           constraint={id,kind:'radius',a:parsePointRef(values[0]),value:kind==='DIAMETER'?amount/2:amount};
         }else if(kind==='DISTANCE'||kind==='ANGLE'){
           if(values.length!==3)throw new Error(kind+' requires two point references and a value.');
           const value=Number(values[2]);if(!Number.isFinite(value)||(kind==='DISTANCE'&&value<0))throw new Error(kind+' value must be finite and valid.');
-          constraint=kind==='DISTANCE'?{id,kind:'distance',a:parsePointRef(values[0]),b:parsePointRef(values[1]),value}:{id,kind:'angle',a:parsePointRef(values[0]),b:parsePointRef(values[1]),degrees:value};
+          constraint=kind==='DISTANCE'?{id,kind:'distance',a:parsePointRef(values[0]),b:parsePointRef(values[1]),value:value*unitFactor}:{id,kind:'angle',a:parsePointRef(values[0]),b:parsePointRef(values[1]),degrees:value};
         }else if(['PARALLEL','PERPENDICULAR','EQUAL'].includes(kind)){
           if(values.length!==4)throw new Error(kind+' requires four point references defining two segments.');
           constraint={id,kind:kind.toLowerCase() as 'parallel'|'perpendicular'|'equal',a:parsePointRef(values[0]),b:parsePointRef(values[1]),c:parsePointRef(values[2]),d:parsePointRef(values[3])};
@@ -923,7 +924,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       if(action==='ATTACH'){
         const rawPosition=args[1]??'0,0',position=rawPosition.split(',').map(Number),scale=Number(args[2]??1),rotationDeg=Number(args[3]??0);
         if(position.length!==2||position.some(value=>!Number.isFinite(value))||!Number.isFinite(scale)||scale<=0||!Number.isFinite(rotationDeg)){setStatus('XREF ATTACH format: ATTACH [x,y] [positive-scale] [rotation-degrees].');return;}
-        openDxfPicker(undefined,{insertion:{x:position[0],y:position[1]},scale,rotationDeg});return;
+        openDxfPicker(undefined,{insertion:{x:position[0]*cadUnitFactor((services.units??DEFAULT_CAD_UNITS_SETTINGS).displayUnits),y:position[1]*cadUnitFactor((services.units??DEFAULT_CAD_UNITS_SETTINGS).displayUnits)},scale,rotationDeg});return;
       }
       if(action==='RELOAD'){
         if(!existing){setStatus('XREF RELOAD: reference not found.');return;}
@@ -1153,13 +1154,14 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     if (command === 'POLYGON') {
       const sides=Number(args[0]);
       const centerMatch=(args[1]||'').match(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+)),([+-]?(?:\d+(?:\.\d*)?|\.\d+))$/);
-      const radius=Number(args[2]);
+      const unitFactor=cadUnitFactor((documentStoreRef.current.services?.units??DEFAULT_CAD_UNITS_SETTINGS).displayUnits);
+      const radius=Number(args[2])*unitFactor;
       const mode=(args[3]||'INSCRIBED').toUpperCase();
       if(!centerMatch||!['INSCRIBED','CIRCUMSCRIBED'].includes(mode)){
         setStatus('POLYGON: enter sides centre-x,centre-y radius [INSCRIBED|CIRCUMSCRIBED].');return;
       }
       try {
-        const polygon=createRegularPolygon({x:Number(centerMatch[1]),y:Number(centerMatch[2])},radius,sides,mode.toLowerCase() as 'inscribed'|'circumscribed');
+        const polygon=createRegularPolygon({x:Number(centerMatch[1])*unitFactor,y:Number(centerMatch[2])*unitFactor},radius,sides,mode.toLowerCase() as 'inscribed'|'circumscribed');
         publish([...shapesRef.current,{id:'occt-'+crypto.randomUUID(),type:'polyline',points:[...polygon.points],layer:activeLayerRef.current,closed:true}]);
         setStatus('Regular '+sides+'-sided '+mode.toLowerCase()+' polygon created in the active layer.');
       } catch(error) { setStatus(error instanceof Error?error.message:String(error)); }
@@ -1172,10 +1174,10 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         const point = { x: Number(match[1]), y: Number(match[2]) };
         return Number.isFinite(point.x) && Number.isFinite(point.y) ? point : null;
       };
-      const a=parsePoint(args[0]||''),b=parsePoint(args[1]||'');
-      if(!a||!b){setStatus('MEASURE: enter two points as x,y x,y (metres).');return;}
-      const result=measureDraftPoints(a,b);
-      setStatus('Distance: '+result.distance.toFixed(4)+' m · ΔX '+result.deltaX.toFixed(4)+' m · ΔY '+result.deltaY.toFixed(4)+' m · Angle '+result.angleDegrees.toFixed(2)+'°');
+      const unitFactor=cadUnitFactor((documentStoreRef.current.services?.units??DEFAULT_CAD_UNITS_SETTINGS).displayUnits),rawA=parsePoint(args[0]||''),rawB=parsePoint(args[1]||''),a=rawA?{x:rawA.x*unitFactor,y:rawA.y*unitFactor}:null,b=rawB?{x:rawB.x*unitFactor,y:rawB.y*unitFactor}:null,unit=(documentStoreRef.current.services?.units??DEFAULT_CAD_UNITS_SETTINGS);
+      if(!a||!b){setStatus('MEASURE: enter two points as x,y x,y ('+unit.displayUnits.toUpperCase()+').');return;}
+      const result=measureDraftPoints(a,b),factor=1/unitFactor;
+      setStatus('Distance: '+(result.distance*factor).toFixed(unit.linearPrecision)+' '+unit.displayUnits+' · ΔX '+(result.deltaX*factor).toFixed(unit.linearPrecision)+' '+unit.displayUnits+' · ΔY '+(result.deltaY*factor).toFixed(unit.linearPrecision)+' '+unit.displayUnits+' · Angle '+result.angleDegrees.toFixed(unit.angularPrecision)+'°');
       return;
     }
     if (command === 'AREA') {
@@ -1184,13 +1186,15 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       const areas=entities.map(entity=>calculateDraftArea(entity));
       if(areas.some(area=>area===null)){setStatus('AREA: selection contains an open or unsupported boundary.');return;}
       const total=(areas as number[]).reduce((sum,area)=>sum+area,0);
-      setStatus('Area: '+total.toFixed(4)+' m² · '+entities.length+' closed object(s).');
+      const unitFactor=cadUnitFactor((documentStoreRef.current.services?.units??DEFAULT_CAD_UNITS_SETTINGS).displayUnits),unit=(documentStoreRef.current.services?.units??DEFAULT_CAD_UNITS_SETTINGS);
+      setStatus('Area: '+(total/(unitFactor*unitFactor)).toFixed(unit.linearPrecision)+' '+unit.displayUnits+'² · '+entities.length+' closed object(s).');
       return;
     }
     if (command === 'LIST') {
       const entities=shapesRef.current.filter(shape=>selected.includes(shape.id));
       if(!entities.length){setStatus('LIST: select drawing objects first.');return;}
-      setStatus(entities.map(entity=>entity.type.toUpperCase()+' · layer '+entity.layer+' · '+entity.points.length+' point(s) · '+calculateDraftLength(entity).toFixed(3)+' m').join(' | '));
+      const unitFactor=cadUnitFactor((documentStoreRef.current.services?.units??DEFAULT_CAD_UNITS_SETTINGS).displayUnits),unit=(documentStoreRef.current.services?.units??DEFAULT_CAD_UNITS_SETTINGS);
+      setStatus(entities.map(entity=>entity.type.toUpperCase()+' · layer '+entity.layer+' · '+entity.points.length+' point(s) · '+(calculateDraftLength(entity)/unitFactor).toFixed(unit.linearPrecision)+' '+unit.displayUnits).join(' | '));
       return;
     }
     setStatus(definition
