@@ -772,14 +772,14 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       const services=documentStoreRef.current.services??{layouts:[],plotSettings:[],constraints:[],xrefs:[]};
       const existing=services.xrefs.find(item=>item.id===name||item.name.toLowerCase()===name.toLowerCase());
       const persistBlocks=()=>{documentStoreRef.current={...documentStoreRef.current,blocks:Object.fromEntries(Object.entries(blocksRef.current).map(([key,entities])=>[key,entities.map(entity=>({...entity,points:entity.points.map(point=>({...point}))}))]))};};
-      const openDxfPicker=(replace?:CadXref)=>{
+      const openDxfPicker=(replace?:CadXref,transform?:{insertion:Occt2DPoint;scale:number;rotationDeg:number})=>{
         const picker=targetWindow.document.createElement('input');picker.type='file';picker.accept='.dxf,.DXF,application/dxf,text/plain';picker.style.display='none';
         picker.onchange=async()=>{
           const file=picker.files?.[0];picker.remove();if(!file)return;
           try{
             const imported=importDraftingDxf(await file.text());
             if(!imported.shapes.length)throw new Error('The selected DXF contains no supported model-space geometry.');
-            const xref:CadXref=replace?{...replace,source:file.name,status:'resolved',revision:file.size+'-'+file.lastModified}:{id:'xref-'+crypto.randomUUID(),name:file.name.replace(/\\.dxf$/i,''),source:file.name,status:'resolved',revision:file.size+'-'+file.lastModified,visible:true,locked:false,insertion:{x:0,y:0},scale:{x:1,y:1},rotationDeg:0};
+            const xref:CadXref=replace?{...replace,source:file.name,status:'resolved',revision:file.size+'-'+file.lastModified,...(transform?{insertion:transform.insertion,scale:{x:transform.scale,y:transform.scale},rotationDeg:transform.rotationDeg}:{})}:{id:'xref-'+crypto.randomUUID(),name:file.name.replace(/\\.dxf$/i,''),source:file.name,status:'resolved',revision:file.size+'-'+file.lastModified,visible:true,locked:false,insertion:transform?.insertion??{x:0,y:0},scale:{x:transform?.scale??1,y:transform?.scale??1},rotationDeg:transform?.rotationDeg??0};
             const sourceShapes=imported.shapes.map(shape=>({...shape,points:shape.points.map(point=>({...point}))})) as Shape[];
             blocksRef.current['__XREF__'+xref.id]=sourceShapes;
             const transformed=sourceShapes.map(shape=>transformXrefShape(shape,xref));
@@ -794,7 +794,11 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         };
         targetWindow.document.body.appendChild(picker);picker.click();
       };
-      if(action==='ATTACH'){openDxfPicker();return;}
+      if(action==='ATTACH'){
+        const rawPosition=args[1]??'0,0',position=rawPosition.split(',').map(Number),scale=Number(args[2]??1),rotationDeg=Number(args[3]??0);
+        if(position.length!==2||position.some(value=>!Number.isFinite(value))||!Number.isFinite(scale)||scale<=0||!Number.isFinite(rotationDeg)){setStatus('XREF ATTACH format: ATTACH [x,y] [positive-scale] [rotation-degrees].');return;}
+        openDxfPicker(undefined,{insertion:{x:position[0],y:position[1]},scale,rotationDeg});return;
+      }
       if(action==='RELOAD'){
         if(!existing){setStatus('XREF RELOAD: reference not found.');return;}
         openDxfPicker(existing);return;
