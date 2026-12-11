@@ -2071,6 +2071,8 @@ test('OCCT paper-space layouts, parametric constraints and advanced edit command
   await expect(viewport).toContainText('Viewport geometry and scale updated');
   await command.fill('LAYOUT ADDVIEWPORT Field|150,120,100,70,25');await command.press('Enter');
   await expect(viewport).toContainText('Paper viewport Viewport 2 added');
+  await command.fill('LAYOUT AUTOFIT Field|Viewport 2');await command.press('Enter');
+  await expect(viewport).toContainText('Viewport Viewport 2 fitted to model extents.');
   await command.fill('LAYOUT SET Field');await command.press('Enter');
   await expect(viewport).toContainText('Active paper layout: Field');
   await command.fill('LAYOUT TITLE Field|Water Supply Network|Voi Water Supply|Engineer|WS-001|A');await command.press('Enter');
