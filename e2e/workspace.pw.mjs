@@ -2078,6 +2078,10 @@ test('OCCT paper-space layouts, parametric constraints and advanced edit command
   await expect(viewport).toContainText('Paper viewport Viewport 2 added');
   await command.fill('LAYOUT AUTOFIT Field|Viewport 2');await command.press('Enter');
   await expect(viewport).toContainText('Viewport Viewport 2 fitted to model extents.');
+  await command.fill('LAYOUT ORIENTATION Field|PORTRAIT');await command.press('Enter');
+  await expect(viewport).toContainText('Layout Field set to A4 portrait.');
+  await command.fill('LAYOUT SHEET Field|A3');await command.press('Enter');
+  await expect(viewport).toContainText('Layout Field set to A3 portrait.');
   await command.fill('LAYOUT SET Field');await command.press('Enter');
   await expect(viewport).toContainText('Active paper layout: Field');
   await command.fill('LAYOUT TITLE Field|Water Supply Network|Voi Water Supply|Engineer|WS-001|A');await command.press('Enter');
@@ -2095,6 +2099,7 @@ test('OCCT paper-space layouts, parametric constraints and advanced edit command
   await expect.poll(()=>workspace.getSavedDocument('drawing')?.services?.activeLayoutId,{timeout:30_000}).not.toBeUndefined();
   expect(workspace.getSavedDocument('drawing').services.dimensionStyle).toMatchObject({textHeight:0.25,precision:2,suffix:'mm'});
   expect(workspace.getSavedDocument('drawing').services.layouts[0].name).toBe('Field');
+  expect(workspace.getSavedDocument('drawing').services.layouts[0]).toMatchObject({sheet:'A3',orientation:'portrait',widthMm:297,heightMm:420});
   expect(workspace.getSavedDocument('drawing').services.layouts[0].viewports).toHaveLength(2);
   expect(workspace.getSavedDocument('drawing').services.layouts[0].viewports[0]).toMatchObject({center:{x:2,y:3},rotationDeg:15});
   expect(workspace.getSavedDocument('drawing').services.layouts[0].titleBlock).toMatchObject({title:'Water Supply Network',project:'Voi Water Supply',drawingNumber:'WS-001',revision:'A'});
