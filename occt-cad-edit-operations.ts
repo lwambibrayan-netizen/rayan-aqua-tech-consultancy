@@ -373,7 +373,7 @@ export function reverseDraftEntities(entities:readonly DraftEntity[],ids:readonl
   if(!selected.has(entity.id))return clone(entity);
   if(entity.type!=='line'&&entity.type!=='polyline')throw new Error('REVERSE supports lines and polylines only.');
   const points=[...entity.points].reverse().map(point=>({...point}));
-  const bulges=entity.type==='polyline'?(entity.bulges??Array(Math.max(0,entity.points.length-(entity.closed?0:1))).fill(0)).slice().reverse().map(value=>-value):undefined;
+  const bulges=entity.type==='polyline'?(entity.bulges??Array(Math.max(0,entity.points.length-(entity.closed?0:1))).fill(0)).slice().reverse().map(value=>value===0?0:-value):undefined;
   return {...clone(entity),points,...(bulges?{bulges}:{})};
  });
 }
