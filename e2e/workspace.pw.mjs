@@ -2244,6 +2244,7 @@ test('OCCT precision modes are available from the shared command line',async({pa
   await command.fill('DYNMODE');await command.press('Enter');
   await expect(viewport).toContainText('Dynamic input mode toggled.');
   await expect(dynamic).toHaveCount(0);
-  await command.fill('DYNMODE');await command.press('Enter');
+  await command.fill('LINE');await command.press('Enter');
   await expect(dynamic).toBeVisible();
+  await page.keyboard.press('Escape');
 });
