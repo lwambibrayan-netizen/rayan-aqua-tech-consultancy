@@ -16,7 +16,7 @@ import { clientToCanvas, adaptiveGrid, canvasToWorld, constrainPoint, findObject
 import { getEntityGrips, applyEntityGrip, type CadGrip } from './occt-cad-grips';
 import { createDefaultCadPaperLayout, renderCadLayoutSvg, renderCadLayoutPdf, type CadPlotEntity } from './occt-cad-plotting';
 import { fitViewportScale } from './cad-paper-space';
-import { upsertPaperLayout, createPlotSettings, attachExternalReference, detachExternalReference, setExternalReferenceState, type CadXref } from './occt-cad-document-services';
+import { upsertPaperLayout, createPlotSettings, attachExternalReference, detachExternalReference, setExternalReferenceState, removePaperLayout, type CadXref } from './occt-cad-document-services';
 type Shape = { id: string; type: 'line' | 'polyline' | 'rect' | 'circle'; points: Occt2DPoint[]; radius?: number; bulges?: number[]; ellipse?: {center:Occt2DPoint;majorRadius:number;minorRadius:number;rotationRad:number}; layer: string; closed?: boolean; annotation?: {kind:'text'|'dimension'|'leader';text:string;height:number;rotation?:number}; hatch?:{pattern:'ANSI31'|'ANSI32'|'ANSI33'|'SOLID';scale:number;angle:number}; };
 
 type Props = {
@@ -641,6 +641,48 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       aquaSessionRef.current=beginAquaCadCommand(definition);commandSessionRef.current=null;toolRef.current='select';setTool('select');setStatus('LAYER: enter action and layer name.');return;
     }
 
+
+    if(definition?.id==='layout'){
+      const action=(args[0]||'LIST').toUpperCase(),services=documentStoreRef.current.services??{layouts:[],plotSettings:[],constraints:[],xrefs:[]};
+      const name=args.slice(1).join(' ').trim();
+      if(action==='LIST'){
+        setStatus(services.layouts.length?services.layouts.map(item=>(item.id===services.activeLayoutId?'* ':'')+item.name+' ('+item.sheet+' '+item.orientation+')').join(' · '):'No paper layouts. Use LAYOUT NEW name [A4|A3|A2|A1|A0].');
+        return;
+      }
+      if(action==='NEW'){
+        const sheetToken=(args.find(value=>/^A[0-4]$/i.test(value))||'A3').toUpperCase() as 'A4'|'A3'|'A2'|'A1'|'A0';
+        const layoutName=args.slice(1).filter(value=>!/^A[0-4]$/i.test(value)).join(' ').trim()||'Layout '+(services.layouts.length+1);
+        const id='layout-'+crypto.randomUUID(),layout=createDefaultCadPaperLayout(id,layoutName,sheetToken);
+        const next=upsertPaperLayout(services,layout);
+        documentStoreRef.current={...documentStoreRef.current,services:{...next,activeLayoutId:id}};
+        onSave(documentStoreRef.current);setStatus('Paper layout '+layoutName+' created on '+sheetToken+' sheet.');return;
+      }
+      const target=services.layouts.find(item=>item.id===name||item.name.toLowerCase()===name.toLowerCase());
+      if(action==='SET'){
+        if(!target){setStatus('LAYOUT SET: layout not found: '+name);return;}
+        documentStoreRef.current={...documentStoreRef.current,services:{...services,activeLayoutId:target.id}};
+        onSave(documentStoreRef.current);setStatus('Active paper layout: '+target.name+'.');return;
+      }
+      if(action==='DELETE'){
+        if(!target){setStatus('LAYOUT DELETE: layout not found: '+name);return;}
+        const next=removePaperLayout(services,target.id);
+        documentStoreRef.current={...documentStoreRef.current,services:{...next,activeLayoutId:services.activeLayoutId===target.id?(next.layouts[0]?.id):services.activeLayoutId}};
+        onSave(documentStoreRef.current);setStatus('Paper layout '+target.name+' deleted.');return;
+      }
+      if(action==='VIEWPORT'){
+        const [layoutName,raw]=args.slice(1).join(' ').split('|'),layout=services.layouts.find(item=>item.id===layoutName||item.name.toLowerCase()===layoutName?.toLowerCase());
+        const values=(raw||'').split(',').map(Number);
+        if(!layout||values.length!==5||values.some(value=>!Number.isFinite(value))||values[2]<=0||values[3]<=0||values[4]<=0){setStatus('LAYOUT VIEWPORT format: VIEWPORT layout-name|x-mm,y-mm,width-mm,height-mm,model-units-per-paper-mm.');return;}
+        const viewport=layout.viewports[0];
+        if(!viewport){setStatus('Selected layout has no viewport to edit.');return;}
+        const updated={...layout,viewports:[{...viewport,xMm:values[0],yMm:values[1],widthMm:values[2],heightMm:values[3],scale:values[4]}]};
+        const next=upsertPaperLayout(services,updated);
+        documentStoreRef.current={...documentStoreRef.current,services:next};onSave(documentStoreRef.current);
+        setStatus('Viewport geometry and scale updated for '+layout.name+'.');return;
+      }
+      setStatus('LAYOUT actions: LIST, NEW, SET, DELETE, VIEWPORT.');return;
+    }
+
     if(definition?.id==='xref'){
       const action=(args[0]||'').toUpperCase(),name=args.slice(1).join(' ').trim();
       const services=documentStoreRef.current.services??{layouts:[],plotSettings:[],constraints:[],xrefs:[]};
@@ -679,7 +721,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       }
       if(!existing){setStatus('XREF: specify ATTACH, RELOAD, LIST, SHOW, HIDE, LOCK, UNLOCK, UNLOAD or DETACH and a reference name.');return;}
       if(action==='UNLOAD'||action==='HIDE'){
-        const next=action==='UNLOAD'?services: setExternalReferenceState(services,existing.id,{visible:false});
+        const next=setExternalReferenceState(services,existing.id,{visible:false});
         documentStoreRef.current={...documentStoreRef.current,services:next};
         publish(shapesRef.current.filter(shape=>!shape.id.startsWith(existing.id+':')));
         onSave(documentStoreRef.current);setStatus('XREF '+existing.name+' hidden from model space.');return;
@@ -694,7 +736,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       }
       if(action==='LOCK'||action==='UNLOCK'){
         documentStoreRef.current={...documentStoreRef.current,services:setExternalReferenceState(services,existing.id,{locked:action==='LOCK'})};
-        onSave(documentStoreRef.current);setStatus('XREF '+existing.name+' '+action.toLowerCase()+'ed.');return;
+        onSave(documentStoreRef.current);setStatus('XREF '+existing.name+' '+(action==='LOCK'?'locked':'unlocked')+'.');return;
       }
       if(action==='DETACH'){
         publish(shapesRef.current.filter(shape=>!shape.id.startsWith(existing.id+':')));
@@ -836,7 +878,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       if(device!=='PDF'&&device!=='SVG'){setStatus('PLOT: choose PDF or SVG.');return;}
       try {
         const currentServices=documentStoreRef.current.services;
-        const savedLayout=currentServices?.layouts[0];
+        const savedLayout=currentServices?.layouts.find(item=>item.id===currentServices.activeLayoutId)??currentServices?.layouts[0];
         let layout=savedLayout??createDefaultCadPaperLayout();
         if(!savedLayout){
           const model=shapesRef.current.filter(shape=>!shape.id.startsWith('water-'));

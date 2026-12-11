@@ -36,6 +36,7 @@ export type CadDocumentServices = Readonly<{
   plotSettings:readonly CadPlotSettings[];
   constraints:readonly CadConstraint[];
   xrefs:readonly CadXref[];
+  activeLayoutId?:string;
 }>;
 const finite=(n:number)=>Number.isFinite(n);
 const point=(p:CadPoint)=>finite(p.x)&&finite(p.y);
@@ -62,6 +63,7 @@ export function validateCadDocumentServices(value:CadDocumentServices):void{
  unique(value.layouts,'Layout');unique(value.constraints,'Constraint');unique(value.xrefs,'External reference');
  for(const layout of value.layouts){const errors=validatePaperLayout(layout);if(errors.length)throw new Error(errors.join(' '));}
  const layoutIds=new Set(value.layouts.map(x=>x.id));
+ if(value.activeLayoutId&&!layoutIds.has(value.activeLayoutId))throw new Error('Active paper layout references a missing layout.');
  for(const p of value.plotSettings)if(!layoutIds.has(p.layoutId))throw new Error('Plot settings reference a missing layout: '+p.layoutId);
  for(const c of value.constraints){
   if(!c.id.trim())throw new Error('Constraint ID is required.');
@@ -78,7 +80,7 @@ export function validateCadDocumentServices(value:CadDocumentServices):void{
 }
 export function upsertPaperLayout(services:CadDocumentServices,layout:CadPaperLayout):CadDocumentServices{
  const errors=validatePaperLayout(layout);if(errors.length)throw new Error(errors.join(' '));
- const next={...services,layouts:[...services.layouts.filter(x=>x.id!==layout.id),layout]};
+ const next={...services,layouts:[...services.layouts.filter(x=>x.id!==layout.id),layout],activeLayoutId:services.activeLayoutId??layout.id};
  validateCadDocumentServices(next);return next;
 }
 export function createPlotSettings(layout:CadPaperLayout,device:CadPlotSettings['device'],options:Partial<Omit<CadPlotSettings,'layoutId'|'device'|'paperUnits'|'scale'>>={}):CadPlotSettings{
@@ -200,5 +202,5 @@ export function detachExternalReference(services:CadDocumentServices,id:string):
 }
 export function removePaperLayout(services:CadDocumentServices,id:string):CadDocumentServices{
  if(!services.layouts.some(x=>x.id===id))throw new Error('Paper layout not found: '+id);
- return {...services,layouts:services.layouts.filter(x=>x.id!==id),plotSettings:services.plotSettings.filter(x=>x.layoutId!==id)};
+ const layouts=services.layouts.filter(x=>x.id!==id);return {...services,layouts,plotSettings:services.plotSettings.filter(x=>x.layoutId!==id),activeLayoutId:services.activeLayoutId===id?layouts[0]?.id:services.activeLayoutId};
 }
