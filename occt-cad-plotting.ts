@@ -115,7 +115,8 @@ export function renderCadLayoutPdf(layout:CadPaperLayout,entities:readonly CadPl
     ops.push(`${fmt(cx+r)} ${fmt(cy)} m ${fmt(cx+r)} ${fmt(cy+k)} ${fmt(cx+k)} ${fmt(cy+r)} ${fmt(cx)} ${fmt(cy+r)} c ${fmt(cx-k)} ${fmt(cy+r)} ${fmt(cx-r)} ${fmt(cy+k)} ${fmt(cx-r)} ${fmt(cy)} c ${fmt(cx-r)} ${fmt(cy-k)} ${fmt(cx-k)} ${fmt(cy-r)} ${fmt(cx)} ${fmt(cy-r)} c ${fmt(cx+k)} ${fmt(cy-r)} ${fmt(cx+r)} ${fmt(cy-k)} ${fmt(cx+r)} ${fmt(cy)} c S`);
    }else if(entity.type==='text'){
     const height=entity.height*1000/v.scale*72/25.4;
-    ops.push(`BT /F1 ${fmt(height)} Tf ${fmt(p[0].x*72/25.4)} ${fmt(pageH-p[0].y*72/25.4)} Td (${pdfEscape(entity.text)}) Tj ET`);
+    const angle=-((entity.rotationDeg??0)+v.rotationDeg)*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle),x=fmt(p[0].x*72/25.4),y=fmt(pageH-p[0].y*72/25.4);
+    ops.push(`BT /F1 ${fmt(height)} Tf ${fmt(c)} ${fmt(s)} ${fmt(-s)} ${fmt(c)} ${x} ${y} Tm (${pdfEscape(entity.text)}) Tj ET`);
    }else if(p.length>=2){ops.push(pdfPathPoint(p[0],pageH)+' m '+p.slice(1).map(q=>pdfPathPoint(q,pageH)+' l').join(' ')+(entity.closed?' h':'')+' S');}
   }
   ops.push('Q');
