@@ -2065,7 +2065,7 @@ test('OCCT paper-space layouts, parametric constraints and advanced edit command
     page.waitForEvent('download'),
     (async()=>{await command.fill('PLOT SVG');await command.press('Enter');})()
   ]);
-  expect(download.suggestedFilename()).toMatch(/field.*\\.svg$/);
+  expect(download.suggestedFilename()).toMatch(/field.*\.svg$/);
   await expect(viewport).toContainText('SVG sheet exported');
   await command.fill('QSAVE');await command.press('Enter');
   await expect.poll(()=>workspace.getSavedDocument('drawing')?.services?.activeLayoutId,{timeout:30_000}).not.toBeUndefined();
@@ -2213,6 +2213,6 @@ test('OCCT PLOT PDF honours fit-to-page and monochrome plot settings',async({pag
     page.waitForEvent('download'),
     (async()=>{await command.fill('PLOT PDF FIT MONOCHROME');await command.press('Enter');})()
   ]);
-  expect(download.suggestedFilename()).toMatch(/aquacad-.*\\.pdf$/);
+  expect(download.suggestedFilename()).toMatch(/aquacad-.*\.pdf$/);
   await expect(viewport).toContainText('PDF sheet exported',{timeout:30_000});
 });
