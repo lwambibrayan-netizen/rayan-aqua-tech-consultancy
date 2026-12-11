@@ -2057,8 +2057,10 @@ test('OCCT paper-space layouts, parametric constraints and advanced edit command
 
   await command.fill('LAYOUT NEW Field A4');await command.press('Enter');
   await expect(viewport).toContainText('Paper layout Field created');
-  await command.fill('LAYOUT VIEWPORT Field|20,20,250,170,50');await command.press('Enter');
+  await command.fill('LAYOUT VIEWPORT Field|20,20,120,80,50');await command.press('Enter');
   await expect(viewport).toContainText('Viewport geometry and scale updated');
+  await command.fill('LAYOUT ADDVIEWPORT Field|150,120,100,70,25');await command.press('Enter');
+  await expect(viewport).toContainText('Paper viewport Viewport 2 added');
   await command.fill('LAYOUT SET Field');await command.press('Enter');
   await expect(viewport).toContainText('Active paper layout: Field');
   await command.fill('LAYOUT TITLE Field|Water Supply Network|Voi Water Supply|Engineer|WS-001|A');await command.press('Enter');
@@ -2072,6 +2074,7 @@ test('OCCT paper-space layouts, parametric constraints and advanced edit command
   await command.fill('QSAVE');await command.press('Enter');
   await expect.poll(()=>workspace.getSavedDocument('drawing')?.services?.activeLayoutId,{timeout:30_000}).not.toBeUndefined();
   expect(workspace.getSavedDocument('drawing').services.layouts[0].name).toBe('Field');
+  expect(workspace.getSavedDocument('drawing').services.layouts[0].viewports).toHaveLength(2);
   expect(workspace.getSavedDocument('drawing').services.layouts[0].titleBlock).toMatchObject({title:'Water Supply Network',project:'Voi Water Supply',drawingNumber:'WS-001',revision:'A'});
 });
 
