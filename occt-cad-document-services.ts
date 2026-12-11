@@ -169,7 +169,7 @@ export function solveCadConstraints(points:readonly CadConstraintPoint[],constra
     const targetA={x:a.x,y:a.y},targetB={x:a.x+ux*c.value,y:a.y+uy*c.value};
     if(aFixed)movePair(c.a,c.b,a,targetB);
     else if(bFixed)movePair(c.a,c.b,{x:b.x-ux*c.value,y:b.y-uy*c.value},b);
-    else movePair(c.a,c.b,{x:a.x-ux*(len-c.value)/2,y:a.y-uy*(len-c.value)/2},{x:b.x+ux*(c.value-len)/2,y:b.y+uy*(c.value-len)/2});
+    else {const halfDelta=(c.value-len)/2;movePair(c.a,c.b,{x:a.x-ux*halfDelta,y:a.y-uy*halfDelta},{x:b.x+ux*halfDelta,y:b.y+uy*halfDelta});}
    }else if(c.kind==='angle'){
     const length=dist(a,b);if(length<=tolerance)throw new Error('Cannot constrain the angle of a zero-length segment.');
     const angle=c.degrees*Math.PI/180,vector={x:length*Math.cos(angle),y:length*Math.sin(angle)};
