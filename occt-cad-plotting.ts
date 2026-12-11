@@ -8,13 +8,14 @@ import {
   type CadPoint,
 } from './occt-cad-document-services';
 
+export type CadPlotHatch=Readonly<{pattern:'ANSI31'|'ANSI32'|'ANSI33'|'SOLID';scale:number;angle:number}>;
 export type CadPlotEntity =
   | Readonly<{id:string;type:'line';points:readonly [CadPoint,CadPoint];layer:string}>
-  | Readonly<{id:string;type:'polyline';points:readonly CadPoint[];closed?:boolean;layer:string}>
-  | Readonly<{id:string;type:'rect';points:readonly [CadPoint,CadPoint];layer:string}>
-  | Readonly<{id:string;type:'circle';points:readonly [CadPoint];radius:number;layer:string}>
+  | Readonly<{id:string;type:'polyline';points:readonly CadPoint[];closed?:boolean;layer:string;hatch?:CadPlotHatch}>
+  | Readonly<{id:string;type:'rect';points:readonly [CadPoint,CadPoint];layer:string;hatch?:CadPlotHatch}>
+  | Readonly<{id:string;type:'circle';points:readonly [CadPoint];radius:number;layer:string;hatch?:CadPlotHatch}>
   | Readonly<{id:string;type:'text';points:readonly [CadPoint];text:string;height:number;rotationDeg?:number;layer:string}>;
-export type CadPlotLayerStyle = Readonly<{visible?:boolean;plot?:boolean;color?:string;lineWeightMm?:number}>;
+export type CadPlotLayerStyle = Readonly<{visible?:boolean;plot?:boolean;color?:string;lineWeightMm?:number;transparency?:number}>;
 export type CadPlotLayerMap = Readonly<Record<string,CadPlotLayerStyle>>;
 const finite=(n:number)=>Number.isFinite(n);
 const esc=(value:string)=>value.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');

@@ -105,10 +105,10 @@ function toCadPlotEntities(shapes:readonly Shape[]):CadPlotEntity[]{
    return [...leader,{id:shape.id+':leader-label',type:'text' as const,points:[label],text:shape.annotation.text,height:shape.annotation.height,layer:shape.layer}];
   }
   if(shape.annotation)return[{id:shape.id,type:'text' as const,points:[shape.points[0]],text:shape.annotation.text,height:shape.annotation.height,rotationDeg:(shape.annotation.rotation??0)*180/Math.PI,layer:shape.layer}];
-  if(shape.type==='circle')return[{id:shape.id,type:'circle' as const,points:[shape.points[0]],radius:shape.radius??0.01,layer:shape.layer}];
-  if(shape.type==='rect')return[{id:shape.id,type:'rect' as const,points:[shape.points[0],shape.points[1]] as const,layer:shape.layer}];
+  if(shape.type==='circle')return[{id:shape.id,type:'circle' as const,points:[shape.points[0]],radius:shape.radius??0.01,layer:shape.layer,...(shape.hatch?{hatch:shape.hatch}:{})}];
+  if(shape.type==='rect')return[{id:shape.id,type:'rect' as const,points:[shape.points[0],shape.points[1]] as const,layer:shape.layer,...(shape.hatch?{hatch:shape.hatch}:{})}];
   if(shape.type==='line')return[{id:shape.id,type:'line' as const,points:[shape.points[0],shape.points[1]] as const,layer:shape.layer}];
-  return[{id:shape.id,type:'polyline' as const,points:shape.points,closed:shape.closed,layer:shape.layer}];
+  return[{id:shape.id,type:'polyline' as const,points:shape.points,closed:shape.closed,layer:shape.layer,...(shape.hatch?{hatch:shape.hatch}:{})}];
  });
 }
 
@@ -876,7 +876,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         const requested=args.slice(1).join(' ').trim(),layout=services.layouts.find(item=>item.id===requested||item.name.toLowerCase()===requested.toLowerCase())??services.layouts.find(item=>item.id===services.activeLayoutId)??services.layouts[0];
         if(!layout){setStatus('LAYOUT PREVIEW: create a paper layout first.');return;}
         const entities=toCadPlotEntities(shapesRef.current);
-        const styles=Object.fromEntries(Object.entries(layersRef.current).map(([name,style])=>[name,{visible:style.visible&&!style.frozen,plot:style.plot,color:style.color,lineWeightMm:style.lineWeightMm}]));
+        const styles=Object.fromEntries(Object.entries(layersRef.current).map(([name,style])=>[name,{visible:style.visible&&!style.frozen,plot:style.plot,color:style.color,lineWeightMm:style.lineWeightMm,transparency:style.transparency}]));
         const svg=renderCadLayoutSvg(layout,entities,createPlotSettings(layout,'SVG'),styles),url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));
         const popup=targetWindow.open(url,'_blank');
         if(!popup){URL.revokeObjectURL(url);setStatus('LAYOUT PREVIEW was blocked by the browser. Allow pop-ups for this workspace and retry.');return;}
