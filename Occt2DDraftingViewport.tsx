@@ -122,6 +122,7 @@ function xrefAnnotationShapes(annotation:DraftAnnotation):Shape[]{
   const end={x:annotation.center.x+annotation.radiusM*Math.cos(annotation.leaderAngleRad),y:annotation.center.y+annotation.radiusM*Math.sin(annotation.leaderAngleRad)},label=annotation.dimensionType==='diameter'?'Ø'+(annotation.radiusM*2).toFixed(annotation.precision)+' m':'R'+annotation.radiusM.toFixed(annotation.precision)+' m';
   return [line(annotation.id+':radius',annotation.center,end),textShape(annotation.id+':label',end,label,0.16,annotation.leaderAngleRad)];
  }
+ if(annotation.kind!=='angular')return [];
  const angleA=Math.atan2(annotation.rayA.y-annotation.vertex.y,annotation.rayA.x-annotation.vertex.x),angleB=Math.atan2(annotation.rayB.y-annotation.vertex.y,annotation.rayB.x-annotation.vertex.x);
  let sweep=angleB-angleA;while(sweep<=-Math.PI)sweep+=Math.PI*2;while(sweep>Math.PI)sweep-=Math.PI*2;
  const radius=Math.max(Math.abs(annotation.offsetM),0.1),arc=Array.from({length:17},(_,index)=>{const angle=angleA+sweep*index/16;return{x:annotation.vertex.x+radius*Math.cos(angle),y:annotation.vertex.y+radius*Math.sin(angle)};});
@@ -869,7 +870,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         const requested=args.slice(1).join(' ').trim(),layout=services.layouts.find(item=>item.id===requested||item.name.toLowerCase()===requested.toLowerCase())??services.layouts.find(item=>item.id===services.activeLayoutId)??services.layouts[0];
         if(!layout){setStatus('LAYOUT PREVIEW: create a paper layout first.');return;}
         const entities=toCadPlotEntities(shapesRef.current),all=entities.flatMap(entity=>entity.points),minX=all.length?Math.min(...all.map(point=>point.x)):0,maxX=all.length?Math.max(...all.map(point=>point.x)):10,minY=all.length?Math.min(...all.map(point=>point.y)):0,maxY=all.length?Math.max(...all.map(point=>point.y)):10;
-        const radius=entities.reduce((value,entity)=>Math.max(value,entity.radius??0),0),width=Math.max(maxX-minX+2*radius,0.1),height=Math.max(maxY-minY+2*radius,0.1);
+        const radius=entities.reduce((value,entity)=>Math.max(value,entity.type==='circle'?entity.radius:0),0),width=Math.max(maxX-minX+2*radius,0.1),height=Math.max(maxY-minY+2*radius,0.1);
         const previewLayout={...layout,viewports:layout.viewports.map((viewport,index)=>index===0?{...viewport,center:{x:(minX+maxX)/2,y:(minY+maxY)/2},scale:fitViewportScale(width,height,viewport.widthMm,viewport.heightMm)}:viewport)};
         const styles=Object.fromEntries(Object.entries(layersRef.current).map(([name,style])=>[name,{visible:style.visible&&!style.frozen,plot:style.plot,color:style.color,lineWeightMm:style.lineWeightMm}]));
         const svg=renderCadLayoutSvg(previewLayout,entities,createPlotSettings(previewLayout,'SVG',{fitToPage:true}),styles),url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));
@@ -1134,7 +1135,8 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         documentStoreRef.current={...documentStoreRef.current,services};
         const bytes=device==='PDF'?renderCadLayoutPdf(layout,entities,settings,layerStyles):new TextEncoder().encode(renderCadLayoutSvg(layout,entities,settings,layerStyles));
         const mime=device==='PDF'?'application/pdf':'image/svg+xml';
-        const blob=new Blob([bytes],{type:mime});
+        const blobBytes=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength) as ArrayBuffer;
+        const blob=new Blob([blobBytes],{type:mime});
         const url=URL.createObjectURL(blob);
         const link=targetWindow.document.createElement('a');
         link.href=url;link.download='aquacad-'+layout.name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.'+device.toLowerCase();
