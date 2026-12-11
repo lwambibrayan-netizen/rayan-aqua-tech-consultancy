@@ -102,6 +102,7 @@ export function solveCadConstraints(points:readonly CadConstraintPoint[],constra
   let maxError=0;
   for(const c of constraints){
    if(c.kind==='fixed'){const p=get(c.a);maxError=Math.max(maxError,Math.hypot(p.x-c.point.x,p.y-c.point.y));move(p,c.point.x,c.point.y);continue;}
+   if(c.kind==='radius')throw new Error('Radius constraints require circle geometry and cannot be solved by point constraints.');
    const a=get(c.a),b=get(c.b);
    if(c.kind==='coincident'){const x=(a.x+b.x)/2,y=(a.y+b.y)/2;maxError=Math.max(maxError,Math.hypot(a.x-b.x,a.y-b.y));move(a,x,y);move(b,x,y);}
    else if(c.kind==='horizontal'){maxError=Math.max(maxError,Math.abs(a.y-b.y));const y=(a.y+b.y)/2;a.y=y;b.y=y;}
