@@ -35,21 +35,29 @@ function svgEntity(entity:CadPlotEntity,layout:CadPaperLayout,v:CadPaperLayout['
  const pts=entity.points.map(p=>paperPoint(layout,v,p)),color=entityColor(entity,layers,settings);
  const weight=settings.lineweights?(layers[entity.layer]?.lineWeightMm??0.18):0.18;
  const common=`fill="none" stroke="${color}" stroke-width="${fmt(weight)}" vector-effect="none"`;
+ let hatchFill='';
+ if(entity.hatch&&entity.type!=='line'&&entity.type!=='text'&&(entity.type!=='polyline'||entity.closed)){
+  let boundary='';
+  if(entity.type==='circle')boundary=`<circle cx="${fmt(pts[0].x)}" cy="${fmt(pts[0].y)}" r="${fmt(entity.radius*1000/v.scale)}"/>`;
+  else if(entity.type==='rect'){const model=[entity.points[0],{x:entity.points[1].x,y:entity.points[0].y},entity.points[1],{x:entity.points[0].x,y:entity.points[1].y}],corners=model.map(point=>paperPoint(layout,v,point));boundary=`<path d="M ${corners.map(p=>fmt(p.x)+' '+fmt(p.y)).join(' L ')} Z"/>`;}
+  else if(pts.length>=3)boundary=`<path d="M ${pts.map(p=>fmt(p.x)+' '+fmt(p.y)).join(' L ')} Z"/>`;
+  const opacity=fmt(Math.max(0,Math.min(1,1-(layers[entity.layer]?.transparency??0)/100)));
+  if(entity.hatch.pattern==='SOLID')hatchFill=boundary.replace('/>',` fill="${color}" fill-opacity="${fmt(0.28*opacity)}" stroke="none"/>`);
+  else if(boundary){
+   const id='hatch-'+entity.id.replace(/[^a-zA-Z0-9_-]/g,'-'),spacing=fmt(Math.max(1,Math.min(30,entity.hatch.scale*5*1000/v.scale))),angle=fmt(-(entity.hatch.angle+v.rotationDeg));
+   const lines=entity.hatch.pattern==='ANSI31'?`M 0 0 L ${spacing} ${spacing}`:entity.hatch.pattern==='ANSI32'?`M 0 0 L ${spacing} ${spacing} M 0 ${spacing} L ${spacing} 0`:`M 0 0 L ${spacing} ${spacing} M 0 ${spacing} L ${spacing} 0 M ${fmt(Number(spacing)/2)} 0 L ${fmt(Number(spacing)/2)} ${spacing}`;
+   hatchFill=`<defs><pattern id="${id}" width="${spacing}" height="${spacing}" patternUnits="userSpaceOnUse" patternTransform="rotate(${angle})"><path d="${lines}" fill="none" stroke="${color}" stroke-width="${fmt(Math.max(0.15,weight*0.6))}"/></pattern></defs>`+boundary.replace('/>',` fill="url(#${id})" fill-opacity="${opacity}" stroke="none"/>`);
+  }
+ }
  if(entity.type==='line')return `<path ${common} d="M ${fmt(pts[0].x)} ${fmt(pts[0].y)} L ${fmt(pts[1].x)} ${fmt(pts[1].y)}"/>`;
  if(entity.type==='rect'){
   const model=[entity.points[0],{x:entity.points[1].x,y:entity.points[0].y},entity.points[1],{x:entity.points[0].x,y:entity.points[1].y}],corners=model.map(point=>paperPoint(layout,v,point));
-  return `<path ${common} d="M ${corners.map(p=>fmt(p.x)+' '+fmt(p.y)).join(' L ')} Z"/>`;
+  return hatchFill+`<path ${common} d="M ${corners.map(p=>fmt(p.x)+' '+fmt(p.y)).join(' L ')} Z"/>`;
  }
- if(entity.type==='circle'){
-  const center=pts[0],radius=entity.radius*1000/v.scale;
-  return `<circle ${common} cx="${fmt(center.x)}" cy="${fmt(center.y)}" r="${fmt(radius)}"/>`;
- }
- if(entity.type==='text'){
-  const p=pts[0],height=entity.height*1000/v.scale,rotation=entity.rotationDeg??0;
-  return `<text x="${fmt(p.x)}" y="${fmt(p.y)}" font-size="${fmt(height)}" fill="${color}" transform="rotate(${fmt(-rotation)} ${fmt(p.x)} ${fmt(p.y)})">${esc(entity.text)}</text>`;
- }
+ if(entity.type==='circle'){const center=pts[0],radius=entity.radius*1000/v.scale;return hatchFill+`<circle ${common} cx="${fmt(center.x)}" cy="${fmt(center.y)}" r="${fmt(radius)}"/>`;}
+ if(entity.type==='text'){const p=pts[0],height=entity.height*1000/v.scale,rotation=(entity.rotationDeg??0)+v.rotationDeg;return `<text x="${fmt(p.x)}" y="${fmt(p.y)}" font-size="${fmt(height)}" fill="${color}" transform="rotate(${fmt(-rotation)} ${fmt(p.x)} ${fmt(p.y)})">${esc(entity.text)}</text>`;}
  if(pts.length<2)return '';
- return `<path ${common} d="M ${pts.map(p=>fmt(p.x)+' '+fmt(p.y)).join(' L ')}${entity.closed?' Z':''}"/>`;
+ return hatchFill+`<path ${common} d="M ${pts.map(p=>fmt(p.x)+' '+fmt(p.y)).join(' L ')}${entity.closed?' Z':''}"/>`;
 }
 export function createDefaultCadPaperLayout(id='layout-model',name='Model layout',sheet:'A4'|'A3'|'A2'|'A1'|'A0'='A3'):CadPaperLayout{
  const sizes={A4:[297,210],A3:[420,297],A2:[594,420],A1:[841,594],A0:[1189,841]} as const;
