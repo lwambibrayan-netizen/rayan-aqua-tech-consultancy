@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { importDraftingDxf } from './cad-dxf';
 import type { PointerEvent as ReactPointerEvent, WheelEvent as ReactWheelEvent, MouseEvent as ReactMouseEvent } from 'react';
 import { buildOcct2DGeometry, type Occt2DEntity, type Occt2DPoint } from './occt-2d-drafting';
 import { getOcctWorker } from './occt-kernel';
@@ -15,7 +16,7 @@ import { clientToCanvas, adaptiveGrid, canvasToWorld, constrainPoint, findObject
 import { getEntityGrips, applyEntityGrip, type CadGrip } from './occt-cad-grips';
 import { createDefaultCadPaperLayout, renderCadLayoutSvg, renderCadLayoutPdf, type CadPlotEntity } from './occt-cad-plotting';
 import { fitViewportScale } from './cad-paper-space';
-import { upsertPaperLayout, createPlotSettings } from './occt-cad-document-services';
+import { upsertPaperLayout, createPlotSettings, attachExternalReference, detachExternalReference, setExternalReferenceState, type CadXref } from './occt-cad-document-services';
 type Shape = { id: string; type: 'line' | 'polyline' | 'rect' | 'circle'; points: Occt2DPoint[]; radius?: number; bulges?: number[]; ellipse?: {center:Occt2DPoint;majorRadius:number;minorRadius:number;rotationRad:number}; layer: string; closed?: boolean; annotation?: {kind:'text'|'dimension'|'leader';text:string;height:number;rotation?:number}; hatch?:{pattern:'ANSI31'|'ANSI32'|'ANSI33'|'SOLID';scale:number;angle:number}; };
 
 type Props = {
@@ -53,6 +54,16 @@ function transformBlockShape(shape:Shape,base:Occt2DPoint,insertion:Occt2DPoint,
     }}:{}),
     ...(shape.annotation?.rotation!==undefined?{annotation:{...shape.annotation,rotation:shape.annotation.rotation+angle}}:{}),
   };
+}
+
+
+function transformXrefShape(shape:Shape,xref:CadXref):Shape{
+ const angle=xref.rotationDeg*Math.PI/180,cos=Math.cos(angle),sin=Math.sin(angle);
+ const transform=(p:Occt2DPoint):Occt2DPoint=>{const x=p.x*xref.scale.x,y=p.y*xref.scale.y;return{x:xref.insertion.x+x*cos-y*sin,y:xref.insertion.y+x*sin+y*cos};};
+ return {...shape,id:xref.id+':'+shape.id,points:shape.points.map(transform),
+  ...(shape.radius!==undefined?{radius:shape.radius*Math.sqrt(Math.abs(xref.scale.x*xref.scale.y))}:{}),
+  ...(shape.ellipse?{ellipse:{...shape.ellipse,center:transform(shape.ellipse.center),majorRadius:shape.ellipse.majorRadius*Math.sqrt(Math.abs(xref.scale.x*xref.scale.y)),minorRadius:shape.ellipse.minorRadius*Math.sqrt(Math.abs(xref.scale.x*xref.scale.y)),rotationRad:shape.ellipse.rotationRad+angle}}:{}),
+  ...(shape.annotation?.rotation!==undefined?{annotation:{...shape.annotation,rotation:shape.annotation.rotation+angle}}:{})};
 }
 
 function toOcctEntity(shape: Shape): Occt2DEntity | null {
@@ -524,7 +535,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     const command = (definition?.id ?? name).toUpperCase();
     const editCommand = command;
     const selected = [...selectedIdsRef.current].filter(id => !id.startsWith('water-'));
-    const lockedSelected = shapesRef.current.filter(shape => selected.includes(shape.id) && layersRef.current[shape.layer]?.locked);
+    const lockedSelected = shapesRef.current.filter(shape => selected.includes(shape.id) && (layersRef.current[shape.layer]?.locked || (documentStoreRef.current.services?.xrefs??[]).some(xref=>xref.locked&&shape.id.startsWith(xref.id+':'))));
     if (definition?.id === 'dimangular' || definition?.id === 'dimradius' || definition?.id === 'dimdiameter') {
       const needed=definition.id==='dimangular'?2:1;
       const chosen=shapesRef.current.filter(shape=>selected.includes(shape.id));
@@ -629,6 +640,71 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       }
       aquaSessionRef.current=beginAquaCadCommand(definition);commandSessionRef.current=null;toolRef.current='select';setTool('select');setStatus('LAYER: enter action and layer name.');return;
     }
+
+    if(definition?.id==='xref'){
+      const action=(args[0]||'').toUpperCase(),name=args.slice(1).join(' ').trim();
+      const services=documentStoreRef.current.services??{layouts:[],plotSettings:[],constraints:[],xrefs:[]};
+      const existing=services.xrefs.find(item=>item.id===name||item.name.toLowerCase()===name.toLowerCase());
+      const persistBlocks=()=>{documentStoreRef.current={...documentStoreRef.current,blocks:Object.fromEntries(Object.entries(blocksRef.current).map(([key,entities])=>[key,entities.map(entity=>({...entity,points:entity.points.map(point=>({...point}))}))]))};};
+      const openDxfPicker=(replace?:CadXref)=>{
+        const picker=targetWindow.document.createElement('input');picker.type='file';picker.accept='.dxf,.DXF,application/dxf,text/plain';picker.style.display='none';
+        picker.onchange=async()=>{
+          const file=picker.files?.[0];picker.remove();if(!file)return;
+          try{
+            const imported=importDraftingDxf(await file.text());
+            if(!imported.shapes.length)throw new Error('The selected DXF contains no supported model-space geometry.');
+            const xref:CadXref=replace?{...replace,source:file.name,status:'resolved',revision:file.size+'-'+file.lastModified}:{id:'xref-'+crypto.randomUUID(),name:file.name.replace(/\\.dxf$/i,''),source:file.name,status:'resolved',revision:file.size+'-'+file.lastModified,visible:true,locked:false,insertion:{x:0,y:0},scale:{x:1,y:1},rotationDeg:0};
+            const sourceShapes=imported.shapes.map(shape=>({...shape,points:shape.points.map(point=>({...point}))})) as Shape[];
+            blocksRef.current['__XREF__'+xref.id]=sourceShapes;
+            const transformed=sourceShapes.map(shape=>transformXrefShape(shape,xref));
+            const nextServices=attachExternalReference({...services,xrefs:services.xrefs.filter(item=>item.id!==xref.id)},xref);
+            documentStoreRef.current={...documentStoreRef.current,services:nextServices};
+            persistBlocks();
+            publish([...shapesRef.current.filter(shape=>!shape.id.startsWith(xref.id+':')),...transformed]);
+            for(const layer of imported.layers)if(!layersRef.current[layer.name])layersRef.current[layer.name]={...defaultLayerStyle(),color:layer.color,lineType:layer.lineType as LayerStyle['lineType'],lineWeightMm:layer.lineWeightMm,visible:layer.visible,locked:layer.locked,plot:layer.plot};
+            setLayerVersion(value=>value+1);onSave(documentStoreRef.current);
+            setStatus('XREF '+(replace?'reloaded':'attached')+': '+xref.name+' · '+transformed.length+' entities'+(imported.warnings.length?' · '+imported.warnings.length+' DXF warning(s)':'')+'.');
+          }catch(error){setStatus('XREF attach/reload failed: '+(error instanceof Error?error.message:String(error)));}
+        };
+        targetWindow.document.body.appendChild(picker);picker.click();
+      };
+      if(action==='ATTACH'){openDxfPicker();return;}
+      if(action==='RELOAD'){
+        if(!existing){setStatus('XREF RELOAD: reference not found.');return;}
+        openDxfPicker(existing);return;
+      }
+      if(action==='LIST'){
+        setStatus(services.xrefs.length?services.xrefs.map(item=>item.name+' ['+item.status+'] '+(item.visible?'visible':'hidden')+' '+(item.locked?'locked':'unlocked')).join(' · '):'No external references attached.');
+        return;
+      }
+      if(!existing){setStatus('XREF: specify ATTACH, RELOAD, LIST, SHOW, HIDE, LOCK, UNLOCK, UNLOAD or DETACH and a reference name.');return;}
+      if(action==='UNLOAD'||action==='HIDE'){
+        const next=action==='UNLOAD'?services: setExternalReferenceState(services,existing.id,{visible:false});
+        documentStoreRef.current={...documentStoreRef.current,services:next};
+        publish(shapesRef.current.filter(shape=>!shape.id.startsWith(existing.id+':')));
+        onSave(documentStoreRef.current);setStatus('XREF '+existing.name+' hidden from model space.');return;
+      }
+      if(action==='SHOW'){
+        const source=blocksRef.current['__XREF__'+existing.id]??[];
+        if(!source.length){setStatus('XREF source geometry is unavailable; use XREF RELOAD.');return;}
+        const visible=setExternalReferenceState(services,existing.id,{visible:true});
+        documentStoreRef.current={...documentStoreRef.current,services:visible};
+        publish([...shapesRef.current.filter(shape=>!shape.id.startsWith(existing.id+':')),...source.map(shape=>transformXrefShape(shape,existing))]);
+        onSave(documentStoreRef.current);setStatus('XREF '+existing.name+' shown.');return;
+      }
+      if(action==='LOCK'||action==='UNLOCK'){
+        documentStoreRef.current={...documentStoreRef.current,services:setExternalReferenceState(services,existing.id,{locked:action==='LOCK'})};
+        onSave(documentStoreRef.current);setStatus('XREF '+existing.name+' '+action.toLowerCase()+'ed.');return;
+      }
+      if(action==='DETACH'){
+        publish(shapesRef.current.filter(shape=>!shape.id.startsWith(existing.id+':')));
+        delete blocksRef.current['__XREF__'+existing.id];persistBlocks();
+        documentStoreRef.current={...documentStoreRef.current,services:detachExternalReference(services,existing.id)};
+        onSave(documentStoreRef.current);setStatus('XREF '+existing.name+' detached.');return;
+      }
+      setStatus('XREF action not supported: '+action+'.');return;
+    }
+
     if (definition?.id === 'block') {
       if(args.length){
         const name=args.join(' ').trim();
