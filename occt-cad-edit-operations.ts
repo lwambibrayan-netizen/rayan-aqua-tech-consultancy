@@ -350,3 +350,18 @@ export function divideDraftPath(path:DraftEntity,segments:number,createId:()=>st
 export function measureDraftPath(path:DraftEntity,interval:number,createId:()=>string):DraftEntity[]{
  return createPathMarkers(path,interval,createId);
 }
+
+/** Match layer and entity-level presentation properties without changing target geometry. */
+export function matchDraftProperties(entities:readonly DraftEntity[],sourceId:string,targetIds:readonly string[]):DraftEntity[]{
+ const source=entities.find(entity=>entity.id===sourceId);
+ if(!source)throw new Error('MATCHPROP source entity was not found.');
+ const targets=new Set(targetIds.filter(id=>id!==sourceId));
+ if(!targets.size)throw new Error('MATCHPROP requires at least one different target entity.');
+ return entities.map(entity=>{
+  if(!targets.has(entity.id))return clone(entity);
+  const next={...clone(entity),layer:source.layer};
+  if(source.annotation&&next.annotation)next.annotation={...next.annotation,height:source.annotation.height,rotation:source.annotation.rotation};
+  if(source.hatch)next.hatch={...source.hatch};else delete (next as {hatch?:DraftEntity['hatch']}).hatch;
+  return next;
+ });
+}

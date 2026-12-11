@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  alignDraftEntities, breakDraftLine, divideDraftPath, measureDraftPath, copyDraftEntities, eraseDraftEntities, extendDraftLine, extendDraftLineToBoundary, lengthenDraftLine, mirrorDraftEntities,
+  alignDraftEntities, breakDraftLine, divideDraftPath, measureDraftPath, matchDraftProperties, copyDraftEntities, eraseDraftEntities, extendDraftLine, extendDraftLineToBoundary, lengthenDraftLine, mirrorDraftEntities,
   moveDraftEntities, offsetDraftLine, rectangularArrayDraftEntities, polarArrayDraftEntities, pathArrayDraftEntities,
   rotateDraftEntities, scaleDraftEntities, trimDraftLine, type DraftEntity,
 } from '../occt-cad-edit-operations';
@@ -87,6 +87,15 @@ describe('OCCT drawing edit operations',()=>{
     const measured=measureDraftPath(line,3,()=> 'measure-'+Math.random());
     expect(measured.map(item=>item.points[0].x)).toEqual([3,6,9]);
     expect(()=>divideDraftPath(line,1,()=> 'x')).toThrow();
+  });
+  it('MATCHPROP copies layer and hatch properties without altering geometry',()=>{
+    const source:DraftEntity={...line,layer:'DIMENSIONS',hatch:{pattern:'ANSI31',scale:2,angle:45}};
+    const target:DraftEntity={...circle,layer:'0'};
+    const matched=matchDraftProperties([source,target],'l1',['c1']);
+    expect(matched[1].layer).toBe('DIMENSIONS');
+    expect(matched[1].hatch).toEqual(source.hatch);
+    expect(matched[1].points).toEqual(target.points);
+    expect(matched[1].radius).toBe(target.radius);
   });
   it('rejects invalid scale, array counts, and degenerate mirror axes',()=>{
     expect(()=>scaleDraftEntities([line],['l1'],{x:0,y:0},0)).toThrow();

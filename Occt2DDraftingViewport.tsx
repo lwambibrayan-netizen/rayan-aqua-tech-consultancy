@@ -9,7 +9,7 @@ import { buildAquaCadCommandGeometry } from './occt-cad-command-geometry';
 import { calculateDraftArea, calculateDraftLength, measureDraftPoints } from './occt-cad-inquiry';
 import { createRegularPolygon } from './occt-cad-primitives';
 import { commitOcct2DEntities, createOcct2DDocumentStore, redoOcct2DDocument, undoOcct2DDocument, restoreOcct2DDocumentStore, type Occt2DDocumentStore } from './occt-2d-document';
-import { moveDraftEntities, copyDraftEntities, rotateDraftEntities, mirrorDraftEntities, scaleDraftEntities, rectangularArrayDraftEntities, polarArrayDraftEntities, pathArrayDraftEntities, stretchDraftEntities, joinDraftEntities, explodeDraftEntities, offsetDraftLine, trimDraftLine, extendDraftLine, extendDraftLineToBoundary, lengthenDraftLine, breakDraftLine, alignDraftEntities, divideDraftPath, measureDraftPath, eraseDraftEntities, type DraftEntity } from './occt-cad-edit-operations';
+import { moveDraftEntities, copyDraftEntities, rotateDraftEntities, mirrorDraftEntities, scaleDraftEntities, rectangularArrayDraftEntities, polarArrayDraftEntities, pathArrayDraftEntities, stretchDraftEntities, joinDraftEntities, explodeDraftEntities, offsetDraftLine, trimDraftLine, extendDraftLine, extendDraftLineToBoundary, lengthenDraftLine, breakDraftLine, alignDraftEntities, divideDraftPath, measureDraftPath, matchDraftProperties, eraseDraftEntities, type DraftEntity } from './occt-cad-edit-operations';
 import { filletPolylineCorner, chamferPolylineCorner } from './cad-editing';
 import { cadLayerDashPattern, cadLayerOpacity, cadLayerStrokeWidth } from './occt-cad-layer-rendering';
 import { clientToCanvas, adaptiveGrid, canvasToWorld, constrainPoint, findObjectSnap, fitViewToShapes, parseDynamicInput, selectAtCanvasPoint, selectAtPoint, selectByCanvasWindow, selectByFence, selectByLasso, selectByWindow, worldToCanvas, zoomAt, type CanvasShape } from './occt-cad-canvas-core';
@@ -216,6 +216,18 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       setStatus(result.message);
       return true;
     }
+    if(result.commandId==='matchprop'){
+      const sourceIds=Array.isArray(result.values.source)?result.values.source as readonly string[]:[];
+      const targetIds=Array.isArray(result.values.targets)?result.values.targets as readonly string[]:[];
+      try{
+        if(sourceIds.length!==1)throw new Error('MATCHPROP requires exactly one source object.');
+        const locked=shapesRef.current.filter(shape=>targetIds.includes(shape.id)&&(layersRef.current[shape.layer]?.locked||(documentStoreRef.current.services?.xrefs??[]).some(xref=>xref.locked&&shape.id.startsWith(xref.id+':'))));
+        if(locked.length)throw new Error('MATCHPROP cannot modify locked target objects.');
+        publish(matchDraftProperties(shapesRef.current,sourceIds[0],targetIds) as Shape[]);
+        setStatus('MATCHPROP copied source properties to '+targetIds.filter(id=>id!==sourceIds[0]).length+' target object(s).');
+      }catch(error){setStatus(error instanceof Error?error.message:String(error));}
+      return true;
+    }
     if(result.commandId==='fence'||result.commandId==='lasso'){
       const rawPoints=Array.isArray(result.values.points)?result.values.points:[];
       const points=rawPoints.filter((value):value is {x:number;y:number}=>Boolean(value)&&typeof value==='object'&&!Array.isArray(value)&&'x'in value&&'y'in value&&Number.isFinite((value as {x:number;y:number}).x)&&Number.isFinite((value as {x:number;y:number}).y));
@@ -227,7 +239,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       setStatus((result.commandId==='fence'?'FENCE':'LASSO')+' selected '+ids.length+' object(s).');
       return true;
     }
-    if (['move','copy','rotate','mirror','scale','stretch','array','polararray','patharray','offset','trim','extend','fillet','chamfer','lengthen','break','align','divide','measurepath','erase','join','explode'].includes(result.commandId)) {
+    if (['move','copy','rotate','mirror','scale','stretch','array','polararray','patharray','offset','trim','extend','fillet','chamfer','lengthen','break','align','divide','measurepath','matchprop','erase','join','explode'].includes(result.commandId)) {
       try {
         const ids=Array.isArray(result.values.selection)?result.values.selection as readonly string[]:Array.isArray(result.values.entity)?result.values.entity as readonly string[]:Array.isArray(result.values.targets)?result.values.targets as readonly string[]:[];
         if(!ids.length) throw new Error(result.commandId.toUpperCase()+': no drawing entities were selected.');
