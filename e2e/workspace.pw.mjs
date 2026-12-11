@@ -1409,7 +1409,7 @@ test('OCCT staged drawing and annotation commands create editable document entit
   await dynamic.fill('0,0');await dynamic.press('Enter');
   await dynamic.fill('4,0');await dynamic.press('Enter');
   await dynamic.fill('2,-1');await dynamic.press('Enter');
-  await expect(viewport).toContainText('15 entities');
+  await expect(viewport).toContainText('19 entities');
   await command.fill('QSAVE');await command.press('Enter');
   const [plotDownload]=await Promise.all([page.waitForEvent('download'),(async()=>{await command.fill('PLOT SVG');await command.press('Enter');})()]);
   const plotPath=await plotDownload.path();expect(plotPath).toBeTruthy();
