@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   adaptiveGrid, clientToCanvas, canvasToWorld, constrainPoint, findObjectSnap, fitViewToShapes, parseDynamicInput, selectAtCanvasPoint, selectAtPoint, selectByCanvasWindow, selectByFence, selectByLasso, selectByWindow, worldToCanvas, zoomAt,
-  type CanvasShape,
+  type CanvasPoint, type CanvasShape,
 } from '../occt-cad-canvas-core';
 
 const shapes: CanvasShape[] = [
