@@ -30,4 +30,10 @@ describe('OCCT document services',()=>{
   expect(removePaperLayout(s,'layout-1')).toMatchObject({layouts:[],plotSettings:[]});
  });
 
+
+ it('solves persistent circle radius constraints',()=>{
+  const result=solveCadConstraints([{id:'circle:0',point:{x:2,y:3},radius:1}],[{id:'r',kind:'radius',a:'circle:0',value:4}]);
+  expect(result[0].radius).toBe(4);
+ });
+
 });

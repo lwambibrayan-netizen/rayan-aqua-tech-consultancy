@@ -60,9 +60,9 @@ function transformBlockShape(shape:Shape,base:Occt2DPoint,insertion:Occt2DPoint,
 
 function applyDocumentConstraints(shapes:readonly Shape[],constraints:readonly CadConstraint[]):Shape[]{
  if(!constraints.length)return shapes.map(shape=>({...shape,points:shape.points.map(point=>({...point}))}));
- const points:CadConstraintPoint[]=shapes.flatMap(shape=>shape.points.map((point,index)=>({id:shape.id+':'+index,point})));
+ const points:CadConstraintPoint[]=shapes.flatMap(shape=>shape.points.map((point,index)=>({id:shape.id+':'+index,point,...(shape.type==='circle'&&index===0?{radius:shape.radius??0}:{})})));
  const solved=solveCadConstraints(points,constraints),lookup=new Map(solved.map(item=>[item.id,item.point]));
- return shapes.map(shape=>({...shape,points:shape.points.map((point,index)=>lookup.get(shape.id+':'+index)??point)}));
+ return shapes.map(shape=>{const center=lookup.get(shape.id+':0');return {...shape,points:shape.points.map((point,index)=>lookup.get(shape.id+':'+index)??point),...(shape.type==='circle'&&center?.radius!==undefined?{radius:center.radius}:{})};});
 }
 
 function transformXrefShape(shape:Shape,xref:CadXref):Shape{
@@ -694,6 +694,10 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         }else if(kind==='FIXED'){
           if(values.length!==2)throw new Error('FIXED requires point-reference and x,y.');
           constraint={id,kind:'fixed',a:parsePointRef(values[0]),point:parseXY(values[1])};
+        }else if(kind==='RADIUS'||kind==='DIAMETER'){
+          if(values.length!==2)throw new Error(kind+' requires a circle centre reference and a value.');
+          const amount=Number(values[1]);if(!Number.isFinite(amount)||amount<=0)throw new Error(kind+' must be positive.');
+          constraint={id,kind:'radius',a:parsePointRef(values[0]),value:kind==='DIAMETER'?amount/2:amount};
         }else if(kind==='DISTANCE'||kind==='ANGLE'){
           if(values.length!==3)throw new Error(kind+' requires two point references and a value.');
           const value=Number(values[2]);if(!Number.isFinite(value)||(kind==='DISTANCE'&&value<0))throw new Error(kind+' value must be finite and valid.');
@@ -701,7 +705,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         }else if(['PARALLEL','PERPENDICULAR','EQUAL'].includes(kind)){
           if(values.length!==4)throw new Error(kind+' requires four point references defining two segments.');
           constraint={id,kind:kind.toLowerCase() as 'parallel'|'perpendicular'|'equal',a:parsePointRef(values[0]),b:parsePointRef(values[1]),c:parsePointRef(values[2]),d:parsePointRef(values[3])};
-        }else throw new Error('Supported constraints: COINCIDENT, HORIZONTAL, VERTICAL, FIXED, DISTANCE, ANGLE, PARALLEL, PERPENDICULAR, EQUAL.');
+        }else throw new Error('Supported constraints: COINCIDENT, HORIZONTAL, VERTICAL, FIXED, DISTANCE, RADIUS, DIAMETER, ANGLE, PARALLEL, PERPENDICULAR, EQUAL.');
         const nextConstraints=[...services.constraints,constraint];
         applyDocumentConstraints(shapesRef.current,nextConstraints);
         documentStoreRef.current={...documentStoreRef.current,services:{...services,constraints:nextConstraints}};

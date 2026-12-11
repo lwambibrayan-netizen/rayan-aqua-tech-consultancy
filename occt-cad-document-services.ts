@@ -25,7 +25,7 @@ export type CadConstraint =
  | Readonly<{id:string;kind:'radius';a:string;value:number}>
  | Readonly<{id:string;kind:'angle';a:string;b:string;degrees:number}>
  | Readonly<{id:string;kind:'parallel'|'perpendicular'|'equal';a:string;b:string;c:string;d:string}>;
-export type CadConstraintPoint = Readonly<{id:string;point:CadPoint}>;
+export type CadConstraintPoint = Readonly<{id:string;point:CadPoint;radius?:number}>;
 export type CadXref = Readonly<{
   id:string; name:string; source:string; status:'resolved'|'unresolved'|'out-of-date';
   revision:string|null; visible:boolean; locked:boolean; insertion:CadPoint;
@@ -70,7 +70,7 @@ export function validateCadDocumentServices(value:CadDocumentServices):void{
   if(('a'in c)&&!c.a.trim())throw new Error('Constraint point reference is required.');
   if('b' in c && !c.b.trim())throw new Error('Constraint point reference is required.');
   if((c.kind==='parallel'||c.kind==='perpendicular'||c.kind==='equal')&&(!c.c.trim()||!c.d.trim()))throw new Error('Four point references are required for segment constraints.');
-  if(('value'in c)&&(!finite(c.value)||c.value<0))throw new Error('Constraint value must be finite and non-negative.');
+  if(('value'in c)&&(!finite(c.value)||c.value<0||(c.kind==='radius'&&c.value<=0)))throw new Error('Constraint value must be finite and non-negative; radius must be positive.');
   if(c.kind==='fixed'&&!point(c.point))throw new Error('Fixed constraint point must be finite.');
   if(c.kind==='angle'&&!finite(c.degrees))throw new Error('Constraint angle must be finite.');
  }
@@ -97,7 +97,7 @@ export function validatePlotRequest(layout:CadPaperLayout,settings:CadPlotSettin
 export function solveCadConstraints(points:readonly CadConstraintPoint[],constraints:readonly CadConstraint[],iterations=64,tolerance=1e-8):CadConstraintPoint[]{
  unique(points,'Constraint point');
  if(!Number.isInteger(iterations)||iterations<1||!finite(tolerance)||tolerance<=0)throw new Error('Solver settings are invalid.');
- const map=new Map(points.map(p=>[p.id,{x:p.point.x,y:p.point.y}]));
+ const map=new Map(points.map(p=>[p.id,{x:p.point.x,y:p.point.y,...(p.radius!==undefined?{radius:p.radius}:{})}]));
  if(points.some(p=>!point(p.point)))throw new Error('Constraint coordinates must be finite.');
  const get=(id:string)=>{const p=map.get(id);if(!p)throw new Error('Constraint references missing point '+id);return p;};
  const fixed=new Map<string,CadPoint>();
@@ -107,7 +107,7 @@ export function solveCadConstraints(points:readonly CadConstraintPoint[],constra
  const residual=(c:CadConstraint):number=>{
   if(c.kind==='fixed')return dist(get(c.a),c.point);
   const a=get(c.a);
-  if(c.kind==='radius')throw new Error('Radius constraints require a circle-geometry solver.');
+  if(c.kind==='radius'){if(a.radius===undefined)throw new Error('Radius constraint requires a circle centre point: '+c.a);return Math.abs(a.radius-c.value);}
   const b=get(c.b);
   if(c.kind==='coincident')return dist(a,b);
   if(c.kind==='horizontal')return Math.abs(a.y-b.y);
@@ -131,7 +131,7 @@ export function solveCadConstraints(points:readonly CadConstraintPoint[],constra
  for(let pass=0;pass<iterations;pass++){
   for(const c of constraints){
    if(c.kind==='fixed'){set(get(c.a),c.point);continue;}
-   if(c.kind==='radius')throw new Error('Radius constraints require a circle-geometry solver.');
+   if(c.kind==='radius'){const circle=get(c.a);if(circle.radius===undefined)throw new Error('Radius constraint requires a circle centre point: '+c.a);circle.radius=c.value;continue;}
    const a=get(c.a),b=get(c.b),aFixed=fixed.has(c.a),bFixed=fixed.has(c.b);
    if(c.kind==='coincident'){
     const target=aFixed?{...a}:bFixed?{...b}:{x:(a.x+b.x)/2,y:(a.y+b.y)/2};
@@ -172,7 +172,7 @@ export function solveCadConstraints(points:readonly CadConstraintPoint[],constra
   }
   let error=0;
   for(const c of constraints)error=Math.max(error,residual(c));
-  if(error<=tolerance)return [...map].map(([id,p])=>({id,point:{...p}}));
+  if(error<=tolerance)return [...map].map(([id,p])=>({id,point:{x:p.x,y:p.y},...(p.radius!==undefined?{radius:p.radius}:{})}));
  }
  const remaining=Math.max(0,...constraints.map(residual));
  if(remaining>tolerance*10)throw new Error('Constraint solver did not converge; residual '+remaining.toExponential(2)+'. Check for conflicting constraints.');
