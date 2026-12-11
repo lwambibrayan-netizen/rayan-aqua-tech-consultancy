@@ -1006,7 +1006,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     // All modify commands use the same staged interpreter and command-session
     // lifecycle. TRIM transfers only its final geometry pick to the edit executor
     // after the interpreter has completed both selection stages.
-    const interpreterEdits=['move','copy','rotate','mirror','scale','stretch','array','polararray','patharray','offset','trim','extend','fillet','chamfer','lengthen','break','align','divide','measurepath','erase','join','explode'];
+    const interpreterEdits=['move','copy','rotate','mirror','scale','stretch','array','polararray','patharray','offset','trim','extend','fillet','chamfer','lengthen','break','align','divide','measurepath','matchprop','reverse','erase','join','explode'];
     if(definition&&interpreterEdits.includes(definition.id)){
       if(lockedSelected.length){setStatus('Cannot modify entities on locked layer(s): '+[...new Set(lockedSelected.map(shape=>shape.layer))].join(', '));return;}
       // Seed the preselected objects exactly once. The same session owns
