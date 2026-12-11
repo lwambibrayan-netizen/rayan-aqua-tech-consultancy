@@ -777,12 +777,12 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         documentStoreRef.current={...documentStoreRef.current,services};
         const bytes=device==='PDF'?renderCadLayoutPdf(layout,entities,settings,layerStyles):new TextEncoder().encode(renderCadLayoutSvg(layout,entities,settings,layerStyles));
         const mime=device==='PDF'?'application/pdf':'image/svg+xml';
-        const blob=new targetWindow.Blob([bytes],{type:mime});
-        const url=targetWindow.URL.createObjectURL(blob);
+        const blob=new Blob([bytes],{type:mime});
+        const url=URL.createObjectURL(blob);
         const link=targetWindow.document.createElement('a');
         link.href=url;link.download='aquacad-'+layout.name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.'+device.toLowerCase();
         targetWindow.document.body.appendChild(link);link.click();link.remove();
-        targetWindow.setTimeout(()=>targetWindow.URL.revokeObjectURL(url),1500);
+        targetWindow.setTimeout(()=>URL.revokeObjectURL(url),1500);
         onSave(documentStoreRef.current);
         setStatus('PLOT: '+device+' sheet exported at paper scale 1:1 ('+entities.length+' model entities).');
       } catch(error){setStatus('PLOT failed: '+(error instanceof Error?error.message:String(error)));}
