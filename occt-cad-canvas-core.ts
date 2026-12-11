@@ -132,9 +132,16 @@ export function findObjectSnap(cursor: CanvasPoint, shapes: readonly CanvasShape
     const nearest = projectInfinite(cursor, a, b);
     if (nearest && nearest.parameter >= -EPS && nearest.parameter <= 1 + EPS && !fromPoint) {
       addCandidate(candidates, nearest.point, 'nearest', cursor, scale, tolerancePx);
-    } else if (nearest && (nearest.parameter < -EPS || nearest.parameter > 1 + EPS)) {
-      // EXTENSION is acquired only beyond a finite segment endpoint, not along its body.
-      addCandidate(candidates, nearest.point, 'extension', cursor, scale, tolerancePx);
+    } else if (nearest && fromPoint && (nearest.parameter < -EPS || nearest.parameter > 1 + EPS)) {
+      // AutoCAD-style extension tracking is anchored to an acquired endpoint.
+      // Do not treat every infinite line as an extension: that can steal a
+      // nearer centre/quadrant snap from unrelated geometry.
+      const anchorTolerance=tolerancePx/Math.max(scale,EPS);
+      const atStart=distance(fromPoint,a)<=anchorTolerance;
+      const atEnd=distance(fromPoint,b)<=anchorTolerance;
+      if((atStart&&nearest.parameter< -EPS)||(atEnd&&nearest.parameter>1+EPS)){
+        addCandidate(candidates, nearest.point, 'extension', cursor, scale, tolerancePx);
+      }
     }
     if (fromPoint) {
       const perpendicular = projectInfinite(fromPoint, a, b);
