@@ -36,7 +36,7 @@ function svgEntity(entity:CadPlotEntity,layout:CadPaperLayout,v:CadPaperLayout['
  const common=`fill="none" stroke="${color}" stroke-width="${fmt(weight)}" vector-effect="none"`;
  if(entity.type==='line')return `<path ${common} d="M ${fmt(pts[0].x)} ${fmt(pts[0].y)} L ${fmt(pts[1].x)} ${fmt(pts[1].y)}"/>`;
  if(entity.type==='rect'){
-  const corners=[pts[0],{x:pts[1].x,y:pts[0].y},pts[1],{x:pts[0].x,y:pts[1].y}];
+  const model=[entity.points[0],{x:entity.points[1].x,y:entity.points[0].y},entity.points[1],{x:entity.points[0].x,y:entity.points[1].y}],corners=model.map(point=>paperPoint(layout,v,point));
   return `<path ${common} d="M ${corners.map(p=>fmt(p.x)+' '+fmt(p.y)).join(' L ')} Z"/>`;
  }
  if(entity.type==='circle'){
@@ -107,7 +107,7 @@ export function renderCadLayoutPdf(layout:CadPaperLayout,entities:readonly CadPl
    ops.push(`${color} RG ${fmt(lw*72/25.4)} w`);
    if(entity.type==='line')ops.push(pdfPathPoint(p[0],pageH)+' m '+pdfPathPoint(p[1],pageH)+' l S');
     else if(entity.type==='rect'){
-     const corners=[p[0],{x:p[1].x,y:p[0].y},p[1],{x:p[0].x,y:p[1].y}];
+     const model=[entity.points[0],{x:entity.points[1].x,y:entity.points[0].y},entity.points[1],{x:entity.points[0].x,y:entity.points[1].y}],corners=model.map(point=>paperPoint(layout,v,point));
      ops.push(pdfPathPoint(corners[0],pageH)+' m '+corners.slice(1).map(point=>pdfPathPoint(point,pageH)+' l').join(' ')+' h S');
     }
    else if(entity.type==='circle'){
