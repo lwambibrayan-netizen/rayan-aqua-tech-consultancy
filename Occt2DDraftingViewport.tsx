@@ -146,13 +146,20 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         const cutters = result.session.values.cutters;
         const targets = result.session.values.targets;
         const boundaryIds = Array.isArray(cutters) ? cutters as readonly string[] : [];
-        const targetIds = Array.isArray(targets) ? targets as readonly string[] : [];
+        // TRIM's second selection stage may still contain the first-stage
+        // cutting edges because CAD selection is additive. Exclude cutters
+        // from targets before handing the pair to the geometry transaction;
+        // otherwise the command trims a boundary against itself and silently
+        // leaves the actual target unchanged.
+        const targetIdsRaw = Array.isArray(targets) ? targets as readonly string[] : [];
+        const targetIds = targetIdsRaw.filter(id=>!boundaryIds.includes(id));
         if (!boundaryIds.length || !targetIds.length) {
           aquaSessionRef.current = result.session;
-          setStatus('TRIM requires at least one cutting edge and one target object.');
+          setStatus('TRIM requires at least one cutting edge and a different target object.');
           return true;
         }
         aquaSessionRef.current = null;
+        selectedIdsRef.current.clear();setSelectionVersion(value=>value+1);
         editSessionRef.current = { command:'TRIM', stage:0, ids:[boundaryIds[0],targetIds[0]] };
         setStatus(result.session.prompt + '.');
         return true;
