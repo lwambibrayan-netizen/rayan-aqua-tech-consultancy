@@ -195,7 +195,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     setSelectionVersion(version => version + 1);
   }, [onShapesChange]);
 
-  const advanceDrawingCommand = useCallback((raw: string) => {
+  const advanceDrawingCommand = useCallback((raw: string, inputUnits:'display'|'model'='display') => {
     const session = aquaSessionRef.current;
     if (!session) return false;
     if ((session.command.category==='draw'||session.command.category==='annotate') && layersRef.current[activeLayerRef.current]?.locked) {
@@ -203,7 +203,8 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       return true;
     }
     const activeStep=session.command.steps[session.stepIndex];
-    let commandInput=raw;
+    const unitSettings=documentStoreRef.current.services?.units??DEFAULT_CAD_UNITS_SETTINGS;
+    let commandInput=convertCadInputToMetres(raw,activeStep?.kind??'',inputUnits==='model'?1:cadUnitFactor(unitSettings.displayUnits));
     if(activeStep?.kind==='selection'&&(!raw.trim()||/^(ENTER|DONE|FINISH)$/i.test(raw.trim()))){
       const ids=[...selectedIdsRef.current].filter(id=>!id.startsWith('water-'));
       if(!ids.length&&!activeStep.optional){setStatus(session.command.label+': select at least one drawing object, then press Enter.');return true;}
@@ -733,13 +734,27 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     if(definition?.id==='dynmode'){setDynamicInputEnabled(value=>!value);setStatus('Dynamic input mode toggled.');return;}
 
 
+
+    if(definition?.id==='units'){
+      const action=(args[0]||'LIST').toUpperCase(),services=documentStoreRef.current.services??{layouts:[],plotSettings:[],constraints:[],xrefs:[]},current=services.units??DEFAULT_CAD_UNITS_SETTINGS;
+      if(action==='LIST'){setStatus('UNITS: '+current.displayUnits.toUpperCase()+' · linear precision '+current.linearPrecision+' · angular precision '+current.angularPrecision+'. Model storage remains metres.');return;}
+      const unit=action.toLowerCase();
+      if(!['m','mm','cm','ft'].includes(unit)){setStatus('UNITS format: UNITS M|MM|CM|FT [linear-precision] [angular-precision].');return;}
+      const linear=args[1]===undefined?current.linearPrecision:Number(args[1]),angular=args[2]===undefined?current.angularPrecision:Number(args[2]);
+      if(!Number.isInteger(linear)||linear<0||linear>8||!Number.isInteger(angular)||angular<0||angular>6){setStatus('UNITS precision values are out of range.');return;}
+      const next={displayUnits:unit as 'm'|'mm'|'cm'|'ft',linearPrecision:linear,angularPrecision:angular};
+      const dimensionStyle=services.dimensionStyle??DEFAULT_CAD_DIMENSION_STYLE;
+      documentStoreRef.current={...documentStoreRef.current,services:{...services,units:next,dimensionStyle:{...dimensionStyle,suffix:unit==='m'?' m':unit==='mm'?' mm':unit==='cm'?' cm':' ft'}}};
+      onSave(documentStoreRef.current);setStatus('Drawing units set to '+unit.toUpperCase()+'; internal geometry remains metres.');return;
+    }
+
     if(definition?.id==='dimstyle'){
       const action=(args[0]||'LIST').toUpperCase(),value=args.slice(1).join(' ').trim(),services=documentStoreRef.current.services??{layouts:[],plotSettings:[],constraints:[],xrefs:[]},style=services.dimensionStyle??DEFAULT_CAD_DIMENSION_STYLE;
       if(action==='LIST'){setStatus('DIMSTYLE: text '+style.textHeight+' m · arrows '+style.arrowSize+' m · precision '+style.precision+' · suffix "'+style.suffix+'".');return;}
-      const number=Number(value);
+      const number=Number(value),unitFactor=cadUnitFactor((services.units??DEFAULT_CAD_UNITS_SETTINGS).displayUnits);
       let nextStyle=style;
-      if(action==='TEXTHEIGHT'&&Number.isFinite(number)&&number>0)nextStyle={...style,textHeight:number};
-      else if(action==='ARROWSIZE'&&Number.isFinite(number)&&number>0)nextStyle={...style,arrowSize:number};
+      if(action==='TEXTHEIGHT'&&Number.isFinite(number)&&number>0)nextStyle={...style,textHeight:number*unitFactor};
+      else if(action==='ARROWSIZE'&&Number.isFinite(number)&&number>0)nextStyle={...style,arrowSize:number*unitFactor};
       else if(action==='PRECISION'&&Number.isInteger(number)&&number>=0&&number<=8)nextStyle={...style,precision:number};
       else if(action==='SUFFIX'&&value.length<=16)nextStyle={...style,suffix:value};
       else {setStatus('DIMSTYLE actions: LIST, TEXTHEIGHT positive-metres, ARROWSIZE positive-metres, PRECISION 0–8, SUFFIX text.');return;}
@@ -770,7 +785,8 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       if(action!=='ADD'){setStatus('CONSTRAINT actions: ADD, LIST, DELETE, SOLVE, CLEAR.');return;}
       const kind=(args[1]||'').toUpperCase(),values=args.slice(2),id='constraint-'+crypto.randomUUID();
       const parsePointRef=(value:string)=>{if(!/^.+:\d+$/.test(value))throw new Error('Point references use entity-id:index, e.g. occt-id:0.');return value;};
-      const parseXY=(value:string)=>{const pair=value.split(',').map(Number);if(pair.length!==2||pair.some(n=>!Number.isFinite(n)))throw new Error('Fixed point coordinates must be x,y.');return{x:pair[0],y:pair[1]};};
+      const unitFactor=cadUnitFactor((services.units??DEFAULT_CAD_UNITS_SETTINGS).displayUnits);
+      const parseXY=(value:string)=>{const pair=value.split(',').map(Number);if(pair.length!==2||pair.some(n=>!Number.isFinite(n)))throw new Error('Fixed point coordinates must be x,y.');return{x:pair[0]*unitFactor,y:pair[1]*unitFactor};};
       let constraint:CadConstraint;
       try{
         if(['COINCIDENT','CONCENTRIC','HORIZONTAL','VERTICAL'].includes(kind)){
@@ -784,12 +800,12 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
           constraint={id,kind:'tangent',a:parsePointRef(values[0]),b:parsePointRef(values[1]),c:parsePointRef(values[2])};
         }else if(kind==='RADIUS'||kind==='DIAMETER'){
           if(values.length!==2)throw new Error(kind+' requires a circle centre reference and a value.');
-          const amount=Number(values[1]);if(!Number.isFinite(amount)||amount<=0)throw new Error(kind+' must be positive.');
+          const amount=Number(values[1])*unitFactor;if(!Number.isFinite(amount)||amount<=0)throw new Error(kind+' must be positive.');
           constraint={id,kind:'radius',a:parsePointRef(values[0]),value:kind==='DIAMETER'?amount/2:amount};
         }else if(kind==='DISTANCE'||kind==='ANGLE'){
           if(values.length!==3)throw new Error(kind+' requires two point references and a value.');
           const value=Number(values[2]);if(!Number.isFinite(value)||(kind==='DISTANCE'&&value<0))throw new Error(kind+' value must be finite and valid.');
-          constraint=kind==='DISTANCE'?{id,kind:'distance',a:parsePointRef(values[0]),b:parsePointRef(values[1]),value}:{id,kind:'angle',a:parsePointRef(values[0]),b:parsePointRef(values[1]),degrees:value};
+          constraint=kind==='DISTANCE'?{id,kind:'distance',a:parsePointRef(values[0]),b:parsePointRef(values[1]),value:value*unitFactor}:{id,kind:'angle',a:parsePointRef(values[0]),b:parsePointRef(values[1]),degrees:value};
         }else if(['PARALLEL','PERPENDICULAR','EQUAL'].includes(kind)){
           if(values.length!==4)throw new Error(kind+' requires four point references defining two segments.');
           constraint={id,kind:kind.toLowerCase() as 'parallel'|'perpendicular'|'equal',a:parsePointRef(values[0]),b:parsePointRef(values[1]),c:parsePointRef(values[2]),d:parsePointRef(values[3])};
@@ -915,7 +931,8 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       if(action==='ATTACH'){
         const rawPosition=args[1]??'0,0',position=rawPosition.split(',').map(Number),scale=Number(args[2]??1),rotationDeg=Number(args[3]??0);
         if(position.length!==2||position.some(value=>!Number.isFinite(value))||!Number.isFinite(scale)||scale<=0||!Number.isFinite(rotationDeg)){setStatus('XREF ATTACH format: ATTACH [x,y] [positive-scale] [rotation-degrees].');return;}
-        openDxfPicker(undefined,{insertion:{x:position[0],y:position[1]},scale,rotationDeg});return;
+        const factor=cadUnitFactor((services.units??DEFAULT_CAD_UNITS_SETTINGS).displayUnits);
+        openDxfPicker(undefined,{insertion:{x:position[0]*factor,y:position[1]*factor},scale,rotationDeg});return;
       }
       if(action==='RELOAD'){
         if(!existing){setStatus('XREF RELOAD: reference not found.');return;}
@@ -1145,13 +1162,14 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     if (command === 'POLYGON') {
       const sides=Number(args[0]);
       const centerMatch=(args[1]||'').match(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+)),([+-]?(?:\d+(?:\.\d*)?|\.\d+))$/);
-      const radius=Number(args[2]);
+      const unitFactor=cadUnitFactor((documentStoreRef.current.services?.units??DEFAULT_CAD_UNITS_SETTINGS).displayUnits);
+      const radius=Number(args[2])*unitFactor;
       const mode=(args[3]||'INSCRIBED').toUpperCase();
       if(!centerMatch||!['INSCRIBED','CIRCUMSCRIBED'].includes(mode)){
         setStatus('POLYGON: enter sides centre-x,centre-y radius [INSCRIBED|CIRCUMSCRIBED].');return;
       }
       try {
-        const polygon=createRegularPolygon({x:Number(centerMatch[1]),y:Number(centerMatch[2])},radius,sides,mode.toLowerCase() as 'inscribed'|'circumscribed');
+        const polygon=createRegularPolygon({x:Number(centerMatch[1])*unitFactor,y:Number(centerMatch[2])*unitFactor},radius,sides,mode.toLowerCase() as 'inscribed'|'circumscribed');
         publish([...shapesRef.current,{id:'occt-'+crypto.randomUUID(),type:'polyline',points:[...polygon.points],layer:activeLayerRef.current,closed:true}]);
         setStatus('Regular '+sides+'-sided '+mode.toLowerCase()+' polygon created in the active layer.');
       } catch(error) { setStatus(error instanceof Error?error.message:String(error)); }
@@ -1164,10 +1182,10 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         const point = { x: Number(match[1]), y: Number(match[2]) };
         return Number.isFinite(point.x) && Number.isFinite(point.y) ? point : null;
       };
-      const a=parsePoint(args[0]||''),b=parsePoint(args[1]||'');
-      if(!a||!b){setStatus('MEASURE: enter two points as x,y x,y (metres).');return;}
-      const result=measureDraftPoints(a,b);
-      setStatus('Distance: '+result.distance.toFixed(4)+' m · ΔX '+result.deltaX.toFixed(4)+' m · ΔY '+result.deltaY.toFixed(4)+' m · Angle '+result.angleDegrees.toFixed(2)+'°');
+      const unit=documentStoreRef.current.services?.units??DEFAULT_CAD_UNITS_SETTINGS,unitFactor=cadUnitFactor(unit.displayUnits),rawA=parsePoint(args[0]||''),rawB=parsePoint(args[1]||''),a=rawA?{x:rawA.x*unitFactor,y:rawA.y*unitFactor}:null,b=rawB?{x:rawB.x*unitFactor,y:rawB.y*unitFactor}:null;
+      if(!a||!b){setStatus('MEASURE: enter two points as x,y x,y ('+unit.displayUnits.toUpperCase()+').');return;}
+      const result=measureDraftPoints(a,b),displayFactor=1/unitFactor;
+      setStatus('Distance: '+(result.distance*displayFactor).toFixed(unit.linearPrecision)+' '+unit.displayUnits+' · ΔX '+(result.deltaX*displayFactor).toFixed(unit.linearPrecision)+' '+unit.displayUnits+' · ΔY '+(result.deltaY*displayFactor).toFixed(unit.linearPrecision)+' '+unit.displayUnits+' · Angle '+result.angleDegrees.toFixed(unit.angularPrecision)+'°');
       return;
     }
     if (command === 'AREA') {
@@ -1176,13 +1194,15 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       const areas=entities.map(entity=>calculateDraftArea(entity));
       if(areas.some(area=>area===null)){setStatus('AREA: selection contains an open or unsupported boundary.');return;}
       const total=(areas as number[]).reduce((sum,area)=>sum+area,0);
-      setStatus('Area: '+total.toFixed(4)+' m² · '+entities.length+' closed object(s).');
+      const unit=documentStoreRef.current.services?.units??DEFAULT_CAD_UNITS_SETTINGS,unitFactor=cadUnitFactor(unit.displayUnits);
+      setStatus('Area: '+(total/(unitFactor*unitFactor)).toFixed(unit.linearPrecision)+' '+unit.displayUnits+'² · '+entities.length+' closed object(s).');
       return;
     }
     if (command === 'LIST') {
       const entities=shapesRef.current.filter(shape=>selected.includes(shape.id));
       if(!entities.length){setStatus('LIST: select drawing objects first.');return;}
-      setStatus(entities.map(entity=>entity.type.toUpperCase()+' · layer '+entity.layer+' · '+entity.points.length+' point(s) · '+calculateDraftLength(entity).toFixed(3)+' m').join(' | '));
+      const unit=documentStoreRef.current.services?.units??DEFAULT_CAD_UNITS_SETTINGS,unitFactor=cadUnitFactor(unit.displayUnits);
+      setStatus(entities.map(entity=>entity.type.toUpperCase()+' · layer '+entity.layer+' · '+entity.points.length+' point(s) · '+(calculateDraftLength(entity)/unitFactor).toFixed(unit.linearPrecision)+' '+unit.displayUnits).join(' | '));
       return;
     }
     setStatus(definition
@@ -1740,13 +1760,13 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
           const measured = drawingSession.command.id === 'rectangle' && stepDefinition.key === 'width'
             ? Math.abs(point.y-origin.y)
             : Math.hypot(point.x-origin.x,point.y-origin.y);
-          advanceDrawingCommand(String(measured));
+          advanceDrawingCommand(String(measured),'model');
         } else if (stepDefinition.kind === 'angle') {
           const origin = angleOrigin as {x:number;y:number};
           const angle = Math.atan2(point.y-origin.y,point.x-origin.x) * 180 / Math.PI;
-          advanceDrawingCommand(String(angle));
+          advanceDrawingCommand(String(angle),'model');
         } else {
-          advanceDrawingCommand(point.x + ',' + point.y);
+          advanceDrawingCommand(point.x + ',' + point.y,'model');
         }
         render();
         return;
@@ -2236,7 +2256,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
   return <div data-aquacad-occt-viewport="true" style={{ position: 'absolute', inset: 0, background: '#85898D', overflow: 'hidden' }}>
     <canvas ref={canvasRef} aria-label="Open CASCADE 2D model space" tabIndex={0} style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none', cursor: panRef.current.dragging ? 'grabbing' : 'crosshair', outline: 'none' }} />
     <div style={{ position: 'absolute', left: 10, bottom: 8, padding: '4px 7px', background: '#e8ecefdd', color: '#1b2832', borderRadius: 3, font: '12px Arial', pointerEvents: 'none' }}>{status}</div>
-    {dynamicInputEnabled && cursorReadout && <div aria-label="Drawing coordinate readout" style={{ position: 'absolute', left: 12, top: 10, padding: '5px 8px', background: '#f4f6f8e8', color: '#17232c', border: '1px solid #65727b', borderRadius: 3, font: '12px ui-monospace, monospace', pointerEvents: 'none' }}>X {cursorReadout.x.toFixed(3)} m  Y {cursorReadout.y.toFixed(3)} m{commandSessionRef.current?.points.length ? (() => { const start = commandSessionRef.current!.points[commandSessionRef.current!.points.length - 1]; const current = cursorReadout; return '  L ' + Math.hypot(current.x - start.x, current.y - start.y).toFixed(3) + ' m  A ' + (Math.atan2(current.y - start.y, current.x - start.x) * 180 / Math.PI).toFixed(1) + '°'; })() : ''}{snapRef.current ? '  ' + snapRef.current.kind.toUpperCase() : ''}</div>}
+    {dynamicInputEnabled && cursorReadout && <div aria-label="Drawing coordinate readout" style={{ position: 'absolute', left: 12, top: 10, padding: '5px 8px', background: '#f4f6f8e8', color: '#17232c', border: '1px solid #65727b', borderRadius: 3, font: '12px ui-monospace, monospace', pointerEvents: 'none' }}>X {(cursorReadout.x/cadUnitFactor((documentStoreRef.current.services?.units??DEFAULT_CAD_UNITS_SETTINGS).displayUnits)).toFixed((documentStoreRef.current.services?.units??DEFAULT_CAD_UNITS_SETTINGS).linearPrecision)} {(documentStoreRef.current.services?.units??DEFAULT_CAD_UNITS_SETTINGS).displayUnits.toUpperCase()}  Y {(cursorReadout.y/cadUnitFactor((documentStoreRef.current.services?.units??DEFAULT_CAD_UNITS_SETTINGS).displayUnits)).toFixed((documentStoreRef.current.services?.units??DEFAULT_CAD_UNITS_SETTINGS).linearPrecision)} {(documentStoreRef.current.services?.units??DEFAULT_CAD_UNITS_SETTINGS).displayUnits.toUpperCase()}{commandSessionRef.current?.points.length ? (() => { const start = commandSessionRef.current!.points[commandSessionRef.current!.points.length - 1]; const current = cursorReadout; const units=documentStoreRef.current.services?.units??DEFAULT_CAD_UNITS_SETTINGS,factor=cadUnitFactor(units.displayUnits);return '  L ' + (Math.hypot(current.x - start.x, current.y - start.y)/factor).toFixed(units.linearPrecision) + ' '+units.displayUnits.toUpperCase()+'  A ' + (Math.atan2(current.y - start.y, current.x - start.x) * 180 / Math.PI).toFixed(units.angularPrecision) + '°'; })() : ''}{snapRef.current ? '  ' + snapRef.current.kind.toUpperCase() : ''}</div>}
     {dynamicInputEnabled && (tool !== 'select' || Boolean(editSessionRef.current) || Boolean(aquaSessionRef.current)) && <input aria-label="Dynamic coordinate or polar input" value={dynamicEntry} placeholder={editSessionRef.current ? (editSessionRef.current.command==="ARRAY" ? "rows,cols,row-gap,col-gap" : "Distance / angle / factor") : "X,Y or @distance<angle"} style={{ position: 'absolute', left: 12, top: 42, width: 210, padding: '5px 7px', background: '#f4f6f8ee', color: '#17232c', border: '1px solid #65727b', borderRadius: 3, font: '12px ui-monospace, monospace' }} />}
     <div style={{ position: 'absolute', right: 10, bottom: 8, padding: '4px 7px', background: '#e8ecefdd', color: '#1b2832', borderRadius: 3, font: '12px Arial', pointerEvents: 'none' }}>{tool.toUpperCase()} · {shapesRef.current.length} entities · {selectedIdsRef.current.size} selected · {objectSnapEnabled ? 'OSNAP' : 'OSNAP off'} · {orthoEnabled ? 'ORTHO ON' : 'ORTHO OFF'} · {polarEnabled ? 'POLAR ON' : 'POLAR OFF'} · {!kernelReady ? 'OCCT initializing' : geometryReady ? 'OCCT ready' : 'OCCT ready · geometry rebuilding'}</div>
   </div>;
