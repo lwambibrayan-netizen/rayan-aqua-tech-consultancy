@@ -166,7 +166,8 @@ function parsePromptValue(step: CadPromptStep, raw: string): CadCommandValue | n
   }
   if (step.kind === 'distance' || step.kind === 'angle' || step.kind === 'integer') {
     const number = Number(value);
-    if (!Number.isFinite(number) || (step.kind === 'distance' && number <= 0) || (step.kind === 'integer' && (!Number.isInteger(number) || number < 1))) return null;
+    const signedRectangleSide=session.command.id==='rectangle'&&(step.key==='length'||step.key==='width');
+    if (!Number.isFinite(number) || (step.kind === 'distance' && (signedRectangleSide?Math.abs(number)<=1e-9:number<=0)) || (step.kind === 'integer' && (!Number.isInteger(number) || number < 1))) return null;
     return number;
   }
   if (step.kind === 'keyword') return null;

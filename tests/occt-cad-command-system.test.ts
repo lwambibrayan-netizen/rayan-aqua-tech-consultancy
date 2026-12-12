@@ -153,4 +153,14 @@ describe('AquaCAD staged command interpreter', () => {
   it('cancels the active command without producing a drawing operation', () => {
     expect(advanceAquaCadCommand(beginAquaCadCommand('MOVE'),'ESC')).toEqual({status:'cancelled'});
   });
+ it('accepts signed rectangle side distances so mouse-picked opposite corners preserve direction',()=>{
+  let session=beginAquaCadCommand(resolveAquaCadCommand('rectangle')!);
+  let result=advanceAquaCadCommand(session,'10,10');expect(result.status).toBe('prompt');
+  if(result.status!=='prompt')return;session=result.session;
+  result=advanceAquaCadCommand(session,'5');expect(result.status).toBe('prompt');
+  if(result.status!=='prompt')return;session=result.session;
+  result=advanceAquaCadCommand(session,'-4');expect(result.status).toBe('complete');
+  if(result.status==='complete')expect(result.values.width).toBe(-4);
+ });
+
 });
