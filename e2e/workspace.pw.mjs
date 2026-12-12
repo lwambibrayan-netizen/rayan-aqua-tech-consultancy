@@ -1734,6 +1734,7 @@ test('OCCT TRIM removes the clicked segment and EXTEND reaches the selected boun
   expect(entities).toHaveLength(2);
   const boundary=entities.find(entity=>entity.id===originalBoundary.id);
   const trimmed=entities.find(entity=>entity.type==='line'&&entity.id!==boundary?.id);
+  console.log('OCCT_TRIM_DEBUG',JSON.stringify({beforeTrim,after:entities,boundary,target:trimmed,prompt:await viewport.innerText()}));
   expect(boundary).toBeTruthy();
   expect(trimmed).toBeTruthy();
   expect(boundary.id).toBe(originalBoundary.id);
@@ -2011,6 +2012,7 @@ test('OCCT hatch patterns and direct grip edits persist in the drawing',async({p
   const hatched=workspace.getSavedDocument('drawing')?.shapes?.[0];
   expect(hatched?.hatch).toMatchObject({pattern:'ANSI31',scale:1,angle:45});
   const before=hatched.points[1];
+  console.log('OCCT_HATCH_GRIP_BEFORE',JSON.stringify({hatched,canvas:await canvas.boundingBox(),prompt:await viewport.innerText()}));
 
   // Selected-entity grips are drawn at geometry vertices. Drag the rectangle's
   // opposite corner and verify the edit is saved in model coordinates.
@@ -2018,6 +2020,7 @@ test('OCCT hatch patterns and direct grip edits persist in the drawing',async({p
   await command.fill('QSAVE');await command.press('Enter');
   await expect.poll(()=>workspace.getSavedDocument('drawing')?.shapes?.[0]?.points?.[1]?.x,{timeout:30_000}).not.toBe(before.x);
   const after=workspace.getSavedDocument('drawing')?.shapes?.[0];
+  console.log('OCCT_HATCH_GRIP_AFTER',JSON.stringify({after,prompt:await viewport.innerText()}));
   expect(after.points[1].x).not.toBe(before.x);
   expect(after.points[1].y).not.toBe(before.y);
   const [plotDownload]=await Promise.all([page.waitForEvent('download'),(async()=>{await command.fill('PLOT SVG');await command.press('Enter');})()]);
