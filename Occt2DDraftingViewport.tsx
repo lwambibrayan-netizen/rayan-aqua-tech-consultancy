@@ -946,7 +946,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     }
 
     if(definition?.id==='xref'){
-      const action=(args[0]||'').toUpperCase(),name=args.slice(action==='ATTACH'?1:2).join(' ').trim();
+      const action=(args[0]||'').toUpperCase(),name=args.slice(1).join(' ').trim();
       const services=documentStoreRef.current.services??{layouts:[],plotSettings:[],constraints:[],xrefs:[]};
       const existing=services.xrefs.find(item=>item.id===name||item.name.toLowerCase()===name.toLowerCase());
       const persistBlocks=()=>{documentStoreRef.current={...documentStoreRef.current,blocks:Object.fromEntries(Object.entries(blocksRef.current).map(([key,entities])=>[key,entities.map(entity=>({...entity,points:entity.points.map(point=>({...point}))}))]))};};
