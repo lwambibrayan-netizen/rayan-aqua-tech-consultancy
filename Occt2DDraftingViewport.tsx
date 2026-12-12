@@ -1828,9 +1828,22 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     if (edit) {
       if (edit.command==='RECTANGLE-WIDTH') { setStatus('RECTANGLE: enter the width in the dynamic input field.'); render(); return; }
       if (edit.command === 'TRIM' || edit.command === 'EXTEND') {
-        const boundary = shapesRef.current.find(shape=>shape.id===edit.ids[0]);
-        const target = shapesRef.current.find(shape=>shape.id===edit.ids[1]);
+        let boundary = shapesRef.current.find(shape=>shape.id===edit.ids[0]);
+        let target = shapesRef.current.find(shape=>shape.id===edit.ids[1]);
         if (!boundary || !target) { editSessionRef.current=null; setStatus('Edit selection changed; command cancelled.'); return; }
+        if(edit.command==='TRIM'){
+          const distanceToSegment=(p:Occt2DPoint,a:Occt2DPoint,b:Occt2DPoint)=>{
+            const dx=b.x-a.x,dy=b.y-a.y,length2=dx*dx+dy*dy;
+            const t=length2<=1e-18?0:Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/length2));
+            return Math.hypot(p.x-(a.x+t*dx),p.y-(a.y+t*dy));
+          };
+          const targetDistance=target.points.length>=2?distanceToSegment(point,target.points[0],target.points[1]):Number.POSITIVE_INFINITY;
+          const boundaryDistance=boundary.points.length>=2?distanceToSegment(point,boundary.points[0],boundary.points[1]):Number.POSITIVE_INFINITY;
+          // The pick identifies the object portion to remove. If the two
+          // preselected IDs arrived in reverse order, recover the target from
+          // the actual pick location rather than trimming the cutting edge.
+          if(boundaryDistance+1e-9<targetDistance){const previousBoundary=boundary;boundary=target;target=previousBoundary;}
+        }
         try {
           const changed = edit.command==='TRIM' ? trimDraftLine(target,boundary,point) : extendDraftLineToBoundary(target,boundary);
           const next = shapesRef.current.filter(shape=>shape.id!==target.id);
