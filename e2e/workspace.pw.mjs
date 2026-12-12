@@ -2012,6 +2012,9 @@ test('OCCT hatch patterns and direct grip edits persist in the drawing',async({p
   const hatched=workspace.getSavedDocument('drawing')?.shapes?.[0];
   expect(hatched?.hatch).toMatchObject({pattern:'ANSI31',scale:1,angle:45});
   const before=hatched.points[1];
+  await command.fill('SELECT');await command.press('Enter');
+  await canvas.click({position:{x:240,y:100}});
+  await expect(viewport).toContainText('1 object(s) selected.');
   console.log('OCCT_HATCH_GRIP_BEFORE',JSON.stringify({hatched,canvas:await canvas.boundingBox(),prompt:await viewport.innerText()}));
 
   // Selected-entity grips are drawn at geometry vertices. Drag the rectangle's
