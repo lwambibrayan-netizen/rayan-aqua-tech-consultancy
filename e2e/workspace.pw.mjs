@@ -1998,8 +1998,6 @@ test('OCCT hatch patterns and direct grip edits persist in the drawing',async({p
   await expect(viewport).toContainText('1 object(s) selected.');
 
   await command.fill('HATCH');await command.press('Enter');
-  await expect(viewport).toContainText('Select closed boundaries');
-  await dynamic.press('Enter');
   await expect(viewport).toContainText('Hatch pattern');
   await dynamic.fill('ANSI31');await dynamic.press('Enter');
   await expect(viewport).toContainText('Specify hatch scale');
