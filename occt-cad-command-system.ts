@@ -139,7 +139,7 @@ export function beginAquaCadCommand(command: string | CadCommandDefinition): Aqu
   return { command:definition, stepIndex:0, values:{}, prompt:definition.steps[0]?.prompt ?? definition.description, complete:definition.steps.length===0 };
 }
 
-function parsePromptValue(step: CadPromptStep, raw: string): CadCommandValue | null {
+function parsePromptValue(step: CadPromptStep, raw: string, allowSignedRectangleSide=false): CadCommandValue | null {
   const value = raw.trim();
   if (!value) return step.optional ? '' : null;
 
@@ -166,7 +166,7 @@ function parsePromptValue(step: CadPromptStep, raw: string): CadCommandValue | n
   }
   if (step.kind === 'distance' || step.kind === 'angle' || step.kind === 'integer') {
     const number = Number(value);
-    const signedRectangleSide=session.command.id==='rectangle'&&(step.key==='length'||step.key==='width');
+    const signedRectangleSide=allowSignedRectangleSide&&(step.key==='length'||step.key==='width');
     if (!Number.isFinite(number) || (step.kind === 'distance' && (signedRectangleSide?Math.abs(number)<=1e-9:number<=0)) || (step.kind === 'integer' && (!Number.isInteger(number) || number < 1))) return null;
     return number;
   }
@@ -243,7 +243,7 @@ export function advanceAquaCadCommand(session:AquaCadCommandSession, raw:string)
       ? {status:'complete',commandId:session.command.id,values}
       : {status:'prompt',session:{...session,stepIndex:nextIndex,values,prompt:session.command.steps[nextIndex].prompt}};
   }
-  let value=parsePromptValue(step,input);
+  let value=parsePromptValue(step,input,session.command.id==='rectangle');
   if (value===null) return {status:'error',message:'Invalid input for '+step.key+'. '+step.prompt};
   // Resolve relative coordinates against the previous accepted point, as CAD users expect.
   if (step.kind === 'point' && !Array.isArray(value) && typeof value === 'object' && 'relative' in value && value.relative) {
