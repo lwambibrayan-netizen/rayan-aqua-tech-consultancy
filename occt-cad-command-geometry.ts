@@ -114,8 +114,9 @@ export function buildAquaCadCommandGeometry(
     }
     case 'rectangle': {
       const corner = point(values.corner, 'Rectangle first corner');
-      const length = number(values.length, 'Rectangle length');
-      const width = number(values.width, 'Rectangle width');
+      const length=Number(values.length),width=Number(values.width);
+      if(!Number.isFinite(length)||Math.abs(length)<=1e-9)throw new Error('Rectangle length must be a non-zero finite distance.');
+      if(!Number.isFinite(width)||Math.abs(width)<=1e-9)throw new Error('Rectangle width must be a non-zero finite distance.');
       return [make(id(), 'rect', [corner, { x: corner.x + length, y: corner.y + width }], layer, { closed: true })];
     }
     case 'arc': {

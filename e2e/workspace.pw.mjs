@@ -187,7 +187,7 @@ test('OCCT PLOT exports the current model as a paper-space SVG download', async 
   await expect(viewport).toContainText('OCCT kernel ready',{timeout:90_000});
   await commandLine.fill('LINE');await commandLine.press('Enter');
   await canvas.click({position:{x:90,y:100}});await canvas.click({position:{x:170,y:100}});
-  await commandLine.press('Enter');
+  await shellFrame.getByLabel('Dynamic coordinate or polar input').press('Enter');
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     (async()=>{await commandLine.fill('PLOT SVG');await commandLine.press('Enter');})()
@@ -2132,7 +2132,7 @@ test('OCCT XREF attaches, renders, hides, reloads, locks and detaches an externa
   await expect.poll(()=>workspace.getSavedDocument('drawing')?.occtDocumentStore?.services?.xrefs?.length??0,{timeout:30_000}).toBe(1);
   expect(workspace.getSavedDocument('drawing').occtDocumentStore.services.xrefs[0]).toMatchObject({insertion:{x:5,y:10},scale:{x:2,y:2},rotationDeg:90});
   const referenced=workspace.getSavedDocument('drawing').shapes[0];
-  expect(referenced.points[0]).toEqual({x:5,y:10});expect(referenced.points[1]).toEqual({x:5,y:30});
+  expect(referenced.points[0].x).toBeCloseTo(5,10);expect(referenced.points[0].y).toBeCloseTo(10,10);expect(referenced.points[1].x).toBeCloseTo(5,10);expect(referenced.points[1].y).toBeCloseTo(30,10);
   await command.fill('XREF LIST');await command.press('Enter');
   await expect(viewport).toContainText('BasePlan [resolved]');
   await command.fill('XREF HIDE BasePlan');await command.press('Enter');
@@ -2283,6 +2283,8 @@ test('OCCT precision modes are available from the shared command line',async({pa
   await command.fill('DYNMODE');await command.press('Enter');
   await expect(viewport).toContainText('Dynamic input mode toggled.');
   await expect(dynamic).toHaveCount(0);
+  await command.fill('DYNMODE');await command.press('Enter');
+  await expect(viewport).toContainText('Dynamic input mode toggled.');
   await command.fill('LINE');await command.press('Enter');
   await expect(dynamic).toBeVisible();
   await page.keyboard.press('Escape');

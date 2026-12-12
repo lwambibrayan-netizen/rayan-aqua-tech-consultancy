@@ -946,7 +946,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     }
 
     if(definition?.id==='xref'){
-      const action=(args[0]||'').toUpperCase(),name=args.slice(1).join(' ').trim();
+      const action=(args[0]||'').toUpperCase(),name=args.slice(action==='ATTACH'?1:2).join(' ').trim();
       const services=documentStoreRef.current.services??{layouts:[],plotSettings:[],constraints:[],xrefs:[]};
       const existing=services.xrefs.find(item=>item.id===name||item.name.toLowerCase()===name.toLowerCase());
       const persistBlocks=()=>{documentStoreRef.current={...documentStoreRef.current,blocks:Object.fromEntries(Object.entries(blocksRef.current).map(([key,entities])=>[key,entities.map(entity=>({...entity,points:entity.points.map(point=>({...point}))}))]))};};
@@ -1808,9 +1808,10 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
           if (!origin) { setStatus('Specify the reference point before selecting a distance.'); return; }
           // A click supplies the measured distance for anchored prompts; numeric
           // input remains available for exact values and distance-first commands.
-          const measured = drawingSession.command.id === 'rectangle' && stepDefinition.key === 'width'
-            ? Math.abs(point.y-origin.y)
+          const measured = drawingSession.command.id === 'rectangle'
+            ? (stepDefinition.key === 'length' ? point.x-origin.x : point.y-origin.y)
             : Math.hypot(point.x-origin.x,point.y-origin.y);
+          if(Math.abs(measured)<=1e-9){setStatus('Rectangle side must be longer than zero. Move the pointer along the active side direction or enter a signed distance.');return;}
           advanceDrawingCommand(String(measured),'model');
         } else if (stepDefinition.kind === 'angle') {
           const origin = angleOrigin as {x:number;y:number};
