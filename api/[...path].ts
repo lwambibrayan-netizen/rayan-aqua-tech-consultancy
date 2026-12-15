@@ -188,6 +188,20 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
         catch (error) { return fail(error instanceof Error ? error.message : 'PyQGIS service check failed.', 502); }
       }
     }
+    if (path[0] === 'gis' && path[1] === 'import' && path.length === 2 && method === 'POST') {
+      const service = process.env.PYQGIS_API_URL; const key = process.env.PYQGIS_API_KEY;
+      if (!service || !key) return fail('PyQGIS GIS import service is not configured.', 503);
+      const input = await bodyOf(request);
+      const projectId = String(input.projectId ?? '').trim();
+      if (!projectId || !(await projectOwned(projectId))) return fail('Project not found.', 404);
+      const fileName = String(input.fileName ?? '');
+      const fileBase64 = String(input.fileBase64 ?? '');
+      if (!fileName || !fileBase64 || fileBase64.length > 8500000) return fail('Choose a GIS file smaller than 6 MB.');
+      try {
+        const result = await upstreamJson(new URL('/gis/import', service), { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` }, body: JSON.stringify({ fileName, fileBase64, userId, projectId }) });
+        return json(result);
+      } catch (error) { return fail(error instanceof Error ? error.message : 'GIS file import failed.', 502); }
+    }
     if (path[0] === 'gis' && path[1] === 'crs' && path[2] === 'transform' && path.length === 3 && method === 'POST') {
       const service = process.env.PYQGIS_API_URL; const key = process.env.PYQGIS_API_KEY;
       if (!service || !key) return fail('PyQGIS coordinate transformation service is not configured.', 503);
