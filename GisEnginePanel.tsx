@@ -68,11 +68,26 @@ function featureToGeoJSON(feature: Feature): any {
 function fromGeoJSON(input: any): Feature[] {
   const source = input?.featureCollection ?? input;
   const rows = source?.type === 'FeatureCollection' ? source.features : source?.type === 'Feature' ? [source] : [];
-  return rows.filter((f: any) => f?.geometry && ['Point', 'LineString', 'Polygon'].includes(f.geometry.type)).map((f: any) => ({
-    id: String(f.id || crypto.randomUUID()), type: f.geometry.type, name: String(f.properties?.name || f.properties?.title || f.geometry.type),
-    category: String(f.properties?.category || (f.geometry.type === 'LineString' ? 'Pipeline' : f.geometry.type === 'Polygon' ? 'Boundary' : 'Other')),
-    coordinates: f.geometry.coordinates, properties: f.properties || {}
-  }));
+  const valueFor = (properties: Record<string, unknown>, names: string[]) => {
+    const key = Object.keys(properties).find(item => names.includes(item.trim().toLowerCase().replace(/[\\s_-]+/g, '')));
+    return key ? properties[key] : undefined;
+  };
+  return rows.filter((f: any) => f?.geometry && ['Point', 'LineString', 'Polygon'].includes(f.geometry.type)).map((f: any) => {
+    const properties = f.properties || {};
+    const layerValue = valueFor(properties, ['category','layer','layername','assettype','featuretype','objecttype','class','type']);
+    const inferred = String(layerValue ?? (f.geometry.type === 'LineString' ? 'Pipeline' : f.geometry.type === 'Polygon' ? 'Boundary' : 'Other')).trim();
+    const categoryAliases: Record<string,string> = { pipe:'Pipeline',pipeline:'Pipeline',road:'Road',river:'River',stream:'River',drain:'Drainage',drainage:'Drainage',tank:'Tank',reservoir:'Reservoir',source:'Water source',watersource:'Water source',junction:'Junction',boundary:'Boundary',plot:'Plot boundary',plotboundary:'Plot boundary',building:'Building' };
+    const normalized = inferred.toLowerCase().replace(/[\\s_-]+/g, '');
+    const category = categoryAliases[normalized] || inferred || 'Other';
+    return {
+      id: String(f.id || crypto.randomUUID()),
+      type: f.geometry.type,
+      name: String(valueFor(properties, ['name','title','label','assetname']) || f.geometry.type),
+      category,
+      coordinates: f.geometry.coordinates,
+      properties: { ...properties, category }
+    };
+  });
 }
 function geometryMetrics(feature: Feature) {
   try {
