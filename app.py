@@ -531,8 +531,11 @@ class Handler(BaseHTTPRequestHandler):
     operation_meta={"name":selected_operation.name,"authority":selected_operation.authority,"code":selected_operation.code,"accuracy_m":selected_operation.accuracy,"remarks":selected_operation.remarks} if selected_operation else {"name":"QGIS / PROJ preferred available operation","authority":None,"code":None,"accuracy_m":None,"remarks":"No explicit EPSG:1284 operation selected; inspect survey control before engineering use."}
     send(self,200,{"sourceCrs":source_crs.authid() or source_code,"targetCrs":target_crs.authid() or target_code,"transformedFeatures":converted,"transformedVertexCount":vertex_count[0],"coordinateOperation":operation_meta})
    else:send(self,404,{"error":"Unknown terrain operation"})
-  except ValueError as ex:send(self,400,{"error":str(ex)})
+  except ValueError as ex:
+   if "upload_dir" in locals(): shutil.rmtree(upload_dir,ignore_errors=True)
+   send(self,400,{"error":str(ex)})
   except Exception as ex:
+   if "upload_dir" in locals(): shutil.rmtree(upload_dir,ignore_errors=True)
    print(traceback.format_exc(),flush=True); send(self,500,{"error":"PyQGIS processing failed: "+str(ex)[:450]})
 port=int(os.environ.get("PORT","8080"))
 print("Starting RayanAqua PyQGIS Processing API on",port,flush=True)
