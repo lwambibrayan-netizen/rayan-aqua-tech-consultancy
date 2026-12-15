@@ -41,7 +41,7 @@ describe('GIS file import parsing', () => {
   });
 
   it('accepts Arc 1960 / UTM 37S Easting and Northing when the CRS is explicitly selected', async () => {
-    const file = new File(['Asset,Easting,Northing,Diameter_mm\nMain,550000,9630000,200\n'], 'survey.csv');
+    const file = new File(['Asset,Easting (m),Northing (m),Diameter_mm\nMain,550000,9630000,200\n'], 'survey.csv');
     const rows = await parseGisImportFile(file, 'EPSG:21037');
     expect(rows[0].geometry.coordinates).toEqual([550000, 9630000]);
     expect(rows[0].properties).toMatchObject({ Diameter_mm: '200', __sourceCrs: 'EPSG:21037' });
