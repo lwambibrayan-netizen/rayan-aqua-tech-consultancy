@@ -449,7 +449,7 @@ class Handler(BaseHTTPRequestHandler):
     rows=b.get("features")
     if export_format not in ("gpkg","shp") or not isinstance(rows,list) or not rows or len(rows)>10000: raise ValueError("Export requires 1 to 10,000 features and format gpkg or shp.")
     with tempfile.TemporaryDirectory(prefix="gis-export-",dir=folder) as temp:
-     spatial=osr.SpatialReference(); spatial.ImportFromEPSG(4326); spatial.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
+     source_spatial=osr.SpatialReference(); source_spatial.ImportFromEPSG(4326); source_spatial.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)\n     target_code=str(b.get("targetCrs","EPSG:4326")).strip(); spatial=osr.SpatialReference()\n     if spatial.SetFromUserInput(target_code)!=0: raise ValueError("The selected GIS export CRS is not recognized by GDAL/PROJ.")\n     spatial.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
      driver=ogr.GetDriverByName("GPKG" if export_format=="gpkg" else "ESRI Shapefile")
      output_path=os.path.join(temp,"rayanaqua.gpkg" if export_format=="gpkg" else "rayanaqua")
      dataset=driver.CreateDataSource(output_path)
@@ -513,7 +513,7 @@ class Handler(BaseHTTPRequestHandler):
       output_file=zip_path; filename="rayanaqua-gis-shapefile.zip"; mime="application/zip"
      exported=open(output_file,"rb").read()
      if len(exported)>3000000: raise ValueError("The export exceeds the 3 MB transfer limit. Export fewer features or split the layer.")
-     send(self,200,{"fileName":filename,"mimeType":mime,"fileBase64":base64.b64encode(exported).decode("ascii"),"featureCount":len(rows),"crs":"EPSG:4326"})
+     send(self,200,{"fileName":filename,"mimeType":mime,"fileBase64":base64.b64encode(exported).decode("ascii"),"featureCount":len(rows),"crs":target_code})
    elif op == "/crs/transform":
     source_code=str(b.get("sourceCrs","")).strip(); target_code=str(b.get("targetCrs","EPSG:4326")).strip()
     if not source_code or not target_code: raise ValueError("Select both the source and target coordinate reference systems.")
