@@ -624,12 +624,12 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
       const sourceRows = features.map(feature => ({ type: feature.type, coordinates: feature.coordinates }));
       let rows = sourceRows;
       if (selectedExportCrs !== 'EPSG:4326') {
-        const result = await api.post('/api/gis/crs/transform', { sourceCrs: 'EPSG:4326', targetCrs: selectedExportCrs, features: sourceRows });
+        const result = await api.post('/api/gis/crs/transform', { sourceCrs: 'EPSG:4326', targetCrs: selectedExportCrs, projectId, features: sourceRows });
         if (!Array.isArray(result.data?.transformedFeatures) || result.data.transformedFeatures.length !== features.length) throw new Error('Coordinate export transformation was incomplete.');
         rows = result.data.transformedFeatures;
       }
       const quote = (value: unknown) => '"' + String(value ?? '').replace(/"/g, '""') + '"';
-      const output = [['feature_id','name','category','geometry_type','vertex_index','x','y','properties_json']];
+      const output: unknown[][] = [['feature_id','name','category','geometry_type','vertex_index','x','y','properties_json']];
       features.forEach((feature, index) => {
         const geometry = rows[index];
         const vertices: number[][] = [];
@@ -643,7 +643,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
   }
   function exportKml() {
     const xml = (value: unknown) => String(value ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-    const coordinates = (value: any) => Array.isArray(value) && typeof value[0] === 'number' ? value.slice(0,3).join(',') : Array.isArray(value) ? value.map(coordinates).join(' ') : '';
+    const coordinates = (value: any): string => Array.isArray(value) && typeof value[0] === 'number' ? value.slice(0,3).join(',') : Array.isArray(value) ? value.map(coordinates).join(' ') : '';
     const placemarks = features.map(feature => {
       const props = feature.properties || {};
       let geometry = '';
