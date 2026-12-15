@@ -387,15 +387,17 @@ class Handler(BaseHTTPRequestHandler):
       west=min(p[0] for p in points); east=max(p[0] for p in points); south=min(p[1] for p in points); north=max(p[1] for p in points)
       if not all(math.isfinite(v) for v in (west,east,south,north)) or east<=west or north<=south: raise ValueError("GeoTIFF georeferencing could not be transformed to WGS 84.")
       preview=os.path.join(temp,"preview.png")
-      selected_bands=[1,2,3] if ds.RasterCount>=3 else [1]
+      preview_width=512; preview_height=max(1,min(512,int(preview_width*(north-south)/max(east-west,0.000001))))
+      warped=gdal.Warp("",ds,format="MEM",dstSRS="EPSG:4326",outputBounds=(west,south,east,north),width=preview_width,height=preview_height,resampleAlg="bilinear")
+      if warped is None: raise ValueError("GeoTIFF could not be reprojected to the GIS map CRS.")
+      selected_bands=[1,2,3] if warped.RasterCount>=3 else [1]
       scale_params=[]
       for band_index in selected_bands:
-       stats=ds.GetRasterBand(band_index).ComputeRasterMinMax(0)
+       stats=warped.GetRasterBand(band_index).ComputeRasterMinMax(0)
        scale_params.append([float(stats[0]),float(stats[1]) if stats[1]>stats[0] else float(stats[0])+1,0,255])
-      preview_width=min(512,width); preview_height=max(1,min(512,int(height*preview_width/max(width,1))))
-      gdal.Translate(preview,ds,format="PNG",width=preview_width,height=preview_height,bandList=selected_bands,scaleParams=scale_params)
+      gdal.Translate(preview,warped,format="PNG",width=preview_width,height=preview_height,bandList=selected_bands,scaleParams=scale_params)
       band_count=ds.RasterCount
-      ds=None
+      warped=None; ds=None
       image=base64.b64encode(open(preview,"rb").read()).decode("ascii")
       send(self,200,{"kind":"raster","rasterLayer":{"id":uuid.uuid4().hex,"name":filename,"crs":"EPSG:4326","sourceCrs":source.GetAuthorityCode(None) or projection,"bounds":[[south,west],[north,east]],"imageDataUrl":"data:image/png;base64,"+image,"width":width,"height":height,"bands":band_count,"sourceType":"GeoTIFF"}})
      else:
