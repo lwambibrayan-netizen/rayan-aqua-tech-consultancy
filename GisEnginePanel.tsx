@@ -637,7 +637,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
         walk(geometry.coordinates);
         vertices.forEach((point, vertexIndex) => output.push([feature.id, feature.name, feature.category, feature.type, vertexIndex, point[0], point[1], JSON.stringify(feature.properties || {})]));
       });
-      download('rayanaqua-gis-' + selectedExportCrs.replace(/[^A-Za-z0-9]+/g,'-') + '.csv', output.map(row => row.map(quote).join(',')).join('\\r\\n'), 'text/csv;charset=utf-8');
+      download('rayanaqua-gis-' + selectedExportCrs.replace(/[^A-Za-z0-9]+/g,'-') + '.csv', output.map(row => row.map(quote).join(',')).join('\r\n'), 'text/csv;charset=utf-8');
       setMessage('Exported ' + features.length + ' GIS feature(s) and their vertices as CSV in ' + selectedExportCrs + '.');
     } catch (error) { setMessage(error instanceof Error ? error.message : 'CSV export failed.'); }
   }
