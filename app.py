@@ -465,8 +465,13 @@ class Handler(BaseHTTPRequestHandler):
         clean=str(key)[:60]
         if clean and clean not in keys: keys.append(clean)
       if export_format=="shp": keys=keys[:200]
-      field_map={}; used_names=set()
+      field_map={}; field_types={}; used_names=set()
       for key in keys:
+       values=[(row.get("properties") or {}).get(key) for row in items if (row.get("properties") or {}).get(key) is not None]
+       if values and all(isinstance(value,bool) for value in values): field_types[key]=ogr.OFTInteger
+       elif values and all(isinstance(value,int) and not isinstance(value,bool) for value in values): field_types[key]=ogr.OFTInteger64
+       elif values and all(isinstance(value,(int,float)) and not isinstance(value,bool) for value in values): field_types[key]=ogr.OFTReal
+       else: field_types[key]=ogr.OFTString
        if export_format=="shp":
         base=re.sub(r"[^A-Za-z0-9_]","_",key).upper()[:10] or "FIELD"
         candidate=base; suffix=1
@@ -475,7 +480,7 @@ class Handler(BaseHTTPRequestHandler):
         used_names.add(candidate.lower())
        else: candidate=key
        field_map[key]=candidate
-       layer.CreateField(ogr.FieldDefn(candidate,ogr.OFTString))
+       layer.CreateField(ogr.FieldDefn(candidate,field_types[key]))
       if export_format=="shp": field_mappings[layer_name]=field_map
       definition=layer.GetLayerDefn()
       for row in items:
@@ -486,7 +491,7 @@ class Handler(BaseHTTPRequestHandler):
        props=row.get("properties") or {}
        for key,field_name in field_map.items():
         value=props.get(key)
-        if value is not None: item.SetField(field_name,str(value) if isinstance(value,(dict,list)) else str(value))
+        if value is not None: item.SetField(field_name,value if field_types[key] in (ogr.OFTInteger,ogr.OFTInteger64,ogr.OFTReal) else (str(value) if isinstance(value,(dict,list)) else str(value)))
        if layer.CreateFeature(item)!=0: raise ValueError("A GIS feature could not be written to the export.")
        item=None
       layer=None
