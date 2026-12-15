@@ -346,6 +346,33 @@ class Handler(BaseHTTPRequestHandler):
     result["output"]=output
     if raster_output:result["raster_output"]=raster_output
     send(self,200,result)
+   elif op == "/crs/transform":
+    source_code=str(b.get("sourceCrs","")).strip(); target_code=str(b.get("targetCrs","EPSG:4326")).strip()
+    if not source_code or not target_code: raise ValueError("Select both the source and target coordinate reference systems.")
+    source_crs=QgsCoordinateReferenceSystem(source_code); target_crs=QgsCoordinateReferenceSystem(target_code)
+    if not source_crs.isValid() or not target_crs.isValid(): raise ValueError("The selected coordinate reference system is not recognized by the installed EPSG/PROJ database.")
+    rows=b.get("features")
+    if not isinstance(rows,list) or not rows or len(rows)>10000: raise ValueError("Provide 1 to 10,000 GIS features for coordinate transformation.")
+    transform=QgsCoordinateTransform(source_crs,target_crs,QgsProject.instance()); vertex_count=[0]
+    def transform_coordinates(value):
+     if not isinstance(value,list) or not value: raise ValueError("A GIS geometry contains an empty or invalid coordinate array.")
+     if isinstance(value[0],(int,float)):
+      if len(value)<2: raise ValueError("A coordinate must contain at least X and Y values.")
+      x=float(value[0]); y=float(value[1])
+      if not math.isfinite(x) or not math.isfinite(y): raise ValueError("A coordinate contains a non-finite value.")
+      vertex_count[0]+=1
+      if vertex_count[0]>250000: raise ValueError("Coordinate transformation is limited to 250,000 vertices per request.")
+      point=transform.transform(QgsPointXY(x,y))
+      result=[round(point.x(),9),round(point.y(),9)]
+      if len(value)>2: result.extend(value[2:])
+      return result
+     return [transform_coordinates(item) for item in value]
+    converted=[]
+    for row in rows:
+     if not isinstance(row,dict) or row.get("type") not in ("Point","LineString","Polygon","MultiPoint","MultiLineString","MultiPolygon"):
+      raise ValueError("A feature has an unsupported geometry type.")
+     converted.append({**row,"coordinates":transform_coordinates(row.get("coordinates"))})
+    send(self,200,{"sourceCrs":source_crs.authid() or source_code,"targetCrs":target_crs.authid() or target_code,"transformedFeatures":converted,"transformedVertexCount":vertex_count[0]})
    else:send(self,404,{"error":"Unknown terrain operation"})
   except ValueError as ex:send(self,400,{"error":str(ex)})
   except Exception as ex:
