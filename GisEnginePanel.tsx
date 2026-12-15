@@ -158,7 +158,8 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
   projectId: string; projectTitle?: string; initialData?: any; hydraulicNetwork?: any; hydraulicSimulation?: any;
   onSave: (data: any) => void | Promise<void>; onSendToEpanet?: (features: any[], metadata?: any) => void;
 }) {
-  const [features, setFeatures] = useState<Feature[]>([]);\n  const [rasterLayers, setRasterLayers] = useState<any[]>([]);
+  const [features, setFeatures] = useState<Feature[]>([]);
+  const [rasterLayers, setRasterLayers] = useState<any[]>([]);
   const [drafts, setDrafts] = useState<any[]>([]);
   const [activeDraftId, setActiveDraftId] = useState('');
   const [draftMetadata, setDraftMetadata] = useState<any>(initialData?.epanetMetadata || null);
