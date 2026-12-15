@@ -449,7 +449,10 @@ class Handler(BaseHTTPRequestHandler):
     rows=b.get("features")
     if export_format not in ("gpkg","shp") or not isinstance(rows,list) or not rows or len(rows)>10000: raise ValueError("Export requires 1 to 10,000 features and format gpkg or shp.")
     with tempfile.TemporaryDirectory(prefix="gis-export-",dir=folder) as temp:
-     source_spatial=osr.SpatialReference(); source_spatial.ImportFromEPSG(4326); source_spatial.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)\n     target_code=str(b.get("targetCrs","EPSG:4326")).strip(); spatial=osr.SpatialReference()\n     if spatial.SetFromUserInput(target_code)!=0: raise ValueError("The selected GIS export CRS is not recognized by GDAL/PROJ.")\n     spatial.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
+     source_spatial=osr.SpatialReference(); source_spatial.ImportFromEPSG(4326); source_spatial.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
+     target_code=str(b.get("targetCrs","EPSG:4326")).strip(); spatial=osr.SpatialReference()
+     if spatial.SetFromUserInput(target_code)!=0: raise ValueError("The selected GIS export CRS is not recognized by GDAL/PROJ.")
+     spatial.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
      driver=ogr.GetDriverByName("GPKG" if export_format=="gpkg" else "ESRI Shapefile")
      output_path=os.path.join(temp,"rayanaqua.gpkg" if export_format=="gpkg" else "rayanaqua")
      dataset=driver.CreateDataSource(output_path)
