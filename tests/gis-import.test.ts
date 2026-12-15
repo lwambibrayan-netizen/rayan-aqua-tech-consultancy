@@ -40,6 +40,17 @@ describe('GIS file import parsing', () => {
     expect(rows[0].properties.__sourceCrs).toBe('EPSG:32737');
   });
 
+  it('reads the CRS declaration from legacy GeoJSON before map reprojection', async () => {
+    const file = new File([JSON.stringify({
+      type: 'FeatureCollection',
+      crs: { type: 'name', properties: { name: 'urn:ogc:def:crs:EPSG::21037' } },
+      features: [{ type: 'Feature', properties: { name: 'Plot 1' }, geometry: { type: 'Point', coordinates: [550000, 9630000] } }]
+    })], 'survey.geojson', { type: 'application/geo+json' });
+    const rows = await parseGisImportFile(file);
+    expect(rows[0].geometry.coordinates).toEqual([550000, 9630000]);
+    expect(rows[0].properties.__sourceCrs).toBe('EPSG:21037');
+  });
+
   it('rejects malformed coordinate rows rather than importing misplaced points', async () => {
     const file = new File(['name,lon,lat\nBad,550000,9630000\n'], 'bad.csv');
     await expect(parseGisImportFile(file)).rejects.toThrow(/invalid coordinates for EPSG:4326/);
