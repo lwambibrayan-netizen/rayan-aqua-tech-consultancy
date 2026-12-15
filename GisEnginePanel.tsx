@@ -4,6 +4,7 @@ import L from 'leaflet';
 import * as turf from '@turf/turf';
 import 'leaflet/dist/leaflet.css';
 import { api } from './client';
+import { parseGisImportFile } from './gis-import';
 import { Download, FileUp, Layers3, MapPin, MousePointer2, Pentagon, Route, Save, Trash2, Waves, Ruler, LocateFixed, Mountain, FolderOpen, Plus, Copy } from 'lucide-react';
 
 type GisServerStatus = {
@@ -572,11 +573,13 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
   async function importFile(file?: File) {
     if (!file) return;
     try {
-      const parsed = JSON.parse(await file.text());
-      const imported = fromGeoJSON(parsed);
+      const parsed = await parseGisImportFile(file);
+      const imported = fromGeoJSON({ type: 'FeatureCollection', features: parsed });
       if (!imported.length) throw new Error('No supported Point, LineString or Polygon features were found.');
-      setFeatures(rows => [...rows, ...imported]); setMessage('Imported ' + imported.length + ' GeoJSON features.');
-    } catch (error) { setMessage(error instanceof Error ? error.message : 'Could not read GeoJSON.'); }
+      setFeatures(rows => [...rows, ...imported]);
+      const format = file.name.toLowerCase().split('.').pop()?.toUpperCase() || 'GIS';
+      setMessage('Imported ' + imported.length + ' ' + format + ' feature(s). Review the layer attributes and save the active GIS draft to retain them.');
+    } catch (error) { setMessage(error instanceof Error ? error.message : 'Could not read this GIS file.'); }
     if (fileRef.current) fileRef.current.value = '';
   }
   function exportFile() {
@@ -833,7 +836,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
         <div className="gis-tool-group">
           <button className="secondary-button" onClick={() => setShowSatellite(v => !v)}><Layers3 size={15}/>{showSatellite ? 'Street map' : 'Satellite'}</button>
           <button className="secondary-button" onClick={() => fileRef.current?.click()}><FileUp size={15}/> Import</button>
-          <input ref={fileRef} type="file" accept=".geojson,.json,application/geo+json,application/json" hidden onChange={e => importFile(e.target.files?.[0])}/>
+          <input ref={fileRef} type="file" accept=".geojson,.json,.csv,.kml,.kmz,application/geo+json,application/json,text/csv,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz" hidden onChange={e => importFile(e.target.files?.[0])}/>
           <button className="secondary-button" onClick={exportFile} disabled={!features.length}><Download size={15}/> Export</button>
           <button className="primary-button" onClick={save}><Save size={15}/> Save layers</button>
         </div>
