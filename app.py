@@ -413,7 +413,10 @@ class Handler(BaseHTTPRequestHandler):
        shp=[os.path.join(temp,n) for n in os.listdir(temp) if n.lower().endswith(".shp")]
        if not shp: raise ValueError("The ZIP must contain a .shp file and its matching .shx/.dbf files.")
        if len(shp)>1: raise ValueError("Upload one Shapefile dataset per ZIP so each dataset becomes its own GIS layer.")
-       if not any(n.lower().endswith(".prj") for n in os.listdir(temp)): raise ValueError("The Shapefile is missing its .prj CRS definition; include the .prj file.")
+       stem=os.path.splitext(os.path.basename(shp[0]))[0].lower(); sidecars={os.path.splitext(n)[0].lower():os.path.splitext(n)[1].lower() for n in os.listdir(temp)}
+       required={".shx",".dbf",".prj"}; present={ext for base,ext in sidecars.items() if base==stem}
+       missing=required-present
+       if missing: raise ValueError("The Shapefile ZIP is missing matching sidecar(s): "+", ".join(sorted(missing))+". Include .shp, .shx, .dbf and .prj files with the same base name.")
        vector_path=shp[0]
       else: vector_path=path
       dataset=ogr.Open(vector_path,0)
