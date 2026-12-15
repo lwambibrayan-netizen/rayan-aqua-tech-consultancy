@@ -490,7 +490,7 @@ class Handler(BaseHTTPRequestHandler):
         if name.lower().endswith((".shp",".shx",".dbf",".prj",".cpg")): archive.write(os.path.join(temp,name),name)
       output_file=zip_path; filename="rayanaqua-gis-shapefile.zip"; mime="application/zip"
      exported=open(output_file,"rb").read()
-     if len(exported)>6000000: raise ValueError("The export exceeds the 6 MB download limit. Export fewer features or split the layer.")
+     if len(exported)>3000000: raise ValueError("The export exceeds the 3 MB transfer limit. Export fewer features or split the layer.")
      send(self,200,{"fileName":filename,"mimeType":mime,"fileBase64":base64.b64encode(exported).decode("ascii"),"featureCount":len(rows),"crs":"EPSG:4326"})
    elif op == "/crs/transform":
     source_code=str(b.get("sourceCrs","")).strip(); target_code=str(b.get("targetCrs","EPSG:4326")).strip()
