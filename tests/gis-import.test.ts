@@ -15,6 +15,13 @@ describe('GIS file import parsing', () => {
     expect(rows[1].properties.name).toBe('Tank, North');
   });
 
+  it('keeps explicit longitude/latitude CSV coordinates in WGS 84 even when a projected CRS is selected', async () => {
+    const file = new File(['Name,Longitude,Latitude\\nIntake,38.5,-3.2\\n'], 'geographic.csv');
+    const rows = await parseGisImportFile(file, 'EPSG:21037');
+    expect(rows[0].geometry.coordinates).toEqual([38.5, -3.2]);
+    expect(rows[0].properties.__sourceCrs).toBe('EPSG:4326');
+  });
+
   it('supports semicolon-delimited CSV files', async () => {
     const file = new File(['id;lon;lat\nP1;38.5;-3.2\n'], 'points.csv');
     const rows = await parseGisImportFile(file);
