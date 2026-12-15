@@ -363,8 +363,8 @@ class Handler(BaseHTTPRequestHandler):
       if ds is None: raise ValueError("GDAL could not open this GeoTIFF.")
       projection=ds.GetProjection()
       if not projection: raise ValueError("This GeoTIFF has no CRS. Assign its correct CRS before importing.")
-      source=ogr.osr.SpatialReference(); source.ImportFromWkt(projection)
-      target=ogr.osr.SpatialReference(); target.ImportFromEPSG(4326)
+      source=osr.SpatialReference(); source.ImportFromWkt(projection)
+      target=osr.SpatialReference(); target.ImportFromEPSG(4326)
       source.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER); target.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
       transform=osr.CoordinateTransformation(source,target)
       gt=ds.GetGeoTransform(); width=ds.RasterXSize; height=ds.RasterYSize
@@ -373,7 +373,8 @@ class Handler(BaseHTTPRequestHandler):
       west=min(p[0] for p in points); east=max(p[0] for p in points); south=min(p[1] for p in points); north=max(p[1] for p in points)
       if not all(math.isfinite(v) for v in (west,east,south,north)) or east<=west or north<=south: raise ValueError("GeoTIFF georeferencing could not be transformed to WGS 84.")
       preview=os.path.join(temp,"preview.png")
-      gdal.Translate(preview,ds,format="PNG",width=512,height=max(1,int(512*height/max(width,1))),bandList=[1],scaleParams=[[float(ds.GetRasterBand(1).GetMinimum() or 0),float(ds.GetRasterBand(1).GetMaximum() or 255),0,255]])
+      raster_band=ds.GetRasterBand(1); stats=raster_band.ComputeRasterMinMax(0); preview_width=min(512,width); preview_height=max(1,min(512,int(height*preview_width/max(width,1))))
+      gdal.Translate(preview,ds,format="PNG",width=preview_width,height=preview_height,bandList=[1],scaleParams=[[float(stats[0]),float(stats[1]) if stats[1]>stats[0] else float(stats[0])+1,0,255]])
       ds=None
       image=base64.b64encode(open(preview,"rb").read()).decode("ascii")
       send(self,200,{"kind":"raster","rasterLayer":{"id":uuid.uuid4().hex,"name":filename,"crs":"EPSG:4326","sourceCrs":source.GetAuthorityCode(None) or projection,"bounds":[[south,west],[north,east]],"imageDataUrl":"data:image/png;base64,"+image,"width":width,"height":height,"bands":1,"sourceType":"GeoTIFF"}})
@@ -394,18 +395,18 @@ class Handler(BaseHTTPRequestHandler):
       else: vector_path=path
       dataset=ogr.Open(vector_path,0)
       if dataset is None: raise ValueError("GDAL/OGR could not open this vector dataset.")
-      target=ogr.osr.SpatialReference(); target.ImportFromEPSG(4326); target.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
+      target=osr.SpatialReference(); target.ImportFromEPSG(4326); target.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
       features=[]; source_crs_names=[]
-      def add_geometry(geometry,properties,layer_name,fid):
+      def add_geometry(geometry,properties,layer_name,fid,srs):
        if geometry is None or geometry.IsEmpty(): return
        geom_name=geometry.GetGeometryName().upper()
        if geom_name in ("MULTIPOINT","MULTILINESTRING","MULTIPOLYGON","GEOMETRYCOLLECTION"):
-        for child_index in range(geometry.GetGeometryCount()): add_geometry(geometry.GetGeometryRef(child_index),properties,layer_name,str(fid)+"_"+str(child_index))
+        for child_index in range(geometry.GetGeometryCount()): add_geometry(geometry.GetGeometryRef(child_index),properties,layer_name,str(fid)+"_"+str(child_index),srs)
         return
        mapping={"POINT":"Point","LINESTRING":"LineString","LINEARRING":"LineString","POLYGON":"Polygon"}
        kind=mapping.get(geom_name)
        if not kind: return
-       clone=geometry.Clone()
+       clone=geometry.Clone(); clone.AssignSpatialReference(srs)
        if clone.TransformTo(target)!=0: raise ValueError("A vector feature could not be reprojected to WGS 84.")
        parsed=json.loads(clone.ExportToJson())
        features.append({"type":"Feature","id":str(fid),"geometry":parsed,"properties":{**properties,"source_layer":layer_name}})
@@ -418,7 +419,7 @@ class Handler(BaseHTTPRequestHandler):
         definition=layer.GetLayerDefn(); props={}
         for field_index in range(definition.GetFieldCount()):
          field=definition.GetFieldDefn(field_index); props[field.GetName()]=item.GetField(field_index)
-        add_geometry(item.GetGeometryRef(),props,layer.GetName(),item.GetFID())
+        add_geometry(item.GetGeometryRef(),props,layer.GetName(),item.GetFID(),srs)
         if len(features)>10000: raise ValueError("Vector import is limited to 10,000 features per file.")
       dataset=None
       send(self,200,{"kind":"vector","sourceCrs":sorted(set(source_crs_names)),"targetCrs":"EPSG:4326","featureCollection":{"type":"FeatureCollection","features":features},"featureCount":len(features)})
