@@ -26,9 +26,23 @@ describe('GIS file import parsing', () => {
     await expect(parseGisImportFile(file)).rejects.toThrow(/projected Easting\/Northing/);
   });
 
+  it('accepts Arc 1960 / UTM 37S Easting and Northing when the CRS is explicitly selected', async () => {
+    const file = new File(['Asset,Easting,Northing,Diameter_mm\\nMain,550000,9630000,200\\n'], 'survey.csv');
+    const rows = await parseGisImportFile(file, 'EPSG:21037');
+    expect(rows[0].geometry.coordinates).toEqual([550000, 9630000]);
+    expect(rows[0].properties).toMatchObject({ Diameter_mm: '200', __sourceCrs: 'EPSG:21037' });
+  });
+
+  it('accepts projected X/Y CSV coordinates only with an explicit projected CRS', async () => {
+    const file = new File(['Name,X,Y\\nJ1,550000,9630000\\n'], 'xy.csv');
+    const rows = await parseGisImportFile(file, 'EPSG:32737');
+    expect(rows[0].geometry.coordinates).toEqual([550000, 9630000]);
+    expect(rows[0].properties.__sourceCrs).toBe('EPSG:32737');
+  });
+
   it('rejects malformed coordinate rows rather than importing misplaced points', async () => {
     const file = new File(['name,lon,lat\nBad,550000,9630000\n'], 'bad.csv');
-    await expect(parseGisImportFile(file)).rejects.toThrow(/invalid WGS84/);
+    await expect(parseGisImportFile(file)).rejects.toThrow(/invalid coordinates for EPSG:4326/);
   });
 
   it('reports unsupported formats clearly', async () => {
