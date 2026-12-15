@@ -598,7 +598,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
       if (sourceCrs !== 'EPSG:4326') {
         setMessage('Transforming ' + parsed.length + ' feature(s) from ' + sourceCrs + ' to the GIS map CRS using PyQGIS…');
         const transformed = await api.post('/api/gis/crs/transform', {
-          sourceCrs, targetCrs: 'EPSG:4326',
+          sourceCrs, targetCrs: 'EPSG:4326', projectId,
           features: clean.map(feature => ({ type: feature.geometry.type, coordinates: feature.geometry.coordinates }))
         });
         const rows = transformed.data?.transformedFeatures;
