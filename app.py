@@ -293,7 +293,54 @@ class Handler(BaseHTTPRequestHandler):
    cad_grid=terrain_grid(dem,32,epsg); grid_count=len(cad_grid["elevationsM"])
    if grid_count!=cad_grid["width"]*cad_grid["height"] or cad_grid["cellSizeX"]<=0 or cad_grid["cellSizeY"]<=0:raise RuntimeError("CAD terrain-grid self-test failed its dimensions or cell-size checks.")
    if sum(value is not None for value in cad_grid["elevationsM"])<4:raise RuntimeError("CAD terrain-grid self-test found insufficient valid elevation samples.")
-   report={"status":"passed","dem_source":"Copernicus DEM GLO-"+str(res),"resolution_m":res,"crs":"EPSG:"+str(epsg),"contour_features":len(contour_result["features"]),"slope_mean_degrees":slope_result["mean_slope_degrees"],"profile_sample_count":profile_result["sample_count"],"profile_valid_samples":profile_result["valid_sample_count"],"profile_min_elevation_m":profile_result["minimum_elevation_m"],"profile_max_elevation_m":profile_result["maximum_elevation_m"],"cad_grid_width":cad_grid["width"],"cad_grid_height":cad_grid["height"],"cad_grid_valid_samples":sum(value is not None for value in cad_grid["elevationsM"]),"cad_grid_crs":"EPSG:"+str(epsg),"cad_grid_vertical_datum":cad_grid["verticalDatum"]}
+   with tempfile.TemporaryDirectory(prefix="gis-io-selftest-",dir=folder) as io_dir:
+    wgs=osr.SpatialReference(); wgs.ImportFromEPSG(4326); wgs.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
+    gpkg_path=os.path.join(io_dir,"sample.gpkg")
+    gpkg_ds=ogr.GetDriverByName("GPKG").CreateDataSource(gpkg_path)
+    gpkg_layer=gpkg_ds.CreateLayer("survey_points",wgs,ogr.wkbPoint)
+    gpkg_layer.CreateField(ogr.FieldDefn("asset_name",ogr.OFTString)); gpkg_layer.CreateField(ogr.FieldDefn("diameter_mm",ogr.OFTInteger))
+    gpkg_feature=ogr.Feature(gpkg_layer.GetLayerDefn()); gpkg_feature.SetField("asset_name","Intake"); gpkg_feature.SetField("diameter_mm",200)
+    gpkg_geometry=ogr.Geometry(ogr.wkbPoint); gpkg_geometry.AddPoint_2D(38.5,-3.4); gpkg_geometry.AssignSpatialReference(wgs); gpkg_feature.SetGeometry(gpkg_geometry); gpkg_layer.CreateFeature(gpkg_feature)
+    gpkg_feature=None; gpkg_ds=None
+    gpkg_check=ogr.Open(gpkg_path,0)
+    gpkg_count=gpkg_check.GetLayerByName("survey_points").GetFeatureCount() if gpkg_check else 0
+    gpkg_check=None
+    if gpkg_count!=1: raise RuntimeError("GIS GeoPackage round-trip self-test failed.")
+    shp_dir=os.path.join(io_dir,"shp"); os.makedirs(shp_dir)
+    shp_ds=ogr.GetDriverByName("ESRI Shapefile").CreateDataSource(shp_dir)
+    shp_layer=shp_ds.CreateLayer("roads",wgs,ogr.wkbLineString); shp_layer.CreateField(ogr.FieldDefn("road_name",ogr.OFTString))
+    shp_feature=ogr.Feature(shp_layer.GetLayerDefn()); shp_feature.SetField("road_name","Access road")
+    shp_geometry=ogr.Geometry(ogr.wkbLineString); shp_geometry.AddPoint_2D(38.5,-3.4); shp_geometry.AddPoint_2D(38.501,-3.401); shp_geometry.AssignSpatialReference(wgs); shp_feature.SetGeometry(shp_geometry); shp_layer.CreateFeature(shp_feature)
+    shp_feature=None; shp_ds=None
+    sidecars={os.path.splitext(name)[1].lower() for name in os.listdir(shp_dir)}
+    if not {".shp",".shx",".dbf",".prj"}.issubset(sidecars): raise RuntimeError("GIS Shapefile export omitted required sidecars.")
+    shp_zip=os.path.join(io_dir,"roads.zip")
+    with zipfile.ZipFile(shp_zip,"w",zipfile.ZIP_DEFLATED) as archive:
+     for name in os.listdir(shp_dir): archive.write(os.path.join(shp_dir,name),name)
+    shp_extract=os.path.join(io_dir,"shp-extract"); os.makedirs(shp_extract)
+    with zipfile.ZipFile(shp_zip) as archive: archive.extractall(shp_extract)
+    shp_check=ogr.Open(os.path.join(shp_extract,"roads.shp"),0)
+    shp_count=shp_check.GetLayer().GetFeatureCount() if shp_check else 0
+    shp_check=None
+    if shp_count!=1: raise RuntimeError("GIS Shapefile ZIP round-trip self-test failed.")
+    tif_path=os.path.join(io_dir,"sample.tif")
+    tif_driver=gdal.GetDriverByName("GTiff"); tif_ds=tif_driver.Create(tif_path,4,4,1,gdal.GDT_Float32)
+    tif_ds.SetGeoTransform((38.5,0.0001,0,-3.39,0,-0.0001)); tif_ds.SetProjection(wgs.ExportToWkt())
+    tif_ds.GetRasterBand(1).WriteArray(np.arange(16,dtype=np.float32).reshape((4,4))); tif_ds=None
+    tif_check=gdal.Open(tif_path,gdal.GA_ReadOnly)
+    tif_warp=gdal.Warp("",tif_check,format="MEM",dstSRS="EPSG:4326",outputBounds=(38.5,-3.3904,38.5004,-3.39),width=16,height=16,resampleAlg="bilinear")
+    if tif_warp is None: raise RuntimeError("GIS GeoTIFF reprojection self-test failed.")
+    tif_preview=os.path.join(io_dir,"sample.png"); tif_stats=tif_warp.GetRasterBand(1).ComputeRasterMinMax(0)
+    gdal.Translate(tif_preview,tif_warp,format="PNG",bandList=[1],scaleParams=[[tif_stats[0],tif_stats[1] if tif_stats[1]>tif_stats[0] else tif_stats[0]+1,0,255]])
+    tif_warp=None; tif_check=None
+    if not os.path.isfile(tif_preview): raise RuntimeError("GIS GeoTIFF preview self-test failed.")
+    arc1960=osr.SpatialReference()
+    if arc1960.ImportFromEPSG(21037)!=0: raise RuntimeError("Arc 1960 / UTM 37S CRS is unavailable in PROJ.")
+    arc1960.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
+    test_point=ogr.Geometry(ogr.wkbPoint); test_point.AddPoint_2D(38.5,-3.4); test_point.AssignSpatialReference(wgs)
+    if test_point.TransformTo(arc1960)!=0 or not (100000<test_point.GetX()<900000 and 0<test_point.GetY()<10000000): raise RuntimeError("Arc 1960 / UTM 37S coordinate transform self-test failed.")
+    gis_io={"status":"passed","geopackage_features":gpkg_count,"shapefile_zip_features":shp_count,"geotiff_preview":"passed","arc1960_utm_37s_transform":"passed"}
+   report={"status":"passed","dem_source":"Copernicus DEM GLO-"+str(res),"resolution_m":res,"crs":"EPSG:"+str(epsg),"contour_features":len(contour_result["features"]),"slope_mean_degrees":slope_result["mean_slope_degrees"],"profile_sample_count":profile_result["sample_count"],"profile_valid_samples":profile_result["valid_sample_count"],"profile_min_elevation_m":profile_result["minimum_elevation_m"],"profile_max_elevation_m":profile_result["maximum_elevation_m"],"cad_grid_width":cad_grid["width"],"cad_grid_height":cad_grid["height"],"cad_grid_valid_samples":sum(value is not None for value in cad_grid["elevationsM"]),"cad_grid_crs":"EPSG:"+str(epsg),"cad_grid_vertical_datum":cad_grid["verticalDatum"],"gis_io":gis_io}
    print("PYQGIS_SELF_TEST "+json.dumps(report),flush=True)
    send(self,200,report)
   else:send(self,404,{"error":"Not found"})
