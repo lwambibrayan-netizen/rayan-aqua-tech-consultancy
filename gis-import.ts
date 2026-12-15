@@ -94,12 +94,15 @@ function parseKml(text: string): ImportedGisFeature[] {
     descendants(placemark, 'Point').forEach(node => add(name, 'Point', coordinatePairs(descendants(node, 'coordinates')[0] || node)[0], properties));
     descendants(placemark, 'LineString').forEach(node => add(name, 'LineString', coordinatePairs(descendants(node, 'coordinates')[0] || node), properties));
     descendants(placemark, 'Polygon').forEach(node => {
-      const outer = descendants(node, 'outerBoundaryIs')[0] || node;
-      const ring = descendants(outer, 'coordinates')[0];
-      if (ring) {
-        const coords = coordinatePairs(ring);
-        if (coords.length >= 3) { if (JSON.stringify(coords[0]) !== JSON.stringify(coords[coords.length - 1])) coords.push(coords[0]); add(name, 'Polygon', [coords], properties); }
-      }
+      const boundaryNodes = [descendants(node, 'outerBoundaryIs')[0] || node, ...descendants(node, 'innerBoundaryIs')];
+      const rings = boundaryNodes.map(boundary => {
+        const coordinates = descendants(boundary, 'coordinates')[0];
+        if (!coordinates) return [];
+        const ring = coordinatePairs(coordinates);
+        if (ring.length >= 3 && JSON.stringify(ring[0]) !== JSON.stringify(ring[ring.length - 1])) ring.push(ring[0]);
+        return ring;
+      }).filter(ring => ring.length >= 4);
+      if (rings.length) add(name, 'Polygon', rings, properties);
     });
   });
   if (!output.length) throw new Error('No supported KML Point, LineString or Polygon placemarks were found.');
