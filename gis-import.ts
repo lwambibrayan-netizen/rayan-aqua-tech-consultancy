@@ -38,13 +38,15 @@ function parseCsv(text: string, sourceCrs: string): ImportedGisFeature[] {
   if (rows.length < 2) throw new Error('CSV must contain a header row and at least one data row.');
   const headers = rows[0].map(value => value.trim().toLowerCase().replace(/[\s_-]+/g, ''));
   const find = (names: string[]) => headers.findIndex(header => names.includes(header));
-  const lonIndex = find(['longitude', 'lon', 'long', 'x', 'lng']);
-  const latIndex = find(['latitude', 'lat', 'y']);
+  let lonIndex = find(['longitude', 'lon', 'long', 'x', 'lng']);
+  let latIndex = find(['latitude', 'lat', 'y']);
   if (lonIndex < 0 || latIndex < 0) {
     const east = find(['easting', 'east', 'utm_easting']);
     const north = find(['northing', 'north', 'utm_northing']);
-    if (east >= 0 && north >= 0 && sourceCrs === 'EPSG:4326') throw new Error('This CSV contains projected Easting/Northing coordinates. Select the correct Arc 1960 or WGS 84 UTM zone before importing.');
-    throw new Error('CSV coordinate columns were not detected. Include longitude/latitude or X/Y columns.');
+    if (east >= 0 && north >= 0) {
+      if (sourceCrs === 'EPSG:4326') throw new Error('This CSV contains projected Easting/Northing coordinates. Select the correct Arc 1960 or WGS 84 UTM zone before importing.');
+      lonIndex = east; latIndex = north;
+    } else throw new Error('CSV coordinate columns were not detected. Include longitude/latitude or X/Y columns.');
   }
   if (sourceCrs !== 'EPSG:4326' && (lonIndex < 0 || latIndex < 0)) throw new Error('For projected CSV coordinates, include X/Y or Easting/Northing columns and select the source CRS.');
   const nameIndex = find(['name', 'id', 'label', 'pointname', 'assetid']);
