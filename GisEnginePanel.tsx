@@ -710,7 +710,10 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
       let geometry = '';
       if (feature.type === 'Point') geometry = '<Point><coordinates>' + coordinates(feature.coordinates) + '</coordinates></Point>';
       else if (feature.type === 'LineString') geometry = '<LineString><coordinates>' + coordinates(feature.coordinates) + '</coordinates></LineString>';
-      else geometry = '<Polygon><outerBoundaryIs><LinearRing><coordinates>' + coordinates((feature.coordinates as number[][][])[0]) + '</coordinates></LinearRing></outerBoundaryIs></Polygon>';
+      else {
+        const rings = feature.coordinates as number[][][];
+        geometry = '<Polygon>' + rings.map((ring,index) => '<' + (index === 0 ? 'outerBoundaryIs' : 'innerBoundaryIs') + '><LinearRing><coordinates>' + coordinates(ring) + '</coordinates></LinearRing></' + (index === 0 ? 'outerBoundaryIs' : 'innerBoundaryIs') + '>').join('') + '</Polygon>';
+      }
       return '<Placemark><name>' + xml(feature.name) + '</name><ExtendedData>' + Object.entries(props).map(([key,value]) => '<Data name="' + xml(key) + '"><value>' + xml(typeof value === 'string' ? value : JSON.stringify(value)) + '</value></Data>').join('') + '</ExtendedData>' + geometry + '</Placemark>';
     }).join('');
     return '<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document>' + placemarks + '</Document></kml>';
