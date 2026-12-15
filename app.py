@@ -306,17 +306,18 @@ class Handler(BaseHTTPRequestHandler):
     gpkg_count=gpkg_check.GetLayerByName("survey_points").GetFeatureCount() if gpkg_check else 0
     gpkg_check=None
     if gpkg_count!=1: raise RuntimeError("GIS GeoPackage round-trip self-test failed.")
-    shp_dir=os.path.join(io_dir,"shp"); os.makedirs(shp_dir)
-    shp_ds=ogr.GetDriverByName("ESRI Shapefile").CreateDataSource(shp_dir)
+    shp_path=os.path.join(io_dir,"roads.shp")
+    shp_ds=ogr.GetDriverByName("ESRI Shapefile").CreateDataSource(shp_path)
     shp_layer=shp_ds.CreateLayer("roads",wgs,ogr.wkbLineString); shp_layer.CreateField(ogr.FieldDefn("road_name",ogr.OFTString))
     shp_feature=ogr.Feature(shp_layer.GetLayerDefn()); shp_feature.SetField("road_name","Access road")
     shp_geometry=ogr.Geometry(ogr.wkbLineString); shp_geometry.AddPoint_2D(38.5,-3.4); shp_geometry.AddPoint_2D(38.501,-3.401); shp_geometry.AssignSpatialReference(wgs); shp_feature.SetGeometry(shp_geometry); shp_layer.CreateFeature(shp_feature)
     shp_feature=None; shp_ds=None
-    sidecars={os.path.splitext(name)[1].lower() for name in os.listdir(shp_dir)}
+    shp_files=[name for name in os.listdir(io_dir) if name.lower().startswith("roads.")]
+    sidecars={os.path.splitext(name)[1].lower() for name in shp_files}
     if not {".shp",".shx",".dbf",".prj"}.issubset(sidecars): raise RuntimeError("GIS Shapefile export omitted required sidecars.")
     shp_zip=os.path.join(io_dir,"roads.zip")
     with zipfile.ZipFile(shp_zip,"w",zipfile.ZIP_DEFLATED) as archive:
-     for name in os.listdir(shp_dir): archive.write(os.path.join(shp_dir,name),name)
+     for name in shp_files: archive.write(os.path.join(io_dir,name),name)
     shp_extract=os.path.join(io_dir,"shp-extract"); os.makedirs(shp_extract)
     with zipfile.ZipFile(shp_zip) as archive: archive.extractall(shp_extract)
     shp_check=ogr.Open(os.path.join(shp_extract,"roads.shp"),0)
