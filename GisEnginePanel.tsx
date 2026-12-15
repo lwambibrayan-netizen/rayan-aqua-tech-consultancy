@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CircleMarker, MapContainer, Polygon, Polyline, TileLayer, WMSTileLayer, useMap, useMapEvents } from 'react-leaflet';
+import { CircleMarker, ImageOverlay, MapContainer, Polygon, Polyline, TileLayer, WMSTileLayer, useMap, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
 import * as turf from '@turf/turf';
 import 'leaflet/dist/leaflet.css';
@@ -158,7 +158,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
   projectId: string; projectTitle?: string; initialData?: any; hydraulicNetwork?: any; hydraulicSimulation?: any;
   onSave: (data: any) => void | Promise<void>; onSendToEpanet?: (features: any[], metadata?: any) => void;
 }) {
-  const [features, setFeatures] = useState<Feature[]>([]);
+  const [features, setFeatures] = useState<Feature[]>([]);\n  const [rasterLayers, setRasterLayers] = useState<any[]>([]);
   const [drafts, setDrafts] = useState<any[]>([]);
   const [activeDraftId, setActiveDraftId] = useState('');
   const [draftMetadata, setDraftMetadata] = useState<any>(initialData?.epanetMetadata || null);
@@ -242,7 +242,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
       if (rows.length) {
         const latest = rows[0];
         setActiveDraftId(latest.draftId);
-        setFeatures(fromGeoJSON(latest.data));
+        setFeatures(fromGeoJSON(latest.data));\n        setRasterLayers(Array.isArray(latest.data?.rasterLayers) ? latest.data.rasterLayers : []);
         lastSavedDataRef.current = JSON.stringify(latest.data);
         setMessage('Opened most recently saved GIS draft: ' + latest.name);
       } else if (initialData) {
@@ -590,6 +590,27 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
   async function importFile(file?: File) {
     if (!file) return;
     try {
+      const extension = file.name.toLowerCase().split('.').pop() || '';
+      if (['zip','gpkg','tif','tiff'].includes(extension)) {
+        if (file.size > 6 * 1024 * 1024) throw new Error('This GIS import route currently accepts files up to 6 MB. Split or simplify larger datasets before importing.');
+        setMessage('Reading ' + file.name + ' with the PyQGIS/GDAL import service…');
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        let binary = '';
+        for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, Math.min(offset + 0x8000, bytes.length)));
+        const response = await api.post('/api/gis/import', { projectId, fileName: file.name, fileBase64: btoa(binary) });
+        if (response.data?.kind === 'raster' && response.data.rasterLayer) {
+          setRasterLayers(rows => [...rows, response.data.rasterLayer]);
+          setMessage('Imported and displayed georeferenced GeoTIFF raster "' + file.name + '". Its CRS was transformed to WGS 84 for map placement. Save the active GIS draft to retain this raster layer.');
+        } else if (response.data?.kind === 'vector' && response.data.featureCollection) {
+          const imported = fromGeoJSON(response.data.featureCollection);
+          if (!imported.length) throw new Error('No supported vector features were found in this dataset.');
+          const sourceCrs = (response.data.sourceCrs || []).join('; ');
+          const tagged = imported.map(feature => ({ ...feature, properties: { ...feature.properties, source_crs: sourceCrs || 'dataset CRS' } }));
+          setFeatures(rows => [...rows, ...tagged]);
+          setMessage('Imported and plotted ' + tagged.length + ' vector feature(s) from ' + file.name + '. Attributes and source layers were retained; coordinates are now WGS 84. Save the active GIS draft.');
+        } else throw new Error('PyQGIS returned an unrecognised GIS import response.');
+        return;
+      }
       const parsed = await parseGisImportFile(file, selectedImportCrs);
       const sourceCrs = String(parsed[0]?.properties?.__sourceCrs || 'EPSG:4326');
       const clean = parsed.map(feature => ({ ...feature, properties: { ...Object.fromEntries(Object.entries(feature.properties || {}).filter(([key]) => key !== '__sourceCrs')), source_crs: sourceCrs } }));
@@ -690,7 +711,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
     setMessage('Exported GIS features and attributes as KMZ in WGS 84.');
   }
   function draftData() {
-    return { format: 'GeoJSON', crs: 'OGC:CRS84 (longitude, latitude)', featureCollection: { type: 'FeatureCollection', features: features.map(featureToGeoJSON) }, epanetMetadata: draftMetadata || (hydraulicNetwork ? { settings: hydraulicNetwork.settings, inpExtras: hydraulicNetwork.inpExtras } : undefined), savedAt: new Date().toISOString() };
+    return { format: 'GeoJSON', crs: 'OGC:CRS84 (longitude, latitude)', featureCollection: { type: 'FeatureCollection', features: features.map(featureToGeoJSON) }, rasterLayers, epanetMetadata: draftMetadata || (hydraulicNetwork ? { settings: hydraulicNetwork.settings, inpExtras: hydraulicNetwork.inpExtras } : undefined), savedAt: new Date().toISOString() };
   }
   async function createDraft(copyCurrent = false) {
     const draftName = draftNameInput.trim() || 'GIS draft ' + (drafts.length + 1);
@@ -937,7 +958,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
         <div className="gis-tool-group">
           <button className="secondary-button" onClick={() => setShowSatellite(v => !v)}><Layers3 size={15}/>{showSatellite ? 'Street map' : 'Satellite'}</button>
           <button className="secondary-button" onClick={() => fileRef.current?.click()}><FileUp size={15}/> Import</button>
-          <input ref={fileRef} type="file" accept=".geojson,.json,.csv,.kml,.kmz,application/geo+json,application/json,text/csv,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz" hidden onChange={e => importFile(e.target.files?.[0])}/>
+          <input ref={fileRef} type="file" accept=".geojson,.json,.csv,.kml,.kmz,.zip,.gpkg,.tif,.tiff,application/geo+json,application/json,text/csv,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz,application/geopackage+sqlite3,image/tiff" hidden onChange={e => importFile(e.target.files?.[0])}/>
           <button className="secondary-button" onClick={exportFile} disabled={!features.length}><Download size={15}/> Export</button>
           <button className="primary-button" onClick={save}><Save size={15}/> Save layers</button>
         </div>
@@ -996,7 +1017,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
         <div className="gis-map-wrap">
           <MapContainer center={defaultCenter} zoom={10} scrollWheelZoom style={{height: '100%', minHeight: 440, width: '100%'}}>
             {showSatellite ? <TileLayer attribution='Tiles &copy; Esri' url='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'/> : <TileLayer attribution='&copy; OpenStreetMap contributors' url='https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'/>}
-            {showQgisWms && serverStatus.projectReady && serverStatus.wmsUrl && selectedWmsLayer && <WMSTileLayer key={selectedWmsLayer} url={serverStatus.wmsUrl} layers={selectedWmsLayer} format="image/png" transparent={true} version="1.3.0" attribution="QGIS Server"/>}
+            {rasterLayers.map(layer => <ImageOverlay key={layer.id} url={layer.imageDataUrl} bounds={layer.bounds} opacity={0.72} />)}\n            {showQgisWms && serverStatus.projectReady && serverStatus.wmsUrl && selectedWmsLayer && <WMSTileLayer key={selectedWmsLayer} url={serverStatus.wmsUrl} layers={selectedWmsLayer} format="image/png" transparent={true} version="1.3.0" attribution="QGIS Server"/>}
             <MapClick mode={mode} onPoint={addPoint} onLinePoint={addLinePoint} onPolygonPoint={addPolygonPoint}/>
             <RefitMap features={features}/>
             {features.filter(feature => !hiddenGisLayers.includes(feature.category)).map(feature => {
