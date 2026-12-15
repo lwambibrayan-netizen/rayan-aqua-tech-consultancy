@@ -693,7 +693,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
     try {
       setMessage('Preparing ' + (format === 'gpkg' ? 'GeoPackage' : 'Shapefile ZIP') + ' export with GDAL…');
       const response = await api.post('/api/gis/export', {
-        projectId, format,
+        projectId, format, targetCrs: selectedExportCrs,
         features: features.map(feature => ({ type: feature.type, coordinates: feature.coordinates, properties: { name: feature.name, category: feature.category, ...(feature.properties || {}) } }))
       });
       if (!response.data?.fileBase64 || !response.data?.fileName) throw new Error('PyQGIS returned an incomplete GIS export.');
