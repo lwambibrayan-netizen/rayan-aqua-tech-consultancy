@@ -42,7 +42,7 @@ function parseCsv(text: string, sourceCrs: string): ImportedGisFeature[] {
   const geographicLatIndex = find(['latitude', 'lat']);
   let lonIndex = geographicLonIndex >= 0 ? geographicLonIndex : find(['x']);
   let latIndex = geographicLatIndex >= 0 ? geographicLatIndex : find(['y']);
-  const coordinateCrs = geographicLonIndex >= 0 && geographicLatIndex >= 0 ? 'EPSG:4326' : sourceCrs;
+  const coordinateCrs = geographicLonIndex >= 0 && geographicLatIndex >= 0 ? (sourceCrs === 'EPSG:4210' ? 'EPSG:4210' : 'EPSG:4326') : sourceCrs;
   if (lonIndex < 0 || latIndex < 0) {
     const east = find(['easting', 'east', 'utmeasting']);
     const north = find(['northing', 'north', 'utmnorthing']);
