@@ -479,7 +479,7 @@ class Handler(BaseHTTPRequestHandler):
       keys=[]
       for row in items:
        for key in (row.get("properties") or {}):
-        clean=str(key)[:60]
+        clean=str(key)
         if clean and clean not in keys: keys.append(clean)
       if export_format=="shp": keys=keys[:200]
       field_map={}; field_types={}; used_names=set()
