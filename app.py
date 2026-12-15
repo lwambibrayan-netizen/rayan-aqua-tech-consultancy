@@ -423,6 +423,60 @@ class Handler(BaseHTTPRequestHandler):
         if len(features)>10000: raise ValueError("Vector import is limited to 10,000 features per file.")
       dataset=None
       send(self,200,{"kind":"vector","sourceCrs":sorted(set(source_crs_names)),"targetCrs":"EPSG:4326","featureCollection":{"type":"FeatureCollection","features":features},"featureCount":len(features)})
+   elif op == "/gis/export":
+    export_format=str(b.get("format","")).lower()
+    rows=b.get("features")
+    if export_format not in ("gpkg","shp") or not isinstance(rows,list) or not rows or len(rows)>10000: raise ValueError("Export requires 1 to 10,000 features and format gpkg or shp.")
+    with tempfile.TemporaryDirectory(prefix="gis-export-",dir=folder) as temp:
+     spatial=osr.SpatialReference(); spatial.ImportFromEPSG(4326); spatial.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
+     driver=ogr.GetDriverByName("GPKG" if export_format=="gpkg" else "ESRI Shapefile")
+     output_path=os.path.join(temp,"rayanaqua.gpkg" if export_format=="gpkg" else "rayanaqua")
+     dataset=driver.CreateDataSource(output_path)
+     if dataset is None: raise ValueError("GDAL could not create the requested GIS export.")
+     definitions={"Point":ogr.wkbPoint,"LineString":ogr.wkbLineString,"Polygon":ogr.wkbPolygon}
+     grouped={kind:[] for kind in definitions}
+     for row in rows:
+      if not isinstance(row,dict) or row.get("type") not in definitions or not isinstance(row.get("coordinates"),list): continue
+      grouped[row["type"]].append(row)
+     layer_names={"Point":"points","LineString":"lines","Polygon":"polygons"}
+     for kind,items in grouped.items():
+      if not items: continue
+      layer_name=layer_names[kind]
+      layer=dataset.CreateLayer(layer_name,spatial,definitions[kind])
+      if layer is None: raise ValueError("Could not create "+layer_name+" export layer.")
+      keys=[]
+      for row in items:
+       for key in (row.get("properties") or {}):
+        clean=str(key)[:60]
+        if clean and clean not in keys: keys.append(clean)
+      if export_format=="shp": keys=keys[:200]
+      for key in keys:
+       layer.CreateField(ogr.FieldDefn(key,ogr.OFTString))
+      definition=layer.GetLayerDefn()
+      for row in items:
+       geometry=ogr.CreateGeometryFromJson(json.dumps({"type":kind,"coordinates":row["coordinates"]}))
+       if geometry is None: raise ValueError("A feature geometry could not be encoded for export.")
+       geometry.AssignSpatialReference(spatial)
+       item=ogr.Feature(definition); item.SetGeometry(geometry)
+       props=row.get("properties") or {}
+       for key in keys:
+        value=props.get(key)
+        if value is not None: item.SetField(key,str(value) if isinstance(value,(dict,list)) else str(value))
+       if layer.CreateFeature(item)!=0: raise ValueError("A GIS feature could not be written to the export.")
+       item=None
+      layer=None
+     dataset=None
+     if export_format=="gpkg":
+      output_file=output_path; filename="rayanaqua-gis.gpkg"; mime="application/geopackage+sqlite3"
+     else:
+      zip_path=os.path.join(temp,"rayanaqua-gis-shapefile.zip")
+      with zipfile.ZipFile(zip_path,"w",zipfile.ZIP_DEFLATED) as archive:
+       for name in os.listdir(temp):
+        if name.lower().endswith((".shp",".shx",".dbf",".prj",".cpg")): archive.write(os.path.join(temp,name),name)
+      output_file=zip_path; filename="rayanaqua-gis-shapefile.zip"; mime="application/zip"
+     exported=open(output_file,"rb").read()
+     if len(exported)>6000000: raise ValueError("The export exceeds the 6 MB download limit. Export fewer features or split the layer.")
+     send(self,200,{"fileName":filename,"mimeType":mime,"fileBase64":base64.b64encode(exported).decode("ascii"),"featureCount":len(rows),"crs":"EPSG:4326"})
    elif op == "/crs/transform":
     source_code=str(b.get("sourceCrs","")).strip(); target_code=str(b.get("targetCrs","EPSG:4326")).strip()
     if not source_code or not target_code: raise ValueError("Select both the source and target coordinate reference systems.")
