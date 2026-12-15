@@ -188,6 +188,18 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
         catch (error) { return fail(error instanceof Error ? error.message : 'PyQGIS service check failed.', 502); }
       }
     }
+    if (path[0] === 'gis' && path[1] === 'crs' && path[2] === 'transform' && path.length === 3 && method === 'POST') {
+      const service = process.env.PYQGIS_API_URL; const key = process.env.PYQGIS_API_KEY;
+      if (!service || !key) return fail('PyQGIS coordinate transformation service is not configured.', 503);
+      const input = await bodyOf(request);
+      const sourceCrs = String(input.sourceCrs ?? '').trim(); const targetCrs = String(input.targetCrs ?? 'EPSG:4326').trim();
+      if (!sourceCrs || !targetCrs || !Array.isArray(input.features)) return fail('Source CRS, target CRS and feature coordinates are required.');
+      try {
+        const result = await upstreamJson(new URL('/crs/transform', service), { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` }, body: JSON.stringify({ sourceCrs, targetCrs, features: input.features, userId, projectId }) });
+        return json(result);
+      } catch (error) { return fail(error instanceof Error ? error.message : 'Coordinate transformation failed.', 502); }
+    }
+
     if (path[0] === 'gis' && path[1] === 'status' && method === 'GET') {
       const endpoint = process.env.QGIS_SERVER_URL;
       if (!endpoint) return json({ configured: false, connected: false, projectReady: false, service: 'QGIS Server', message: 'QGIS Server endpoint is not configured.' });
