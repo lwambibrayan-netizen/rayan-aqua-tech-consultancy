@@ -202,6 +202,18 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
         return json(result);
       } catch (error) { return fail(error instanceof Error ? error.message : 'GIS file import failed.', 502); }
     }
+    if (path[0] === 'gis' && path[1] === 'export' && path.length === 2 && method === 'POST') {
+      const service = process.env.PYQGIS_API_URL; const key = process.env.PYQGIS_API_KEY;
+      if (!service || !key) return fail('PyQGIS GIS export service is not configured.', 503);
+      const input = await bodyOf(request);
+      const projectId = String(input.projectId ?? '').trim();
+      if (!projectId || !(await projectOwned(projectId))) return fail('Project not found.', 404);
+      if (!Array.isArray(input.features) || input.features.length > 10000) return fail('Select up to 10,000 GIS features to export.');
+      try {
+        const result = await upstreamJson(new URL('/gis/export', service), { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` }, body: JSON.stringify({ format: input.format, features: input.features, userId, projectId }) });
+        return json(result);
+      } catch (error) { return fail(error instanceof Error ? error.message : 'GIS export failed.', 502); }
+    }
     if (path[0] === 'gis' && path[1] === 'crs' && path[2] === 'transform' && path.length === 3 && method === 'POST') {
       const service = process.env.PYQGIS_API_URL; const key = process.env.PYQGIS_API_KEY;
       if (!service || !key) return fail('PyQGIS coordinate transformation service is not configured.', 503);
