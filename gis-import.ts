@@ -43,6 +43,7 @@ function parseCsv(text: string, sourceCrs: string): ImportedGisFeature[] {
   let lonIndex = geographicLonIndex >= 0 ? geographicLonIndex : find(['x']);
   let latIndex = geographicLatIndex >= 0 ? geographicLatIndex : find(['y']);
   const coordinateCrs = geographicLonIndex >= 0 && geographicLatIndex >= 0 ? (sourceCrs === 'EPSG:4210' ? 'EPSG:4210' : 'EPSG:4326') : sourceCrs;
+  const isGeographicCrs = coordinateCrs === 'EPSG:4326' || coordinateCrs === 'EPSG:4210';
   if (lonIndex < 0 || latIndex < 0) {
     const east = find(['easting', 'east', 'utmeasting']);
     const north = find(['northing', 'north', 'utmnorthing']);
@@ -56,7 +57,7 @@ function parseCsv(text: string, sourceCrs: string): ImportedGisFeature[] {
   const output: ImportedGisFeature[] = [];
   rows.slice(1).forEach((row, index) => {
     const lon = Number(row[lonIndex]), lat = Number(row[latIndex]);
-    if (!Number.isFinite(lon) || !Number.isFinite(lat) || (coordinateCrs === 'EPSG:4326' && (Math.abs(lon) > 180 || Math.abs(lat) > 90))) {
+    if (!Number.isFinite(lon) || !Number.isFinite(lat) || (isGeographicCrs && (Math.abs(lon) > 180 || Math.abs(lat) > 90))) {
       throw new Error('CSV row ' + (index + 2) + ' has invalid coordinates for ' + coordinateCrs + '.');
     }
     const properties: Record<string, unknown> = {};
