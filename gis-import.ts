@@ -33,7 +33,7 @@ function csvRows(text: string): string[][] {
   return rows;
 }
 
-function parseCsv(text: string): ImportedGisFeature[] {
+function parseCsv(text: string, sourceCrs: string): ImportedGisFeature[] {
   const rows = csvRows(text);
   if (rows.length < 2) throw new Error('CSV must contain a header row and at least one data row.');
   const headers = rows[0].map(value => value.trim().toLowerCase().replace(/[\s_-]+/g, ''));
@@ -43,18 +43,20 @@ function parseCsv(text: string): ImportedGisFeature[] {
   if (lonIndex < 0 || latIndex < 0) {
     const east = find(['easting', 'east', 'utm_easting']);
     const north = find(['northing', 'north', 'utm_northing']);
-    if (east >= 0 && north >= 0) throw new Error('This CSV contains projected Easting/Northing coordinates. Select or convert its UTM/project CRS to WGS84 before importing; projected values must not be plotted as longitude/latitude.');
+    if (east >= 0 && north >= 0 && sourceCrs === 'EPSG:4326') throw new Error('This CSV contains projected Easting/Northing coordinates. Select the correct Arc 1960 or WGS 84 UTM zone before importing.');
     throw new Error('CSV coordinate columns were not detected. Include longitude/latitude or X/Y columns.');
   }
+  if (sourceCrs !== 'EPSG:4326' && (lonIndex < 0 || latIndex < 0)) throw new Error('For projected CSV coordinates, include X/Y or Easting/Northing columns and select the source CRS.');
   const nameIndex = find(['name', 'id', 'label', 'pointname', 'assetid']);
   const output: ImportedGisFeature[] = [];
   rows.slice(1).forEach((row, index) => {
     const lon = Number(row[lonIndex]), lat = Number(row[latIndex]);
-    if (!Number.isFinite(lon) || !Number.isFinite(lat) || Math.abs(lon) > 180 || Math.abs(lat) > 90) {
-      throw new Error('CSV row ' + (index + 2) + ' has invalid WGS84 longitude/latitude coordinates.');
+    if (!Number.isFinite(lon) || !Number.isFinite(lat) || (sourceCrs === 'EPSG:4326' && (Math.abs(lon) > 180 || Math.abs(lat) > 90))) {
+      throw new Error('CSV row ' + (index + 2) + ' has invalid coordinates for ' + sourceCrs + '.');
     }
     const properties: Record<string, unknown> = {};
     headers.forEach((header, column) => { if (header && column !== lonIndex && column !== latIndex) properties[rows[0][column] || header] = row[column] ?? ''; });
+    properties.__sourceCrs = sourceCrs;
     output.push(feature(nameIndex >= 0 && row[nameIndex] ? row[nameIndex] : 'CSV point ' + (index + 1), 'Point', [lon, lat], properties));
   });
   return output;
@@ -127,9 +129,9 @@ async function unzipKml(buffer: ArrayBuffer): Promise<string> {
   return fallback;
 }
 
-export async function parseGisImportFile(file: File): Promise<ImportedGisFeature[]> {
+export async function parseGisImportFile(file: File, csvSourceCrs = 'EPSG:4326'): Promise<ImportedGisFeature[]> {
   const extension = file.name.toLowerCase().split('.').pop();
-  if (extension === 'csv') return parseCsv(await file.text());
+  if (extension === 'csv') return parseCsv(await file.text(), csvSourceCrs);
   if (extension === 'kml') return parseKml(await file.text());
   if (extension === 'kmz') return parseKml(await unzipKml(await file.arrayBuffer()));
   if (extension === 'json' || extension === 'geojson') {
