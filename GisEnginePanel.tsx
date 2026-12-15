@@ -179,6 +179,8 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
   const [overlayMetric, setOverlayMetric] = useState<'compliance'|'pressure'|'flow'|'velocity'|'headloss'|'quality'|'tankLevel'>('compliance');
   const [overlayStep, setOverlayStep] = useState(-1);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [selectedImportCrs, setSelectedImportCrs] = useState('EPSG:4326');
+  const [selectedExportCrs, setSelectedExportCrs] = useState('EPSG:4326');
   const [gisRibbonTab,setGisRibbonTab] = useState('Home');
   const [gisRibbonPanel,setGisRibbonPanel] = useState('');
   const [gisMaximized,setGisMaximized] = useState(false);
@@ -573,12 +575,25 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
   async function importFile(file?: File) {
     if (!file) return;
     try {
-      const parsed = await parseGisImportFile(file);
-      const imported = fromGeoJSON({ type: 'FeatureCollection', features: parsed });
+      const parsed = await parseGisImportFile(file, selectedImportCrs);
+      const sourceCrs = String(parsed[0]?.properties?.__sourceCrs || 'EPSG:4326');
+      const clean = parsed.map(feature => ({ ...feature, properties: Object.fromEntries(Object.entries(feature.properties || {}).filter(([key]) => key !== '__sourceCrs')) }));
+      let ready = clean;
+      if (sourceCrs !== 'EPSG:4326') {
+        setMessage('Transforming ' + parsed.length + ' feature(s) from ' + sourceCrs + ' to the GIS map CRS using PyQGIS…');
+        const transformed = await api.post('/api/gis/crs/transform', {
+          sourceCrs, targetCrs: 'EPSG:4326',
+          features: clean.map(feature => ({ type: feature.geometry.type, coordinates: feature.geometry.coordinates }))
+        });
+        const rows = transformed.data?.transformedFeatures;
+        if (!Array.isArray(rows) || rows.length !== clean.length) throw new Error('PyQGIS returned an incomplete coordinate transformation.');
+        ready = clean.map((feature, index) => ({ ...feature, geometry: { ...feature.geometry, coordinates: rows[index].coordinates } }));
+      }
+      const imported = fromGeoJSON({ type: 'FeatureCollection', features: ready });
       if (!imported.length) throw new Error('No supported Point, LineString or Polygon features were found.');
       setFeatures(rows => [...rows, ...imported]);
       const format = file.name.toLowerCase().split('.').pop()?.toUpperCase() || 'GIS';
-      setMessage('Imported ' + imported.length + ' ' + format + ' feature(s). Review the layer attributes and save the active GIS draft to retain them.');
+      setMessage('Imported and plotted ' + imported.length + ' ' + format + ' feature(s)' + (sourceCrs !== 'EPSG:4326' ? ' after reprojection from ' + sourceCrs : '') + '. Features are grouped into category layers; save the active GIS draft to retain them.');
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Could not read this GIS file.'); }
     if (fileRef.current) fileRef.current.value = '';
   }
@@ -586,7 +601,44 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
     const collection = { type: 'FeatureCollection', features: features.map(featureToGeoJSON) };
     const url = URL.createObjectURL(new Blob([JSON.stringify(collection, null, 2)], { type: 'application/geo+json' }));
     const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'rayanaqua-' + (projectTitle || 'gis-project').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.geojson'; anchor.click(); URL.revokeObjectURL(url);
-    setMessage('GeoJSON export prepared.');
+    setMessage('GeoJSON export prepared in EPSG:4326 (WGS 84).');
+  }
+  async function exportCsv() {
+    if (!features.length) return;
+    try {
+      const sourceRows = features.map(feature => ({ type: feature.type, coordinates: feature.coordinates }));
+      let rows = sourceRows;
+      if (selectedExportCrs !== 'EPSG:4326') {
+        const result = await api.post('/api/gis/crs/transform', { sourceCrs: 'EPSG:4326', targetCrs: selectedExportCrs, features: sourceRows });
+        if (!Array.isArray(result.data?.transformedFeatures) || result.data.transformedFeatures.length !== features.length) throw new Error('Coordinate export transformation was incomplete.');
+        rows = result.data.transformedFeatures;
+      }
+      const quote = (value: unknown) => '"' + String(value ?? '').replace(/"/g, '""') + '"';
+      const output = [['feature_id','name','category','geometry_type','vertex_index','x','y','properties_json']];
+      features.forEach((feature, index) => {
+        const geometry = rows[index];
+        const vertices: number[][] = [];
+        const walk = (value: any) => { if (Array.isArray(value) && value.length >= 2 && typeof value[0] === 'number' && typeof value[1] === 'number') vertices.push(value); else if (Array.isArray(value)) value.forEach(walk); };
+        walk(geometry.coordinates);
+        vertices.forEach((point, vertexIndex) => output.push([feature.id, feature.name, feature.category, feature.type, vertexIndex, point[0], point[1], JSON.stringify(feature.properties || {})]));
+      });
+      download('rayanaqua-gis-' + selectedExportCrs.replace(/[^A-Za-z0-9]+/g,'-') + '.csv', output.map(row => row.map(quote).join(',')).join('\\r\\n'), 'text/csv;charset=utf-8');
+      setMessage('Exported ' + features.length + ' GIS feature(s) and their vertices as CSV in ' + selectedExportCrs + '.');
+    } catch (error) { setMessage(error instanceof Error ? error.message : 'CSV export failed.'); }
+  }
+  function exportKml() {
+    const xml = (value: unknown) => String(value ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    const coordinates = (value: any) => Array.isArray(value) && typeof value[0] === 'number' ? value.slice(0,3).join(',') : Array.isArray(value) ? value.map(coordinates).join(' ') : '';
+    const placemarks = features.map(feature => {
+      const props = feature.properties || {};
+      let geometry = '';
+      if (feature.type === 'Point') geometry = '<Point><coordinates>' + coordinates(feature.coordinates) + '</coordinates></Point>';
+      else if (feature.type === 'LineString') geometry = '<LineString><coordinates>' + coordinates(feature.coordinates) + '</coordinates></LineString>';
+      else geometry = '<Polygon><outerBoundaryIs><LinearRing><coordinates>' + coordinates((feature.coordinates as number[][][])[0]) + '</coordinates></LinearRing></outerBoundaryIs></Polygon>';
+      return '<Placemark><name>' + xml(feature.name) + '</name><ExtendedData>' + Object.entries(props).map(([key,value]) => '<Data name="' + xml(key) + '"><value>' + xml(typeof value === 'string' ? value : JSON.stringify(value)) + '</value></Data>').join('') + '</ExtendedData>' + geometry + '</Placemark>';
+    }).join('');
+    download('rayanaqua-gis.kml', '<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document>' + placemarks + '</Document></kml>', 'application/vnd.google-earth.kml+xml');
+    setMessage('Exported GIS features and attributes as KML in WGS 84.');
   }
   function draftData() {
     return { format: 'GeoJSON', crs: 'OGC:CRS84 (longitude, latitude)', featureCollection: { type: 'FeatureCollection', features: features.map(featureToGeoJSON) }, epanetMetadata: draftMetadata || (hydraulicNetwork ? { settings: hydraulicNetwork.settings, inpExtras: hydraulicNetwork.inpExtras } : undefined), savedAt: new Date().toISOString() };
@@ -701,7 +753,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
       {gisRibbonPanel&&<div className="gis-ribbon-popup"><div className="gis-ribbon-popup-head"><span>{{drafts:"Saved GIS drafts",layers:"Layer visibility",contours:"Contour layer controls",import:"Import and export",terrain:"Terrain processing",services:"QGIS Server / OGC services",simulation:"EPANET result overlays"}[gisRibbonPanel]}</span><button type="button" aria-label="Close panel" title="Close and return to map" onClick={()=>setGisRibbonPanel("")}>×</button></div>
       {gisRibbonPanel==="drafts"&&<div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}><input className="gis-input" value={draftNameInput} onChange={e=>setDraftNameInput(e.target.value)} aria-label="GIS draft name"/><button className="secondary-button" onClick={()=>void createDraft(false)} disabled={draftBusy}>+ New blank draft</button><button className="secondary-button" onClick={()=>void createDraft(true)} disabled={draftBusy||!features.length}>Save as new draft</button><button className="primary-button" onClick={save} disabled={draftBusy}>Save active draft</button>{drafts.map(d=><button key={d.draftId} className="secondary-button" onClick={()=>void openDraft(d)} disabled={draftBusy||d.draftId===activeDraftId}>Open {d.name}</button>)}</div>}
       {gisRibbonPanel==="layers"&&<div style={{display:"flex",gap:14,flexWrap:"wrap"}}><label><input type="checkbox" checked={!showSatellite} onChange={()=>setShowSatellite(false)}/> Street map</label><label><input type="checkbox" checked={showSatellite} onChange={()=>setShowSatellite(true)}/> Satellite imagery</label><label><input type="checkbox" checked={showQgisWms} onChange={e=>setShowQgisWms(e.target.checked)} disabled={!serverStatus.projectReady}/> QGIS WMS</label>{Array.from(new Set(features.map(f=>f.category))).map(layer=><label key={layer}><input type="checkbox" checked={!hiddenGisLayers.includes(layer)} onChange={e=>setHiddenGisLayers(rows=>e.target.checked?rows.filter(x=>x!==layer):[...rows,layer])}/> {layer}</label>)}<span>{features.length} features · {summary.points} points · {summary.lines} lines · {summary.polygons} areas</span></div>}{gisRibbonPanel==="contours"&&<div style={{display:"flex",gap:12,alignItems:"center",flexWrap:"wrap"}}><label><input type="checkbox" checked={!hiddenGisLayers.includes("Contour")} onChange={e=>{const contourCategories=Array.from(new Set(features.filter(f=>String(f.category||"").toLowerCase().includes("contour")||String(f.name||"").toLowerCase().includes("contour")).map(f=>f.category)));setHiddenGisLayers(rows=>e.target.checked?rows.filter(x=>x!=="Contour"&&!contourCategories.includes(x)):Array.from(new Set([...rows,"Contour",...contourCategories])));}}/> Enable contour layer</label><button type="button" className="secondary-button" onClick={()=>setGisRibbonPanel("terrain")}>Generate / update contours</button><button type="button" className="secondary-button" onClick={deleteContours}>Delete contours</button><span>{features.filter(f=>String(f.category||"").toLowerCase().includes("contour")||String(f.name||"").toLowerCase().includes("contour")).length} contour features</span></div>}
-      {gisRibbonPanel==="import"&&<div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button className="secondary-button" onClick={()=>fileRef.current?.click()}>Import GeoJSON</button><button className="secondary-button" onClick={exportFile} disabled={!features.length}>Export GeoJSON</button><button className="primary-button" onClick={save}>Save layers</button></div>}
+      {gisRibbonPanel==="import"&&<div style={{display:"flex",gap:8,flexWrap:"wrap"}}><label className="gis-label">CSV source CRS<select className="gis-input" value={selectedImportCrs} onChange={e=>setSelectedImportCrs(e.target.value)}><option value="EPSG:4326">WGS 84 · geographic (4326)</option><option value="EPSG:21037">Arc 1960 / UTM 37S · Kenya coast (21037)</option><option value="EPSG:21036">Arc 1960 / UTM 36S (21036)</option><option value="EPSG:21097">Arc 1960 / UTM 37N (21097)</option><option value="EPSG:21096">Arc 1960 / UTM 36N (21096)</option><option value="EPSG:32737">WGS 84 / UTM 37S (32737)</option><option value="EPSG:32736">WGS 84 / UTM 36S (32736)</option><option value="EPSG:32637">WGS 84 / UTM 37N (32637)</option><option value="EPSG:32636">WGS 84 / UTM 36N (32636)</option><option value="EPSG:3857">WGS 84 / Web Mercator (3857)</option><option value="EPSG:4210">Arc 1960 geographic (4210)</option></select></label><button className="secondary-button" onClick={()=>fileRef.current?.click()}>Import GIS file</button><button className="secondary-button" onClick={exportFile} disabled={!features.length}>Export GeoJSON</button><label className="gis-label">CSV export CRS<select className="gis-input" value={selectedExportCrs} onChange={e=>setSelectedExportCrs(e.target.value)}><option value="EPSG:4326">WGS 84 (4326)</option><option value="EPSG:21037">Arc 1960 / UTM 37S (21037)</option><option value="EPSG:21036">Arc 1960 / UTM 36S (21036)</option><option value="EPSG:32737">WGS 84 / UTM 37S (32737)</option><option value="EPSG:32736">WGS 84 / UTM 36S (32736)</option><option value="EPSG:3857">Web Mercator (3857)</option></select></label><button className="secondary-button" onClick={()=>void exportCsv()} disabled={!features.length}>Export CSV</button><button className="secondary-button" onClick={exportKml} disabled={!features.length}>Export KML</button><button className="primary-button" onClick={save}>Save layers</button></div>}
       {gisRibbonPanel==="services"&&<div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}><strong>QGIS Server: {serverStatus.projectReady?"WMS / WFS ready":serverStatus.connected?"Online · project not ready":serverStatus.configured?"Unavailable":"Setup pending"}</strong><button className="secondary-button" onClick={refreshServerStatus} disabled={checkingServer}>{checkingServer?"Checking…":"Check QGIS services"}</button><label>WMS layer<select className="gis-input" value={selectedWmsLayer} onChange={e=>setSelectedWmsLayer(e.target.value)}>{(serverStatus.wmsLayers||[]).map(l=><option key={l}>{l}</option>)}</select></label><button className="secondary-button" onClick={()=>setShowQgisWms(v=>!v)} disabled={!serverStatus.projectReady}>Toggle WMS</button><label>WFS layer<select className="gis-input" value={selectedWfsLayer} onChange={e=>setSelectedWfsLayer(e.target.value)}>{(serverStatus.wfsLayers||[]).map(l=><option key={l}>{l}</option>)}</select></label><button className="secondary-button" onClick={()=>void importQgisWfsLayer()} disabled={!selectedWfsLayer||wfsBusy}>Import WFS</button><small>{serverStatus.message}</small></div>}
       {gisRibbonPanel==="simulation"&&<div style={{display:"flex",gap:12,alignItems:"center",flexWrap:"wrap"}}>{hydraulicSimulation?<><label className="gis-label">Simulation time<select className="gis-input" value={String(overlayStep<0?snapshots.length-1:overlayStep)} onChange={e=>setOverlayStep(Number(e.target.value))}>{snapshots.map((shot:any,i:number)=><option key={i} value={i}>Period {i+1} · {Number(shot.timeHours).toFixed(2)} h</option>)}</select></label><label className="gis-label">Map result<select className="gis-input" value={overlayMetric} onChange={e=>setOverlayMetric(e.target.value as typeof overlayMetric)}><option value="compliance">Compliance</option><option value="pressure">Pressure</option><option value="flow">Flow</option><option value="velocity">Velocity</option><option value="headloss">Headloss</option><option value="quality">Water quality</option><option value="tankLevel">Tank level</option></select></label></>:<span>No EPANET simulation is attached to this GIS project.</span>}</div>}
       {gisRibbonPanel==="terrain"&&<div style={{display:"flex",gap:9,flexWrap:"wrap",alignItems:"end"}}><label className="gis-label">Route start<select className="gis-input" value={routeStartId} onChange={e=>setRouteStartId(e.target.value)}><option value="">Choose point</option>{features.filter(f=>f.type==="Point").map(f=><option key={f.id} value={f.id}>{f.name}</option>)}</select></label><label className="gis-label">Route end<select className="gis-input" value={routeEndId} onChange={e=>setRouteEndId(e.target.value)}><option value="">Choose point</option>{features.filter(f=>f.type==="Point").map(f=><option key={f.id} value={f.id}>{f.name}</option>)}</select></label><label className="gis-label">Slope weight<input className="gis-input" type="number" value={routeSlopeWeight} onChange={e=>setRouteSlopeWeight(e.target.value)}/></label><button className="primary-button" onClick={()=>void generateLeastCostPipelineRoute()} disabled={routeBusy}>Generate route</button><label className="gis-label">Profile spacing (m)<input className="gis-input" type="number" value={profileSpacing} onChange={e=>setProfileSpacing(e.target.value)}/></label><button className="secondary-button" onClick={()=>void generateSelectedPipelineProfile()} disabled={terrainBusy}>Pipeline profile</button><button className="secondary-button" onClick={()=>void comparePipelineRoutes()} disabled={terrainBusy}>Compare routes</button><label className="gis-label">Contour interval (m)<input className="gis-input" type="number" value={contourInterval} onChange={e=>setContourInterval(e.target.value)}/></label><button className="primary-button" onClick={()=>void generateTerrainAnalysis()} disabled={terrainBusy||!features.length}>Contours + slope</button><button className="secondary-button" onClick={()=>void checkTerrainService()} disabled={terrainStatusBusy}>Check PyQGIS / DEM coverage</button><button className="secondary-button" onClick={()=>void applyTerrainElevation()} disabled={elevationBusy||!features.some(f=>f.type==="Point")}>Fetch elevations</button><small>{terrainServiceStatus?.error||terrainServiceStatus?.service?.status||"DEM outputs require a configured verified source."}</small></div>}
@@ -935,7 +987,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
           <div className="gis-map-hint"><LocateFixed size={14}/> {mode === 'select' ? 'Tap a feature to inspect it' : mode === 'point' ? 'Tap map to place a point' : mode === 'line' ? 'Tap map to add pipeline vertices' : 'Tap map to draw boundary vertices'}</div>
         </div>
       </div>
-      <div className="gis-status"><span><Waves size={15}/> {message}</span><span>CRS: EPSG:4326 · WGS 84</span></div>
+      <div className="gis-status"><span><Waves size={15}/> {message}</span><span>Map CRS: EPSG:4326 · WGS 84 (source and export CRS selectable)</span></div>
       {hydraulicSimulation && <div className="gis-disclaimer"><Waves size={15}/> Hydraulic result overlay: green = within configured screening criteria; red = pressure or velocity criteria exceeded. Select a simulation revision and verify all time-step results before design approval.</div>}
       <div className="gis-disclaimer"><Ruler size={15}/> Length and area are calculated from geographic coordinates using Turf.js. Confirm the project CRS and survey accuracy before using measurements for construction quantities or setting out.</div>
       </>}
