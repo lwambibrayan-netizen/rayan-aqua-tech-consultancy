@@ -22,6 +22,13 @@ describe('GIS file import parsing', () => {
     expect(rows[0].properties.__sourceCrs).toBe('EPSG:4326');
   });
 
+  it('allows explicit Arc 1960 geographic CSV coordinates', async () => {
+    const file = new File(['Name,Longitude,Latitude\nIntake,38.5,-3.2\n'], 'arc1960.csv');
+    const rows = await parseGisImportFile(file, 'EPSG:4210');
+    expect(rows[0].geometry.coordinates).toEqual([38.5, -3.2]);
+    expect(rows[0].properties.__sourceCrs).toBe('EPSG:4210');
+  });
+
   it('supports semicolon-delimited CSV files', async () => {
     const file = new File(['id;lon;lat\nP1;38.5;-3.2\n'], 'points.csv');
     const rows = await parseGisImportFile(file);
