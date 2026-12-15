@@ -45,7 +45,7 @@ CRS references: [Kenya Forest Service coordinate reference system guidance](http
 - GeoPackage: vector layers are read through GDAL/OGR, including layer fields and source CRS, then reprojected to WGS 84.
 - GeoTIFF: georeferenced raster files with a defined CRS are reprojected for map placement and shown as a downsampled raster preview. The source pixel data is not converted into vector features.
 
-The PyQGIS import route accepts chunked uploads up to 50 MB per file and at most 10,000 vector features per import. Larger datasets should be split into logical layers. Raster previews are for visual reference; they do not replace original-resolution terrain analysis.
+The PyQGIS import route accepts chunked uploads up to 50 MB per file and at most 10,000 vector features per import. GeoPackage and Shapefile ZIP exports are limited to 3 MB per transfer and 10,000 features; larger exports should be split into smaller logical layers. Larger datasets should be split into logical layers. Raster previews are for visual reference; they do not replace original-resolution terrain analysis.
 
 ### Export
 - GeoJSON, CSV, KML and KMZ exports are available.
