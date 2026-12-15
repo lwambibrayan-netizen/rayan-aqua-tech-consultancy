@@ -34,3 +34,24 @@ For Arc 1960 to WGS 84 within Kenya, the PyQGIS service prefers EPSG operation 1
 - The project GIS draft remains in WGS 84 map coordinates and preserves feature attributes, categories/layers, source CRS and transformation metadata.
 
 CRS references: [Kenya Forest Service coordinate reference system guidance](https://nfms.kenyaforestservice.org/quality-transparency/data-standards-and-methodologies?tab=coordinate-reference-systems), [EPSG:21036](https://epsg.io/21036), [EPSG:21037](https://epsg.io/21037), [EPSG:21096](https://epsg.io/21096), [EPSG:21097](https://epsg.io/21097), [EPSG:1284](https://epsg.io/1284).
+
+## GIS file formats and layer behaviour
+
+### Import
+- CSV: longitude/latitude or X/Y/Easting/Northing columns. Select the source CRS for projected coordinates.
+- GeoJSON: geometry and legacy CRS declaration are read; missing CRS defaults to WGS 84 as required by modern GeoJSON.
+- KML/KMZ: Point, LineString and Polygon placemarks are imported as WGS 84 vectors.
+- Shapefile: upload a ZIP containing the .shp, .shx, .dbf and .prj sidecars. Each supported layer is reprojected to WGS 84; fields and source-layer name are retained.
+- GeoPackage: vector layers are read through GDAL/OGR, including layer fields and source CRS, then reprojected to WGS 84.
+- GeoTIFF: georeferenced raster files with a defined CRS are reprojected for map placement and shown as a downsampled raster preview. The source pixel data is not converted into vector features.
+
+The PyQGIS import route accepts chunked uploads up to 50 MB per file and at most 10,000 vector features per import. Larger datasets should be split into logical layers. Raster previews are for visual reference; they do not replace original-resolution terrain analysis.
+
+### Export
+- GeoJSON, CSV, KML and KMZ exports are available.
+- CSV coordinates can be reprojected to a selected CRS.
+- GeoPackage export creates separate point, line and polygon layers in EPSG:4326.
+- Shapefile export creates a ZIP with separate point, line and polygon datasets and their CRS sidecars in EPSG:4326.
+- Raster GeoTIFFs are maintained as raster overlays in GIS drafts; vector export formats do not flatten them into fake vector features.
+
+All imported vector features are plotted automatically and organised into category/source layers. Save the active GIS draft to persist imported vectors and raster preview layers with the project.
