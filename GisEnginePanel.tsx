@@ -251,11 +251,13 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
       if (rows.length) {
         const latest = rows[0];
         setActiveDraftId(latest.draftId);
-        setFeatures(fromGeoJSON(latest.data));\n        setRasterLayers(Array.isArray(latest.data?.rasterLayers) ? latest.data.rasterLayers : []);
+        setFeatures(fromGeoJSON(latest.data));
+        setRasterLayers(Array.isArray(latest.data?.rasterLayers) ? latest.data.rasterLayers : []);
         lastSavedDataRef.current = JSON.stringify(latest.data);
         setMessage('Opened most recently saved GIS draft: ' + latest.name);
       } else if (initialData) {
         setFeatures(fromGeoJSON(initialData));
+        setRasterLayers(Array.isArray(initialData?.rasterLayers) ? initialData.rasterLayers : []);
       } else {
         setFeatures([]);
       }
