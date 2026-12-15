@@ -495,7 +495,8 @@ class Handler(BaseHTTPRequestHandler):
       for row in items:
        geometry=ogr.CreateGeometryFromJson(json.dumps({"type":kind,"coordinates":row["coordinates"]}))
        if geometry is None: raise ValueError("A feature geometry could not be encoded for export.")
-       geometry.AssignSpatialReference(spatial)
+       geometry.AssignSpatialReference(source_spatial)
+       if geometry.TransformTo(spatial)!=0: raise ValueError("A feature could not be transformed into the selected export CRS.")
        item=ogr.Feature(definition); item.SetGeometry(geometry)
        props=row.get("properties") or {}
        for key,field_name in field_map.items():
