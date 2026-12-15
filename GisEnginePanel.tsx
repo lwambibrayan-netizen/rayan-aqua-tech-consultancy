@@ -46,7 +46,7 @@ function MapClick({ mode, onPoint, onLinePoint, onPolygonPoint }: {
   }});
   return null;
 }
-function RefitMap({ features }: { features: Feature[] }) {
+function RefitMap({ features, rasterLayers = [] }: { features: Feature[]; rasterLayers?: any[] }) {
   const map = useMap();
   useEffect(() => {
     const points: [number, number][] = features.flatMap(feature => {
@@ -55,8 +55,9 @@ function RefitMap({ features }: { features: Feature[] }) {
       if (feature.type === 'LineString') return coords.map((c: number[]) => [c[1], c[0]] as [number, number]);
       return (coords[0] || []).map((c: number[]) => [c[1], c[0]] as [number, number]);
     });
+    rasterLayers.forEach(layer => { const bounds = layer.bounds; if (Array.isArray(bounds) && bounds.length === 2) { points.push([Number(bounds[0][0]),Number(bounds[0][1])]); points.push([Number(bounds[1][0]),Number(bounds[1][1])]); } });
     if (points.length) map.fitBounds(L.latLngBounds(points), { padding: [30, 30], maxZoom: 15 });
-  }, [features, map]);
+  }, [features, rasterLayers, map]);
   return null;
 }
 function makeFeature(name: string, category: string, type: Feature['type'], coordinates: any): Feature {
@@ -1058,7 +1059,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
             {showSatellite ? <TileLayer attribution='Tiles &copy; Esri' url='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'/> : <TileLayer attribution='&copy; OpenStreetMap contributors' url='https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'/>}
             {rasterLayers.map(layer => <ImageOverlay key={layer.id} url={layer.imageDataUrl} bounds={layer.bounds} opacity={0.72} />)}\n            {showQgisWms && serverStatus.projectReady && serverStatus.wmsUrl && selectedWmsLayer && <WMSTileLayer key={selectedWmsLayer} url={serverStatus.wmsUrl} layers={selectedWmsLayer} format="image/png" transparent={true} version="1.3.0" attribution="QGIS Server"/>}
             <MapClick mode={mode} onPoint={addPoint} onLinePoint={addLinePoint} onPolygonPoint={addPolygonPoint}/>
-            <RefitMap features={features}/>
+            <RefitMap features={features} rasterLayers={rasterLayers}/>
             {features.filter(feature => !hiddenGisLayers.includes(feature.category)).map(feature => {
               const color = palette[feature.category] || palette.Other;
               if (feature.type === 'Point') {
