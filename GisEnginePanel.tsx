@@ -260,6 +260,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
         setRasterLayers(Array.isArray(initialData?.rasterLayers) ? initialData.rasterLayers : []);
       } else {
         setFeatures([]);
+        setRasterLayers([]);
       }
     }).catch(error => {
       if (!cancelled) { setDraftsLoaded(true); setMessage(error instanceof Error ? error.message : 'Saved GIS drafts could not be loaded.'); }
@@ -752,13 +753,15 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
     setDraftBusy(true);
     try {
       const sourceFeatures = copyCurrent ? features : [];
-      const data = { ...draftData(), featureCollection: { type: 'FeatureCollection', features: sourceFeatures.map(featureToGeoJSON) } };
+      const sourceRasterLayers = copyCurrent ? rasterLayers : [];
+      const data = { ...draftData(), rasterLayers: sourceRasterLayers, featureCollection: { type: 'FeatureCollection', features: sourceFeatures.map(featureToGeoJSON) } };
       const response = await api.post('/api/projects/' + projectId + '/gis-drafts', { name: draftName.trim(), data });
       const created = response.data.draft;
       setDrafts(rows => [created, ...rows]);
       lastSavedDataRef.current = JSON.stringify(data);
       setActiveDraftId(created.draftId);
       setFeatures(sourceFeatures);
+      setRasterLayers(sourceRasterLayers);
       setSelectedId(''); setPendingLine([]); setPendingPolygon([]);
       try { await onSave(data); setMessage('Created and saved "' + created.name + '". It will remain in this project until you delete it.'); }
       catch (backupError) { setMessage('GIS draft "' + created.name + '" was saved. The secondary project GIS document could not be updated: ' + (backupError instanceof Error ? backupError.message : 'unknown error') + '.'); }
