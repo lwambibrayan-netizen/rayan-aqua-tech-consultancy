@@ -141,7 +141,7 @@ export async function parseGisImportFile(file: File, csvSourceCrs = 'EPSG:4326')
     const source = parsed?.featureCollection ?? parsed;
     const rows = source?.type === 'FeatureCollection' ? source.features : source?.type === 'Feature' ? [source] : [];
     const declaredCrs = String(parsed?.crs?.properties?.name || source?.crs?.properties?.name || '').trim();
-    const epsgMatch = declaredCrs.match(/(?:EPSG(?::|::|\/|%3A)+)(\\d{4,6})$/i) || declaredCrs.match(/EPSG[:/](\\d{4,6})$/i);
+    const epsgMatch = /EPSG/i.test(declaredCrs) ? declaredCrs.match(/(\d{4,6})$/) : null;
     const geoJsonCrs = epsgMatch ? 'EPSG:' + epsgMatch[1] : 'EPSG:4326';
     return rows.filter((item: any) => item?.geometry && ['Point', 'LineString', 'Polygon'].includes(item.geometry.type)).map((item: any) => ({
       type: 'Feature', id: item.id, geometry: item.geometry,
