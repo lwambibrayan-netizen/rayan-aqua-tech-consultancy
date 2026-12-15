@@ -350,7 +350,7 @@ class Handler(BaseHTTPRequestHandler):
     filename=os.path.basename(str(b.get("fileName","upload"))).strip()
     raw_value=str(b.get("fileBase64","")); upload_id=str(b.get("uploadId","")); chunk_index=int(b.get("chunkIndex",0)); total_chunks=int(b.get("totalChunks",1))
     if not filename or len(raw_value)>2200000: raise ValueError("GIS upload chunk is empty or exceeds its 1.5 MB chunk limit.")
-    if total_chunks<1 or total_chunks>32 or chunk_index<0 or chunk_index>=total_chunks or not re.fullmatch(r"[a-f0-9]{32}",upload_id): raise ValueError("GIS upload session metadata is invalid.")
+    if total_chunks<1 or total_chunks>40 or chunk_index<0 or chunk_index>=total_chunks or not re.fullmatch(r"[a-f0-9]{32}",upload_id): raise ValueError("GIS upload session metadata is invalid.")
     try: raw=base64.b64decode(raw_value,validate=True)
     except Exception: raise ValueError("The GIS file upload chunk is not valid base64 data.")
     if not raw or len(raw)>1600000: raise ValueError("GIS upload chunks are limited to 1.5 MB.")
@@ -437,6 +437,7 @@ class Handler(BaseHTTPRequestHandler):
         if len(features)>10000: raise ValueError("Vector import is limited to 10,000 features per file.")
       dataset=None
       send(self,200,{"kind":"vector","sourceCrs":sorted(set(source_crs_names)),"targetCrs":"EPSG:4326","featureCollection":{"type":"FeatureCollection","features":features},"featureCount":len(features)})
+    shutil.rmtree(upload_dir,ignore_errors=True)
    elif op == "/gis/export":
     export_format=str(b.get("format","")).lower()
     rows=b.get("features")
