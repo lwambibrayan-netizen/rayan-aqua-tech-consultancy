@@ -1,4 +1,4 @@
-import os,sys,json,math,hashlib,urllib.request,uuid,traceback
+import os,sys,json,math,hashlib,urllib.request,uuid,traceback,base64,tempfile,zipfile,shutil
 from http.server import BaseHTTPRequestHandler,HTTPServer
 from urllib.parse import urlparse,parse_qs
 os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
@@ -346,6 +346,82 @@ class Handler(BaseHTTPRequestHandler):
     result["output"]=output
     if raster_output:result["raster_output"]=raster_output
     send(self,200,result)
+   elif op == "/gis/import":
+    filename=os.path.basename(str(b.get("fileName","upload"))).strip()
+    raw_value=str(b.get("fileBase64",""))
+    if not filename or len(raw_value)>8500000: raise ValueError("GIS upload is empty or exceeds the 6 MB file limit.")
+    try: raw=base64.b64decode(raw_value,validate=True)
+    except Exception: raise ValueError("The GIS file upload is not valid base64 data.")
+    if not raw or len(raw)>6000000: raise ValueError("GIS uploads are limited to 6 MB per file.")
+    extension=os.path.splitext(filename.lower())[1]
+    if extension not in (".zip",".gpkg",".tif",".tiff"): raise ValueError("Upload a zipped Shapefile (.zip), GeoPackage (.gpkg), or GeoTIFF (.tif/.tiff).")
+    with tempfile.TemporaryDirectory(prefix="gis-import-",dir=folder) as temp:
+     path=os.path.join(temp,filename)
+     with open(path,"wb") as stream: stream.write(raw)
+     if extension in (".tif",".tiff"):
+      ds=gdal.Open(path,gdal.GA_ReadOnly)
+      if ds is None: raise ValueError("GDAL could not open this GeoTIFF.")
+      projection=ds.GetProjection()
+      if not projection: raise ValueError("This GeoTIFF has no CRS. Assign its correct CRS before importing.")
+      source=ogr.osr.SpatialReference(); source.ImportFromWkt(projection)
+      target=ogr.osr.SpatialReference(); target.ImportFromEPSG(4326)
+      source.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER); target.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
+      transform=osr.CoordinateTransformation(source,target)
+      gt=ds.GetGeoTransform(); width=ds.RasterXSize; height=ds.RasterYSize
+      corners=[(0,0),(width,0),(width,height),(0,height)]
+      points=[transform.TransformPoint(gt[0]+x*gt[1]+y*gt[2],gt[3]+x*gt[4]+y*gt[5]) for x,y in corners]
+      west=min(p[0] for p in points); east=max(p[0] for p in points); south=min(p[1] for p in points); north=max(p[1] for p in points)
+      if not all(math.isfinite(v) for v in (west,east,south,north)) or east<=west or north<=south: raise ValueError("GeoTIFF georeferencing could not be transformed to WGS 84.")
+      preview=os.path.join(temp,"preview.png")
+      gdal.Translate(preview,ds,format="PNG",width=512,height=max(1,int(512*height/max(width,1))),bandList=[1],scaleParams=[[float(ds.GetRasterBand(1).GetMinimum() or 0),float(ds.GetRasterBand(1).GetMaximum() or 255),0,255]])
+      ds=None
+      image=base64.b64encode(open(preview,"rb").read()).decode("ascii")
+      send(self,200,{"kind":"raster","rasterLayer":{"id":uuid.uuid4().hex,"name":filename,"crs":"EPSG:4326","sourceCrs":source.GetAuthorityCode(None) or projection,"bounds":[[south,west],[north,east]],"imageDataUrl":"data:image/png;base64,"+image,"width":width,"height":height,"bands":1,"sourceType":"GeoTIFF"}})
+     else:
+      if extension==".zip":
+       with zipfile.ZipFile(path) as archive:
+        entries=[item for item in archive.infolist() if not item.is_dir()]
+        if len(entries)>200 or sum(item.file_size for item in entries)>30000000: raise ValueError("Shapefile ZIP has too many files or expands beyond 30 MB.")
+        for item in entries:
+         name=item.filename.replace("\\","/")
+         if name.startswith("/") or ".." in name.split("/") or os.path.splitext(name)[1].lower() not in (".shp",".shx",".dbf",".prj",".cpg",".qix"): continue
+         target_path=os.path.join(temp,os.path.basename(name))
+         with archive.open(item) as src,open(target_path,"wb") as dst: shutil.copyfileobj(src,dst)
+       shp=[os.path.join(temp,n) for n in os.listdir(temp) if n.lower().endswith(".shp")]
+       if not shp: raise ValueError("The ZIP must contain a .shp file and its matching .shx/.dbf files.")
+       if not any(n.lower().endswith(".prj") for n in os.listdir(temp)): raise ValueError("The Shapefile is missing its .prj CRS definition; include the .prj file.")
+       vector_path=shp[0]
+      else: vector_path=path
+      dataset=ogr.Open(vector_path,0)
+      if dataset is None: raise ValueError("GDAL/OGR could not open this vector dataset.")
+      target=ogr.osr.SpatialReference(); target.ImportFromEPSG(4326); target.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
+      features=[]; source_crs_names=[]
+      def add_geometry(geometry,properties,layer_name,fid):
+       if geometry is None or geometry.IsEmpty(): return
+       geom_name=geometry.GetGeometryName().upper()
+       if geom_name in ("MULTIPOINT","MULTILINESTRING","MULTIPOLYGON","GEOMETRYCOLLECTION"):
+        for child_index in range(geometry.GetGeometryCount()): add_geometry(geometry.GetGeometryRef(child_index),properties,layer_name,str(fid)+"_"+str(child_index))
+        return
+       mapping={"POINT":"Point","LINESTRING":"LineString","LINEARRING":"LineString","POLYGON":"Polygon"}
+       kind=mapping.get(geom_name)
+       if not kind: return
+       clone=geometry.Clone()
+       if clone.TransformTo(target)!=0: raise ValueError("A vector feature could not be reprojected to WGS 84.")
+       parsed=json.loads(clone.ExportToJson())
+       features.append({"type":"Feature","id":str(fid),"geometry":parsed,"properties":{**properties,"source_layer":layer_name}})
+      for layer_index in range(dataset.GetLayerCount()):
+       layer=dataset.GetLayerByIndex(layer_index); srs=layer.GetSpatialRef()
+       if srs is None: raise ValueError("Layer '"+layer.GetName()+"' has no CRS definition; assign its correct CRS before importing.")
+       srs=srs.Clone(); srs.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER); source_crs_names.append(srs.GetAuthorityName(None)+":"+str(srs.GetAuthorityCode(None)) if srs.GetAuthorityCode(None) else srs.ExportToWkt())
+       layer.ResetReading()
+       for item in layer:
+        definition=layer.GetLayerDefn(); props={}
+        for field_index in range(definition.GetFieldCount()):
+         field=definition.GetFieldDefn(field_index); props[field.GetName()]=item.GetField(field_index)
+        add_geometry(item.GetGeometryRef(),props,layer.GetName(),item.GetFID())
+        if len(features)>10000: raise ValueError("Vector import is limited to 10,000 features per file.")
+      dataset=None
+      send(self,200,{"kind":"vector","sourceCrs":sorted(set(source_crs_names)),"targetCrs":"EPSG:4326","featureCollection":{"type":"FeatureCollection","features":features},"featureCount":len(features)})
    elif op == "/crs/transform":
     source_code=str(b.get("sourceCrs","")).strip(); target_code=str(b.get("targetCrs","EPSG:4326")).strip()
     if not source_code or not target_code: raise ValueError("Select both the source and target coordinate reference systems.")
