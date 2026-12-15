@@ -41,8 +41,8 @@ function parseCsv(text: string, sourceCrs: string): ImportedGisFeature[] {
   let lonIndex = find(['longitude', 'lon', 'long', 'x', 'lng']);
   let latIndex = find(['latitude', 'lat', 'y']);
   if (lonIndex < 0 || latIndex < 0) {
-    const east = find(['easting', 'east', 'utm_easting']);
-    const north = find(['northing', 'north', 'utm_northing']);
+    const east = find(['easting', 'east', 'utmeasting']);
+    const north = find(['northing', 'north', 'utmnorthing']);
     if (east >= 0 && north >= 0) {
       if (sourceCrs === 'EPSG:4326') throw new Error('This CSV contains projected Easting/Northing coordinates. Select the correct Arc 1960 or WGS 84 UTM zone before importing.');
       lonIndex = east; latIndex = north;
@@ -140,7 +140,13 @@ export async function parseGisImportFile(file: File, csvSourceCrs = 'EPSG:4326')
     const parsed = JSON.parse(await file.text());
     const source = parsed?.featureCollection ?? parsed;
     const rows = source?.type === 'FeatureCollection' ? source.features : source?.type === 'Feature' ? [source] : [];
-    return rows.filter((item: any) => item?.geometry && ['Point', 'LineString', 'Polygon'].includes(item.geometry.type)).map((item: any) => ({ type: 'Feature', id: item.id, geometry: item.geometry, properties: item.properties || {} }));
+    const declaredCrs = String(parsed?.crs?.properties?.name || source?.crs?.properties?.name || '').trim();
+    const epsgMatch = declaredCrs.match(/(?:EPSG(?::|::|\/|%3A)+)(\\d{4,6})$/i) || declaredCrs.match(/EPSG[:/](\\d{4,6})$/i);
+    const geoJsonCrs = epsgMatch ? 'EPSG:' + epsgMatch[1] : 'EPSG:4326';
+    return rows.filter((item: any) => item?.geometry && ['Point', 'LineString', 'Polygon'].includes(item.geometry.type)).map((item: any) => ({
+      type: 'Feature', id: item.id, geometry: item.geometry,
+      properties: { ...(item.properties || {}), ...(geoJsonCrs !== 'EPSG:4326' ? { __sourceCrs: geoJsonCrs } : {}) }
+    }));
   }
   throw new Error('Unsupported GIS file. Supported formats: CSV, KML, KMZ and GeoJSON.');
 }
