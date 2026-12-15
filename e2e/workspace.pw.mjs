@@ -754,6 +754,11 @@ test('PyQGIS service exposes a healthy processor and passing self-test', async (
   expect(result.cad_grid_crs).toMatch(/^EPSG:\d+$/);
   expect(result.cad_grid_vertical_datum).toContain('Copernicus DEM');
   expect(result.contour_features).toBeGreaterThan(0);
+  expect(result.gis_io?.status).toBe('passed');
+  expect(result.gis_io?.geopackage_features).toBe(1);
+  expect(result.gis_io?.shapefile_zip_features).toBe(1);
+  expect(result.gis_io?.geotiff_preview).toBe('passed');
+  expect(result.gis_io?.arc1960_utm_37s_transform).toBe('passed');
 });
 
 test('engineer opens the GIS workspace and sees terrain-to-CAD tools', async ({ page }) => {
