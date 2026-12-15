@@ -409,7 +409,7 @@ class Handler(BaseHTTPRequestHandler):
        clone=geometry.Clone(); clone.AssignSpatialReference(srs)
        if clone.TransformTo(target)!=0: raise ValueError("A vector feature could not be reprojected to WGS 84.")
        parsed=json.loads(clone.ExportToJson())
-       features.append({"type":"Feature","id":str(fid),"geometry":parsed,"properties":{**properties,"source_layer":layer_name}})
+       features.append({"type":"Feature","id":str(fid),"geometry":parsed,"properties":{**properties,"source_layer":layer_name,"source_crs":srs.GetAuthorityName(None)+":"+str(srs.GetAuthorityCode(None)) if srs.GetAuthorityCode(None) else srs.ExportToWkt()}})
       for layer_index in range(dataset.GetLayerCount()):
        layer=dataset.GetLayerByIndex(layer_index); srs=layer.GetSpatialRef()
        if srs is None: raise ValueError("Layer '"+layer.GetName()+"' has no CRS definition; assign its correct CRS before importing.")
