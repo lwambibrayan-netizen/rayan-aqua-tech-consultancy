@@ -453,7 +453,7 @@ class Handler(BaseHTTPRequestHandler):
      for row in rows:
       if not isinstance(row,dict) or row.get("type") not in definitions or not isinstance(row.get("coordinates"),list): continue
       grouped[row["type"]].append(row)
-     layer_names={"Point":"points","LineString":"lines","Polygon":"polygons"}
+     layer_names={"Point":"points","LineString":"lines","Polygon":"polygons"}; field_mappings={}
      for kind,items in grouped.items():
       if not items: continue
       layer_name=layer_names[kind]
@@ -465,8 +465,18 @@ class Handler(BaseHTTPRequestHandler):
         clean=str(key)[:60]
         if clean and clean not in keys: keys.append(clean)
       if export_format=="shp": keys=keys[:200]
+      field_map={}; used_names=set()
       for key in keys:
-       layer.CreateField(ogr.FieldDefn(key,ogr.OFTString))
+       if export_format=="shp":
+        base=re.sub(r"[^A-Za-z0-9_]","_",key).upper()[:10] or "FIELD"
+        candidate=base; suffix=1
+        while candidate.lower() in used_names:
+         tail=str(suffix); candidate=base[:10-len(tail)]+tail; suffix+=1
+        used_names.add(candidate.lower())
+       else: candidate=key
+       field_map[key]=candidate
+       layer.CreateField(ogr.FieldDefn(candidate,ogr.OFTString))
+      if export_format=="shp": field_mappings[layer_name]=field_map
       definition=layer.GetLayerDefn()
       for row in items:
        geometry=ogr.CreateGeometryFromJson(json.dumps({"type":kind,"coordinates":row["coordinates"]}))
@@ -474,9 +484,9 @@ class Handler(BaseHTTPRequestHandler):
        geometry.AssignSpatialReference(spatial)
        item=ogr.Feature(definition); item.SetGeometry(geometry)
        props=row.get("properties") or {}
-       for key in keys:
+       for key,field_name in field_map.items():
         value=props.get(key)
-        if value is not None: item.SetField(key,str(value) if isinstance(value,(dict,list)) else str(value))
+        if value is not None: item.SetField(field_name,str(value) if isinstance(value,(dict,list)) else str(value))
        if layer.CreateFeature(item)!=0: raise ValueError("A GIS feature could not be written to the export.")
        item=None
       layer=None
@@ -488,6 +498,7 @@ class Handler(BaseHTTPRequestHandler):
       with zipfile.ZipFile(zip_path,"w",zipfile.ZIP_DEFLATED) as archive:
        for name in os.listdir(temp):
         if name.lower().endswith((".shp",".shx",".dbf",".prj",".cpg")): archive.write(os.path.join(temp,name),name)
+       archive.writestr("rayanaqua-fields.json",json.dumps(field_mappings,ensure_ascii=False,indent=2))
       output_file=zip_path; filename="rayanaqua-gis-shapefile.zip"; mime="application/zip"
      exported=open(output_file,"rb").read()
      if len(exported)>3000000: raise ValueError("The export exceeds the 3 MB transfer limit. Export fewer features or split the layer.")
