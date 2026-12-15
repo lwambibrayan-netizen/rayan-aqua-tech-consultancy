@@ -601,12 +601,21 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
     try {
       const extension = file.name.toLowerCase().split('.').pop() || '';
       if (['zip','gpkg','tif','tiff'].includes(extension)) {
-        if (file.size > 6 * 1024 * 1024) throw new Error('This GIS import route currently accepts files up to 6 MB. Split or simplify larger datasets before importing.');
+        if (file.size > 50 * 1024 * 1024) throw new Error('GIS files are limited to 50 MB per upload. Split larger survey datasets into manageable layers.');
         setMessage('Reading ' + file.name + ' with the PyQGIS/GDAL import service…');
         const bytes = new Uint8Array(await file.arrayBuffer());
-        let binary = '';
-        for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, Math.min(offset + 0x8000, bytes.length)));
-        const response = await api.post('/api/gis/import', { projectId, fileName: file.name, fileBase64: btoa(binary) });
+        const chunkSize = 1.5 * 1024 * 1024;
+        const totalChunks = Math.ceil(bytes.length / chunkSize);
+        const uploadId = crypto.randomUUID().replace(/-/g, '');
+        let response: any = null;
+        for (let chunkIndex = 0; chunkIndex < totalChunks; chunkIndex++) {
+          const chunk = bytes.subarray(chunkIndex * chunkSize, Math.min(bytes.length, (chunkIndex + 1) * chunkSize));
+          let binary = '';
+          for (let offset = 0; offset < chunk.length; offset += 0x8000) binary += String.fromCharCode(...chunk.subarray(offset, Math.min(offset + 0x8000, chunk.length)));
+          response = await api.post('/api/gis/import', { projectId, fileName: file.name, uploadId, chunkIndex, totalChunks, fileBase64: btoa(binary) });
+          setMessage('Uploading ' + file.name + ' · ' + (chunkIndex + 1) + '/' + totalChunks + ' chunks…');
+        }
+        if (response?.data?.status === 'chunk_received') throw new Error('GIS upload did not return a completed import result.');
         if (response.data?.kind === 'raster' && response.data.rasterLayer) {
           setRasterLayers(rows => [...rows, response.data.rasterLayer]);
           setMessage('Imported and displayed georeferenced GeoTIFF raster "' + file.name + '". Its CRS was transformed to WGS 84 for map placement. Save the active GIS draft to retain this raster layer.');
