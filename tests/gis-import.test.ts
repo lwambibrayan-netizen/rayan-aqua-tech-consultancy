@@ -54,6 +54,30 @@ describe('GIS file import parsing', () => {
     expect(rows[0].properties.__sourceCrs).toBe('EPSG:32737');
   });
 
+  it('groups ordered survey CSV vertices into pipeline lines and plot polygons', async () => {
+    const file = new File([
+      'Name,Feature_ID,Geometry_Type,Vertex_Index,Easting (m),Northing (m),Diameter_mm\\n',
+      'Main A,main-a,LineString,1,550000,9630000,200\\n',
+      'Main A,main-a,LineString,2,550100,9630100,200\\n',
+      'Plot 1,plot-1,Polygon,1,550200,9630200,\\n',
+      'Plot 1,plot-1,Polygon,2,550220,9630200,\\n',
+      'Plot 1,plot-1,Polygon,3,550220,9630220,\\n'
+    ], 'survey-vertices.csv');
+    const rows = await parseGisImportFile(file, 'EPSG:21037');
+    expect(rows).toHaveLength(2);
+    expect(rows.find(row => row.geometry.type === 'LineString')?.geometry.coordinates).toEqual([[550000,9630000],[550100,9630100]]);
+    expect(rows.find(row => row.geometry.type === 'Polygon')?.geometry.coordinates).toEqual([[[550200,9630200],[550220,9630200],[550220,9630220],[550200,9630200]]]);
+    expect(rows[0].properties.__sourceCrs).toBe('EPSG:21037');
+  });
+
+  it('infers a closed polygon from repeated feature IDs and vertex order', async () => {
+    const file = new File(['Plot_ID,Vertex,Longitude,Latitude\\nP1,1,38.5,-3.2\\nP1,2,38.51,-3.2\\nP1,3,38.51,-3.21\\nP1,4,38.5,-3.2\\n'], 'plot.csv');
+    const rows = await parseGisImportFile(file);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].geometry.type).toBe('Polygon');
+    expect(rows[0].geometry.coordinates[0]).toHaveLength(4);
+  });
+
   it('reads the CRS declaration from legacy GeoJSON before map reprojection', async () => {
     const file = new File([JSON.stringify({
       type: 'FeatureCollection',
