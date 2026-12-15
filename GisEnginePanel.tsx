@@ -74,7 +74,7 @@ function fromGeoJSON(input: any): Feature[] {
   };
   return rows.filter((f: any) => f?.geometry && ['Point', 'LineString', 'Polygon'].includes(f.geometry.type)).map((f: any) => {
     const properties = f.properties || {};
-    const layerValue = valueFor(properties, ['category','layer','layername','assettype','featuretype','objecttype','class','type']);
+    const layerValue = valueFor(properties, ['category','layer','layername','sourcelayer','assettype','featuretype','objecttype','class','type']);
     const inferred = String(layerValue ?? (f.geometry.type === 'LineString' ? 'Pipeline' : f.geometry.type === 'Polygon' ? 'Boundary' : 'Other')).trim();
     const categoryAliases: Record<string,string> = { pipe:'Pipeline',pipeline:'Pipeline',road:'Road',river:'River',stream:'River',drain:'Drainage',drainage:'Drainage',tank:'Tank',reservoir:'Reservoir',source:'Water source',watersource:'Water source',junction:'Junction',boundary:'Boundary',plot:'Plot boundary',plotboundary:'Plot boundary',building:'Building' };
     const normalized = inferred.toLowerCase().replace(/[\\s_-]+/g, '');
