@@ -387,7 +387,7 @@ class Handler(BaseHTTPRequestHandler):
       west=min(p[0] for p in points); east=max(p[0] for p in points); south=min(p[1] for p in points); north=max(p[1] for p in points)
       if not all(math.isfinite(v) for v in (west,east,south,north)) or east<=west or north<=south: raise ValueError("GeoTIFF georeferencing could not be transformed to WGS 84.")
       preview=os.path.join(temp,"preview.png")
-      preview_width=512; preview_height=max(1,min(512,int(preview_width*(north-south)/max(east-west,0.000001))))
+      preview_width=256; preview_height=max(1,min(256,int(preview_width*(north-south)/max(east-west,0.000001))))
       warped=gdal.Warp("",ds,format="MEM",dstSRS="EPSG:4326",outputBounds=(west,south,east,north),width=preview_width,height=preview_height,resampleAlg="bilinear")
       if warped is None: raise ValueError("GeoTIFF could not be reprojected to the GIS map CRS.")
       selected_bands=[1,2,3] if warped.RasterCount>=3 else [1]
