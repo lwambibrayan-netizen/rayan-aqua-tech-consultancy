@@ -42,8 +42,7 @@ function parseCsv(text: string, sourceCrs: string): ImportedGisFeature[] {
   const geographicLatIndex = find(['latitude', 'latitudedegrees', 'lat']);
   const eastIndex = find(['easting', 'east', 'eastings', 'eastingm', 'utmeasting', 'utmeastingm']);
   const northIndex = find(['northing', 'north', 'northings', 'northingm', 'utmnorthing', 'utmnorthingm']);
-  const xIndex = find(['x', 'xcoord']);
-  const yIndex = find(['y', 'ycoord']);
+  const xIndex = find(['x', 'xcoord']), yIndex = find(['y', 'ycoord']);
   let lonIndex = -1, latIndex = -1, coordinateCrs = sourceCrs;
   if (geographicLonIndex >= 0 && geographicLatIndex >= 0) {
     lonIndex = geographicLonIndex; latIndex = geographicLatIndex;
@@ -57,9 +56,11 @@ function parseCsv(text: string, sourceCrs: string): ImportedGisFeature[] {
     throw new Error('CSV coordinate columns were not detected. Include longitude/latitude, X/Y or Easting/Northing columns.');
   }
   const isGeographicCrs = coordinateCrs === 'EPSG:4326' || coordinateCrs === 'EPSG:4210';
-  const nameIndex = find(['name', 'id', 'label', 'pointname', 'assetid']);
-  const output: ImportedGisFeature[] = [];
-  rows.slice(1).forEach((row, index) => {
+  const nameIndex = find(['name', 'id', 'label', 'pointname', 'assetid', 'featureid', 'plotid']);
+  const groupIndex = find(['featureid', 'plotid', 'assetid', 'lineid', 'routeid', 'objectid', 'id', 'name']);
+  const geometryIndex = find(['geometrytype', 'geomtype', 'shapetype', 'featuretype']);
+  const vertexIndex = find(['vertexindex', 'vertexno', 'vertex', 'sequence', 'seq', 'pointno', 'order', 'sortorder']);
+  const records = rows.slice(1).map((row, index) => {
     const x = Number(row[lonIndex]), y = Number(row[latIndex]);
     if (!Number.isFinite(x) || !Number.isFinite(y) || (isGeographicCrs && (Math.abs(x) > 180 || Math.abs(y) > 90))) {
       throw new Error('CSV row ' + (index + 2) + ' has invalid coordinates for ' + coordinateCrs + '.');
@@ -67,7 +68,42 @@ function parseCsv(text: string, sourceCrs: string): ImportedGisFeature[] {
     const properties: Record<string, unknown> = {};
     headers.forEach((header, column) => { if (header && column !== lonIndex && column !== latIndex) properties[rows[0][column] || header] = row[column] ?? ''; });
     properties.__sourceCrs = coordinateCrs;
-    output.push(feature(nameIndex >= 0 && row[nameIndex] ? row[nameIndex] : 'CSV point ' + (index + 1), 'Point', [x, y], properties));
+    return { row, index, coordinates: [x, y], properties };
+  });
+  const output: ImportedGisFeature[] = [];
+  const makePoint = (record: typeof records[number]) => output.push(feature(
+    String((nameIndex >= 0 && record.row[nameIndex]) || (groupIndex >= 0 && record.row[groupIndex]) || 'CSV point ' + (record.index + 1)),
+    'Point', record.coordinates, record.properties
+  ));
+  const hasGroupedGeometry = geometryIndex >= 0 || (groupIndex >= 0 && vertexIndex >= 0);
+  if (!hasGroupedGeometry) {
+    records.forEach(makePoint);
+    return output;
+  }
+  const groups = new Map<string, typeof records>();
+  records.forEach(record => {
+    const groupKey = String((groupIndex >= 0 && record.row[groupIndex]) || 'CSV feature ' + (record.index + 1));
+    const typeKey = geometryIndex >= 0 ? String(record.row[geometryIndex] || '').toLowerCase() : '';
+    const key = groupKey + '::' + typeKey;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key)!.push(record);
+  });
+  groups.forEach(group => {
+    const declared = geometryIndex >= 0 ? String(group[0].row[geometryIndex] || '').toLowerCase() : '';
+    const compact = declared.replace(/[^a-z]/g, '');
+    if (compact.includes('point')) { group.forEach(makePoint); return; }
+    const ordered = vertexIndex >= 0 ? [...group].sort((a,b) => Number(a.row[vertexIndex]) - Number(b.row[vertexIndex])) : group;
+    if (ordered.length === 1 && !compact) { makePoint(ordered[0]); return; }
+    const coordinates = ordered.map(record => record.coordinates);
+    const closed = coordinates.length > 2 && coordinates[0][0] === coordinates[coordinates.length-1][0] && coordinates[0][1] === coordinates[coordinates.length-1][1];
+    const polygon = compact.includes('polygon') || compact.includes('area') || compact.includes('boundary') || compact.includes('plot') || (!compact && closed);
+    const line = compact.includes('line') || compact.includes('road') || compact.includes('river') || compact.includes('pipe') || compact.includes('route') || compact.includes('path');
+    const type: ImportedGisFeature['geometry']['type'] = polygon ? 'Polygon' : line || coordinates.length > 1 ? 'LineString' : 'Point';
+    if (type === 'Polygon' && coordinates.length < 3) throw new Error('CSV polygon "' + group[0].row[groupIndex] + '" requires at least three vertices.');
+    if (type === 'LineString' && coordinates.length < 2) throw new Error('CSV line "' + group[0].row[groupIndex] + '" requires at least two vertices.');
+    if (type === 'Polygon' && !closed) coordinates.push(coordinates[0]);
+    const label = String((nameIndex >= 0 && group[0].row[nameIndex]) || (groupIndex >= 0 && group[0].row[groupIndex]) || 'CSV feature ' + (group[0].index + 1));
+    output.push(feature(label, type, type === 'Polygon' ? [coordinates] : coordinates, group[0].properties));
   });
   return output;
 }
