@@ -412,6 +412,7 @@ class Handler(BaseHTTPRequestHandler):
          with archive.open(item) as src,open(target_path,"wb") as dst: shutil.copyfileobj(src,dst)
        shp=[os.path.join(temp,n) for n in os.listdir(temp) if n.lower().endswith(".shp")]
        if not shp: raise ValueError("The ZIP must contain a .shp file and its matching .shx/.dbf files.")
+       if len(shp)>1: raise ValueError("Upload one Shapefile dataset per ZIP so each dataset becomes its own GIS layer.")
        if not any(n.lower().endswith(".prj") for n in os.listdir(temp)): raise ValueError("The Shapefile is missing its .prj CRS definition; include the .prj file.")
        vector_path=shp[0]
       else: vector_path=path
