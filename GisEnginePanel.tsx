@@ -1092,7 +1092,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
                   : applicable ? overlayColor(metric) : color;
                 return <Polyline key={feature.id} positions={(feature.coordinates as number[][]).map(c => [c[1], c[0]])} pathOptions={{color: resultColor, weight: 5}} eventHandlers={{click: () => setSelectedId(feature.id)}}/>;
               }
-              return <Polygon key={feature.id} positions={(feature.coordinates as number[][][]).map(ring => ring.map(c => [c[1], c[0]]))} pathOptions={{color, fillOpacity: 0.18}} eventHandlers={{click: () => setSelectedId(feature.id)}}/>;
+              return <Polygon key={feature.id} positions={(feature.coordinates as number[][][]).map(ring => ring.map(c => [c[1], c[0]] as [number, number])) as L.LatLngExpression[][]} pathOptions={{color, fillOpacity: 0.18}} eventHandlers={{click: () => setSelectedId(feature.id)}}/>;
             })}
             {pendingLine.length > 0 && <Polyline positions={pendingLine.map(c => [c[1], c[0]])} pathOptions={{color: '#e58b2d', dashArray: '6 6'}}/>}
             {pendingPolygon.length > 0 && <Polyline positions={pendingPolygon.map(c => [c[1], c[0]])} pathOptions={{color: '#8b6bc0', dashArray: '6 6'}}/>}
