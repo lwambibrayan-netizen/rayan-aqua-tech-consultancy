@@ -777,6 +777,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
       setDrafts(response.data.drafts || []);
       setActiveDraftId(latest.draftId);
       setFeatures(fromGeoJSON(latest.data));
+      setRasterLayers(Array.isArray(latest.data?.rasterLayers) ? latest.data.rasterLayers : []);
       setDraftMetadata(latest.data?.epanetMetadata || null);
       lastSavedDataRef.current = JSON.stringify(latest.data);
       setSelectedId(''); setPendingLine([]); setPendingPolygon([]);
