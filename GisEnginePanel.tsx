@@ -592,7 +592,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
     try {
       const parsed = await parseGisImportFile(file, selectedImportCrs);
       const sourceCrs = String(parsed[0]?.properties?.__sourceCrs || 'EPSG:4326');
-      const clean = parsed.map(feature => ({ ...feature, properties: Object.fromEntries(Object.entries(feature.properties || {}).filter(([key]) => key !== '__sourceCrs')) }));
+      const clean = parsed.map(feature => ({ ...feature, properties: { ...Object.fromEntries(Object.entries(feature.properties || {}).filter(([key]) => key !== '__sourceCrs')), source_crs: sourceCrs } }));
       let ready = clean;
       if (sourceCrs !== 'EPSG:4326') {
         setMessage('Transforming ' + parsed.length + ' feature(s) from ' + sourceCrs + ' to the GIS map CRS using PyQGIS…');
@@ -602,7 +602,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
         });
         const rows = transformed.data?.transformedFeatures;
         if (!Array.isArray(rows) || rows.length !== clean.length) throw new Error('PyQGIS returned an incomplete coordinate transformation.');
-        ready = clean.map((feature, index) => ({ ...feature, geometry: { ...feature.geometry, coordinates: rows[index].coordinates } }));
+        ready = clean.map((feature, index) => ({ ...feature, geometry: { ...feature.geometry, coordinates: rows[index].coordinates }, properties: { ...feature.properties, coordinate_operation: transformed.data.coordinateOperation || null } }));
       }
       const imported = fromGeoJSON({ type: 'FeatureCollection', features: ready });
       if (!imported.length) throw new Error('No supported Point, LineString or Polygon features were found.');
