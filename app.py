@@ -4,7 +4,7 @@ from urllib.parse import urlparse,parse_qs
 os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
 os.environ.setdefault("GDAL_DISABLE_READDIR_ON_OPEN","EMPTY_DIR")
 sys.path.extend(["/usr/share/qgis/python","/usr/share/qgis/python/plugins"])
-from qgis.core import QgsApplication,QgsCoordinateReferenceSystem,QgsCoordinateTransform,QgsPointXY,QgsGeometry,QgsRectangle,QgsProject
+from qgis.core import QgsApplication,QgsCoordinateReferenceSystem,QgsCoordinateTransform,QgsPointXY,QgsGeometry,QgsRectangle,QgsProject,QgsDatumTransform
 from osgeo import gdal,ogr,osr
 import numpy as np
 ROOT="/io/data/processing"; os.makedirs(ROOT,exist_ok=True)
@@ -353,7 +353,17 @@ class Handler(BaseHTTPRequestHandler):
     if not source_crs.isValid() or not target_crs.isValid(): raise ValueError("The selected coordinate reference system is not recognized by the installed EPSG/PROJ database.")
     rows=b.get("features")
     if not isinstance(rows,list) or not rows or len(rows)>10000: raise ValueError("Provide 1 to 10,000 GIS features for coordinate transformation.")
-    transform=QgsCoordinateTransform(source_crs,target_crs,QgsProject.instance()); vertex_count=[0]
+    transform=QgsCoordinateTransform(source_crs,target_crs,QgsProject.instance())
+    selected_operation=None
+    # Prefer Kenya's EPSG:1284 Arc 1960 to WGS 84 operation (about 6 m) when PROJ exposes it.
+    # Otherwise retain QGIS/PROJ's preferred available operation and report its accuracy.
+    if source_crs.authid().startswith("EPSG:21") or source_crs.authid()=="EPSG:4210" or target_crs.authid().startswith("EPSG:21") or target_crs.authid()=="EPSG:4210":
+     try:
+      operations=QgsDatumTransform.operations(source_crs,target_crs)
+      selected_operation=next((item for item in operations if item.authority=="EPSG" and item.code=="1284" and item.isAvailable),None)
+      if selected_operation and selected_operation.proj: transform.setCoordinateOperation(selected_operation.proj)
+     except Exception: selected_operation=None
+    vertex_count=[0]
     def transform_coordinates(value):
      if not isinstance(value,list) or not value: raise ValueError("A GIS geometry contains an empty or invalid coordinate array.")
      if isinstance(value[0],(int,float)):
@@ -372,7 +382,8 @@ class Handler(BaseHTTPRequestHandler):
      if not isinstance(row,dict) or row.get("type") not in ("Point","LineString","Polygon","MultiPoint","MultiLineString","MultiPolygon"):
       raise ValueError("A feature has an unsupported geometry type.")
      converted.append({**row,"coordinates":transform_coordinates(row.get("coordinates"))})
-    send(self,200,{"sourceCrs":source_crs.authid() or source_code,"targetCrs":target_crs.authid() or target_code,"transformedFeatures":converted,"transformedVertexCount":vertex_count[0]})
+    operation_meta={"name":selected_operation.name,"authority":selected_operation.authority,"code":selected_operation.code,"accuracy_m":selected_operation.accuracy,"remarks":selected_operation.remarks} if selected_operation else {"name":"QGIS / PROJ preferred available operation","authority":None,"code":None,"accuracy_m":None,"remarks":"No explicit EPSG:1284 operation selected; inspect survey control before engineering use."}
+    send(self,200,{"sourceCrs":source_crs.authid() or source_code,"targetCrs":target_crs.authid() or target_code,"transformedFeatures":converted,"transformedVertexCount":vertex_count[0],"coordinateOperation":operation_meta})
    else:send(self,404,{"error":"Unknown terrain operation"})
   except ValueError as ex:send(self,400,{"error":str(ex)})
   except Exception as ex:
