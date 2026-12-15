@@ -38,15 +38,15 @@ function parseCsv(text: string, sourceCrs: string): ImportedGisFeature[] {
   if (rows.length < 2) throw new Error('CSV must contain a header row and at least one data row.');
   const headers = rows[0].map(value => value.trim().toLowerCase().replace(/[\s_-]+/g, ''));
   const find = (names: string[]) => headers.findIndex(header => names.includes(header));
-  const geographicLonIndex = find(['longitude', 'lon', 'long', 'lng']);
-  const geographicLatIndex = find(['latitude', 'lat']);
-  let lonIndex = geographicLonIndex >= 0 ? geographicLonIndex : find(['x']);
-  let latIndex = geographicLatIndex >= 0 ? geographicLatIndex : find(['y']);
+  const geographicLonIndex = find(['longitude', 'longitudedegrees', 'lon', 'long', 'lng']);
+  const geographicLatIndex = find(['latitude', 'latitudedegrees', 'lat']);
+  let lonIndex = geographicLonIndex >= 0 ? geographicLonIndex : find(['x', 'xcoord', 'easting', 'east', 'eastings', 'eastingm', 'utmeasting', 'utmeastingm']);
+  let latIndex = geographicLatIndex >= 0 ? geographicLatIndex : find(['y', 'ycoord', 'northing', 'north', 'northings', 'northingm', 'utmnorthing', 'utmnorthingm']);
   const coordinateCrs = geographicLonIndex >= 0 && geographicLatIndex >= 0 ? (sourceCrs === 'EPSG:4210' ? 'EPSG:4210' : 'EPSG:4326') : sourceCrs;
   const isGeographicCrs = coordinateCrs === 'EPSG:4326' || coordinateCrs === 'EPSG:4210';
   if (lonIndex < 0 || latIndex < 0) {
-    const east = find(['easting', 'east', 'utmeasting']);
-    const north = find(['northing', 'north', 'utmnorthing']);
+    const east = find(['easting', 'east', 'eastings', 'eastingm', 'utmeasting', 'utmeastingm']);
+    const north = find(['northing', 'north', 'northings', 'northingm', 'utmnorthing', 'utmnorthingm']);
     if (east >= 0 && north >= 0) {
       if (coordinateCrs === 'EPSG:4326') throw new Error('This CSV contains projected Easting/Northing coordinates. Select the correct Arc 1960 or WGS 84 UTM zone before importing.');
       lonIndex = east; latIndex = north;
