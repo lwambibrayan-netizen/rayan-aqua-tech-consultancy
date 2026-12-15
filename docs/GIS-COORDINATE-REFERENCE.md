@@ -51,7 +51,7 @@ The PyQGIS import route accepts chunked uploads up to 50 MB per file and at most
 - GeoJSON, CSV, KML and KMZ exports are available.
 - CSV coordinates can be reprojected to a selected CRS.
 - GeoPackage export creates separate point, line and polygon layers in EPSG:4326.
-- Shapefile export creates a ZIP with separate point, line and polygon datasets and their CRS sidecars in EPSG:4326.
+- Shapefile export creates a ZIP with separate point, line and polygon datasets and their CRS sidecars in EPSG:4326. Because the Shapefile DBF standard limits field names, the ZIP includes rayanaqua-fields.json mapping shortened field names back to their original names.
 - Raster GeoTIFFs are maintained as raster overlays in GIS drafts; vector export formats do not flatten them into fake vector features.
 
 All imported vector features are plotted automatically and organised into category/source layers. Save the active GIS draft to persist imported vectors and raster preview layers with the project.
