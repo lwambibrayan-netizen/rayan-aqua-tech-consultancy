@@ -1,4 +1,4 @@
-import os,sys,json,math,hashlib,urllib.request,uuid,traceback,base64,tempfile,zipfile,shutil
+import os,sys,json,math,hashlib,urllib.request,uuid,traceback,base64,tempfile,zipfile,shutil,re
 from http.server import BaseHTTPRequestHandler,HTTPServer
 from urllib.parse import urlparse,parse_qs
 os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
@@ -348,16 +348,30 @@ class Handler(BaseHTTPRequestHandler):
     send(self,200,result)
    elif op == "/gis/import":
     filename=os.path.basename(str(b.get("fileName","upload"))).strip()
-    raw_value=str(b.get("fileBase64",""))
-    if not filename or len(raw_value)>8500000: raise ValueError("GIS upload is empty or exceeds the 6 MB file limit.")
+    raw_value=str(b.get("fileBase64","")); upload_id=str(b.get("uploadId","")); chunk_index=int(b.get("chunkIndex",0)); total_chunks=int(b.get("totalChunks",1))
+    if not filename or len(raw_value)>2200000: raise ValueError("GIS upload chunk is empty or exceeds its 1.5 MB chunk limit.")
+    if total_chunks<1 or total_chunks>32 or chunk_index<0 or chunk_index>=total_chunks or not re.fullmatch(r"[a-f0-9]{32}",upload_id): raise ValueError("GIS upload session metadata is invalid.")
     try: raw=base64.b64decode(raw_value,validate=True)
-    except Exception: raise ValueError("The GIS file upload is not valid base64 data.")
-    if not raw or len(raw)>6000000: raise ValueError("GIS uploads are limited to 6 MB per file.")
+    except Exception: raise ValueError("The GIS file upload chunk is not valid base64 data.")
+    if not raw or len(raw)>1600000: raise ValueError("GIS upload chunks are limited to 1.5 MB.")
+    upload_dir=os.path.join(folder,"upload-"+upload_id); os.makedirs(upload_dir,exist_ok=True)
+    chunk_path=os.path.join(upload_dir,"chunk-"+str(chunk_index))
+    with open(chunk_path,"wb") as stream: stream.write(raw)
+    if chunk_index<total_chunks-1: return send(self,200,{"status":"chunk_received","chunkIndex":chunk_index,"totalChunks":total_chunks})
+    missing=[index for index in range(total_chunks) if not os.path.isfile(os.path.join(upload_dir,"chunk-"+str(index)))]
+    if missing: raise ValueError("GIS upload is incomplete; missing chunk(s): "+", ".join(map(str,missing)))
+    assembled=os.path.join(upload_dir,filename)
+    with open(assembled,"wb") as output:
+     for index in range(total_chunks):
+      with open(os.path.join(upload_dir,"chunk-"+str(index)),"rb") as stream: shutil.copyfileobj(stream,output)
+    if os.path.getsize(assembled)>50000000: raise ValueError("GIS uploads are limited to 50 MB per file.")
+    path=assembled
     extension=os.path.splitext(filename.lower())[1]
     if extension not in (".zip",".gpkg",".tif",".tiff"): raise ValueError("Upload a zipped Shapefile (.zip), GeoPackage (.gpkg), or GeoTIFF (.tif/.tiff).")
     with tempfile.TemporaryDirectory(prefix="gis-import-",dir=folder) as temp:
+     import_path=path
      path=os.path.join(temp,filename)
-     with open(path,"wb") as stream: stream.write(raw)
+     shutil.copyfile(import_path,path)
      if extension in (".tif",".tiff"):
       ds=gdal.Open(path,gdal.GA_ReadOnly)
       if ds is None: raise ValueError("GDAL could not open this GeoTIFF.")
