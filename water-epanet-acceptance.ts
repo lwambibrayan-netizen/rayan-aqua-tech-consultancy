@@ -46,9 +46,11 @@ export function validateEpanetNetwork(
     else if (nodeIds.has(node.id)) issues.push({ severity: 'error', code: 'NODE_ID_DUPLICATE', elementId: node.id, message: 'Duplicate node ID.' });
     nodeIds.add(node.id);
     if (node.elevationM !== undefined && !finite(node.elevationM)) issues.push({ severity: 'error', code: 'NODE_ELEVATION_INVALID', elementId: node.id, message: 'Node elevation must be finite metres.' });
+    if (node.demandLps !== undefined && (!finite(node.demandLps) || node.demandLps < 0)) issues.push({ severity: 'error', code: 'NODE_DEMAND_INVALID', elementId: node.id, message: 'Junction demand must be a finite non-negative value in L/s.' });
   }
   const adjacency = new Map<string, Set<string>>(nodes.map(node => [node.id, new Set<string>()]));
   for (const link of links) {
+    if (link.status?.toUpperCase() === 'CLOSED') continue;
     if (!link.id?.trim()) issues.push({ severity: 'error', code: 'LINK_ID_EMPTY', message: 'A link has an empty ID.' });
     else if (linkIds.has(link.id)) issues.push({ severity: 'error', code: 'LINK_ID_DUPLICATE', elementId: link.id, message: 'Duplicate link ID.' });
     linkIds.add(link.id);
