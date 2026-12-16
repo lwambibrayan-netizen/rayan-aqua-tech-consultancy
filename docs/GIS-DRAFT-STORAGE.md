@@ -21,7 +21,7 @@
 - IndexedDB is local to one browser profile and device. It is not cloud synchronization and can be cleared by browser cleanup, profile reset or device loss.
 - Browser quota is controlled by the browser and device; AquaCAD does not promise a fixed local-storage allowance.
 - The cloud limit is 50 MB per draft and 120 MB aggregate per account. If a project exceeds it, export a GeoPackage backup or split the data into separate datasets.
-- The chunk table and SQL functions are defined in `supabase/schema.sql`. They have been added to the feature branch but **have not been applied to the live Supabase database**. Large cloud synchronization remains unavailable until the schema change is reviewed, backed up and explicitly approved for application.
+- The standalone additive SQL is in `supabase/gis_draft_chunks_migration.sql` (and the baseline schema is updated in `supabase/schema.sql`). It has been added to the feature branch but **has not been applied to the live Supabase database**. Large cloud synchronization remains unavailable until the migration is reviewed, backed up and explicitly approved for application. Do not rerun the full baseline schema against an existing database.
 - Existing GIS drafts remain in the legacy JSONB format and are read without destructive migration. Their data is only converted to chunked storage when a user saves a large updated version.
 - Do not delete or rewrite existing cloud drafts as part of the client-side backup change.
 
