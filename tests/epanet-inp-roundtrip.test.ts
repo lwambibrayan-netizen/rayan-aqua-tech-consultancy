@@ -170,6 +170,17 @@ describe('EPANET INP exchange',()=>{
     expect(reopened.nodes.find(node=>node.id==='T1')?.mixingFraction).toBeCloseTo(0.35);
   });
 
+  it('round-trips a chemical injection concentration pattern shared with a junction demand pattern', () => {
+    const inp='[JUNCTIONS]\nJ1 100 5 CLPAT\n[RESERVOIRS]\nR1 200\n[PIPES]\nP1 R1 J1 1000 150 130 0 OPEN\n[PATTERNS]\nCLPAT 1.0 0.5 1.2\n[SOURCES]\nJ1 CONCEN 1.5 CLPAT\n[OPTIONS]\nUNITS LPS\nQUALITY Chlorine mg/L\n[END]';
+    const imported=fromInp(inp);
+    expect(imported.settings.qualitySourcePattern).toBe('CLPAT');
+    expect(imported.inpExtras?.PATTERNS?.some(line=>line.startsWith('CLPAT '))).toBe(true);
+    const exported=toInp(imported);
+    expect(exported).toContain('J1 CONCEN 1.5 CLPAT');
+    expect(exported).toContain('CLPAT 1.0 0.5 1.2');
+    expect(fromInp(exported).settings.qualitySourcePattern).toBe('CLPAT');
+  });
+
   it('round-trips pump speed and pump speed patterns, including patterns shared with junction demand', () => {
     const inp='[JUNCTIONS]\nJ1 100 5 PAT1\n[RESERVOIRS]\nR1 200\n[PUMPS]\nPU1 R1 J1 HEAD C1 SPEED 1.2 PATTERN PAT1\n[CURVES]\nC1 0 70\nC1 20 55\nC1 40 0\n[PATTERNS]\nPAT1 1.0 0.8 1.2\n[OPTIONS]\nUNITS LPS\n[END]';
     const imported=fromInp(inp);
