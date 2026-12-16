@@ -25,6 +25,14 @@ describe('EPANET INP exchange',()=>{
     expect(toInp(imported)).toContain('GLOBAL WALL 0');
   });
 
+  it('preserves per-tank reaction coefficients and tank reaction order',()=>{
+    const inp='[RESERVOIRS]\\nR1 200\\n[TANKS]\\nT1 50 10 0 20 30 0\\n[OPTIONS]\\nUNITS LPS\\nQUALITY Chlorine mg/L\\n[REACTIONS]\\nORDER TANK 2\\nTANK T1 -0.05\\n[END]';
+    const imported=fromInp(inp);
+    expect(imported.settings.qualityTankOrder).toBe(2);
+    expect(imported.nodes.find(n=>n.id==='T1')?.tankReactionCoefficient).toBe(-0.05);
+    expect(toInp(imported)).toContain('TANK T1 -0.05');
+  });
+
   it('converts US wall reaction coefficients by reaction order and preserves per-pipe overrides',()=>{
     const base='[JUNCTIONS]\nJ1 100 5\n[RESERVOIRS]\nR1 200\n[PIPES]\nP1 R1 J1 1000 6 100 0 OPEN\n[OPTIONS]\nUNITS GPM\nQUALITY Chlorine mg/L\n[REACTIONS]\nORDER BULK 2\nORDER WALL 0\nORDER TANK 1\nGLOBAL BULK -0.5\nGLOBAL WALL -1\nWALL P1 -0.5\n[END]';
     const imported=fromInp(base);
