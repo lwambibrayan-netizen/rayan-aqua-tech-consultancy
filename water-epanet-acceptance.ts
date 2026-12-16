@@ -144,7 +144,7 @@ export type WaterQualitySample = {
 };
 export type WaterQualityLimits = { maxAgeHours?: number; minChlorineMgL?: number; minSourceTracePercent?: number };
 export type WaterQualityFinding = {
-  code: 'QUALITY_TIME_INVALID' | 'QUALITY_SAMPLE_MISSING' | 'WATER_AGE_HIGH' | 'CHLORINE_LOW' | 'SOURCE_TRACE_LOW' | 'SOURCE_TRACE_INVALID';
+  code: 'QUALITY_TIME_INVALID' | 'QUALITY_SAMPLE_MISSING' | 'QUALITY_NODE_UNKNOWN' | 'WATER_AGE_HIGH' | 'CHLORINE_LOW' | 'SOURCE_TRACE_LOW' | 'SOURCE_TRACE_INVALID';
   nodeId: string;
   timeSeconds: number;
   actual?: number;
@@ -158,8 +158,12 @@ export function assessWaterQuality(
   expectedNodeIds: string[],
   reportStepSeconds: number,
   limits: WaterQualityLimits = {},
+  expectedTimeSeconds?: number,
 ): WaterQualityFinding[] {
   const findings: WaterQualityFinding[] = [];
+  const expectedTimeValid = expectedTimeSeconds === undefined || (finite(expectedTimeSeconds) && expectedTimeSeconds >= 0);
+  if (!expectedTimeValid) findings.push({ code: 'QUALITY_TIME_INVALID', nodeId: '*', timeSeconds: 0, message: 'Expected water-quality solver time must be finite and non-negative.' });
+  const fallbackTime = expectedTimeValid && finite(expectedTimeSeconds) ? expectedTimeSeconds : 0;
   if (!finite(reportStepSeconds) || reportStepSeconds <= 0) {
     findings.push({ code: 'QUALITY_TIME_INVALID', nodeId: '*', timeSeconds: 0, message: 'Water-quality report timestep must be a positive number of seconds.' });
     return findings;
@@ -167,12 +171,16 @@ export function assessWaterQuality(
   const seen = new Set<string>();
   const nodesByTime = new Map<number, Set<string>>();
   for (const sample of samples) {
-    const atTime = nodesByTime.get(sample.timeSeconds) ?? new Set<string>();
+    const sampleTimeValid = finite(sample.timeSeconds) && sample.timeSeconds >= 0;
+    const effectiveTime = sampleTimeValid ? sample.timeSeconds : fallbackTime;
+    const atTime = nodesByTime.get(effectiveTime) ?? new Set<string>();
     atTime.add(sample.nodeId);
-    nodesByTime.set(sample.timeSeconds, atTime);
-    const key = sample.timeSeconds + '|' + sample.nodeId;
-    if (!finite(sample.timeSeconds) || sample.timeSeconds < 0) findings.push({ code: 'QUALITY_TIME_INVALID', nodeId: sample.nodeId, timeSeconds: sample.timeSeconds, message: 'Water-quality sample time must be finite and non-negative.' });
-    if (seen.has(key)) findings.push({ code: 'QUALITY_TIME_INVALID', nodeId: sample.nodeId, timeSeconds: sample.timeSeconds, message: 'Duplicate water-quality sample for this node and time.' });
+    nodesByTime.set(effectiveTime, atTime);
+    const key = effectiveTime + '|' + sample.nodeId;
+    if (!sampleTimeValid) findings.push({ code: 'QUALITY_TIME_INVALID', nodeId: sample.nodeId, timeSeconds: effectiveTime, message: 'Water-quality sample time must be finite and non-negative.' });
+    if (expectedTimeSeconds !== undefined && expectedTimeValid && sampleTimeValid && Math.abs(sample.timeSeconds - expectedTimeSeconds) > Math.max(1, reportStepSeconds * 1e-6)) findings.push({ code: 'QUALITY_TIME_INVALID', nodeId: sample.nodeId, timeSeconds: sample.timeSeconds, message: 'Water-quality sample does not match the expected native EPANET quality timestep.' });
+    if (!expectedNodeIds.includes(sample.nodeId)) findings.push({ code: 'QUALITY_NODE_UNKNOWN', nodeId: sample.nodeId, timeSeconds: effectiveTime, message: 'Water-quality result references a node that is not present in the model.' });
+    if (seen.has(key)) findings.push({ code: 'QUALITY_TIME_INVALID', nodeId: sample.nodeId, timeSeconds: effectiveTime, message: 'Duplicate water-quality sample for this node and time.' });
     seen.add(key);
     if (sample.ageHours !== undefined) {
       if (!finite(sample.ageHours) || sample.ageHours < 0) findings.push({ code: 'QUALITY_TIME_INVALID', nodeId: sample.nodeId, timeSeconds: sample.timeSeconds, message: 'Water age must be a non-negative finite number of hours.' });
@@ -192,7 +200,7 @@ export function assessWaterQuality(
       if (!sampledNodeIds.has(nodeId)) findings.push({ code: 'QUALITY_SAMPLE_MISSING', nodeId, timeSeconds, message: 'No water-quality sample was returned for this node at this quality timestep.' });
     }
   }
-  if (!nodesByTime.size && expectedNodeIds.length) for (const nodeId of expectedNodeIds) findings.push({ code: 'QUALITY_SAMPLE_MISSING', nodeId, timeSeconds: 0, message: 'No water-quality sample was returned for this node.' });
+  if (!nodesByTime.size && expectedNodeIds.length) for (const nodeId of new Set(expectedNodeIds)) findings.push({ code: 'QUALITY_SAMPLE_MISSING', nodeId, timeSeconds: fallbackTime, message: 'No water-quality sample was returned for this node at the expected solver time.' });
   return findings;
 }
 

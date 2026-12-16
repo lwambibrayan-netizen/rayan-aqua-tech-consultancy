@@ -67,6 +67,26 @@ describe('EPANET integrated M1-M4 engineering acceptance helpers', () => {
     ]));
   });
 
+  it('reports missing quality samples at the actual solver time when all node values are non-finite', () => {
+    const findings = assessWaterQuality([], ['J1', 'J2'], 300, {}, 900);
+    expect(findings.filter(item => item.code === 'QUALITY_SAMPLE_MISSING')).toEqual([
+      expect.objectContaining({ nodeId: 'J1', timeSeconds: 900 }),
+      expect.objectContaining({ nodeId: 'J2', timeSeconds: 900 }),
+    ]);
+  });
+
+  it('rejects quality samples at the wrong timestep and results for unknown nodes', () => {
+    const findings = assessWaterQuality(
+      [{ timeSeconds: 600, nodeId: 'J1', ageHours: 1 }, { timeSeconds: 300, nodeId: 'ORPHAN', ageHours: 1 }],
+      ['J1'],
+      300,
+      { maxAgeHours: 24 },
+      300,
+    );
+    expect(findings.some(item => item.code === 'QUALITY_TIME_INVALID' && item.nodeId === 'J1')).toBe(true);
+    expect(findings.some(item => item.code === 'QUALITY_NODE_UNKNOWN' && item.nodeId === 'ORPHAN')).toBe(true);
+  });
+
   it('calculates emitter discharge and returns zero at non-positive pressure', () => {
     expect(calculateEmitterLeakage(4, 0.5)).toEqual({ flowLps: 1, flowM3h: 3.6 });
     expect(calculateEmitterLeakage(-2, 0.5)).toEqual({ flowLps: 0, flowM3h: 0 });

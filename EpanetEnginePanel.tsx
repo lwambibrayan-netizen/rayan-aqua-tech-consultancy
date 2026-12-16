@@ -266,7 +266,7 @@ export default function EpanetEnginePanel({projectTitle,initialData,gisFeatures=
     do{
      m.runQ();qPeriods++;const qualitySamples:Array<{timeSeconds:number;nodeId:string;ageHours?:number;chlorineMgL?:number;sourceTracePercent?:number}>=[];
      net.nodes.forEach(n=>{const value=m!.getNodeValue(m!.getNodeIndex(n.id),NodeProperty.Quality),a=qStats[n.id];if(Number.isFinite(value)){a.min=Math.min(a.min,value);a.max=Math.max(a.max,value);a.sum+=value;a.count++;a.current=value;if(qualitySeries.length<qualitySeriesLimit)qualitySeries.push({timeSeconds:qualityElapsedSeconds,nodeId:n.id,value});else qualitySeriesTruncated=true;qualitySamples.push({timeSeconds:qualityElapsedSeconds,nodeId:n.id,...(waterMode==='age'?{ageHours:value}:waterMode==='chemical'?{chlorineMgL:value}:{sourceTracePercent:value})})}});
-     acceptanceFindings.push(...assessWaterQuality(qualitySamples,net.nodes.map(n=>n.id),qualityStepSeconds,{maxAgeHours:net.settings.maxWaterAgeHours,minChlorineMgL:net.settings.qualityMinResidual,minSourceTracePercent:net.settings.minSourceContributionPct}));
+     acceptanceFindings.push(...assessWaterQuality(qualitySamples,net.nodes.map(n=>n.id),qualityStepSeconds,{maxAgeHours:net.settings.maxWaterAgeHours,minChlorineMgL:net.settings.qualityMinResidual,minSourceTracePercent:net.settings.minSourceContributionPct},qualityElapsedSeconds));
      qdt=m.stepQ();if(qdt>0)qualityElapsedSeconds+=qdt;if(qPeriods>200000)throw new Error('Water-quality simulation exceeded 200,000 quality steps. Increase the quality timestep.');
     }while(qdt>0);
     m.closeQ();qopen=false;
