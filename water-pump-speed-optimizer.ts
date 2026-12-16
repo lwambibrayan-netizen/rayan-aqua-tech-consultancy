@@ -1,0 +1,142 @@
+import { runEpanetHydraulicSimulation } from './water-epanet-runner';
+import type { HydraulicResults } from './water-epanet-bridge';
+
+export type PumpSpeedSweepOptions = {
+  pumpId: string;
+  speedCandidates: number[];
+  pumpEfficiencyPct: number;
+  tariffKshPerKwh: number;
+  minimumPressureM: number;
+  maximumPressureM?: number;
+  maximumVelocityMs: number;
+};
+export type PumpSpeedCandidate = {
+  speed: number; feasible: boolean; issues: string[];
+  energyKwh: number; costKsh: number; deliveredVolumeM3: number;
+  specificEnergyKwhPerM3: number | null; peakInputPowerKw: number;
+  minimumPressureM: number | null; maximumPressureM: number | null;
+  maximumVelocityMs: number | null; engine: string;
+};
+export type PumpSpeedSweepResult = {
+  pumpId: string; candidates: PumpSpeedCandidate[];
+  recommendedSpeed: number | null; engine: string;
+};
+type SimulationOutput = { results: HydraulicResults[]; engine: string; report: string };
+type Simulator = (input: string) => Promise<SimulationOutput>;
+const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+
+function sectionRows(input: string, name: string): string[][] {
+  const rows: string[][] = [];
+  let section = '';
+  for (const raw of input.replace(/\r/g, '').split('\n')) {
+    const line = raw.split(';')[0].trim();
+    if (!line) continue;
+    const header = line.match(/^\[([^\]]+)\]$/);
+    if (header) { section = header[1].toUpperCase(); continue; }
+    if (section === name.toUpperCase()) rows.push(line.split(/\s+/));
+  }
+  return rows;
+}
+export function setEpanetPumpSpeed(input: string, pumpId: string, speed: number): string {
+  if (!finite(speed) || speed <= 0) throw new Error('Pump speed must be a positive finite multiplier.');
+  let section = '';
+  let found = false;
+  const lines = input.replace(/\r/g, '').split('\n').map(raw => {
+    const header = raw.trim().match(/^\[([^\]]+)\]$/);
+    if (header) { section = header[1].toUpperCase(); return raw; }
+    if (section !== 'PUMPS' || !raw.trim() || raw.trim().startsWith(';')) return raw;
+    const parts = raw.split(';');
+    const tokens = parts[0].trim().split(/\s+/);
+    if (tokens[0]?.toUpperCase() !== pumpId.toUpperCase()) return raw;
+    if (found) throw new Error('Pump ID ' + pumpId + ' occurs more than once in [PUMPS].');
+    found = true;
+    const speedIndex = tokens.findIndex(token => token.toUpperCase() === 'SPEED');
+    if (speedIndex >= 0) {
+      if (speedIndex === tokens.length - 1) tokens.push(String(speed));
+      else tokens[speedIndex + 1] = String(speed);
+    } else tokens.push('SPEED', String(speed));
+    return tokens.join(' ') + (parts.length > 1 ? ';' + parts.slice(1).join(';') : '');
+  });
+  if (!found) throw new Error('Pump ' + pumpId + ' was not found in the EPANET [PUMPS] section.');
+  return lines.join('\n');
+}
+function pumpTopology(input: string, pumpId: string) {
+  const row = sectionRows(input, 'PUMPS').find(values => values[0]?.toUpperCase() === pumpId.toUpperCase());
+  if (!row || row.length < 3) throw new Error('Pump ' + pumpId + ' is missing valid upstream/downstream node IDs.');
+  return { from: row[1], to: row[2] };
+}
+async function evaluateCandidate(input: string, options: PumpSpeedSweepOptions, speed: number, simulate: Simulator): Promise<PumpSpeedCandidate> {
+  const candidateInput = setEpanetPumpSpeed(input, options.pumpId, speed);
+  const output = await simulate(candidateInput);
+  const results = output.results;
+  const junctionIds = new Set(sectionRows(candidateInput, 'JUNCTIONS').map(row => row[0]));
+  const pipeIds = new Set(sectionRows(candidateInput, 'PIPES').map(row => row[0]));
+  const pump = pumpTopology(candidateInput, options.pumpId);
+  if (!junctionIds.size) throw new Error('Pump optimisation requires at least one [JUNCTIONS] row.');
+  if (!results.length) throw new Error('EPANET returned no hydraulic results for speed ' + speed + '.');
+  let energyKwh = 0, deliveredVolumeM3 = 0, peakInputPowerKw = 0;
+  let minimumPressureM = Infinity, maximumPressureM = -Infinity, maximumVelocityMs = 0;
+  const issues: string[] = [];
+  for (let index = 0; index < results.length - 1; index++) {
+    const frame = results[index], next = results[index + 1];
+    const dt = next.timeSeconds - frame.timeSeconds;
+    if (!finite(dt) || dt <= 0) continue;
+    const nodes = new Map(frame.nodes.map(node => [node.id, node]));
+    frame.nodes.filter(node => junctionIds.has(node.id)).forEach(node => {
+      minimumPressureM = Math.min(minimumPressureM, node.pressureM);
+      maximumPressureM = Math.max(maximumPressureM, node.pressureM);
+      deliveredVolumeM3 += Math.max(0, node.demandLps) * dt / 1000;
+    });
+    frame.links.filter(link => pipeIds.has(link.id)).forEach(link => {
+      maximumVelocityMs = Math.max(maximumVelocityMs, Math.abs(link.velocityMs));
+    });
+    const link = frame.links.find(item => item.id.toUpperCase() === options.pumpId.toUpperCase());
+    if (link && link.status === 'OPEN' && link.flowLps > 0) {
+      const upstream = nodes.get(pump.from), downstream = nodes.get(pump.to);
+      if (upstream && downstream) {
+        const headGain = Math.max(0, downstream.headM - upstream.headM);
+        const inputPowerKw = 0.00981 * link.flowLps * headGain / (options.pumpEfficiencyPct / 100);
+        const energy = inputPowerKw * dt / 3600;
+        energyKwh += energy;
+        peakInputPowerKw = Math.max(peakInputPowerKw, inputPowerKw);
+      }
+    }
+  }
+  if (!finite(minimumPressureM)) minimumPressureM = NaN;
+  if (!finite(maximumPressureM)) maximumPressureM = NaN;
+  if (!finite(minimumPressureM) || minimumPressureM + 1e-8 < options.minimumPressureM) issues.push('Minimum junction pressure is below the required limit or unavailable.');
+  if (options.maximumPressureM !== undefined && (!finite(maximumPressureM) || maximumPressureM - 1e-8 > options.maximumPressureM)) issues.push('Maximum junction pressure exceeds the permitted limit or is unavailable.');
+  if (!finite(maximumVelocityMs) || maximumVelocityMs - 1e-8 > options.maximumVelocityMs) issues.push('Maximum pipe velocity exceeds the permitted limit or is unavailable.');
+  if (deliveredVolumeM3 <= 0) issues.push('EPANET produced no positive junction-demand volume.');
+  if (energyKwh <= 0) issues.push('EPANET produced no positive pump energy for this candidate.');
+  const costKsh = energyKwh * options.tariffKshPerKwh;
+  return {
+    speed, feasible: issues.length === 0, issues, energyKwh, costKsh, deliveredVolumeM3,
+    specificEnergyKwhPerM3: deliveredVolumeM3 > 0 ? energyKwh / deliveredVolumeM3 : null,
+    peakInputPowerKw,
+    minimumPressureM: finite(minimumPressureM) ? minimumPressureM : null,
+    maximumPressureM: finite(maximumPressureM) ? maximumPressureM : null,
+    maximumVelocityMs: finite(maximumVelocityMs) ? maximumVelocityMs : null,
+    engine: output.engine,
+  };
+}
+export async function runEpanetPumpSpeedSweep(
+  input: string, options: PumpSpeedSweepOptions, simulate: Simulator = runEpanetHydraulicSimulation
+): Promise<PumpSpeedSweepResult> {
+  if (!input.trim() || !input.includes('[END]')) throw new Error('A complete EPANET INP model ending with [END] is required.');
+  if (!options.pumpId.trim()) throw new Error('Select a pump to optimise.');
+  if (!finite(options.pumpEfficiencyPct) || options.pumpEfficiencyPct <= 0 || options.pumpEfficiencyPct > 100) throw new Error('Pump efficiency must be greater than 0 and no more than 100 percent.');
+  if (!finite(options.tariffKshPerKwh) || options.tariffKshPerKwh < 0) throw new Error('Electricity tariff must be a non-negative finite value.');
+  if (!finite(options.minimumPressureM) || !finite(options.maximumVelocityMs) || options.maximumVelocityMs <= 0) throw new Error('Valid minimum pressure and maximum velocity limits are required.');
+  if (options.maximumPressureM !== undefined && (!finite(options.maximumPressureM) || options.maximumPressureM <= options.minimumPressureM)) throw new Error('Maximum pressure must be greater than minimum pressure.');
+  const speeds = [...new Set(options.speedCandidates)].sort((a, b) => a - b);
+  if (!speeds.length || speeds.some(speed => !finite(speed) || speed <= 0)) throw new Error('Provide one or more positive finite pump speed candidates.');
+  const candidates: PumpSpeedCandidate[] = [];
+  for (const speed of speeds) candidates.push(await evaluateCandidate(input, options, speed, simulate));
+  const feasible = candidates.filter(candidate => candidate.feasible).sort((a, b) =>
+    a.costKsh - b.costKsh ||
+    (a.specificEnergyKwhPerM3 ?? Infinity) - (b.specificEnergyKwhPerM3 ?? Infinity) ||
+    a.speed - b.speed
+  );
+  return { pumpId: options.pumpId, candidates, recommendedSpeed: feasible[0]?.speed ?? null, engine: candidates[0]?.engine ?? 'OWA-EPANET' };
+}
