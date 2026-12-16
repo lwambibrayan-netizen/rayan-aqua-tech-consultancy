@@ -19,7 +19,7 @@ describe('EPANET INP exchange',()=>{
   });
 
   it('converts imported US customary PDA pressure limits from psi to metres',()=>{
-    const inp='[JUNCTIONS]\\nJ1 100 10\\n[RESERVOIRS]\\nR1 200\\n[PIPES]\\nP1 R1 J1 1000 6 100 0 OPEN\\n[OPTIONS]\\nUNITS GPM\\nHEADLOSS H-W\\nDEMAND MODEL PDA\\nMINIMUM PRESSURE 10\\nREQUIRED PRESSURE 30\\nPRESSURE EXPONENT 0.5\\n[END]';
+    const inp='[JUNCTIONS]\nJ1 100 10\\n[RESERVOIRS]\\nR1 200\\n[PIPES]\\nP1 R1 J1 1000 6 100 0 OPEN\\n[OPTIONS]\\nUNITS GPM\\nHEADLOSS H-W\\nDEMAND MODEL PDA\\nMINIMUM PRESSURE 10\\nREQUIRED PRESSURE 30\\nPRESSURE EXPONENT 0.5\\n[END]';
     const reopened=fromInp(inp);
     expect(reopened.settings.minimumPressure).toBeCloseTo(10*0.7032496149,5);
     expect(reopened.settings.requiredPressure).toBeCloseTo(30*0.7032496149,5);
