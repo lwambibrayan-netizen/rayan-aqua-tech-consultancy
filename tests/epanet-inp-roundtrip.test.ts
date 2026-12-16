@@ -60,6 +60,23 @@ describe('EPANET INP exchange',()=>{
     expect(imported.nodes.find(n=>n.id==='J1')?.emitterCoefficient).toBeCloseTo(0.0630901964/Math.sqrt(0.7032496149),8);
   });
 
+  it('blocks GIS-imported placeholder elevations and missing junction demand until corrected', () => {
+    const network:any={
+      nodes:[
+        {id:'R1',kind:'R',x:0,y:0,elevation:0,demand:0,head:100,initialLevel:0,minLevel:0,maxLevel:0,diameter:0,minVolume:0},
+        {id:'J1',kind:'J',x:100,y:0,elevation:0,demand:0,head:0,initialLevel:0,minLevel:0,maxLevel:0,diameter:0,minVolume:0,needsElevation:true,needsDemand:true}
+      ],
+      links:[{id:'P1',kind:'pipe',from:'R1',to:'J1',length:100,diameter:150,roughness:130,minorLoss:0,status:'Open',valveType:'PRV',setting:30,pumpCurve:'20:55'}],
+      settings:{duration:24,step:1,patternStep:1,demandPattern:'',minPressure:15,maxPressure:60,minVelocity:.3,maxVelocity:2,headloss:'H-W',qualityMode:'none',qualityStepMinutes:5,emitterExponent:.5,pumpEfficiency:75,energyTariff:30,operatingHoursPerDay:12,tankControls:[],timeControls:[],ruleControls:[]}
+    };
+    expect(validate(network).join(' ')).toContain('survey/DEM elevation is missing');
+    expect(validate(network).join(' ')).toContain('junction design demand is missing');
+    network.nodes[1].needsElevation=false;
+    network.nodes[1].needsDemand=false;
+    network.nodes[1].demand=5;
+    expect(validate(network).join(' ')).not.toContain('junction design demand is missing');
+  });
+
   it('does not invent pump or GPV curves when imported INP data omit them', () => {
     const pumpInp='[JUNCTIONS]\nJ1 100 5\n[RESERVOIRS]\nR1 200\n[PUMPS]\nPU1 R1 J1\n[OPTIONS]\nUNITS LPS\n[END]';
     const pumpModel=fromInp(pumpInp);

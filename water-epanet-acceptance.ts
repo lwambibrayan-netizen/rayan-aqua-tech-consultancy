@@ -61,10 +61,10 @@ export function validateEpanetNetwork(
     if (!nodes.some(node => node.id === link.toNodeId)) {
       issues.push({ severity: 'error', code: 'LINK_TO_NODE_MISSING', elementId: link.id, message: 'Link end node does not exist: ' + link.toNodeId });
     }
-    if (link.lengthM !== undefined && (!finite(link.lengthM) || link.lengthM <= 0) && link.kind === 'pipe') {
+    if (link.kind === 'pipe' && (!finite(link.lengthM) || link.lengthM <= 0)) {
       issues.push({ severity: 'error', code: 'PIPE_LENGTH_INVALID', elementId: link.id, message: 'Pipe length must be a positive finite value in metres.' });
     }
-    if (link.diameterMm !== undefined && (!finite(link.diameterMm) || link.diameterMm <= 0) && link.kind === 'pipe') {
+    if (link.kind === 'pipe' && (!finite(link.diameterMm) || link.diameterMm <= 0)) {
       issues.push({ severity: 'error', code: 'PIPE_DIAMETER_INVALID', elementId: link.id, message: 'Pipe diameter must be a positive finite value in millimetres.' });
     }
     if (link.status?.toUpperCase() !== 'CLOSED' && nodes.some(node => node.id === link.fromNodeId) && nodes.some(node => node.id === link.toNodeId)) {

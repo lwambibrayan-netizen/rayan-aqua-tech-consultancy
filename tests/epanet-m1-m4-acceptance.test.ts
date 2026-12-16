@@ -36,6 +36,15 @@ describe('EPANET integrated M1-M4 engineering acceptance helpers', () => {
     expect(result.unreachableNodeIds).toContain('J1');
   });
 
+  it('requires finite positive pipe length and diameter before accepting a network', () => {
+    const result = validateEpanetNetwork(
+      [{ id: 'R1', elevationM: 100, source: true }, { id: 'J1', elevationM: 90 }],
+      [{ id: 'P1', fromNodeId: 'R1', toNodeId: 'J1', kind: 'pipe' }],
+    );
+    expect(result.valid).toBe(false);
+    expect(result.issues.map(issue => issue.code)).toEqual(expect.arrayContaining(['PIPE_LENGTH_INVALID', 'PIPE_DIAMETER_INVALID']));
+  });
+
   it('flags pressure, velocity and headloss against explicit project criteria', () => {
     const findings = assessHydraulicSnapshot(
       [{ id: 'J-LOW', pressureM: 8 }, { id: 'J-HIGH', pressureM: 75 }],
