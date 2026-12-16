@@ -12,6 +12,9 @@ export type PumpEnergySample = {
   efficiencyPct: number;
   tariffKshPerKwh: number;
   isRunning: boolean;
+  /** Exact hydraulic-energy integral returned by the EPANET run, when available. */
+  epanetIntegratedEnergyKwh?: number;
+  epanetPeakInputPowerKw?: number;
 };
 export type PumpScenarioEvidence = {
   minimumPressureM?: number;
@@ -70,7 +73,7 @@ export function assessPumpOperatingScenario(scenario: PumpOperatingScenario): Pu
       issues.push('Pump sample contains a missing or non-finite value.');
       continue;
     }
-    if (sample.timeSeconds < 0 || sample.intervalSeconds <= 0 || sample.flowLps < 0 || sample.headM < 0 || sample.efficiencyPct <= 0 || sample.efficiencyPct > 100 || sample.tariffKshPerKwh < 0) {
+    if (sample.timeSeconds < 0 || sample.intervalSeconds <= 0 || sample.flowLps < 0 || sample.headM < 0 || sample.efficiencyPct <= 0 || sample.efficiencyPct > 100 || sample.tariffKshPerKwh < 0 || (sample.epanetIntegratedEnergyKwh !== undefined && (!finite(sample.epanetIntegratedEnergyKwh) || sample.epanetIntegratedEnergyKwh < 0)) || (sample.epanetPeakInputPowerKw !== undefined && (!finite(sample.epanetPeakInputPowerKw) || sample.epanetPeakInputPowerKw < 0))) {
       issues.push('Pump sample has an invalid time, interval, flow, head, efficiency or tariff.');
       continue;
     }
@@ -83,17 +86,18 @@ export function assessPumpOperatingScenario(scenario: PumpOperatingScenario): Pu
       const flowM3s = sample.flowLps / 1000;
       const hydraulicPowerKw = 9.81 * flowM3s * sample.headM;
       const inputPowerKw = hydraulicPowerKw / (sample.efficiencyPct / 100);
-      const intervalEnergy = inputPowerKw * hours;
+      const intervalEnergy = sample.epanetIntegratedEnergyKwh ?? inputPowerKw * hours;
+      const measuredPeakPowerKw = sample.epanetPeakInputPowerKw ?? inputPowerKw;
       const intervalVolume = flowM3s * sample.intervalSeconds;
       row.energyKwh += intervalEnergy;
       row.costKsh += intervalEnergy * sample.tariffKshPerKwh;
       row.deliveredVolumeM3 += intervalVolume;
-      row.peakInputPowerKw = Math.max(row.peakInputPowerKw, inputPowerKw);
+      row.peakInputPowerKw = Math.max(row.peakInputPowerKw, measuredPeakPowerKw);
       row.runtimeHours += hours;
       energyKwh += intervalEnergy;
       costKsh += intervalEnergy * sample.tariffKshPerKwh;
       deliveredVolumeM3 += intervalVolume;
-      peakInputPowerKw = Math.max(peakInputPowerKw, inputPowerKw);
+      peakInputPowerKw = Math.max(peakInputPowerKw, measuredPeakPowerKw);
       pumpRuntimeHours += hours;
     }
     byPump.set(sample.pumpId, row);
