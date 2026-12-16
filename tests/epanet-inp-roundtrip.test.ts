@@ -10,6 +10,13 @@ describe('EPANET INP exchange',()=>{
     network.settings.qualityMinResidual=0.2;network.settings.qualityBulkReaction=Number.NaN;
     expect(validate(network).join(' ')).toContain('reaction coefficients must be finite');
   });
+  it('rejects additional demand categories with undefined patterns',()=>{
+    const network:any={nodes:[{id:'R1',kind:'R',x:0,y:0,elevation:0,demand:0,head:100,initialLevel:0,minLevel:0,maxLevel:0,diameter:0,minVolume:0},{id:'J1',kind:'J',x:100,y:0,elevation:20,demand:5,head:0,initialLevel:0,minLevel:0,maxLevel:0,diameter:0,minVolume:0,demandCategories:[{baseDemandLps:2,patternId:'MISSING',category:'Commercial'}]}],links:[{id:'P1',kind:'pipe',from:'R1',to:'J1',length:100,diameter:150,roughness:130,minorLoss:0,status:'Open',valveType:'PRV',setting:30,pumpCurve:'20:55'}],settings:{duration:24,step:1,patternStep:1,demandPattern:'',minPressure:15,maxPressure:60,minVelocity:.3,maxVelocity:2,headloss:'H-W',qualityMode:'none',qualityStepMinutes:5,emitterExponent:.5,pumpEfficiency:75,energyTariff:30,operatingHoursPerDay:12,tankControls:[],timeControls:[],ruleControls:[]}};
+    expect(validate(network).join(' ')).toContain('references undefined pattern MISSING');
+    network.inpExtras={PATTERNS:['MISSING 1.0 1.2']};
+    expect(validate(network).join(' ')).not.toContain('references undefined pattern MISSING');
+  });
+
   it('converts US pump POWER ratings from horsepower to kilowatts',()=>{
     const inp='[JUNCTIONS]\nJ1 100 5\n[RESERVOIRS]\nR1 200\n[PUMPS]\nPU1 R1 J1 POWER 100\n[OPTIONS]\nUNITS GPM\n[END]';
     const imported=fromInp(inp);
