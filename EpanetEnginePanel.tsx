@@ -261,7 +261,7 @@ export default function EpanetEnginePanel({projectTitle,initialData,gisFeatures=
    const waterMode=net.settings.qualityMode||'none';let waterQuality:QualityResult|undefined;
    if(waterMode!=='none'){
     m.openQ();qopen=true;m.initQ(InitHydOption.Save);
-    const qStats:Record<string,{min:number;max:number;sum:number;count:number;current:number}>={};net.nodes.forEach(n=>{qStats[n.id]={min:Infinity,max:-Infinity,sum:0,count:0,current:0}});const qualitySeries:Array<{timeSeconds:number;nodeId:string;value:number}>=[];let qualitySeriesTruncated=false;const qualitySeriesLimit=250000;
+    const qStats:Record<string,{min:number;max:number;sum:number;count:number;current:number}>={};net.nodes.forEach(n=>{qStats[n.id]={min:Infinity,max:-Infinity,sum:0,count:0,current:0}});const qualitySeries:Array<{timeSeconds:number;nodeId:string;value:number}>=[];let qualitySeriesTruncated=false;const qualitySeriesLimit=1000000;
     let qPeriods=0,qdt=Infinity,qualityElapsedSeconds=0;const qualityStepSeconds=Math.max(1,(net.settings.qualityStepMinutes??5)*60);
     do{
      m.runQ();qPeriods++;const qualitySamples:Array<{timeSeconds:number;nodeId:string;ageHours?:number;chlorineMgL?:number;sourceTracePercent?:number}>=[];
