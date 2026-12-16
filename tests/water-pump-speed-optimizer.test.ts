@@ -22,7 +22,7 @@ describe('M5 EPANET pump-speed optimisation',()=>{
   expect(result.candidates[0].engine).toBe('test-epanet');
  });
  it('counts energy from every operating pump in the station, not only the tuned pump',async()=>{
-  const twoPumpInput=inp.replace('PU1 R1 J1 HEAD PC1','PU1 R1 J1 HEAD PC1\\nPU2 R1 J1 HEAD PC1');
+  const twoPumpInput=inp.replace('PU1 R1 J1 HEAD PC1','PU1 R1 J1 HEAD PC1\nPU2 R1 J1 HEAD PC1');
   const simulator=async()=>({engine:'test-epanet',report:'',results:[
    {timeSeconds:0,nodes:[{id:'R1',pressureM:0,headM:100,demandLps:0},{id:'J1',pressureM:30,headM:130,demandLps:10}],links:[{id:'PU1',flowLps:10,velocityMs:0,headlossM:-30,status:'OPEN' as const},{id:'PU2',flowLps:10,velocityMs:0,headlossM:-30,status:'OPEN' as const}]},
    {timeSeconds:3600,nodes:[{id:'R1',pressureM:0,headM:100,demandLps:0},{id:'J1',pressureM:30,headM:130,demandLps:10}],links:[{id:'PU1',flowLps:10,velocityMs:0,headlossM:-30,status:'OPEN' as const},{id:'PU2',flowLps:10,velocityMs:0,headlossM:-30,status:'OPEN' as const}]}
