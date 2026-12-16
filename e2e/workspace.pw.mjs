@@ -234,6 +234,11 @@ test('EPANET M1–M4 workspace runs full water-quality timesteps and exposes tim
   const qualitySeries = results.locator('summary').filter({ hasText: 'View water-quality time series' });
   await expect(qualitySeries).toHaveCount(1);
   await expect(qualitySeries).toContainText('retained samples');
+  await expect(page.locator('[data-epanet-region="advanced-engineering"]')).toBeVisible();
+  await expect(page.locator('[data-epanet-region="gis-overlay"]')).toBeVisible();
+  await expect(page.locator('[data-epanet-region="acceptance-report"]')).toBeVisible();
+  await expect(page.locator('[data-epanet-region="gis-overlay"]')).toContainText('Mapped items:');
+  await expect(page.locator('[data-epanet-region="acceptance-report"]')).toContainText('M8 · Traceable engineering acceptance report');
 });
 
 async function prepareWorkspace(page, initialDrawing = null, initialDocuments = {}) {
