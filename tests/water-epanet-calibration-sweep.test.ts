@@ -29,7 +29,9 @@ describe('M6 solver-backed parameter calibration sweep',()=>{
   expect(result.candidates.find(item=>item.factor===1.2)?.rmse).toBe(0);
  });
  it('keeps failed or unmatched candidates visible and rejects invalid targets',async()=>{
-  await expect(runEpanetCalibrationSweep(inp,[observation],{parameter:'pipeRoughnessMultiplier',metric:'pressureM',candidateFactors:[1],simulationStart:start})).rejects.toThrow(/Select a target pipe/);
+  const missingTarget=await runEpanetCalibrationSweep(inp,[observation],{parameter:'pipeRoughnessMultiplier',metric:'pressureM',candidateFactors:[1],simulationStart:start});
+  expect(missingTarget.recommendedFactor).toBeNull();
+  expect(missingTarget.candidates[0].issue).toContain('Select a target pipe');
   await expect(runEpanetCalibrationSweep(inp,[observation],{parameter:'demandMultiplier',metric:'pressureM',candidateFactors:[0],simulationStart:start})).rejects.toThrow(/positive finite/);
  });
 });
