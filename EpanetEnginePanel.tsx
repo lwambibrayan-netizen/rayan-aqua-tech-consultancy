@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { InitHydOption, LinkProperty, NodeProperty, Project as EpanetProject, Workspace } from 'epanet-js';
 import { convertEmitterCoefficient, convertWallReactionCoefficient, getEpanetUnitFactors } from './epanet-units';
-import { assessHydraulicSnapshot, assessWaterQuality, type HydraulicFinding, type WaterQualityFinding, validateEpanetNetwork } from './water-epanet-acceptance';
+import { assessHydraulicSnapshot, assessWaterQuality, epanetHeadlossToTotalM, type HydraulicFinding, type WaterQualityFinding, validateEpanetNetwork } from './water-epanet-acceptance';
 import { Play, Save, Trash2, RotateCcw, CheckCircle2, AlertTriangle } from 'lucide-react';
 
 type NodeKind='J'|'R'|'T';
@@ -242,7 +242,7 @@ export default function EpanetEnginePanel({projectTitle,initialData,gisFeatures=
     net.nodes.filter(n=>n.kind==='J').forEach(n=>{const i=m!.getNodeIndex(n.id),p=m!.getNodeValue(i,NodeProperty.Pressure),h=nodeHeads[n.id];min[n.id]=Math.min(min[n.id],p);max[n.id]=Math.max(max[n.id],p);nr[n.id]={id:n.id,pressure:p,minPressure:min[n.id],maxPressure:max[n.id],head:h};const leak=leakAcc[n.id];if(leak){leak.lastFlow=leak.coefficient*Math.pow(Math.max(0,p),net.settings.emitterExponent??0.5);leak.peak=Math.max(leak.peak,leak.lastFlow);}
      
     });
-    net.links.forEach(l=>{const i=m!.getLinkIndex(l.id),q=m!.getLinkValue(i,LinkProperty.Flow),v=m!.getLinkValue(i,LinkProperty.Velocity),hl=m!.getLinkValue(i,LinkProperty.Headloss),st=m!.getLinkValue(i,LinkProperty.Status);minV[l.id]=Math.min(minV[l.id]??Infinity,Math.abs(v));maxV[l.id]=Math.max(maxV[l.id]??0,Math.abs(v));const capacityLps=l.kind==='pipe'?Math.PI*Math.pow(l.diameter/1000,2)/4*net.settings.maxVelocity*1000:undefined;lr[l.id]={id:l.id,kind:l.kind,flow:q,velocity:v,minVelocity:minV[l.id],maxVelocity:maxV[l.id],headloss:hl,status:st===0?'Closed':'Open',capacityLps,capacityUtilizationPct:capacityLps&&capacityLps>0?Math.abs(q)/capacityLps*100:undefined};});
+    net.links.forEach(l=>{const i=m!.getLinkIndex(l.id),q=m!.getLinkValue(i,LinkProperty.Flow),v=m!.getLinkValue(i,LinkProperty.Velocity),hl=epanetHeadlossToTotalM(m!.getLinkValue(i,LinkProperty.Headloss),l.kind,l.length),st=m!.getLinkValue(i,LinkProperty.Status);minV[l.id]=Math.min(minV[l.id]??Infinity,Math.abs(v));maxV[l.id]=Math.max(maxV[l.id]??0,Math.abs(v));const capacityLps=l.kind==='pipe'?Math.PI*Math.pow(l.diameter/1000,2)/4*net.settings.maxVelocity*1000:undefined;lr[l.id]={id:l.id,kind:l.kind,flow:q,velocity:v,minVelocity:minV[l.id],maxVelocity:maxV[l.id],headloss:hl,status:st===0?'Closed':'Open',capacityLps,capacityUtilizationPct:capacityLps&&capacityLps>0?Math.abs(q)/capacityLps*100:undefined};});
     const stepFindings=assessHydraulicSnapshot(
      net.nodes.filter(n=>n.kind==='J').map(n=>({id:n.id,pressureM:nr[n.id]?.pressure??Number.NaN})),
      net.links.filter(l=>l.kind==='pipe').map(l=>({id:l.id,velocityMs:lr[l.id]?.velocity??Number.NaN,headlossM:lr[l.id]?.headloss??Number.NaN,lengthM:l.length})),

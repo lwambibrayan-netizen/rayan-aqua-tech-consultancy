@@ -94,6 +94,14 @@ export type HydraulicLimits = {
   maxVelocityMs?: number;
   maxHeadlossMPerKm?: number;
 };
+/** EPANET reports pipe headloss as metres per 1000 metres; valves report total loss and pumps report negative head gain. Normalize pipe values to total metres for reporting and later gradient checks. */
+export function epanetHeadlossToTotalM(rawHeadloss: number, kind: 'pipe' | 'pump' | 'valve', lengthM?: number): number {
+  if (!finite(rawHeadloss)) return rawHeadloss;
+  if (kind !== 'pipe') return rawHeadloss;
+  if (!finite(lengthM) || lengthM <= 0) return Number.NaN;
+  return rawHeadloss * lengthM / 1000;
+}
+
 export type HydraulicFinding = {
   severity: 'error' | 'warning';
   code: 'PRESSURE_LOW' | 'PRESSURE_HIGH' | 'VELOCITY_LOW' | 'VELOCITY_HIGH' | 'HEADLOSS_HIGH' | 'RESULT_NONFINITE';

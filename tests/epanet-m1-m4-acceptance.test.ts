@@ -45,6 +45,13 @@ describe('EPANET integrated M1-M4 engineering acceptance helpers', () => {
     expect(result.issues.map(issue => issue.code)).toEqual(expect.arrayContaining(['PIPE_LENGTH_INVALID', 'PIPE_DIAMETER_INVALID']));
   });
 
+  it('converts EPANET pipe headloss gradients to total headloss while preserving valve loss and pump head gain', () => {
+    expect(epanetHeadlossToTotalM(12, 'pipe', 250)).toBe(3);
+    expect(epanetHeadlossToTotalM(12, 'valve')).toBe(12);
+    expect(epanetHeadlossToTotalM(-15, 'pump')).toBe(-15);
+    expect(epanetHeadlossToTotalM(12, 'pipe', 0)).toBeNaN();
+  });
+
   it('flags pressure, velocity and headloss against explicit project criteria', () => {
     const findings = assessHydraulicSnapshot(
       [{ id: 'J-LOW', pressureM: 8 }, { id: 'J-HIGH', pressureM: 75 }],
