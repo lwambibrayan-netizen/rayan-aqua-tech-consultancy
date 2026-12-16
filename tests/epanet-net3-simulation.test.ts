@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { InitHydOption, LinkProperty, NodeProperty, Project, Workspace } from 'epanet-js';
 import { fromInp, toInp } from '../EpanetEnginePanel';
+import { epanetHeadlossToTotalM } from '../water-epanet-acceptance';
 
 describe('EPA Net3 seven-day EPANET solver benchmark', () => {
   it('solves the imported-and-exported Net3 model hydraulically and traces source water for 168 hours', async () => {
@@ -30,7 +31,7 @@ describe('EPA Net3 seven-day EPANET solver benchmark', () => {
       const sourceIndex = project.getNodeIndex('Lake');
       const junctions = imported.nodes.filter(n => n.kind === 'J').map(n => ({id:n.id,index:project.getNodeIndex(n.id)}));
       const tanks = imported.nodes.filter(n => n.kind === 'T').map(n => ({id:n.id,index:project.getNodeIndex(n.id),elevation:n.elevation}));
-      const links = imported.links.map(l => ({id:l.id,kind:l.kind,index:project.getLinkIndex(l.id)}));
+      const links = imported.links.map(l => ({id:l.id,kind:l.kind,length:l.length,index:project.getLinkIndex(l.id)}));
       let hydraulicPeriods = 0;
       let elapsedSeconds = 0;
       let finitePressureSamples = 0;
@@ -45,14 +46,14 @@ describe('EPA Net3 seven-day EPANET solver benchmark', () => {
       let sampleFlow = NaN;
       let sampleVelocity = NaN;
       let dt = Infinity;
-      const hourlySamples: Array<{timeHours:number;nodes:Array<{id:string;pressureM:number}>;tanks:Array<{id:string;levelM:number}>;links:Array<{id:string;kind:string;flowLps:number;velocityMps?:number}>}> = [];
+      const hourlySamples: Array<{timeHours:number;nodes:Array<{id:string;pressureM:number}>;tanks:Array<{id:string;levelM:number}>;links:Array<{id:string;kind:string;flowLps:number;velocityMps?:number;headlossM?:number}>}> = [];
 
       do {
         project.runH();
         hydraulicPeriods += 1;
         const nodeSamples = junctions.map(n => ({id:n.id,pressureM:project.getNodeValue(n.index,NodeProperty.Pressure)}));
         const tankSamples = tanks.map(t => ({id:t.id,levelM:project.getNodeValue(t.index,NodeProperty.Head)-t.elevation}));
-        const linkSamples = links.map(l => ({id:l.id,kind:l.kind,flowLps:project.getLinkValue(l.index,LinkProperty.Flow),...(l.kind==='pipe'?{velocityMps:project.getLinkValue(l.index,LinkProperty.Velocity)}:{})}));
+        const linkSamples = links.map(l => ({id:l.id,kind:l.kind,flowLps:project.getLinkValue(l.index,LinkProperty.Flow),...(l.kind==='pipe'?{velocityMps:project.getLinkValue(l.index,LinkProperty.Velocity),headlossM:epanetHeadlossToTotalM(project.getLinkValue(l.index,LinkProperty.Headloss),'pipe',l.length)}:{})}));
         const pressure = nodeSamples.find(n=>n.id==='101')?.pressureM ?? NaN;
         const representativePipe = linkSamples.find(l=>l.id==='60');
         const flow = representativePipe?.flowLps ?? NaN;
