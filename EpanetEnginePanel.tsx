@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { InitHydOption, LinkProperty, NodeProperty, Project as EpanetProject, Workspace } from 'epanet-js';
 import { convertEmitterCoefficient, getEpanetUnitFactors } from './epanet-units';
-import { assessHydraulicSnapshot, assessWaterQuality, type HydraulicFinding, type WaterQualityFinding } from './water-epanet-acceptance';
+import { assessHydraulicSnapshot, assessWaterQuality, type HydraulicFinding, type WaterQualityFinding, validateEpanetNetwork } from './water-epanet-acceptance';
 import { Play, Save, Trash2, RotateCcw, CheckCircle2, AlertTriangle } from 'lucide-react';
 
 type NodeKind='J'|'R'|'T';
@@ -118,7 +118,9 @@ export function validate(net:Net){
  const adj=new Map(net.nodes.map(n=>[n.id,[] as string[]]));net.links.filter(l=>l.status!=='Closed').forEach(l=>{adj.get(l.from)?.push(l.to);adj.get(l.to)?.push(l.from)});
  const seen=new Set(net.nodes.filter(n=>n.kind!=='J').map(n=>n.id)),q=[...seen];while(q.length){for(const x of adj.get(q.pop()!)||[])if(!seen.has(x)){seen.add(x);q.push(x)}}
  const cut=net.nodes.filter(n=>!seen.has(n.id));if(cut.length)e.push('Disconnected from a reservoir/tank: '+cut.map(n=>n.id).join(', ')+'.');
- return e;
+ const networkCheck=validateEpanetNetwork(net.nodes.map(n=>({id:n.id,elevationM:n.elevation,demandLps:n.kind==='J'?n.demand:0,source:n.kind==='R'||n.kind==='T'})),net.links.map(l=>({id:l.id,fromNodeId:l.from,toNodeId:l.to,kind:l.kind,lengthM:l.kind==='pipe'?l.length:undefined,diameterMm:l.kind==='pipe'?l.diameter:undefined,status:l.status.toUpperCase()})));
+ networkCheck.issues.forEach(issue=>e.push(issue.message));
+ return [...new Set(e)];
 }
 export function diagnose(net:Net,nodes:NR[],links:LR[]){
  const s:string[]=[];
