@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { assessPumpOperatingScenario, comparePumpEnergyScenarios, rankPumpOperatingScenarios, type PumpOperatingScenario } from '../water-pump-optimization';
 
 const sample=(overrides:Partial<PumpOperatingScenario>={}):PumpOperatingScenario=>({
-  id:'base',label:'Baseline',evidence:{minimumPressureM:25,requiredMinimumPressureM:20,maximumVelocityMs:1.6,permittedMaximumVelocityMs:2,tankLevelsWithinLimits:true,networkConnected:true},
+  id:'base',label:'Baseline',networkDeliveredVolumeM3:144,evidence:{minimumPressureM:25,requiredMinimumPressureM:20,maximumVelocityMs:1.6,permittedMaximumVelocityMs:2,tankLevelsWithinLimits:true,networkConnected:true},
   samples:[
     {pumpId:'P1',timeSeconds:0,intervalSeconds:3600,flowLps:20,headM:40,efficiencyPct:80,tariffKshPerKwh:20,isRunning:true},
     {pumpId:'P1',timeSeconds:3600,intervalSeconds:3600,flowLps:20,headM:40,efficiencyPct:80,tariffKshPerKwh:30,isRunning:true},

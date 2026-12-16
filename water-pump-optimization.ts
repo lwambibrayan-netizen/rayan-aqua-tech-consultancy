@@ -25,6 +25,8 @@ export type PumpOperatingScenario = {
   id: string;
   label: string;
   samples: PumpEnergySample[];
+  /** Total network delivery from EPANET demand results; avoids double-counting series pumps. */
+  networkDeliveredVolumeM3: number;
   evidence: PumpScenarioEvidence;
 };
 export type PumpEnergyAssessment = {
@@ -96,12 +98,14 @@ export function assessPumpOperatingScenario(scenario: PumpOperatingScenario): Pu
     }
     byPump.set(sample.pumpId, row);
   }
+  if (!finite(scenario.networkDeliveredVolumeM3) || scenario.networkDeliveredVolumeM3 < 0) issues.push('A non-negative EPANET network-delivered volume is required for specific-energy assessment.');
   const evidence = scenario.evidence ?? {};
   if (finite(evidence.minimumPressureM) && finite(evidence.requiredMinimumPressureM) && evidence.minimumPressureM + EPSILON < evidence.requiredMinimumPressureM) issues.push('Scenario fails the required minimum pressure.');
   if (finite(evidence.maximumVelocityMs) && finite(evidence.permittedMaximumVelocityMs) && evidence.maximumVelocityMs - EPSILON > evidence.permittedMaximumVelocityMs) issues.push('Scenario exceeds the permitted maximum velocity.');
   if (evidence.tankLevelsWithinLimits === false) issues.push('Scenario violates one or more tank operating-level limits.');
   if (evidence.networkConnected === false) issues.push('Scenario contains a disconnected or isolated network.');
   const valid = issues.length === 0;
+  deliveredVolumeM3 = finite(scenario.networkDeliveredVolumeM3) && scenario.networkDeliveredVolumeM3 >= 0 ? scenario.networkDeliveredVolumeM3 : 0;
   return {
     scenarioId: scenario.id, label: scenario.label, valid,
     feasible: valid && energyKwh >= 0 && deliveredVolumeM3 > EPSILON,
