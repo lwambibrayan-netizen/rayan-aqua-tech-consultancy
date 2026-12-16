@@ -9,7 +9,7 @@ import {
 describe('EPANET integrated M1-M4 engineering acceptance helpers', () => {
   it('detects duplicate IDs, missing endpoints and disconnected nodes', () => {
     const result = validateEpanetNetwork(
-      [{ id: 'R1', source: true }, { id: 'J1' }, { id: 'J1' }, { id: 'J2' }],
+      [{ id: 'R1', elevationM: 100, source: true }, { id: 'J1', elevationM: 90 }, { id: 'J1', elevationM: 90 }, { id: 'J2', elevationM: 85 }],
       [{ id: 'P1', fromNodeId: 'R1', toNodeId: 'J1', kind: 'pipe', lengthM: 100, diameterMm: 150 },
        { id: 'P2', fromNodeId: 'J1', toNodeId: 'MISSING', kind: 'pipe', lengthM: 50, diameterMm: 100 }],
     );
@@ -19,9 +19,18 @@ describe('EPANET integrated M1-M4 engineering acceptance helpers', () => {
     expect(result.unreachableNodeIds).toContain('J2');
   });
 
+  it('rejects nodes with missing or non-finite elevations', () => {
+    const result = validateEpanetNetwork(
+      [{ id: 'R1', source: true }, { id: 'J1', elevationM: Number.NaN }],
+      [],
+    );
+    expect(result.valid).toBe(false);
+    expect(result.issues.map(issue => issue.code)).toEqual(expect.arrayContaining(['NODE_ELEVATION_MISSING', 'NODE_ELEVATION_INVALID']));
+  });
+
   it('does not treat a closed pipe as a live connection for source reachability', () => {
     const result = validateEpanetNetwork(
-      [{ id: 'R1', source: true }, { id: 'J1' }],
+      [{ id: 'R1', elevationM: 100, source: true }, { id: 'J1', elevationM: 90 }],
       [{ id: 'P1', fromNodeId: 'R1', toNodeId: 'J1', kind: 'pipe', lengthM: 100, diameterMm: 150, status: 'CLOSED' }],
     );
     expect(result.unreachableNodeIds).toContain('J1');
