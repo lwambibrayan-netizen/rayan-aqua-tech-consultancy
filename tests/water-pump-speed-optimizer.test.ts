@@ -26,6 +26,13 @@ describe('M5 EPANET pump-speed optimisation',()=>{
   expect(result.candidates.find(candidate=>candidate.speed===0.4)?.feasible).toBe(false);
   expect(result.recommendedSpeed).toBe(1);
  });
+ it('runs each candidate through the real OWA-EPANET engine',async()=>{
+  const realInput='[JUNCTIONS]\\nJ1 0 10\\n[RESERVOIRS]\\nR1 100\\n[PUMPS]\\nPU1 R1 J1 HEAD PC1\\n[CURVES]\\nPC1 0 100\\nPC1 10 90\\nPC1 20 60\\n[OPTIONS]\\nUNITS LPS\\n[TIMES]\\nDURATION 1:00\\nHYDRAULIC TIMESTEP 1:00\\n[END]';
+  const result=await runEpanetPumpSpeedSweep(realInput,{pumpId:'PU1',speedCandidates:[1],pumpEfficiencyPct:75,tariffKshPerKwh:20,minimumPressureM:0,maximumVelocityMs:10});
+  expect(result.engine).toContain('OWA-EPANET');
+  expect(result.candidates[0].energyKwh).toBeGreaterThan(0);
+  expect(result.candidates[0].deliveredVolumeM3).toBeGreaterThan(0);
+ });
  it('rejects missing pumps and invalid operating constraints',async()=>{
   await expect(runEpanetPumpSpeedSweep(inp,{pumpId:'MISSING',speedCandidates:[1],pumpEfficiencyPct:75,tariffKshPerKwh:20,minimumPressureM:20,maximumVelocityMs:2})).rejects.toThrow(/not found/);
   await expect(runEpanetPumpSpeedSweep(inp,{pumpId:'PU1',speedCandidates:[0],pumpEfficiencyPct:75,tariffKshPerKwh:20,minimumPressureM:20,maximumVelocityMs:2})).rejects.toThrow(/positive finite/);
