@@ -164,7 +164,11 @@ export function assessWaterQuality(
     return findings;
   }
   const seen = new Set<string>();
+  const nodesByTime = new Map<number, Set<string>>();
   for (const sample of samples) {
+    const atTime = nodesByTime.get(sample.timeSeconds) ?? new Set<string>();
+    atTime.add(sample.nodeId);
+    nodesByTime.set(sample.timeSeconds, atTime);
     const key = sample.timeSeconds + '|' + sample.nodeId;
     if (!finite(sample.timeSeconds) || sample.timeSeconds < 0) findings.push({ code: 'QUALITY_TIME_INVALID', nodeId: sample.nodeId, timeSeconds: sample.timeSeconds, message: 'Water-quality sample time must be finite and non-negative.' });
     if (seen.has(key)) findings.push({ code: 'QUALITY_TIME_INVALID', nodeId: sample.nodeId, timeSeconds: sample.timeSeconds, message: 'Duplicate water-quality sample for this node and time.' });
@@ -182,9 +186,12 @@ export function assessWaterQuality(
       else if (finite(limits.minSourceTracePercent) && sample.sourceTracePercent < limits.minSourceTracePercent) findings.push({ code: 'SOURCE_TRACE_LOW', nodeId: sample.nodeId, timeSeconds: sample.timeSeconds, actual: sample.sourceTracePercent, limit: limits.minSourceTracePercent, message: 'Source contribution is below the configured minimum.' });
     }
   }
-  for (const nodeId of expectedNodeIds) {
-    if (!samples.some(sample => sample.nodeId === nodeId)) findings.push({ code: 'QUALITY_SAMPLE_MISSING', nodeId, timeSeconds: 0, message: 'No water-quality sample was returned for this node.' });
+  for (const [timeSeconds, sampledNodeIds] of nodesByTime) {
+    for (const nodeId of expectedNodeIds) {
+      if (!sampledNodeIds.has(nodeId)) findings.push({ code: 'QUALITY_SAMPLE_MISSING', nodeId, timeSeconds, message: 'No water-quality sample was returned for this node at this quality timestep.' });
+    }
   }
+  if (!nodesByTime.size && expectedNodeIds.length) for (const nodeId of expectedNodeIds) findings.push({ code: 'QUALITY_SAMPLE_MISSING', nodeId, timeSeconds: 0, message: 'No water-quality sample was returned for this node.' });
   return findings;
 }
 
