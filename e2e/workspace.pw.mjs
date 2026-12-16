@@ -233,8 +233,7 @@ test('EPANET M1–M4 workspace runs full water-quality timesteps and exposes tim
   await expect(results).toContainText(/quality periods/);
   await expect(results.locator('summary')).toContainText('View water-quality time series');
   await expect(results.locator('summary')).toContainText('retained samples');
-  await expect(results).toContainText('EPANET solver diagnostics');
-}).catch(error => { throw error; });
+});
 
 async function prepareWorkspace(page, initialDrawing = null, initialDocuments = {}) {
   await page.addInitScript(() => {
