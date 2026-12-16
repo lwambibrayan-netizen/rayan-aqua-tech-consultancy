@@ -23,6 +23,8 @@ describe('EPANET INP exchange',()=>{
     const reopened=fromInp(inp);
     expect(reopened.settings.minimumPressure).toBeCloseTo(10*0.7032496149,5);
     expect(reopened.settings.requiredPressure).toBeCloseTo(30*0.7032496149,5);
+    const withoutExplicitRequired=fromInp(inp.replace('REQUIRED PRESSURE 30\\n',''));
+    expect(withoutExplicitRequired.settings.requiredPressure).toBe(20);
   });
 
   it('preserves pressure-dependent demand model and its EPANET 2.2 parameters',()=>{
