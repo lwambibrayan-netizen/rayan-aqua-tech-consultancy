@@ -32,3 +32,20 @@ describe('M6 solver-backed parameter calibration sweep',()=>{
   await expect(runEpanetCalibrationSweep(inp,[observation],{parameter:'demandMultiplier',metric:'pressureM',candidateFactors:[0],simulationStart:start})).rejects.toThrow(/positive finite/);
  });
 });
+
+import { runEpanetHydraulicSimulation } from '../water-epanet-runner';
+it('calibrates a candidate against a real OWA-EPANET hydraulic result',async()=>{
+ const realInput=[
+  '[JUNCTIONS]','J1 0 5','[RESERVOIRS]','R1 100',
+  '[PIPES]','P1 R1 J1 100 150 100 0 OPEN',
+  '[OPTIONS]','UNITS LPS','[TIMES]','DURATION 1:00','HYDRAULIC TIMESTEP 1:00','[END]'
+ ].join('\\n');
+ const baseline=await runEpanetHydraulicSimulation(realInput);
+ const pressure=baseline.results[0].nodes.find(node=>node.id==='J1')?.pressureM;
+ expect(typeof pressure).toBe('number');
+ const field:FieldObservation={observedAt:start,elementId:'J1',metric:'pressureM',value:pressure!,unit:'m'};
+ const result=await runEpanetCalibrationSweep(realInput,[field],{parameter:'demandMultiplier',metric:'pressureM',candidateFactors:[1],simulationStart:start});
+ expect(result.recommendedFactor).toBe(1);
+ expect(result.candidates[0].rmse).toBe(0);
+ expect(result.engine).toContain('OWA-EPANET');
+});
