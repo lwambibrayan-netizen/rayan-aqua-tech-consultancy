@@ -3,6 +3,7 @@ import {
   assessHydraulicSnapshot,
   assessWaterQuality,
   calculateEmitterLeakage,
+  epanetHeadlossToTotalM,
   validateEpanetNetwork,
 } from '../water-epanet-acceptance';
 
