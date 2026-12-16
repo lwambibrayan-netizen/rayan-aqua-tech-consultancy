@@ -170,6 +170,20 @@ describe('EPANET INP exchange',()=>{
     expect(reopened.nodes.find(node=>node.id==='T1')?.mixingFraction).toBeCloseTo(0.35);
   });
 
+  it('round-trips pump speed and pump speed patterns, including patterns shared with junction demand', () => {
+    const inp='[JUNCTIONS]\nJ1 100 5 PAT1\n[RESERVOIRS]\nR1 200\n[PUMPS]\nPU1 R1 J1 HEAD C1 SPEED 1.2 PATTERN PAT1\n[CURVES]\nC1 0 70\nC1 20 55\nC1 40 0\n[PATTERNS]\nPAT1 1.0 0.8 1.2\n[OPTIONS]\nUNITS LPS\n[END]';
+    const imported=fromInp(inp);
+    const pump=imported.links.find(link=>link.id==='PU1');
+    expect(pump?.pumpSpeed).toBeCloseTo(1.2);
+    expect(pump?.pumpSpeedPattern).toBe('PAT1');
+    expect(imported.inpExtras?.PATTERNS?.some(line=>line.startsWith('PAT1 '))).toBe(true);
+    const exported=toInp(imported);
+    expect(exported).toContain('PU1 R1 J1 HEAD C_PU1 SPEED 1.2 PATTERN PAT1');
+    expect(exported).toContain('PAT1 1.0 0.8 1.2');
+    const reopened=fromInp(exported);
+    expect(reopened.links.find(link=>link.id==='PU1')?.pumpSpeedPattern).toBe('PAT1');
+  });
+
   it('applies STATUS-section overrides to pipes and preserves numeric pump speed settings', () => {
     const inp='[JUNCTIONS]\nJ1 100 5\n[RESERVOIRS]\nR1 200\n[PIPES]\nP1 R1 J1 1000 150 130 0 OPEN\n[PUMPS]\nPU1 R1 J1 HEAD C1\nPU2 R1 J1 HEAD C1\n[CURVES]\nC1 0 70\nC1 20 55\nC1 40 0\n[STATUS]\nP1 CLOSED\nPU1 0.8\nPU2 OFF\n[OPTIONS]\nUNITS LPS\n[END]';
     const imported=fromInp(inp);
