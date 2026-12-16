@@ -61,19 +61,19 @@ describe('EPANET INP exchange',()=>{
   });
 
   it('does not invent pump or GPV curves when imported INP data omit them', () => {
-    const pumpInp='[JUNCTIONS]\\nJ1 100 5\\n[RESERVOIRS]\\nR1 200\\n[PUMPS]\\nPU1 R1 J1\\n[OPTIONS]\\nUNITS LPS\\n[END]';
+    const pumpInp='[JUNCTIONS]\nJ1 100 5\n[RESERVOIRS]\nR1 200\n[PUMPS]\nPU1 R1 J1\n[OPTIONS]\nUNITS LPS\n[END]';
     const pumpModel=fromInp(pumpInp);
     expect(pumpModel.links.find(link=>link.id==='PU1')?.pumpCurve).toBe('');
     expect(validate(pumpModel).join(' ')).toContain('pump-curve pairs');
 
-    const valveInp='[JUNCTIONS]\\nJ1 100 5\\n[RESERVOIRS]\\nR1 200\\n[VALVES]\\nV1 R1 J1 150 GPV MISSING 0\\n[OPTIONS]\\nUNITS LPS\\n[END]';
+    const valveInp='[JUNCTIONS]\nJ1 100 5\n[RESERVOIRS]\nR1 200\n[VALVES]\nV1 R1 J1 150 GPV MISSING 0\n[OPTIONS]\nUNITS LPS\n[END]';
     const valveModel=fromInp(valveInp);
     expect(valveModel.links.find(link=>link.id==='V1')?.pumpCurve).toBe('');
     expect(validate(valveModel).join(' ')).toContain('GPV flow:headloss points');
   });
 
   it('preserves independent report timestep, report start and pattern start times', () => {
-    const inp='[JUNCTIONS]\\nJ1 100 5 PAT1\\n[RESERVOIRS]\\nR1 200\\n[PIPES]\\nP1 R1 J1 1000 150 130 0 OPEN\\n[PATTERNS]\\nPAT1 1.0 1.2\\n[TIMES]\\nDURATION 24:00\\nHYDRAULIC TIMESTEP 1:00\\nREPORT TIMESTEP 0:15\\nREPORT START 2:00\\nPATTERN TIMESTEP 0:30\\nPATTERN START 0:15\\n[END]';
+    const inp='[JUNCTIONS]\nJ1 100 5 PAT1\n[RESERVOIRS]\nR1 200\n[PIPES]\nP1 R1 J1 1000 150 130 0 OPEN\n[PATTERNS]\nPAT1 1.0 1.2\n[TIMES]\nDURATION 24:00\nHYDRAULIC TIMESTEP 1:00\nREPORT TIMESTEP 0:15\nREPORT START 2:00\nPATTERN TIMESTEP 0:30\nPATTERN START 0:15\n[END]';
     const imported = fromInp(inp);
     expect(imported.settings.reportStep).toBeCloseTo(0.25);
     expect(imported.settings.reportStart).toBeCloseTo(2);
