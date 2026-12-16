@@ -32,10 +32,19 @@ function openDatabase(): Promise<IDBDatabase> {
 function transact<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore, resolve: (value: T) => void, reject: (reason: Error) => void) => void): Promise<T> {
   return openDatabase().then(db => new Promise<T>((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, mode);
-    run(tx.objectStore(STORE_NAME), resolve, reject);
-    tx.oncomplete = () => db.close();
-    tx.onerror = () => { db.close(); reject(tx.error || new Error('Local GIS storage transaction failed.')); };
-    tx.onabort = () => { db.close(); reject(tx.error || new Error('Local GIS storage transaction was aborted.')); };
+    let result: T;
+    let hasResult = false;
+    let failed = false;
+    const capture = (value: T) => { result = value; hasResult = true; };
+    tx.oncomplete = () => {
+      db.close();
+      if (!failed && hasResult) resolve(result);
+      else if (!failed) reject(new Error('Local GIS storage completed without a result.'));
+    };
+    tx.onerror = () => { failed = true; db.close(); reject(tx.error || new Error('Local GIS storage transaction failed.')); };
+    tx.onabort = () => { failed = true; db.close(); reject(tx.error || new Error('Local GIS storage transaction was aborted.')); };
+    try { run(tx.objectStore(STORE_NAME), capture, error => { failed = true; reject(error); }); }
+    catch (error) { failed = true; reject(error instanceof Error ? error : new Error('Local GIS storage transaction failed.')); }
   }));
 }
 
