@@ -42,7 +42,7 @@ async function simulateQuality(mode: 'age' | 'chemical' | 'trace') {
       const value = project.getNodeValue(index, NodeProperty.Quality);
       expect(Number.isFinite(value)).toBe(true);
       minimum = Math.min(minimum, value); maximum = Math.max(maximum, value); finalValue = value;
-      qdt = project.nextQ();
+      qdt = project.stepQ();
       if (periods > 1000) throw new Error('Water-quality test exceeded expected quality periods');
     } while (qdt > 0);
     project.closeQ(); qualityOpen = false;
