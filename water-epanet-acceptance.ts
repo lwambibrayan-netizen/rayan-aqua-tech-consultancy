@@ -50,7 +50,6 @@ export function validateEpanetNetwork(
   }
   const adjacency = new Map<string, Set<string>>(nodes.map(node => [node.id, new Set<string>()]));
   for (const link of links) {
-    if (link.status?.toUpperCase() === 'CLOSED') continue;
     if (!link.id?.trim()) issues.push({ severity: 'error', code: 'LINK_ID_EMPTY', message: 'A link has an empty ID.' });
     else if (linkIds.has(link.id)) issues.push({ severity: 'error', code: 'LINK_ID_DUPLICATE', elementId: link.id, message: 'Duplicate link ID.' });
     linkIds.add(link.id);
@@ -67,7 +66,7 @@ export function validateEpanetNetwork(
     if (link.diameterMm !== undefined && (!finite(link.diameterMm) || link.diameterMm <= 0) && link.kind === 'pipe') {
       issues.push({ severity: 'error', code: 'PIPE_DIAMETER_INVALID', elementId: link.id, message: 'Pipe diameter must be a positive finite value in millimetres.' });
     }
-    if (nodes.some(node => node.id === link.fromNodeId) && nodes.some(node => node.id === link.toNodeId)) {
+    if (link.status?.toUpperCase() !== 'CLOSED' && nodes.some(node => node.id === link.fromNodeId) && nodes.some(node => node.id === link.toNodeId)) {
       adjacency.get(link.fromNodeId)?.add(link.toNodeId);
       adjacency.get(link.toNodeId)?.add(link.fromNodeId);
     }
