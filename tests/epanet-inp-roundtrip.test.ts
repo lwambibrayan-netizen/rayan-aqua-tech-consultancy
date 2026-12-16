@@ -11,7 +11,7 @@ describe('EPANET INP exchange',()=>{
     expect(validate(network).join(' ')).toContain('reaction coefficients must be finite');
   });
   it('converts US customary emitter coefficients using psi pressure units',()=>{
-    const inp='[JUNCTIONS]\\nJ1 100 0\\n[RESERVOIRS]\\nR1 200\\n[PIPES]\\nP1 R1 J1 1000 6 100 0 OPEN\\n[EMITTERS]\\nJ1 1\\n[OPTIONS]\\nUNITS GPM\\nEMITTER EXPONENT 0.5\\n[END]';
+    const inp='[JUNCTIONS]\nJ1 100 0\\n[RESERVOIRS]\\nR1 200\\n[PIPES]\\nP1 R1 J1 1000 6 100 0 OPEN\\n[EMITTERS]\\nJ1 1\\n[OPTIONS]\\nUNITS GPM\\nEMITTER EXPONENT 0.5\\n[END]';
     const imported=fromInp(inp);
     expect(imported.nodes.find(n=>n.id==='J1')?.emitterCoefficient).toBeCloseTo(0.0630901964/Math.sqrt(0.7032496149),8);
   });
