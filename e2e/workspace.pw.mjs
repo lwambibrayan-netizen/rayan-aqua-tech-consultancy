@@ -231,8 +231,9 @@ test('EPANET M1–M4 workspace runs full water-quality timesteps and exposes tim
   await expect(results).toBeVisible({ timeout: 90_000 });
   await expect(results).toContainText('Water quality results · native EPANET solver');
   await expect(results).toContainText(/quality periods/);
-  await expect(results.locator('summary')).toContainText('View water-quality time series');
-  await expect(results.locator('summary')).toContainText('retained samples');
+  const qualitySeries = results.locator('summary').filter({ hasText: 'View water-quality time series' });
+  await expect(qualitySeries).toHaveCount(1);
+  await expect(qualitySeries).toContainText('retained samples');
 });
 
 async function prepareWorkspace(page, initialDrawing = null, initialDocuments = {}) {
