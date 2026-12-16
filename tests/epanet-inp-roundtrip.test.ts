@@ -60,6 +60,20 @@ describe('EPANET INP exchange',()=>{
     expect(imported.nodes.find(n=>n.id==='J1')?.emitterCoefficient).toBeCloseTo(0.0630901964/Math.sqrt(0.7032496149),8);
   });
 
+  it('preserves independent report timestep, report start and pattern start times', () => {
+    const inp='[JUNCTIONS]\\nJ1 100 5 PAT1\\n[RESERVOIRS]\\nR1 200\\n[PIPES]\\nP1 R1 J1 1000 150 130 0 OPEN\\n[PATTERNS]\\nPAT1 1.0 1.2\\n[TIMES]\\nDURATION 24:00\\nHYDRAULIC TIMESTEP 1:00\\nREPORT TIMESTEP 0:15\\nREPORT START 2:00\\nPATTERN TIMESTEP 0:30\\nPATTERN START 0:15\\n[END]';
+    const imported = fromInp(inp);
+    expect(imported.settings.reportStep).toBeCloseTo(0.25);
+    expect(imported.settings.reportStart).toBeCloseTo(2);
+    expect(imported.settings.patternStart).toBeCloseTo(0.25);
+    const exported = toInp(imported);
+    expect(exported).toContain('REPORT TIMESTEP 0:15');
+    expect(exported).toContain('REPORT START 2:00');
+    expect(exported).toContain('PATTERN TIMESTEP 0:30');
+    expect(exported).toContain('PATTERN START 0:15');
+    expect(fromInp(exported).settings.reportStep).toBeCloseTo(0.25);
+  });
+
   it('preserves fractional-minute water-quality timesteps exactly',()=>{
     const network:any={nodes:[{id:'R1',kind:'R',x:0,y:0,elevation:0,demand:0,head:110,initialLevel:0,minLevel:0,maxLevel:0,diameter:0,minVolume:0},{id:'J1',kind:'J',x:100,y:0,elevation:95,demand:10,head:0,initialLevel:0,minLevel:0,maxLevel:0,diameter:0,minVolume:0}],links:[{id:'P1',kind:'pipe',from:'R1',to:'J1',length:100,diameter:150,roughness:130,minorLoss:0,status:'Open',valveType:'PRV',setting:30,pumpCurve:'20:55'}],settings:{duration:1,step:1,patternStep:1,demandPattern:'',minPressure:15,maxPressure:60,minVelocity:.3,maxVelocity:2,headloss:'H-W',qualityMode:'age',qualityUnits:'Chlorine',qualityStepMinutes:2.5,qualityBulkReaction:-.5,qualityWallReaction:-.1,tankControls:[],timeControls:[],ruleControls:[]}};
     const inp=toInp(network);
