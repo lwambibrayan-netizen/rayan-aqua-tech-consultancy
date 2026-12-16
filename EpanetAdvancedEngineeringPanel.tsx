@@ -1,15 +1,15 @@
 import { useMemo, useState } from 'react';
 import { assessPumpOperatingScenario, rankPumpOperatingScenarios, type PumpOperatingScenario } from './water-pump-optimization';
 import { assessModelCalibration, parseFieldObservationCsv, type CalibrationAssessment, type FieldObservation, type SimulatedObservation } from './water-model-calibration';
-type Props={simulation:any;pumpEfficiency:number;tariffKshPerKwh:number;minimumPressureM:number;maximumVelocityMs:number;onSaveAdvanced?:(data:unknown)=>Promise<void>};
+type Props={simulation:any;pumpEfficiency:number;tariffKshPerKwh:number;minimumPressureM:number;maximumVelocityMs:number;initialAdvancedData?:any;onSaveAdvanced?:(data:unknown)=>Promise<void>};
 const panel:React.CSSProperties={border:'1px solid #dce7e2',borderRadius:12,padding:14,background:'#fff',marginTop:12};
 const field:React.CSSProperties={width:'100%',padding:8,border:'1px solid #d7e2df',borderRadius:8,fontSize:12};
 const button:React.CSSProperties={padding:'8px 11px',border:'1px solid #cbd9d4',borderRadius:8,background:'#f5f8f7',color:'#17434a',fontWeight:700,fontSize:12};
 const metricLabel=(metric:string)=>({pressureM:'Pressure (m)',flowLps:'Flow (L/s)',velocityMs:'Velocity (m/s)',tankLevelM:'Tank level (m)',chlorineMgL:'Chlorine (mg/L)',waterAgeHours:'Water age (h)'} as Record<string,string>)[metric]||metric;
-export default function EpanetAdvancedEngineeringPanel({simulation,pumpEfficiency,tariffKshPerKwh,minimumPressureM,maximumVelocityMs,onSaveAdvanced}:Props){
- const [scenarioName,setScenarioName]=useState('Operating scenario'),[networkVolume,setNetworkVolume]=useState(''),[scenarios,setScenarios]=useState<PumpOperatingScenario[]>([]),[scenarioError,setScenarioError]=useState('');
+export default function EpanetAdvancedEngineeringPanel({simulation,pumpEfficiency,tariffKshPerKwh,minimumPressureM,maximumVelocityMs,initialAdvancedData,onSaveAdvanced}:Props){
+ const [scenarioName,setScenarioName]=useState('Operating scenario'),[networkVolume,setNetworkVolume]=useState(''),[scenarios,setScenarios]=useState<PumpOperatingScenario[]>(Array.isArray(initialAdvancedData?.scenarios)?initialAdvancedData.scenarios:[]),[scenarioError,setScenarioError]=useState('');
  const [saving,setSaving]=useState(false),[saveMessage,setSaveMessage]=useState('');
- const [csvName,setCsvName]=useState(''),[observations,setObservations]=useState<FieldObservation[]>([]),[csvErrors,setCsvErrors]=useState<string[]>([]),[simulationStart,setSimulationStart]=useState(''),[calibration,setCalibration]=useState<CalibrationAssessment|null>(null),[calibrationError,setCalibrationError]=useState('');
+ const [csvName,setCsvName]=useState(''),[observations,setObservations]=useState<FieldObservation[]>(Array.isArray(initialAdvancedData?.observations)?initialAdvancedData.observations:[]),[csvErrors,setCsvErrors]=useState<string[]>([]),[simulationStart,setSimulationStart]=useState(''),[calibration,setCalibration]=useState<CalibrationAssessment|null>(initialAdvancedData?.calibration??null),[calibrationError,setCalibrationError]=useState('');
  const ranking=useMemo(()=>rankPumpOperatingScenarios(scenarios),[scenarios]);
  const saveScenario=()=>{
   setScenarioError('');if(!simulation){setScenarioError('Run EPANET before saving a scenario.');return;}
