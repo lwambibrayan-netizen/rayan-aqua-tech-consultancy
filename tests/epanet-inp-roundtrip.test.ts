@@ -69,6 +69,16 @@ describe('EPANET INP exchange',()=>{
     expect(reopened.nodes.find(node=>node.id==='J1')?.demandCategories).toEqual([{baseDemandLps:2,patternId:'PAT1',category:'Commercial'},{baseDemandLps:3,patternId:'1',category:'Institutional'}]);
   });
 
+  it('retains a pattern shared by a junction base demand and an additional demand category',()=>{
+    const inp='[JUNCTIONS]\\nJ1 100 5 PAT1\\n[DEMANDS]\\nJ1 2 PAT1 Commercial\\n[RESERVOIRS]\\nR1 200\\n[PIPES]\\nP1 R1 J1 1000 150 130 0 OPEN\\n[PATTERNS]\\nPAT1 1.0 1.2\\n[OPTIONS]\\nUNITS LPS\\n[END]';
+    const imported=fromInp(inp);
+    expect(imported.nodes.find(n=>n.id==='J1')?.demandCategories).toEqual([{baseDemandLps:2,patternId:'PAT1',category:'Commercial'}]);
+    expect(imported.inpExtras?.PATTERNS).toContain('PAT1 1.0 1.2');
+    const exported=toInp(imported);
+    expect(exported).toContain('PAT1 1.0 1.2');
+    expect(exported).toContain('J1 2 PAT1 Commercial');
+  });
+
   it('converts imported US customary PDA pressure limits from psi to metres',()=>{
     const inp='[JUNCTIONS]\nJ1 100 10\n[RESERVOIRS]\nR1 200\n[PIPES]\nP1 R1 J1 1000 6 100 0 OPEN\n[OPTIONS]\nUNITS GPM\nHEADLOSS H-W\nDEMAND MODEL PDA\nMINIMUM PRESSURE 10\nREQUIRED PRESSURE 30\nPRESSURE EXPONENT 0.5\n[END]';
     const reopened=fromInp(inp);
