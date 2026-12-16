@@ -16,7 +16,7 @@ describe('M6 field-data import and EPANET calibration diagnostics',()=>{
   expect(parsed.observations[0].value).toBe(25);
  });
  it('normalizes source-trace percentages for field-data comparison',()=>{
-  const parsed=parseFieldObservationCsv('timestamp,id,metric,value,unit\\n2026-01-01T01:00:00Z,J1,source_trace,85,%');
+  const parsed=parseFieldObservationCsv('timestamp,id,metric,value,unit\n2026-01-01T01:00:00Z,J1,source_trace,85,%');
   expect(parsed.errors).toEqual([]);
   expect(parsed.observations[0]).toMatchObject({metric:'sourceTracePct',value:85});
  });
