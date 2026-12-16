@@ -10,6 +10,13 @@ describe('EPANET INP exchange',()=>{
     network.settings.qualityMinResidual=0.2;network.settings.qualityBulkReaction=Number.NaN;
     expect(validate(network).join(' ')).toContain('reaction coefficients must be finite');
   });
+  it('converts US pump POWER ratings from horsepower to kilowatts',()=>{
+    const inp='[JUNCTIONS]\\nJ1 100 5\\n[RESERVOIRS]\\nR1 200\\n[PUMPS]\\nPU1 R1 J1 POWER 100\\n[OPTIONS]\\nUNITS GPM\\n[END]';
+    const imported=fromInp(inp);
+    expect(imported.links.find(l=>l.id==='PU1')?.pumpPower).toBeCloseTo(74.5699872,6);
+    expect(toInp(imported)).toContain('PU1 R1 J1 POWER 74.5699872');
+  });
+
   it('keeps EPANET zero-reaction defaults when an INP omits reaction coefficients',()=>{
     const inp='[JUNCTIONS]\nJ1 100 5\n[RESERVOIRS]\nR1 200\n[PIPES]\nP1 R1 J1 1000 6 100 0 OPEN\n[OPTIONS]\nUNITS LPS\nQUALITY Chlorine mg/L\n[END]';
     const imported=fromInp(inp);
