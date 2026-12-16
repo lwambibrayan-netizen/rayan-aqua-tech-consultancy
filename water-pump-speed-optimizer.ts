@@ -51,10 +51,9 @@ export function setEpanetPumpSpeed(input: string, pumpId: string, speed: number)
     if (found) throw new Error('Pump ID ' + pumpId + ' occurs more than once in [PUMPS].');
     found = true;
     const speedIndex = tokens.findIndex(token => token.toUpperCase() === 'SPEED');
-    if (speedIndex >= 0) {
-      if (speedIndex === tokens.length - 1) tokens.push(String(speed));
-      else tokens[speedIndex + 1] = String(speed);
-    } else tokens.push('SPEED', String(speed));
+    if (speedIndex >= 0) tokens.splice(speedIndex, 2);
+    const patternIndex = tokens.findIndex(token => token.toUpperCase() === 'PATTERN');
+    tokens.splice(patternIndex >= 0 ? patternIndex : tokens.length, 0, 'SPEED', String(speed));
     return tokens.join(' ') + (parts.length > 1 ? ';' + parts.slice(1).join(';') : '');
   });
   if (!found) throw new Error('Pump ' + pumpId + ' was not found in the EPANET [PUMPS] section.');

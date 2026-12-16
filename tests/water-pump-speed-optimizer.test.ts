@@ -10,6 +10,7 @@ describe('M5 EPANET pump-speed optimisation',()=>{
  it('sets or replaces a SPEED token without damaging other pump fields',()=>{
   expect(setEpanetPumpSpeed(inp,'PU1',0.85)).toContain('PU1 R1 J1 HEAD PC1 SPEED 0.85');
   expect(setEpanetPumpSpeed(inp.replace('HEAD PC1','HEAD PC1 SPEED 0.7'),'PU1',1.1)).toContain('HEAD PC1 SPEED 1.1');
+  expect(setEpanetPumpSpeed(inp.replace('HEAD PC1','HEAD PC1 PATTERN PUMP-PAT'),'PU1',0.9)).toContain('HEAD PC1 SPEED 0.9 PATTERN PUMP-PAT');
  });
  it('re-runs EPANET for every candidate and selects the lowest-cost feasible speed',async()=>{
   const simulator=vi.fn(async(input:string)=>{const match=input.match(/SPEED\s+([\d.]+)/i);return fake(Number(match?.[1]??1))(input);});
