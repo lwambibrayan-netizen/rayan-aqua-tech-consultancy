@@ -231,7 +231,7 @@ test('M5 pump-speed optimiser runs multiple real EPANET candidates and ranks fea
 
 test('EPANET M1–M4 workspace runs full water-quality timesteps and exposes time-series results', async ({ page }) => {
   test.setTimeout(180_000);
-  await prepareWorkspace(page);
+  const workspace = await prepareWorkspace(page);
   await page.goto('/');
   await page.getByRole('button', { name: /Projects/ }).first().click();
   await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
@@ -307,6 +307,12 @@ test('EPANET M1–M4 workspace runs full water-quality timesteps and exposes tim
   expect(jsonEvidence.suggestedFilename()).toMatch(/\\.json$/);
   const [csvEvidence] = await Promise.all([page.waitForEvent('download'), acceptance.getByRole('button', { name: 'Download CSV evidence' }).click()]);
   expect(csvEvidence.suggestedFilename()).toMatch(/\\.csv$/);
+  await expect.poll(() => workspace.getSavedDocument('hydraulic')?.network?.acceptanceReport?.status).toBe('INCOMPLETE');
+  await page.reload();
+  await page.getByRole('button', { name: /Projects/ }).first().click();
+  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
+  await page.getByRole('button', { name: /Engineering tools/ }).click();
+  await expect(page.locator('[data-epanet-region="acceptance-report"]')).toContainText('Acceptance status: INCOMPLETE');
 });
 
 async function prepareWorkspace(page, initialDrawing = null, initialDocuments = {}) {
