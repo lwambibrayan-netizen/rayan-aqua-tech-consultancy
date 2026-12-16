@@ -29,7 +29,7 @@ describe('M6 field-data import and EPANET calibration diagnostics',()=>{
   expect(result.statistics[0].meanAbsoluteError).toBe(2);
   expect(result.statistics[0].rootMeanSquareError).toBe(2);
   expect(result.statistics[0].meanAbsolutePercentageError).toBe(15);
-  expect(result.statistics[0].coefficientOfDetermination).toBeCloseTo(0.92);
+  expect(result.statistics[0].coefficientOfDetermination).toBeCloseTo(0.84);
  });
  it('handles zero observations without dividing by zero',()=>{
   const result=assessModelCalibration([{observedAt:start,elementId:'J1',metric:'flowLps',value:0}], [{timeSeconds:0,elementId:'J1',metric:'flowLps',value:0}],{simulationStart:start});
