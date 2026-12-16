@@ -21,7 +21,7 @@ function makeDocument(network:any,idMap:EpanetIdMap[]):WaterCadDocument {
   component.geometry=Array.isArray(route)&&route.length>=2?route.map((point:number[])=>({x:Number(point[0]),y:Number(point[1])})):[start,end];
   component.properties.velocityMinMs=network.settings?.minVelocity;component.properties.velocityMaxMs=network.settings?.maxVelocity;components.push(component);
  });
- return {schemaVersion:1,units:'m',verticalDatum:'EPANET model datum',horizontalCrs:network.geo?.crs,horizontalUnits:'m',components};
+ return {schemaVersion:1,units:'m',verticalDatum:'EPANET model datum',horizontalCrs:network.geo?.crs,horizontalUnits:network.geo?.crs?.toUpperCase().includes('4326')?'unknown':'m',components};
 }
 export default function EpanetGisOverlayPanel({simulation,network,idMap=[]}:Props){
  const [metric,setMetric]=useState<HydraulicOverlayMetric>('pressureM'),[frameIndex,setFrameIndex]=useState('0');
