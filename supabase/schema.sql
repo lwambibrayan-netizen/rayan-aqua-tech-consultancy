@@ -189,9 +189,9 @@ begin
     raise exception 'GIS draft exceeds the 50 MB per-draft or chunk-size limit.';
   end if;
 
-  select project_id into v_project_id
-  from public.gis_drafts
-  where id = p_draft_id and user_id = v_user_id;
+  select d.project_id into v_project_id
+  from public.gis_drafts as d
+  where d.id = p_draft_id and d.user_id = v_user_id;
   if v_project_id is null then raise exception 'GIS draft not found.'; end if;
 
   perform pg_advisory_xact_lock(hashtextextended(v_user_id::text, 0));
@@ -261,7 +261,7 @@ create or replace function public.complete_gis_draft_revision(
 ) returns table (id uuid, version integer, updated_at timestamptz)
 language plpgsql
 security invoker
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_user_id uuid := (select auth.uid());
