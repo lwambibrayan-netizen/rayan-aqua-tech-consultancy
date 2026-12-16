@@ -11,6 +11,15 @@ describe('EPANET INP exchange',()=>{
     expect(reopened.nodes.find(node=>node.id==='J1')?.emitterCoefficient).toBeCloseTo(0.25);
   });
 
+  it('preserves configurable tank mixing model and two-compartment fraction',()=>{
+    const network:any={nodes:[{id:'R1',kind:'R',x:0,y:0,elevation:0,demand:0,head:110,initialLevel:0,minLevel:0,maxLevel:0,diameter:0,minVolume:0},{id:'T1',kind:'T',x:100,y:0,elevation:90,demand:0,head:0,initialLevel:5,minLevel:1,maxLevel:10,diameter:20,minVolume:0,mixingModel:'2COMP',mixingFraction:0.35}],links:[{id:'P1',kind:'pipe',from:'R1',to:'T1',length:100,diameter:150,roughness:130,minorLoss:0,status:'Open',valveType:'PRV',setting:30,pumpCurve:'20:55'}],settings:{duration:24,step:1,patternStep:1,demandPattern:'',minPressure:15,maxPressure:60,minVelocity:.3,maxVelocity:2,headloss:'H-W',qualityMode:'age',qualityUnits:'Chlorine',qualityStepMinutes:5,qualityBulkReaction:-.5,qualityWallReaction:-.1,tankControls:[],timeControls:[],ruleControls:[]}};
+    const inp=toInp(network);
+    expect(inp).toContain('T1 2COMP 0.35');
+    const reopened=fromInp(inp);
+    expect(reopened.nodes.find(node=>node.id==='T1')?.mixingModel).toBe('2COMP');
+    expect(reopened.nodes.find(node=>node.id==='T1')?.mixingFraction).toBeCloseTo(0.35);
+  });
+
   it('preserves closed pump and valve link statuses through saved INP exchange',()=>{
     const network:any={
       nodes:[
