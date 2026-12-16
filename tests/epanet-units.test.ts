@@ -24,6 +24,11 @@ describe('EPANET unit conversion', () => {
     }
   });
 
+  it('converts US customary horsepower to metric kilowatts', () => {
+    expect(getEpanetUnitFactors('GPM').powerToKw).toBeCloseTo(0.745699872, 9);
+    expect(getEpanetUnitFactors('LPS').powerToKw).toBe(1);
+  });
+
   it('converts US pressure settings in psi to metres of water head', () => {
     expect(getEpanetUnitFactors('GPM').pressureToM).toBeCloseTo(0.7032496149, 8);
     expect(getEpanetUnitFactors('LPS').pressureToM).toBe(1);
