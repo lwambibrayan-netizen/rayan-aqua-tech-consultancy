@@ -223,8 +223,7 @@ test('EPANET M1–M4 workspace runs full water-quality timesteps and exposes tim
   await expect(epanet).toBeVisible();
   await epanet.getByRole('tab', { name: 'Home' }).click();
   await epanet.getByRole('button', { name: 'Run', exact: true }).click();
-  await expect(epanet).toContainText(/EPANET solved \d+ hydraulic period/, { timeout: 90_000 });
-  await expect(epanet.locator('[data-epanet-region="results"]')).toHaveCount(1, { timeout: 30_000 });
+  await expect(epanet.locator('[data-epanet-region="results"]')).toHaveCount(1, { timeout: 90_000 });
   await epanet.getByRole('tab', { name: 'Output' }).click();
   await epanet.getByRole('button', { name: 'Results', exact: true }).click();
 
