@@ -196,6 +196,39 @@ test('OCCT PLOT exports the current model as a paper-space SVG download', async 
   await expect(viewport).toContainText('SVG sheet exported',{timeout:30_000});
 });
 
+test('M5 pump-speed optimiser runs multiple real EPANET candidates and ranks feasible speeds', async ({ page }) => {
+  test.setTimeout(180_000);
+  await prepareWorkspace(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: /Projects/ }).first().click();
+  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
+  await page.getByRole('button', { name: /Engineering tools/ }).click();
+  const inp = [
+    '[TITLE]', 'M5 pump-speed optimisation browser model',
+    '[JUNCTIONS]', 'J1 0 10',
+    '[RESERVOIRS]', 'R1 10',
+    '[PUMPS]', 'PU1 R1 J1 HEAD PC1',
+    '[CURVES]', 'PC1 0 30', 'PC1 10 25', 'PC1 20 15',
+    '[OPTIONS]', 'UNITS LPS', 'HEADLOSS H-W',
+    '[TIMES]', 'DURATION 1:00', 'HYDRAULIC TIMESTEP 1:00', 'REPORT TIMESTEP 1:00',
+    '[END]', ''
+  ].join('\n');
+  await page.locator('input[type="file"][accept*=".inp"]').setInputFiles({
+    name: 'm5-pump-speed.inp', mimeType: 'text/plain', buffer: Buffer.from(inp)
+  });
+  const epanet = page.locator('.ra-epanet-workspace');
+  await epanet.getByRole('tab', { name: 'Home' }).click();
+  await epanet.getByRole('button', { name: 'Run', exact: true }).click();
+  await expect(epanet.locator('[data-epanet-region="results"]')).toHaveCount(1, { timeout: 90_000 });
+  const advanced = epanet.locator('[data-epanet-region="advanced-engineering"]').first();
+  await expect(advanced).toBeVisible();
+  await expect(advanced.getByLabel('Pump')).toHaveValue('PU1');
+  await advanced.getByRole('button', { name: 'Run EPANET pump-speed optimisation' }).click();
+  await expect(advanced).toContainText('Recommended speed: 0.7', { timeout: 90_000 });
+  await expect(advanced).toContainText('Energy (kWh)');
+  await expect(advanced).toContainText('Demand volume (m³)');
+});
+
 test('EPANET M1–M4 workspace runs full water-quality timesteps and exposes time-series results', async ({ page }) => {
   test.setTimeout(180_000);
   await prepareWorkspace(page);
