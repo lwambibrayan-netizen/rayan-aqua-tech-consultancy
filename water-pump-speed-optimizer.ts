@@ -81,19 +81,21 @@ async function evaluateCandidate(input: string, options: PumpSpeedSweepOptions, 
     if (!finite(dt) || dt <= 0) continue;
     const nodes = new Map(frame.nodes.map(node => [node.id, node]));
     frame.nodes.filter(node => junctionIds.has(node.id)).forEach(node => {
-      minimumPressureM = Math.min(minimumPressureM, node.pressureM);
-      maximumPressureM = Math.max(maximumPressureM, node.pressureM);
-      deliveredVolumeM3 += Math.max(0, node.demandLps) * dt / 1000;
+      if (finite(node.pressureM)) {
+        minimumPressureM = Math.min(minimumPressureM, node.pressureM);
+        maximumPressureM = Math.max(maximumPressureM, node.pressureM);
+      }
+      if (finite(node.demandLps)) deliveredVolumeM3 += Math.max(0, node.demandLps) * dt / 1000;
     });
     frame.links.filter(link => pipeIds.has(link.id)).forEach(link => {
-      maximumVelocityMs = Math.max(maximumVelocityMs, Math.abs(link.velocityMs));
+      if (finite(link.velocityMs)) maximumVelocityMs = Math.max(maximumVelocityMs, Math.abs(link.velocityMs));
     });
     let stationPowerKw = 0;
     pumps.forEach(pump => {
       const link = frame.links.find(item => item.id.toUpperCase() === pump.id.toUpperCase());
-      if (!link || link.status !== 'OPEN' || link.flowLps <= 0) return;
+      if (!link || link.status !== 'OPEN' || !finite(link.flowLps) || link.flowLps <= 0) return;
       const upstream = nodes.get(pump.from), downstream = nodes.get(pump.to);
-      if (!upstream || !downstream) return;
+      if (!upstream || !downstream || !finite(upstream.headM) || !finite(downstream.headM)) return;
       const headGain = Math.max(0, downstream.headM - upstream.headM);
       stationPowerKw += 0.00981 * link.flowLps * headGain / (options.pumpEfficiencyPct / 100);
     });
