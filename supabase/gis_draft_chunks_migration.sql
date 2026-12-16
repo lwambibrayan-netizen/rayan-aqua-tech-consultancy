@@ -211,8 +211,8 @@ declare
   v_bytes bigint;
 begin
   if v_user_id is null then raise exception 'Authentication required.'; end if;
-  select project_id into v_project_id
-  from public.gis_drafts where id = p_draft_id and user_id = v_user_id;
+  select d.project_id into v_project_id
+  from public.gis_drafts as d where d.id = p_draft_id and d.user_id = v_user_id;
   if v_project_id is null then raise exception 'GIS draft not found.'; end if;
   perform pg_advisory_xact_lock(hashtextextended(v_user_id::text, 0));
 
