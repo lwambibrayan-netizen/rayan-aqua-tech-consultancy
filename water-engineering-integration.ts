@@ -2,7 +2,7 @@
  * M7 identity-safe EPANET ↔ GIS/CAD hydraulic-result integration.
  * Solver values are only joined through stable EPANET/CAD ID mappings.
  */
-import type { WaterCadDocument } from './water-cad';
+import type { WaterCadDocument, WaterCadComponent } from './water-cad';
 import type { EpanetIdMap } from './water-network-engineering';
 import type { HydraulicResults } from './water-epanet-bridge';
 import { buildHydraulicOverlay, type HydraulicOverlay, type HydraulicOverlayMetric } from './water-hydraulic-overlays';
