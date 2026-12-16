@@ -38,7 +38,7 @@ it('calibrates a candidate against a real OWA-EPANET hydraulic result',async()=>
   '[JUNCTIONS]','J1 0 5','[RESERVOIRS]','R1 100',
   '[PIPES]','P1 R1 J1 100 150 100 0 OPEN',
   '[OPTIONS]','UNITS LPS','[TIMES]','DURATION 1:00','HYDRAULIC TIMESTEP 1:00','[END]'
- ].join('\\n');
+ ].join('\n');
  const baseline=await runEpanetHydraulicSimulation(realInput);
  const pressure=baseline.results[0].nodes.find(node=>node.id==='J1')?.pressureM;
  expect(typeof pressure).toBe('number');
