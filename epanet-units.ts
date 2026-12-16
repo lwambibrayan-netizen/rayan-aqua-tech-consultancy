@@ -6,6 +6,7 @@ export type EpanetUnitFactors = {
   pipeDiameterToMm: number;
   tankVolumeToM3: number;
   pressureToM: number;
+  powerToKw: number;
 };
 
 const FLOW_TO_LPS: Record<EpanetFlowUnit, number> = {
@@ -38,6 +39,7 @@ export function getEpanetUnitFactors(rawUnit: string): EpanetUnitFactors {
     tankVolumeToM3: US_UNITS.has(unit) ? 0.028316846592 : 1,
     // EPANET US customary pressure settings are psi, not feet of head.
     pressureToM: US_UNITS.has(unit) ? 0.7032496149 : 1,
+    powerToKw: US_UNITS.has(unit) ? 0.745699872 : 1,
   };
 }
 
