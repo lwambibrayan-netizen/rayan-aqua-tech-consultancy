@@ -737,7 +737,7 @@ test('water engineering design assistant calculates demand, pipe sizing, pump po
 });
 
 test('PyQGIS service exposes a healthy processor and passing self-test', async ({ request }) => {
-  const base = 'https://rayanaqua-pyqgis-processing-api-production.up.railway.app';
+  const base = process.env.PYQGIS_API_URL || 'https://rayanaqua-pyqgis-processing-api-production.up.railway.app';
   const health = await request.get(base + '/health');
   expect(health.ok()).toBeTruthy();
   const healthBody = await health.json();
@@ -781,7 +781,7 @@ test('engineer opens the GIS workspace and sees terrain-to-CAD tools', async ({ 
 });
 
 test('PyQGIS DEM-to-CAD endpoint is registered and requires authentication', async ({ request }) => {
-  const base = 'https://rayanaqua-pyqgis-processing-api-production.up.railway.app';
+  const base = process.env.PYQGIS_API_URL || 'https://rayanaqua-pyqgis-processing-api-production.up.railway.app';
   const response = await request.post(base + '/terrain/grid', {
     data: { userId: 'e2e-user', projectId: 'e2e-project', bbox: { west: 38.5, south: -3.4, east: 38.51, north: -3.39 }, maxDimension: 32 },
   });
