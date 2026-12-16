@@ -858,7 +858,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
       setFeatures(sourceFeatures);
       setRasterLayers(sourceRasterLayers);
       setSelectedId(''); setPendingLine([]); setPendingPolygon([]);
-      try { await onSave(data); setMessage((created.localOnly ? 'Saved this large GIS draft on this device. Export a GeoPackage backup; cloud sync could not complete; export a GeoPackage for a portable vector backup. ' : 'Created and saved "' + created.name + '". It will remain in this project until you delete it.')); }
+      try { await onSave(data); setMessage((created.localOnly ? 'Saved this GIS draft locally on this device. Cloud sync could not complete; export a GeoPackage for a portable vector backup. ' : 'Created and saved "' + created.name + '". It will remain in this project until you delete it.')); }
       catch (backupError) { setMessage('GIS draft "' + created.name + '" was saved. The secondary project GIS document could not be updated: ' + (backupError instanceof Error ? backupError.message : 'unknown error') + '.'); }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Could not create the GIS draft.');

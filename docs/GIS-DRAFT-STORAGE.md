@@ -4,13 +4,13 @@
 
 - Small GIS drafts continue to use the existing `public.gis_drafts.data` JSONB format.
 - Large drafts use a versioned `public.gis_draft_chunks` table. Each upload is staged under a revision ID and becomes the active draft only after the database completion function verifies every chunk and the total UTF-8 byte count.
-- The database functions use the caller's authenticated Supabase identity and RLS. They do not use the service-role key or bypass row-level security.
+- The two public RPC functions execute as the caller and rely on RLS. A narrowly scoped trigger function in the non-exposed `private` schema uses `SECURITY DEFINER` only to validate ownership, payload size and the aggregate quota; it checks `auth.uid()` explicitly and uses an empty search path. No service-role key is used.
 - The chunk protocol supports up to 50 MB per draft and enforces a 120 MB aggregate GIS cloud-storage budget per account. This is a conservative application quota, not an entitlement to use the entire Supabase Free database.
 - The measured database size at implementation time was approximately 12 MB. The Supabase Free database limit is 500 MB, shared by all AquaCAD tables. Leave substantial headroom for project documents, hydraulic data, indexes and future growth.
 
 ## Local and portable storage
 
-- Each cloud draft is backed up to browser IndexedDB before manual or automatic cloud updates.
+- Before updating an existing cloud draft, the workspace attempts to save a browser IndexedDB backup. When creating a new draft, it falls back to a device-only IndexedDB draft if the cloud save fails.
 - If cloud creation fails, AquaCAD can retain the draft as a device-only draft in IndexedDB.
 - If cloud access is unavailable, the workspace attempts to restore the latest local browser backup.
 - GeoPackage (GPKG) import/export remains the portable GIS-native route for vector layers, geometries and attributes.
