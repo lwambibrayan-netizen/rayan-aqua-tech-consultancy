@@ -3,7 +3,7 @@
  * This module aligns field observations with EPANET output; it does not
  * silently alter model parameters or claim that a model is calibrated.
  */
-export type CalibrationMetric = 'pressureM' | 'flowLps' | 'velocityMs' | 'tankLevelM' | 'chlorineMgL' | 'waterAgeHours';
+export type CalibrationMetric = 'pressureM' | 'flowLps' | 'velocityMs' | 'tankLevelM' | 'chlorineMgL' | 'waterAgeHours' | 'sourceTracePct';
 export type FieldObservation = { observedAt: string | number; elementId: string; metric: CalibrationMetric; value: number; unit?: string };
 export type SimulatedObservation = { timeSeconds: number; elementId: string; metric: CalibrationMetric; value: number };
 export type CalibrationMatch = { elementId: string; metric: CalibrationMetric; observedAt: string | number; simulationTimeSeconds: number; offsetSeconds: number; observedValue: number; simulatedValue: number; residual: number };
@@ -39,6 +39,7 @@ const unitFactors:Record<CalibrationMetric,Record<string,number>>={
   tankLevelM:{m:1,metre:1,metres:1,ft:0.3048},
   chlorineMgL:{'mg/l':1,mgl:1,ppm:1,'ug/l':0.001},
   waterAgeHours:{h:1,hr:1,hours:1,min:1/60,minutes:1/60,days:24},
+  sourceTracePct:{'%':1,percent:1,pct:1},
 };
 export function normalizeCalibrationValue(value:number,metric:CalibrationMetric,unit=''):number {
   if(!finite(value)) throw new Error('Calibration value must be finite.');
@@ -60,12 +61,12 @@ export function parseFieldObservationCsv(input:string):{observations:FieldObserv
   const unitIndex=index('unit','units');
   if([timeIndex,idIndex,metricIndex,valueIndex].some(i=>i<0)) throw new Error('CSV requires timestamp, element_id, metric and value columns.');
   const observations:FieldObservation[]=[];const errors:string[]=[];
-  const aliases:Record<string,CalibrationMetric>={pressure:'pressureM',pressure_m:'pressureM',flow:'flowLps',flow_lps:'flowLps',velocity:'velocityMs',velocity_ms:'velocityMs',tank_level:'tankLevelM',tanklevel:'tankLevelM',chlorine:'chlorineMgL',chlorine_mgl:'chlorineMgL',water_age:'waterAgeHours',waterage:'waterAgeHours'};
-  const canonicalUnits:Record<CalibrationMetric,string>={pressureM:'m',flowLps:'l/s',velocityMs:'m/s',tankLevelM:'m',chlorineMgL:'mg/l',waterAgeHours:'h'};
+  const aliases:Record<string,CalibrationMetric>={pressure:'pressureM',pressure_m:'pressureM',flow:'flowLps',flow_lps:'flowLps',velocity:'velocityMs',velocity_ms:'velocityMs',tank_level:'tankLevelM',tanklevel:'tankLevelM',chlorine:'chlorineMgL',chlorine_mgl:'chlorineMgL',water_age:'waterAgeHours',waterage:'waterAgeHours',source_trace:'sourceTracePct',source_trace_pct:'sourceTracePct',trace_percent:'sourceTracePct'};
+  const canonicalUnits:Record<CalibrationMetric,string>={pressureM:'m',flowLps:'l/s',velocityMs:'m/s',tankLevelM:'m',chlorineMgL:'mg/l',waterAgeHours:'h',sourceTracePct:'%'};
   rows.slice(1).forEach((row,i)=>{
     const line=i+2;const timestamp=row[timeIndex]?.trim(),elementId=row[idIndex]?.trim(),metricRaw=row[metricIndex]?.trim();
     const metric=(aliases[metricRaw?.toLowerCase()]??metricRaw) as CalibrationMetric;const rawValue=row[valueIndex]?.trim()??'';const value=Number(rawValue);
-    if(!timestamp||!elementId||!['pressureM','flowLps','velocityMs','tankLevelM','chlorineMgL','waterAgeHours'].includes(metric)||!rawValue||!Number.isFinite(value)){errors.push('Line '+line+': missing timestamp/ID, unsupported metric or invalid value.');return;}
+    if(!timestamp||!elementId||!['pressureM','flowLps','velocityMs','tankLevelM','chlorineMgL','waterAgeHours','sourceTracePct'].includes(metric)||!rawValue||!Number.isFinite(value)){errors.push('Line '+line+': missing timestamp/ID, unsupported metric or invalid value.');return;}
     try{parseTimestamp(timestamp);const unit=(unitIndex>=0?row[unitIndex]?.trim():'')||canonicalUnits[metric];observations.push({observedAt:timestamp,elementId,metric,value:normalizeCalibrationValue(value,metric,unit),unit:'canonical'});}
     catch(error){errors.push('Line '+line+': '+(error instanceof Error?error.message:'invalid observation')); }
   });
