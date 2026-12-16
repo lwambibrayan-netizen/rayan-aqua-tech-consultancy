@@ -48,14 +48,14 @@ describe('EPA Net3 seven-day EPANET solver benchmark', () => {
       let sampleFlow = NaN;
       let sampleVelocity = NaN;
       let dt = Infinity;
-      const hourlySamples: Array<{timeHours:number;nodes:Array<{id:string;pressureM:number}>;tanks:Array<{id:string;levelM:number}>;links:Array<{id:string;kind:string;flowLps:number;velocityMps?:number;headlossM?:number}>}> = [];
+      const hourlySamples: Array<{timeHours:number;nodes:Array<{id:string;pressureM:number}>;tanks:Array<{id:string;levelM:number}>;links:Array<{id:string;kind:string;flowLps:number;velocityMps?:number;headlossM?:number;status?:number}>}> = [];
 
       do {
         project.runH();
         hydraulicPeriods += 1;
         const nodeSamples = junctions.map(n => ({id:n.id,pressureM:project.getNodeValue(n.index,NodeProperty.Pressure)}));
         const tankSamples = tanks.map(t => ({id:t.id,levelM:project.getNodeValue(t.index,NodeProperty.Head)-t.elevation}));
-        const linkSamples = links.map(l => ({id:l.id,kind:l.kind,flowLps:project.getLinkValue(l.index,LinkProperty.Flow),...(l.kind==='pipe'?{velocityMps:project.getLinkValue(l.index,LinkProperty.Velocity),headlossM:epanetHeadlossToTotalM(project.getLinkValue(l.index,LinkProperty.Headloss))}:{})}));
+        const linkSamples = links.map(l => ({id:l.id,kind:l.kind,flowLps:project.getLinkValue(l.index,LinkProperty.Flow),...(l.kind==='pipe'?{velocityMps:project.getLinkValue(l.index,LinkProperty.Velocity),headlossM:epanetHeadlossToTotalM(project.getLinkValue(l.index,LinkProperty.Headloss)),status:project.getLinkValue(l.index,LinkProperty.Status)}:{})}));
         const pressure = nodeSamples.find(n=>n.id==='101')?.pressureM ?? NaN;
         const representativePipe = linkSamples.find(l=>l.id==='60');
         const flow = representativePipe?.flowLps ?? NaN;
