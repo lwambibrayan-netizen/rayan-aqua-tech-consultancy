@@ -108,7 +108,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_user_id uuid := (select auth.uid());
   v_existing_bytes bigint := 0;
@@ -152,7 +152,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists enforce_gis_draft_chunk_quota on public.gis_draft_chunks;
 create trigger enforce_gis_draft_chunk_quota
