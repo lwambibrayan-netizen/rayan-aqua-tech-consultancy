@@ -26,7 +26,7 @@ describe('EPANET INP exchange',()=>{
   });
 
   it('preserves per-tank reaction coefficients and tank reaction order',()=>{
-    const inp='[RESERVOIRS]\\nR1 200\\n[TANKS]\\nT1 50 10 0 20 30 0\\n[OPTIONS]\\nUNITS LPS\\nQUALITY Chlorine mg/L\\n[REACTIONS]\\nORDER TANK 2\\nTANK T1 -0.05\\n[END]';
+    const inp='[RESERVOIRS]\nR1 200\n[TANKS]\nT1 50 10 0 20 30 0\n[OPTIONS]\nUNITS LPS\nQUALITY Chlorine mg/L\n[REACTIONS]\nORDER TANK 2\nTANK T1 -0.05\n[END]';
     const imported=fromInp(inp);
     expect(imported.settings.qualityTankOrder).toBe(2);
     expect(imported.nodes.find(n=>n.id==='T1')?.tankReactionCoefficient).toBe(-0.05);
