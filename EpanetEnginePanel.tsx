@@ -43,7 +43,7 @@ export function toInp(net:Net){
  if(shared)patterns.unshift('RA_DEMAND '+shared.split(/[\s,]+/).filter(Boolean).join(' '));
  const hasPatterns=patterns.length>0;
  const emitters=j.filter(n=>(n.emitterCoefficient||0)>0).map(n=>n.id+' '+n.emitterCoefficient);
- const demandRows=j.flatMap(n=>(n.demandCategories||[]).map(d=>n.id+' '+d.baseDemandLps+(d.patternId?' '+d.patternId:'')+(d.category?' '+d.category:'')));
+ const demandRows=j.flatMap(n=>(n.demandCategories||[]).map(d=>n.id+' '+d.baseDemandLps+(d.patternId||d.category?' '+(d.patternId||'1'):'')+(d.category?' '+d.category:'')));
  const initialQualities=net.nodes.filter(n=>(n.initialQuality||0)>0).map(n=>n.id+' '+n.initialQuality);
  const qualityMode=net.settings.qualityMode||'none';
  const qualityOption=qualityMode==='age'?'QUALITY AGE':qualityMode==='trace'?'QUALITY TRACE '+(net.settings.qualityTraceNode||''):'QUALITY '+(net.settings.qualityUnits||'Chlorine')+' mg/L';
