@@ -4,6 +4,8 @@ import { convertEmitterCoefficient, convertWallReactionCoefficient, getEpanetUni
 import { assessHydraulicSnapshot, assessWaterQuality, epanetHeadlossToTotalM, type HydraulicFinding, type WaterQualityFinding, validateEpanetNetwork } from './water-epanet-acceptance';
 import { Play, Save, Trash2, RotateCcw, CheckCircle2, AlertTriangle } from 'lucide-react';
 import EpanetAdvancedEngineeringPanel from './EpanetAdvancedEngineeringPanel';
+import EpanetGisOverlayPanel from './EpanetGisOverlayPanel';
+import EpanetAdvancedEngineeringPanel from './EpanetAdvancedEngineeringPanel';
 
 type NodeKind='J'|'R'|'T';
 type LinkKind='pipe'|'pump'|'valve';
@@ -439,6 +441,8 @@ export default function EpanetEnginePanel({projectTitle,initialData,gisFeatures=
    {sim.report?<details style={card}><summary style={{cursor:'pointer',fontSize:12,fontWeight:700}}>Open native EPANET report</summary><pre style={{whiteSpace:'pre-wrap',fontSize:10,maxHeight:320,overflow:'auto'}}>{sim.report}</pre></details>:null}
   </div>:null}
   {sim?<EpanetAdvancedEngineeringPanel simulation={sim} pumpEfficiency={sim.pumpEfficiency??net.settings.pumpEfficiency??75} tariffKshPerKwh={net.settings.energyTariff??30} minimumPressureM={net.settings.minPressure} maximumVelocityMs={net.settings.maxVelocity}/>:null}
+  {sim?<EpanetAdvancedEngineeringPanel simulation={sim} pumpEfficiency={sim.pumpEfficiency??net.settings.pumpEfficiency??75} tariffKshPerKwh={net.settings.energyTariff??30} minimumPressureM={net.settings.minPressure} maximumVelocityMs={net.settings.maxVelocity}/>:null}
+  {sim?<EpanetGisOverlayPanel simulation={sim} network={net} idMap={cadImportIdMap}/>:null}
   <p style={{fontSize:10,color:'#7c8e91',lineHeight:1.5,marginTop:12}}>Create networks from the drawing canvas or import a metric or US customary EPANET INP file. Individual junction patterns override the shared fallback pattern and supported EPANET INP patterns are imported/exported. Pressure-dependent emitter leakage modelling and EPANET water-quality simulation (chemical residual, water age and source tracing) are supported. Leakage results require engineer-entered emitter coefficients; they are not live leak-location telemetry. Water-quality results require appropriate initial/source concentrations and reaction coefficients. Some specialised EPANET options remain unsupported. Pump energy is estimated from simulated hydraulic power and declared efficiency/tariff assumptions. Download the HTML design report and use its Print / Save as PDF control. All results are screening outputs, not certified design approval.</p>
  </section>
  {sim?<section data-epanet-region="design-review" aria-label="Hydraulic design review" style={{marginTop:14,padding:14,border:'1px solid #dce7e2',borderRadius:12,background:'#fff'}}>
