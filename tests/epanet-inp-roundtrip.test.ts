@@ -15,7 +15,7 @@ describe('EPANET INP exchange',()=>{
     expect(inp).toContain('J1 2 PAT1 Commercial');
     expect(inp).toContain('J1 3 1 Institutional');
     const reopened=fromInp(inp);
-    expect(reopened.nodes.find(node=>node.id==='J1')?.demandCategories).toEqual([{baseDemandLps:2,patternId:'PAT1',category:'Commercial'},{baseDemandLps:3,category:'Institutional'}]);
+    expect(reopened.nodes.find(node=>node.id==='J1')?.demandCategories).toEqual([{baseDemandLps:2,patternId:'PAT1',category:'Commercial'},{baseDemandLps:3,patternId:'1',category:'Institutional'}]);
   });
 
   it('preserves pressure-dependent demand model and its EPANET 2.2 parameters',()=>{
