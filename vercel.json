@@ -15,6 +15,9 @@
     "api/projects/[projectId]/gis-terrain/[operation].ts": {
       "maxDuration": 60
     },
+    "api/gis/[...path].ts": {
+      "maxDuration": 30
+    },
     "api/[...path].ts": {
       "maxDuration": 30
     }
