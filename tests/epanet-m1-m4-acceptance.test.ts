@@ -49,6 +49,7 @@ describe('EPANET integrated M1-M4 engineering acceptance helpers', () => {
   it('calculates emitter discharge and returns zero at non-positive pressure', () => {
     expect(calculateEmitterLeakage(4, 0.5)).toEqual({ flowLps: 1, flowM3h: 3.6 });
     expect(calculateEmitterLeakage(-2, 0.5)).toEqual({ flowLps: 0, flowM3h: 0 });
+    expect(calculateEmitterLeakage(4, 0.5, 1)).toEqual({ flowLps: 2, flowM3h: 7.2 });
     expect(() => calculateEmitterLeakage(2, -1)).toThrow();
   });
 });
