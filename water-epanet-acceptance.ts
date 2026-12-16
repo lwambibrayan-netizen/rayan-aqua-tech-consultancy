@@ -97,6 +97,7 @@ export type HydraulicFinding = {
   severity: 'error' | 'warning';
   code: 'PRESSURE_LOW' | 'PRESSURE_HIGH' | 'VELOCITY_LOW' | 'VELOCITY_HIGH' | 'HEADLOSS_HIGH' | 'RESULT_NONFINITE';
   elementId: string;
+  timeSeconds?: number;
   actual: number;
   limit: number;
   message: string;
