@@ -10,6 +10,14 @@ describe('EPANET INP exchange',()=>{
     network.settings.qualityMinResidual=0.2;network.settings.qualityBulkReaction=Number.NaN;
     expect(validate(network).join(' ')).toContain('reaction coefficients must be finite');
   });
+  it('keeps EPANET zero-reaction defaults when an INP omits reaction coefficients',()=>{
+    const inp='[JUNCTIONS]\\nJ1 100 5\\n[RESERVOIRS]\\nR1 200\\n[PIPES]\\nP1 R1 J1 1000 6 100 0 OPEN\\n[OPTIONS]\\nUNITS LPS\\nQUALITY Chlorine mg/L\\n[END]';
+    const imported=fromInp(inp);
+    expect(imported.settings.qualityBulkReaction).toBe(0);
+    expect(imported.settings.qualityWallReaction).toBe(0);
+    expect(toInp(imported)).toContain('GLOBAL WALL 0');
+  });
+
   it('converts US wall reaction coefficients by reaction order and preserves per-pipe overrides',()=>{
     const base='[JUNCTIONS]\nJ1 100 5\\n[RESERVOIRS]\\nR1 200\\n[PIPES]\\nP1 R1 J1 1000 6 100 0 OPEN\\n[OPTIONS]\\nUNITS GPM\\nQUALITY Chlorine mg/L\\n[REACTIONS]\\nORDER BULK 2\\nORDER WALL 0\\nORDER TANK 1\\nGLOBAL BULK -0.5\\nGLOBAL WALL -1\\nWALL P1 -0.5\\n[END]';
     const imported=fromInp(base);
