@@ -27,6 +27,13 @@ describe('M8 traceable engineering acceptance report',()=>{
   expect(html).toContain('Engineering sign-off required.');
   expect(html).toContain('does not certify the design');
  });
+ it('only emits safe HTTP(S) artifact links in the HTML report',()=>{
+  const records=evidence.map(item=>item.category==='hydraulic_reference'?{...item,artifactUrl:'javascript:alert(1)'}:item);
+  const html=renderEngineeringAcceptanceHtml(buildEngineeringAcceptanceReport({...input,evidence:records}));
+  expect(html).not.toContain('href="javascript:');
+  const safe=evidence.map(item=>item.category==='hydraulic_reference'?{...item,artifactUrl:'https://example.com/evidence'}:item);
+  expect(renderEngineeringAcceptanceHtml(buildEngineeringAcceptanceReport({...input,evidence:safe}))).toContain('href="https://example.com/evidence"');
+ });
  it('rejects duplicate evidence IDs and missing provenance fields',()=>{
   expect(()=>buildEngineeringAcceptanceReport({...input,evidence:[evidence[0],evidence[0]]})).toThrow(/unique/);
   expect(()=>buildEngineeringAcceptanceReport({...input,modelFingerprint:''})).toThrow(/modelFingerprint/);
