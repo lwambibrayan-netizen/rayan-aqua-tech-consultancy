@@ -89,7 +89,7 @@ export function validate(net:Net){
   if(n.initialQuality!==undefined&&(!Number.isFinite(n.initialQuality)||n.initialQuality<0))e.push(n.id+': initial water quality cannot be negative.');
   if(n.kind==='R'&&!(n.head>0))e.push(n.id+': enter a positive reservoir head.');
   if(n.kind==='T'&&(!(n.diameter>0)||n.minLevel>n.initialLevel||n.initialLevel>n.maxLevel))e.push(n.id+': check tank diameter and minimum ≤ initial ≤ maximum levels.');
-  if(n.kind==='T'&&n.mixingModel==='2COMP'&&(!Number.isFinite(n.mixingFraction??0.5)||(n.mixingFraction??0.5)<0||(n.mixingFraction??0.5)>1))e.push(n.id+': two-compartment mixing fraction must be between 0 and 1.');
+  if(n.kind==='T'&&n.mixingModel==='2COMP'&&(!Number.isFinite(n.mixingFraction??0.5)||(n.mixingFraction??0.5)<0||(n.mixingFraction??0.5)>1))e.push(n.id+': two-compartment mixing fraction must be between 0 and 1.');if(n.kind==='T'&&n.tankReactionCoefficient!==undefined&&!Number.isFinite(n.tankReactionCoefficient))e.push(n.id+': tank reaction coefficient must be finite.');
  });
  net.links.forEach(l=>{if(!idOk(l.id)||linkIds.has(l.id))e.push('Pipe, pump and valve IDs must be unique within the link list.');linkIds.add(l.id);
   if(!net.nodes.some(n=>n.id===l.from)||!net.nodes.some(n=>n.id===l.to)||l.from===l.to)e.push(l.id+': connect two different existing nodes.');
