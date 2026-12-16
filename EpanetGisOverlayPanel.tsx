@@ -41,7 +41,7 @@ export default function EpanetGisOverlayPanel({simulation,network,idMap=[]}:Prop
  const rawNodes=(network.nodes??[]).map((node:any)=>{const geo=network.geo?.nodes?.[node.id];return {id:node.id,cadId:(idMap??[]).find(mapping=>mapping.epanetId===node.id&&mapping.kind==='node')?.cadId??node.id,x:Array.isArray(geo)?Number(geo[0]):Number(node.x),y:Array.isArray(geo)?Number(geo[1]):Number(node.y)};}).filter((point:any)=>Number.isFinite(point.x)&&Number.isFinite(point.y));
  const minX=rawNodes.length?Math.min(...rawNodes.map((point:any)=>point.x)):0,maxX=rawNodes.length?Math.max(...rawNodes.map((point:any)=>point.x)):1,minY=rawNodes.length?Math.min(...rawNodes.map((point:any)=>point.y)):0,maxY=rawNodes.length?Math.max(...rawNodes.map((point:any)=>point.y)):1;
  const project=(x:number,y:number)=>({x:40+(x-minX)/Math.max(1e-9,maxX-minX)*820,y:380-(y-minY)/Math.max(1e-9,maxY-minY)*340});
- const pointById=new Map(rawNodes.map((point:any)=>[point.id,project(point.x,point.y)]));
+ const pointById=new Map<string,{x:number;y:number}>(rawNodes.map((point:any)=>[point.id,project(point.x,point.y)] as [string,{x:number;y:number}]));
  const severityColour=(cadId:string)=>{const item=itemById.get(cadId);return !item?'#8a8f98':item.severity==='critical'?'#d43b35':item.severity==='warning'?'#d58a24':'#168b75';};
  return <section style={style} data-epanet-region="gis-overlay"><strong style={{fontSize:13}}>M7 · GIS/CAD hydraulic result overlays</strong><p style={{fontSize:11,color:'#657b7f'}}>EPANET time-series results are joined to project components by stable IDs. GIS route geometry and CRS metadata are retained where available.</p>
   <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(150px,1fr))',gap:8}}>
