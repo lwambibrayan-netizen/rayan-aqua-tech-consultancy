@@ -122,16 +122,75 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
         if (method === 'GET') {
           const { data, error } = await supabase.from('gis_drafts').select('*').eq('project_id', projectId).order('updated_at', { ascending: false }).limit(100);
           if (error) throw error;
-          return json({ drafts: (data ?? []).map(draftView) });
+          const rows = (data ?? []).filter((draft: any) => !draft.data?.__gisStoragePending);
+          const drafts = rows.map((draft: any) => {
+            const view = draftView(draft);
+            if (draft.data?.__gisStorage === 'chunked-v1') {
+              return { ...view, data: null, storageMode: 'chunked', revisionId: draft.data.revisionId, chunkCount: draft.data.chunkCount, totalBytes: draft.data.totalBytes };
+            }
+            return view;
+          });
+          return json({ drafts });
         }
         if (method === 'POST') {
           const input = await bodyOf(request); const name = String(input.name ?? '').trim().slice(0, 100);
-          if (!name || input.data === undefined) return fail('GIS draft name and data are required.');
-          if (JSON.stringify(input.data).length > 900000) return fail('GIS draft exceeds the 900 KB storage limit.', 413);
+          if (!name) return fail('GIS draft name is required.');
+          if (input.chunked === true) {
+            const chunkCount = Number(input.chunkCount), totalBytes = Number(input.totalBytes);
+            if (!/^[0-9a-f-]{36}$/i.test(String(input.revisionId || '')) || !Number.isInteger(chunkCount) || chunkCount < 1 || chunkCount > 500 || !Number.isInteger(totalBytes) || totalBytes < 1 || totalBytes > 52428800) return fail('Large GIS draft upload manifest is invalid.');
+            const { data, error } = await supabase.from('gis_drafts').insert({ user_id: userId, project_id: projectId, name, data: { __gisStoragePending: true } }).select('*').single();
+            if (error) throw error;
+            return json({ draft: draftView(data), chunked: true }, 201);
+          }
+          if (input.data === undefined) return fail('GIS draft data is required.');
+          if (JSON.stringify(input.data).length > 900000) return fail('GIS draft exceeds the 900 KB storage limit. Use the chunked draft upload.', 413);
           const { data, error } = await supabase.from('gis_drafts').insert({ user_id: userId, project_id: projectId, name, data: input.data }).select('*').single();
           if (error) throw error;
           return json({ draft: draftView(data) }, 201);
         }
+      }
+      if (path[2] === 'gis-drafts' && path[3] && path.length === 5 && path[4] === 'chunks' && method === 'GET') {
+        const draftId = path[3];
+        const revisionId = String(url.searchParams.get('revisionId') || '');
+        const offset = Number(url.searchParams.get('offset') || 0);
+        const limit = Number(url.searchParams.get('limit') || 10);
+        if (!/^[0-9a-f-]{36}$/i.test(revisionId) || !Number.isInteger(offset) || offset < 0 || !Number.isInteger(limit) || limit < 1 || limit > 4) return fail('GIS chunk download request is invalid.');
+        const { data: draft, error: draftError } = await supabase.from('gis_drafts').select('data').eq('id', draftId).eq('project_id', projectId).maybeSingle();
+        if (draftError) throw draftError;
+        if (!draft || draft.data?.__gisStorage !== 'chunked-v1' || draft.data?.revisionId !== revisionId) return fail('GIS draft revision not found.', 404);
+        const { data: chunks, error: chunkError } = await supabase.from('gis_draft_chunks')
+          .select('chunk_index, payload').eq('draft_id', draftId).eq('revision_id', revisionId)
+          .eq('project_id', projectId).eq('user_id', userId)
+          .order('chunk_index', { ascending: true }).range(offset, offset + limit - 1);
+        if (chunkError) throw chunkError;
+        return json({ chunks: chunks ?? [], chunkCount: draft.data.chunkCount, totalBytes: draft.data.totalBytes, revisionId });
+      }
+      if (path[2] === 'gis-drafts' && path[3] && path.length === 5 && path[4] === 'chunks' && method === 'PUT') {
+        const draftId = path[3];
+        const input = await bodyOf(request);
+        const revisionId = String(input.revisionId || '');
+        const chunkIndex = Number(input.chunkIndex), chunkCount = Number(input.chunkCount), totalBytes = Number(input.totalBytes);
+        const payload = typeof input.payload === 'string' ? input.payload : '';
+        if (!/^[0-9a-f-]{36}$/i.test(revisionId) || !Number.isInteger(chunkIndex) || !Number.isInteger(chunkCount) || !Number.isInteger(totalBytes) || chunkCount < 1 || chunkCount > 500 || chunkIndex < 0 || chunkIndex >= chunkCount || totalBytes < 1 || totalBytes > 52428800 || !payload || new TextEncoder().encode(payload).length > 550000) return fail('GIS chunk metadata or payload is invalid.');
+        const { error } = await supabase.rpc('store_gis_draft_chunk', {
+          p_draft_id: draftId, p_revision_id: revisionId, p_chunk_index: chunkIndex,
+          p_chunk_count: chunkCount, p_total_bytes: totalBytes, p_payload: payload
+        });
+        if (error) throw error;
+        return json({ accepted: true, chunkIndex, chunkCount });
+      }
+      if (path[2] === 'gis-drafts' && path[3] && path.length === 5 && path[4] === 'complete' && method === 'POST') {
+        const draftId = path[3];
+        const input = await bodyOf(request);
+        const revisionId = String(input.revisionId || '');
+        const chunkCount = Number(input.chunkCount), totalBytes = Number(input.totalBytes);
+        if (!/^[0-9a-f-]{36}$/i.test(revisionId) || !Number.isInteger(chunkCount) || chunkCount < 1 || chunkCount > 500 || !Number.isInteger(totalBytes) || totalBytes < 1 || totalBytes > 52428800) return fail('GIS upload completion manifest is invalid.');
+        const { data, error } = await supabase.rpc('complete_gis_draft_revision', {
+          p_draft_id: draftId, p_revision_id: revisionId, p_chunk_count: chunkCount,
+          p_total_bytes: totalBytes, p_name: typeof input.name === 'string' ? input.name : null
+        });
+        if (error) throw error;
+        return json({ completed: true, result: Array.isArray(data) ? data[0] : data });
       }
       if (path[2] === 'gis-drafts' && path[3] && path.length === 4) {
         const draftId = path[3];
@@ -140,11 +199,15 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
           if (JSON.stringify(input.data).length > 900000) return fail('GIS draft exceeds the 900 KB storage limit.', 413);
           const patch: Json = { data: input.data, updated_at: new Date().toISOString() };
           if (typeof input.name === 'string') patch.name = input.name.trim().slice(0, 100);
-          const { data: current, error: readError } = await supabase.from('gis_drafts').select('version').eq('id', draftId).eq('project_id', projectId).maybeSingle();
+          const { data: current, error: readError } = await supabase.from('gis_drafts').select('version, data').eq('id', draftId).eq('project_id', projectId).maybeSingle();
           if (readError) throw readError;
           if (!current) return fail('GIS draft not found.', 404);
           const { data, error } = await supabase.from('gis_drafts').update({ ...patch, version: current.version + 1 }).eq('id', draftId).eq('project_id', projectId).select('*').single();
           if (error) throw error;
+          if (current.data?.__gisStorage === 'chunked-v1') {
+            const { error: cleanupError } = await supabase.from('gis_draft_chunks').delete().eq('draft_id', draftId).eq('project_id', projectId);
+            if (cleanupError) console.error('GIS chunk cleanup failed after replacing a chunked draft:', cleanupError.message);
+          }
           return json({ draft: draftView(data) });
         }
         if (method === 'DELETE') {

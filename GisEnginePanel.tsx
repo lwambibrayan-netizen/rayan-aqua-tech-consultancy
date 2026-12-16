@@ -5,6 +5,7 @@ import * as turf from '@turf/turf';
 import 'leaflet/dist/leaflet.css';
 import { api } from './client';
 import { deleteLocalGisDraft, getLocalGisDraft, listLocalGisDrafts, saveLocalGisDraft } from './gis-local-store';
+import { GIS_DRAFT_MAX_BYTES, splitGisPayload } from './gis-cloud-storage';
 import { parseGisImportFile } from './gis-import';
 import { Download, FileUp, Layers3, MapPin, MousePointer2, Pentagon, Route, Save, Trash2, Waves, Ruler, LocateFixed, Mountain, FolderOpen, Plus, Copy } from 'lucide-react';
 
@@ -261,10 +262,12 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
       setDraftsLoaded(true);
       if (rows.length) {
         const latest = rows[0];
+        const latestData = await loadCloudDraftData(latest);
         setActiveDraftId(latest.draftId);
-        setFeatures(fromGeoJSON(latest.data));
-        setRasterLayers(Array.isArray(latest.data?.rasterLayers) ? latest.data.rasterLayers : []);
-        lastSavedDataRef.current = JSON.stringify(latest.data);
+        setFeatures(fromGeoJSON(latestData));
+        setRasterLayers(Array.isArray(latestData?.rasterLayers) ? latestData.rasterLayers : []);
+        setDraftMetadata(latestData?.epanetMetadata || null);
+        lastSavedDataRef.current = JSON.stringify(latestData);
         setMessage((latest.localOnly ? 'Opened device-only GIS draft: ' : latest.localBackup ? 'Recovered a newer device backup: ' : 'Opened most recently saved GIS draft: ') + latest.name);
       } else if (initialData) {
         setFeatures(fromGeoJSON(initialData));
@@ -777,6 +780,63 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
   function draftData() {
     return { format: 'GeoJSON', crs: 'OGC:CRS84 (longitude, latitude)', featureCollection: { type: 'FeatureCollection', features: features.map(featureToGeoJSON) }, rasterLayers, epanetMetadata: draftMetadata || (hydraulicNetwork ? { settings: hydraulicNetwork.settings, inpExtras: hydraulicNetwork.inpExtras } : undefined), savedAt: new Date().toISOString() };
   }
+  async function loadCloudDraftData(draft: any) {
+    if (draft.localOnly || draft.localBackup || draft.storageMode !== 'chunked') return draft.data;
+    const parts: string[] = [];
+    for (let offset = 0; offset < Number(draft.chunkCount); offset += 4) {
+      const path = '/api/projects/' + projectId + '/gis-drafts/' + draft.draftId + '/chunks?revisionId=' + encodeURIComponent(draft.revisionId) + '&offset=' + offset + '&limit=4';
+      const response = await api.get(path);
+      const page = response.data.chunks || [];
+      parts.push(...page.map((chunk: any) => String(chunk.payload || '')));
+      if (!page.length && offset < Number(draft.chunkCount)) throw new Error('GIS cloud draft download is incomplete. Retry opening the draft.');
+    }
+    if (parts.length !== Number(draft.chunkCount)) throw new Error('GIS cloud draft is missing one or more chunks.');
+    const serialized = parts.join('');
+    if (new TextEncoder().encode(serialized).length !== Number(draft.totalBytes)) throw new Error('GIS cloud draft failed its stored-size check.');
+    try { return JSON.parse(serialized); }
+    catch { throw new Error('GIS cloud draft could not be decoded. Keep the local backup and contact support.'); }
+  }
+  async function persistCloudDraft(draftName: string, data: any, draftId?: string) {
+    const serialized = JSON.stringify(data);
+    const totalBytes = new TextEncoder().encode(serialized).length;
+    const base = '/api/projects/' + projectId + '/gis-drafts';
+    if (totalBytes <= 700000) {
+      const response = draftId
+        ? await api.put(base + '/' + draftId, { data })
+        : await api.post(base, { name: draftName, data });
+      return response.data.draft;
+    }
+    if (totalBytes > GIS_DRAFT_MAX_BYTES) throw new Error('This GIS draft is larger than the 50 MB cloud limit. Keep the local backup and export a GeoPackage vector backup.');
+    const chunks = splitGisPayload(serialized);
+    if (chunks.length > 500) throw new Error('This GIS draft requires too many cloud chunks. Export a GeoPackage backup or split the dataset into layers.');
+    setMessage('Uploading large GIS draft to cloud in ' + chunks.length + ' verified chunks…');
+    const revisionId = crypto.randomUUID();
+    let targetDraftId = draftId || '';
+    let createdHere = false;
+    if (!targetDraftId) {
+      const created = await api.post(base, { name: draftName, chunked: true, revisionId, chunkCount: chunks.length, totalBytes });
+      targetDraftId = created.data.draft.draftId;
+      createdHere = true;
+    }
+    try {
+      for (let chunkIndex = 0; chunkIndex < chunks.length; chunkIndex++) {
+        if (chunkIndex % 10 === 0) setMessage('Uploading GIS draft · chunk ' + (chunkIndex + 1) + ' of ' + chunks.length + '…');
+        await api.put(base + '/' + targetDraftId + '/chunks', {
+          revisionId, chunkIndex, chunkCount: chunks.length, totalBytes, payload: chunks[chunkIndex]
+        });
+      }
+      await api.post(base + '/' + targetDraftId + '/complete', {
+        revisionId, chunkCount: chunks.length, totalBytes, name: draftName
+      });
+      const refreshed = await api.get(base);
+      const saved = (refreshed.data.drafts || []).find((row: any) => row.draftId === targetDraftId);
+      if (!saved) throw new Error('Cloud upload completed but the saved GIS draft could not be reloaded.');
+      return saved;
+    } catch (error) {
+      if (createdHere) await api.delete(base + '/' + targetDraftId).catch(() => undefined);
+      throw error;
+    }
+  }
   async function createDraft(copyCurrent = false) {
     const draftName = draftNameInput.trim() || 'GIS draft ' + (drafts.length + 1);
     setDraftBusy(true);
@@ -786,8 +846,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
       const data = { ...draftData(), rasterLayers: sourceRasterLayers, featureCollection: { type: 'FeatureCollection', features: sourceFeatures.map(featureToGeoJSON) } };
       let created: any;
       try {
-        const response = await api.post('/api/projects/' + projectId + '/gis-drafts', { name: draftName.trim(), data });
-        created = response.data.draft;
+        created = await persistCloudDraft(draftName.trim(), data);
       } catch {
         const localId = 'local-' + crypto.randomUUID();
         const local = await saveLocalGisDraft(projectId, localId, draftName.trim(), data);
@@ -799,7 +858,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
       setFeatures(sourceFeatures);
       setRasterLayers(sourceRasterLayers);
       setSelectedId(''); setPendingLine([]); setPendingPolygon([]);
-      try { await onSave(data); setMessage((created.localOnly ? 'Saved this large GIS draft on this device. Export a GeoPackage backup; cloud sync is limited by the current server storage cap. ' : 'Created and saved "' + created.name + '". It will remain in this project until you delete it.')); }
+      try { await onSave(data); setMessage((created.localOnly ? 'Saved this large GIS draft on this device. Export a GeoPackage backup; cloud sync could not complete; export a GeoPackage for a portable vector backup. ' : 'Created and saved "' + created.name + '". It will remain in this project until you delete it.')); }
       catch (backupError) { setMessage('GIS draft "' + created.name + '" was saved. The secondary project GIS document could not be updated: ' + (backupError instanceof Error ? backupError.message : 'unknown error') + '.'); }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Could not create the GIS draft.');
@@ -829,12 +888,13 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
         const local = await getLocalGisDraft(projectId, latest.draftId);
         if (local && local.updatedAt > latest.updatedAt) latest = { ...latest, data: local.data, updatedAt: local.updatedAt, localBackup: true };
       } catch { /* Continue with the cloud copy if local storage is unavailable. */ }
-      setDrafts(rows => rows.map(row => row.draftId === latest.draftId ? latest : row));
+      const latestData = await loadCloudDraftData(latest);
+      setDrafts(rows => rows.map(row => row.draftId === latest.draftId ? { ...latest, data: latestData } : row));
       setActiveDraftId(latest.draftId);
-      setFeatures(fromGeoJSON(latest.data));
-      setRasterLayers(Array.isArray(latest.data?.rasterLayers) ? latest.data.rasterLayers : []);
-      setDraftMetadata(latest.data?.epanetMetadata || null);
-      lastSavedDataRef.current = JSON.stringify(latest.data);
+      setFeatures(fromGeoJSON(latestData));
+      setRasterLayers(Array.isArray(latestData?.rasterLayers) ? latestData.rasterLayers : []);
+      setDraftMetadata(latestData?.epanetMetadata || null);
+      lastSavedDataRef.current = JSON.stringify(latestData);
       setSelectedId(''); setPendingLine([]); setPendingPolygon([]);
       setMessage(latest.localBackup ? 'Opened the newer local backup for: ' + latest.name : 'Opened saved draft: ' + latest.name);
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Could not open this draft.'); }
@@ -855,13 +915,11 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
       if (activeDraftId) {
         try { await saveLocalGisDraft(projectId, activeDraftId, drafts.find(row => row.draftId === activeDraftId)?.name || draftNameInput, data); }
         catch { setMessage('Browser backup is unavailable; attempting the cloud save directly.'); }
-        const response = await api.put('/api/projects/' + projectId + '/gis-drafts/' + activeDraftId, { data });
-        const updated = response.data.draft;
+        const updated = await persistCloudDraft(drafts.find(row => row.draftId === activeDraftId)?.name || draftNameInput, data, activeDraftId);
         setDrafts(rows => rows.map(row => row.draftId === activeDraftId ? updated : row).sort((a,b) => String(b.updatedAt).localeCompare(String(a.updatedAt))));
       } else {
         const draftName = draftNameInput.trim() || 'GIS draft ' + (drafts.length + 1);
-        const response = await api.post('/api/projects/' + projectId + '/gis-drafts', { name: draftName, data });
-        const created = response.data.draft;
+        const created = await persistCloudDraft(draftName, data);
         setDrafts(rows => [created, ...rows]);
         setActiveDraftId(created.draftId);
       }
@@ -907,8 +965,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
           setMessage('GIS changes backed up locally on this device. Export GeoPackage for an independent project copy.');
           return;
         }
-        const response = await api.put('/api/projects/' + projectId + '/gis-drafts/' + activeDraftId, { data });
-        const updated = response.data.draft;
+        const updated = await persistCloudDraft(drafts.find(row => row.draftId === activeDraftId)?.name || draftNameInput, data, activeDraftId);
         lastSavedDataRef.current = serialized;
         setDrafts(rows => rows.map(row => row.draftId === activeDraftId ? updated : row).sort((a,b) => String(b.updatedAt).localeCompare(String(a.updatedAt))));
         await onSave(data);

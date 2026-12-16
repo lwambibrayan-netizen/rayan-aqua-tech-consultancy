@@ -1,22 +1,33 @@
 # GIS draft storage: zero-cost hybrid
 
-## Current implementation
+## Cloud storage design
 
-- Existing cloud GIS drafts remain in the existing Supabase `gis_drafts` table. No production database schema is changed by this branch.
-- Each cloud draft is backed up to browser IndexedDB before a manual or automatic cloud update is attempted.
-- If creating a cloud draft fails, AquaCAD creates a device-only draft in IndexedDB so the working GIS data is not discarded.
-- Device-only drafts are listed separately and can be reopened or explicitly deleted.
+- Small GIS drafts continue to use the existing `public.gis_drafts.data` JSONB format.
+- Large drafts use a versioned `public.gis_draft_chunks` table. Each upload is staged under a revision ID and becomes the active draft only after the database completion function verifies every chunk and the total UTF-8 byte count.
+- The database functions use the caller's authenticated Supabase identity and RLS. They do not use the service-role key or bypass row-level security.
+- The chunk protocol supports up to 50 MB per draft and enforces a 120 MB aggregate GIS cloud-storage budget per account. This is a conservative application quota, not an entitlement to use the entire Supabase Free database.
+- The measured database size at implementation time was approximately 12 MB. The Supabase Free database limit is 500 MB, shared by all AquaCAD tables. Leave substantial headroom for project documents, hydraulic data, indexes and future growth.
+
+## Local and portable storage
+
+- Each cloud draft is backed up to browser IndexedDB before manual or automatic cloud updates.
+- If cloud creation fails, AquaCAD can retain the draft as a device-only draft in IndexedDB.
 - If cloud access is unavailable, the workspace attempts to restore the latest local browser backup.
-- Existing GeoPackage (GPKG) import/export remains the portable vector-data path. GeoPackage exports should be used as independent backups and for moving vector layers between machines.
+- GeoPackage (GPKG) import/export remains the portable GIS-native route for vector layers, geometries and attributes.
+- Raster previews held in the browser are not automatically embedded in the current vector GeoPackage export. Keep original GeoTIFF/source files separately.
 
-## Important limitations
+## Important limits and safety
 
-- IndexedDB is local to one browser profile and device. It is not cloud synchronization and can be cleared by browser storage cleanup, profile reset, or device loss.
-- Browser quota is controlled by the browser and device; AquaCAD must not promise a fixed 250 MB allowance.
-- The current Supabase API still has its existing 900 KB per-draft JSON payload limit. A local backup prevents loss on the current device but does not increase the cloud limit.
-- The current GeoPackage export path exports vector features. Raster layers embedded as browser image previews are not automatically packaged into that vector export; keep the original GeoTIFF/source file as a separate backup.
-- Do not delete or rewrite existing cloud drafts as part of this client-side storage change.
+- IndexedDB is local to one browser profile and device. It is not cloud synchronization and can be cleared by browser cleanup, profile reset or device loss.
+- Browser quota is controlled by the browser and device; AquaCAD does not promise a fixed local-storage allowance.
+- The cloud limit is 50 MB per draft and 120 MB aggregate per account. If a project exceeds it, export a GeoPackage backup or split the data into separate datasets.
+- The chunk table and SQL functions are defined in `supabase/schema.sql`. They have been added to the feature branch but **have not been applied to the live Supabase database**. Large cloud synchronization remains unavailable until the schema change is reviewed, backed up and explicitly approved for application.
+- Existing GIS drafts remain in the legacy JSONB format and are read without destructive migration. Their data is only converted to chunked storage when a user saves a large updated version.
+- Do not delete or rewrite existing cloud drafts as part of the client-side backup change.
 
-## Next server-side stage
+## Deployment and verification
 
-A separate, reviewed Supabase migration and chunked API protocol are required to raise the cloud synchronization limit safely. That work must include row-level security, ownership checks, atomic replacement/versioning, per-project quotas based on measured database headroom, and tests for legacy-draft compatibility. The migration must be applied only after explicit approval and a verified backup; this branch does not apply it to the live database.
+- Development is isolated on `feature/gis-draft-storage`.
+- No production database schema changes are applied.
+- No production deployment is authorized by this work.
+- Test chunk boundaries, Unicode round-trips, RLS isolation, partial-upload recovery, atomic revision promotion, quota enforcement, legacy draft loading, GeoPackage export and GIS-to-EPANET compatibility before preview or production release.
