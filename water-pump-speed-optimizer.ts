@@ -59,10 +59,8 @@ export function setEpanetPumpSpeed(input: string, pumpId: string, speed: number)
   if (!found) throw new Error('Pump ' + pumpId + ' was not found in the EPANET [PUMPS] section.');
   return lines.join('\n');
 }
-function pumpTopology(input: string, pumpId: string) {
-  const row = sectionRows(input, 'PUMPS').find(values => values[0]?.toUpperCase() === pumpId.toUpperCase());
-  if (!row || row.length < 3) throw new Error('Pump ' + pumpId + ' is missing valid upstream/downstream node IDs.');
-  return { from: row[1], to: row[2] };
+function pumpTopologies(input: string): Array<{ id: string; from: string; to: string }> {
+  return sectionRows(input, 'PUMPS').filter(row => row.length >= 3).map(row => ({ id: row[0], from: row[1], to: row[2] }));
 }
 async function evaluateCandidate(input: string, options: PumpSpeedSweepOptions, speed: number, simulate: Simulator): Promise<PumpSpeedCandidate> {
   const candidateInput = setEpanetPumpSpeed(input, options.pumpId, speed);
@@ -70,7 +68,8 @@ async function evaluateCandidate(input: string, options: PumpSpeedSweepOptions, 
   const results = output.results;
   const junctionIds = new Set(sectionRows(candidateInput, 'JUNCTIONS').map(row => row[0]));
   const pipeIds = new Set(sectionRows(candidateInput, 'PIPES').map(row => row[0]));
-  const pump = pumpTopology(candidateInput, options.pumpId);
+  const pumps = pumpTopologies(candidateInput);
+  if (!pumps.some(pump => pump.id.toUpperCase() === options.pumpId.toUpperCase())) throw new Error('Pump ' + options.pumpId + ' was not found in the EPANET [PUMPS] section.');
   if (!junctionIds.size) throw new Error('Pump optimisation requires at least one [JUNCTIONS] row.');
   if (!results.length) throw new Error('EPANET returned no hydraulic results for speed ' + speed + '.');
   let energyKwh = 0, deliveredVolumeM3 = 0, peakInputPowerKw = 0;
@@ -89,17 +88,17 @@ async function evaluateCandidate(input: string, options: PumpSpeedSweepOptions, 
     frame.links.filter(link => pipeIds.has(link.id)).forEach(link => {
       maximumVelocityMs = Math.max(maximumVelocityMs, Math.abs(link.velocityMs));
     });
-    const link = frame.links.find(item => item.id.toUpperCase() === options.pumpId.toUpperCase());
-    if (link && link.status === 'OPEN' && link.flowLps > 0) {
+    let stationPowerKw = 0;
+    pumps.forEach(pump => {
+      const link = frame.links.find(item => item.id.toUpperCase() === pump.id.toUpperCase());
+      if (!link || link.status !== 'OPEN' || link.flowLps <= 0) return;
       const upstream = nodes.get(pump.from), downstream = nodes.get(pump.to);
-      if (upstream && downstream) {
-        const headGain = Math.max(0, downstream.headM - upstream.headM);
-        const inputPowerKw = 0.00981 * link.flowLps * headGain / (options.pumpEfficiencyPct / 100);
-        const energy = inputPowerKw * dt / 3600;
-        energyKwh += energy;
-        peakInputPowerKw = Math.max(peakInputPowerKw, inputPowerKw);
-      }
-    }
+      if (!upstream || !downstream) return;
+      const headGain = Math.max(0, downstream.headM - upstream.headM);
+      stationPowerKw += 0.00981 * link.flowLps * headGain / (options.pumpEfficiencyPct / 100);
+    });
+    energyKwh += stationPowerKw * dt / 3600;
+    peakInputPowerKw = Math.max(peakInputPowerKw, stationPowerKw);
   }
   if (!finite(minimumPressureM)) minimumPressureM = NaN;
   if (!finite(maximumPressureM)) maximumPressureM = NaN;
@@ -130,6 +129,7 @@ export async function runEpanetPumpSpeedSweep(
   if (options.maximumPressureM !== undefined && (!finite(options.maximumPressureM) || options.maximumPressureM <= options.minimumPressureM)) throw new Error('Maximum pressure must be greater than minimum pressure.');
   const speeds = [...new Set(options.speedCandidates)].sort((a, b) => a - b);
   if (!speeds.length || speeds.some(speed => !finite(speed) || speed <= 0)) throw new Error('Provide one or more positive finite pump speed candidates.');
+  if (speeds.length > 20) throw new Error('A pump-speed sweep is limited to 20 candidate speeds per run.');
   const candidates: PumpSpeedCandidate[] = [];
   for (const speed of speeds) candidates.push(await evaluateCandidate(input, options, speed, simulate));
   const feasible = candidates.filter(candidate => candidate.feasible).sort((a, b) =>
