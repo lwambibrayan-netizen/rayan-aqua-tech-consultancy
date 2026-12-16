@@ -23,6 +23,7 @@ export type PumpScenarioEvidence = {
   permittedMaximumVelocityMs?: number;
   tankLevelsWithinLimits?: boolean;
   networkConnected?: boolean;
+  allAcceptanceChecksPass?: boolean;
 };
 export type PumpOperatingScenario = {
   id: string;
@@ -108,6 +109,7 @@ export function assessPumpOperatingScenario(scenario: PumpOperatingScenario): Pu
   if (finite(evidence.maximumVelocityMs) && finite(evidence.permittedMaximumVelocityMs) && evidence.maximumVelocityMs - EPSILON > evidence.permittedMaximumVelocityMs) issues.push('Scenario exceeds the permitted maximum velocity.');
   if (evidence.tankLevelsWithinLimits === false) issues.push('Scenario violates one or more tank operating-level limits.');
   if (evidence.networkConnected === false) issues.push('Scenario contains a disconnected or isolated network.');
+  if (evidence.allAcceptanceChecksPass === false) issues.push('Scenario has one or more EPANET engineering acceptance errors.');
   const valid = issues.length === 0;
   deliveredVolumeM3 = finite(scenario.networkDeliveredVolumeM3) && scenario.networkDeliveredVolumeM3 >= 0 ? scenario.networkDeliveredVolumeM3 : 0;
   return {
