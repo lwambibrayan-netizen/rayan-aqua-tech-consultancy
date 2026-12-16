@@ -35,7 +35,9 @@ export function buildEngineeringAcceptanceReport(input:EngineeringAcceptanceInpu
  input.evidence.forEach(item=>{
   if(!item.id.trim()||ids.has(item.id))throw new Error('Evidence IDs must be non-empty and unique.');
   ids.add(item.id);
-  if(!item.title.trim()||!item.source.trim()||!item.recordedAt.trim())throw new Error('Every evidence record requires a title, source and timestamp.');
+  if(!REQUIRED_ENGINEERING_GATES.includes(item.category))throw new Error('Evidence record contains an unknown acceptance category.');
+  if(!['passed','failed','not_run'].includes(item.status))throw new Error('Evidence record contains an invalid status.');
+  if(!item.title.trim()||!item.source.trim()||!item.recordedAt.trim()||!item.details.trim())throw new Error('Every evidence record requires a title, source, timestamp and details.');
  });
  const categories=new Set(input.evidence.filter(item=>item.status==='passed').map(item=>item.category));
  const missingCategories=REQUIRED_ENGINEERING_GATES.filter(category=>!categories.has(category));
