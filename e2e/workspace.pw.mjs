@@ -196,6 +196,46 @@ test('OCCT PLOT exports the current model as a paper-space SVG download', async 
   await expect(viewport).toContainText('SVG sheet exported',{timeout:30_000});
 });
 
+test('EPANET M1–M4 workspace runs full water-quality timesteps and exposes time-series results', async ({ page }) => {
+  test.setTimeout(180_000);
+  await prepareWorkspace(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: /Projects/ }).first().click();
+  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
+  await page.getByRole('button', { name: /Engineering tools/ }).click();
+
+  const inp = [
+    '[TITLE]', 'M1-M4 browser acceptance model',
+    '[JUNCTIONS]', 'J1 20 5',
+    '[RESERVOIRS]', 'R1 100',
+    '[PIPES]', 'P1 R1 J1 1000 150 130 0 OPEN',
+    '[OPTIONS]', 'UNITS LPS', 'HEADLOSS H-W', 'QUALITY AGE',
+    '[TIMES]', 'DURATION 1:00', 'HYDRAULIC TIMESTEP 1:00', 'QUALITY TIMESTEP 0:05', 'REPORT TIMESTEP 1:00',
+    '[END]', ''
+  ].join('\\n');
+  await page.locator('input[type="file"][accept*=".inp"]').setInputFiles({
+    name: 'm1-m4-water-age.inp',
+    mimeType: 'text/plain',
+    buffer: Buffer.from(inp)
+  });
+
+  const epanet = page.locator('.ra-epanet-workspace');
+  await expect(epanet).toBeVisible();
+  await epanet.getByRole('tab', { name: 'Home' }).click();
+  await epanet.getByRole('button', { name: 'Run', exact: true }).click();
+  await expect(epanet).toContainText(/EPANET simulation started|EPANET solved/, { timeout: 30_000 });
+  await epanet.getByRole('tab', { name: 'Output' }).click();
+  await epanet.getByRole('button', { name: 'Results', exact: true }).click();
+
+  const results = page.locator('[data-epanet-region="results"]');
+  await expect(results).toBeVisible({ timeout: 90_000 });
+  await expect(results).toContainText('Water quality results · native EPANET solver');
+  await expect(results).toContainText(/quality periods/);
+  await expect(results.locator('summary')).toContainText('View water-quality time series');
+  await expect(results.locator('summary')).toContainText('retained samples');
+  await expect(results).toContainText('EPANET solver diagnostics');
+}).catch(error => { throw error; });
+
 async function prepareWorkspace(page, initialDrawing = null, initialDocuments = {}) {
   await page.addInitScript(() => {
     const now = Math.floor(Date.now() / 1000);
