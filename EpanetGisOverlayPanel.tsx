@@ -28,8 +28,8 @@ export default function EpanetGisOverlayPanel({simulation,network,idMap=[]}:Prop
  const result=useMemo(()=>{
   try{const series=epanetSimulationToHydraulicSeries(simulation);if(!series.length)return {error:'Run an extended-period EPANET simulation to create time-based overlays.' as string};
    const effectiveMap:EpanetIdMap[]=[...(idMap??[])],mappedIds=new Set(effectiveMap.map(item=>item.epanetId));
-   (network.nodes??[]).forEach((node:any)=>{if(!mappedIds.has(node.id)){effectiveMap.push({epanetId:node.id,cadId:node.id,kind:'node'});mappedIds.add(node.id);}});
-   (network.links??[]).forEach((link:any)=>{if(!mappedIds.has(link.id)){effectiveMap.push({epanetId:link.id,cadId:link.id,kind:'link'});mappedIds.add(link.id);}});
+   (network.nodes??[]).forEach((node:any)=>{if(!mappedIds.has(node.id)){effectiveMap.push({epanetId:node.id,cadId:network.geo?.componentIds?.[node.id]??node.id,kind:'node'});mappedIds.add(node.id);}});
+   (network.links??[]).forEach((link:any)=>{if(!mappedIds.has(link.id)){effectiveMap.push({epanetId:link.id,cadId:network.geo?.componentIds?.[link.id]??link.id,kind:'link'});mappedIds.add(link.id);}});
    const document=makeDocument(network,effectiveMap);const timeline=buildEngineeringOverlayTimeline(document,series,effectiveMap,metric,metric==='pressureM'?{minimum:network.settings?.minPressure,maximum:network.settings?.maxPressure}:metric==='velocityMs'?{minimum:network.settings?.minVelocity,maximum:network.settings?.maxVelocity}:{});
    return {timeline};
   }catch(error){return {error:error instanceof Error?error.message:'Unable to build the hydraulic overlay.'};}
@@ -38,7 +38,7 @@ export default function EpanetGisOverlayPanel({simulation,network,idMap=[]}:Prop
  const frameCount=result.timeline.frames.length,index=Math.max(0,Math.min(Number(frameIndex)||0,frameCount-1)),frame=result.timeline.frames[index],items=frame?.overlay.items??[];
  const critical=items.filter(item=>item.severity==='critical').length,warning=items.filter(item=>item.severity==='warning').length,issues=result.timeline.validation.issues;
  const itemById=new Map(items.map(item=>[item.componentId,item]));
- const rawNodes=(network.nodes??[]).map((node:any)=>{const geo=network.geo?.nodes?.[node.id];return {id:node.id,cadId:(idMap??[]).find(mapping=>mapping.epanetId===node.id&&mapping.kind==='node')?.cadId??node.id,x:Array.isArray(geo)?Number(geo[0]):Number(node.x),y:Array.isArray(geo)?Number(geo[1]):Number(node.y)};}).filter((point:any)=>Number.isFinite(point.x)&&Number.isFinite(point.y));
+ const rawNodes=(network.nodes??[]).map((node:any)=>{const geo=network.geo?.nodes?.[node.id];return {id:node.id,cadId:(idMap??[]).find(mapping=>mapping.epanetId===node.id&&mapping.kind==='node')?.cadId??network.geo?.componentIds?.[node.id]??node.id,x:Array.isArray(geo)?Number(geo[0]):Number(node.x),y:Array.isArray(geo)?Number(geo[1]):Number(node.y)};}).filter((point:any)=>Number.isFinite(point.x)&&Number.isFinite(point.y));
  const minX=rawNodes.length?Math.min(...rawNodes.map((point:any)=>point.x)):0,maxX=rawNodes.length?Math.max(...rawNodes.map((point:any)=>point.x)):1,minY=rawNodes.length?Math.min(...rawNodes.map((point:any)=>point.y)):0,maxY=rawNodes.length?Math.max(...rawNodes.map((point:any)=>point.y)):1;
  const project=(x:number,y:number)=>({x:40+(x-minX)/Math.max(1e-9,maxX-minX)*820,y:380-(y-minY)/Math.max(1e-9,maxY-minY)*340});
  const pointById=new Map<string,{x:number;y:number}>(rawNodes.map((point:any)=>[point.id,project(point.x,point.y)] as [string,{x:number;y:number}]));
