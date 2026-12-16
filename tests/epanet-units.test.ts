@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { convertEmitterCoefficient, getEpanetUnitFactors } from '../epanet-units';
+import { convertEmitterCoefficient, convertWallReactionCoefficient, getEpanetUnitFactors } from '../epanet-units';
 
 describe('EPANET unit conversion', () => {
   it('converts US customary GPM models to metric internal units', () => {
@@ -37,6 +37,13 @@ describe('EPANET unit conversion', () => {
   it('respects non-default EPANET emitter exponents', () => {
     const f = getEpanetUnitFactors('GPM');
     expect(convertEmitterCoefficient(1, f.flowToLps, f.pressureToM, 1)).toBeCloseTo(f.flowToLps / f.pressureToM, 8);
+  });
+
+  it('converts first- and zero-order wall reaction coefficients to SI units', () => {
+    const f = getEpanetUnitFactors('GPM');
+    expect(convertWallReactionCoefficient(-0.5, f.lengthToM, 1)).toBeCloseTo(-0.1524, 8);
+    expect(convertWallReactionCoefficient(-0.5, f.lengthToM, 0)).toBeCloseTo(-0.5 / Math.pow(0.3048, 2), 8);
+    expect(convertWallReactionCoefficient(-0.5, 1, 1)).toBe(-0.5);
   });
 
   it('rejects unsupported unit labels instead of silently mis-scaling', () => {
