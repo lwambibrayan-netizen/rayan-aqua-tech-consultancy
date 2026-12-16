@@ -2,6 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { fromInp, toInp } from '../EpanetEnginePanel';
 
 describe('EPANET INP exchange',()=>{
+  it('round-trips multiple junction demand categories with pattern IDs and category names',()=>{
+    const network:any={nodes:[{id:'R1',kind:'R',x:0,y:0,elevation:0,demand:0,head:110,initialLevel:0,minLevel:0,maxLevel:0,diameter:0,minVolume:0},{id:'J1',kind:'J',x:100,y:0,elevation:95,demand:5,head:0,initialLevel:0,minLevel:0,maxLevel:0,diameter:0,minVolume:0,demandCategories:[{baseDemandLps:2,patternId:'PAT1',category:'Commercial'},{baseDemandLps:3,category:'Institutional'}]}],links:[{id:'P1',kind:'pipe',from:'R1',to:'J1',length:100,diameter:150,roughness:130,minorLoss:0,status:'Open',valveType:'PRV',setting:30,pumpCurve:'20:55'}],settings:{duration:24,step:1,patternStep:1,demandPattern:'',minPressure:15,maxPressure:60,minVelocity:.3,maxVelocity:2,headloss:'H-W',qualityMode:'none',qualityUnits:'Chlorine',qualityStepMinutes:5,qualityBulkReaction:-.5,qualityWallReaction:-.1,tankControls:[],timeControls:[],ruleControls:[]},inpExtras:{PATTERNS:['PAT1 1.0 1.2']}};
+    const inp=toInp(network);
+    expect(inp).toContain('J1 2 PAT1 Commercial');
+    expect(inp).toContain('J1 3 Institutional');
+    const reopened=fromInp(inp);
+    expect(reopened.nodes.find(node=>node.id==='J1')?.demandCategories).toEqual([{baseDemandLps:2,patternId:'PAT1',category:'Commercial'},{baseDemandLps:3,category:'Institutional'}]);
+  });
+
   it('preserves pressure-dependent demand model and its EPANET 2.2 parameters',()=>{
     const network:any={nodes:[{id:'R1',kind:'R',x:0,y:0,elevation:0,demand:0,head:110,initialLevel:0,minLevel:0,maxLevel:0,diameter:0,minVolume:0},{id:'J1',kind:'J',x:100,y:0,elevation:95,demand:10,head:0,initialLevel:0,minLevel:0,maxLevel:0,diameter:0,minVolume:0}],links:[{id:'P1',kind:'pipe',from:'R1',to:'J1',length:100,diameter:150,roughness:130,minorLoss:0,status:'Open',valveType:'PRV',setting:30,pumpCurve:'20:55'}],settings:{duration:1,step:1,patternStep:1,demandPattern:'',minPressure:15,maxPressure:60,minVelocity:.3,maxVelocity:2,headloss:'H-W',demandModel:'PDA',minimumPressure:5,requiredPressure:25,pressureExponent:0.6,qualityMode:'none',qualityUnits:'Chlorine',qualityStepMinutes:5,qualityBulkReaction:-.5,qualityWallReaction:-.1,tankControls:[],timeControls:[],ruleControls:[]}};
     const inp=toInp(network);
