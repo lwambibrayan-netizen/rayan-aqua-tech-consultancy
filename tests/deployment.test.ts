@@ -31,6 +31,15 @@ describe('deployment and data-boundary configuration', () => {
     expect(api).toContain('PYQGIS_API_URL');
     expect(api).toContain('PYQGIS_API_KEY');
   });
+  it('forwards validated GIS chunk metadata through the authenticated PyQGIS import proxy', () => {
+    const api = readFileSync(resolve(process.cwd(), 'api/[...path].ts'), 'utf8');
+    expect(api).toContain("const uploadId = String(input.uploadId ?? '')");
+    expect(api).toContain("const chunkIndex = Number(input.chunkIndex ?? 0)");
+    expect(api).toContain("const totalChunks = Number(input.totalChunks ?? 1)");
+    expect(api).toContain("if (!/^[a-f0-9]{32}$/.test(uploadId)");
+    expect(api).toContain('totalChunks > 40');
+    expect(api).toContain('fileName, fileBase64, uploadId, chunkIndex, totalChunks, userId, projectId');
+  });
   it('keeps hydraulic simulation on the EPANET solver rather than a display-only estimate', () => {
     const epanet = readFileSync(resolve(process.cwd(), 'EpanetEnginePanel.tsx'), 'utf8');
     expect(epanet).toContain("from 'epanet-js'");
