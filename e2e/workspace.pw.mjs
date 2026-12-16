@@ -267,6 +267,9 @@ test('EPANET M1–M4 workspace runs full water-quality timesteps and exposes tim
   const qualitySeries = results.locator('summary').filter({ hasText: 'View water-quality time series' });
   await expect(qualitySeries).toHaveCount(1);
   await expect(qualitySeries).toContainText('retained samples');
+  // The Results ribbon opens a modal overlay; close it before interacting with engineering panels beneath it.
+  await epanet.getByRole('button', { name: 'Close panel' }).click();
+  await expect(epanet).toHaveAttribute('data-popup', 'none');
   await expect(epanet.locator('[data-epanet-region="advanced-engineering"]').first()).toBeVisible();
   await expect(epanet.locator('[data-epanet-region="gis-overlay"]').first()).toBeVisible();
   await expect(epanet.locator('[data-epanet-region="acceptance-report"]').first()).toBeVisible();
