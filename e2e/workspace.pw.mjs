@@ -239,6 +239,28 @@ test('EPANET M1–M4 workspace runs full water-quality timesteps and exposes tim
   await expect(page.locator('[data-epanet-region="acceptance-report"]')).toBeVisible();
   await expect(page.locator('[data-epanet-region="gis-overlay"]')).toContainText('Mapped items:');
   await expect(page.locator('[data-epanet-region="acceptance-report"]')).toContainText('M8 · Traceable engineering acceptance report');
+
+  const advanced = page.locator('[data-epanet-region="advanced-engineering"]');
+  const fieldStart = new Date();
+  fieldStart.setSeconds(0, 0);
+  await advanced.locator('input[type="file"]').setInputFiles({
+    name: 'field-observations.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('timestamp,element_id,metric,value,unit\\n' + fieldStart.toISOString() + ',J1,pressureM,20,m\\n')
+  });
+  await advanced.getByLabel('Simulation start date and time').fill(fieldStart.toISOString().slice(0, 16));
+  await advanced.getByRole('button', { name: 'Compare field observations with EPANET' }).click();
+  await expect(advanced).toContainText('Matched 1; unmatched 0');
+
+  const acceptance = page.locator('[data-epanet-region="acceptance-report"]');
+  await acceptance.getByLabel('Project ID').fill('E2E-PROJECT');
+  await acceptance.getByLabel('Project name').fill('EPANET M5–M8 E2E');
+  await acceptance.getByLabel('Model version').fill('test-v1');
+  await acceptance.getByLabel('Model fingerprint / checksum').fill('sha256:e2e-fixture');
+  await acceptance.getByLabel('Source commit SHA').fill('abcdef0123456789');
+  await acceptance.getByRole('button', { name: 'Insert all required gates as NOT RUN' }).click();
+  await acceptance.getByRole('button', { name: 'Validate and build report' }).click();
+  await expect(acceptance).toContainText('Acceptance status: INCOMPLETE');
 });
 
 async function prepareWorkspace(page, initialDrawing = null, initialDocuments = {}) {
