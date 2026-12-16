@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest';
+import {
+  assessHydraulicSnapshot,
+  assessWaterQuality,
+  calculateEmitterLeakage,
+  validateEpanetNetwork,
+} from '../water-epanet-acceptance';
+
+describe('EPANET integrated M1-M4 engineering acceptance helpers', () => {
+  it('detects duplicate IDs, missing endpoints and disconnected nodes', () => {
+    const result = validateEpanetNetwork(
+      [{ id: 'R1', source: true }, { id: 'J1' }, { id: 'J1' }, { id: 'J2' }],
+      [{ id: 'P1', fromNodeId: 'R1', toNodeId: 'J1', kind: 'pipe', lengthM: 100, diameterMm: 150 },
+       { id: 'P2', fromNodeId: 'J1', toNodeId: 'MISSING', kind: 'pipe', lengthM: 50, diameterMm: 100 }],
+    );
+    expect(result.valid).toBe(false);
+    expect(result.issues.some(issue => issue.code === 'NODE_ID_DUPLICATE')).toBe(true);
+    expect(result.issues.some(issue => issue.code === 'LINK_TO_NODE_MISSING')).toBe(true);
+    expect(result.unreachableNodeIds).toContain('J2');
+  });
+
+  it('flags pressure, velocity and headloss against explicit project criteria', () => {
+    const findings = assessHydraulicSnapshot(
+      [{ id: 'J-LOW', pressureM: 8 }, { id: 'J-HIGH', pressureM: 75 }],
+      [{ id: 'P-HIGH-V', velocityMs: 2.4, headlossM: 8, lengthM: 1000 }],
+      { minPressureM: 15, maxPressureM: 60, maxVelocityMs: 2, maxHeadlossMPerKm: 5 },
+    );
+    expect(findings.map(item => item.code)).toEqual(expect.arrayContaining(['PRESSURE_LOW', 'PRESSURE_HIGH', 'VELOCITY_HIGH', 'HEADLOSS_HIGH']));
+  });
+
+  it('validates quality sample coverage and evaluates age/chlorine limits', () => {
+    const findings = assessWaterQuality(
+      [{ timeSeconds: 3600, nodeId: 'J1', ageHours: 30, chlorineMgL: 0.05, sourceTracePercent: 101 }],
+      ['J1', 'J2'],
+      300,
+      { maxAgeHours: 24, minChlorineMgL: 0.2 },
+    );
+    expect(findings.map(item => item.code)).toEqual(expect.arrayContaining(['WATER_AGE_HIGH', 'CHLORINE_LOW', 'SOURCE_TRACE_INVALID', 'QUALITY_SAMPLE_MISSING']));
+  });
+
+  it('calculates emitter discharge and returns zero at non-positive pressure', () => {
+    expect(calculateEmitterLeakage(4, 0.5)).toEqual({ flowLps: 1, flowM3h: 3.6 });
+    expect(calculateEmitterLeakage(-2, 0.5)).toEqual({ flowLps: 0, flowM3h: 0 });
+    expect(() => calculateEmitterLeakage(2, -1)).toThrow();
+  });
+});
