@@ -203,12 +203,18 @@ set search_path = public
 as $$
 declare
   v_user_id uuid := (select auth.uid());
+  v_project_id uuid;
   v_count integer;
   v_min integer;
   v_max integer;
   v_bytes bigint;
 begin
   if v_user_id is null then raise exception 'Authentication required.'; end if;
+  select project_id into v_project_id
+  from public.gis_drafts where id = p_draft_id and user_id = v_user_id;
+  if v_project_id is null then raise exception 'GIS draft not found.'; end if;
+  perform pg_advisory_xact_lock(hashtextextended(v_user_id::text, 0));
+
   select count(*), min(chunk_index), max(chunk_index), coalesce(sum(byte_length), 0)
     into v_count, v_min, v_max, v_bytes
   from public.gis_draft_chunks
