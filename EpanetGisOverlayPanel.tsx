@@ -39,7 +39,7 @@ export default function EpanetGisOverlayPanel({simulation,network,idMap=[]}:Prop
  const critical=items.filter(item=>item.severity==='critical').length,warning=items.filter(item=>item.severity==='warning').length,issues=result.timeline.validation.issues;
  const itemById=new Map(items.map(item=>[item.componentId,item]));
  const rawNodes=(network.nodes??[]).map((node:any)=>{const geo=network.geo?.nodes?.[node.id];return {id:node.id,cadId:(idMap??[]).find(mapping=>mapping.epanetId===node.id&&mapping.kind==='node')?.cadId??node.id,x:Array.isArray(geo)?Number(geo[0]):Number(node.x),y:Array.isArray(geo)?Number(geo[1]):Number(node.y)};}).filter((point:any)=>Number.isFinite(point.x)&&Number.isFinite(point.y));
- const minX=Math.min(...rawNodes.map((point:any)=>point.x),0),maxX=Math.max(...rawNodes.map((point:any)=>point.x),1),minY=Math.min(...rawNodes.map((point:any)=>point.y),0),maxY=Math.max(...rawNodes.map((point:any)=>point.y),1);
+ const minX=rawNodes.length?Math.min(...rawNodes.map((point:any)=>point.x)):0,maxX=rawNodes.length?Math.max(...rawNodes.map((point:any)=>point.x)):1,minY=rawNodes.length?Math.min(...rawNodes.map((point:any)=>point.y)):0,maxY=rawNodes.length?Math.max(...rawNodes.map((point:any)=>point.y)):1;
  const project=(x:number,y:number)=>({x:40+(x-minX)/Math.max(1e-9,maxX-minX)*820,y:380-(y-minY)/Math.max(1e-9,maxY-minY)*340});
  const pointById=new Map(rawNodes.map((point:any)=>[point.id,project(point.x,point.y)]));
  const severityColour=(cadId:string)=>{const item=itemById.get(cadId);return !item?'#8a8f98':item.severity==='critical'?'#d43b35':item.severity==='warning'?'#d58a24':'#168b75';};
