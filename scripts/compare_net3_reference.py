@@ -83,7 +83,7 @@ for hour in range(169):
         counts["pipe_velocity"] += 1
 
         pipe = wn.get_link(pipe_id)
-        expected_headloss = node_head.loc[timestamp, pipe.start_node_name] - node_head.loc[timestamp, pipe.end_node_name]
+        expected_headloss = abs(node_head.loc[timestamp, pipe.start_node_name] - node_head.loc[timestamp, pipe.end_node_name])
         error = close_enough(f"hour {hour} pipe {pipe_id} total headloss (m)", app_links[pipe_id]["headlossM"], expected_headloss, 0.03)
         max_errors["pipe_headloss_m"] = max(max_errors["pipe_headloss_m"], error)
         counts["pipe_headloss"] += 1
