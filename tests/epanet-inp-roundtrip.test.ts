@@ -11,7 +11,7 @@ describe('EPANET INP exchange',()=>{
     expect(validate(network).join(' ')).toContain('reaction coefficients must be finite');
   });
   it('converts US wall reaction coefficients by reaction order and preserves per-pipe overrides',()=>{
-    const base='[JUNCTIONS]\\nJ1 100 5\\n[RESERVOIRS]\\nR1 200\\n[PIPES]\\nP1 R1 J1 1000 6 100 0 OPEN\\n[OPTIONS]\\nUNITS GPM\\nQUALITY Chlorine mg/L\\n[REACTIONS]\\nORDER BULK 2\\nORDER WALL 0\\nORDER TANK 1\\nGLOBAL BULK -0.5\\nGLOBAL WALL -1\\nWALL P1 -0.5\\n[END]';
+    const base='[JUNCTIONS]\nJ1 100 5\\n[RESERVOIRS]\\nR1 200\\n[PIPES]\\nP1 R1 J1 1000 6 100 0 OPEN\\n[OPTIONS]\\nUNITS GPM\\nQUALITY Chlorine mg/L\\n[REACTIONS]\\nORDER BULK 2\\nORDER WALL 0\\nORDER TANK 1\\nGLOBAL BULK -0.5\\nGLOBAL WALL -1\\nWALL P1 -0.5\\n[END]';
     const imported=fromInp(base);
     expect(imported.settings.qualityWallOrder).toBe(0);
     expect(imported.settings.qualityBulkOrder).toBe(2);
