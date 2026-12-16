@@ -9,6 +9,7 @@ describe('EPA Net3 seven-day EPANET solver benchmark', () => {
   it('solves the imported-and-exported Net3 model hydraulically and traces source water for 168 hours', async () => {
     const source = readFileSync(resolve(process.cwd(), 'tests/fixtures/Net3.inp'), 'utf8');
     const imported = fromInp(source);
+    imported.settings.reportStep = (imported.settings.qualityStepMinutes ?? 5) / 60;
     expect(imported.settings.demandPattern.split(/[\\s,]+/).filter(Boolean).map(Number)).toEqual(expect.arrayContaining([1.34, 1.94, 1.46, 1.44]));
     const appInp = toInp(imported);
     expect(appInp).toContain('RA_DEMAND 1.34 1.94 1.46 1.44');
@@ -93,7 +94,7 @@ describe('EPA Net3 seven-day EPANET solver benchmark', () => {
       project.closeH();
       hydraulicsOpen = false;
 
-      expect(hydraulicPeriods).toBeGreaterThanOrEqual(168);
+      expect(hydraulicPeriods).toBe(2017);
       expect(elapsedSeconds).toBe(168 * 60 * 60);
       expect(finitePressureSamples).toBe(hydraulicPeriods);
       expect(positivePressureSamples).toBeGreaterThan(0);
@@ -126,8 +127,8 @@ describe('EPA Net3 seven-day EPANET solver benchmark', () => {
       qualityOpen = false;
 
       // EN_nextQ advances to hydraulic events; EPANET performs quality routing internally at the configured 5-minute quality step.
+      expect(qualityPeriods).toBe(2017);
       expect(qualityPeriods).toBe(hydraulicPeriods);
-      expect(qualityPeriods).toBeGreaterThanOrEqual(168);
       expect(Number.isFinite(lakeTrace)).toBe(true);
       expect(lakeTrace).toBeCloseTo(100, 3);
 
