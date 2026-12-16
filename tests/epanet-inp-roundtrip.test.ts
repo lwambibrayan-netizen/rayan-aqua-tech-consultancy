@@ -11,7 +11,7 @@ describe('EPANET INP exchange',()=>{
     expect(validate(network).join(' ')).toContain('reaction coefficients must be finite');
   });
   it('keeps EPANET zero-reaction defaults when an INP omits reaction coefficients',()=>{
-    const inp='[JUNCTIONS]\\nJ1 100 5\\n[RESERVOIRS]\\nR1 200\\n[PIPES]\\nP1 R1 J1 1000 6 100 0 OPEN\\n[OPTIONS]\\nUNITS LPS\\nQUALITY Chlorine mg/L\\n[END]';
+    const inp='[JUNCTIONS]\nJ1 100 5\\n[RESERVOIRS]\\nR1 200\\n[PIPES]\\nP1 R1 J1 1000 6 100 0 OPEN\\n[OPTIONS]\\nUNITS LPS\\nQUALITY Chlorine mg/L\\n[END]';
     const imported=fromInp(inp);
     expect(imported.settings.qualityBulkReaction).toBe(0);
     expect(imported.settings.qualityWallReaction).toBe(0);
