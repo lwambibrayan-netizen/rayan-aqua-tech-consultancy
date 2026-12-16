@@ -60,11 +60,13 @@ export function parseFieldObservationCsv(input:string):{observations:FieldObserv
   const unitIndex=index('unit','units');
   if([timeIndex,idIndex,metricIndex,valueIndex].some(i=>i<0)) throw new Error('CSV requires timestamp, element_id, metric and value columns.');
   const observations:FieldObservation[]=[];const errors:string[]=[];
+  const aliases:Record<string,CalibrationMetric>={pressure:'pressureM',pressure_m:'pressureM',flow:'flowLps',flow_lps:'flowLps',velocity:'velocityMs',velocity_ms:'velocityMs',tank_level:'tankLevelM',tanklevel:'tankLevelM',chlorine:'chlorineMgL',chlorine_mgl:'chlorineMgL',water_age:'waterAgeHours',waterage:'waterAgeHours'};
+  const canonicalUnits:Record<CalibrationMetric,string>={pressureM:'m',flowLps:'l/s',velocityMs:'m/s',tankLevelM:'m',chlorineMgL:'mg/l',waterAgeHours:'h'};
   rows.slice(1).forEach((row,i)=>{
     const line=i+2;const timestamp=row[timeIndex]?.trim(),elementId=row[idIndex]?.trim(),metricRaw=row[metricIndex]?.trim();
-    const metric=metricRaw as CalibrationMetric;const value=Number(row[valueIndex]);
-    if(!timestamp||!elementId||!['pressureM','flowLps','velocityMs','tankLevelM','chlorineMgL','waterAgeHours'].includes(metric)||!Number.isFinite(value)){errors.push('Line '+line+': missing timestamp/ID, unsupported metric or invalid value.');return;}
-    try{parseTimestamp(timestamp);const unit=row[unitIndex]?.trim()??'';observations.push({observedAt:timestamp,elementId,metric,value:normalizeCalibrationValue(value,metric,unit),unit:'canonical'});}
+    const metric=(aliases[metricRaw?.toLowerCase()]??metricRaw) as CalibrationMetric;const rawValue=row[valueIndex]?.trim()??'';const value=Number(rawValue);
+    if(!timestamp||!elementId||!['pressureM','flowLps','velocityMs','tankLevelM','chlorineMgL','waterAgeHours'].includes(metric)||!rawValue||!Number.isFinite(value)){errors.push('Line '+line+': missing timestamp/ID, unsupported metric or invalid value.');return;}
+    try{parseTimestamp(timestamp);const unit=(unitIndex>=0?row[unitIndex]?.trim():'')||canonicalUnits[metric];observations.push({observedAt:timestamp,elementId,metric,value:normalizeCalibrationValue(value,metric,unit),unit:'canonical'});}
     catch(error){errors.push('Line '+line+': '+(error instanceof Error?error.message:'invalid observation')); }
   });
   return {observations,errors};

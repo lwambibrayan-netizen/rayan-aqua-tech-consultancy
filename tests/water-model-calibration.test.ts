@@ -9,6 +9,12 @@ describe('M6 field-data import and EPANET calibration diagnostics',()=>{
   expect(parsed.observations[0].value).toBeCloseTo(20);
   expect(parsed.observations[1].value).toBeCloseTo(1);
  });
+ it('accepts common metric aliases and defaults omitted units to canonical units',()=>{
+  const parsed=parseFieldObservationCsv('timestamp,id,metric,value\\n2026-01-01T01:00:00Z,J1,pressure,25\\n2026-01-01T01:00:00Z,P1,flow,3.5');
+  expect(parsed.errors).toEqual([]);
+  expect(parsed.observations.map(item=>item.metric)).toEqual(['pressureM','flowLps']);
+  expect(parsed.observations[0].value).toBe(25);
+ });
  it('rejects unsupported units and malformed CSV quoting',()=>{
   expect(()=>normalizeCalibrationValue(1,'pressureM','gallon')).toThrow(/Unsupported/);
   expect(()=>parseFieldObservationCsv('timestamp,id,metric,value\n"unterminated,J1,pressureM,20')).toThrow(/unterminated/);
