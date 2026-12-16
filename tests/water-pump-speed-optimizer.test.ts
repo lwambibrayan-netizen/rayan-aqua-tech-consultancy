@@ -42,6 +42,17 @@ describe('M5 EPANET pump-speed optimisation',()=>{
   expect(result.candidates[0].energyKwh).toBeGreaterThan(0);
   expect(result.candidates[0].deliveredVolumeM3).toBeGreaterThan(0);
  });
+ it('rejects pump speeds that drive a tank outside its configured level limits',async()=>{
+  const tankInput=inp.replace('[PUMPS]','[TANKS]\\nT1 0 5 2 8 10 0\\n[PUMPS]');
+  const simulator=async()=>({engine:'test-epanet',report:'',results:[
+   {timeSeconds:0,nodes:[{id:'R1',pressureM:0,headM:100,demandLps:0},{id:'J1',pressureM:30,headM:130,demandLps:10},{id:'T1',pressureM:0,headM:9,demandLps:0}],links:[{id:'PU1',flowLps:10,velocityMs:0,headlossM:-30,status:'OPEN' as const}]},
+   {timeSeconds:3600,nodes:[{id:'R1',pressureM:0,headM:100,demandLps:0},{id:'J1',pressureM:30,headM:130,demandLps:10},{id:'T1',pressureM:0,headM:9,demandLps:0}],links:[{id:'PU1',flowLps:10,velocityMs:0,headlossM:-30,status:'OPEN' as const}]}
+  ] as HydraulicResults[]});
+  const result=await runEpanetPumpSpeedSweep(tankInput,{pumpId:'PU1',speedCandidates:[1],pumpEfficiencyPct:75,tariffKshPerKwh:10,minimumPressureM:20,maximumVelocityMs:2},simulator);
+  expect(result.candidates[0].tankLevelsWithinLimits).toBe(false);
+  expect(result.candidates[0].issues.join(' ')).toContain('tank levels');
+  expect(result.recommendedSpeed).toBeNull();
+ });
  it('rejects missing pumps and invalid operating constraints',async()=>{
   await expect(runEpanetPumpSpeedSweep(inp,{pumpId:'MISSING',speedCandidates:[1],pumpEfficiencyPct:75,tariffKshPerKwh:20,minimumPressureM:20,maximumVelocityMs:2})).rejects.toThrow(/not found/);
   await expect(runEpanetPumpSpeedSweep(inp,{pumpId:'PU1',speedCandidates:[0],pumpEfficiencyPct:75,tariffKshPerKwh:20,minimumPressureM:20,maximumVelocityMs:2})).rejects.toThrow(/positive finite/);
