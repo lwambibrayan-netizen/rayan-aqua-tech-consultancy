@@ -19,6 +19,14 @@ describe('EPANET integrated M1-M4 engineering acceptance helpers', () => {
     expect(result.unreachableNodeIds).toContain('J2');
   });
 
+  it('does not treat a closed pipe as a live connection for source reachability', () => {
+    const result = validateEpanetNetwork(
+      [{ id: 'R1', source: true }, { id: 'J1' }],
+      [{ id: 'P1', fromNodeId: 'R1', toNodeId: 'J1', kind: 'pipe', lengthM: 100, diameterMm: 150, status: 'CLOSED' }],
+    );
+    expect(result.unreachableNodeIds).toContain('J1');
+  });
+
   it('flags pressure, velocity and headloss against explicit project criteria', () => {
     const findings = assessHydraulicSnapshot(
       [{ id: 'J-LOW', pressureM: 8 }, { id: 'J-HIGH', pressureM: 75 }],
