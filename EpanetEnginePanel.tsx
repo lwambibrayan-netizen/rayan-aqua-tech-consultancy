@@ -237,7 +237,7 @@ export default function EpanetEnginePanel({projectTitle,initialData,gisFeatures=
      net.links.filter(l=>l.kind==='pipe').map(l=>({id:l.id,velocityMs:lr[l.id]?.velocity??Number.NaN,headlossM:lr[l.id]?.headloss??Number.NaN,lengthM:l.length})),
      {minPressureM:net.settings.minPressure,maxPressureM:net.settings.maxPressure,minVelocityMs:net.settings.minVelocity,maxVelocityMs:net.settings.maxVelocity,maxHeadlossMPerKm:net.settings.maxHeadlossGradientMPerKm}
     );
-    acceptanceFindings.push(...stepFindings);
+    acceptanceFindings.push(...stepFindings.map(finding=>({...finding,timeSeconds:elapsedSeconds})));
     dt=m.nextH();
     if(periods===1||periods%snapshotStride===0||dt===0)snapshots.push({timeHours:elapsedSeconds/3600,nodes:net.nodes.filter(n=>n.kind==='J').map(n=>({id:n.id,pressure:nr[n.id]?.pressure??0})),tanks:net.nodes.filter(n=>n.kind==='T').map(n=>({id:n.id,level:tankCurrent[n.id]??0})),links:net.links.map(l=>({id:l.id,kind:l.kind,flow:lr[l.id]?.flow??0,velocity:lr[l.id]?.velocity??0,headloss:lr[l.id]?.headloss??0,status:lr[l.id]?.status??'Unknown'}))});
     if(dt>0){const hours=dt/3600;totalHours+=hours;elapsedSeconds+=dt;
