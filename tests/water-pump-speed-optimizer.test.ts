@@ -43,7 +43,7 @@ describe('M5 EPANET pump-speed optimisation',()=>{
   expect(result.candidates[0].deliveredVolumeM3).toBeGreaterThan(0);
  });
  it('rejects pump speeds that drive a tank outside its configured level limits',async()=>{
-  const tankInput=inp.replace('[PUMPS]','[TANKS]\\nT1 0 5 2 8 10 0\\n[PUMPS]');
+  const tankInput=inp.replace('[PUMPS]','[TANKS]\nT1 0 5 2 8 10 0\n[PUMPS]');
   const simulator=async()=>({engine:'test-epanet',report:'',results:[
    {timeSeconds:0,nodes:[{id:'R1',pressureM:0,headM:100,demandLps:0},{id:'J1',pressureM:30,headM:130,demandLps:10},{id:'T1',pressureM:0,headM:9,demandLps:0}],links:[{id:'PU1',flowLps:10,velocityMs:0,headlossM:-30,status:'OPEN' as const}]},
    {timeSeconds:3600,nodes:[{id:'R1',pressureM:0,headM:100,demandLps:0},{id:'J1',pressureM:30,headM:130,demandLps:10},{id:'T1',pressureM:0,headM:9,demandLps:0}],links:[{id:'PU1',flowLps:10,velocityMs:0,headlossM:-30,status:'OPEN' as const}]}
