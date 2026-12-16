@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { InitHydOption, LinkProperty, NodeProperty, Project as EpanetProject, Workspace } from 'epanet-js';
-import { convertEmitterCoefficient, getEpanetUnitFactors } from './epanet-units';
+import { convertEmitterCoefficient, convertWallReactionCoefficient, getEpanetUnitFactors } from './epanet-units';
 import { assessHydraulicSnapshot, assessWaterQuality, type HydraulicFinding, type WaterQualityFinding, validateEpanetNetwork } from './water-epanet-acceptance';
 import { Play, Save, Trash2, RotateCcw, CheckCircle2, AlertTriangle } from 'lucide-react';
 
