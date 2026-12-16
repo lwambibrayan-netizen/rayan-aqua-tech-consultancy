@@ -29,14 +29,14 @@ describe('EPANET unit conversion', () => {
     expect(getEpanetUnitFactors('LPS').pressureToM).toBe(1);
   });
 
-  it('converts emitter coefficients for both flow and head units', () => {
+  it('converts emitter coefficients for flow and pressure units', () => {
     const f = getEpanetUnitFactors('GPM');
-    expect(convertEmitterCoefficient(1, f.flowToLps, f.lengthToM)).toBeCloseTo(0.1143, 4);
+    expect(convertEmitterCoefficient(1, f.flowToLps, f.pressureToM)).toBeCloseTo(f.flowToLps / Math.sqrt(f.pressureToM), 8);
   });
 
   it('respects non-default EPANET emitter exponents', () => {
     const f = getEpanetUnitFactors('GPM');
-    expect(convertEmitterCoefficient(1, f.flowToLps, f.lengthToM, 1)).toBeCloseTo(0.2070, 4);
+    expect(convertEmitterCoefficient(1, f.flowToLps, f.pressureToM, 1)).toBeCloseTo(f.flowToLps / f.pressureToM, 8);
   });
 
   it('rejects unsupported unit labels instead of silently mis-scaling', () => {
