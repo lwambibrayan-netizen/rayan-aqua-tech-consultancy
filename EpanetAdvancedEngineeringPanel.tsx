@@ -11,7 +11,7 @@ export default function EpanetAdvancedEngineeringPanel({simulation,pumpEfficienc
  const [saving,setSaving]=useState(false),[saveMessage,setSaveMessage]=useState('');
  const [csvName,setCsvName]=useState(''),[observations,setObservations]=useState<FieldObservation[]>(Array.isArray(initialAdvancedData?.observations)?initialAdvancedData.observations:[]),[csvErrors,setCsvErrors]=useState<string[]>([]),[simulationStart,setSimulationStart]=useState(''),[calibration,setCalibration]=useState<CalibrationAssessment|null>(initialAdvancedData?.calibration??null),[calibrationError,setCalibrationError]=useState('');
  const ranking=useMemo(()=>rankPumpOperatingScenarios(scenarios),[scenarios]);
- useEffect(()=>{if(Number.isFinite(Number(simulation?.networkDemandVolumeM3))&&Number(simulation.networkDemandVolumeM3)>0)setNetworkVolume(String(simulation.networkDemandVolumeM3));},[simulation?.at,simulation?.networkDemandVolumeM3]);
+ useEffect(()=>{if(simulation?.at){const volume=Number(simulation.networkDemandVolumeM3);setNetworkVolume(Number.isFinite(volume)&&volume>0?String(volume):'');}},[simulation?.at,simulation?.networkDemandVolumeM3]);
  const saveScenario=()=>{
   setScenarioError('');if(!simulation){setScenarioError('Run EPANET before saving a scenario.');return;}
   const volume=Number(networkVolume);if(!Number.isFinite(volume)||volume<=0){setScenarioError('Enter or verify the integrated EPANET junction-demand volume (m³). Pumped volume is not substituted because series pumps can double-count delivery.');return;}
