@@ -252,6 +252,9 @@ test('EPANET M1–M4 workspace runs full water-quality timesteps and exposes tim
   await advanced.getByLabel('Simulation start date and time').fill(fieldStart.toISOString().slice(0, 16));
   await advanced.getByRole('button', { name: 'Compare field observations with EPANET' }).click();
   await expect(advanced).toContainText('Matched 1; unmatched 0');
+  await advanced.getByLabel('Candidate multipliers').fill('1');
+  await advanced.getByRole('button', { name: 'Run EPANET calibration sweep' }).click();
+  await expect(advanced).toContainText('Recommended multiplier: 1');
 
   const acceptance = epanet.locator('[data-epanet-region="acceptance-report"]').first();
   await acceptance.getByLabel('Project ID').fill('E2E-PROJECT');
