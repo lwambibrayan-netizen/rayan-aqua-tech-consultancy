@@ -171,13 +171,15 @@ describe('EPANET INP exchange',()=>{
   });
 
   it('applies STATUS-section overrides to pipes and preserves numeric pump speed settings', () => {
-    const inp='[JUNCTIONS]\\nJ1 100 5\\n[RESERVOIRS]\\nR1 200\\n[PIPES]\\nP1 R1 J1 1000 150 130 0 OPEN\\n[PUMPS]\\nPU1 R1 J1 HEAD C1\\n[CURVES]\\nC1 0 70\\nC1 20 55\\nC1 40 0\\n[STATUS]\\nP1 CLOSED\\nPU1 0.8\\n[OPTIONS]\\nUNITS LPS\\n[END]';
+    const inp='[JUNCTIONS]\\nJ1 100 5\\n[RESERVOIRS]\\nR1 200\\n[PIPES]\\nP1 R1 J1 1000 150 130 0 OPEN\\n[PUMPS]\\nPU1 R1 J1 HEAD C1\\nPU2 R1 J1 HEAD C1\\n[CURVES]\\nC1 0 70\\nC1 20 55\\nC1 40 0\\n[STATUS]\\nP1 CLOSED\\nPU1 0.8\\nPU2 OFF\\n[OPTIONS]\\nUNITS LPS\\n[END]';
     const imported=fromInp(inp);
     expect(imported.links.find(link=>link.id==='P1')?.status).toBe('Closed');
     expect(imported.links.find(link=>link.id==='PU1')?.status).toBe('Open');
+    expect(imported.links.find(link=>link.id==='PU2')?.status).toBe('Closed');
     const exported=toInp(imported);
     expect(exported).toContain('P1 R1 J1 1000 150 130 0 Closed');
     expect(exported).toContain('PU1 0.8');
+    expect(exported).toContain('PU2 CLOSED');
     expect(fromInp(exported).links.find(link=>link.id==='P1')?.status).toBe('Closed');
   });
 
