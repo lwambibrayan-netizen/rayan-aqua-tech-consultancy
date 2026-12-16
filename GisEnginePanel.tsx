@@ -4,6 +4,7 @@ import L from 'leaflet';
 import * as turf from '@turf/turf';
 import 'leaflet/dist/leaflet.css';
 import { api } from './client';
+import { deleteLocalGisDraft, getLocalGisDraft, listLocalGisDrafts, saveLocalGisDraft } from './gis-local-store';
 import { parseGisImportFile } from './gis-import';
 import { Download, FileUp, Layers3, MapPin, MousePointer2, Pentagon, Route, Save, Trash2, Waves, Ruler, LocateFixed, Mountain, FolderOpen, Plus, Copy } from 'lucide-react';
 
@@ -244,9 +245,18 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
     setDraftsLoaded(false);
     setDrafts([]);
     setActiveDraftId('');
-    api.get('/api/projects/' + projectId + '/gis-drafts').then(response => {
+    api.get('/api/projects/' + projectId + '/gis-drafts').then(async response => {
       if (cancelled) return;
-      const rows = (response.data.drafts || []) as any[];
+      const cloudRows = (response.data.drafts || []) as any[];
+      let localRows: any[] = [];
+      try { localRows = await listLocalGisDrafts(projectId); } catch { /* Cloud drafts remain available when browser storage is unavailable. */ }
+      const localById = new Map(localRows.map(row => [row.draftId, row]));
+      const recoveredCloudRows = cloudRows.map(row => {
+        const local = localById.get(row.draftId);
+        return local && local.updatedAt > row.updatedAt ? { ...row, data: local.data, updatedAt: local.updatedAt, localBackup: true } : row;
+      });
+      const localOnlyRows = localRows.filter(row => row.draftId.startsWith('local-')).map(row => ({ ...row, localOnly: true }));
+      const rows = [...recoveredCloudRows, ...localOnlyRows].sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
       setDrafts(rows);
       setDraftsLoaded(true);
       if (rows.length) {
@@ -255,7 +265,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
         setFeatures(fromGeoJSON(latest.data));
         setRasterLayers(Array.isArray(latest.data?.rasterLayers) ? latest.data.rasterLayers : []);
         lastSavedDataRef.current = JSON.stringify(latest.data);
-        setMessage('Opened most recently saved GIS draft: ' + latest.name);
+        setMessage((latest.localOnly ? 'Opened device-only GIS draft: ' : latest.localBackup ? 'Recovered a newer device backup: ' : 'Opened most recently saved GIS draft: ') + latest.name);
       } else if (initialData) {
         setFeatures(fromGeoJSON(initialData));
         setRasterLayers(Array.isArray(initialData?.rasterLayers) ? initialData.rasterLayers : []);
@@ -263,8 +273,23 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
         setFeatures([]);
         setRasterLayers([]);
       }
-    }).catch(error => {
-      if (!cancelled) { setDraftsLoaded(true); setMessage(error instanceof Error ? error.message : 'Saved GIS drafts could not be loaded.'); }
+    }).catch(async error => {
+      if (cancelled) return;
+      try {
+        const localRows = await listLocalGisDrafts(projectId);
+        if (localRows.length) {
+          const rows = localRows.map(row => ({ ...row, localOnly: row.draftId.startsWith('local-'), localBackup: !row.draftId.startsWith('local-') }));
+          setDrafts(rows);
+          const latest = rows[0];
+          setActiveDraftId(latest.draftId);
+          setFeatures(fromGeoJSON(latest.data));
+          setRasterLayers(Array.isArray(latest.data?.rasterLayers) ? latest.data.rasterLayers : []);
+          setDraftMetadata(latest.data?.epanetMetadata || null);
+          lastSavedDataRef.current = JSON.stringify(latest.data);
+          setMessage('Restored a local GIS backup because cloud drafts could not be reached: ' + latest.name + '.');
+        } else setMessage(error instanceof Error ? error.message : 'Saved GIS drafts could not be loaded.');
+      } catch { setMessage(error instanceof Error ? error.message : 'Saved GIS drafts could not be loaded.'); }
+      setDraftsLoaded(true);
     });
     return () => { cancelled = true; };
   }, [projectId]);
@@ -759,15 +784,22 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
       const sourceFeatures = copyCurrent ? features : [];
       const sourceRasterLayers = copyCurrent ? rasterLayers : [];
       const data = { ...draftData(), rasterLayers: sourceRasterLayers, featureCollection: { type: 'FeatureCollection', features: sourceFeatures.map(featureToGeoJSON) } };
-      const response = await api.post('/api/projects/' + projectId + '/gis-drafts', { name: draftName.trim(), data });
-      const created = response.data.draft;
+      let created: any;
+      try {
+        const response = await api.post('/api/projects/' + projectId + '/gis-drafts', { name: draftName.trim(), data });
+        created = response.data.draft;
+      } catch {
+        const localId = 'local-' + crypto.randomUUID();
+        const local = await saveLocalGisDraft(projectId, localId, draftName.trim(), data);
+        created = { ...local, draftId: localId, localOnly: true, updatedAt: local.updatedAt };
+      }
       setDrafts(rows => [created, ...rows]);
       lastSavedDataRef.current = JSON.stringify(data);
       setActiveDraftId(created.draftId);
       setFeatures(sourceFeatures);
       setRasterLayers(sourceRasterLayers);
       setSelectedId(''); setPendingLine([]); setPendingPolygon([]);
-      try { await onSave(data); setMessage('Created and saved "' + created.name + '". It will remain in this project until you delete it.'); }
+      try { await onSave(data); setMessage((created.localOnly ? 'Saved this large GIS draft on this device. Export a GeoPackage backup; cloud sync is limited by the current server storage cap. ' : 'Created and saved "' + created.name + '". It will remain in this project until you delete it.')); }
       catch (backupError) { setMessage('GIS draft "' + created.name + '" was saved. The secondary project GIS document could not be updated: ' + (backupError instanceof Error ? backupError.message : 'unknown error') + '.'); }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Could not create the GIS draft.');
@@ -778,17 +810,33 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
     if (!window.confirm('Open "' + draft.name + '"? Unsaved changes in the current working draft will be replaced. Save them first if you need them.')) return;
     setDraftBusy(true);
     try {
+      if (draft.localOnly) {
+        const local = await listLocalGisDrafts(projectId);
+        const latest = local.find(row => row.draftId === draft.draftId);
+        if (!latest) throw new Error('That device-only GIS backup could not be found.');
+        setActiveDraftId(latest.draftId);
+        setFeatures(fromGeoJSON(latest.data));
+        setRasterLayers(Array.isArray(latest.data?.rasterLayers) ? latest.data.rasterLayers : []);
+        setDraftMetadata(latest.data?.epanetMetadata || null);
+        lastSavedDataRef.current = JSON.stringify(latest.data);
+        setMessage('Opened device-only GIS draft: ' + latest.name + '. It is stored in this browser only.');
+        return;
+      }
       const response = await api.get('/api/projects/' + projectId + '/gis-drafts');
-      const latest = (response.data.drafts || []).find((row: any) => row.draftId === draft.draftId);
+      let latest = (response.data.drafts || []).find((row: any) => row.draftId === draft.draftId);
       if (!latest) throw new Error('That saved draft could not be found. Refresh the draft list.');
-      setDrafts(response.data.drafts || []);
+      try {
+        const local = await getLocalGisDraft(projectId, latest.draftId);
+        if (local && local.updatedAt > latest.updatedAt) latest = { ...latest, data: local.data, updatedAt: local.updatedAt, localBackup: true };
+      } catch { /* Continue with the cloud copy if local storage is unavailable. */ }
+      setDrafts(rows => rows.map(row => row.draftId === latest.draftId ? latest : row));
       setActiveDraftId(latest.draftId);
       setFeatures(fromGeoJSON(latest.data));
       setRasterLayers(Array.isArray(latest.data?.rasterLayers) ? latest.data.rasterLayers : []);
       setDraftMetadata(latest.data?.epanetMetadata || null);
       lastSavedDataRef.current = JSON.stringify(latest.data);
       setSelectedId(''); setPendingLine([]); setPendingPolygon([]);
-      setMessage('Opened saved draft: ' + latest.name);
+      setMessage(latest.localBackup ? 'Opened the newer local backup for: ' + latest.name : 'Opened saved draft: ' + latest.name);
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Could not open this draft.'); }
     finally { setDraftBusy(false); }
   }
@@ -796,7 +844,16 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
     const data = draftData();
     setDraftBusy(true);
     try {
+      if (activeDraftId && activeDraftId.startsWith('local-')) {
+        const local = await saveLocalGisDraft(projectId, activeDraftId, drafts.find(row => row.draftId === activeDraftId)?.name || draftNameInput, data);
+        setDrafts(rows => rows.map(row => row.draftId === activeDraftId ? { ...row, ...local, localOnly: true } : row));
+        lastSavedDataRef.current = JSON.stringify(data);
+        try { await onSave(data); } catch { /* Local GIS backup remains available if the secondary document is over its size cap. */ }
+        setMessage('Saved the large GIS draft locally on this device. Export a GeoPackage backup for transfer or safekeeping.');
+        return;
+      }
       if (activeDraftId) {
+        await saveLocalGisDraft(projectId, activeDraftId, drafts.find(row => row.draftId === activeDraftId)?.name || draftNameInput, data);
         const response = await api.put('/api/projects/' + projectId + '/gis-drafts/' + activeDraftId, { data });
         const updated = response.data.draft;
         setDrafts(rows => rows.map(row => row.draftId === activeDraftId ? updated : row).sort((a,b) => String(b.updatedAt).localeCompare(String(a.updatedAt))));
@@ -810,14 +867,18 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
       lastSavedDataRef.current = JSON.stringify(data);
       try { await onSave(data); setMessage('Saved GIS draft. It is stored under this project and will not be removed unless you explicitly delete it.'); }
       catch (backupError) { setMessage('GIS draft was saved successfully. The secondary project GIS document could not be updated: ' + (backupError instanceof Error ? backupError.message : 'unknown error') + '.'); }
-    } catch (error) { setMessage(error instanceof Error ? error.message : 'GIS draft could not be saved.'); }
+    } catch (error) { setMessage('Cloud save failed, but the last local backup was written first. ' + (error instanceof Error ? error.message : 'Retry cloud sync later or export a GeoPackage backup.')); }
     finally { setDraftBusy(false); }
   }
   async function deleteDraft(draft: any) {
     if (!window.confirm('Permanently delete the saved GIS draft "' + draft.name + '"? This cannot be undone.')) return;
     setDraftBusy(true);
     try {
-      await api.delete('/api/projects/' + projectId + '/gis-drafts/' + draft.draftId);
+      if (draft.localOnly) await deleteLocalGisDraft(projectId, draft.draftId);
+      else {
+        await api.delete('/api/projects/' + projectId + '/gis-drafts/' + draft.draftId);
+        await deleteLocalGisDraft(projectId, draft.draftId).catch(() => undefined);
+      }
       setDrafts(rows => rows.filter(row => row.draftId !== draft.draftId));
       if (activeDraftId === draft.draftId) setActiveDraftId('');
       setMessage('Deleted "' + draft.name + '" only after your confirmation. Other drafts are unchanged.');
@@ -833,6 +894,13 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
     if (serialized === lastSavedDataRef.current) return;
     const timer = window.setTimeout(async () => {
       try {
+        const local = await saveLocalGisDraft(projectId, activeDraftId, drafts.find(row => row.draftId === activeDraftId)?.name || draftNameInput, data);
+        if (activeDraftId.startsWith('local-')) {
+          lastSavedDataRef.current = serialized;
+          setDrafts(rows => rows.map(row => row.draftId === activeDraftId ? { ...row, ...local, localOnly: true } : row));
+          setMessage('GIS changes backed up locally on this device. Export GeoPackage for an independent project copy.');
+          return;
+        }
         const response = await api.put('/api/projects/' + projectId + '/gis-drafts/' + activeDraftId, { data });
         const updated = response.data.draft;
         lastSavedDataRef.current = serialized;
@@ -840,7 +908,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
         await onSave(data);
         setMessage('All GIS feature details automatically saved to the active draft.');
       } catch (error) {
-        setMessage(error instanceof Error ? 'Automatic GIS save failed: ' + error.message + '. Use Save active draft to retry.' : 'Automatic GIS save failed. Use Save active draft to retry.');
+        setMessage('Cloud auto-save failed; the local browser backup is preserved. ' + (error instanceof Error ? error.message : 'Retry cloud sync later or export a GeoPackage backup.'));
       }
     }, 1200);
     return () => window.clearTimeout(timer);
@@ -863,7 +931,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
       {gisRibbonTab==="EPANET"&&<div className="gis-ribbon-group"><div className="gis-ribbon-actions"><button onClick={()=>setGisRibbonPanel("simulation")}><b>◉</b>Result overlays</button><button onClick={()=>syncFromEpanet()} disabled={!hydraulicNetwork?.geo?.nodes}><b>↻</b>Sync EPANET</button><button onClick={sendToEpanet} disabled={!features.length||draftBusy}><b>⇢</b>Open EPANET</button></div><div className="gis-ribbon-caption">Hydraulic integration</div></div>}
       </div>
       {gisRibbonPanel&&<div className="gis-ribbon-popup"><div className="gis-ribbon-popup-head"><span>{{drafts:"Saved GIS drafts",layers:"Layer visibility",contours:"Contour layer controls",import:"Import and export",terrain:"Terrain processing",services:"QGIS Server / OGC services",simulation:"EPANET result overlays"}[gisRibbonPanel]}</span><button type="button" aria-label="Close panel" title="Close and return to map" onClick={()=>setGisRibbonPanel("")}>×</button></div>
-      {gisRibbonPanel==="drafts"&&<div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}><input className="gis-input" value={draftNameInput} onChange={e=>setDraftNameInput(e.target.value)} aria-label="GIS draft name"/><button className="secondary-button" onClick={()=>void createDraft(false)} disabled={draftBusy}>+ New blank draft</button><button className="secondary-button" onClick={()=>void createDraft(true)} disabled={draftBusy||!features.length}>Save as new draft</button><button className="primary-button" onClick={save} disabled={draftBusy}>Save active draft</button>{drafts.map(d=><button key={d.draftId} className="secondary-button" onClick={()=>void openDraft(d)} disabled={draftBusy||d.draftId===activeDraftId}>Open {d.name}</button>)}</div>}
+      {gisRibbonPanel==="drafts"&&<div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}><input className="gis-input" value={draftNameInput} onChange={e=>setDraftNameInput(e.target.value)} aria-label="GIS draft name"/><button className="secondary-button" onClick={()=>void createDraft(false)} disabled={draftBusy}>+ New blank draft</button><button className="secondary-button" onClick={()=>void createDraft(true)} disabled={draftBusy||!features.length}>Save as new draft</button><button className="primary-button" onClick={save} disabled={draftBusy}>Save active draft</button>{drafts.map(d=><button key={d.draftId} className="secondary-button" onClick={()=>void openDraft(d)} disabled={draftBusy||d.draftId===activeDraftId}>Open {d.name}{d.localOnly ? ' · This device' : d.localBackup ? ' · Local backup' : ''}</button>)}</div>}
       {gisRibbonPanel==="layers"&&<div style={{display:"flex",gap:14,flexWrap:"wrap"}}><label><input type="checkbox" checked={!showSatellite} onChange={()=>setShowSatellite(false)}/> Street map</label><label><input type="checkbox" checked={showSatellite} onChange={()=>setShowSatellite(true)}/> Satellite imagery</label><label><input type="checkbox" checked={showQgisWms} onChange={e=>setShowQgisWms(e.target.checked)} disabled={!serverStatus.projectReady}/> QGIS WMS</label>{Array.from(new Set(features.map(f=>f.category))).map(layer=><label key={layer}><input type="checkbox" checked={!hiddenGisLayers.includes(layer)} onChange={e=>setHiddenGisLayers(rows=>e.target.checked?rows.filter(x=>x!==layer):[...rows,layer])}/> {layer}</label>)}<span>{features.length} features · {summary.points} points · {summary.lines} lines · {summary.polygons} areas</span></div>}{gisRibbonPanel==="contours"&&<div style={{display:"flex",gap:12,alignItems:"center",flexWrap:"wrap"}}><label><input type="checkbox" checked={!hiddenGisLayers.includes("Contour")} onChange={e=>{const contourCategories=Array.from(new Set(features.filter(f=>String(f.category||"").toLowerCase().includes("contour")||String(f.name||"").toLowerCase().includes("contour")).map(f=>f.category)));setHiddenGisLayers(rows=>e.target.checked?rows.filter(x=>x!=="Contour"&&!contourCategories.includes(x)):Array.from(new Set([...rows,"Contour",...contourCategories])));}}/> Enable contour layer</label><button type="button" className="secondary-button" onClick={()=>setGisRibbonPanel("terrain")}>Generate / update contours</button><button type="button" className="secondary-button" onClick={deleteContours}>Delete contours</button><span>{features.filter(f=>String(f.category||"").toLowerCase().includes("contour")||String(f.name||"").toLowerCase().includes("contour")).length} contour features</span></div>}
       {gisRibbonPanel==="import"&&<div style={{display:"flex",gap:8,flexWrap:"wrap"}}><label className="gis-label">CSV source CRS<select className="gis-input" value={selectedImportCrs} onChange={e=>setSelectedImportCrs(e.target.value)}><option value="EPSG:4326">WGS 84 · geographic (4326)</option><option value="EPSG:21037">Arc 1960 / UTM 37S · Kenya coast (21037)</option><option value="EPSG:21036">Arc 1960 / UTM 36S (21036)</option><option value="EPSG:21097">Arc 1960 / UTM 37N (21097)</option><option value="EPSG:21096">Arc 1960 / UTM 36N (21096)</option><option value="EPSG:32737">WGS 84 / UTM 37S (32737)</option><option value="EPSG:32736">WGS 84 / UTM 36S (32736)</option><option value="EPSG:32637">WGS 84 / UTM 37N (32637)</option><option value="EPSG:32636">WGS 84 / UTM 36N (32636)</option><option value="EPSG:3857">WGS 84 / Web Mercator (3857)</option><option value="EPSG:4210">Arc 1960 geographic (4210)</option></select></label><button className="secondary-button" onClick={()=>fileRef.current?.click()}>Import GIS file</button><button className="secondary-button" onClick={exportFile} disabled={!features.length}>Export GeoJSON</button><label className="gis-label">Vector / CSV export CRS<select className="gis-input" value={selectedExportCrs} onChange={e=>setSelectedExportCrs(e.target.value)}><option value="EPSG:4326">WGS 84 (4326)</option><option value="EPSG:21037">Arc 1960 / UTM 37S (21037)</option><option value="EPSG:21036">Arc 1960 / UTM 36S (21036)</option><option value="EPSG:21097">Arc 1960 / UTM 37N (21097)</option><option value="EPSG:21096">Arc 1960 / UTM 36N (21096)</option><option value="EPSG:32737">WGS 84 / UTM 37S (32737)</option><option value="EPSG:32736">WGS 84 / UTM 36S (32736)</option><option value="EPSG:32637">WGS 84 / UTM 37N (32637)</option><option value="EPSG:32636">WGS 84 / UTM 36N (32636)</option><option value="EPSG:4210">Arc 1960 geographic (4210)</option><option value="EPSG:3857">Web Mercator (3857)</option></select></label><button className="secondary-button" onClick={()=>void exportCsv()} disabled={!features.length}>Export CSV</button><button className="secondary-button" onClick={exportKml} disabled={!features.length}>Export KML</button><button className="secondary-button" onClick={exportKmz} disabled={!features.length}>Export KMZ</button><button className="secondary-button" onClick={()=>void exportVectorFormat("gpkg")} disabled={!features.length}>Export GeoPackage</button><button className="secondary-button" onClick={()=>void exportVectorFormat("shp")} disabled={!features.length}>Export Shapefile ZIP</button><button className="primary-button" onClick={save}>Save layers</button></div>}
       {gisRibbonPanel==="services"&&<div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}><strong>QGIS Server: {serverStatus.projectReady?"WMS / WFS ready":serverStatus.connected?"Online · project not ready":serverStatus.configured?"Unavailable":"Setup pending"}</strong><button className="secondary-button" onClick={refreshServerStatus} disabled={checkingServer}>{checkingServer?"Checking…":"Check QGIS services"}</button><label>WMS layer<select className="gis-input" value={selectedWmsLayer} onChange={e=>setSelectedWmsLayer(e.target.value)}>{(serverStatus.wmsLayers||[]).map(l=><option key={l}>{l}</option>)}</select></label><button className="secondary-button" onClick={()=>setShowQgisWms(v=>!v)} disabled={!serverStatus.projectReady}>Toggle WMS</button><label>WFS layer<select className="gis-input" value={selectedWfsLayer} onChange={e=>setSelectedWfsLayer(e.target.value)}>{(serverStatus.wfsLayers||[]).map(l=><option key={l}>{l}</option>)}</select></label><button className="secondary-button" onClick={()=>void importQgisWfsLayer()} disabled={!selectedWfsLayer||wfsBusy}>Import WFS</button><small>{serverStatus.message}</small></div>}
@@ -902,7 +970,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
       </div>}
       <div className="gis-draft-manager" style={{marginBottom:16,padding:16,border:'1px solid var(--line, #d8e1e8)',borderRadius:12,background:'var(--panel, #fff)'}}>
         <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap'}}>
-          <div><strong><FolderOpen size={16} style={{verticalAlign:'middle',marginRight:7}}/>Saved GIS drafts</strong><div style={{fontSize:12,opacity:.72,marginTop:4}}>{drafts.length} saved draft(s) · {activeDraftId ? 'Active: ' + (drafts.find(row => row.draftId === activeDraftId)?.name || 'working copy') : 'No saved draft selected'}</div></div>
+          <div><strong><FolderOpen size={16} style={{verticalAlign:'middle',marginRight:7}}/>Saved GIS drafts</strong><div style={{fontSize:12,opacity:.72,marginTop:4}}>{drafts.length} saved draft(s) · device-only drafts are not synced to the cloud · {activeDraftId ? 'Active: ' + (drafts.find(row => row.draftId === activeDraftId)?.name || 'working copy') : 'No saved draft selected'}</div></div>
           <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
             <input aria-label="GIS draft name" value={draftNameInput} onChange={e => setDraftNameInput(e.target.value)} placeholder={'GIS draft ' + (drafts.length + 1)} maxLength={100} className="gis-input" style={{minWidth:150,maxWidth:220}} />
             <button className="secondary-button" onClick={() => void createDraft(false)} disabled={draftBusy}><Plus size={15}/> New blank draft</button>
@@ -913,7 +981,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
         <div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:12}}>
           {!drafts.length && <span style={{fontSize:13,opacity:.7}}>No named drafts yet. Create a draft before starting a new design.</span>}
           {drafts.map(draft => <div key={draft.draftId} style={{display:'flex',alignItems:'center',gap:6,padding:'7px 9px',borderRadius:9,border:'1px solid ' + (draft.draftId === activeDraftId ? '#16866b' : 'var(--line, #d8e1e8)'),background:draft.draftId === activeDraftId ? 'rgba(22,134,107,.08)' : 'transparent'}}>
-            <button className="secondary-button" style={{padding:'5px 8px'}} onClick={() => void openDraft(draft)} disabled={draftBusy || draft.draftId === activeDraftId} title={draft.draftId === activeDraftId ? 'This draft is currently open' : 'Open this saved GIS draft for editing'}><FolderOpen size={14}/>{draft.draftId === activeDraftId ? 'Open: ' : 'Open draft: '}{draft.name}</button>
+            <button className="secondary-button" style={{padding:'5px 8px'}} onClick={() => void openDraft(draft)} disabled={draftBusy || draft.draftId === activeDraftId} title={draft.draftId === activeDraftId ? 'This draft is currently open' : 'Open this saved GIS draft for editing'}><FolderOpen size={14}/>{draft.draftId === activeDraftId ? 'Open: ' : 'Open draft: '}{draft.name}{draft.localOnly ? ' · This device' : draft.localBackup ? ' · Local backup' : ''}</button>
             <span style={{fontSize:11,opacity:.65}}>{new Date(draft.updatedAt).toLocaleDateString()}</span>
             <button className="icon-button" title={'Delete ' + draft.name} aria-label={'Delete ' + draft.name} onClick={() => void deleteDraft(draft)} disabled={draftBusy}><Trash2 size={14}/></button>
           </div>)}
