@@ -192,7 +192,9 @@ describe('EPANET INP exchange',()=>{
     expect(imported.links.find(link=>link.id==='PU2')?.status).toBe('Closed');
     const exported=toInp(imported);
     expect(exported).toContain('P1 R1 J1 1000 150 130 0 Closed');
-    expect(exported).toContain('PU1 0.8');
+    expect(imported.links.find(link=>link.id==='PU1')?.pumpSpeed).toBeCloseTo(0.8);
+    expect(exported).toContain('PU1 R1 J1 HEAD C_PU1 SPEED 0.8');
+    expect(exported).not.toContain('PU1 0.8');
     expect(exported).toContain('PU2 CLOSED');
     expect(fromInp(exported).links.find(link=>link.id==='P1')?.status).toBe('Closed');
   });
