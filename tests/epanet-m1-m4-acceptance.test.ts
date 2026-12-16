@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { fromInp, validate } from '../EpanetEnginePanel';
 import {
   assessHydraulicSnapshot,
   assessWaterQuality,
@@ -8,6 +9,11 @@ import {
 } from '../water-epanet-acceptance';
 
 describe('EPANET integrated M1-M4 engineering acceptance helpers', () => {
+  it('rejects tanks with zero storage range even when the initial level is within the bounds', () => {
+    const net = fromInp('[JUNCTIONS]\nJ1 100 5\n[RESERVOIRS]\nR1 200\n[TANKS]\nT1 100 0 0 0 5 0\n[PIPES]\nP1 R1 J1 1000 150 130 0 OPEN\nP2 J1 T1 100 150 130 0 OPEN\n[OPTIONS]\nUNITS LPS\n[END]');
+    expect(validate(net).some(message => message.includes('minimum < maximum'))).toBe(true);
+  });
+
   it('detects duplicate IDs, missing endpoints and disconnected nodes', () => {
     const result = validateEpanetNetwork(
       [{ id: 'R1', elevationM: 100, source: true }, { id: 'J1', elevationM: 90 }, { id: 'J1', elevationM: 90 }, { id: 'J2', elevationM: 85 }],
