@@ -112,7 +112,7 @@ export type HydraulicFinding = {
 /** Applies project-defined criteria to one solver snapshot; limits are never silently hardcoded. */
 export function assessHydraulicSnapshot(
   nodes: Array<{ id: string; pressureM: number }>,
-  links: Array<{ id: string; velocityMs: number; headlossM: number; lengthM?: number }>,
+  links: Array<{ id: string; kind?: 'pipe' | 'pump' | 'valve'; velocityMs: number; headlossM: number; lengthM?: number; status?: string }>,
   limits: HydraulicLimits,
 ): HydraulicFinding[] {
   const findings: HydraulicFinding[] = [];
@@ -125,6 +125,8 @@ export function assessHydraulicSnapshot(
     if (finite(limits.maxPressureM) && node.pressureM > limits.maxPressureM) findings.push({ severity: 'warning', code: 'PRESSURE_HIGH', elementId: node.id, actual: node.pressureM, limit: limits.maxPressureM, message: 'Pressure exceeds the configured maximum.' });
   }
   for (const link of links) {
+    if (link.kind && link.kind !== 'pipe') continue;
+    if (link.status?.toUpperCase() === 'CLOSED') continue;
     if (!finite(link.velocityMs) || !finite(link.headlossM)) {
       findings.push({ severity: 'error', code: 'RESULT_NONFINITE', elementId: link.id, actual: Number.NaN, limit: 0, message: 'Link velocity or headloss result is not finite.' });
       continue;

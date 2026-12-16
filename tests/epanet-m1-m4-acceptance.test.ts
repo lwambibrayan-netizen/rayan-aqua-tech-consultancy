@@ -46,6 +46,19 @@ describe('EPANET integrated M1-M4 engineering acceptance helpers', () => {
     expect(result.issues.map(issue => issue.code)).toEqual(expect.arrayContaining(['PIPE_LENGTH_INVALID', 'PIPE_DIAMETER_INVALID']));
   });
 
+  it('does not apply pipe velocity limits to pumps, valves or closed pipes', () => {
+    const findings = assessHydraulicSnapshot(
+      [],
+      [
+        { id: 'P-CLOSED', kind: 'pipe', velocityMs: 0, headlossM: 0, lengthM: 100, status: 'Closed' },
+        { id: 'PU1', kind: 'pump', velocityMs: 0, headlossM: 0, status: 'Open' },
+        { id: 'V1', kind: 'valve', velocityMs: 0, headlossM: 0, status: 'Open' },
+      ],
+      { minVelocityMs: 0.3, maxVelocityMs: 2, maxHeadlossMPerKm: 10 },
+    );
+    expect(findings).toHaveLength(0);
+  });
+
   it('converts EPANET pipe headloss gradients to total headloss while preserving valve loss and pump head gain', () => {
     expect(epanetHeadlossToTotalM(12)).toBe(12);
     expect(epanetHeadlossToTotalM(-15)).toBe(-15);
