@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react';
 import { assessPumpOperatingScenario, rankPumpOperatingScenarios, type PumpOperatingScenario } from './water-pump-optimization';
 import { assessModelCalibration, parseFieldObservationCsv, type CalibrationAssessment, type FieldObservation, type SimulatedObservation } from './water-model-calibration';
-type Props={simulation:any;pumpEfficiency:number;tariffKshPerKwh:number;minimumPressureM:number;maximumVelocityMs:number};
+type Props={simulation:any;pumpEfficiency:number;tariffKshPerKwh:number;minimumPressureM:number;maximumVelocityMs:number;onSaveAdvanced?:(data:unknown)=>Promise<void>};
 const panel:React.CSSProperties={border:'1px solid #dce7e2',borderRadius:12,padding:14,background:'#fff',marginTop:12};
 const field:React.CSSProperties={width:'100%',padding:8,border:'1px solid #d7e2df',borderRadius:8,fontSize:12};
 const button:React.CSSProperties={padding:'8px 11px',border:'1px solid #cbd9d4',borderRadius:8,background:'#f5f8f7',color:'#17434a',fontWeight:700,fontSize:12};
 const metricLabel=(metric:string)=>({pressureM:'Pressure (m)',flowLps:'Flow (L/s)',velocityMs:'Velocity (m/s)',tankLevelM:'Tank level (m)',chlorineMgL:'Chlorine (mg/L)',waterAgeHours:'Water age (h)'} as Record<string,string>)[metric]||metric;
-export default function EpanetAdvancedEngineeringPanel({simulation,pumpEfficiency,tariffKshPerKwh,minimumPressureM,maximumVelocityMs}:Props){
+export default function EpanetAdvancedEngineeringPanel({simulation,pumpEfficiency,tariffKshPerKwh,minimumPressureM,maximumVelocityMs,onSaveAdvanced}:Props){
  const [scenarioName,setScenarioName]=useState('Operating scenario'),[networkVolume,setNetworkVolume]=useState(''),[scenarios,setScenarios]=useState<PumpOperatingScenario[]>([]),[scenarioError,setScenarioError]=useState('');
+ const [saving,setSaving]=useState(false),[saveMessage,setSaveMessage]=useState('');
  const [csvName,setCsvName]=useState(''),[observations,setObservations]=useState<FieldObservation[]>([]),[csvErrors,setCsvErrors]=useState<string[]>([]),[simulationStart,setSimulationStart]=useState(''),[calibration,setCalibration]=useState<CalibrationAssessment|null>(null),[calibrationError,setCalibrationError]=useState('');
  const ranking=useMemo(()=>rankPumpOperatingScenarios(scenarios),[scenarios]);
  const saveScenario=()=>{
@@ -49,5 +50,6 @@ export default function EpanetAdvancedEngineeringPanel({simulation,pumpEfficienc
    {calibrationError?<p role="alert" style={{fontSize:11,color:'#b34840'}}>{calibrationError}</p>:null}
    {calibration?<div style={{marginTop:10}}><p style={{fontSize:11,color:'#176b58'}}>Matched {calibration.overall.matchedCount}; unmatched {calibration.overall.unmatchedCount}. Overall MAE: {calibration.overall.meanAbsoluteError?.toFixed(3)??'—'}; RMSE: {calibration.overall.rootMeanSquareError?.toFixed(3)??'—'}.</p><div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',fontSize:11}}><thead><tr>{['Metric','N','Bias','MAE','RMSE','MAPE','R²'].map(label=><th key={label} style={{textAlign:'left',padding:7,borderBottom:'1px solid #dce7e2'}}>{label}</th>)}</tr></thead><tbody>{calibration.statistics.map(stat=><tr key={stat.metric}><td style={{padding:7}}>{metricLabel(stat.metric)}</td><td>{stat.count}</td><td>{stat.bias.toFixed(3)}</td><td>{stat.meanAbsoluteError.toFixed(3)}</td><td>{stat.rootMeanSquareError.toFixed(3)}</td><td>{stat.meanAbsolutePercentageError?.toFixed(2)??'—'}</td><td>{stat.coefficientOfDetermination?.toFixed(3)??'—'}</td></tr>)}</tbody></table></div><p style={{fontSize:10,color:'#7a898b'}}>Residual = simulated minus observed. Parameter changes require engineer review and a new EPANET run.</p></div>:null}
   </div>
+  {onSaveAdvanced?<div style={{borderTop:'1px solid #e4ece8',paddingTop:10,marginTop:12}}><button type="button" style={button} disabled={saving||(!scenarios.length&&!observations.length)} onClick={async()=>{setSaving(true);setSaveMessage('');try{await onSaveAdvanced({scenarios,observations,calibration,savedAt:new Date().toISOString()});setSaveMessage('M5/M6 analysis saved with the EPANET project.');}catch(error){setSaveMessage(error instanceof Error?error.message:'Unable to save analysis.');}finally{setSaving(false);}}}>{saving?'Saving analysis…':'Save M5/M6 analysis to project'}</button>{saveMessage?<p role="status" style={{fontSize:11,color:saveMessage.includes('saved')?'#176b58':'#b34840'}}>{saveMessage}</p>:null}</div>:null}
  </section>;
 }
