@@ -22,7 +22,7 @@ export default function EpanetAdvancedEngineeringPanel({simulation,pumpEfficienc
   const failed=Array.isArray(simulation.acceptanceFindings)&&simulation.acceptanceFindings.some((finding:any)=>finding.severity==='error');
   const samples=pumps.map((pump:any)=>({pumpId:String(pump.id),timeSeconds:0,intervalSeconds:durationSeconds,flowLps:Number(pump.averageFlow)||0,headM:Number(pump.averageHead)||0,efficiencyPct:pumpEfficiency,tariffKshPerKwh:Number(scenarioTariff),isRunning:Number(pump.averageFlow)>0,epanetIntegratedEnergyKwh:Number(pump.energyKwh)||0,epanetPeakInputPowerKw:Number(pump.peakPowerKw)||0}));
   const candidate:PumpOperatingScenario={id:'scenario-'+(scenarios.length+1),label:scenarioName.trim()||'Scenario '+(scenarios.length+1),networkDeliveredVolumeM3:volume,samples,evidence:{minimumPressureM:minPressure,requiredMinimumPressureM:minimumPressureM,maximumVelocityMs:maxVelocity,permittedMaximumVelocityMs:maximumVelocityMs,tankLevelsWithinLimits:simulation.tankResults?.every((tank:any)=>tank.assessment==='PASS')??true,networkConnected:true,allAcceptanceChecksPass:!failed}};
-  assessPumpOperatingScenario(candidate);setScenarios(previous=>[...previous,candidate]);
+  setScenarios(previous=>[...previous,candidate]);
  };
  const runCalibration=()=>{
   setCalibrationError('');setCalibration(null);if(!observations.length){setCalibrationError('Import field observations from CSV first.');return;}if(!simulationStart){setCalibrationError('Enter the simulation start date and time corresponding to the field measurements.');return;}
