@@ -853,7 +853,8 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
         return;
       }
       if (activeDraftId) {
-        await saveLocalGisDraft(projectId, activeDraftId, drafts.find(row => row.draftId === activeDraftId)?.name || draftNameInput, data);
+        try { await saveLocalGisDraft(projectId, activeDraftId, drafts.find(row => row.draftId === activeDraftId)?.name || draftNameInput, data); }
+        catch { setMessage('Browser backup is unavailable; attempting the cloud save directly.'); }
         const response = await api.put('/api/projects/' + projectId + '/gis-drafts/' + activeDraftId, { data });
         const updated = response.data.draft;
         setDrafts(rows => rows.map(row => row.draftId === activeDraftId ? updated : row).sort((a,b) => String(b.updatedAt).localeCompare(String(a.updatedAt))));
@@ -894,7 +895,12 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
     if (serialized === lastSavedDataRef.current) return;
     const timer = window.setTimeout(async () => {
       try {
-        const local = await saveLocalGisDraft(projectId, activeDraftId, drafts.find(row => row.draftId === activeDraftId)?.name || draftNameInput, data);
+        let local: any = null;
+        try { local = await saveLocalGisDraft(projectId, activeDraftId, drafts.find(row => row.draftId === activeDraftId)?.name || draftNameInput, data); }
+        catch (storageError) {
+          if (activeDraftId.startsWith('local-')) throw storageError;
+          setMessage('Browser backup is unavailable; attempting cloud auto-save.');
+        }
         if (activeDraftId.startsWith('local-')) {
           lastSavedDataRef.current = serialized;
           setDrafts(rows => rows.map(row => row.draftId === activeDraftId ? { ...row, ...local, localOnly: true } : row));
@@ -912,7 +918,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
       }
     }, 1200);
     return () => window.clearTimeout(timer);
-  }, [features, activeDraftId, draftsLoaded, projectId]);
+  }, [features, rasterLayers, draftMetadata, activeDraftId, draftsLoaded, projectId]);
 
   return (
     <div className={"gis-workspace gis-ribbon-workspace"+(gisMaximized?" gis-maximized":"")+(gisMinimized?" gis-minimized":"")} data-gis-panel={gisRibbonPanel||"none"}>
