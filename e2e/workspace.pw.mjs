@@ -301,6 +301,12 @@ test('EPANET M1–M4 workspace runs full water-quality timesteps and exposes tim
   await acceptance.getByRole('button', { name: 'Insert all required gates as NOT RUN' }).click();
   await acceptance.getByRole('button', { name: 'Validate and build report' }).click();
   await expect(acceptance).toContainText('Acceptance status: INCOMPLETE');
+  const [htmlReport] = await Promise.all([page.waitForEvent('download'), acceptance.getByRole('button', { name: 'Download HTML report' }).click()]);
+  expect(htmlReport.suggestedFilename()).toMatch(/\\.html$/);
+  const [jsonEvidence] = await Promise.all([page.waitForEvent('download'), acceptance.getByRole('button', { name: 'Download JSON evidence' }).click()]);
+  expect(jsonEvidence.suggestedFilename()).toMatch(/\\.json$/);
+  const [csvEvidence] = await Promise.all([page.waitForEvent('download'), acceptance.getByRole('button', { name: 'Download CSV evidence' }).click()]);
+  expect(csvEvidence.suggestedFilename()).toMatch(/\\.csv$/);
 });
 
 async function prepareWorkspace(page, initialDrawing = null, initialDocuments = {}) {
