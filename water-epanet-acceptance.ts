@@ -121,7 +121,8 @@ export function assessHydraulicSnapshot(
       findings.push({ severity: 'error', code: 'RESULT_NONFINITE', elementId: link.id, actual: Number.NaN, limit: 0, message: 'Link velocity or headloss result is not finite.' });
       continue;
     }
-    if (finite(limits.minVelocityMs) && link.velocityMs >= 0 && link.velocityMs < limits.minVelocityMs) findings.push({ severity: 'warning', code: 'VELOCITY_LOW', elementId: link.id, actual: link.velocityMs, limit: limits.minVelocityMs, message: 'Velocity is below the configured minimum.' });
+    const velocityMagnitude = Math.abs(link.velocityMs);
+    if (finite(limits.minVelocityMs) && velocityMagnitude < limits.minVelocityMs) findings.push({ severity: 'warning', code: 'VELOCITY_LOW', elementId: link.id, actual: velocityMagnitude, limit: limits.minVelocityMs, message: 'Absolute velocity is below the configured minimum.' });
     if (finite(limits.maxVelocityMs) && Math.abs(link.velocityMs) > limits.maxVelocityMs) findings.push({ severity: 'warning', code: 'VELOCITY_HIGH', elementId: link.id, actual: Math.abs(link.velocityMs), limit: limits.maxVelocityMs, message: 'Absolute velocity exceeds the configured maximum.' });
     if (finite(limits.maxHeadlossMPerKm) && finite(link.lengthM) && link.lengthM > 0) {
       const gradient = Math.abs(link.headlossM) / link.lengthM * 1000;
@@ -138,9 +139,9 @@ export type WaterQualitySample = {
   chlorineMgL?: number;
   sourceTracePercent?: number;
 };
-export type WaterQualityLimits = { maxAgeHours?: number; minChlorineMgL?: number };
+export type WaterQualityLimits = { maxAgeHours?: number; minChlorineMgL?: number; minSourceTracePercent?: number };
 export type WaterQualityFinding = {
-  code: 'QUALITY_TIME_INVALID' | 'QUALITY_SAMPLE_MISSING' | 'WATER_AGE_HIGH' | 'CHLORINE_LOW' | 'SOURCE_TRACE_INVALID';
+  code: 'QUALITY_TIME_INVALID' | 'QUALITY_SAMPLE_MISSING' | 'WATER_AGE_HIGH' | 'CHLORINE_LOW' | 'SOURCE_TRACE_LOW' | 'SOURCE_TRACE_INVALID';
   nodeId: string;
   timeSeconds: number;
   actual?: number;
@@ -174,7 +175,10 @@ export function assessWaterQuality(
       if (!finite(sample.chlorineMgL) || sample.chlorineMgL < 0) findings.push({ code: 'QUALITY_TIME_INVALID', nodeId: sample.nodeId, timeSeconds: sample.timeSeconds, message: 'Chlorine concentration must be a non-negative finite value in mg/L.' });
       else if (finite(limits.minChlorineMgL) && sample.chlorineMgL < limits.minChlorineMgL) findings.push({ code: 'CHLORINE_LOW', nodeId: sample.nodeId, timeSeconds: sample.timeSeconds, actual: sample.chlorineMgL, limit: limits.minChlorineMgL, message: 'Chlorine residual is below the configured minimum.' });
     }
-    if (sample.sourceTracePercent !== undefined && (!finite(sample.sourceTracePercent) || sample.sourceTracePercent < 0 || sample.sourceTracePercent > 100)) findings.push({ code: 'SOURCE_TRACE_INVALID', nodeId: sample.nodeId, timeSeconds: sample.timeSeconds, actual: sample.sourceTracePercent, message: 'Source-tracing percentage must be between 0 and 100.' });
+    if (sample.sourceTracePercent !== undefined) {
+      if (!finite(sample.sourceTracePercent) || sample.sourceTracePercent < 0 || sample.sourceTracePercent > 100) findings.push({ code: 'SOURCE_TRACE_INVALID', nodeId: sample.nodeId, timeSeconds: sample.timeSeconds, actual: sample.sourceTracePercent, message: 'Source-tracing percentage must be between 0 and 100.' });
+      else if (finite(limits.minSourceTracePercent) && sample.sourceTracePercent < limits.minSourceTracePercent) findings.push({ code: 'SOURCE_TRACE_LOW', nodeId: sample.nodeId, timeSeconds: sample.timeSeconds, actual: sample.sourceTracePercent, limit: limits.minSourceTracePercent, message: 'Source contribution is below the configured minimum.' });
+    }
   }
   for (const nodeId of expectedNodeIds) {
     if (!samples.some(sample => sample.nodeId === nodeId)) findings.push({ code: 'QUALITY_SAMPLE_MISSING', nodeId, timeSeconds: 0, message: 'No water-quality sample was returned for this node.' });
