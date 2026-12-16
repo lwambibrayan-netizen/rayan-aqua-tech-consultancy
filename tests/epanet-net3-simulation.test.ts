@@ -14,6 +14,7 @@ describe('EPA Net3 seven-day EPANET solver benchmark', () => {
     const appInp = toInp(imported);
     expect(appInp).toContain('RA_DEMAND 1.34 1.94 1.46 1.44');
     expect(appInp).toMatch(/QUALITY TIMESTEP\s+0:05/);
+    expect(appInp).toMatch(/REPORT TIMESTEP\s+0:05/);
     const workspace = new Workspace();
     await workspace.loadModule();
     const project = new Project(workspace);
@@ -114,12 +115,14 @@ describe('EPA Net3 seven-day EPANET solver benchmark', () => {
       qualityOpen = true;
       project.initQ(InitHydOption.Save);
       let qualityPeriods = 0;
+      let qualityNodeSamples = 0;
       let lakeTrace = NaN;
       let qualityStep = Infinity;
       do {
         project.runQ();
         qualityPeriods += 1;
         lakeTrace = project.getNodeValue(sourceIndex, NodeProperty.Quality);
+        qualityNodeSamples += imported.nodes.filter(n=>Number.isFinite(project.getNodeValue(project.getNodeIndex(n.id),NodeProperty.Quality))).length;
         qualityStep = project.nextQ();
         if (qualityPeriods > 200000) throw new Error('Net3 source-tracing benchmark exceeded 200,000 periods');
       } while (qualityStep > 0);
@@ -129,6 +132,7 @@ describe('EPA Net3 seven-day EPANET solver benchmark', () => {
       // EN_nextQ advances to hydraulic events; EPANET performs quality routing internally at the configured 5-minute quality step.
       expect(qualityPeriods).toBe(2017);
       expect(qualityPeriods).toBe(hydraulicPeriods);
+      expect(qualityNodeSamples).toBe(imported.nodes.length * 2017);
       expect(Number.isFinite(lakeTrace)).toBe(true);
       expect(lakeTrace).toBeCloseTo(100, 3);
 
@@ -151,6 +155,7 @@ describe('EPA Net3 seven-day EPANET solver benchmark', () => {
         riverIntakePipe60FinalVelocityMps: sampleVelocity,
         tank1LevelRangeM: [minimumTankLevel, maximumTankLevel],
         qualityPeriods,
+        qualityNodeSamples,
         lakeTracePercent: lakeTrace
       }));
     } finally {
