@@ -196,9 +196,13 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
       if (!projectId || !(await projectOwned(projectId))) return fail('Project not found.', 404);
       const fileName = String(input.fileName ?? '');
       const fileBase64 = String(input.fileBase64 ?? '');
-      if (!fileName || !fileBase64 || fileBase64.length > 8500000) return fail('Choose a GIS file smaller than 6 MB.');
+      const uploadId = String(input.uploadId ?? '');
+      const chunkIndex = Number(input.chunkIndex ?? 0);
+      const totalChunks = Number(input.totalChunks ?? 1);
+      if (!fileName || !fileBase64 || fileBase64.length > 2200000) return fail('Choose a GIS file smaller than 50 MB and upload it in 1.5 MB chunks.');
+      if (!/^[a-f0-9]{32}$/.test(uploadId) || !Number.isInteger(chunkIndex) || !Number.isInteger(totalChunks) || totalChunks < 1 || totalChunks > 40 || chunkIndex < 0 || chunkIndex >= totalChunks) return fail('GIS upload session metadata is invalid.');
       try {
-        const result = await upstreamJson(new URL('/gis/import', service), { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` }, body: JSON.stringify({ fileName, fileBase64, userId, projectId }) });
+        const result = await upstreamJson(new URL('/gis/import', service), { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` }, body: JSON.stringify({ fileName, fileBase64, uploadId, chunkIndex, totalChunks, userId, projectId }) });
         return json(result);
       } catch (error) { return fail(error instanceof Error ? error.message : 'GIS file import failed.', 502); }
     }
