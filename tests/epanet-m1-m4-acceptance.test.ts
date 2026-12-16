@@ -31,15 +31,15 @@ describe('EPANET integrated M1-M4 engineering acceptance helpers', () => {
     const findings = assessHydraulicSnapshot(
       [{ id: 'J-LOW', pressureM: 8 }, { id: 'J-HIGH', pressureM: 75 }],
       [{ id: 'P-HIGH-V', velocityMs: 2.4, headlossM: 8, lengthM: 1000 }, { id: 'P-REVERSE-LOW-V', velocityMs: -0.1, headlossM: 1, lengthM: 1000 }],
-      { minPressureM: 15, maxPressureM: 60, maxVelocityMs: 2, maxHeadlossMPerKm: 5 },
+      { minPressureM: 15, maxPressureM: 60, minVelocityMs: 0.3, maxVelocityMs: 2, maxHeadlossMPerKm: 5 },
     );
     expect(findings.map(item => item.code)).toEqual(expect.arrayContaining(['PRESSURE_LOW', 'PRESSURE_HIGH', 'VELOCITY_HIGH', 'VELOCITY_LOW', 'HEADLOSS_HIGH']));
   });
 
   it('validates quality sample coverage and evaluates age/chlorine limits', () => {
     const findings = assessWaterQuality(
-      [{ timeSeconds: 3600, nodeId: 'J1', ageHours: 30, chlorineMgL: 0.05, sourceTracePercent: 101 }],
-      ['J1', 'J2'],
+      [{ timeSeconds: 3600, nodeId: 'J1', ageHours: 30, chlorineMgL: 0.05, sourceTracePercent: 20 }, { timeSeconds: 3600, nodeId: 'J2', sourceTracePercent: 101 }],
+      ['J1', 'J2', 'J3'],
       300,
       { maxAgeHours: 24, minChlorineMgL: 0.2, minSourceTracePercent: 80 },
     );
