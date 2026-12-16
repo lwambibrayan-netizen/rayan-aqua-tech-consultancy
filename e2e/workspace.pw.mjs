@@ -234,13 +234,13 @@ test('EPANET M1–M4 workspace runs full water-quality timesteps and exposes tim
   const qualitySeries = results.locator('summary').filter({ hasText: 'View water-quality time series' });
   await expect(qualitySeries).toHaveCount(1);
   await expect(qualitySeries).toContainText('retained samples');
-  await expect(page.locator('[data-epanet-region="advanced-engineering"]')).toBeVisible();
-  await expect(page.locator('[data-epanet-region="gis-overlay"]')).toBeVisible();
-  await expect(page.locator('[data-epanet-region="acceptance-report"]')).toBeVisible();
-  await expect(page.locator('[data-epanet-region="gis-overlay"]')).toContainText('Mapped items:');
+  await expect(epanet.locator('[data-epanet-region="advanced-engineering"]').first()).toBeVisible();
+  await expect(epanet.locator('[data-epanet-region="gis-overlay"]').first()).toBeVisible();
+  await expect(epanet.locator('[data-epanet-region="acceptance-report"]').first()).toBeVisible();
+  await expect(epanet.locator('[data-epanet-region="gis-overlay"]').first()).toContainText('Mapped items:');
   await expect(page.locator('[data-epanet-region="acceptance-report"]')).toContainText('M8 · Traceable engineering acceptance report');
 
-  const advanced = page.locator('[data-epanet-region="advanced-engineering"]');
+  const advanced = epanet.locator('[data-epanet-region="advanced-engineering"]').first();
   await expect(advanced.locator('input[type="number"]').first()).toHaveValue('18');
   const fieldStart = new Date();
   fieldStart.setSeconds(0, 0);
@@ -253,7 +253,7 @@ test('EPANET M1–M4 workspace runs full water-quality timesteps and exposes tim
   await advanced.getByRole('button', { name: 'Compare field observations with EPANET' }).click();
   await expect(advanced).toContainText('Matched 1; unmatched 0');
 
-  const acceptance = page.locator('[data-epanet-region="acceptance-report"]');
+  const acceptance = epanet.locator('[data-epanet-region="acceptance-report"]').first();
   await acceptance.getByLabel('Project ID').fill('E2E-PROJECT');
   await acceptance.getByLabel('Project name').fill('EPANET M5–M8 E2E');
   await acceptance.getByLabel('Model version').fill('test-v1');
