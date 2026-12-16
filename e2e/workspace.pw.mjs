@@ -1733,8 +1733,11 @@ test('OCCT TRIM removes the clicked segment and EXTEND reaches the selected boun
   await expect(viewport).toContainText('Specify the portion to remove');
   await canvas.click({position:{x:120,y:120}});
   await expect(viewport).toContainText('TRIM completed');
+  const expectedTrimBoundaryX=originalBoundary.points[0].x;
   await command.fill('QSAVE');await command.press('Enter');
-  await expect.poll(()=>workspace.getSavedDocument('drawing')?.shapes?.length??0,{timeout:30_000}).toBe(2);
+  // Shape count stays at two after TRIM, so waiting for count alone can read
+  // the pre-trim snapshot before the asynchronous project-save bridge updates.
+  await expect.poll(()=>workspace.getSavedDocument('drawing')?.shapes?.find(entity=>entity.id===originalTarget.id)?.points?.some(point=>Math.abs(point.x-expectedTrimBoundaryX)<1e-6)??false,{timeout:30_000}).toBe(true);
   let entities=workspace.getSavedDocument('drawing')?.shapes??[];
   expect(entities).toHaveLength(2);
   const boundary=entities.find(entity=>entity.id===originalBoundary.id);
