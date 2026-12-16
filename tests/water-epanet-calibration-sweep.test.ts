@@ -1,6 +1,7 @@
 import {describe,expect,it,vi} from 'vitest';
 import {applyCalibrationFactorToInp,runEpanetCalibrationSweep} from '../water-epanet-calibration-sweep';
 import type {FieldObservation} from '../water-model-calibration';
+import { runEpanetHydraulicSimulation } from '../water-epanet-runner';
 const start='2026-01-01T00:00:00Z';
 const inp='[JUNCTIONS]\nJ1 0 10\nJ2 0 5\n[DEMANDS]\nJ1 2 PAT1\n[RESERVOIRS]\nR1 100\n[PIPES]\nP1 R1 J1 100 150 100 0 OPEN\nP2 J1 J2 100 100 90 0 OPEN\n[OPTIONS]\nUNITS LPS\n[TIMES]\nDURATION 1:00\nHYDRAULIC TIMESTEP 1:00\n[END]';
 const observation:FieldObservation={observedAt:start,elementId:'J1',metric:'pressureM',value:38,unit:'m'};
@@ -32,8 +33,6 @@ describe('M6 solver-backed parameter calibration sweep',()=>{
   await expect(runEpanetCalibrationSweep(inp,[observation],{parameter:'demandMultiplier',metric:'pressureM',candidateFactors:[0],simulationStart:start})).rejects.toThrow(/positive finite/);
  });
 });
-
-import { runEpanetHydraulicSimulation } from '../water-epanet-runner';
 it('calibrates a candidate against a real OWA-EPANET hydraulic result',async()=>{
  const realInput=[
   '[JUNCTIONS]','J1 0 5','[RESERVOIRS]','R1 100',
