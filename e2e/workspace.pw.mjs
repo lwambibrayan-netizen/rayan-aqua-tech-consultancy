@@ -246,7 +246,7 @@ test('EPANET M1–M4 workspace runs full water-quality timesteps and exposes tim
   await advanced.locator('input[type="file"]').setInputFiles({
     name: 'field-observations.csv',
     mimeType: 'text/csv',
-    buffer: Buffer.from('timestamp,element_id,metric,value,unit\\n' + fieldStart.toISOString() + ',J1,pressureM,20,m\\n')
+    buffer: Buffer.from('timestamp,element_id,metric,value,unit\n' + fieldStart.toISOString() + ',J1,pressureM,20,m\n')
   });
   await advanced.getByLabel('Simulation start date and time').fill(fieldStart.toISOString().slice(0, 16));
   await advanced.getByRole('button', { name: 'Compare field observations with EPANET' }).click();
