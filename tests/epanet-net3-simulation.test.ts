@@ -53,7 +53,7 @@ describe('EPA Net3 seven-day EPANET solver benchmark', () => {
         hydraulicPeriods += 1;
         const nodeSamples = junctions.map(n => ({id:n.id,pressureM:project.getNodeValue(n.index,NodeProperty.Pressure)}));
         const tankSamples = tanks.map(t => ({id:t.id,levelM:project.getNodeValue(t.index,NodeProperty.Head)-t.elevation}));
-        const linkSamples = links.map(l => ({id:l.id,kind:l.kind,flowLps:project.getLinkValue(l.index,LinkProperty.Flow),...(l.kind==='pipe'?{velocityMps:project.getLinkValue(l.index,LinkProperty.Velocity),headlossM:epanetHeadlossToTotalM(project.getLinkValue(l.index,LinkProperty.Headloss),'pipe',l.length)}:{})}));
+        const linkSamples = links.map(l => ({id:l.id,kind:l.kind,flowLps:project.getLinkValue(l.index,LinkProperty.Flow),...(l.kind==='pipe'?{velocityMps:project.getLinkValue(l.index,LinkProperty.Velocity),headlossM:epanetHeadlossToTotalM(project.getLinkValue(l.index,LinkProperty.Headloss))}:{})}));
         const pressure = nodeSamples.find(n=>n.id==='101')?.pressureM ?? NaN;
         const representativePipe = linkSamples.find(l=>l.id==='60');
         const flow = representativePipe?.flowLps ?? NaN;

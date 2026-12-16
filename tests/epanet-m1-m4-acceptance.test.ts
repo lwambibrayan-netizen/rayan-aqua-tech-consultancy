@@ -47,10 +47,9 @@ describe('EPANET integrated M1-M4 engineering acceptance helpers', () => {
   });
 
   it('converts EPANET pipe headloss gradients to total headloss while preserving valve loss and pump head gain', () => {
-    expect(epanetHeadlossToTotalM(12, 'pipe', 250)).toBe(3);
-    expect(epanetHeadlossToTotalM(12, 'valve')).toBe(12);
-    expect(epanetHeadlossToTotalM(-15, 'pump')).toBe(-15);
-    expect(epanetHeadlossToTotalM(12, 'pipe', 0)).toBeNaN();
+    expect(epanetHeadlossToTotalM(12)).toBe(12);
+    expect(epanetHeadlossToTotalM(-15)).toBe(-15);
+    expect(epanetHeadlossToTotalM(Number.NaN)).toBeNaN();
   });
 
   it('flags pressure, velocity and headloss against explicit project criteria', () => {
