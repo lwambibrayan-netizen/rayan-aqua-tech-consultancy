@@ -31,6 +31,7 @@ const escapeHtml=(value:unknown)=>String(value??'').replace(/[&<>"']/g,char=>({'
 export function buildEngineeringAcceptanceReport(input:EngineeringAcceptanceInput):EngineeringAcceptanceReport {
  const required=['projectId','projectName','modelVersion','modelFingerprint','sourceCommit','epanetEngineVersion','generatedAt'] as const;
  for(const field of required)if(!String(input[field]??'').trim())throw new Error('Acceptance report requires '+field+'.');
+ if(!/^[0-9a-f]{7,40}$/i.test(input.sourceCommit))throw new Error('sourceCommit must be a Git commit SHA containing 7–40 hexadecimal characters.');
  const ids=new Set<string>();
  input.evidence.forEach(item=>{
   if(!item.id.trim()||ids.has(item.id))throw new Error('Evidence IDs must be non-empty and unique.');
@@ -38,6 +39,7 @@ export function buildEngineeringAcceptanceReport(input:EngineeringAcceptanceInpu
   if(!REQUIRED_ENGINEERING_GATES.includes(item.category))throw new Error('Evidence record contains an unknown acceptance category.');
   if(!['passed','failed','not_run'].includes(item.status))throw new Error('Evidence record contains an invalid status.');
   if(!item.title.trim()||!item.source.trim()||!item.recordedAt.trim()||!item.details.trim())throw new Error('Every evidence record requires a title, source, timestamp and details.');
+  if(!Number.isFinite(Date.parse(item.recordedAt)))throw new Error('Evidence recordedAt must be a valid date/time.');
  });
  const categories=new Set(input.evidence.filter(item=>item.status==='passed').map(item=>item.category));
  const missingCategories=REQUIRED_ENGINEERING_GATES.filter(category=>!categories.has(category));
@@ -46,7 +48,7 @@ export function buildEngineeringAcceptanceReport(input:EngineeringAcceptanceInpu
  const notRun=input.evidence.filter(item=>item.status==='not_run').length;
  const status:EngineeringAcceptanceReport['status']=failed?'FAIL':missingCategories.length||notRun?'INCOMPLETE':'PASS';
  return {
-  reportId:[input.projectId,input.modelVersion,input.sourceCommit.slice(0,12),input.generatedAt].join('-'),
+  reportId:[input.projectId,input.modelVersion,input.sourceCommit.slice(0,12),input.generatedAt].join('-').replace(/[^A-Za-z0-9._-]/g,'-'),
   projectId:input.projectId,projectName:input.projectName,modelVersion:input.modelVersion,
   modelFingerprint:input.modelFingerprint,sourceCommit:input.sourceCommit,
   epanetEngineVersion:input.epanetEngineVersion,generatedAt:input.generatedAt,

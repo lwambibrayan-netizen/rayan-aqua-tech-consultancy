@@ -27,6 +27,10 @@ describe('M8 traceable engineering acceptance report',()=>{
   expect(html).toContain('Engineering sign-off required.');
   expect(html).toContain('does not certify the design');
  });
+ it('rejects invalid source commit identifiers and evidence timestamps',()=>{
+  expect(()=>buildEngineeringAcceptanceReport({...input,sourceCommit:'not-a-sha'})).toThrow(/Git commit SHA/);
+  expect(()=>buildEngineeringAcceptanceReport({...input,evidence:evidence.map((item,index)=>index===0?{...item,recordedAt:'not-a-date'}:item)})).toThrow(/valid date/);
+ });
  it('only emits safe HTTP(S) artifact links in the HTML report',()=>{
   const records=evidence.map(item=>item.category==='hydraulic_reference'?{...item,artifactUrl:'javascript:alert(1)'}:item);
   const html=renderEngineeringAcceptanceHtml(buildEngineeringAcceptanceReport({...input,evidence:records}));
