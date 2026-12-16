@@ -45,7 +45,8 @@ export function validateEpanetNetwork(
     if (!node.id?.trim()) issues.push({ severity: 'error', code: 'NODE_ID_EMPTY', message: 'A node has an empty ID.' });
     else if (nodeIds.has(node.id)) issues.push({ severity: 'error', code: 'NODE_ID_DUPLICATE', elementId: node.id, message: 'Duplicate node ID.' });
     nodeIds.add(node.id);
-    if (node.elevationM !== undefined && !finite(node.elevationM)) issues.push({ severity: 'error', code: 'NODE_ELEVATION_INVALID', elementId: node.id, message: 'Node elevation must be finite metres.' });
+    if (node.elevationM === undefined) issues.push({ severity: 'error', code: 'NODE_ELEVATION_MISSING', elementId: node.id, message: 'Node elevation is required in metres.' });
+    else if (!finite(node.elevationM)) issues.push({ severity: 'error', code: 'NODE_ELEVATION_INVALID', elementId: node.id, message: 'Node elevation must be finite metres.' });
     if (node.demandLps !== undefined && (!finite(node.demandLps) || node.demandLps < 0)) issues.push({ severity: 'error', code: 'NODE_DEMAND_INVALID', elementId: node.id, message: 'Junction demand must be a finite non-negative value in L/s.' });
   }
   const adjacency = new Map<string, Set<string>>(nodes.map(node => [node.id, new Set<string>()]));
