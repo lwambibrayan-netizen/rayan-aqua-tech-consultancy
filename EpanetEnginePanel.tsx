@@ -17,7 +17,7 @@ type NR={id:string;pressure:number;minPressure:number;maxPressure:number;head:nu
 type LR={id:string;kind:string;flow:number;velocity:number;minVelocity:number;maxVelocity:number;headloss:number;status:string;capacityLps?:number;capacityUtilizationPct?:number};
 type PumpEnergy={id:string;averageFlow:number;averageHead:number;averagePowerKw:number;peakPowerKw:number;energyKwh:number;simulatedCost:number;projectedDailyCost:number};
 type LeakResult={id:string;coefficient:number;averageFlowLps:number;peakFlowLps:number;volumeM3:number};
-type QualityResult={mode:'chemical'|'age'|'trace';units:string;periods:number;nodes:Array<{id:string;minimum:number;maximum:number;average:number;current:number}>};
+type QualityResult={mode:'chemical'|'age'|'trace';units:string;periods:number;nodes:Array<{id:string;minimum:number;maximum:number;average:number;current:number}>;samples:Array<{timeSeconds:number;nodeId:string;value:number}>;samplesTruncated:boolean};
 type TankResult={id:string;level:number;minimumLevel:number;maximumLevel:number;minAllowed:number;maxAllowed:number;assessment:'PASS'|'FAIL'};
 type HydraulicSnapshot={timeHours:number;nodes:Array<{id:string;pressure:number}>;tanks?:Array<{id:string;level:number}>;links:Array<{id:string;kind:string;flow:number;velocity:number;headloss:number;status:string}>};
 type Sim={at:string;periods:number;nodes:NR[];links:LR[];tankResults?:TankResult[];snapshots?:HydraulicSnapshot[];report:string;suggestions:string[];nodeHeads?:Record<string,number>;pumpEnergy?:PumpEnergy[];pumpEfficiency?:number;energyTariff?:number;operatingHoursPerDay?:number;simulationHours?:number;leakage?:{totalAverageLps:number;totalPeakLps:number;totalVolumeM3:number;emitters:LeakResult[]};waterQuality?:QualityResult;acceptanceFindings?:Array<HydraulicFinding|WaterQualityFinding>;solverDiagnostics?:string[]};
@@ -254,17 +254,17 @@ export default function EpanetEnginePanel({projectTitle,initialData,gisFeatures=
    const waterMode=net.settings.qualityMode||'none';let waterQuality:QualityResult|undefined;
    if(waterMode!=='none'){
     m.openQ();qopen=true;m.initQ(InitHydOption.Save);
-    const qStats:Record<string,{min:number;max:number;sum:number;count:number;current:number}>={};net.nodes.forEach(n=>{qStats[n.id]={min:Infinity,max:-Infinity,sum:0,count:0,current:0}});
+    const qStats:Record<string,{min:number;max:number;sum:number;count:number;current:number}>={};net.nodes.forEach(n=>{qStats[n.id]={min:Infinity,max:-Infinity,sum:0,count:0,current:0}});const qualitySeries:Array<{timeSeconds:number;nodeId:string;value:number}>=[];let qualitySeriesTruncated=false;const qualitySeriesLimit=250000;
     let qPeriods=0,qdt=Infinity,qualityElapsedSeconds=0;const qualityStepSeconds=Math.max(1,(net.settings.qualityStepMinutes??5)*60);
     do{
      m.runQ();qPeriods++;const qualitySamples:Array<{timeSeconds:number;nodeId:string;ageHours?:number;chlorineMgL?:number;sourceTracePercent?:number}>=[];
-     net.nodes.forEach(n=>{const value=m!.getNodeValue(m!.getNodeIndex(n.id),NodeProperty.Quality),a=qStats[n.id];if(Number.isFinite(value)){a.min=Math.min(a.min,value);a.max=Math.max(a.max,value);a.sum+=value;a.count++;a.current=value;qualitySamples.push({timeSeconds:qualityElapsedSeconds,nodeId:n.id,...(waterMode==='age'?{ageHours:value}:waterMode==='chemical'?{chlorineMgL:value}:{sourceTracePercent:value})})}});
+     net.nodes.forEach(n=>{const value=m!.getNodeValue(m!.getNodeIndex(n.id),NodeProperty.Quality),a=qStats[n.id];if(Number.isFinite(value)){a.min=Math.min(a.min,value);a.max=Math.max(a.max,value);a.sum+=value;a.count++;a.current=value;if(qualitySeries.length<qualitySeriesLimit)qualitySeries.push({timeSeconds:qualityElapsedSeconds,nodeId:n.id,value});else qualitySeriesTruncated=true;qualitySamples.push({timeSeconds:qualityElapsedSeconds,nodeId:n.id,...(waterMode==='age'?{ageHours:value}:waterMode==='chemical'?{chlorineMgL:value}:{sourceTracePercent:value})})}});
      acceptanceFindings.push(...assessWaterQuality(qualitySamples,net.nodes.map(n=>n.id),qualityStepSeconds,{maxAgeHours:net.settings.maxWaterAgeHours,minChlorineMgL:net.settings.qualityMinResidual,minSourceTracePercent:net.settings.minSourceContributionPct}));
      qdt=m.stepQ();if(qdt>0)qualityElapsedSeconds+=qdt;if(qPeriods>200000)throw new Error('Water-quality simulation exceeded 200,000 quality steps. Increase the quality timestep.');
     }while(qdt>0);
     m.closeQ();qopen=false;
     const qNodes=net.nodes.map(n=>{const a=qStats[n.id];return {id:n.id,minimum:Number.isFinite(a.min)?a.min:0,maximum:Number.isFinite(a.max)?a.max:0,average:a.count?a.sum/a.count:0,current:a.current}});
-    waterQuality={mode:waterMode,units:waterMode==='chemical'?(net.settings.qualityUnits||'Chlorine')+' (mg/L)':waterMode==='age'?'hours':'% contribution from trace source',periods:qPeriods,nodes:qNodes};
+    waterQuality={mode:waterMode,units:waterMode==='chemical'?(net.settings.qualityUnits||'Chlorine')+' (mg/L)':waterMode==='age'?'hours':'% contribution from trace source',periods:qPeriods,nodes:qNodes,samples:qualitySeries,samplesTruncated:qualitySeriesTruncated};
    }
    m.close();opened=false;
    const report=String(ws.readFile('rayan-report.rpt','utf8')??''),solverDiagnostics=report.split(/\r?\n/).map(line=>line.trim()).filter(line=>/WARNING|UNBALANCED|UNABLE TO SOLVE|FAILED TO CONVERGE|CONVERGENCE/i.test(line)),nodes=Object.values(nr),links=Object.values(lr),eff=net.settings.pumpEfficiency??75,tariff=net.settings.energyTariff??30,operatingHours=net.settings.operatingHoursPerDay??12;
