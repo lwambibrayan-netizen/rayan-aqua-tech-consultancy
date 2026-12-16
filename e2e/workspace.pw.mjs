@@ -241,6 +241,7 @@ test('EPANET M1–M4 workspace runs full water-quality timesteps and exposes tim
   await expect(page.locator('[data-epanet-region="acceptance-report"]')).toContainText('M8 · Traceable engineering acceptance report');
 
   const advanced = page.locator('[data-epanet-region="advanced-engineering"]');
+  await expect(advanced.locator('input[type="number"]').first()).toHaveValue('18');
   const fieldStart = new Date();
   fieldStart.setSeconds(0, 0);
   await advanced.locator('input[type="file"]').setInputFiles({
