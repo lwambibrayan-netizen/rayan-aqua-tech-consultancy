@@ -212,7 +212,7 @@ test('EPANET M1–M4 workspace runs full water-quality timesteps and exposes tim
     '[OPTIONS]', 'UNITS LPS', 'HEADLOSS H-W', 'QUALITY AGE',
     '[TIMES]', 'DURATION 1:00', 'HYDRAULIC TIMESTEP 1:00', 'QUALITY TIMESTEP 0:05', 'REPORT TIMESTEP 1:00',
     '[END]', ''
-  ].join('\\n');
+  ].join('\n');
   await page.locator('input[type="file"][accept*=".inp"]').setInputFiles({
     name: 'm1-m4-water-age.inp',
     mimeType: 'text/plain',
