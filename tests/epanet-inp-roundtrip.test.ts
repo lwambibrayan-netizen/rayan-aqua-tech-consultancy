@@ -11,7 +11,7 @@ describe('EPANET INP exchange',()=>{
     expect(validate(network).join(' ')).toContain('reaction coefficients must be finite');
   });
   it('converts US pump POWER ratings from horsepower to kilowatts',()=>{
-    const inp='[JUNCTIONS]\\nJ1 100 5\\n[RESERVOIRS]\\nR1 200\\n[PUMPS]\\nPU1 R1 J1 POWER 100\\n[OPTIONS]\\nUNITS GPM\\n[END]';
+    const inp='[JUNCTIONS]\nJ1 100 5\n[RESERVOIRS]\nR1 200\n[PUMPS]\nPU1 R1 J1 POWER 100\n[OPTIONS]\nUNITS GPM\n[END]';
     const imported=fromInp(inp);
     expect(imported.links.find(l=>l.id==='PU1')?.pumpPower).toBeCloseTo(74.5699872,6);
     expect(toInp(imported)).toContain('PU1 R1 J1 POWER 74.5699872');
