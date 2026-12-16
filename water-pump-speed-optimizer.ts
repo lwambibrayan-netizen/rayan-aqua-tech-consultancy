@@ -15,7 +15,7 @@ export type PumpSpeedCandidate = {
   energyKwh: number; costKsh: number; deliveredVolumeM3: number;
   specificEnergyKwhPerM3: number | null; peakInputPowerKw: number;
   minimumPressureM: number | null; maximumPressureM: number | null;
-  maximumVelocityMs: number | null; engine: string;
+  maximumVelocityMs: number | null; tankLevelsWithinLimits: boolean; engine: string;
 };
 export type PumpSpeedSweepResult = {
   pumpId: string; candidates: PumpSpeedCandidate[];
@@ -68,13 +68,15 @@ async function evaluateCandidate(input: string, options: PumpSpeedSweepOptions, 
   const results = output.results;
   const junctionIds = new Set(sectionRows(candidateInput, 'JUNCTIONS').map(row => row[0]));
   const pipeIds = new Set(sectionRows(candidateInput, 'PIPES').map(row => row[0]));
+  const tanks = sectionRows(candidateInput, 'TANKS').map(row => ({id:row[0],elevation:Number(row[1]),minimum:Number(row[3]),maximum:Number(row[4])}));
   const pumps = pumpTopologies(candidateInput);
   if (!pumps.some(pump => pump.id.toUpperCase() === options.pumpId.toUpperCase())) throw new Error('Pump ' + options.pumpId + ' was not found in the EPANET [PUMPS] section.');
   if (!junctionIds.size) throw new Error('Pump optimisation requires at least one [JUNCTIONS] row.');
   if (!results.length) throw new Error('EPANET returned no hydraulic results for speed ' + speed + '.');
   let energyKwh = 0, deliveredVolumeM3 = 0, peakInputPowerKw = 0;
-  let minimumPressureM = Infinity, maximumPressureM = -Infinity, maximumVelocityMs = 0;
+  let minimumPressureM = Infinity, maximumPressureM = -Infinity, maximumVelocityMs = 0, tankLevelsWithinLimits = true;
   const issues: string[] = [];
+  results.forEach(frame=>tanks.forEach(tank=>{const node=frame.nodes.find(item=>item.id===tank.id);if(!node||!finite(node.headM)||!finite(tank.elevation)||!finite(tank.minimum)||!finite(tank.maximum)){tankLevelsWithinLimits=false;return;}const level=node.headM-tank.elevation;if(level<tank.minimum-1e-8||level>tank.maximum+1e-8)tankLevelsWithinLimits=false;}));
   for (let index = 0; index < results.length - 1; index++) {
     const frame = results[index], next = results[index + 1];
     const dt = next.timeSeconds - frame.timeSeconds;
@@ -107,6 +109,7 @@ async function evaluateCandidate(input: string, options: PumpSpeedSweepOptions, 
   if (!finite(minimumPressureM) || minimumPressureM + 1e-8 < options.minimumPressureM) issues.push('Minimum junction pressure is below the required limit or unavailable.');
   if (options.maximumPressureM !== undefined && (!finite(maximumPressureM) || maximumPressureM - 1e-8 > options.maximumPressureM)) issues.push('Maximum junction pressure exceeds the permitted limit or is unavailable.');
   if (!finite(maximumVelocityMs) || maximumVelocityMs - 1e-8 > options.maximumVelocityMs) issues.push('Maximum pipe velocity exceeds the permitted limit or is unavailable.');
+  if (!tankLevelsWithinLimits) issues.push('One or more tank levels violate their configured minimum/maximum operating limits.');
   if (deliveredVolumeM3 <= 0) issues.push('EPANET produced no positive junction-demand volume.');
   if (energyKwh <= 0) issues.push('EPANET produced no positive pump energy for this candidate.');
   const costKsh = energyKwh * options.tariffKshPerKwh;
@@ -117,6 +120,7 @@ async function evaluateCandidate(input: string, options: PumpSpeedSweepOptions, 
     minimumPressureM: finite(minimumPressureM) ? minimumPressureM : null,
     maximumPressureM: finite(maximumPressureM) ? maximumPressureM : null,
     maximumVelocityMs: finite(maximumVelocityMs) ? maximumVelocityMs : null,
+    tankLevelsWithinLimits,
     engine: output.engine,
   };
 }
