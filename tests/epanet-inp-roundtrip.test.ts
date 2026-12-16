@@ -10,6 +10,20 @@ describe('EPANET INP exchange',()=>{
     network.settings.qualityMinResidual=0.2;network.settings.qualityBulkReaction=Number.NaN;
     expect(validate(network).join(' ')).toContain('reaction coefficients must be finite');
   });
+  it('converts US wall reaction coefficients by reaction order and preserves per-pipe overrides',()=>{
+    const base='[JUNCTIONS]\\nJ1 100 5\\n[RESERVOIRS]\\nR1 200\\n[PIPES]\\nP1 R1 J1 1000 6 100 0 OPEN\\n[OPTIONS]\\nUNITS GPM\\nQUALITY Chlorine mg/L\\n[REACTIONS]\\nORDER BULK 2\\nORDER WALL 0\\nORDER TANK 1\\nGLOBAL BULK -0.5\\nGLOBAL WALL -1\\nWALL P1 -0.5\\n[END]';
+    const imported=fromInp(base);
+    expect(imported.settings.qualityWallOrder).toBe(0);
+    expect(imported.settings.qualityBulkOrder).toBe(2);
+    expect(imported.settings.qualityTankOrder).toBe(1);
+    expect(imported.settings.qualityWallReaction).toBeCloseTo(-1/Math.pow(0.3048,2),6);
+    expect(imported.inpExtras?.REACTIONS?.some(line=>line.includes('WALL P1 '+String(-0.5/Math.pow(0.3048,2))))).toBe(true);
+    const exported=toInp(imported);
+    expect(exported).toContain('ORDER WALL 0');
+    expect(exported).toContain('ORDER BULK 2');
+    expect(exported).toContain('GLOBAL WALL '+String(-1/Math.pow(0.3048,2)));
+  });
+
   it('converts US customary emitter coefficients using psi pressure units',()=>{
     const inp='[JUNCTIONS]\nJ1 100 0\\n[RESERVOIRS]\\nR1 200\\n[PIPES]\\nP1 R1 J1 1000 6 100 0 OPEN\\n[EMITTERS]\\nJ1 1\\n[OPTIONS]\\nUNITS GPM\\nEMITTER EXPONENT 0.5\\n[END]';
     const imported=fromInp(inp);
