@@ -220,6 +220,8 @@ test('M5 pump-speed optimiser runs multiple real EPANET candidates and ranks fea
   await epanet.getByRole('tab', { name: 'Home' }).click();
   await epanet.getByRole('button', { name: 'Run', exact: true }).click();
   await expect(epanet.locator('[data-epanet-region="results"]')).toHaveCount(1, { timeout: 90_000 });
+  await epanet.getByRole('tab', { name: 'Pumps' }).click();
+  await epanet.getByRole('button', { name: 'Pump optimisation' }).click();
   const advanced = epanet.locator('[data-epanet-region="advanced-engineering"]').first();
   await expect(advanced).toBeVisible();
   await expect(advanced.getByLabel('Pump')).toHaveValue('PU1');
@@ -270,13 +272,36 @@ test('EPANET M1–M4 workspace runs full water-quality timesteps and exposes tim
   // The Results ribbon opens a modal overlay; close it before interacting with engineering panels beneath it.
   await epanet.getByRole('button', { name: 'Close panel' }).click();
   await expect(epanet).toHaveAttribute('data-popup', 'none');
-  await expect(epanet.locator('[data-epanet-region="advanced-engineering"]').first()).toBeVisible();
-  await expect(epanet.locator('[data-epanet-region="gis-overlay"]').first()).toBeVisible();
-  await expect(epanet.locator('[data-epanet-region="acceptance-report"]').first()).toBeVisible();
-  await expect(epanet.locator('[data-epanet-region="gis-overlay"]').first()).toContainText('Mapped items:');
-  await expect(page.locator('[data-epanet-region="acceptance-report"]')).toContainText('M8 · Traceable engineering acceptance report');
 
+  await epanet.getByRole('tab', { name: 'Pumps' }).click();
+  await epanet.getByRole('button', { name: 'Pump optimisation' }).click();
   const advanced = epanet.locator('[data-epanet-region="advanced-engineering"]').first();
+  await expect(advanced).toBeVisible();
+  await epanet.getByRole('button', { name: 'Close panel' }).click();
+
+  await epanet.getByRole('tab', { name: 'Calibration' }).click();
+  await epanet.getByRole('button', { name: 'Field calibration' }).click();
+  await expect(advanced).toBeVisible();
+  await expect(advanced).toContainText('Field calibration');
+  await epanet.getByRole('button', { name: 'Close panel' }).click();
+
+  await epanet.getByRole('tab', { name: 'Integration' }).click();
+  await epanet.getByRole('button', { name: 'GIS/CAD overlays' }).click();
+  const gisOverlay = epanet.locator('[data-epanet-region="gis-overlay"]').first();
+  await expect(gisOverlay).toBeVisible();
+  await expect(gisOverlay).toContainText('Mapped items:');
+  await epanet.getByRole('button', { name: 'Close panel' }).click();
+
+  await epanet.getByRole('tab', { name: 'Reporting' }).click();
+  await epanet.getByRole('button', { name: 'Acceptance report' }).click();
+  const acceptance = epanet.locator('[data-epanet-region="acceptance-report"]').first();
+  await expect(acceptance).toBeVisible();
+  await expect(acceptance).toContainText('M8 · Traceable engineering acceptance report');
+  await epanet.getByRole('button', { name: 'Close panel' }).click();
+
+  await epanet.getByRole('tab', { name: 'Calibration' }).click();
+  await epanet.getByRole('button', { name: 'Field calibration' }).click();
+  await expect(advanced).toBeVisible();
   await expect(advanced.locator('input[type="number"]').first()).toHaveValue('18');
   const fieldStart = new Date();
   fieldStart.setSeconds(0, 0);
