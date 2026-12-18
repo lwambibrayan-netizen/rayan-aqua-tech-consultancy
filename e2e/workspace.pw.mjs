@@ -196,9 +196,44 @@ test('OCCT PLOT exports the current model as a paper-space SVG download', async 
   await expect(viewport).toContainText('SVG sheet exported',{timeout:30_000});
 });
 
-test('EPANET M1–M4 workspace runs full water-quality timesteps and exposes time-series results', async ({ page }) => {
+test('M5 pump-speed optimiser runs multiple real EPANET candidates and ranks feasible speeds', async ({ page }) => {
   test.setTimeout(180_000);
   await prepareWorkspace(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: /Projects/ }).first().click();
+  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
+  await page.getByRole('button', { name: /Engineering tools/ }).click();
+  const inp = [
+    '[TITLE]', 'M5 pump-speed optimisation browser model',
+    '[JUNCTIONS]', 'J1 0 10',
+    '[RESERVOIRS]', 'R1 10',
+    '[PUMPS]', 'PU1 R1 J1 HEAD PC1',
+    '[CURVES]', 'PC1 0 30', 'PC1 10 25', 'PC1 20 15',
+    '[OPTIONS]', 'UNITS LPS', 'HEADLOSS H-W',
+    '[TIMES]', 'DURATION 1:00', 'HYDRAULIC TIMESTEP 1:00', 'REPORT TIMESTEP 1:00',
+    '[END]', ''
+  ].join('\n');
+  await page.locator('input[type="file"][accept*=".inp"]').setInputFiles({
+    name: 'm5-pump-speed.inp', mimeType: 'text/plain', buffer: Buffer.from(inp)
+  });
+  const epanet = page.locator('.ra-epanet-workspace');
+  await epanet.getByRole('tab', { name: 'Home' }).click();
+  await epanet.getByRole('button', { name: 'Run', exact: true }).click();
+  await expect(epanet.locator('[data-epanet-region="results"]')).toHaveCount(1, { timeout: 90_000 });
+  await epanet.getByRole('tab', { name: 'Pumps' }).click();
+  await epanet.getByRole('button', { name: 'Pump optimisation' }).click();
+  const advanced = epanet.locator('[data-epanet-region="advanced-engineering"]').first();
+  await expect(advanced).toBeVisible();
+  await expect(advanced.getByLabel('Pump')).toHaveValue('PU1');
+  await advanced.getByRole('button', { name: 'Run EPANET pump-speed optimisation' }).click();
+  await expect(advanced).toContainText('Recommended speed: 0.7', { timeout: 90_000 });
+  await expect(advanced).toContainText('Energy (kWh)');
+  await expect(advanced).toContainText('Demand volume (m³)');
+});
+
+test('EPANET M1–M4 workspace runs full water-quality timesteps and exposes time-series results', async ({ page }) => {
+  test.setTimeout(180_000);
+  const workspace = await prepareWorkspace(page);
   await page.goto('/');
   await page.getByRole('button', { name: /Projects/ }).first().click();
   await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
@@ -234,6 +269,77 @@ test('EPANET M1–M4 workspace runs full water-quality timesteps and exposes tim
   const qualitySeries = results.locator('summary').filter({ hasText: 'View water-quality time series' });
   await expect(qualitySeries).toHaveCount(1);
   await expect(qualitySeries).toContainText('retained samples');
+  // The Results ribbon opens a modal overlay; close it before interacting with engineering panels beneath it.
+  await epanet.getByRole('button', { name: 'Close panel' }).click();
+  await expect(epanet).toHaveAttribute('data-popup', 'none');
+
+  await epanet.getByRole('tab', { name: 'Pumps' }).click();
+  await epanet.getByRole('button', { name: 'Pump optimisation' }).click();
+  const advanced = epanet.locator('[data-epanet-region="advanced-engineering"]').first();
+  await expect(advanced).toBeVisible();
+  await epanet.getByRole('button', { name: 'Close panel' }).click();
+
+  await epanet.getByRole('tab', { name: 'Calibration' }).click();
+  await epanet.getByRole('button', { name: 'Field calibration' }).click();
+  await expect(advanced).toBeVisible();
+  await expect(advanced).toContainText('Field calibration');
+  await epanet.getByRole('button', { name: 'Close panel' }).click();
+
+  await epanet.getByRole('tab', { name: 'Integration' }).click();
+  await epanet.getByRole('button', { name: 'GIS/CAD overlays' }).click();
+  const gisOverlay = epanet.locator('[data-epanet-region="gis-overlay"]').first();
+  await expect(gisOverlay).toBeVisible();
+  await expect(gisOverlay).toContainText('Mapped items:');
+  await epanet.getByRole('button', { name: 'Close panel' }).click();
+
+  await epanet.getByRole('tab', { name: 'Reporting' }).click();
+  await epanet.getByRole('button', { name: 'Acceptance report' }).click();
+  const acceptance = epanet.locator('[data-epanet-region="acceptance-report"]').first();
+  await expect(acceptance).toBeVisible();
+  await expect(acceptance).toContainText('Traceable engineering acceptance report');
+  await epanet.getByRole('button', { name: 'Close panel' }).click();
+
+  await epanet.getByRole('tab', { name: 'Calibration' }).click();
+  await epanet.getByRole('button', { name: 'Field calibration' }).click();
+  await expect(advanced).toBeVisible();
+  await expect(advanced.locator('input[type="number"]').first()).toHaveValue('18');
+  const fieldStart = new Date();
+  fieldStart.setSeconds(0, 0);
+  await advanced.locator('input[type="file"]').setInputFiles({
+    name: 'field-observations.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('timestamp,element_id,metric,value,unit\n' + fieldStart.toISOString() + ',J1,pressureM,20,m\n')
+  });
+  await advanced.getByLabel('Simulation start date and time').fill(fieldStart.toISOString().slice(0, 16));
+  await advanced.getByRole('button', { name: 'Compare field observations with EPANET' }).click();
+  await expect(advanced).toContainText('Matched 1; unmatched 0');
+  await advanced.getByLabel('Candidate multipliers').fill('1');
+  await advanced.getByRole('button', { name: 'Run EPANET calibration sweep' }).click();
+  await expect(advanced).toContainText('Recommended multiplier: 1');
+
+  await epanet.getByRole('tab', { name: 'Reporting' }).click();
+  await epanet.getByRole('button', { name: 'Acceptance report' }).click();
+  await expect(acceptance).toBeVisible();
+  await acceptance.getByLabel('Project ID').fill('E2E-PROJECT');
+  await acceptance.getByLabel('Project name').fill('EPANET M5–M8 E2E');
+  await acceptance.getByLabel('Model version').fill('test-v1');
+  await acceptance.getByLabel('Model fingerprint / checksum').fill('sha256:e2e-fixture');
+  await acceptance.getByLabel('Source commit SHA').fill('abcdef0123456789');
+  await acceptance.getByRole('button', { name: 'Insert all required gates as NOT RUN' }).click();
+  await acceptance.getByRole('button', { name: 'Validate and build report' }).click();
+  await expect(acceptance).toContainText('Acceptance status: INCOMPLETE');
+  const [htmlReport] = await Promise.all([page.waitForEvent('download'), acceptance.getByRole('button', { name: 'Download HTML report' }).click()]);
+  expect(htmlReport.suggestedFilename()).toMatch(/\.html$/);
+  const [jsonEvidence] = await Promise.all([page.waitForEvent('download'), acceptance.getByRole('button', { name: 'Download JSON evidence' }).click()]);
+  expect(jsonEvidence.suggestedFilename()).toMatch(/\.json$/);
+  const [csvEvidence] = await Promise.all([page.waitForEvent('download'), acceptance.getByRole('button', { name: 'Download CSV evidence' }).click()]);
+  expect(csvEvidence.suggestedFilename()).toMatch(/\.csv$/);
+  await expect.poll(() => workspace.getSavedDocument('hydraulic')?.network?.acceptanceReport?.status).toBe('INCOMPLETE');
+  await page.reload();
+  await page.getByRole('button', { name: /Projects/ }).first().click();
+  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
+  await page.getByRole('button', { name: /Engineering tools/ }).click();
+  await expect(page.locator('[data-epanet-region="acceptance-report"]')).toContainText('Acceptance status: INCOMPLETE');
 });
 
 async function prepareWorkspace(page, initialDrawing = null, initialDocuments = {}) {

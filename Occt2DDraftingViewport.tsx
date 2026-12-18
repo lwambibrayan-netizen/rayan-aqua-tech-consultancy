@@ -619,6 +619,13 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     // prompt answers (for example CIRCLE > 2P / 3P), not new commands.
     // A recognised command still cancels/replaces the current session.
     const activeDrawingSession = aquaSessionRef.current;
+    // 2P and 3P are CIRCLE prompt keywords, not standalone commands. Route them
+    // to the active circle session before command-alias resolution so an alias
+    // collision can never advance CIRCLE to its radius prompt accidentally.
+    if (activeDrawingSession?.command.id === 'circle' && activeDrawingSession.stepIndex === 0 && /^(2P|3P)$/i.test(input)) {
+      advanceDrawingCommand(input);
+      return;
+    }
     if (activeDrawingSession && !resolveAquaCadCommand(name) && !/^(ESC|CANCEL)$/i.test(name)) {
       advanceDrawingCommand(input);
       return;
