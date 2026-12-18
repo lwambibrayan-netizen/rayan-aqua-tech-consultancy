@@ -2637,7 +2637,7 @@ test('EPANET Send to AquaCAD transfers network geometry, hydraulic properties an
   const viewport = shell.locator('#vp [data-aquacad-occt-viewport="true"]');
   const command = shell.locator('#ci');
   await expect(viewport).toContainText('OCCT kernel ready', { timeout: 90_000 });
-  await expect(viewport).toContainText(/Synchronized saved EPANET network into CAD: 3 network objects and 1 hydraulic result timestep/,{timeout:30_000});
+  await expect(page.getByText(/Synchronized saved EPANET network into CAD: 3 network objects and 1 hydraulic result timestep/)).toBeVisible({timeout:30_000});
 
   await command.fill('QSAVE');
   await command.press('Enter');
