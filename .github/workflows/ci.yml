@@ -2,9 +2,9 @@ name: RayanAqua CI
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, "feature/**"]
   push:
-    branches: [main, "repair/**", "feature/**", "integration/**"]
+    branches: [main, "repair/**", "feature/**", "integration/**", "fix/**"]
 
 permissions:
   contents: read
