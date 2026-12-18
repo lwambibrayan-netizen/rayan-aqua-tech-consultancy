@@ -2599,3 +2599,57 @@ test('OCCT XREF imports SVG vector underlays into the external-reference lifecyc
   await expect(viewport).toContainText('detached.');
   await expect.poll(()=>workspace.getSavedDocument('drawing')?.occtDocumentStore?.services?.xrefs?.length??-1,{timeout:30_000}).toBe(0);
 });
+
+
+test('EPANET Send to AquaCAD transfers network geometry, hydraulic properties and simulation results', async ({ page }) => {
+  test.setTimeout(180_000);
+  const workspace = await prepareWorkspace(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: /Projects/ }).first().click();
+  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
+  await page.getByRole('button', { name: /Engineering tools/ }).click();
+
+  const inp = [
+    '[TITLE]', 'EPANET to AquaCAD transfer acceptance model',
+    '[JUNCTIONS]', 'J1 20 5',
+    '[RESERVOIRS]', 'R1 100',
+    '[PIPES]', 'P1 R1 J1 1000 150 130 0 OPEN',
+    '[OPTIONS]', 'UNITS LPS', 'HEADLOSS H-W',
+    '[TIMES]', 'DURATION 1:00', 'HYDRAULIC TIMESTEP 1:00', 'REPORT TIMESTEP 1:00',
+    '[COORDINATES]', 'R1 0 0', 'J1 1000 0',
+    '[END]', ''
+  ].join('\\n');
+  await page.locator('input[type="file"][accept*=".inp"]').setInputFiles({
+    name: 'epanet-to-aquacad.inp',
+    mimeType: 'text/plain',
+    buffer: Buffer.from(inp)
+  });
+
+  const epanet = page.locator('.ra-epanet-workspace');
+  await expect(epanet).toBeVisible();
+  await epanet.getByRole('tab', { name: 'Home' }).click();
+  await epanet.getByRole('button', { name: 'Run', exact: true }).click();
+  await expect(epanet.locator('[data-epanet-region="results"]')).toBeVisible({ timeout: 90_000 });
+  await epanet.getByRole('button', { name: 'Send to AquaCAD' }).click();
+
+  await expect(page.locator('.aquacad-standalone-workspace')).toBeVisible({ timeout: 30_000 });
+  const shell = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const viewport = shell.locator('#vp [data-aquacad-occt-viewport="true"]');
+  const command = shell.locator('#ci');
+  await expect(viewport).toContainText('OCCT kernel ready', { timeout: 90_000 });
+  await expect(viewport).toContainText(/Synchronized saved EPANET network into CAD: 3 network objects and 1 hydraulic result timestep/,{timeout:30_000});
+
+  await command.fill('QSAVE');
+  await command.press('Enter');
+  await expect.poll(() => workspace.getSavedDocument('drawing')?.waterCad?.components?.length ?? 0,{timeout:30_000}).toBe(3);
+  const cadNetwork = workspace.getSavedDocument('drawing').waterCad;
+  expect(cadNetwork.components.map(component => component.id)).toEqual(expect.arrayContaining(['R1','J1','P1']));
+  const pipe = cadNetwork.components.find(component => component.id === 'P1');
+  expect(pipe.properties.internalDiameterMm).toBe(150);
+  expect(pipe.properties.hydraulicLengthM).toBe(1000);
+  expect(pipe.fromNodeId).toBe('R1');
+  expect(pipe.toNodeId).toBe('J1');
+  expect(workspace.getSavedDocument('drawing').hydraulicResultSeries.length).toBeGreaterThan(0);
+  expect(workspace.getSavedDocument('drawing').hydraulicResults.nodes.length).toBeGreaterThan(0);
+  expect(workspace.getSavedDocument('hydraulic').inp).toContain('[PIPES]');
+});
