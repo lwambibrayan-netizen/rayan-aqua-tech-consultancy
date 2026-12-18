@@ -3009,7 +3009,48 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
   });
 
   function executeCadAction(action: CadToolAction, toolLabel = '') {
-    // In 2D, activate the native KJDraw tool/command surface before the
+    // The production 2D engine is OCCT. Route drafting commands into its
+    // viewport-owned command interpreter; the legacy React SVG handlers below
+    // are not connected to the active OCCT document.
+    if (cadEngineMode === 'occt' && view === '2d') {
+      const label = toolLabel.trim().toUpperCase().replace(/\\s+/g, ' ');
+      const modifyCommands: Record<string,string> = {
+        MOVE:'MOVE', COPY:'COPY', ROTATE:'ROTATE', MIRROR:'MIRROR', SCALE:'SCALE',
+        STRETCH:'STRETCH', TRIM:'TRIM', EXTEND:'EXTEND', FILLET:'FILLET',
+        CHAMFER:'CHAMFER', OFFSET:'OFFSET', 'RECTANGULAR ARRAY':'ARRAY',
+        ARRAY:'ARRAY', 'POLAR ARRAY':'POLARARRAY', 'PATH ARRAY':'PATHARRAY',
+        BREAK:'BREAK', EXPLODE:'EXPLODE', JOIN:'JOIN', 'EDIT POLYLINE':'PEDIT',
+        LENGTHEN:'LENGTHEN', DIVIDE:'DIVIDE', 'MEASURE: LENGTH':'MEASUREPATH',
+        'MEASURE: DISTANCE':'MEASURE', 'MEASURE: AREA':'AREA',
+      };
+      const commands: Partial<Record<CadToolAction,string>> = {
+        'draw-line':'LINE','draw-polyline':'PLINE','draw-polygon':'POLYGON',
+        'draw-spline':'SPLINE','draw-revision-cloud':'REVISIONCLOUD',
+        'draw-rectangle':'RECTANG','draw-circle':'CIRCLE','draw-ellipse':'ELLIPSE',
+        'draw-arc':'ARC','select':'SELECT','erase':'ERASE','undo':'U','redo':'REDO',
+        'pan':'PAN','zoom-extents':'ZE','toggle-osnap':'OSNAP','toggle-grid':'GRID',
+        'toggle-ortho':'ORTHO','toggle-polar':'POLAR','text':'TEXT','leader':'LEADER',
+      };
+      let command = commands[action];
+      if (action === 'dimension') {
+        command = label.includes('ALIGNED') ? 'DAL' : label.includes('ANGULAR') ? 'DAN'
+          : label.includes('RADIUS') ? 'DRA' : label.includes('DIAMETER') ? 'DDI' : 'DLI';
+      }
+      if (action === 'open-modify') command = modifyCommands[label];
+      if (action === 'open-annotate') command = label.includes('TEXT') ? 'MTEXT'
+        : label.includes('LEADER') ? 'LEADER' : label.includes('ANGULAR') ? 'DAN'
+        : label.includes('RADIUS') ? 'DRA' : label.includes('DIAMETER') ? 'DDI'
+        : label.includes('ALIGNED') ? 'DAL' : 'DLI';
+      if (action === 'open-insert') command = 'INSERT';
+      if (command) {
+        const frame = v3FrameRef.current?.contentWindow;
+        if (!frame) { setMessage('AquaCAD OCCT viewport is not ready; command was not started.'); return; }
+        frame.postMessage({ type: 'AQUACAD_CADCRAFT_COMMAND', text: command }, window.location.origin);
+        setMessage('OCCT ' + command + ' command sent to the active drawing.');
+        return;
+      }
+    }
+    // In KJDraw comparison mode, activate the native KJDraw tool/command surface before the
     // legacy AquaCAD SVG handlers. Interactive commands are entered into the
     // mounted KJDraw command line; direct edits use the typed editor API.
     const nativeEditor = view === '2d' ? kjdrawEditorRef.current : null;
