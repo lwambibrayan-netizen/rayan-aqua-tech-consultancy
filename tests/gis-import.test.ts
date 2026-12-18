@@ -40,6 +40,20 @@ describe('GIS file import parsing', () => {
     await expect(parseGisImportFile(file)).rejects.toThrow(/projected Easting\/Northing/);
   });
 
+  it('accepts Arc 1960 / UTM 36S Easting and Northing when the CRS is explicitly selected', async () => {
+    const file = new File(['Asset,Easting (m),Northing (m)\nMain,550000,9630000\n'], 'survey-36s.csv');
+    const rows = await parseGisImportFile(file, 'EPSG:21036');
+    expect(rows[0].geometry.coordinates).toEqual([550000, 9630000]);
+    expect(rows[0].properties.__sourceCrs).toBe('EPSG:21036');
+  });
+
+  it('accepts WGS 84 / UTM 36S X/Y coordinates when the CRS is explicitly selected', async () => {
+    const file = new File(['Name,X,Y\nJ1,550000,9630000\n'], 'xy-36s.csv');
+    const rows = await parseGisImportFile(file, 'EPSG:32736');
+    expect(rows[0].geometry.coordinates).toEqual([550000, 9630000]);
+    expect(rows[0].properties.__sourceCrs).toBe('EPSG:32736');
+  });
+
   it('accepts Arc 1960 / UTM 37S Easting and Northing when the CRS is explicitly selected', async () => {
     const file = new File(['Asset,Easting (m),Northing (m),Diameter_mm\nMain,550000,9630000,200\n'], 'survey.csv');
     const rows = await parseGisImportFile(file, 'EPSG:21037');

@@ -150,6 +150,26 @@ describe('AquaCAD staged command interpreter', () => {
     expect(advanceAquaCadCommand(step.session,'0.25')).toMatchObject({status:'complete',commandId:'chamfer',values:{selection:['poly-1'],cornerIndex:2,distance:0.25}});
   });
 
+  it('keeps CIRCLE 2P and 3P options in the active centre-point prompt', () => {
+    for (const mode of ['2P', '3P'] as const) {
+      let step = advanceAquaCadCommand(beginAquaCadCommand('CIRCLE'), mode);
+      expect(step).toMatchObject({ status: 'prompt' });
+      if (step.status !== 'prompt') throw new Error('Expected first circle construction point.');
+      step = advanceAquaCadCommand(step.session, mode === '2P' ? '0,0' : '10,0');
+      expect(step).toMatchObject({ status: 'prompt' });
+      if (step.status !== 'prompt') throw new Error('Expected another circle construction point.');
+      step = advanceAquaCadCommand(step.session, mode === '2P' ? '4,0' : '12,0');
+      if (mode === '2P') {
+        expect(step).toMatchObject({ status: 'complete', commandId: 'circle', values: { _circleMode: '2P' } });
+      } else {
+        expect(step).toMatchObject({ status: 'prompt' });
+        if (step.status !== 'prompt') throw new Error('Expected third circle construction point.');
+        step = advanceAquaCadCommand(step.session, '11,1');
+        expect(step).toMatchObject({ status: 'complete', commandId: 'circle', values: { _circleMode: '3P' } });
+      }
+    }
+  });
+
   it('cancels the active command without producing a drawing operation', () => {
     expect(advanceAquaCadCommand(beginAquaCadCommand('MOVE'),'ESC')).toEqual({status:'cancelled'});
   });

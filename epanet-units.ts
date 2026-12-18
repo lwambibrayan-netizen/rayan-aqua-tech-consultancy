@@ -6,6 +6,7 @@ export type EpanetUnitFactors = {
   pipeDiameterToMm: number;
   tankVolumeToM3: number;
   pressureToM: number;
+  powerToKw: number;
 };
 
 const FLOW_TO_LPS: Record<EpanetFlowUnit, number> = {
@@ -38,9 +39,16 @@ export function getEpanetUnitFactors(rawUnit: string): EpanetUnitFactors {
     tankVolumeToM3: US_UNITS.has(unit) ? 0.028316846592 : 1,
     // EPANET US customary pressure settings are psi, not feet of head.
     pressureToM: US_UNITS.has(unit) ? 0.7032496149 : 1,
+    powerToKw: US_UNITS.has(unit) ? 0.745699872 : 1,
   };
 }
 
-export function convertEmitterCoefficient(value: number, flowToLps: number, headToM: number, exponent = 0.5): number {
-  return value * flowToLps / Math.pow(headToM, exponent);
+export function convertEmitterCoefficient(value: number, flowToLps: number, pressureToM: number, exponent = 0.5): number {
+  return value * flowToLps / Math.pow(pressureToM, exponent);
+}
+
+/** Converts US wall-reaction coefficients to SI: ft/day -> m/day (first order), or mass/ft²/day -> mass/m²/day (zero order). */
+export function convertWallReactionCoefficient(value: number, lengthToM: number, order: 0 | 1 = 1): number {
+  if (!Number.isFinite(value) || !Number.isFinite(lengthToM) || lengthToM <= 0) throw new Error('Wall reaction coefficient and length conversion factor must be finite, with a positive length factor.');
+  return order === 0 ? value / Math.pow(lengthToM, 2) : value * lengthToM;
 }

@@ -3,15 +3,18 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { InitHydOption, LinkProperty, NodeProperty, Project, Workspace } from 'epanet-js';
 import { fromInp, toInp } from '../EpanetEnginePanel';
+import { epanetHeadlossToTotalM } from '../water-epanet-acceptance';
 
 describe('EPA Net3 seven-day EPANET solver benchmark', () => {
   it('solves the imported-and-exported Net3 model hydraulically and traces source water for 168 hours', async () => {
     const source = readFileSync(resolve(process.cwd(), 'tests/fixtures/Net3.inp'), 'utf8');
     const imported = fromInp(source);
+    imported.settings.reportStep = (imported.settings.qualityStepMinutes ?? 5) / 60;
     expect(imported.settings.demandPattern.split(/[\\s,]+/).filter(Boolean).map(Number)).toEqual(expect.arrayContaining([1.34, 1.94, 1.46, 1.44]));
     const appInp = toInp(imported);
     expect(appInp).toContain('RA_DEMAND 1.34 1.94 1.46 1.44');
     expect(appInp).toMatch(/QUALITY TIMESTEP\s+0:05/);
+    expect(appInp).toMatch(/REPORT TIMESTEP\s+0:05/);
     const workspace = new Workspace();
     await workspace.loadModule();
     const project = new Project(workspace);
@@ -30,7 +33,7 @@ describe('EPA Net3 seven-day EPANET solver benchmark', () => {
       const sourceIndex = project.getNodeIndex('Lake');
       const junctions = imported.nodes.filter(n => n.kind === 'J').map(n => ({id:n.id,index:project.getNodeIndex(n.id)}));
       const tanks = imported.nodes.filter(n => n.kind === 'T').map(n => ({id:n.id,index:project.getNodeIndex(n.id),elevation:n.elevation}));
-      const links = imported.links.map(l => ({id:l.id,kind:l.kind,index:project.getLinkIndex(l.id)}));
+      const links = imported.links.map(l => ({id:l.id,kind:l.kind,length:l.length,index:project.getLinkIndex(l.id)}));
       let hydraulicPeriods = 0;
       let elapsedSeconds = 0;
       let finitePressureSamples = 0;
@@ -45,14 +48,14 @@ describe('EPA Net3 seven-day EPANET solver benchmark', () => {
       let sampleFlow = NaN;
       let sampleVelocity = NaN;
       let dt = Infinity;
-      const hourlySamples: Array<{timeHours:number;nodes:Array<{id:string;pressureM:number}>;tanks:Array<{id:string;levelM:number}>;links:Array<{id:string;kind:string;flowLps:number;velocityMps?:number}>}> = [];
+      const hourlySamples: Array<{timeHours:number;nodes:Array<{id:string;pressureM:number}>;tanks:Array<{id:string;levelM:number}>;links:Array<{id:string;kind:string;flowLps:number;velocityMps?:number;headlossM?:number;status?:number}>}> = [];
 
       do {
         project.runH();
         hydraulicPeriods += 1;
         const nodeSamples = junctions.map(n => ({id:n.id,pressureM:project.getNodeValue(n.index,NodeProperty.Pressure)}));
         const tankSamples = tanks.map(t => ({id:t.id,levelM:project.getNodeValue(t.index,NodeProperty.Head)-t.elevation}));
-        const linkSamples = links.map(l => ({id:l.id,kind:l.kind,flowLps:project.getLinkValue(l.index,LinkProperty.Flow),...(l.kind==='pipe'?{velocityMps:project.getLinkValue(l.index,LinkProperty.Velocity)}:{})}));
+        const linkSamples = links.map(l => ({id:l.id,kind:l.kind,flowLps:project.getLinkValue(l.index,LinkProperty.Flow),...(l.kind==='pipe'?{velocityMps:project.getLinkValue(l.index,LinkProperty.Velocity),headlossM:epanetHeadlossToTotalM(project.getLinkValue(l.index,LinkProperty.Headloss)),status:project.getLinkValue(l.index,LinkProperty.Status)}:{})}));
         const pressure = nodeSamples.find(n=>n.id==='101')?.pressureM ?? NaN;
         const representativePipe = linkSamples.find(l=>l.id==='60');
         const flow = representativePipe?.flowLps ?? NaN;
@@ -92,7 +95,7 @@ describe('EPA Net3 seven-day EPANET solver benchmark', () => {
       project.closeH();
       hydraulicsOpen = false;
 
-      expect(hydraulicPeriods).toBeGreaterThanOrEqual(168);
+      expect(hydraulicPeriods).toBeGreaterThanOrEqual(2017);
       expect(elapsedSeconds).toBe(168 * 60 * 60);
       expect(finitePressureSamples).toBe(hydraulicPeriods);
       expect(positivePressureSamples).toBeGreaterThan(0);
@@ -112,12 +115,14 @@ describe('EPA Net3 seven-day EPANET solver benchmark', () => {
       qualityOpen = true;
       project.initQ(InitHydOption.Save);
       let qualityPeriods = 0;
+      let qualityNodeSamples = 0;
       let lakeTrace = NaN;
       let qualityStep = Infinity;
       do {
         project.runQ();
         qualityPeriods += 1;
         lakeTrace = project.getNodeValue(sourceIndex, NodeProperty.Quality);
+        qualityNodeSamples += imported.nodes.filter(n=>Number.isFinite(project.getNodeValue(project.getNodeIndex(n.id),NodeProperty.Quality))).length;
         qualityStep = project.nextQ();
         if (qualityPeriods > 200000) throw new Error('Net3 source-tracing benchmark exceeded 200,000 periods');
       } while (qualityStep > 0);
@@ -125,8 +130,9 @@ describe('EPA Net3 seven-day EPANET solver benchmark', () => {
       qualityOpen = false;
 
       // EN_nextQ advances to hydraulic events; EPANET performs quality routing internally at the configured 5-minute quality step.
+      expect(qualityPeriods).toBeGreaterThanOrEqual(2017);
       expect(qualityPeriods).toBe(hydraulicPeriods);
-      expect(qualityPeriods).toBeGreaterThanOrEqual(168);
+      expect(qualityNodeSamples).toBe(imported.nodes.length * qualityPeriods);
       expect(Number.isFinite(lakeTrace)).toBe(true);
       expect(lakeTrace).toBeCloseTo(100, 3);
 
@@ -149,6 +155,7 @@ describe('EPA Net3 seven-day EPANET solver benchmark', () => {
         riverIntakePipe60FinalVelocityMps: sampleVelocity,
         tank1LevelRangeM: [minimumTankLevel, maximumTankLevel],
         qualityPeriods,
+        qualityNodeSamples,
         lakeTracePercent: lakeTrace
       }));
     } finally {

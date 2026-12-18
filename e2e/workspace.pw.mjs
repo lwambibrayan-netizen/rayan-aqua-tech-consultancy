@@ -1,8 +1,52 @@
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { deflateRawSync } from 'node:zlib';
 
 const userId = '00000000-0000-4000-8000-000000000001';
 const projectId = '00000000-0000-4000-8000-000000000002';
+
+function crc32(buffer) {
+  let crc = 0xffffffff;
+  for (const byte of buffer) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function makeKmz(kml) {
+  const name = Buffer.from('doc.kml');
+  const data = Buffer.from(kml);
+  const compressed = deflateRawSync(data);
+  const checksum = crc32(data);
+  const local = Buffer.alloc(30 + name.length);
+  local.writeUInt32LE(0x04034b50, 0);
+  local.writeUInt16LE(20, 4);
+  local.writeUInt16LE(8, 8);
+  local.writeUInt32LE(checksum, 14);
+  local.writeUInt32LE(compressed.length, 18);
+  local.writeUInt32LE(data.length, 22);
+  local.writeUInt16LE(name.length, 26);
+  name.copy(local, 30);
+  const central = Buffer.alloc(46 + name.length);
+  central.writeUInt32LE(0x02014b50, 0);
+  central.writeUInt16LE(20, 4);
+  central.writeUInt16LE(20, 6);
+  central.writeUInt16LE(8, 10);
+  central.writeUInt32LE(checksum, 16);
+  central.writeUInt32LE(compressed.length, 20);
+  central.writeUInt32LE(data.length, 24);
+  central.writeUInt16LE(name.length, 28);
+  name.copy(central, 46);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(1, 8);
+  end.writeUInt16LE(1, 10);
+  end.writeUInt32LE(central.length, 12);
+  end.writeUInt32LE(local.length + compressed.length, 16);
+  return Buffer.concat([local, name.length ? compressed : compressed, central, end]);
+}
+
 const user = {
   id: userId,
   aud: 'authenticated',
@@ -194,6 +238,152 @@ test('OCCT PLOT exports the current model as a paper-space SVG download', async 
   ]);
   expect(download.suggestedFilename()).toMatch(/aquacad-.*\.svg$/);
   await expect(viewport).toContainText('SVG sheet exported',{timeout:30_000});
+});
+
+test('M5 pump-speed optimiser runs multiple real EPANET candidates and ranks feasible speeds', async ({ page }) => {
+  test.setTimeout(180_000);
+  await prepareWorkspace(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: /Projects/ }).first().click();
+  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
+  await page.getByRole('button', { name: /Engineering tools/ }).click();
+  const inp = [
+    '[TITLE]', 'M5 pump-speed optimisation browser model',
+    '[JUNCTIONS]', 'J1 0 10',
+    '[RESERVOIRS]', 'R1 10',
+    '[PUMPS]', 'PU1 R1 J1 HEAD PC1',
+    '[CURVES]', 'PC1 0 30', 'PC1 10 25', 'PC1 20 15',
+    '[OPTIONS]', 'UNITS LPS', 'HEADLOSS H-W',
+    '[TIMES]', 'DURATION 1:00', 'HYDRAULIC TIMESTEP 1:00', 'REPORT TIMESTEP 1:00',
+    '[END]', ''
+  ].join('\n');
+  await page.locator('input[type="file"][accept*=".inp"]').setInputFiles({
+    name: 'm5-pump-speed.inp', mimeType: 'text/plain', buffer: Buffer.from(inp)
+  });
+  const epanet = page.locator('.ra-epanet-workspace');
+  await epanet.getByRole('tab', { name: 'Home' }).click();
+  await epanet.getByRole('button', { name: 'Run', exact: true }).click();
+  await expect(epanet.locator('[data-epanet-region="results"]')).toHaveCount(1, { timeout: 90_000 });
+  await epanet.getByRole('tab', { name: 'Pumps' }).click();
+  await epanet.getByRole('button', { name: 'Pump optimisation' }).click();
+  const advanced = epanet.locator('[data-epanet-region="advanced-engineering"]').first();
+  await expect(advanced).toBeVisible();
+  await expect(advanced.getByLabel('Pump')).toHaveValue('PU1');
+  await advanced.getByRole('button', { name: 'Run EPANET pump-speed optimisation' }).click();
+  await expect(advanced).toContainText('Recommended speed: 0.7', { timeout: 90_000 });
+  await expect(advanced).toContainText('Energy (kWh)');
+  await expect(advanced).toContainText('Demand volume (m³)');
+});
+
+test('EPANET M1–M4 workspace runs full water-quality timesteps and exposes time-series results', async ({ page }) => {
+  test.setTimeout(180_000);
+  const workspace = await prepareWorkspace(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: /Projects/ }).first().click();
+  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
+  await page.getByRole('button', { name: /Engineering tools/ }).click();
+
+  const inp = [
+    '[TITLE]', 'M1-M4 browser acceptance model',
+    '[JUNCTIONS]', 'J1 20 5',
+    '[RESERVOIRS]', 'R1 100',
+    '[PIPES]', 'P1 R1 J1 1000 150 130 0 OPEN',
+    '[OPTIONS]', 'UNITS LPS', 'HEADLOSS H-W', 'QUALITY AGE',
+    '[TIMES]', 'DURATION 1:00', 'HYDRAULIC TIMESTEP 1:00', 'QUALITY TIMESTEP 0:05', 'REPORT TIMESTEP 1:00',
+    '[END]', ''
+  ].join('\n');
+  await page.locator('input[type="file"][accept*=".inp"]').setInputFiles({
+    name: 'm1-m4-water-age.inp',
+    mimeType: 'text/plain',
+    buffer: Buffer.from(inp)
+  });
+
+  const epanet = page.locator('.ra-epanet-workspace');
+  await expect(epanet).toBeVisible();
+  await epanet.getByRole('tab', { name: 'Home' }).click();
+  await epanet.getByRole('button', { name: 'Run', exact: true }).click();
+  await expect(epanet.locator('[data-epanet-region="results"]')).toHaveCount(1, { timeout: 90_000 });
+  await epanet.getByRole('tab', { name: 'Output' }).click();
+  await epanet.getByRole('button', { name: 'Results', exact: true }).click();
+
+  const results = page.locator('[data-epanet-region="results"]');
+  await expect(results).toBeVisible({ timeout: 90_000 });
+  await expect(results).toContainText('Water quality results · native EPANET solver');
+  await expect(results).toContainText(/quality periods/);
+  const qualitySeries = results.locator('summary').filter({ hasText: 'View water-quality time series' });
+  await expect(qualitySeries).toHaveCount(1);
+  await expect(qualitySeries).toContainText('retained samples');
+  // The Results ribbon opens a modal overlay; close it before interacting with engineering panels beneath it.
+  await epanet.getByRole('button', { name: 'Close panel' }).click();
+  await expect(epanet).toHaveAttribute('data-popup', 'none');
+
+  await epanet.getByRole('tab', { name: 'Pumps' }).click();
+  await epanet.getByRole('button', { name: 'Pump optimisation' }).click();
+  const advanced = epanet.locator('[data-epanet-region="advanced-engineering"]').first();
+  await expect(advanced).toBeVisible();
+  await epanet.getByRole('button', { name: 'Close panel' }).click();
+
+  await epanet.getByRole('tab', { name: 'Calibration' }).click();
+  await epanet.getByRole('button', { name: 'Field calibration' }).click();
+  await expect(advanced).toBeVisible();
+  await expect(advanced).toContainText('Field calibration');
+  await epanet.getByRole('button', { name: 'Close panel' }).click();
+
+  await epanet.getByRole('tab', { name: 'Integration' }).click();
+  await epanet.getByRole('button', { name: 'GIS/CAD overlays' }).click();
+  const gisOverlay = epanet.locator('[data-epanet-region="gis-overlay"]').first();
+  await expect(gisOverlay).toBeVisible();
+  await expect(gisOverlay).toContainText('Mapped items:');
+  await epanet.getByRole('button', { name: 'Close panel' }).click();
+
+  await epanet.getByRole('tab', { name: 'Reporting' }).click();
+  await epanet.getByRole('button', { name: 'Acceptance report' }).click();
+  const acceptance = epanet.locator('[data-epanet-region="acceptance-report"]').first();
+  await expect(acceptance).toBeVisible();
+  await expect(acceptance).toContainText('Traceable engineering acceptance report');
+  await epanet.getByRole('button', { name: 'Close panel' }).click();
+
+  await epanet.getByRole('tab', { name: 'Calibration' }).click();
+  await epanet.getByRole('button', { name: 'Field calibration' }).click();
+  await expect(advanced).toBeVisible();
+  await expect(advanced.locator('input[type="number"]').first()).toHaveValue('18');
+  const fieldStart = new Date();
+  fieldStart.setSeconds(0, 0);
+  await advanced.locator('input[type="file"]').setInputFiles({
+    name: 'field-observations.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('timestamp,element_id,metric,value,unit\n' + fieldStart.toISOString() + ',J1,pressureM,20,m\n')
+  });
+  await advanced.getByLabel('Simulation start date and time').fill(fieldStart.toISOString().slice(0, 16));
+  await advanced.getByRole('button', { name: 'Compare field observations with EPANET' }).click();
+  await expect(advanced).toContainText('Matched 1; unmatched 0');
+  await advanced.getByLabel('Candidate multipliers').fill('1');
+  await advanced.getByRole('button', { name: 'Run EPANET calibration sweep' }).click();
+  await expect(advanced).toContainText('Recommended multiplier: 1');
+
+  await epanet.getByRole('tab', { name: 'Reporting' }).click();
+  await epanet.getByRole('button', { name: 'Acceptance report' }).click();
+  await expect(acceptance).toBeVisible();
+  await acceptance.getByLabel('Project ID').fill('E2E-PROJECT');
+  await acceptance.getByLabel('Project name').fill('EPANET M5–M8 E2E');
+  await acceptance.getByLabel('Model version').fill('test-v1');
+  await acceptance.getByLabel('Model fingerprint / checksum').fill('sha256:e2e-fixture');
+  await acceptance.getByLabel('Source commit SHA').fill('abcdef0123456789');
+  await acceptance.getByRole('button', { name: 'Insert all required gates as NOT RUN' }).click();
+  await acceptance.getByRole('button', { name: 'Validate and build report' }).click();
+  await expect(acceptance).toContainText('Acceptance status: INCOMPLETE');
+  const [htmlReport] = await Promise.all([page.waitForEvent('download'), acceptance.getByRole('button', { name: 'Download HTML report' }).click()]);
+  expect(htmlReport.suggestedFilename()).toMatch(/\.html$/);
+  const [jsonEvidence] = await Promise.all([page.waitForEvent('download'), acceptance.getByRole('button', { name: 'Download JSON evidence' }).click()]);
+  expect(jsonEvidence.suggestedFilename()).toMatch(/\.json$/);
+  const [csvEvidence] = await Promise.all([page.waitForEvent('download'), acceptance.getByRole('button', { name: 'Download CSV evidence' }).click()]);
+  expect(csvEvidence.suggestedFilename()).toMatch(/\.csv$/);
+  await expect.poll(() => workspace.getSavedDocument('hydraulic')?.network?.acceptanceReport?.status).toBe('INCOMPLETE');
+  await page.reload();
+  await page.getByRole('button', { name: /Projects/ }).first().click();
+  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
+  await page.getByRole('button', { name: /Engineering tools/ }).click();
+  await expect(page.locator('[data-epanet-region="acceptance-report"]')).toContainText('Acceptance status: INCOMPLETE');
 });
 
 async function prepareWorkspace(page, initialDrawing = null, initialDocuments = {}) {
@@ -778,6 +968,21 @@ test('engineer opens the GIS workspace and sees terrain-to-CAD tools', async ({ 
   await expect(terrainPanel.getByRole('button', { name: 'Pipeline profile', exact: true })).toBeVisible();
   await expect(terrainPanel.getByRole('button', { name: /Check PyQGIS \/ DEM coverage/ })).toBeVisible();
   await expect(terrainPanel.getByRole('button', { name: /Send DEM surface to CAD \/ 3D/ })).toHaveCount(0);
+});
+
+test('GIS imports KML and KMZ placemarks into the project map', async ({ page }) => {
+  await prepareWorkspace(page);
+  await page.goto('/?cadShell=react');
+  await page.getByRole('button', { name: /Projects/ }).first().click();
+  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
+  await page.getByRole('button', { name: 'GIS workspace', exact: true }).click();
+  const gis = page.locator('.gis-ribbon-workspace');
+  const fileInput = gis.locator('input[type="file"]');
+  const kml = '<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><Placemark><name>Voi Intake</name><Point><coordinates>38.5,-3.2,0</coordinates></Point></Placemark></Document></kml>';
+  await fileInput.setInputFiles({ name: 'voi-intake.kml', mimeType: 'application/vnd.google-earth.kml+xml', buffer: Buffer.from(kml) });
+  await expect(gis.locator('.gis-status')).toContainText('Imported and plotted 1 KML feature(s)');
+  await fileInput.setInputFiles({ name: 'voi-intake.kmz', mimeType: 'application/vnd.google-earth.kmz', buffer: makeKmz(kml) });
+  await expect(gis.locator('.gis-status')).toContainText('Imported and plotted 1 KMZ feature(s)');
 });
 
 test('PyQGIS DEM-to-CAD endpoint is registered and requires authentication', async ({ request }) => {

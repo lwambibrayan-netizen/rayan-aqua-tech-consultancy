@@ -34,7 +34,9 @@ create policy "engineers manage own GIS draft chunks" on public.gis_draft_chunks
     user_id = (select auth.uid())
     and exists (
       select 1 from public.gis_drafts d
-      where d.id = draft_id and d.user_id = (select auth.uid()) and d.project_id = project_id
+      where d.id = gis_draft_chunks.draft_id
+        and d.user_id = (select auth.uid())
+        and d.project_id = gis_draft_chunks.project_id
     )
   );
 grant select, insert, update, delete on public.gis_draft_chunks to authenticated;

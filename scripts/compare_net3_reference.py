@@ -31,7 +31,7 @@ require(len(js_samples) == 169, f"Expected exactly 169 hourly app samples, got {
 
 wn = wntr.network.WaterNetworkModel(str(INP))
 require(wn.options.time.duration == 168 * 3600, f"Reference model duration is {wn.options.time.duration}, not 168 hours")
-require(wn.options.time.hydraulic_timestep == 3600, "Unexpected hydraulic timestep")
+require(wn.options.time.report_timestep == 300, "Expected 5-minute report timestep for full-resolution quality output")
 require(wn.options.time.quality_timestep == 300, "Unexpected quality timestep")
 require(wn.options.quality.parameter == "TRACE", f"Expected TRACE quality mode, got {wn.options.quality.parameter}")
 require(wn.options.quality.trace_node == "Lake", f"Expected Lake trace node, got {wn.options.quality.trace_node}")
@@ -47,13 +47,14 @@ junction_ids = sorted(name for name, _node in wn.junctions())
 tank_ids = sorted(name for name, _node in wn.tanks())
 link_ids = sorted(name for name, _link in wn.links())
 pipe_ids = sorted(wn.pipe_name_list)
+require(len(node_pressure.index) >= 2017, f"Expected at least 2017 five-minute hydraulic/report samples, got {len(node_pressure.index)}")
 require(len(junction_ids) == 92, f"Expected 92 junctions, got {len(junction_ids)}")
 require(len(tank_ids) == 3, f"Expected 3 tanks, got {len(tank_ids)}")
 require(len(link_ids) == 119, f"Expected 119 links, got {len(link_ids)}")
 require(len(pipe_ids) == 117, f"Expected 117 pipes, got {len(pipe_ids)}")
 
-max_errors = {"pressure_m": 0.0, "flow_lps": 0.0, "pipe_velocity_mps": 0.0, "tank_level_m": 0.0}
-counts = {"junction_pressure": 0, "link_flow": 0, "pipe_velocity": 0, "tank_level": 0}
+max_errors = {"pressure_m": 0.0, "flow_lps": 0.0, "pipe_velocity_mps": 0.0, "pipe_headloss_m": 0.0, "tank_level_m": 0.0}
+counts = {"junction_pressure": 0, "link_flow": 0, "pipe_velocity": 0, "pipe_headloss": 0, "tank_level": 0}
 
 for hour in range(169):
     require(hour in js_samples, f"App benchmark did not capture hour {hour}")
@@ -82,6 +83,13 @@ for hour in range(169):
         max_errors["pipe_velocity_mps"] = max(max_errors["pipe_velocity_mps"], error)
         counts["pipe_velocity"] += 1
 
+        if float(app_links[pipe_id].get("status", 1)) > 0:
+            pipe = wn.get_link(pipe_id)
+            expected_headloss = abs(node_head.loc[timestamp, pipe.start_node_name] - node_head.loc[timestamp, pipe.end_node_name])
+            error = close_enough(f"hour {hour} pipe {pipe_id} total headloss (m)", app_links[pipe_id]["headlossM"], expected_headloss, 0.03)
+            max_errors["pipe_headloss_m"] = max(max_errors["pipe_headloss_m"], error)
+            counts["pipe_headloss"] += 1
+
     for tank_id in tank_ids:
         elevation = float(wn.get_node(tank_id).elevation)
         expected_level = node_head.loc[timestamp, tank_id] - elevation
@@ -95,6 +103,7 @@ expected_counts = {
     "junction_pressure": 92 * 169,
     "link_flow": 119 * 169,
     "pipe_velocity": 117 * 169,
+    "pipe_headloss": sum(1 for row in js["hourlySamples"] for link in row["links"] if link["kind"] == "pipe" and float(link.get("status", 1)) > 0),
     "tank_level": 3 * 169,
 }
 require(counts == expected_counts, f"Unexpected comparison sample counts: {counts}")
