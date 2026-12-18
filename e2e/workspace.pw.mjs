@@ -2630,6 +2630,7 @@ test('EPANET Send to AquaCAD transfers network geometry, hydraulic properties an
   await epanet.getByRole('tab', { name: 'Home' }).click();
   await epanet.getByRole('button', { name: 'Run', exact: true }).click();
   await expect(epanet.locator('[data-epanet-region="results"]')).toBeVisible({ timeout: 90_000 });
+  await epanet.getByRole('tab', { name: 'Integration' }).click();
   await epanet.getByRole('button', { name: 'Send to AquaCAD' }).click();
 
   await expect(page.locator('.aquacad-standalone-workspace')).toBeVisible({ timeout: 30_000 });
