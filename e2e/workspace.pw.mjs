@@ -296,7 +296,7 @@ test('EPANET M1–M4 workspace runs full water-quality timesteps and exposes tim
   await epanet.getByRole('button', { name: 'Acceptance report' }).click();
   const acceptance = epanet.locator('[data-epanet-region="acceptance-report"]').first();
   await expect(acceptance).toBeVisible();
-  await expect(acceptance).toContainText('M8 · Traceable engineering acceptance report');
+  await expect(acceptance).toContainText('Traceable engineering acceptance report');
   await epanet.getByRole('button', { name: 'Close panel' }).click();
 
   await epanet.getByRole('tab', { name: 'Calibration' }).click();
