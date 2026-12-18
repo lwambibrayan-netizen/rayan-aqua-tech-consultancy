@@ -166,9 +166,10 @@ export function epanetSimulationToHydraulicSeries(simulation:unknown):HydraulicR
   }];
 }
 export function mergeEpanetRoundTrip(base:WaterCadDocument,imported:WaterCadDocument,idMap:EpanetIdMap[]=[]):WaterCadDocument {
-  const original=new Map(base.components.map(c=>[c.id,c]));
+  const original=new Map(base.components.map(component=>[component.id,component]));
+  const cadIdByEpanetId=new Map(idMap.map(item=>[item.epanetId,item.cadId]));
+  const mappedId=(id:string|undefined)=>id?(cadIdByEpanetId.get(id)??id):undefined;
   const hydraulicKinds=new Set<WaterComponentKind>(['pipe','pump','valve','junction','source','tank','reservoir']);
-  const importedIds=new Set(imported.components.map(c=>c.id));
   const propertyKeys:Partial<Record<WaterComponentKind,Array<keyof WaterCadComponent['properties']>>> = {
     pipe:['nominalDiameterMm','internalDiameterMm','hydraulicLengthM','roughness','minorLossCoefficient','initialStatus'],
     pump:['pumpCurvePoints','epanetPumpCurveId','pumpDutyFlowM3h','pumpDutyHeadM','pumpPowerKw','pumpSpeedMultiplier','pumpSpeedPattern'],
@@ -178,20 +179,29 @@ export function mergeEpanetRoundTrip(base:WaterCadDocument,imported:WaterCadDocu
     reservoir:['hydraulicHeadM','hydraulicHeadPatternId','hydraulicElevationM'],
     tank:['hydraulicElevationM','tankOperatingLevelM','tankMinLevelM','tankMaxLevelM','tankDiameterM','tankMinVolumeM3'],
   };
+  const matchedBaseIds=new Set<string>();
   const mergedImported=imported.components.map(component=>{
-    const prior=original.get(component.id);if(!prior)return component;
-    const properties={...prior.properties};
+    const prior=original.get(component.id)??original.get(mappedId(component.id)??'');
+    if(prior)matchedBaseIds.add(prior.id);
+    const properties={...(prior?.properties??{})};
     for(const key of propertyKeys[component.kind]??[]) {
       const value=component.properties[key];
       if(value!==undefined)(properties as unknown as Record<string,unknown>)[key]=value;
     }
     const geometry=component.geometry.map(point=>{
-      const match=prior.geometry.find(old=>Math.abs(old.x-point.x)<1e-6&&Math.abs(old.y-point.y)<1e-6);
+      const match=prior?.geometry.find(old=>Math.abs(old.x-point.x)<1e-6&&Math.abs(old.y-point.y)<1e-6);
       return match?{...match,...point}:point;
     });
-    return {...prior,...component,geometry,properties,customPorts:component.customPorts??prior.customPorts};
+    return {
+      ...prior,...component,
+      id:prior?.id??component.id,
+      fromNodeId:mappedId(component.fromNodeId),
+      toNodeId:mappedId(component.toNodeId),
+      geometry,properties,
+      customPorts:component.customPorts??prior?.customPorts,
+    };
   });
-  const preservedCadOnly=base.components.filter(component=>!importedIds.has(component.id)&&!hydraulicKinds.has(component.kind));
+  const preservedCadOnly=base.components.filter(component=>!matchedBaseIds.has(component.id)&&!hydraulicKinds.has(component.kind));
   const components=[...mergedImported,...preservedCadOnly];
   const validPorts=new Set(components.flatMap(component=>getWaterPorts(component).map(port=>port.id)));
   const connections=(base.connections??[]).filter(connection=>validPorts.has(connection.aPortId)&&validPorts.has(connection.bPortId));
@@ -210,14 +220,13 @@ export function mergeEpanetRoundTrip(base:WaterCadDocument,imported:WaterCadDocu
       usedPorts.add(linkPort.id);usedPorts.add(nodePort.id);
     });
   }
-  const importedNodes=imported.components.filter(component=>['junction','source','tank','reservoir'].includes(component.kind));
-  const cadIdByEpanetId=new Map(idMap.filter(item=>item.kind==='node').map(item=>[item.epanetId,item.cadId]));
+  const importedNodes=mergedImported.filter(component=>['junction','source','tank','reservoir'].includes(component.kind));
   const matchedNodes=importedNodes.filter(component=>{
-    const prior=original.get(component.id)??original.get(cadIdByEpanetId.get(component.id)??'');
-    const b=component.geometry[0];
-    if(!prior||!b)return false;
+    const prior=original.get(component.id);
+    const point=component.geometry[0];
+    if(!prior||!point)return false;
     const candidates=[...prior.geometry,...getWaterPorts(prior).map(port=>port.point)];
-    return candidates.some(a=>Math.hypot(a.x-b.x,a.y-b.y)<0.001);
+    return candidates.some(candidate=>Math.hypot(candidate.x-point.x,candidate.y-point.y)<0.001);
   });
   const matchedNetwork=matchedNodes.length>0&&matchedNodes.length===importedNodes.length;
   return {
@@ -227,4 +236,3 @@ export function mergeEpanetRoundTrip(base:WaterCadDocument,imported:WaterCadDocu
     verticalDatum:matchedNetwork?base.verticalDatum:imported.verticalDatum,
   };
 }
-
