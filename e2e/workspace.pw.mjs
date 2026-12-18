@@ -317,7 +317,9 @@ test('EPANET M1–M4 workspace runs full water-quality timesteps and exposes tim
   await advanced.getByRole('button', { name: 'Run EPANET calibration sweep' }).click();
   await expect(advanced).toContainText('Recommended multiplier: 1');
 
-  const acceptance = epanet.locator('[data-epanet-region="acceptance-report"]').first();
+  await epanet.getByRole('tab', { name: 'Reporting' }).click();
+  await epanet.getByRole('button', { name: 'Acceptance report' }).click();
+  await expect(acceptance).toBeVisible();
   await acceptance.getByLabel('Project ID').fill('E2E-PROJECT');
   await acceptance.getByLabel('Project name').fill('EPANET M5–M8 E2E');
   await acceptance.getByLabel('Model version').fill('test-v1');
