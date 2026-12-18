@@ -183,7 +183,7 @@ export function mergeEpanetRoundTrip(base:WaterCadDocument,imported:WaterCadDocu
   const mergedImported=imported.components.map(component=>{
     const prior=original.get(component.id)??original.get(mappedId(component.id)??'');
     if(prior)matchedBaseIds.add(prior.id);
-    const properties={...(prior?.properties??{})};
+    const properties:WaterCadComponent['properties']={...(prior?.properties??{}),...component.properties,tag:component.properties.tag||prior?.properties.tag||component.id,description:component.properties.description??prior?.properties.description??''};
     for(const key of propertyKeys[component.kind]??[]) {
       const value=component.properties[key];
       if(value!==undefined)(properties as unknown as Record<string,unknown>)[key]=value;
