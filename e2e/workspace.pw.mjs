@@ -2629,7 +2629,11 @@ test('EPANET Send to AquaCAD transfers network geometry, hydraulic properties an
   await expect(epanet).toBeVisible();
   await epanet.getByRole('tab', { name: 'Home' }).click();
   await epanet.getByRole('button', { name: 'Run', exact: true }).click();
+  await expect(epanet.locator('[data-epanet-region="results"]')).toHaveCount(1, { timeout: 90_000 });
+  await epanet.getByRole('tab', { name: 'Output' }).click();
+  await epanet.getByRole('button', { name: 'Results', exact: true }).click();
   await expect(epanet.locator('[data-epanet-region="results"]')).toBeVisible({ timeout: 90_000 });
+  await epanet.getByRole('button', { name: 'Close panel' }).click();
   await epanet.getByRole('tab', { name: 'Integration' }).click();
   await epanet.getByRole('button', { name: 'Send to AquaCAD' }).click();
 
