@@ -1106,22 +1106,22 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
       if (data.type === 'AQUACAD_COMMAND') {
         const id = String(data.id || '');
         if ((cadEngineMode === 'cadcraft' || cadEngineMode === 'occt') && view === '2d') {
-          const commands:Record<string,string> = {
-            'aq.draw.line':'LINE','aq.draw.polyline':'PLINE','aq.draw.circle':'CIRCLE','aq.draw.rectangle':'RECTANG',
-            'aq.draw.arc':'ARC','aq.draw.ellipse':'ELLIPSE','aq.draw.spline':'SPLINE','aq.draw.text':'MTEXT',
-            'aq.ann.text':'MTEXT','aq.ann.single-line-text':'TEXT','aq.mod.move':'MOVE','aq.mod.copy':'COPY',
-            'aq.mod.rotate':'ROTATE','aq.mod.mirror':'MIRROR','aq.mod.scale':'SCALE','aq.mod.trim':'TRIM',
-            'aq.mod.extend':'EXTEND','aq.mod.fillet':'FILLET','aq.mod.chamfer':'CHAMFER','aq.mod.offset':'OFFSET',
-            'aq.mod.array.rectangular':'ARRAYRECT','aq.mod.array.polar':'ARRAYPOLAR','aq.mod.erase':'ERASE',
-            'aq.edit.undo':'U','aq.file.undo':'U','aq.edit.redo':'REDO','aq.file.redo':'REDO',
-            'aq.file.new':'NEW','aq.file.save':'QSAVE','aq.io.dxf-export':'DXFOUT','aq.nav.zoom.extents':'ZOOM E',
-            'aq.nav.zoom.all':'ZOOM A','aq.select':'SELECT'
+          const definition = ALL_CAD_TOOL_REGISTRY.find(tool => tool.id === id);
+          const label = String(data.label || definition?.label || '');
+          const routedCommand = definition ? resolveOcctCadCommand(definition.action, label) : null;
+          const legacyCommands:Record<string,string> = {
+            'aq.file.new':'NEW','aq.file.save':'QSAVE','aq.io.dxf-export':'DXFOUT',
+            'aq.nav.zoom.all':'ZOOM A',
           };
           const command = id === 'aq.mod.array'
-            ? (String(data.label||'').toLowerCase().includes('polar') ? 'ARRAYPOLAR' : 'ARRAYRECT')
-            : commands[id];
+            ? (label.toLowerCase().includes('polar') ? 'POLARARRAY' : 'ARRAY')
+            : routedCommand ?? legacyCommands[id];
           if (command !== undefined) {
             if (command) v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_CADCRAFT_COMMAND',text:command},window.location.origin);
+            return;
+          }
+          if (definition) {
+            setMessage(label + ' is not currently supported by the active OCCT command engine; no legacy drawing operation was run.');
             return;
           }
         }
@@ -1132,72 +1132,6 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
           }
           return;
         }
-        if (editor && id === 'aq.file.save') { void saveDrawing(); return; }
-        if (editor && view === '2d' && id === 'aq.io.dxf-export') {
-          void editor.save({ format: 'DXF', download: true })
-            .then(() => setMessage('Exported the native KJDraw drawing as DXF. Review the exported file before issuing it for construction.'))
-            .catch(error => setMessage(error instanceof Error ? 'KJDraw DXF export failed: ' + error.message : 'KJDraw DXF export failed.'));
-          return;
-        }
-        const nativeCommandById: Record<string, string> = {
-          'aq.mod.rotate': 'ROTATE',
-          'aq.mod.mirror': 'MIRROR',
-          'aq.mod.scale': 'SCALE',
-          'aq.mod.trim': 'TRIM',
-          'aq.mod.extend': 'EXTEND',
-          'aq.mod.fillet': 'FILLET',
-          'aq.mod.chamfer': 'CHAMFER',
-          'aq.mod.offset': 'OFFSET',
-          'aq.mod.array.rectangular': 'ARRAYRECT',
-          'aq.mod.array.polar': 'ARRAYPOLAR',
-          'aq.mod.explode': 'EXPLODE',
-          'aq.mod.break': 'BREAK',
-          'aq.mod.break.at.point': 'BREAK',
-        };
-        const commandLabel = String(data.label || '').toLowerCase();
-        const nativeCommand = id === 'aq.mod.array'
-          ? commandLabel.includes('polar') ? 'ARRAYPOLAR' : commandLabel.includes('path') ? undefined : 'ARRAYRECT'
-          : nativeCommandById[id];
-        if (editor && view === '2d' && nativeCommand) {
-          if (dispatchKJDrawCommandInput(editor, nativeCommand)) setMessage('KJDraw command active: ' + nativeCommand + '. Follow the prompts in the drawing command line.');
-          else setMessage('KJDraw command input is not available for ' + nativeCommand + '.');
-          return;
-        }
-        if (editor && view === '2d' && (id === 'aq.edit.undo' || id === 'aq.file.undo' || id === 'aq.edit.redo' || id === 'aq.file.redo')) {
-          void (id === 'aq.edit.undo' || id === 'aq.file.undo' ? editor.undo() : editor.redo());
-          return;
-        }
-        if (editor && view === '2d' && (id === 'aq.nav.zoom.extents' || id === 'aq.nav.zoom.all' || id === 'aq.view.zoom-extents')) {
-          editor.fit();
-          return;
-        }
-        if (editor && view === '2d' && id === 'aq.mod.erase') {
-          const ids = editor.getSelection();
-          if (ids.length) void editor.execute('ERASE', { ids });
-          else setMessage('Select one or more KJDraw objects before Erase.');
-          return;
-        }
-        const kjTool = ({
-          'aq.draw.line': 'line', 'aq.draw.polyline': 'polyline', 'aq.draw.circle': 'circle',
-          'aq.draw.rectangle': 'rectangle', 'aq.draw.arc': 'arc', 'aq.draw.ellipse': 'ellipse',
-          'aq.draw.spline': 'spline', 'aq.draw.text': 'text', 'aq.ann.text': 'text',
-          'aq.ann.single-line-text': 'text', 'aq.draw.hatch': 'hatch',
-          'aq.draw.dimension': 'dimension', 'aq.mod.move': 'move', 'aq.mod.copy': 'copy',
-          'aq.select': 'select', 'aq.nav.pan': 'pan', 'aq.view.pan': 'pan', 'aq.inq.measure': 'measure',
-          'aq.ann.dimension': 'dimension', 'aq.ann.dimension-linear': 'dimension', 'aq.ann.dimension-aligned': 'dimension',
-        } as Record<string, 'line'|'polyline'|'circle'|'rectangle'|'arc'|'ellipse'|'spline'|'text'|'hatch'|'dimension'|'move'|'copy'|'select'|'pan'|'measure'>)[id];
-        if (kjTool && editor && view === '2d') {
-          editor.setTool(kjTool);
-          setMessage('KJDraw 2D engine: ' + String(data.label || kjTool) + ' tool active.');
-          return;
-        }
-        const tool = resolveCadTool(String(data.id || ''), String(data.label || ''));
-        const paletteByCommand:Record<string,string>={'aq.lay.layer-properties':'Layers','aq.pal.layers-palette':'Layers','aq.prop.properties':'Properties','aq.pal.properties-palette':'Properties','aq.cont.tool-palettes':'Tool Palettes','aq.pal.tool-palettes':'Tool Palettes','aq.cust.tool-palettes':'Tool Palettes','aq.pal.sheet-set-manager':'Sheet Sets','aq.pal.external-references':'External References','aq.pal.model-explorer':'Model Explorer','aq.cont.content-browser':'Blocks'};
-        const paletteName=paletteByCommand[String(data.id||'')];
-        if(paletteName){v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_PALETTE_OPEN',name:paletteName},window.location.origin);return;}
-        if (tool) executeCadAction(tool.action, String(data.label || tool.label));
-        else setMessage('The V3 shell command ' + String(data.id || '') + ' is not registered in the project engine.');
-        return;
       }
       if (data.type === 'AQUACAD_INPUT') {
         const value = String(data.value || '').trim();
