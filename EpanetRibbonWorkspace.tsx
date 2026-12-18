@@ -46,6 +46,21 @@ const ACTION:Record<string,string>={Select:'select',Junction:'J',Reservoir:'R',T
 export default function EpanetRibbonWorkspace(props:Props){
  const [tab,setTab]=useState<Tab>('Home'),[message,setMessage]=useState('Ready'),[command,setCommand]=useState(''),[mode,setMode]=useState<'select'|'pan'|'move'>('select'),[aids,setAids]=useState({SNAP:true,GRID:true,ORTHO:false}),[popup,setPopup]=useState<'settings'|'review'|'report'|'results'|'properties'|'pump-optimisation'|'field-calibration'|'gis-overlay'|'acceptance'|null>(null),[setting,setSetting]=useState('Hydraulic options'),[simulationMenu,setSimulationMenu]=useState(false),[windowMaximized,setWindowMaximized]=useState(false),[windowMinimized,setWindowMinimized]=useState(false);
  const root=useRef<HTMLDivElement>(null);
+ // Floating engineering panels must begin below the ribbon's measured bottom edge.
+ // A fixed pixel estimate let the panel overlap the ribbon on some viewport/font sizes,
+ // intercepting tab clicks after calibration.
+ useEffect(()=>{
+  const host=root.current;
+  const ribbon=host?.querySelector('.ra-epanet-ribbon') as HTMLElement|null;
+  if(!host||!ribbon)return;
+  const update=()=>host.style.setProperty('--ra-ribbon-bottom',Math.ceil(ribbon.getBoundingClientRect().bottom+1)+'px');
+  update();
+  const observer=new ResizeObserver(update);
+  observer.observe(ribbon);
+  window.addEventListener('resize',update);
+  window.addEventListener('scroll',update,true);
+  return()=>{observer.disconnect();window.removeEventListener('resize',update);window.removeEventListener('scroll',update,true);};
+ },[]);
  useEffect(()=>{
   const svg=root.current?.querySelector('svg[aria-label="Sketch your water distribution network"]') as SVGSVGElement|null;
   if(!svg)return;
