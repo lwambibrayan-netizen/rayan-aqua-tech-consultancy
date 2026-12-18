@@ -1,8 +1,52 @@
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { deflateRawSync } from 'node:zlib';
 
 const userId = '00000000-0000-4000-8000-000000000001';
 const projectId = '00000000-0000-4000-8000-000000000002';
+
+function crc32(buffer) {
+  let crc = 0xffffffff;
+  for (const byte of buffer) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function makeKmz(kml) {
+  const name = Buffer.from('doc.kml');
+  const data = Buffer.from(kml);
+  const compressed = deflateRawSync(data);
+  const checksum = crc32(data);
+  const local = Buffer.alloc(30 + name.length);
+  local.writeUInt32LE(0x04034b50, 0);
+  local.writeUInt16LE(20, 4);
+  local.writeUInt16LE(8, 8);
+  local.writeUInt32LE(checksum, 14);
+  local.writeUInt32LE(compressed.length, 18);
+  local.writeUInt32LE(data.length, 22);
+  local.writeUInt16LE(name.length, 26);
+  name.copy(local, 30);
+  const central = Buffer.alloc(46 + name.length);
+  central.writeUInt32LE(0x02014b50, 0);
+  central.writeUInt16LE(20, 4);
+  central.writeUInt16LE(20, 6);
+  central.writeUInt16LE(8, 10);
+  central.writeUInt32LE(checksum, 16);
+  central.writeUInt32LE(compressed.length, 20);
+  central.writeUInt32LE(data.length, 24);
+  central.writeUInt16LE(name.length, 28);
+  name.copy(central, 46);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(1, 8);
+  end.writeUInt16LE(1, 10);
+  end.writeUInt32LE(central.length, 12);
+  end.writeUInt32LE(local.length + compressed.length, 16);
+  return Buffer.concat([local, name.length ? compressed : compressed, central, end]);
+}
+
 const user = {
   id: userId,
   aud: 'authenticated',
@@ -924,6 +968,21 @@ test('engineer opens the GIS workspace and sees terrain-to-CAD tools', async ({ 
   await expect(terrainPanel.getByRole('button', { name: 'Pipeline profile', exact: true })).toBeVisible();
   await expect(terrainPanel.getByRole('button', { name: /Check PyQGIS \/ DEM coverage/ })).toBeVisible();
   await expect(terrainPanel.getByRole('button', { name: /Send DEM surface to CAD \/ 3D/ })).toHaveCount(0);
+});
+
+test('GIS imports KML and KMZ placemarks into the project map', async ({ page }) => {
+  await prepareWorkspace(page);
+  await page.goto('/?cadShell=react');
+  await page.getByRole('button', { name: /Projects/ }).first().click();
+  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
+  await page.getByRole('button', { name: 'GIS workspace', exact: true }).click();
+  const gis = page.locator('.gis-ribbon-workspace');
+  const fileInput = gis.locator('input[type="file"]');
+  const kml = '<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><Placemark><name>Voi Intake</name><Point><coordinates>38.5,-3.2,0</coordinates></Point></Placemark></Document></kml>';
+  await fileInput.setInputFiles({ name: 'voi-intake.kml', mimeType: 'application/vnd.google-earth.kml+xml', buffer: Buffer.from(kml) });
+  await expect(gis.locator('.gis-status')).toContainText('Imported and plotted 1 KML feature(s)');
+  await fileInput.setInputFiles({ name: 'voi-intake.kmz', mimeType: 'application/vnd.google-earth.kmz', buffer: makeKmz(kml) });
+  await expect(gis.locator('.gis-status')).toContainText('Imported and plotted 1 KMZ feature(s)');
 });
 
 test('PyQGIS DEM-to-CAD endpoint is registered and requires authentication', async ({ request }) => {
