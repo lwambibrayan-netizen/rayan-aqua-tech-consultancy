@@ -172,6 +172,16 @@ export default function EpanetRibbonWorkspace(props:Props){
 
  /* Tool panels are docked immediately below the ribbon; keep the ribbon itself unobscured. */
  .ra-epanet-workspace[data-popup="pump-optimisation"]:after,.ra-epanet-workspace[data-popup="field-calibration"]:after,.ra-epanet-workspace[data-popup="gis-overlay"]:after,.ra-epanet-workspace[data-popup="acceptance"]:after{inset:var(--ra-ribbon-bottom) 0 0!important}
+
+ /* The browser and properties columns are hidden in the ribbon workspace.
+    Remove their reserved grid tracks so the network drawing uses the full width.
+    In maximized mode, let the drawing track consume all remaining workspace height. */
+ .ra-epanet-workspace .ra-epanet-body{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important;width:100%!important;min-width:0!important}
+ .ra-epanet-workspace .ra-epanet-engine>section:not([data-epanet-region="design-review"])>[data-epanet-region="drawing"]{grid-column:1!important;grid-row:1!important;width:100%!important;min-width:0!important}
+ .ra-epanet-workspace .ra-epanet-engine>section:not([data-epanet-region="design-review"])>[data-epanet-region="drawing"] svg{width:100%!important;max-width:100%!important}
+ .ra-epanet-workspace[data-window-maximized="true"] .ra-epanet-body{display:grid!important;flex:1 1 auto!important;min-height:0!important;height:100%!important;overflow:hidden!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important}
+ .ra-epanet-workspace[data-window-maximized="true"] .ra-epanet-engine>section:not([data-epanet-region="design-review"])>[data-epanet-region="drawing"]{height:100%!important;min-height:0!important;max-height:none!important;align-self:stretch!important;overflow:hidden!important}
+ .ra-epanet-workspace[data-window-maximized="true"] .ra-epanet-engine>section:not([data-epanet-region="design-review"])>[data-epanet-region="drawing"] svg{height:100%!important;min-height:0!important;max-height:none!important}
  `}</style>
  <div className="ra-epanet-ribbon">
   <div className="ra-epanet-titlebar"><div><strong>AquaTech Hydraulic Engine</strong><small>{props.projectTitle || "Network1.inp"}</small></div><div className="ra-epanet-window-controls"><button type="button" title="Minimize workspace" aria-label="Minimize workspace" onClick={()=>{setWindowMinimized(v=>!v);setWindowMaximized(false);setPopup(null);setSimulationMenu(false);}}>{windowMinimized?"▢":"−"}</button><button type="button" title="Maximize workspace" aria-label="Maximize workspace" onClick={()=>{setWindowMinimized(false);setWindowMaximized(v=>!v);}}>{windowMaximized?"❐":"□"}</button></div></div>
