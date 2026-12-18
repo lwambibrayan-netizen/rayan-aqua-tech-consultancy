@@ -40,6 +40,7 @@ import OcctKernelWorkbench, { type SavedOcctModels } from './OcctKernelWorkbench
 import WaterEngineeringDesignPanel from './WaterEngineeringDesignPanel';
 import { ALL_CAD_TOOL_REGISTRY, findCadTool, resolveCadTool, searchCadTools, type CadToolAction } from './cad-tool-registry';
 import { parseCadPointInput } from './cad-command-input';
+import { resolveOcctCadCommand } from './cad-occt-action-routing';
 import { importIgesWireframe, exportIgesWireframe } from './cad-iges';
 import { importSvgWireframe } from './cad-svg';
 import { createBlockDefinition, updateBlockDefinitionFromInstance, instantiateBlock, saveLayerState, restoreLayerState, translateLayerEntities, deleteLayerWithMigration, walkLayer, createCadTable, updateCadTableCell, identifyCadPoint, blendPolylineVertex, generateSpoolTakeoff, createOrthogonalRoute, clipLineOutsideBoundary, type CadBlockDefinition, type CadBlockInstance, type CadLayerState, type CadTable } from './cad-advanced-operations';
@@ -3013,36 +3014,30 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
     // viewport-owned command interpreter; the legacy React SVG handlers below
     // are not connected to the active OCCT document.
     if (cadEngineMode === 'occt' && view === '2d') {
-      const label = toolLabel.trim().toUpperCase().replace(/\\s+/g, ' ');
-      const modifyCommands: Record<string,string> = {
-        MOVE:'MOVE', COPY:'COPY', ROTATE:'ROTATE', MIRROR:'MIRROR', SCALE:'SCALE',
-        STRETCH:'STRETCH', TRIM:'TRIM', EXTEND:'EXTEND', FILLET:'FILLET',
-        CHAMFER:'CHAMFER', OFFSET:'OFFSET', 'RECTANGULAR ARRAY':'ARRAY',
-        ARRAY:'ARRAY', 'POLAR ARRAY':'POLARARRAY', 'PATH ARRAY':'PATHARRAY',
-        BREAK:'BREAK', EXPLODE:'EXPLODE', JOIN:'JOIN', 'EDIT POLYLINE':'PEDIT',
-        LENGTHEN:'LENGTHEN', DIVIDE:'DIVIDE', 'MEASURE: LENGTH':'MEASUREPATH',
-        'MEASURE: DISTANCE':'MEASURE', 'MEASURE: AREA':'AREA',
-      };
-      const commands: Partial<Record<CadToolAction,string>> = {
-        'draw-line':'LINE','draw-polyline':'PLINE','draw-polygon':'POLYGON',
-        'draw-spline':'SPLINE','draw-revision-cloud':'REVISIONCLOUD',
-        'draw-rectangle':'RECTANG','draw-circle':'CIRCLE','draw-ellipse':'ELLIPSE',
-        'draw-arc':'ARC','select':'SELECT','erase':'ERASE','undo':'U','redo':'REDO',
-        'pan':'PAN','zoom-extents':'ZE','toggle-osnap':'OSNAP','toggle-grid':'GRID',
-        'toggle-ortho':'ORTHO','toggle-polar':'POLAR','text':'TEXT','leader':'LEADER',
-      };
-      let command = commands[action];
-      if (action === 'dimension') {
-        command = label.includes('ALIGNED') ? 'DAL' : label.includes('ANGULAR') ? 'DAN'
-          : label.includes('RADIUS') ? 'DRA' : label.includes('DIAMETER') ? 'DDI' : 'DLI';
+      const label = toolLabel.trim().toUpperCase().replace(/\s+/g, ' ');
+      if (action === 'open-annotate' && label === 'ANNOTATION TOOLS') {
+        setRibbonTab('Annotate');
+        setMessage('Annotation tools opened. Choose a dimension, text or leader command.');
+        return;
       }
-      if (action === 'open-modify') command = modifyCommands[label];
-      if (action === 'open-annotate') command = label.includes('TEXT') ? 'MTEXT'
-        : label.includes('LEADER') ? 'LEADER' : label.includes('ANGULAR') ? 'DAN'
-        : label.includes('RADIUS') ? 'DRA' : label.includes('DIAMETER') ? 'DDI'
-        : label.includes('ALIGNED') ? 'DAL' : 'DLI';
-      if (action === 'open-insert') command = 'INSERT';
-      if (command) {
+      if (action === 'open-modify' && label === 'MODIFY TOOLS') {
+        setRibbonTab('Modify');
+        setMessage('Modify tools opened. Choose an editing command.');
+        return;
+      }
+      const command = resolveOcctCadCommand(action, toolLabel);
+      const routedActions = new Set<CadToolAction>([
+        'draw-line','draw-polyline','draw-polygon','draw-spline','draw-revision-cloud',
+        'draw-rectangle','draw-circle','draw-ellipse','draw-arc','select','erase',
+        'undo','redo','pan','zoom-extents','toggle-osnap','toggle-grid',
+        'toggle-ortho','toggle-polar','dimension','text','leader','open-modify',
+        'open-manage','open-insert','open-annotate',
+      ]);
+      if (routedActions.has(action)) {
+        if (!command) {
+          setMessage((toolLabel || action) + ' is not currently supported by the active OCCT command engine; no legacy drawing operation was run.');
+          return;
+        }
         const frame = v3FrameRef.current?.contentWindow;
         if (!frame) { setMessage('AquaCAD OCCT viewport is not ready; command was not started.'); return; }
         frame.postMessage({ type: 'AQUACAD_CADCRAFT_COMMAND', text: command }, window.location.origin);
