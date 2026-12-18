@@ -506,7 +506,6 @@ function App() {
 
   async function openCadFromEpanet() {
     if(!activeProject)throw new Error('Choose a project before sending a network to AquaCAD.');
-    if(!hydraulicDoc?.data?.inp)throw new Error('The EPANET network was not saved; save it before opening AquaCAD.');
     setNotice('EPANET network saved. Opening AquaCAD with the latest hydraulic model and simulation results.');
     setSection('CAD & 3D workspace');
     setMobileNav(false);
