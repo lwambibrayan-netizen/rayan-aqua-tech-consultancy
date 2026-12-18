@@ -1121,7 +1121,18 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
             return;
           }
           if (definition) {
-            setMessage(label + ' is not currently supported by the active OCCT command engine; no legacy drawing operation was run.');
+            const occtCoreActions = new Set<CadToolAction>([
+              'draw-line','draw-polyline','draw-polygon','draw-spline','draw-revision-cloud',
+              'draw-rectangle','draw-circle','draw-ellipse','draw-arc','select','erase',
+              'undo','redo','pan','zoom-extents','toggle-osnap','toggle-grid',
+              'toggle-ortho','toggle-polar','dimension','text','leader','open-modify',
+              'open-manage','open-insert','open-annotate',
+            ]);
+            if (occtCoreActions.has(definition.action)) {
+              setMessage(label + ' is not currently supported by the active OCCT command engine; no legacy drawing operation was run.');
+              return;
+            }
+            executeCadAction(definition.action, label);
             return;
           }
         }
