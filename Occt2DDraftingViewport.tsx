@@ -187,6 +187,9 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
   const [layerVersion, setLayerVersion] = useState(0);
   const [cursorReadout, setCursorReadout] = useState<Occt2DPoint | null>(null);
   const [dynamicEntry, setDynamicEntry] = useState('');
+  // Keep the native dynamic-input value synchronous with document-level capture listeners.
+  // React's controlled-input render can otherwise clear the DOM value before Enter is handled.
+  const dynamicEntryRef = useRef('');
 
   const commandPrompt = (command: string, step: number, fallback: string) => {
     const definition = resolveAquaCadCommand(command);
@@ -2295,11 +2298,14 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     keyDown:(event:KeyboardEvent,input:HTMLInputElement)=>{},
   });
   nativeDynamicInputHandlerRef.current={
-    input:(value:string)=>setDynamicEntry(value),
+    input:(value:string)=>{dynamicEntryRef.current=value;setDynamicEntry(value);},
     keyDown:(event:KeyboardEvent,input:HTMLInputElement)=>{
       if(event.key==='Enter'){
         event.preventDefault();event.stopPropagation();
-        const raw=input.value.trim(),active=aquaSessionRef.current;
+        // Read from both the native control and its synchronous mirror. The
+        // document capture listener can run before React has committed the
+        // controlled input's latest value to the DOM.
+        const raw=(input.value||dynamicEntryRef.current).trim(),active=aquaSessionRef.current;
         const repeatPoints=active?.command.id==='line'?active.values.next:active?.command.id==='polyline'?active.values.vertex:null;
         if(!raw&&active&&(active.command.id==='line'||active.command.id==='polyline')){
           if(Array.isArray(repeatPoints)&&repeatPoints.length) advanceDrawingCommand('ENTER');
@@ -2307,10 +2313,10 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         } else if(!raw&&active&&active.command.steps[active.stepIndex]?.kind==='selection'){
           advanceDrawingCommand('ENTER');
         } else if(raw) submitDynamicEntry(raw);
-        input.value='';setDynamicEntry('');render();
+        input.value='';dynamicEntryRef.current='';setDynamicEntry('');render();
       } else if(event.key==='Escape'){
         event.preventDefault();event.stopPropagation();
-        input.value='';setDynamicEntry('');aquaSessionRef.current=null;commandSessionRef.current=null;editSessionRef.current=null;
+        input.value='';dynamicEntryRef.current='';setDynamicEntry('');aquaSessionRef.current=null;commandSessionRef.current=null;editSessionRef.current=null;
         toolRef.current='select';setTool('select');setStatus('Command cancelled.');render();
       }
     },
