@@ -622,7 +622,11 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     // 2P and 3P are CIRCLE prompt keywords, not standalone commands. Route them
     // to the active circle session before command-alias resolution so an alias
     // collision can never advance CIRCLE to its radius prompt accidentally.
-    if (activeDrawingSession?.command.id === 'circle' && activeDrawingSession.stepIndex === 0 && /^(2P|3P)$/i.test(input)) {
+    if (activeDrawingSession?.command.id === 'circle' && /^(2P|3P)$/i.test(input)) {
+      // Construction-method keywords must always restart at CIRCLE's method
+      // selection prompt. A stale radius-stage session can otherwise consume
+      // 3P as a radius value and strand the user in the wrong input sequence.
+      aquaSessionRef.current = beginAquaCadCommand(activeDrawingSession.command);
       advanceDrawingCommand(input);
       return;
     }
