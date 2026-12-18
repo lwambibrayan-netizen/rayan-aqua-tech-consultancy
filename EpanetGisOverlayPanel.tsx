@@ -34,7 +34,7 @@ export default function EpanetGisOverlayPanel({simulation,network,idMap=[]}:Prop
    return {timeline};
   }catch(error){return {error:error instanceof Error?error.message:'Unable to build the hydraulic overlay.'};}
  },[simulation,network,idMap,metric]);
- if('error' in result)return <section style={style} data-epanet-region="gis-overlay"><strong>M7 · GIS/CAD hydraulic overlays</strong><p style={{fontSize:11,color:'#71868a'}}>{result.error}</p></section>;
+ if('error' in result)return <section style={style} data-epanet-region="gis-overlay"><strong>GIS/CAD hydraulic overlays</strong><p style={{fontSize:11,color:'#71868a'}}>{result.error}</p></section>;
  const frameCount=result.timeline.frames.length,index=Math.max(0,Math.min(Number(frameIndex)||0,frameCount-1)),frame=result.timeline.frames[index],items=frame?.overlay.items??[];
  const critical=items.filter(item=>item.severity==='critical').length,warning=items.filter(item=>item.severity==='warning').length,issues=result.timeline.validation.issues;
  const itemById=new Map(items.map(item=>[item.componentId,item]));
