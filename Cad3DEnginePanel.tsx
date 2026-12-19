@@ -473,8 +473,8 @@ function findSnap(svg: SVGSVGElement, cursor: Point2D, shapes: Shape[], enabled:
 }
 
 export default function Cad3DEnginePanel({ projectId, projectName, initialData, gisFeatures = [], linkedEpanetInp = '', linkedEpanetSimulation, linkedEpanetIdMap, linkedEpanetUpdatedAt, linkedEpanetForceSync = false, onSendToEpanet, onSave, onExitWorkspace }: Props) {
-  const requestedCadEngine = new URLSearchParams(window.location.search).get('cadEngine');
-  const cadEngineMode = requestedCadEngine === 'cadcraft' ? 'cadcraft' : requestedCadEngine === 'kjdraw' ? 'kjdraw' : 'occt';
+  // AquaCAD has one authoritative 2D drafting engine. Legacy URL overrides are ignored.
+  const cadEngineMode = 'occt' as const;
   const [cadcraftReady, setCadcraftReady] = useState(false);
   const [cadcraftDrawing, setCadcraftDrawing] = useState<{name:string;bytesBase64:string}|null>(() => initialData?.cadcraftDrawing || null);
   const cadcraftDrawingRef = useRef<{name:string;bytesBase64:string}|null>(initialData?.cadcraftDrawing || null);
