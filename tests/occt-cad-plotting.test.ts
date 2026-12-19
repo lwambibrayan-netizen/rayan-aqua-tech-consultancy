@@ -35,7 +35,7 @@ describe('OCCT paper-space plotting and external reference geometry',()=>{
   const svg=renderCadLayoutSvg(layout,arc,createDefaultCadPlotSettings(layout,'SVG'));
   const pdf=new TextDecoder().decode(renderCadLayoutPdf(layout,arc,createDefaultCadPlotSettings(layout,'PDF')));
   const svgPath=svg.match(/<path[^>]+d="([^"]+)"/)?.[1]??'';
-  const pdfOps=pdf.slice(pdf.indexOf('stream\\n'),pdf.indexOf('\\nendstream'));
+  const pdfOps=pdf.slice(pdf.indexOf('stream\n'),pdf.indexOf('\nendstream'));
   expect((svgPath.match(/ L /g)||[]).length).toBeGreaterThan(10);
   expect((pdfOps.match(/ l/g)||[]).length).toBeGreaterThan(10);
  });
