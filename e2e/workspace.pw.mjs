@@ -1794,7 +1794,7 @@ test('AquaCAD join, explode and erase commands update selected drawing entities'
 
 test('AquaCAD OFFSET supports straight lines and bulged polyline curves through the command interpreter',async({page})=>{
   test.setTimeout(180_000);
-  await prepareWorkspace(page);
+  const workspace=await prepareWorkspace(page);
   await page.goto('/?cadEngine=occt');
   await page.getByRole('button',{name:/Projects/}).first().click();
   await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
