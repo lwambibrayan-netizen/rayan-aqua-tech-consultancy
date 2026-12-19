@@ -40,6 +40,7 @@ import OcctKernelWorkbench, { type SavedOcctModels } from './OcctKernelWorkbench
 import WaterEngineeringDesignPanel from './WaterEngineeringDesignPanel';
 import { ALL_CAD_TOOL_REGISTRY, findCadTool, resolveCadTool, searchCadTools, type CadToolAction } from './cad-tool-registry';
 import { parseCadPointInput } from './cad-command-input';
+import { AQUACAD_COMMANDS } from './occt-cad-command-system';
 import { resolveOcctCadCommand } from './cad-occt-action-routing';
 import { importIgesWireframe, exportIgesWireframe } from './cad-iges';
 import { importSvgWireframe } from './cad-svg';
@@ -823,6 +824,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         projectName: projectName || 'Project Drawing',
         projectId,
         commandCount: ALL_CAD_TOOL_REGISTRY.length,
+          cadCommands: AQUACAD_COMMANDS.map(({id,label,aliases,description})=>({id,label,aliases,description})),
         blocks: ENGINEERING_BLOCK_LIBRARY.map(block=>({name:block.name,category:block.category,description:block.description})),
         settings: { OSNAP: snapEnabled, GRID: gridVisible, SNAP: gridSnapEnabled, ORTHO: orthoEnabled, POLAR: polarEnabled, ISO: isometricEnabled, ANNO: annotationsVisible, LWT: showLineweights },
         layers: [...drafting.layers.map(item => ({ name: item.name, color: item.color, visible: item.visible, locked: item.locked })), { name: 'Water Network', color: '#38a6a0', visible: true, locked: false }],
@@ -900,6 +902,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
           projectName: projectName || 'Project Drawing',
           projectId,
           commandCount: ALL_CAD_TOOL_REGISTRY.length,
+          cadCommands: AQUACAD_COMMANDS.map(({id,label,aliases,description})=>({id,label,aliases,description})),
         blocks: ENGINEERING_BLOCK_LIBRARY.map(block=>({name:block.name,category:block.category,description:block.description})),
           settings: { OSNAP: snapEnabled, GRID: gridVisible, SNAP: gridSnapEnabled, ORTHO: orthoEnabled, POLAR: polarEnabled, ISO: isometricEnabled, ANNO: annotationsVisible, LWT: showLineweights },
           layers: [...drafting.layers.map(item => ({ name: item.name, color: item.color, visible: item.visible, locked: item.locked })), { name: 'Water Network', color: '#38a6a0', visible: true, locked: false }],
