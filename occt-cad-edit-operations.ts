@@ -147,6 +147,7 @@ export function offsetDraftLine(entity:DraftEntity,distance:number,side:DraftPoi
   }
   if(entity.type==='polyline'){
    if(entity.points.length<2)throw new Error('Cannot offset a polyline with fewer than two vertices.');
+   if(!entity.closed)return offsetOpenPolylineExact(entity,distance,side,createId);
    if(entity.points.length===2&&Math.abs(entity.bulges?.[0]??0)>1e-12){
     const bulge=entity.bulges![0],arc=bulgeCircle(entity.points[0],entity.points[1],bulge),mid=point(arc.center.x+arc.radius*Math.cos(arc.startAngle+arc.sweep/2),arc.center.y+arc.radius*Math.sin(arc.startAngle+arc.sweep/2));
     const tangent=curveTangentAt(entity,0,0.5),normal=point(-tangent.y,tangent.x),sideSign=(side.x-mid.x)*normal.x+(side.y-mid.y)*normal.y>=0?1:-1;
@@ -187,6 +188,81 @@ function intersectionPoint(a:DraftPoint,b:DraftPoint,c:DraftPoint,d:DraftPoint,s
   const rx=b.x-a.x,ry=b.y-a.y,sx=d.x-c.x,sy=d.y-c.y,den=rx*sy-ry*sx;if(Math.abs(den)<1e-12)return null;
   const qx=c.x-a.x,qy=c.y-a.y,t=(qx*sy-qy*sx)/den,u=(qx*ry-qy*rx)/den;
   if(segmentsOnly&&(t<0||t>1||u<0||u>1))return null;return point(a.x+t*rx,a.y+t*ry);
+}
+type OffsetCurveSegment={start:DraftPoint;end:DraftPoint;bulge:number;center?:DraftPoint;radius?:number;direction?:number};
+function infiniteLineCircleIntersections(a:DraftPoint,b:DraftPoint,center:DraftPoint,radius:number):DraftPoint[]{
+ const dx=b.x-a.x,dy=b.y-a.y,fx=a.x-center.x,fy=a.y-center.y,A=dx*dx+dy*dy;
+ if(A<=1e-24)return [];
+ const B=2*(fx*dx+fy*dy),C=fx*fx+fy*fy-radius*radius,disc=B*B-4*A*C;
+ if(disc<-1e-9)return [];
+ const root=Math.sqrt(Math.max(0,disc)),t1=(-B-root)/(2*A),t2=(-B+root)/(2*A);
+ return [t1,t2].filter((t,index)=>index===0||Math.abs(t-t1)>1e-9).map(t=>point(a.x+t*dx,a.y+t*dy));
+}
+function circleCircleIntersections(a:DraftPoint,ra:number,b:DraftPoint,rb:number):DraftPoint[]{
+ const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);
+ if(d<=1e-12||d>ra+rb+1e-9||d<Math.abs(ra-rb)-1e-9)return [];
+ const along=(ra*ra-rb*rb+d*d)/(2*d),height=Math.sqrt(Math.max(0,ra*ra-along*along)),ux=dx/d,uy=dy/d,base=point(a.x+along*ux,a.y+along*uy);
+ const p1=point(base.x-height*uy,base.y+height*ux),p2=point(base.x+height*uy,base.y-height*ux);
+ return Math.hypot(p1.x-p2.x,p1.y-p2.y)<=1e-9?[p1]:[p1,p2];
+}
+function offsetCurveIntersection(a:OffsetCurveSegment,b:OffsetCurveSegment):DraftPoint|null{
+ let candidates:DraftPoint[]=[];
+ if(!a.center&&!b.center){const hit=intersectionPoint(a.start,a.end,b.start,b.end,false);if(hit)candidates=[hit];}
+ else if(a.center&&!b.center)candidates=infiniteLineCircleIntersections(b.start,b.end,a.center,a.radius??0);
+ else if(!a.center&&b.center)candidates=infiniteLineCircleIntersections(a.start,a.end,b.center,b.radius??0);
+ else if(a.center&&b.center)candidates=circleCircleIntersections(a.center,a.radius??0,b.center,b.radius??0);
+ if(!candidates.length)return null;
+ const mid=point((a.end.x+b.start.x)/2,(a.end.y+b.start.y)/2);
+ return candidates.sort((p,q)=>Math.hypot(p.x-mid.x,p.y-mid.y)-Math.hypot(q.x-mid.x,q.y-mid.y))[0];
+}
+function offsetOpenPolylineExact(entity:DraftEntity,distance:number,side:DraftPoint,createId:()=>string):DraftEntity{
+ const count=entity.points.length-1;
+ if(count<1)throw new Error('Cannot offset a polyline with fewer than two vertices.');
+ const first=entity.points[0],second=entity.points[1],firstBulge=entity.bulges?.[0]??0;
+ let probe:DraftPoint,tangent:DraftPoint;
+ if(Math.abs(firstBulge)>1e-12){
+  const arc=bulgeCircle(first,second,firstBulge),angle=arc.startAngle+arc.sweep/2;
+  probe=point(arc.center.x+arc.radius*Math.cos(angle),arc.center.y+arc.radius*Math.sin(angle));tangent=curveTangentAt(entity,0,0.5);
+ }else{
+  probe=point((first.x+second.x)/2,(first.y+second.y)/2);
+  const length=Math.hypot(second.x-first.x,second.y-first.y)||1;tangent=point((second.x-first.x)/length,(second.y-first.y)/length);
+ }
+ const normal=point(-tangent.y,tangent.x),sideSign=(side.x-probe.x)*normal.x+(side.y-probe.y)*normal.y>=0?1:-1;
+ const segments:OffsetCurveSegment[]=[];
+ for(let index=0;index<count;index++){
+  const a=entity.points[index],b=entity.points[index+1],bulge=entity.bulges?.[index]??0;
+  if(Math.abs(bulge)<=1e-12){
+   const dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy);if(length<=1e-12)throw new Error('OFFSET cannot process a zero-length polyline segment.');
+   const nx=-dy/length*distance*sideSign,ny=dx/length*distance*sideSign;
+   segments.push({start:point(a.x+nx,a.y+ny),end:point(b.x+nx,b.y+ny),bulge:0});
+  }else{
+   const arc=bulgeCircle(a,b,bulge),radius=arc.radius-Math.sign(bulge)*sideSign*distance;
+   if(radius<=1e-12)throw new Error('OFFSET distance would collapse a circular polyline segment.');
+   const endAngle=arc.startAngle+arc.sweep;
+   segments.push({start:point(arc.center.x+radius*Math.cos(arc.startAngle),arc.center.y+radius*Math.sin(arc.startAngle)),end:point(arc.center.x+radius*Math.cos(endAngle),arc.center.y+radius*Math.sin(endAngle)),bulge,center:arc.center,radius,direction:Math.sign(bulge)});
+  }
+ }
+ const joins:(DraftPoint|null)[]=[null];
+ for(let index=1;index<count;index++){
+  const hit=offsetCurveIntersection(segments[index-1],segments[index]);
+  joins[index]=hit;
+  if(hit){segments[index-1].end=hit;segments[index].start=hit;}
+ }
+ const points:DraftPoint[]=[segments[0].start],bulges:number[]=[];
+ for(let index=0;index<count;index++){
+  const segment=segments[index];
+  if(segment.center&&segment.direction){
+   const startAngle=Math.atan2(segment.start.y-segment.center.y,segment.start.x-segment.center.x),endAngle=Math.atan2(segment.end.y-segment.center.y,segment.end.x-segment.center.x);
+   const sweep=directedAngleDelta(startAngle,endAngle,segment.direction);
+   bulges.push(Math.tan(segment.direction*sweep/4));
+  }else bulges.push(0);
+  points.push(segment.end);
+  if(index<count-1&&!joins[index+1]){
+   points.push(segments[index+1].start);
+   bulges.push(0);
+  }
+ }
+ return {id:createId(),type:'polyline',points,bulges,layer:entity.layer};
 }
 export function trimDraftLine(target:DraftEntity,boundary:DraftEntity,pick:DraftPoint):DraftEntity|null{
  if((target.type!=='line'&&target.type!=='polyline')||(boundary.type!=='line'&&boundary.type!=='polyline'))throw new Error('TRIM supports line and polyline cutting/target entities.');
