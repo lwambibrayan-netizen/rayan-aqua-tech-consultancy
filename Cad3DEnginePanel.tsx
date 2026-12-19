@@ -581,23 +581,26 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
       // Persist the received network and results as one atomic drawing snapshot.
       // Do not rely on a later command-line save to capture state updates that
       // React has not committed yet.
-      void onSave({
-        ...(initialData||{}),
-        shapes,
-        waterCad:merged,
-        hydraulicResults:latestResults,
-        hydraulicResultSeries:frames,
-        hydraulicReport:report,
-        hydraulicOverlay:overlay,
-        hydraulicTimeIndex:frames.length?frames.length-1:0,
-        updatedAt:new Date().toISOString(),
-        format:'RayanAqua CAD v3',
-        schemaVersion:1,
-      }).then(()=>{
-        setMessage('Synchronized saved EPANET network into CAD: '+merged.components.length+' network objects'+(frames.length?' and '+frames.length+' hydraulic result timestep(s)':'')+'. Network geometry, hydraulic properties and simulation results saved to this drawing.');
-      }).catch(error=>{
-        setMessage(error instanceof Error?'EPANET network imported but drawing save failed: '+error.message:'EPANET network imported but drawing save failed.');
-      });
+      void (async () => {
+        try {
+          await onSave({
+            ...(initialData||{}),
+            shapes,
+            waterCad:merged,
+            hydraulicResults:latestResults,
+            hydraulicResultSeries:frames,
+            hydraulicReport:report,
+            hydraulicOverlay:overlay,
+            hydraulicTimeIndex:frames.length?frames.length-1:0,
+            updatedAt:new Date().toISOString(),
+            format:'RayanAqua CAD v3',
+            schemaVersion:1,
+          });
+          setMessage('Synchronized saved EPANET network into CAD: '+merged.components.length+' network objects'+(frames.length?' and '+frames.length+' hydraulic result timestep(s)':'')+'. Network geometry, hydraulic properties and simulation results saved to this drawing.');
+        } catch (error: unknown) {
+          setMessage(error instanceof Error?'EPANET network imported but drawing save failed: '+error.message:'EPANET network imported but drawing save failed.');
+        }
+      })();
     }catch(error){setMessage(error instanceof Error?'EPANET-to-CAD synchronization failed: '+error.message:'EPANET-to-CAD synchronization failed.');}
   },[linkedEpanetInp,linkedEpanetUpdatedAt,linkedEpanetSimulation,linkedEpanetIdMap]);
   const [terrainCoverM, setTerrainCoverM] = useState(1.2);
