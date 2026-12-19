@@ -1134,7 +1134,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
       }
       if (data.type === 'AQUACAD_COMMAND') {
         const id = String(data.id || '');
-        if ((cadEngineMode === 'cadcraft' || cadEngineMode === 'occt') && view === '2d') {
+        if (cadEngineMode === 'occt' && view === '2d') {
           const definition = ALL_CAD_TOOL_REGISTRY.find(tool => tool.id === id);
           const label = String(data.label || definition?.label || '');
           const hostDocumentAction = definition && (
@@ -1185,15 +1185,10 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
       if (data.type === 'AQUACAD_INPUT') {
         const value = String(data.value || '').trim();
         if ((cadEngineMode === 'cadcraft' || cadEngineMode === 'occt') && view === '2d') {
-          if (value && cadEngineMode === 'occt') {
-            // Use the same-origin message bridge for every command. Calling the
-            // iframe global directly races the React portal lifecycle: the shell
-            // can retain a stale callback while the OCCT viewport is remounted.
-            // The viewport owns the message listener and resolves the latest
-            // execute callback, so command sessions survive selection/render updates.
+          if (value) {
+            // The OCCT viewport owns the latest command callback. Keep every
+            // command-line submission on this same-origin OCCT message route.
             v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_OCCT_COMMAND',text:value},window.location.origin);
-          } else if(value) {
-            v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_CADCRAFT_COMMAND',text:value},window.location.origin);
           }
           return;
         }
@@ -3034,7 +3029,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         }
         const frame = v3FrameRef.current?.contentWindow;
         if (!frame) { setMessage('AquaCAD OCCT viewport is not ready; command was not started.'); return; }
-        frame.postMessage({ type: 'AQUACAD_CADCRAFT_COMMAND', text: command }, window.location.origin);
+        frame.postMessage({ type: 'AQUACAD_OCCT_COMMAND', text: command }, window.location.origin);
         setMessage('OCCT ' + command + ' command sent to the active drawing.');
         return;
       }
