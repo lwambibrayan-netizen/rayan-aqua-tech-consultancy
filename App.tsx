@@ -504,6 +504,13 @@ function App() {
     setNotice('Opening EPANET with the latest GIS draft features.');
   }
 
+  async function openCadFromEpanet() {
+    if(!activeProject)throw new Error('Choose a project before sending a network to AquaCAD.');
+    setNotice('EPANET network saved. Opening AquaCAD with the latest hydraulic model and simulation results.');
+    setSection('CAD & 3D workspace');
+    setMobileNav(false);
+  }
+
   function openEpanetFromCad(input: string, idMap: any[] = []) {
     if(!activeProject)return;
     setPendingGisFeatures(null);
@@ -1220,6 +1227,7 @@ function App() {
                 cadImportInp={pendingCadInp}
                 cadImportToken={cadImportToken}
                 cadImportIdMap={pendingCadIdMap}
+                onSendToCad={openCadFromEpanet}
                 onSave={data => saveDocument('hydraulic', data)}
               />
               </Suspense>
