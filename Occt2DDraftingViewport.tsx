@@ -1611,9 +1611,9 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
           const mode=String(aquaSession.values._circleMode??'').toUpperCase();
           const construction=Array.isArray(aquaSession.values._circlePoints)?aquaSession.values._circlePoints as readonly {x:number;y:number}[]:[];
           if(mode==='2P'){
-            const first=construction[0]??first;
-            const center={x:(first.x+cursor.x)/2,y:(first.y+cursor.y)/2};
-            const cp=worldToScreen(center,width,height),radius=Math.hypot(cursor.x-first.x,cursor.y-first.y)*viewRef.current.scale/2;
+            const firstPoint=construction[0]??first;
+            const center={x:(firstPoint.x+cursor.x)/2,y:(firstPoint.y+cursor.y)/2};
+            const cp=worldToScreen(center,width,height),radius=Math.hypot(cursor.x-firstPoint.x,cursor.y-firstPoint.y)*viewRef.current.scale/2;
             ctx.arc(cp.x,cp.y,radius,0,Math.PI*2);
           }else if(mode==='3P'&&construction.length>=2){
             const [p1,p2]=construction,p3=cursor;
