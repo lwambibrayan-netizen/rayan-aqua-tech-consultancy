@@ -120,7 +120,7 @@ test('master AquaCAD V3 shell replaces legacy chrome and exposes connected OCCT 
   for (const tab of ['Home', 'Insert', 'Annotate', 'Parametric', 'View', 'Manage', 'Output', 'Collaborate', 'Express Tools']) {
     await expect(shell.getByRole('tab', { name: tab })).toBeVisible();
   }
-  await expect(shell.getByRole('button', { name: 'Line' })).toBeVisible();
+  await expect(shell.getByRole('button', { name: 'Line' }).first()).toBeVisible();
   await expect(shell.getByRole('button', { name: 'Circle' })).toBeVisible();
   await expect(shell.getByRole('button', { name: 'Exit CAD' })).toBeVisible();
 });
@@ -630,7 +630,7 @@ test('engineer opens a project and switches between drafting and 3D workspaces',
   await expect(shell.getByRole('tab', { name: '3D Tools' })).toBeVisible();
   await shell.getByRole('tab', { name: '3D Tools' }).click();
   for (const tool of ['Box', 'Cylinder', 'Sphere', 'Extrude', 'Revolve', 'Union', 'Subtract']) {
-    await expect(shell.getByRole('button', { name: tool })).toBeVisible();
+    await expect(shell.getByRole('button', { name: tool }).first()).toBeVisible();
   }
   await workspace.selectOption('Drafting & Annotation');
   await shell.getByRole('tab', { name: 'Home' }).click();
@@ -889,7 +889,7 @@ test('Measure inquiry exposes the volume measurement command in the OCCT shell',
   await openV3CadWorkspace(page);
   const shell = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
   await shell.getByRole('tab', { name: 'Home' }).click();
-  await expect(shell.getByRole('button', { name: 'Measure' })).toBeVisible();
+  await expect(shell.getByRole('button', { name: 'Measure' }).first()).toBeVisible();
   await shell.getByRole('button', { name: 'Measure options' }).click();
   await expect(shell.getByText('Volume', { exact: true })).toBeVisible();
   await expect(shell.locator('#ci')).toBeVisible();
