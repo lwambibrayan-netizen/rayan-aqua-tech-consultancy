@@ -57,7 +57,7 @@ const user = {
   created_at: '2026-01-01T00:00:00.000Z',
 };
 
-test('CADCraft remains available as an optional comparison engine', async ({ page }) => {
+test('OCCT remains the only active 2D engine when legacy engine overrides are requested', async ({ page }) => {
   test.setTimeout(120_000);
   const initialDrawing = {
     shapes: [],
@@ -72,43 +72,21 @@ test('CADCraft remains available as an optional comparison engine', async ({ pag
       }]
     }
   };
-  const workspace = await prepareWorkspace(page, initialDrawing);
+  await prepareWorkspace(page, initialDrawing);
   await page.goto('/?cadEngine=cadcraft');
   await page.getByRole('button', { name: /Projects/ }).first().click();
   await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
-  const cadcraftOpenStartedAt = Date.now();
   await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
 
   const shellFrame = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
-  const cadFrame = shellFrame.frameLocator('iframe#cadcraft-frame');
+  const viewport = shellFrame.locator('#vp [data-aquacad-occt-viewport="true"]');
   await expect(page.locator('iframe[title="AquaCAD Workspace Shell V3"]')).toBeVisible();
   await expect(shellFrame.locator('#tabs')).toBeVisible();
   await expect(shellFrame.locator('#rib')).toBeVisible();
   await expect(shellFrame.locator('#cl')).toBeVisible();
-  await expect(shellFrame.locator('#vp iframe#cadcraft-frame')).toBeVisible({timeout:45_000});
-  await expect(cadFrame.locator('#cadcraft_canvas')).toBeVisible();
-
-  await expect.poll(async () => cadFrame.locator('body').evaluate(() => Boolean(window.cadcraft?.request)), {timeout:45_000}).toBe(true);
-  // WASM loads in the nested CADCraft document, not in the outer V3 shell.
-  const cadcraftStartup = await cadFrame.locator('body').evaluate(() => ({
-    readyMs: performance.now(),
-    wasm: performance.getEntriesByType('resource')
-      .filter(entry => new URL(entry.name).pathname === '/cadcraft/cadcraft-web-ea868676d4be379b_bg.wasm')
-      .map(entry => ({startTime: Math.round(entry.startTime), duration: Math.round(entry.duration), transferSize: entry.transferSize}))
-  }));
-  console.log('CADCRAFT_STARTUP_METRICS', JSON.stringify({
-    fromWorkspaceOpenMs: Date.now() - cadcraftOpenStartedAt,
-    wasm: cadcraftStartup.wasm
-  }));
-  expect(cadcraftStartup.wasm.length).toBeGreaterThan(0);
-  const ping = await cadFrame.locator('body').evaluate(async () => await window.cadcraft.request('ping', {}));
-  expect(JSON.stringify(ping)).toContain('pong');
-  const ui = await cadFrame.locator('body').evaluate(async () => await window.cadcraft.request('ui.inspect', {}));
-  expect(JSON.stringify(ui)).toContain('showToolsets');
-  console.log('CADCRAFT_UI_INSPECT', JSON.stringify(ui));
-
-  // CADCraft is retained only as an optional comparison mode; OCCT is the default 2D engine.
-  // Its command and project-save acceptance is covered by the OCCT viewport test below.
+  await expect(viewport).toBeVisible({timeout:45_000});
+  await expect(viewport).toContainText('OCCT kernel ready',{timeout:90_000});
+  await expect(shellFrame.locator('#vp iframe#cadcraft-frame')).toHaveCount(0);
 });
 
 test('master aquaCAD shell replaces legacy chrome and exposes only connected workspace tools', async ({ page }) => {
