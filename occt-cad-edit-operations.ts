@@ -205,12 +205,27 @@ export function trimDraftLine(target:DraftEntity,boundary:DraftEntity,pick:Draft
   if(Math.hypot(keep.x-chosen.hit.x,keep.y-chosen.hit.y)<=1e-12)return null;
   return {...clone(target),points:removeStart?[chosen.hit,keep]:[keep,chosen.hit]};
  }
- if(target.closed)throw new Error('TRIM on closed polylines is not yet supported; use an open polyline or explode the closed boundary.');
- const a=target.points[index],b=target.points[index+1],bulge=target.bulges?.[index]??0;
+ const closed=Boolean(target.closed),a=target.points[index],b=target.points[(index+1)%target.points.length],bulge=target.bulges?.[index]??0;
  const approximateT=chosen.segment.t0+(chosen.segment.t1-chosen.segment.t0)*chosen.localT;
  const t=chosen.segment.t1-chosen.segment.t0>1e-12?approximateT:chosen.localT;
  const removeStart=Math.hypot(pick.x-a.x,pick.y-a.y)<Math.hypot(pick.x-b.x,pick.y-b.y);
- const [firstBulge,secondBulge]=splitBulge(bulge,t),points=[...target.points],bulges=[...(target.bulges??Array(target.points.length-1).fill(0))];
+ const [firstBulge,secondBulge]=splitBulge(bulge,t);
+ if(closed){
+  const count=target.points.length,points:DraftPoint[]=[],bulges:number[]=[];
+  if(removeStart){
+   points.push(chosen.hit);
+   for(let step=1;step<=count;step++)points.push(target.points[(index+step)%count]);
+   bulges.push(secondBulge);
+   for(let step=1;step<count;step++)bulges.push(target.bulges?.[(index+step)%count]??0);
+  }else{
+   for(let step=1;step<=count;step++)points.push(target.points[(index+step)%count]);
+   points.push(chosen.hit);
+   for(let step=1;step<count;step++)bulges.push(target.bulges?.[(index+step)%count]??0);
+   bulges.push(firstBulge);
+  }
+  return {...clone(target),points,bulges,closed:false};
+ }
+ const points=[...target.points],bulges=[...(target.bulges??Array(target.points.length-1).fill(0))];
  if(removeStart){points[index]=chosen.hit;bulges[index]=secondBulge;}
  else {points[index+1]=chosen.hit;bulges[index]=firstBulge;}
  return {...clone(target),points,bulges};
