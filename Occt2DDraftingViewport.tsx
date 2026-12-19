@@ -286,6 +286,10 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       setStatus(result.message);
       return true;
     }
+    if(result.commandId==='copy'&&result.values._finishMultiple===true){
+      setStatus('COPY multiple placement finished.');
+      return true;
+    }
     if(result.commandId==='matchprop'){
       const sourceIds=Array.isArray(result.values.source)?result.values.source as readonly string[]:[];
       const targetIds=Array.isArray(result.values.targets)?result.values.targets as readonly string[]:[];
@@ -409,6 +413,12 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
           next=rectangularArrayDraftEntities(shapesRef.current,ids,Number(result.values.rows),Number(result.values.columns),Number(result.values.rowSpacing),Number(result.values.columnSpacing),()=> 'occt-'+crypto.randomUUID());
         }
         publish(next.map(entity=>({...entity,points:[...entity.points],...(entity.bulges?{bulges:[...entity.bulges]}:{}),...(entity.ellipse?{ellipse:{...entity.ellipse,center:{...entity.ellipse.center}}}:{})})) as Shape[]);
+        if(result.commandId==='copy'&&result.values._copyMultiple===true){
+          const definition=resolveAquaCadCommand('copy');
+          if(definition)aquaSessionRef.current={command:definition,stepIndex:2,values:{selection:ids,base:asPoint('base'),_copyMultiple:true},prompt:'Specify another destination point or press Enter to finish multiple copies',complete:false};
+          setStatus('COPY: another placement point, or Enter to finish.');
+          render();return true;
+        }
         setStatus(result.commandId.toUpperCase()+' completed for '+ids.length+' selected object(s).');
       } catch(error){setStatus(error instanceof Error?error.message:String(error));}
       return true;
