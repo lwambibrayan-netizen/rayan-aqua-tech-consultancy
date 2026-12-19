@@ -662,7 +662,6 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
   const v3FrameRef = useRef<HTMLIFrameElement>(null);
   const [shellMenu, setShellMenu] = useState<{ items: string[]; left: number; top: number } | null>(null);
 
-  const useV3Shell = new URLSearchParams(window.location.search).get('cadShell') !== 'react';
   const hostRef = useRef<HTMLDivElement>(null);
   const terrainFileRef = useRef<HTMLInputElement>(null);
   const epanetFileRef = useRef<HTMLInputElement>(null);
@@ -4099,7 +4098,6 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
       </div>
     </div>
   );
-  if (!useV3Shell) return engineWorkspace;
   return (
     <>
       <div className="aquacad-v3-shell-frame" style={{ width: '100%', height: '78vh', minHeight: 640, maxHeight: '1000px', overflow: 'hidden', border: '1px solid #415062', borderRadius: 4, position: 'relative' }}>
@@ -4132,9 +4130,6 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
           </div>
         </div>}
         {view === '3d' && engineViewport.width > 0 && <div className="aquacad-3d-engine-viewport" data-aquacad-3d-viewport="true" ref={hostRef} style={{ position: 'absolute', left: engineViewport.left, top: engineViewport.top, width: engineViewport.width, height: Math.max(0, engineViewport.height - 90), zIndex: 4, pointerEvents: 'auto', overflow: 'hidden', borderRadius: 4, background: '#edf3f1' }} />}
-      </div>
-      <div className="aquacad-engine-bridge" aria-hidden="true" style={{ position: 'fixed', left: -18000, top: 0, width: 1600, height: 1000, opacity: 0, pointerEvents: 'none', zIndex: -1, overflow: 'hidden' }}>
-        {engineWorkspace}
       </div>
     </>
   );
