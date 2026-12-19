@@ -7,6 +7,14 @@ export type DraftEntity = Readonly<{
   hatch?:Readonly<{pattern:'ANSI31'|'ANSI32'|'ANSI33'|'SOLID';scale:number;angle:number}>;
 }>;
 const clone=(e:DraftEntity):DraftEntity=>({...e,points:e.points.map(p=>({...p})),...(e.bulges?{bulges:[...e.bulges]}:{}),...(e.ellipse?{ellipse:{...e.ellipse,center:{...e.ellipse.center}}}:{})});
+
+function circleAsClosedPolyline(entity:DraftEntity):DraftEntity{
+ if(entity.type!=='circle')return clone(entity);
+ const center=entity.points[0],radius=entity.radius??0;
+ if(!center||!Number.isFinite(radius)||radius<=1e-12)throw new Error('Cannot convert an invalid circle for curve editing.');
+ const points=Array.from({length:4},(_,index)=>point(center.x+radius*Math.cos(index*Math.PI/2),center.y+radius*Math.sin(index*Math.PI/2)));
+ return {id:entity.id,type:'polyline',points,bulges:Array(4).fill(Math.tan(Math.PI/8)),closed:true,layer:entity.layer};
+}
 const point=(x:number,y:number):DraftPoint=>({x,y});
 const assertVector=(p:DraftPoint)=>{if(!Number.isFinite(p.x)||!Number.isFinite(p.y))throw new Error('Edit coordinates must be finite.');};
 const mapPoints=(e:DraftEntity,fn:(p:DraftPoint)=>DraftPoint):DraftEntity=>{
@@ -268,6 +276,8 @@ function offsetOpenPolylineExact(entity:DraftEntity,distance:number,side:DraftPo
  return {id:createId(),type:'polyline',points,bulges,layer:entity.layer};
 }
 export function trimDraftLine(target:DraftEntity,boundary:DraftEntity,pick:DraftPoint):DraftEntity|null{
+ if(target.type==='circle')target=circleAsClosedPolyline(target);
+ if(boundary.type==='circle')boundary=circleAsClosedPolyline(boundary);
  if((target.type!=='line'&&target.type!=='polyline')||(boundary.type!=='line'&&boundary.type!=='polyline'))throw new Error('TRIM supports line and polyline cutting/target entities.');
  assertVector(pick);
  const targetSegments=polylineSegments(target),boundarySegments=polylineSegments(boundary);
@@ -328,6 +338,7 @@ export function extendDraftLine(target:DraftEntity,boundary:DraftEntity,pick:Dra
 // endpoint pick. Choose the endpoint nearest the infinite-line intersection
 // so reversed line direction cannot cause the wrong end to be extended.
 export function extendDraftLineToBoundary(target:DraftEntity,boundary:DraftEntity):DraftEntity{
+ if(boundary.type==='circle')boundary=circleAsClosedPolyline(boundary);
  if((target.type!=='line'&&target.type!=='polyline')||(boundary.type!=='line'&&boundary.type!=='polyline'))throw new Error('EXTEND supports line and polyline boundary/target entities.');
  const targetSegments=polylineSegments(target),boundarySegments=polylineSegments(boundary);
  if(target.type==='polyline'&&target.closed)throw new Error('EXTEND requires an open line or polyline target.');
@@ -534,19 +545,40 @@ export function lengthenDraftLine(entity:DraftEntity,distance:number):DraftEntit
 
 /** Break a straight line between two picked points, retaining both outside pieces. */
 export function breakDraftLine(entities:readonly DraftEntity[],id:string,first:DraftPoint,second:DraftPoint,createId:()=>string,tolerance=1e-6):DraftEntity[]{
+ const original=entities.find(entity=>entity.id===id);
+ if(original?.type==='circle')entities=entities.map(entity=>entity.id===id?circleAsClosedPolyline(entity):clone(entity));
  assertVector(first);assertVector(second);
  const source=entities.find(entity=>entity.id===id);
- if(!source||(source.type!=='line'&&source.type!=='polyline')||(source.type==='polyline'&&source.closed))throw new Error('BREAK requires an open line or polyline.');
+ if(!source||(source.type!=='line'&&source.type!=='polyline'))throw new Error('BREAK requires a line or polyline.');
  const project=(p:DraftPoint)=>{
   let best:{index:number;t:number;point:DraftPoint;distance:number}|null=null;
-  for(let index=0;index<source.points.length-1;index++){
+  const segmentCount=source.type==='line'?1:(source.closed?source.points.length:source.points.length-1);
+  for(let index=0;index<segmentCount;index++){
    const hit=projectPointToCurveSegment(source,index,p);
    if(!best||hit.distance<best.distance)best={index,t:hit.t,point:hit.point,distance:hit.distance};
   }
-  if(!best||best.distance>tolerance||best.t<=1e-9&&best.index===0||best.t>=1-1e-9&&best.index===source.points.length-2)throw new Error('BREAK points must lie on the interior of the selected line or polyline.');
+  const invalidEndpoint=source.closed?(best?.t??0)<=1e-9||(best?.t??0)>=1-1e-9:(best?.t??0)<=1e-9&&best?.index===0||(best?.t??0)>=1-1e-9&&best?.index===source.points.length-2;
+  if(!best||best.distance>tolerance||invalidEndpoint)throw new Error('BREAK points must lie on the interior of the selected line or polyline.');
   return best;
  };
  const p1=project(first),p2=project(second);
+ if(source.closed){
+  const points:DraftPoint[]=[p2.point],bulges:number[]=[];
+  let index=p2.index,t=p2.t,finished=false;
+  const count=source.points.length;
+  for(let guard=0;guard<=count;guard++){
+   if(index===p1.index&&(guard>0||p1.t>=t)){
+    const originalBulge=source.bulges?.[index]??0,part=Math.tan(Math.atan(originalBulge)*(p1.t-t));
+    points.push(p1.point);bulges.push(part);finished=true;break;
+   }
+   const originalBulge=source.bulges?.[index]??0,remaining=Math.tan(Math.atan(originalBulge)*(1-t));
+   points.push(source.points[(index+1)%count]);bulges.push(remaining);
+   index=(index+1)%count;t=0;
+  }
+  if(!finished||points.length<2)throw new Error('BREAK could not create the remaining closed-curve path.');
+  const piece:DraftEntity={...clone(source),id:source.id,type:'polyline',points,bulges,closed:false};
+  return entities.flatMap(entity=>entity.id===id?[piece]:[clone(entity)]);
+ }
  const pathPosition=(p:{index:number;t:number})=>p.index+p.t;
  if(Math.abs(pathPosition(p1)-pathPosition(p2))<=1e-9)throw new Error('BREAK points must be different.');
  const [left,right]=pathPosition(p1)<pathPosition(p2)?[p1,p2]:[p2,p1];
