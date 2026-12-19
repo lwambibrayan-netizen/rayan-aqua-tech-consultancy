@@ -1371,12 +1371,8 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
           selectedIdsRef.current = new Set(data.selectedIds.filter((id: unknown): id is string => typeof id === 'string'));
           setSelectionVersion(value => value + 1);
         }
-        const settings = data.settings || {};
-        if (typeof settings.GRID === 'boolean') setGridVisible(settings.GRID);
-        if (typeof settings.OSNAP === 'boolean') setObjectSnapEnabled(settings.OSNAP);
-        if (typeof settings.SNAP === 'boolean') setGridSnapEnabled(settings.SNAP);
-        if (typeof settings.ORTHO === 'boolean') setOrthoEnabled(settings.ORTHO);
-        if (typeof settings.POLAR === 'boolean') setPolarEnabled(settings.POLAR);
+        // Drafting preferences are loaded from the drawing document. Shell sync
+        // supplies toolbar state only; it must not overwrite saved per-drawing modes.
         // Parent-to-viewport synchronization is often repeated after parent renders.
         // Only publish back when the actual user drawing changed; otherwise this
         // callback creates a new parent array, retriggers AQUACAD_ENGINE_SYNC and
