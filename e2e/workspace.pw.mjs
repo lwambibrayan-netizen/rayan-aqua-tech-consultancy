@@ -877,8 +877,10 @@ test('engineer opens a project, verifies precision drafting, saves and opens 3D'
   await kernelPanel.getByRole('button', { name: 'Create cylinder' }).click();
   await expect(kernelPanel.getByText(/Operand B loaded/)).toBeVisible({ timeout: 60_000 });
   await kernelPanel.getByRole('button', { name: 'Cut', exact: true }).click();
-  await expect(kernelPanel.getByText(/Valid OpenCascade (?:solid|compound)/)).toBeVisible();
-  await expect(kernelPanel.getByText(/1 solid\(s\)/)).toBeVisible();
+  await expect(kernelPanel.getByText(/OpenCascade cut completed/)).toBeVisible({timeout:60_000});
+  // The cutter intersects one member of a two-solid assembly; the disconnected
+  // member must remain, so the correct result contains two solids.
+  await expect(kernelPanel.getByText(/2 solid\(s\)/)).toBeVisible();
   const [stepDownload] = await Promise.all([
     page.waitForEvent('download'),
     kernelPanel.getByRole('button', { name: 'Export STEP' }).click(),
@@ -2641,12 +2643,13 @@ test('EPANET Send to AquaCAD transfers network geometry, hydraulic properties an
   await expect(page.locator('.aquacad-standalone-workspace')).toBeVisible({ timeout: 30_000 });
   const shell = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
   const viewport = shell.locator('#vp [data-aquacad-occt-viewport="true"]');
-  const command = shell.locator('#ci');
+  const shellDocument = shell.locator('.aquacad-shell');
+  const syncStatus = shellDocument.getByText(/Synchronized saved EPANET network into CAD/);
   await expect(viewport).toContainText('OCCT kernel ready', { timeout: 90_000 });
-  await expect(viewport).toContainText(/Synchronized saved EPANET network into CAD: 3 network objects and \\d+ hydraulic result timestep/, { timeout: 30_000 });
-
-  await command.fill('QSAVE');
-  await command.press('Enter');
+  // The sync confirmation is in the shell's bottom status strip, not the canvas.
+  await expect(syncStatus).toContainText(/3 network objects and \d+ hydraulic result timestep/,{timeout:30_000});
+  await expect(syncStatus).toContainText('saved to this drawing');
+  // Verify the handoff save itself; do not depend on a later manual QSAVE.
   await expect.poll(() => workspace.getSavedDocument('drawing')?.waterCad?.components?.length ?? 0,{timeout:30_000}).toBe(3);
   const cadNetwork = workspace.getSavedDocument('drawing').waterCad;
   expect(cadNetwork.components.map(component => component.id)).toEqual(expect.arrayContaining(['R1','J1','P1']));
