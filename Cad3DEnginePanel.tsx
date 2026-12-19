@@ -4131,7 +4131,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
             }} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '7px 10px', border: 0, borderRadius: 3, background: 'transparent', color: 'inherit', cursor: 'pointer', font: 'inherit' }}>{label}</button>)}
           </div>
         </div>}
-        {view === '3d' && engineViewport.width > 0 && <div className="aquacad-3d-engine-viewport" data-aquacad-3d-viewport="true" ref={hostRef} style={{ position: 'absolute', left: engineViewport.left, top: engineViewport.top, width: kjdrawViewport.width, height: Math.max(0, kjdrawViewport.height - 90), zIndex: 4, pointerEvents: 'auto', overflow: 'hidden', borderRadius: 4, background: '#edf3f1' }} />}
+        {view === '3d' && engineViewport.width > 0 && <div className="aquacad-3d-engine-viewport" data-aquacad-3d-viewport="true" ref={hostRef} style={{ position: 'absolute', left: engineViewport.left, top: engineViewport.top, width: engineViewport.width, height: Math.max(0, engineViewport.height - 90), zIndex: 4, pointerEvents: 'auto', overflow: 'hidden', borderRadius: 4, background: '#edf3f1' }} />}
       </div>
       <div className="aquacad-engine-bridge" aria-hidden="true" style={{ position: 'fixed', left: -18000, top: 0, width: 1600, height: 1000, opacity: 0, pointerEvents: 'none', zIndex: -1, overflow: 'hidden' }}>
         {engineWorkspace}
