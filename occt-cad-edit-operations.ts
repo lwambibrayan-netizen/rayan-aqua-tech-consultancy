@@ -155,37 +155,7 @@ export function offsetDraftLine(entity:DraftEntity,distance:number,side:DraftPoi
   }
   if(entity.type==='polyline'){
    if(entity.points.length<2)throw new Error('Cannot offset a polyline with fewer than two vertices.');
-   if(!entity.closed)return offsetOpenPolylineExact(entity,distance,side,createId);
-   if(entity.points.length===2&&Math.abs(entity.bulges?.[0]??0)>1e-12){
-    const bulge=entity.bulges![0],arc=bulgeCircle(entity.points[0],entity.points[1],bulge),mid=point(arc.center.x+arc.radius*Math.cos(arc.startAngle+arc.sweep/2),arc.center.y+arc.radius*Math.sin(arc.startAngle+arc.sweep/2));
-    const tangent=curveTangentAt(entity,0,0.5),normal=point(-tangent.y,tangent.x),sideSign=(side.x-mid.x)*normal.x+(side.y-mid.y)*normal.y>=0?1:-1;
-    const nextRadius=arc.radius-Math.sign(bulge)*sideSign*distance;
-    if(nextRadius<=1e-12)throw new Error('OFFSET distance would collapse the circular polyline segment.');
-    const endAngle=arc.startAngle+arc.sweep;
-    return {id:createId(),type:'polyline',points:[point(arc.center.x+nextRadius*Math.cos(arc.startAngle),arc.center.y+nextRadius*Math.sin(arc.startAngle)),point(arc.center.x+nextRadius*Math.cos(endAngle),arc.center.y+nextRadius*Math.sin(endAngle))],bulges:[bulge],layer:entity.layer};
-   }
-   const segments=polylineSegments(entity,96),first=segments[0],probe=point((first.a.x+first.b.x)/2,(first.a.y+first.b.y)/2),tangent=curveTangentAt(entity,first.index,(first.t0+first.t1)/2),normal=point(-tangent.y,tangent.x),sideSign=(side.x-probe.x)*normal.x+(side.y-probe.y)*normal.y>=0?1:-1;
-   const shifted=segments.map(segment=>{
-    const mid=point((segment.a.x+segment.b.x)/2,(segment.a.y+segment.b.y)/2),tan=curveTangentAt(entity,segment.index,(segment.t0+segment.t1)/2),n=point(-tan.y,tan.x);
-    const sign=sideSign;
-    return {a:point(segment.a.x+n.x*distance*sign,segment.a.y+n.y*distance*sign),b:point(segment.b.x+n.x*distance*sign,segment.b.y+n.y*distance*sign)};
-   });
-   if(entity.closed){
-    const output:DraftPoint[]=[];
-    for(let i=0;i<shifted.length;i++){
-     const previous=shifted[(i+shifted.length-1)%shifted.length],next=shifted[i],hit=intersectionPoint(previous.a,previous.b,next.a,next.b,false);
-     output.push(hit??point((previous.b.x+next.a.x)/2,(previous.b.y+next.a.y)/2));
-    }
-    return {id:createId(),type:'polyline',points:output,bulges:Array(output.length).fill(0),closed:true,layer:entity.layer};
-   }
-   const output=[shifted[0].a];
-   for(let i=0;i<shifted.length-1;i++){
-    const prev=shifted[i],next=shifted[i+1],hit=intersectionPoint(prev.a,prev.b,next.a,next.b,false);
-    const join=hit??point((prev.b.x+next.a.x)/2,(prev.b.y+next.a.y)/2);
-    output.push(join);
-   }
-   output.push(shifted[shifted.length-1].b);
-   return {id:createId(),type:'polyline',points:output,bulges:Array(output.length-1).fill(0),layer:entity.layer};
+   return entity.closed?offsetClosedPolylineExact(entity,distance,side,createId):offsetOpenPolylineExact(entity,distance,side,createId);
   }
   const ends=lineEndpoints(entity);if(!ends)throw new Error('OFFSET supports straight lines, circles and open polylines.');
   const [a,b]=ends,dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(len<=1e-12)throw new Error('Cannot offset a zero-length line.');
@@ -222,6 +192,48 @@ function offsetCurveIntersection(a:OffsetCurveSegment,b:OffsetCurveSegment):Draf
  if(!candidates.length)return null;
  const mid=point((a.end.x+b.start.x)/2,(a.end.y+b.start.y)/2);
  return candidates.sort((p,q)=>Math.hypot(p.x-mid.x,p.y-mid.y)-Math.hypot(q.x-mid.x,q.y-mid.y))[0];
+}
+function offsetClosedPolylineExact(entity:DraftEntity,distance:number,side:DraftPoint,createId:()=>string):DraftEntity{
+ const count=entity.points.length;
+ if(count<3)throw new Error('A closed polyline offset requires at least three vertices.');
+ const first=entity.points[0],second=entity.points[1],firstBulge=entity.bulges?.[0]??0;
+ let probe:DraftPoint,tangent:DraftPoint;
+ if(Math.abs(firstBulge)>1e-12){
+  const arc=bulgeCircle(first,second,firstBulge),angle=arc.startAngle+arc.sweep/2;
+  probe=point(arc.center.x+arc.radius*Math.cos(angle),arc.center.y+arc.radius*Math.sin(angle));tangent=curveTangentAt(entity,0,0.5);
+ }else{
+  probe=point((first.x+second.x)/2,(first.y+second.y)/2);
+  const length=Math.hypot(second.x-first.x,second.y-first.y)||1;tangent=point((second.x-first.x)/length,(second.y-first.y)/length);
+ }
+ const normal=point(-tangent.y,tangent.x),sideSign=(side.x-probe.x)*normal.x+(side.y-probe.y)*normal.y>=0?1:-1;
+ const segments:OffsetCurveSegment[]=[];
+ for(let index=0;index<count;index++){
+  const a=entity.points[index],b=entity.points[(index+1)%count],bulge=entity.bulges?.[index]??0;
+  if(Math.abs(bulge)<=1e-12){
+   const dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy);if(length<=1e-12)throw new Error('OFFSET cannot process a zero-length polyline segment.');
+   const nx=-dy/length*distance*sideSign,ny=dx/length*distance*sideSign;
+   segments.push({start:point(a.x+nx,a.y+ny),end:point(b.x+nx,b.y+ny),bulge:0});
+  }else{
+   const arc=bulgeCircle(a,b,bulge),radius=arc.radius-Math.sign(bulge)*sideSign*distance;
+   if(radius<=1e-12)throw new Error('OFFSET distance would collapse a circular polyline segment.');
+   const endAngle=arc.startAngle+arc.sweep;
+   segments.push({start:point(arc.center.x+radius*Math.cos(arc.startAngle),arc.center.y+radius*Math.sin(arc.startAngle)),end:point(arc.center.x+radius*Math.cos(endAngle),arc.center.y+radius*Math.sin(endAngle)),bulge,center:arc.center,radius,direction:Math.sign(bulge)});
+  }
+ }
+ const points:DraftPoint[]=[segments[0].start],bulges:number[]=[];
+ for(let index=0;index<count;index++){
+  const segment=segments[index],next=segments[(index+1)%count],hit=offsetCurveIntersection(segment,next);
+  if(hit){segment.end=hit;next.start=hit;}
+  if(segment.center&&segment.direction){
+   const startAngle=Math.atan2(segment.start.y-segment.center.y,segment.start.x-segment.center.x),endAngle=Math.atan2(segment.end.y-segment.center.y,segment.end.x-segment.center.x);
+   const sweep=directedAngleDelta(startAngle,endAngle,segment.direction);
+   bulges.push(Math.tan(segment.direction*sweep/4));
+  }else bulges.push(0);
+  if(index<count-1){points.push(segment.end);if(!hit){points.push(next.start);bulges.push(0);}}
+  else if(!hit){points.push(segment.end);bulges.push(0);}
+ }
+ if(points.length!==bulges.length)throw new Error('OFFSET could not construct a closed curve with consistent segment data.');
+ return {id:createId(),type:'polyline',points,bulges,closed:true,layer:entity.layer};
 }
 function offsetOpenPolylineExact(entity:DraftEntity,distance:number,side:DraftPoint,createId:()=>string):DraftEntity{
  const count=entity.points.length-1;
