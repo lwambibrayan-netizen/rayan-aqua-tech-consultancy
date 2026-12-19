@@ -73,6 +73,11 @@ describe('OCCT drawing edit operations',()=>{
     const mixedOffset=offsetDraftLine(mixed,0.5,{x:5,y:8},()=> 'mixed-offset');
     expect(mixedOffset.type).toBe('polyline');
     expect(mixedOffset.bulges?.some(value=>Math.abs(value)>1e-6)).toBe(true);
+    const rectangle:DraftEntity={id:'rect',type:'rect',points:[{x:0,y:0},{x:10,y:10}],layer:'0'};
+    const rectOffset=offsetDraftLine(rectangle,1,{x:5,y:2},()=> 'rect-offset');
+    expect(rectOffset.type).toBe('polyline');
+    expect(rectOffset.closed).toBe(true);
+    expect(rectOffset.points).toHaveLength(4);
     const closed:DraftEntity={id:'closed',type:'polyline',points:[{x:0,y:0},{x:10,y:0},{x:10,y:10},{x:0,y:10}],closed:true,layer:'0'};
     const inner=offsetDraftLine(closed,2,{x:5,y:4},()=> 'closed-offset');
     expect(inner.type).toBe('polyline');
@@ -109,6 +114,15 @@ describe('OCCT drawing edit operations',()=>{
     expect(trimmed?.points[1]).toEqual({x:10,y:0});
     expect(trimmed?.points[4]).toEqual({x:0,y:0});
     expect(trimmed?.bulges).toHaveLength(4);
+  });
+  it('trims rectangular entities through the closed-polyline editing path',()=>{
+    const rectangle:DraftEntity={id:'rect-target',type:'rect',points:[{x:0,y:0},{x:10,y:10}],layer:'0'};
+    const cutter:DraftEntity={id:'cutter',type:'line',points:[{x:5,y:-2},{x:5,y:2}],layer:'0'};
+    const trimmed=trimDraftLine(rectangle,cutter,{x:2,y:0});
+    expect(trimmed?.type).toBe('polyline');
+    expect(trimmed?.closed).toBe(false);
+    expect(trimmed?.points[0]).toEqual({x:5,y:0});
+    expect(trimmed?.points[1]).toEqual({x:10,y:0});
   });
   it('trims circles and breaks closed circular paths into editable open arcs',()=>{
     const circle:DraftEntity={id:'circle-target',type:'circle',points:[{x:0,y:0}],radius:5,layer:'0'};
