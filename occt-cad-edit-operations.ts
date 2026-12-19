@@ -40,7 +40,7 @@ export function mirrorDraftEntities(entities:readonly DraftEntity[],ids:readonly
   assertVector(axisA);assertVector(axisB);const dx=axisB.x-axisA.x,dy=axisB.y-axisA.y,len=Math.hypot(dx,dy);
   if(len<=1e-12)throw new Error('Mirror axis points must be different.');
   const ux=dx/len,uy=dy/len,selected=new Set(ids);
-  return entities.map(e=>selected.has(e.id)?mapPoints(e,p=>{const x=p.x-axisA.x,y=p.y-axisA.y,dot=x*ux+y*uy;const px=axisA.x+2*dot*ux-x,py=axisA.y+2*dot*uy-y;return point(px,py);}):clone(e));
+  return entities.map(e=>{if(!selected.has(e.id))return clone(e);const mirrored=mapPoints(e,p=>{const x=p.x-axisA.x,y=p.y-axisA.y,dot=x*ux+y*uy;const px=axisA.x+2*dot*ux-x,py=axisA.y+2*dot*uy-y;return point(px,py);});return e.type==='polyline'&&e.bulges?{...mirrored,bulges:e.bulges.map(value=>-value)}:mirrored;});
 }
 export function rectangularArrayDraftEntities(entities:readonly DraftEntity[],ids:readonly string[],rows:number,columns:number,rowSpacing:number,columnSpacing:number,createId:()=>string):DraftEntity[]{
   if(!Number.isInteger(rows)||rows<1||!Number.isInteger(columns)||columns<1)throw new Error('Array rows and columns must be positive integers.');
