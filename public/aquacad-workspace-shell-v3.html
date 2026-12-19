@@ -357,11 +357,19 @@ function qat(){const q=$('qat');q.replaceChildren();QAT.forEach(id=>{const R=REG
 $('qd').onclick=()=>menu($('qd'),Object.keys(REG).filter(i=>i.startsWith('aq.file.')&&!REG[i].parent).map(i=>({label:(QAT.includes(i)?'✓ ':'    ')+REG[i].label,id:i})),i=>{const k=QAT.indexOf(i.id);k<0?QAT.push(i.id):QAT.splice(k,1);qat()});
 function goTo(id){const B=REG[base(id)],inWS=l=>WS[ws].includes(l.split(' > ')[0]),any=l=>Object.values(WS).some(a=>a.includes(l.split(' > ')[0])),loc=B.locs.find(inWS)||B.locs.find(any);
  if(loc){const t=loc.split(' > ')[0];if(!WS[ws].includes(t)){ws=Object.keys(WS).find(k=>WS[k].includes(t));bar()}tab=t;tabs();ribbon();const s=document.querySelector(`.sp[data-id="${B.id}"]`);if(s){s.classList.add('fl');s.scrollIntoView({inline:'center',block:'nearest'});setTimeout(()=>s.classList.remove('fl'),1400)}}run(id)}
-$('q').oninput=e=>{const v=e.target.value.toLowerCase().trim(),r=$('qr');r.replaceChildren();if(!v){r.hidden=true;return}const res=TOOLS.filter(t=>t.label.toLowerCase().includes(v)||t.alias.toLowerCase()==v||t.id.includes(v)).slice(0,9);
- res.forEach((t,i)=>{const b=el('button',i?'':'f',`${t.label}  ·  ${t.locs[0]}${t.alias?'  ('+t.alias+')':''}`);b.onclick=()=>{r.hidden=true;$('q').value='';goTo(t.id)};r.append(b)});r.hidden=!res.length};
+$('q').oninput=e=>{
+ const v=e.target.value.toLowerCase().trim(),r=$('qr');r.replaceChildren();if(!v){r.hidden=true;return}
+ const tools=TOOLS.filter(t=>t.label.toLowerCase().includes(v)||t.alias.toLowerCase()===v||t.id.includes(v)).slice(0,5);
+ const commands=(D.cadCommands||[]).filter(c=>String(c.label||'').toLowerCase().includes(v)||String(c.id||'').includes(v)||(c.aliases||[]).some(a=>String(a).toLowerCase().startsWith(v))).slice(0,6);
+ tools.forEach((t,i)=>{const b=el('button',i?'':'f',`${t.label}  ·  ${t.locs[0]}${t.alias?'  ('+t.alias+')':''}`);b.onclick=()=>{r.hidden=true;$('q').value='';goTo(t.id)};r.append(b)});
+ commands.forEach((c,i)=>{const b=el('button',(!tools.length&&i===0)?'f':'',`${c.label}  ·  OCCT command  ${(c.aliases||[]).slice(0,2).join(', ')}`);b.onclick=()=>{r.hidden=true;$('q').value='';window.parent.postMessage({type:'AQUACAD_INPUT',value:c.id},location.origin)};r.append(b)});
+ r.hidden=!r.children.length;
+};
 $('q').onkeydown=e=>{if(e.key=='Enter'){
  const raw=e.target.value.trim(),lower=raw.toLowerCase(),cadValue=/^@?[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:mm|cm|km|m|in|ft)?(?:,(?:@)?[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:mm|cm|km|m|in|ft)?)?(?:<[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:deg)?)?$/i.test(raw)||/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:deg|rad|°)$/i.test(raw);
  if(window.__AQUACAD_EXTERNAL_ENGINE__&&cadValue){window.parent.postMessage({type:'AQUACAD_INPUT',value:raw},location.origin);e.target.value='';$('qr').hidden=true;return;}
+ const cadCommand=(D.cadCommands||[]).find(c=>[c.id,c.label,...(c.aliases||[])].some(name=>String(name).toLowerCase()===lower));
+ if(cadCommand&&window.__AQUACAD_EXTERNAL_ENGINE__){e.target.value='';$('qr').hidden=true;window.parent.postMessage({type:'AQUACAD_INPUT',value:cadCommand.id},location.origin);return;}
  const exact=ALIAS[lower];if(exact){e.target.value='';$('qr').hidden=true;goTo(exact);return;}
  const f=$('qr').querySelector('button');if(f)f.click();
  }if(e.key=='Escape'){$('qr').hidden=true;e.target.blur()}};
@@ -598,7 +606,7 @@ if(window.__AQUACAD_EXTERNAL_ENGINE__){
   if(event.source!==window.parent)return;
   const data=event.data||{};
   if(data.type==='AQUACAD_SETTINGS_STATE'){window.__AQUACAD_SETTINGS__=data.settings||{};if(typeof window.__AQUACAD_RENDER_OPTIONS__==='function')window.__AQUACAD_RENDER_OPTIONS__();return;}
-  if(data.type==='AQUACAD_ENGINE_SYNC'){window.__AQUACAD_EXTERNAL_ENGINE__=true;if(data.projectName)$('ttl').textContent='Rayan aquaCAD 1.0 · '+data.projectName+'.aqcad';if(Number.isFinite(data.commandCount))D.engineCommandCount=data.commandCount;if(Array.isArray(data.blocks)){D.blocks=data.blocks;renderPalIf('Blocks');}
+  if(data.type==='AQUACAD_ENGINE_SYNC'){window.__AQUACAD_EXTERNAL_ENGINE__=true;if(data.projectName)$('ttl').textContent='Rayan aquaCAD 1.0 · '+data.projectName+'.aqcad';if(Number.isFinite(data.commandCount))D.engineCommandCount=data.commandCount;if(Array.isArray(data.cadCommands))D.cadCommands=data.cadCommands;if(Array.isArray(data.blocks)){D.blocks=data.blocks;renderPalIf('Blocks');}
    const source=Array.isArray(data.shapes)?data.shapes:[];
    D.E.Model=source.map((shape,index)=>{
     const id=index+1,layer=shape.layer||'0',points=Array.isArray(shape.points)?shape.points:[];
