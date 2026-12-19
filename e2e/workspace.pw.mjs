@@ -634,7 +634,7 @@ test('engineer opens a project and switches between drafting and 3D workspaces',
   }
   await workspace.selectOption('Drafting & Annotation');
   await shell.getByRole('tab', { name: 'Home' }).click();
-  await expect(shell.getByRole('button', { name: 'Line' })).toBeVisible();
+  await expect(shell.getByRole('button', { name: 'Line' }).first()).toBeVisible();
   await expect(shell.locator('#cv')).toBeVisible();
 });
 
