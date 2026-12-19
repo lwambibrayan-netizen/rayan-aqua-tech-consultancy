@@ -103,6 +103,19 @@ describe('OCCT drawing edit operations',()=>{
     expect(trimmed?.points[4]).toEqual({x:0,y:0});
     expect(trimmed?.bulges).toHaveLength(4);
   });
+  it('trims circles and breaks closed circular paths into editable open arcs',()=>{
+    const circle:DraftEntity={id:'circle-target',type:'circle',points:[{x:0,y:0}],radius:5,layer:'0'};
+    const cutter:DraftEntity={id:'cutter',type:'line',points:[{x:0,y:-8},{x:0,y:8}],layer:'0'};
+    const trimmed=trimDraftLine(circle,cutter,{x:4,y:0});
+    expect(trimmed?.type).toBe('polyline');
+    expect(trimmed?.closed).toBe(false);
+    expect(trimmed?.bulges?.some(value=>Math.abs(value)>1e-6)).toBe(true);
+    const broken=breakDraftLine([circle],'circle-target',{x:3.5355339,y:3.5355339},{x:-3.5355339,y:-3.5355339},()=> 'circle-arc',1e-4);
+    expect(broken).toHaveLength(1);
+    expect(broken[0].type).toBe('polyline');
+    expect(broken[0].closed).toBe(false);
+    expect(broken[0].bulges?.some(value=>Math.abs(value)>1e-6)).toBe(true);
+  });
   it('extends open polyline ends and lengthens line/polyline straight or circular ends',()=>{
     const boundary:DraftEntity={id:'b',type:'line',points:[{x:12,y:-5},{x:12,y:5}],layer:'0'};
     const poly:DraftEntity={id:'p',type:'polyline',points:[{x:0,y:0},{x:10,y:0}],bulges:[0],layer:'0'};
