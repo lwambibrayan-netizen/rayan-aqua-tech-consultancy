@@ -246,6 +246,12 @@ export function advanceAquaCadCommand(session:AquaCadCommandSession, raw:string)
   // PLINE ARC stores a true circular segment as a bulge on the polyline edge.
   if(session.command.id==='polyline'&&step.key==='vertex'){
     const arcStage=Number(session.values._polylineArcStage??0);
+    if(arcStage>0&&/^(U|UNDO)$/i.test(input)){
+      const values={...session.values};
+      delete (values as Record<string,CadCommandValue>)._polylineArcStage;
+      delete (values as Record<string,CadCommandValue>)._polylineArcThrough;
+      return{status:'prompt',session:{...session,values,prompt:step.prompt}};
+    }
     if(arcStage===0&&/^(A|ARC)$/i.test(input)){
       return{status:'prompt',session:{...session,values:{...session.values,_polylineArcStage:1},prompt:'Specify point on polyline arc'}};
     }
@@ -302,7 +308,13 @@ export function advanceAquaCadCommand(session:AquaCadCommandSession, raw:string)
     const key=step.key;
     const previous=Array.isArray(session.values[key]) ? [...session.values[key] as readonly CadCommandValue[]] : [];
     previous.pop();
-    return {status:'prompt',session:{...session,values:{...session.values,[key]:previous},prompt:step.prompt}};
+    const values={...session.values,[key]:previous};
+    if(session.command.id==='polyline'&&Array.isArray(session.values._polylineBulges)){
+      const bulges=[...session.values._polylineBulges as readonly CadCommandValue[]];
+      bulges.pop();
+      values._polylineBulges=bulges;
+    }
+    return {status:'prompt',session:{...session,values,prompt:step.prompt}};
   }
   if (/^(ENTER|DONE|FINISH)$/i.test(input) && step.optional) {
     const values={...session.values,[step.key]:''};
