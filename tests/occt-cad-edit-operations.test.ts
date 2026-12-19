@@ -123,6 +123,12 @@ describe('OCCT drawing edit operations',()=>{
     expect(trimmed?.closed).toBe(false);
     expect(trimmed?.points[0]).toEqual({x:5,y:0});
     expect(trimmed?.points[1]).toEqual({x:10,y:0});
+    const broken=breakDraftLine([rectangle],'rect-target',{x:2,y:0},{x:8,y:10},()=> 'rect-open');
+    expect(broken).toHaveLength(1);
+    expect(broken[0].type).toBe('polyline');
+    expect(broken[0].closed).toBe(false);
+    expect(broken[0].points[0]).toEqual({x:8,y:10});
+    expect(broken[0].points[broken[0].points.length-1]).toEqual({x:2,y:0});
   });
   it('trims circles and breaks closed circular paths into editable open arcs',()=>{
     const circle:DraftEntity={id:'circle-target',type:'circle',points:[{x:0,y:0}],radius:5,layer:'0'};
