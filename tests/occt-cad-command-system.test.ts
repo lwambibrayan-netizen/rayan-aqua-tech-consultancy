@@ -170,6 +170,32 @@ describe('AquaCAD staged command interpreter', () => {
     }
   });
 
+  it('resolves relative points from the previous 2-point circle diameter endpoint', () => {
+    let step = advanceAquaCadCommand(beginAquaCadCommand('CIRCLE'), '2P');
+    if (step.status !== 'prompt') throw new Error('Expected first 2P point prompt');
+    step = advanceAquaCadCommand(step.session, '10,10');
+    if (step.status !== 'prompt') throw new Error('Expected second 2P point prompt');
+    expect(advanceAquaCadCommand(step.session, '@4,0')).toMatchObject({
+      status: 'complete',
+      commandId: 'circle',
+      values: { _circleMode: '2P', _circlePoints: [{ x: 10, y: 10 }, { x: 14, y: 10 }] },
+    });
+  });
+
+  it('resolves each relative point from the previous 3-point circle construction point', () => {
+    let step = advanceAquaCadCommand(beginAquaCadCommand('CIRCLE'), '3P');
+    if (step.status !== 'prompt') throw new Error('Expected first 3P point prompt');
+    step = advanceAquaCadCommand(step.session, '10,0');
+    if (step.status !== 'prompt') throw new Error('Expected second 3P point prompt');
+    step = advanceAquaCadCommand(step.session, '@0,2');
+    if (step.status !== 'prompt') throw new Error('Expected third 3P point prompt');
+    expect(advanceAquaCadCommand(step.session, '@-2,-2')).toMatchObject({
+      status: 'complete',
+      commandId: 'circle',
+      values: { _circleMode: '3P', _circlePoints: [{ x: 10, y: 0 }, { x: 10, y: 2 }, { x: 8, y: 0 }] },
+    });
+  });
+
   it('cancels the active command without producing a drawing operation', () => {
     expect(advanceAquaCadCommand(beginAquaCadCommand('MOVE'),'ESC')).toEqual({status:'cancelled'});
   });
