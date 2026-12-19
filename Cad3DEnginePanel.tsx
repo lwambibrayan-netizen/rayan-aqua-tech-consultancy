@@ -855,7 +855,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         const left = Number(data.left), top = Number(data.top), width = Number(data.width), height = Number(data.height);
         if ([left, top, width, height].every(Number.isFinite) && width > 0 && height > 0) {
           // The shell reports viewport coordinates in its own iframe. Convert them
-          // into the parent CAD frame's coordinate space before placing the KJDraw
+          // into the parent CAD frame's coordinate space before positioning the viewport
           // surface; otherwise it can drift upward over the ribbon.
           const frameRect = v3FrameRef.current?.getBoundingClientRect();
           const shellRect = v3FrameRef.current?.parentElement?.getBoundingClientRect();
@@ -892,8 +892,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
       }
       if (data.type === 'AQUACAD_POINTER') {
         // In OCCT mode, route the V3 shell's normalized pointer stream to the
-        // actual OCCT viewport canvas. The hidden KJDraw/React comparison
-        // engines must never consume input intended for the active OCCT model.
+        // actual OCCT viewport canvas. No alternate drawing engine receives this input.
         if (cadEngineMode === 'occt') {
           const occtHost=v3FrameRef.current?.contentWindow as (Window & {__AQUACAD_OCCT_POINTER__?: (phase:string,x:number,y:number,button?:number,deltaY?:number,modifiers?:{shiftKey?:boolean;ctrlKey?:boolean;altKey?:boolean;metaKey?:boolean})=>void}) | null;
           if(occtHost?.__AQUACAD_OCCT_POINTER__){
@@ -1925,7 +1924,6 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
 
   async function saveDrawing(occtDocumentStore?: Occt2DDocumentStore) {
     // OCCT exclusively owns active 2D geometry; legacy engine documents are not initialized.
-    const liveDocument = null;
     // In OCCT mode the viewport commits geometry synchronously to its document
     // transaction before React's parent setShapes state update is flushed.
     // QSAVE can therefore run in the same browser task and observe stale React
@@ -1939,7 +1937,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
           ...(entity.bulges ? { bulges: [...entity.bulges] } : {}),
         })) as Shape[]
       : null;
-    const drawingShapes = liveDocument ? exportAquaCadShapes(liveDocument) as Shape[] : transactionShapes ?? shapes;
+    const drawingShapes = transactionShapes ?? shapes;
     const geometryIssues = validateCadEntities(drawingShapes);
     if (geometryIssues.length) {
       setMessage('Save blocked by CAD geometry validation: ' + geometryIssues.slice(0, 5).join(' '));
@@ -3225,7 +3223,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
           <div className="aquacad-ribbon-groups">
             {ribbonTab==='Home' && <>
               <div className="aquacad-ribbon-group"><strong>Draw</strong><div className="aquacad-tool-grid">
-                {([['↖','Select','select'],['╱','Line','line'],['⌁','Polyline','polyline'],['▭','Rectangle','rect'],['○','Circle','circle'],['⬭','Ellipse','ellipse'],['⌒','Arc','arc']] as const).map(([icon,label,tool])=><button key={tool} title={label} className={mode===tool?'selected':''} onClick={()=>{setMode(tool);setDraft([]);if(tool==='select')setPanMode(false);if(view==='2d'&&kjdrawEditorRef.current){const nativeTool=tool==='rect'?'rectangle':tool;kjdrawEditorRef.current.setTool(nativeTool);setMessage('KJDraw editor API: '+label+' tool active. Draw directly on the native KJDraw canvas.');}else{setMessage(label+' tool active. '+(tool==='circle'?'Choose a construction method below.':tool==='ellipse'?'Pick opposite bounding corners.':tool==='arc'?'Choose an arc construction method below.':'Specify points in the drawing.'));}}}><i>{icon}</i><span>{label}</span></button>)}
+                {([['↖','Select','select'],['╱','Line','line'],['⌁','Polyline','polyline'],['▭','Rectangle','rect'],['○','Circle','circle'],['⬭','Ellipse','ellipse'],['⌒','Arc','arc']] as const).map(([icon,label,tool])=><button key={tool} title={label} className={mode===tool?'selected':''} onClick={()=>{setMode(tool);setDraft([]);if(tool==='select')setPanMode(false);setMessage(label+' tool active. '+(tool==='circle'?'Choose a construction method below.':tool==='ellipse'?'Pick opposite bounding corners.':tool==='arc'?'Choose an arc construction method below.':'Specify points in the drawing.'));}}><i>{icon}</i><span>{label}</span></button>)}
                 <label>Layer <select aria-label="Current drawing layer" value={layer} onChange={e=>setLayer(e.target.value)}>{drafting.layers.map(item=><option key={item.name} value={item.name}>{item.name}</option>)}</select></label>
                 <button title="Create or edit drawing layers" onClick={()=>setRibbonTab('Manage')}><i>＋</i><span>Manage Layers</span></button>
                 {mode==='ellipse'&&<label>Ellipse method <select value={ellipseMethod} onChange={e=>{setEllipseMethod(e.target.value as typeof ellipseMethod);setDraft([]);}}><option value="corner-corner">Opposite corners</option><option value="axis-endpoints">Major axis + minor radius (3-point)</option></select></label>}
@@ -4133,7 +4131,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
             }} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '7px 10px', border: 0, borderRadius: 3, background: 'transparent', color: 'inherit', cursor: 'pointer', font: 'inherit' }}>{label}</button>)}
           </div>
         </div>}
-        {view === '3d' && engineViewport.width > 0 && <div className="aquacad-3d-engine-viewport" data-aquacad-3d-viewport="true" ref={hostRef} style={{ position: 'absolute', left: engineViewport.left, top: kjdrawViewport.top, width: kjdrawViewport.width, height: Math.max(0, kjdrawViewport.height - 90), zIndex: 4, pointerEvents: 'auto', overflow: 'hidden', borderRadius: 4, background: '#edf3f1' }} />}
+        {view === '3d' && engineViewport.width > 0 && <div className="aquacad-3d-engine-viewport" data-aquacad-3d-viewport="true" ref={hostRef} style={{ position: 'absolute', left: engineViewport.left, top: engineViewport.top, width: kjdrawViewport.width, height: Math.max(0, kjdrawViewport.height - 90), zIndex: 4, pointerEvents: 'auto', overflow: 'hidden', borderRadius: 4, background: '#edf3f1' }} />}
       </div>
       <div className="aquacad-engine-bridge" aria-hidden="true" style={{ position: 'fixed', left: -18000, top: 0, width: 1600, height: 1000, opacity: 0, pointerEvents: 'none', zIndex: -1, overflow: 'hidden' }}>
         {engineWorkspace}
