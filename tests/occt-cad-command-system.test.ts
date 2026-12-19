@@ -238,4 +238,23 @@ describe('AquaCAD staged command interpreter', () => {
   if(result.status==='complete')expect(result.values.width).toBe(-4);
  });
 
+  it('supports PLINE ARC segments and preserves their circular bulge', () => {
+    let step=advanceAquaCadCommand(beginAquaCadCommand('PLINE'),'0,0');
+    if(step.status!=='prompt')throw new Error('Expected PLINE vertex prompt');
+    step=advanceAquaCadCommand(step.session,'10,0');
+    if(step.status!=='prompt')throw new Error('Expected repeated PLINE vertex prompt');
+    step=advanceAquaCadCommand(step.session,'A');
+    expect(step).toMatchObject({status:'prompt',session:{prompt:'Specify point on polyline arc'}});
+    if(step.status!=='prompt')throw new Error('Expected arc through-point prompt');
+    step=advanceAquaCadCommand(step.session,'10,5');
+    if(step.status!=='prompt')throw new Error('Expected arc endpoint prompt');
+    step=advanceAquaCadCommand(step.session,'20,0');
+    expect(step.status).toBe('prompt');
+    if(step.status!=='prompt')throw new Error('Expected PLINE to continue after arc segment');
+    expect(step.session.values.vertex).toEqual([{x:10,y:0},{x:20,y:0}]);
+    expect(step.session.values._polylineBulges).toHaveLength(2);
+    expect(Number(step.session.values._polylineBulges?.[1])).not.toBe(0);
+    expect(advanceAquaCadCommand(step.session,'ENTER')).toMatchObject({status:'complete',commandId:'polyline'});
+  });
+
 });
