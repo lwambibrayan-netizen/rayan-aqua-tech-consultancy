@@ -146,7 +146,6 @@ export function offsetDraftLine(entity:DraftEntity,distance:number,side:DraftPoi
     return {...clone(entity),id:createId(),radius:nextRadius};
   }
   if(entity.type==='polyline'){
-   if(entity.closed)throw new Error('OFFSET currently supports open polylines; closed offset requires a region operation.');
    if(entity.points.length<2)throw new Error('Cannot offset a polyline with fewer than two vertices.');
    const segments=polylineSegments(entity,96),first=segments[0],probe=point((first.a.x+first.b.x)/2,(first.a.y+first.b.y)/2),tangent=curveTangentAt(entity,first.index,(first.t0+first.t1)/2),normal=point(-tangent.y,tangent.x),sideSign=(side.x-probe.x)*normal.x+(side.y-probe.y)*normal.y>=0?1:-1;
    const shifted=segments.map(segment=>{
@@ -154,6 +153,14 @@ export function offsetDraftLine(entity:DraftEntity,distance:number,side:DraftPoi
     const sign=sideSign;
     return {a:point(segment.a.x+n.x*distance*sign,segment.a.y+n.y*distance*sign),b:point(segment.b.x+n.x*distance*sign,segment.b.y+n.y*distance*sign)};
    });
+   if(entity.closed){
+    const output:DraftPoint[]=[];
+    for(let i=0;i<shifted.length;i++){
+     const previous=shifted[(i+shifted.length-1)%shifted.length],next=shifted[i],hit=intersectionPoint(previous.a,previous.b,next.a,next.b,false);
+     output.push(hit??point((previous.b.x+next.a.x)/2,(previous.b.y+next.a.y)/2));
+    }
+    return {id:createId(),type:'polyline',points:output,bulges:Array(output.length).fill(0),closed:true,layer:entity.layer};
+   }
    const output=[shifted[0].a];
    for(let i=0;i<shifted.length-1;i++){
     const prev=shifted[i],next=shifted[i+1],hit=intersectionPoint(prev.a,prev.b,next.a,next.b,false);
