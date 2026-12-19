@@ -183,6 +183,12 @@ export function advanceAquaCadCommand(session:AquaCadCommandSession, raw:string)
   if (/^(ESC|CANCEL)$/i.test(input)) return {status:'cancelled'};
   if (!session.command.steps.length) return {status:'complete',commandId:session.command.id,values:session.values};
   const step=session.command.steps[session.stepIndex];
+  if(session.command.id==='copy'&&step.key==='target'&&/^(M|MULTIPLE)$/i.test(input)){
+    return {status:'prompt',session:{...session,values:{...session.values,_copyMultiple:true},prompt:'Specify another destination point or press Enter to finish multiple copies'}};
+  }
+  if(session.command.id==='copy'&&step.key==='target'&&session.values._copyMultiple===true&&/^(ENTER|DONE|FINISH)$/i.test(input)){
+    return {status:'complete',commandId:'copy',values:{...session.values,_finishMultiple:true}};
+  }
   if (!step) return {status:'complete',commandId:session.command.id,values:session.values};
 
   // AutoCAD-style CIRCLE construction methods: centre/radius, centre/diameter, 2P and 3P.
@@ -277,7 +283,8 @@ export function advanceAquaCadCommand(session:AquaCadCommandSession, raw:string)
   // Resolve relative coordinates against the previous accepted point, as CAD users expect.
   if (step.kind === 'point' && !Array.isArray(value) && typeof value === 'object' && 'relative' in value && value.relative) {
     const previousValues = session.values[step.key];
-    const previousPoint = Array.isArray(previousValues) ? previousValues[previousValues.length - 1] : session.values.start;
+    const relativeBaseKey:Record<string,string>={target:'base',axisEnd:'axisStart',through:'start',end:'through',second:'first',location:'second',landing:'arrow'};
+    const previousPoint = Array.isArray(previousValues) ? previousValues[previousValues.length - 1] : (session.values[relativeBaseKey[step.key]??'']??session.values.start);
     if (previousPoint && typeof previousPoint === 'object' && !Array.isArray(previousPoint) && 'x' in previousPoint && 'y' in previousPoint) {
       value = { x: previousPoint.x + value.x, y: previousPoint.y + value.y };
     }
