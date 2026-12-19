@@ -11,7 +11,7 @@ import {
 export type CadPlotHatch=Readonly<{pattern:'ANSI31'|'ANSI32'|'ANSI33'|'SOLID';scale:number;angle:number}>;
 export type CadPlotEntity =
   | Readonly<{id:string;type:'line';points:readonly [CadPoint,CadPoint];layer:string;hatch?:CadPlotHatch}>
-  | Readonly<{id:string;type:'polyline';points:readonly CadPoint[];closed?:boolean;layer:string;hatch?:CadPlotHatch}>
+  | Readonly<{id:string;type:'polyline';points:readonly CadPoint[];closed?:boolean;bulges?:readonly number[];layer:string;hatch?:CadPlotHatch}>
   | Readonly<{id:string;type:'rect';points:readonly [CadPoint,CadPoint];layer:string;hatch?:CadPlotHatch}>
   | Readonly<{id:string;type:'circle';points:readonly [CadPoint];radius:number;layer:string;hatch?:CadPlotHatch}>
   | Readonly<{id:string;type:'text';points:readonly [CadPoint];text:string;height:number;rotationDeg?:number;layer:string;hatch?:CadPlotHatch}>;
