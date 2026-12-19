@@ -244,9 +244,12 @@ function offsetOpenPolylineExact(entity:DraftEntity,distance:number,side:DraftPo
  }
  const joins:(DraftPoint|null)[]=[null];
  for(let index=1;index<count;index++){
-  const hit=offsetCurveIntersection(segments[index-1],segments[index]);
+  const previous=segments[index-1],next=segments[index];
+  const hit=Math.hypot(previous.end.x-next.start.x,previous.end.y-next.start.y)<=1e-9
+   ?point((previous.end.x+next.start.x)/2,(previous.end.y+next.start.y)/2)
+   :offsetCurveIntersection(previous,next);
   joins[index]=hit;
-  if(hit){segments[index-1].end=hit;segments[index].start=hit;}
+  if(hit){previous.end=hit;next.start=hit;}
  }
  const points:DraftPoint[]=[segments[0].start],bulges:number[]=[];
  for(let index=0;index<count;index++){
