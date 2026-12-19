@@ -147,6 +147,14 @@ export function offsetDraftLine(entity:DraftEntity,distance:number,side:DraftPoi
   }
   if(entity.type==='polyline'){
    if(entity.points.length<2)throw new Error('Cannot offset a polyline with fewer than two vertices.');
+   if(entity.points.length===2&&Math.abs(entity.bulges?.[0]??0)>1e-12){
+    const bulge=entity.bulges![0],arc=bulgeCircle(entity.points[0],entity.points[1],bulge),mid=point(arc.center.x+arc.radius*Math.cos(arc.startAngle+arc.sweep/2),arc.center.y+arc.radius*Math.sin(arc.startAngle+arc.sweep/2));
+    const tangent=curveTangentAt(entity,0,0.5),normal=point(-tangent.y,tangent.x),sideSign=(side.x-mid.x)*normal.x+(side.y-mid.y)*normal.y>=0?1:-1;
+    const nextRadius=arc.radius-Math.sign(bulge)*sideSign*distance;
+    if(nextRadius<=1e-12)throw new Error('OFFSET distance would collapse the circular polyline segment.');
+    const endAngle=arc.startAngle+arc.sweep;
+    return {id:createId(),type:'polyline',points:[point(arc.center.x+nextRadius*Math.cos(arc.startAngle),arc.center.y+nextRadius*Math.sin(arc.startAngle)),point(arc.center.x+nextRadius*Math.cos(endAngle),arc.center.y+nextRadius*Math.sin(endAngle))],bulges:[bulge],layer:entity.layer};
+   }
    const segments=polylineSegments(entity,96),first=segments[0],probe=point((first.a.x+first.b.x)/2,(first.a.y+first.b.y)/2),tangent=curveTangentAt(entity,first.index,(first.t0+first.t1)/2),normal=point(-tangent.y,tangent.x),sideSign=(side.x-probe.x)*normal.x+(side.y-probe.y)*normal.y>=0?1:-1;
    const shifted=segments.map(segment=>{
     const mid=point((segment.a.x+segment.b.x)/2,(segment.a.y+segment.b.y)/2),tan=curveTangentAt(entity,segment.index,(segment.t0+segment.t1)/2),n=point(-tan.y,tan.x);
