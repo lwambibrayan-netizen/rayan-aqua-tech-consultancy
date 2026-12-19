@@ -42,3 +42,51 @@ export function parseCadPointInput(raw: string, previous?: CadCommandPoint, metr
   }
   return { ok: true, point: { x, y } };
 }
+
+/** Convert AutoCAD-style typed values into the model's metre-based coordinates.
+ * Bare distances use the active drawing unit; explicit suffixes always use their
+ * physical unit. Angles are normalised to degrees for the command interpreter.
+ */
+export function convertCadInputToMetres(raw: string, kind: string, metresPerDrawingUnit = 1): string {
+  const value = raw.trim();
+  if (!value) return value;
+  const unitScale: Record<string, number> = { mm: 0.001, cm: 0.01, m: 1, km: 1000, in: 0.0254, ft: 0.3048 };
+  const numeric = '[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?';
+  const lengthPattern = new RegExp('^(' + numeric + ')(mm|cm|km|m|in|ft)?$', 'i');
+  const toMetres = (token: string): number | null => {
+    const match = lengthPattern.exec(token.trim());
+    if (!match) return null;
+    const amount = Number(match[1]);
+    if (!Number.isFinite(amount)) return null;
+    const unit = (match[2] || '').toLowerCase();
+    if (unit) return amount * unitScale[unit];
+    if (!Number.isFinite(metresPerDrawingUnit) || metresPerDrawingUnit <= 0) return null;
+    return amount * metresPerDrawingUnit;
+  };
+  const format = (number: number) => String(Number(number.toPrecision(14)));
+  if (kind === 'distance') {
+    const metres = toMetres(value);
+    return metres === null ? raw : format(metres);
+  }
+  if (kind === 'point') {
+    const relative = value.startsWith('@');
+    const body = value.replace(/^[@#]/, '');
+    const polar = relative ? new RegExp('^(' + numeric + '(?:mm|cm|km|m|in|ft)?)<(' + numeric + ')(?:deg)?$', 'i').exec(body) : null;
+    if (polar) {
+      const distance = toMetres(polar[1]);
+      return distance === null ? raw : '@' + format(distance) + '<' + polar[2];
+    }
+    const coords = new RegExp('^(' + numeric + '(?:mm|cm|km|m|in|ft)?),(' + numeric + '(?:mm|cm|km|m|in|ft)?)$', 'i').exec(body);
+    if (!coords) return raw;
+    const x = toMetres(coords[1]), y = toMetres(coords[2]);
+    return x === null || y === null ? raw : (relative ? '@' : '') + format(x) + ',' + format(y);
+  }
+  if (kind === 'angle') {
+    const angle = new RegExp('^(' + numeric + ')(deg|°|rad)?$', 'i').exec(value);
+    if (!angle) return raw;
+    const amount = Number(angle[1]);
+    if (!Number.isFinite(amount)) return raw;
+    return format((angle[2] || '').toLowerCase() === 'rad' ? amount * 180 / Math.PI : amount);
+  }
+  return raw;
+}
