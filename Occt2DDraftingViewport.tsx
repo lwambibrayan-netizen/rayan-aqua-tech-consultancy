@@ -59,6 +59,31 @@ function transformBlockShape(shape:Shape,base:Occt2DPoint,insertion:Occt2DPoint,
   };
 }
 
+function tracePolylineWithBulges(
+  ctx:CanvasRenderingContext2D,
+  points:readonly Occt2DPoint[],
+  bulges:readonly number[]|undefined,
+  closed:boolean,
+  project:(point:Occt2DPoint)=>{x:number;y:number},
+  scale:number,
+):void {
+  if(points.length<2)return;
+  const first=project(points[0]);ctx.moveTo(first.x,first.y);
+  const segments=closed?points.length:points.length-1;
+  for(let index=0;index<segments;index++){
+    const a=points[index],b=points[(index+1)%points.length],bulge=bulges?.[index]??0;
+    if(!Number.isFinite(bulge)||Math.abs(bulge)<1e-12){const screen=project(b);ctx.lineTo(screen.x,screen.y);continue;}
+    const dx=b.x-a.x,dy=b.y-a.y,chord=Math.hypot(dx,dy);
+    if(chord<1e-12){const screen=project(b);ctx.lineTo(screen.x,screen.y);continue;}
+    const offset=chord*(1-bulge*bulge)/(4*bulge),mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+    const center={x:mid.x-(dy/chord)*offset,y:mid.y+(dx/chord)*offset};
+    const radius=chord*(1+bulge*bulge)/(4*Math.abs(bulge)),centerScreen=project(center),aScreen=project(a);
+    const startAngle=Math.atan2(aScreen.y-centerScreen.y,aScreen.x-centerScreen.x),sweep=-4*Math.atan(bulge);
+    ctx.arc(centerScreen.x,centerScreen.y,radius*scale,startAngle,startAngle+sweep,sweep<0);
+  }
+  if(closed)ctx.closePath();
+}
+
 function toOcctEntity(shape: Shape): Occt2DEntity | null {
   if (shape.type === 'circle' && shape.points[0] && shape.radius && shape.radius > 0) {
     return { id: shape.id, type: 'circle', center: shape.points[0], radius: shape.radius };
@@ -1538,6 +1563,8 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
           shape.ellipse.majorRadius * viewRef.current.scale,
           shape.ellipse.minorRadius * viewRef.current.scale,
           -shape.ellipse.rotationRad, 0, Math.PI * 2);
+      } else if(shape.type==='polyline'&&shape.bulges?.some(value=>Math.abs(value)>1e-12)){
+        tracePolylineWithBulges(ctx,shape.points,shape.bulges,Boolean(shape.closed),point=>worldToScreen(point,width,height),viewRef.current.scale);
       } else {
         const points = shape.type === 'rect' && shape.points.length >= 2
           ? [shape.points[0], { x: shape.points[1].x, y: shape.points[0].y }, shape.points[1], { x: shape.points[0].x, y: shape.points[1].y }, shape.points[0]]
