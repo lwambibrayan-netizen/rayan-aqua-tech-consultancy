@@ -2618,7 +2618,7 @@ test('EPANET Send to AquaCAD transfers network geometry, hydraulic properties an
     '[TIMES]', 'DURATION 1:00', 'HYDRAULIC TIMESTEP 1:00', 'REPORT TIMESTEP 1:00',
     '[COORDINATES]', 'R1 0 0', 'J1 1000 0',
     '[END]', ''
-  ].join('\\n');
+  ].join('\n');
   await page.locator('input[type="file"][accept*=".inp"]').setInputFiles({
     name: 'epanet-to-aquacad.inp',
     mimeType: 'text/plain',
@@ -2629,7 +2629,8 @@ test('EPANET Send to AquaCAD transfers network geometry, hydraulic properties an
   await expect(epanet).toBeVisible();
   await epanet.getByRole('tab', { name: 'Home' }).click();
   await epanet.getByRole('button', { name: 'Run', exact: true }).click();
-  // Results are mounted only when the Output > Results panel is opened.
+  // Wait for the actual solver result model before opening its floating Output panel.
+  await expect(epanet.locator('[data-epanet-region="results"]')).toHaveCount(1, { timeout: 90_000 });
   await epanet.getByRole('tab', { name: 'Output' }).click();
   await epanet.getByRole('button', { name: 'Results', exact: true }).click();
   await expect(epanet.locator('[data-epanet-region="results"]')).toBeVisible({ timeout: 90_000 });
