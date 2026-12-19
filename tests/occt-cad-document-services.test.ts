@@ -1,7 +1,11 @@
 import {describe,it,expect} from 'vitest';
-import {EMPTY_CAD_DOCUMENT_SERVICES,validatePaperLayout,upsertPaperLayout,createPlotSettings,validatePlotRequest,solveCadConstraints,attachExternalReference,markExternalReferenceReloaded,resolveExternalReferencePath,setExternalReferenceState,detachExternalReference,removePaperLayout} from '../occt-cad-document-services';
+import {EMPTY_CAD_DOCUMENT_SERVICES,validateCadDocumentServices,validatePaperLayout,upsertPaperLayout,createPlotSettings,validatePlotRequest,solveCadConstraints,attachExternalReference,markExternalReferenceReloaded,resolveExternalReferencePath,setExternalReferenceState,detachExternalReference,removePaperLayout} from '../occt-cad-document-services';
 const layout={id:'layout-1',name:'Sheet 1',sheet:'A3' as const,orientation:'landscape' as const,widthMm:420,heightMm:297,marginMm:10,viewports:[{id:'vp-1',name:'Main',xMm:20,yMm:20,widthMm:380,heightMm:257,center:{x:0,y:0},scale:100,rotationDeg:0,locked:true,visible:true}]};
 describe('OCCT document services',()=>{
+ it('provides validated persistent drafting preferences for the active drawing',()=>{
+  expect(EMPTY_CAD_DOCUMENT_SERVICES.drafting).toMatchObject({gridVisible:true,objectSnapEnabled:true,gridSnapEnabled:true,orthoEnabled:false,polarEnabled:false,dynamicInputEnabled:true});
+  expect(()=>validateCadDocumentServices({...EMPTY_CAD_DOCUMENT_SERVICES,drafting:{...EMPTY_CAD_DOCUMENT_SERVICES.drafting!,orthoEnabled:'yes' as unknown as boolean}})).toThrow(/Drafting mode settings/);
+ });
  it('validates and stores paper layouts and plot configuration',()=>{expect(validatePaperLayout(layout)).toEqual([]);const s=upsertPaperLayout(EMPTY_CAD_DOCUMENT_SERVICES,layout);const p=createPlotSettings(layout,'PDF');expect(validatePlotRequest(layout,p)).toEqual([]);expect(s.layouts).toHaveLength(1);expect(s.activeLayoutId).toBe(layout.id);});
  it('rejects viewports outside the printable sheet',()=>{expect(validatePaperLayout({...layout,viewports:[{...layout.viewports[0],xMm:0}]}).length).toBeGreaterThan(0);});
  it('solves horizontal, fixed and distance constraints',()=>{const result=solveCadConstraints([{id:'a',point:{x:0,y:2}},{id:'b',point:{x:4,y:5}}],[{id:'h',kind:'horizontal',a:'a',b:'b'},{id:'d',kind:'distance',a:'a',b:'b',value:4}]);expect(result[0].point.y).toBeCloseTo(result[1].point.y);expect(Math.hypot(result[1].point.x-result[0].point.x,result[1].point.y-result[0].point.y)).toBeCloseTo(4);});
