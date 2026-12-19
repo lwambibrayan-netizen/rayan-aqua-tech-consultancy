@@ -1155,7 +1155,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
             ? (label.toLowerCase().includes('polar') ? 'POLARARRAY' : 'ARRAY')
             : routedCommand ?? legacyCommands[id];
           if (command !== undefined) {
-            if (command) v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_CADCRAFT_COMMAND',text:command},window.location.origin);
+            if (command) v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_OCCT_COMMAND',text:command},window.location.origin);
             return;
           }
           if (definition) {
@@ -1191,7 +1191,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
             // can retain a stale callback while the OCCT viewport is remounted.
             // The viewport owns the message listener and resolves the latest
             // execute callback, so command sessions survive selection/render updates.
-            v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_CADCRAFT_COMMAND',text:value},window.location.origin);
+            v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_OCCT_COMMAND',text:value},window.location.origin);
           } else if(value) {
             v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_CADCRAFT_COMMAND',text:value},window.location.origin);
           }
