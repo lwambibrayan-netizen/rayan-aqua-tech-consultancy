@@ -252,8 +252,12 @@ describe('AquaCAD staged command interpreter', () => {
     expect(step.status).toBe('prompt');
     if(step.status!=='prompt')throw new Error('Expected PLINE to continue after arc segment');
     expect(step.session.values.vertex).toEqual([{x:10,y:0},{x:20,y:0}]);
-    expect(step.session.values._polylineBulges).toHaveLength(2);
-    expect(Number(step.session.values._polylineBulges?.[1])).not.toBe(0);
+    const bulges=step.session.values._polylineBulges;
+    expect(Array.isArray(bulges)).toBe(true);
+    if(Array.isArray(bulges)){
+      expect(bulges).toHaveLength(2);
+      expect(Number(bulges[1])).not.toBe(0);
+    }
     expect(advanceAquaCadCommand(step.session,'ENTER')).toMatchObject({status:'complete',commandId:'polyline'});
   });
 
