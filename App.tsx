@@ -470,6 +470,7 @@ function App() {
     setPendingCadInp('');
     setPendingCadIdMap([]);
     setCadImportToken(0);
+    setPendingEpanetTransfer(null);
     setHydraulicDoc(null);
     setGisDoc(null);
     setBoqDoc(null);
@@ -591,7 +592,7 @@ function App() {
               linkedEpanetUpdatedAt={pendingEpanetTransfer?.updatedAt ?? hydraulicDoc?.data?.generatedAt}
               onSendToEpanet={openEpanetFromCad}
               onSave={data => saveDocument('drawing', data)}
-              onExitWorkspace={() => setSection('Project workspace')}
+              onExitWorkspace={() => { setPendingEpanetTransfer(null); setSection('Project workspace'); }}
             />
           </Suspense>
         ) : (
