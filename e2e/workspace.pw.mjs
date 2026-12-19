@@ -204,11 +204,24 @@ test('AquaCAD V3 routes 2D commands into the Open CASCADE viewport and saves the
   await expect(viewport).toContainText('Specify rectangle width', { timeout: 10_000 });
   await canvas.click({ position: { x: 270, y: 120 } });
   await expect(viewport).toContainText('5 entities', { timeout: 30_000 });
+
+  // PLINE's advertised ARC option must create an actual bulged segment in OCCT,
+  // then return to the vertex prompt so the user can continue or finish.
+  await commandLine.fill('PLINE'); await commandLine.press('Enter');
+  await commandLine.fill('300,160'); await commandLine.press('Enter');
+  await commandLine.fill('A'); await commandLine.press('Enter');
+  await expect(viewport).toContainText('Specify point on polyline arc', { timeout: 10_000 });
+  await commandLine.fill('305,165'); await commandLine.press('Enter');
+  await expect(viewport).toContainText('Specify endpoint of polyline arc', { timeout: 10_000 });
+  await commandLine.fill('310,160'); await commandLine.press('Enter');
+  await expect(viewport).toContainText('Specify next vertex or [Arc/Close/Undo]', { timeout: 10_000 });
+  await commandLine.press('Enter');
+  await expect(viewport).toContainText('6 entities', { timeout: 30_000 });
   await expect(viewport).toContainText('OCCT ready', { timeout: 30_000 });
 
   await commandLine.fill('QSAVE');
   await commandLine.press('Enter');
-  await expect.poll(() => workspace.getSavedDocument('drawing')?.shapes?.length || 0, { timeout: 30_000 }).toBe(5);
+  await expect.poll(() => workspace.getSavedDocument('drawing')?.shapes?.length || 0, { timeout: 30_000 }).toBe(6);
   const savedTypes = workspace.getSavedDocument('drawing')?.shapes?.map(shape => shape.type) ?? [];
   expect(savedTypes).toEqual(expect.arrayContaining(['line', 'circle', 'rect']));
 
