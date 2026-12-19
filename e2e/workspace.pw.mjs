@@ -576,6 +576,21 @@ test('AquaCAD V3 drawing canvas supports dynamic input, tracking and window/cros
   await page.mouse.up();
   await expect(viewport).toContainText('1 selected');
 
+  // STRETCH must use the right-to-left crossing window, moving only the
+  // endpoint inside it rather than moving the whole selected line.
+  await command.fill('SELECT'); await command.press('Enter');
+  await page.mouse.move(box.x + 135, box.y + 130);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 105, box.y + 110, { steps: 5 });
+  await page.mouse.up();
+  await expect(viewport).toContainText('1 selected');
+  await command.fill('STRETCH'); await command.press('Enter');
+  await expect(viewport).toContainText('Specify base point', { timeout: 10_000 });
+  await canvas.click({ position: { x: 120, y: 120 } });
+  await expect(viewport).toContainText('Specify destination point', { timeout: 10_000 });
+  await canvas.click({ position: { x: 130, y: 130 } });
+  await expect(viewport).toContainText('STRETCH completed for 1 selected object(s).', { timeout: 10_000 });
+
   // A narrow empty crossing window just above the segment must not fall back
   // to a fuzzy pick at its centre (the centre is within the 16 px pick radius).
   await page.mouse.move(box.x + 140, box.y + 112);
