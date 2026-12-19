@@ -19,7 +19,7 @@ import { getEntityGrips, applyEntityGrip, type CadGrip } from './occt-cad-grips'
 import { convertCadInputToMetres } from './cad-command-input';
 import { createDefaultCadPaperLayout, renderCadLayoutSvg, renderCadLayoutPdf, type CadPlotEntity } from './occt-cad-plotting';
 import { fitViewportScale } from './cad-paper-space';
-import { upsertPaperLayout, createPlotSettings, DEFAULT_CAD_DIMENSION_STYLE, DEFAULT_CAD_UNITS_SETTINGS, attachExternalReference, detachExternalReference, setExternalReferenceState, removePaperLayout, solveCadConstraints, type CadConstraint, type CadConstraintPoint, type CadXref, type CadPaperLayout } from './occt-cad-document-services';
+import { upsertPaperLayout, createPlotSettings, DEFAULT_CAD_DIMENSION_STYLE, DEFAULT_CAD_UNITS_SETTINGS, DEFAULT_CAD_DRAFTING_SETTINGS, attachExternalReference, detachExternalReference, setExternalReferenceState, removePaperLayout, solveCadConstraints, type CadConstraint, type CadConstraintPoint, type CadXref, type CadPaperLayout } from './occt-cad-document-services';
 type Shape = { id: string; type: 'line' | 'polyline' | 'rect' | 'circle'; points: Occt2DPoint[]; radius?: number; bulges?: number[]; ellipse?: {center:Occt2DPoint;majorRadius:number;minorRadius:number;rotationRad:number}; layer: string; closed?: boolean; annotation?: {kind:'text'|'dimension'|'leader';text:string;height:number;rotation?:number}; hatch?:{pattern:'ANSI31'|'ANSI32'|'ANSI33'|'SOLID';scale:number;angle:number}; };
 
 type Props = {
@@ -167,12 +167,12 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
   const [tool, setTool] = useState<Tool>('select');
   const [geometryReady, setGeometryReady] = useState(false);
   const [kernelReady, setKernelReady] = useState(false);
-  const [gridVisible, setGridVisible] = useState(true);
-  const [objectSnapEnabled, setObjectSnapEnabled] = useState(true);
-  const [gridSnapEnabled, setGridSnapEnabled] = useState(true);
-  const [orthoEnabled, setOrthoEnabled] = useState(false);
-  const [polarEnabled, setPolarEnabled] = useState(false);
-  const [dynamicInputEnabled, setDynamicInputEnabled] = useState(true);
+  const [gridVisible, setGridVisible] = useState(documentStoreRef.current.services?.drafting?.gridVisible ?? DEFAULT_CAD_DRAFTING_SETTINGS.gridVisible);
+  const [objectSnapEnabled, setObjectSnapEnabled] = useState(documentStoreRef.current.services?.drafting?.objectSnapEnabled ?? DEFAULT_CAD_DRAFTING_SETTINGS.objectSnapEnabled);
+  const [gridSnapEnabled, setGridSnapEnabled] = useState(documentStoreRef.current.services?.drafting?.gridSnapEnabled ?? DEFAULT_CAD_DRAFTING_SETTINGS.gridSnapEnabled);
+  const [orthoEnabled, setOrthoEnabled] = useState(documentStoreRef.current.services?.drafting?.orthoEnabled ?? DEFAULT_CAD_DRAFTING_SETTINGS.orthoEnabled);
+  const [polarEnabled, setPolarEnabled] = useState(documentStoreRef.current.services?.drafting?.polarEnabled ?? DEFAULT_CAD_DRAFTING_SETTINGS.polarEnabled);
+  const [dynamicInputEnabled, setDynamicInputEnabled] = useState(documentStoreRef.current.services?.drafting?.dynamicInputEnabled ?? DEFAULT_CAD_DRAFTING_SETTINGS.dynamicInputEnabled);
   const [selectionVersion, setSelectionVersion] = useState(0);
   const [layerVersion, setLayerVersion] = useState(0);
   const [cursorReadout, setCursorReadout] = useState<Occt2DPoint | null>(null);
@@ -180,6 +180,15 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
   // Keep the native dynamic-input value synchronous with document-level capture listeners.
   // React's controlled-input render can otherwise clear the DOM value before Enter is handled.
   const dynamicEntryRef = useRef('');
+
+  useEffect(() => {
+    const services = documentStoreRef.current.services ?? { layouts:[], plotSettings:[], constraints:[], xrefs:[] };
+    const drafting = { gridVisible, objectSnapEnabled, gridSnapEnabled, orthoEnabled, polarEnabled, dynamicInputEnabled };
+    if (JSON.stringify(services.drafting ?? DEFAULT_CAD_DRAFTING_SETTINGS) === JSON.stringify(drafting)) return;
+    documentStoreRef.current = { ...documentStoreRef.current, services: { ...services, drafting } };
+    onSave(documentStoreRef.current);
+  }, [gridVisible, objectSnapEnabled, gridSnapEnabled, orthoEnabled, polarEnabled, dynamicInputEnabled, onSave]);
+
 
   const commandPrompt = (command: string, step: number, fallback: string) => {
     const definition = resolveAquaCadCommand(command);
