@@ -592,7 +592,7 @@ test('AquaCAD V3 drawing canvas supports dynamic input, tracking and window/cros
   await command.fill('STRETCH'); await command.press('Enter');
   await expect(viewport).toContainText('Specify base point', { timeout: 10_000 });
   await canvas.click({ position: { x: 120, y: 120 } });
-  await expect(viewport).toContainText('Specify destination point', { timeout: 10_000 });
+  await expect(viewport).toContainText('Specify displacement or second point', { timeout: 10_000 });
   await canvas.click({ position: { x: 130, y: 130 } });
   await expect(viewport).toContainText('STRETCH completed for 1 selected object(s).', { timeout: 10_000 });
 
