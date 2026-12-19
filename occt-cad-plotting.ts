@@ -133,7 +133,7 @@ function pdfHatchOperations(entity:CadPlotEntity,layout:CadPaperLayout,v:CadPape
   path=`${fmt(cx+r)} ${fmt(cy)} m ${fmt(cx+r)} ${fmt(cy+k)} ${fmt(cx+k)} ${fmt(cy+r)} ${fmt(cx)} ${fmt(cy+r)} c ${fmt(cx-k)} ${fmt(cy+r)} ${fmt(cx-r)} ${fmt(cy+k)} ${fmt(cx-r)} ${fmt(cy)} c ${fmt(cx-r)} ${fmt(cy-k)} ${fmt(cx-k)} ${fmt(cy-r)} ${fmt(cx)} ${fmt(cy-r)} c ${fmt(cx+k)} ${fmt(cy-r)} ${fmt(cx+r)} ${fmt(cy-k)} ${fmt(cx+r)} ${fmt(cy)} c h`;
   bounds=[{x:cx-r,y:cy-r},{x:cx+r,y:cy+r}];
  }else{
-  const model=entity.type==='rect'?[entity.points[0],{x:entity.points[1].x,y:entity.points[0].y},entity.points[1],{x:entity.points[0].x,y:entity.points[1].y}]:entity.type==='polyline'?sampleCadPolyline(entity):entity.points;
+  const model:readonly CadPoint[]=entity.type==='rect'?[entity.points[0],{x:entity.points[1].x,y:entity.points[0].y},entity.points[1],{x:entity.points[0].x,y:entity.points[1].y}]:sampleCadPolyline(entity);
   bounds=model.map(point=>{const paper=paperPoint(layout,v,point);return{x:paper.x*72/25.4,y:pageH-paper.y*72/25.4};});
   if(bounds.length<3)return [];
   path=pdfPathPoint(model[0],pageH);
