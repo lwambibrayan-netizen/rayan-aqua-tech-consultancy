@@ -171,7 +171,7 @@ test('AquaCAD V3 routes 2D commands into the Open CASCADE viewport and saves the
 
   // The top search palette must launch native OCCT commands and accept a
   // distance value as the next prompt response, including explicit units.
-  const commandSearch = shellFrame.locator('#q');
+  const commandSearch = shellFrame.getByRole('textbox', { name: 'Search commands' });
   await commandSearch.fill('CIRCLE');
   await commandSearch.press('Enter');
   await canvas.click({ position: { x: 120, y: 160 } });
@@ -1891,11 +1891,11 @@ test('OCCT MOVE and COPY preserve source geometry and apply exact base-to-target
   const ordered=lines.map(shape=>shape.points).sort((a,b)=>a[0].x-b[0].x);
   const moved=ordered[0],copied=ordered[1];
   // COPY was specified from canvas (140,140) to (160,160): a 20 px
-  // right/down vector. The original test incorrectly compared this offset
-  // with the source line's 48 px length, expecting 1 unit instead of 20/48.
-  // At the unchanged 48 px/unit viewport scale, the exact world vector is
-  // (+20/48, -20/48); verify the persisted copy against that input vector.
-  const expectedCopyOffset=20/48;
+  // right/down vector. The viewport auto-fits to the drawing, so its scale
+  // is not guaranteed to remain 48 px per model unit. Derive the actual
+  // model-units-per-pixel from the preserved 48 px source line length.
+  const sourceLength=Math.hypot(moved[1].x-moved[0].x,moved[1].y-moved[0].y);
+  const expectedCopyOffset=20*sourceLength/48;
   expect(copied[0].x-moved[0].x).toBeCloseTo(expectedCopyOffset,5);
   expect(copied[0].y-moved[0].y).toBeCloseTo(-expectedCopyOffset,5);
 });
