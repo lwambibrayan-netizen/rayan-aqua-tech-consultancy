@@ -1,9 +1,9 @@
 /**
  * AquaCAD command interpreter for the OCCT drafting workspace.
  *
- * CADCraft is used only as a workflow reference: aliases, staged prompts,
- * keyword options, typed values and command lifecycle. Geometry remains owned
- * by the OCCT document/operation layer.
+ * AutoCAD is the behavioural reference for aliases, staged prompts, keyword
+ * options, typed values and command lifecycle. Geometry remains owned by the
+ * OCCT document and operation layer.
  */
 export type CadCommandValue = string | number | boolean | Readonly<{ x: number; y: number; relative?: boolean }> | readonly string[] | readonly CadCommandValue[];
 export type CadPromptKind = 'point' | 'distance' | 'angle' | 'integer' | 'selection' | 'text' | 'keyword';
