@@ -1826,10 +1826,10 @@ test('AquaCAD OFFSET supports straight lines and bulged polyline curves through 
   // Offset a true circular polyline segment by ID through the same command
   // interpreter; the resulting geometry must retain its non-zero bulge.
   await command.fill('PLINE');await command.press('Enter');
-  await dynamic.fill('300,160');await dynamic.press('Enter');
-  await dynamic.fill('A');await dynamic.press('Enter');
-  await dynamic.fill('305,165');await dynamic.press('Enter');
-  await dynamic.fill('310,160');await dynamic.press('Enter');
+  await command.fill('300,160');await command.press('Enter');
+  await command.fill('A');await command.press('Enter');
+  await command.fill('305,165');await command.press('Enter');
+  await command.fill('310,160');await command.press('Enter');
   await expect(viewport).toContainText('Specify next vertex or [Arc/Close/Undo]');
   await dynamic.press('Enter');
   await expect(viewport).toContainText('3 entities');
@@ -1841,9 +1841,9 @@ test('AquaCAD OFFSET supports straight lines and bulged polyline curves through 
   await command.fill('OFFSET');await command.press('Enter');
   await dynamic.fill('0.5');await dynamic.press('Enter');
   await expect(viewport).toContainText('Select object to offset');
-  await dynamic.fill(sourceArc.id);await dynamic.press('Enter');
+  await command.fill(sourceArc.id);await command.press('Enter');
   await expect(viewport).toContainText('Specify side point');
-  await dynamic.fill('300,170');await dynamic.press('Enter');
+  await command.fill('300,170');await command.press('Enter');
   await expect(viewport).toContainText('OFFSET completed');
   await expect(viewport).toContainText('4 entities');
   await command.fill('QSAVE');await command.press('Enter');
