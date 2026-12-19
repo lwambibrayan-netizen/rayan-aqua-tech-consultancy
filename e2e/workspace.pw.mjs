@@ -133,7 +133,7 @@ test('master AquaCAD V3 shell replaces legacy chrome and exposes connected OCCT 
     await expect(shell.getByRole('tab', { name: tab })).toBeVisible();
   }
   await expect(shell.getByRole('button', { name: 'Line' }).first()).toBeVisible();
-  await expect(shell.getByRole('button', { name: 'Circle' })).toBeVisible();
+  await expect(shell.getByRole('button', { name: 'Circle' }).first()).toBeVisible();
   await expect(shell.getByRole('button', { name: 'Exit CAD' })).toBeVisible();
 });
 
@@ -903,7 +903,7 @@ test('Measure inquiry exposes the volume measurement command in the OCCT shell',
   await shell.getByRole('tab', { name: 'Home' }).click();
   await expect(shell.getByRole('button', { name: 'Measure' }).first()).toBeVisible();
   await shell.getByRole('button', { name: 'Measure options' }).click();
-  await expect(shell.getByText('Volume', { exact: true })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Volume', exact: true })).toBeVisible();
   await expect(shell.locator('#ci')).toBeVisible();
 });
 
@@ -1619,13 +1619,17 @@ test('OCCT CIRCLE supports AutoCAD 2-point and 3-point construction methods', as
   await command.fill('2P'); await command.press('Enter');
   await expect(viewport).toContainText('first endpoint of circle diameter');
   await dynamic.fill('0,0'); await dynamic.press('Enter');
+  await expect(viewport).toContainText('Specify second endpoint of circle diameter');
   await dynamic.fill('4,0'); await dynamic.press('Enter');
   await expect(viewport).toContainText('CIRCLE: 1 OCCT drawing entity/entities committed.', { timeout: 30_000 });
 
   await command.fill('CIRCLE'); await command.press('Enter');
   await command.fill('3P'); await command.press('Enter');
+  await expect(viewport).toContainText('Specify first point on circle');
   await dynamic.fill('10,0'); await dynamic.press('Enter');
+  await expect(viewport).toContainText('Specify second point on circle');
   await dynamic.fill('12,0'); await dynamic.press('Enter');
+  await expect(viewport).toContainText('Specify third point on circle');
   await dynamic.fill('11,1'); await dynamic.press('Enter');
   // Each 2P/3P command commits one circle; the saved-document assertion below verifies the cumulative total.
   await expect(viewport).toContainText('CIRCLE: 1 OCCT drawing entity/entities committed.', { timeout: 30_000 });
