@@ -1855,8 +1855,14 @@ test('OCCT MOVE and COPY preserve source geometry and apply exact base-to-target
   const dynamic=shell.getByLabel('Dynamic coordinate or polar input');
   await dynamic.press('Enter');
   await expect(viewport).toContainText('1 entities');
+  await command.fill('QSAVE');await command.press('Enter');
+  await expect.poll(()=>workspace.getSavedDocument('drawing')?.shapes?.length??0,{timeout:30_000}).toBe(1);
+  const originalLine=workspace.getSavedDocument('drawing')?.shapes?.find(shape=>shape.type==='line')?.points;
+  expect(originalLine).toHaveLength(2);
 
-  // Select the line explicitly, then move it using two canvas points.
+  // Select the line explicitly, then move it using two canvas points. The
+  // viewport may auto-fit after edits, so verify translation/length invariants
+  // instead of assuming a fixed pixel-to-model scale.
   await command.fill('SELECT');await command.press('Enter');
   await canvas.click({position:{x:144,y:120}});
   await expect(viewport).toContainText('1 object(s) selected.');
@@ -1867,16 +1873,26 @@ test('OCCT MOVE and COPY preserve source geometry and apply exact base-to-target
   await canvas.click({position:{x:140,y:140}});
   await expect(viewport).toContainText('MOVE completed');
   await expect(viewport).toContainText('1 entities');
+  await command.fill('QSAVE');await command.press('Enter');
+  await expect.poll(()=>workspace.getSavedDocument('drawing')?.shapes?.length??0,{timeout:30_000}).toBe(1);
+  const movedSnapshot=workspace.getSavedDocument('drawing')?.shapes?.find(shape=>shape.type==='line');
+  expect(movedSnapshot?.points).toHaveLength(2);
+  const moveDx=movedSnapshot.points[0].x-originalLine[0].x,moveDy=movedSnapshot.points[0].y-originalLine[0].y;
+  expect(Math.hypot(moveDx,moveDy)).toBeGreaterThan(0);
+  expect(movedSnapshot.points[1].x-originalLine[1].x).toBeCloseTo(moveDx,5);
+  expect(movedSnapshot.points[1].y-originalLine[1].y).toBeCloseTo(moveDy,5);
+  expect(Math.hypot(movedSnapshot.points[1].x-movedSnapshot.points[0].x,movedSnapshot.points[1].y-movedSnapshot.points[0].y))
+    .toBeCloseTo(Math.hypot(originalLine[1].x-originalLine[0].x,originalLine[1].y-originalLine[0].y),5);
 
-  // Reselect the moved line and copy it by a second exact point displacement.
+  // Reselect the moved line and copy it using exact model-space coordinates.
   await command.fill('SELECT');await command.press('Enter');
   await canvas.click({position:{x:164,y:140}});
   await expect(viewport).toContainText('1 object(s) selected.');
   await command.fill('COPY');await command.press('Enter');
   await expect(viewport).toContainText('specify base point',{ignoreCase:true});
-  await canvas.click({position:{x:140,y:140}});
+  await command.fill('0,0');await command.press('Enter');
   await expect(viewport).toContainText('specify second point',{ignoreCase:true});
-  await canvas.click({position:{x:160,y:160}});
+  await command.fill('1,1');await command.press('Enter');
   await expect(viewport).toContainText('COPY completed');
   await expect(viewport).toContainText('2 entities');
 
@@ -1890,14 +1906,10 @@ test('OCCT MOVE and COPY preserve source geometry and apply exact base-to-target
   expect(lines).toHaveLength(2);
   const ordered=lines.map(shape=>shape.points).sort((a,b)=>a[0].x-b[0].x);
   const moved=ordered[0],copied=ordered[1];
-  // COPY was specified from canvas (140,140) to (160,160): a 20 px
-  // right/down vector. The viewport auto-fits to the drawing, so its scale
-  // is not guaranteed to remain 48 px per model unit. Derive the actual
-  // model-units-per-pixel from the preserved 48 px source line length.
-  const sourceLength=Math.hypot(moved[1].x-moved[0].x,moved[1].y-moved[0].y);
-  const expectedCopyOffset=20*sourceLength/48;
-  expect(copied[0].x-moved[0].x).toBeCloseTo(expectedCopyOffset,5);
-  expect(copied[0].y-moved[0].y).toBeCloseTo(-expectedCopyOffset,5);
+  // COPY used typed base (0,0) and target (1,1), so the copied entity must
+  // retain an exact (+1,+1) model-space displacement independent of viewport zoom.
+  expect(copied[0].x-moved[0].x).toBeCloseTo(1,5);
+  expect(copied[0].y-moved[0].y).toBeCloseTo(1,5);
 });
 
 
