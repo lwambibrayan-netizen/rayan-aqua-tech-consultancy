@@ -569,23 +569,37 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         nodes:frame.nodes.map(node=>({...node,id:resultIdMap.get(node.id)??node.id})),
         links:frame.links.map(link=>({...link,id:resultIdMap.get(link.id)??link.id}))
       }));
+      const report=typeof linkedEpanetSimulation?.report==='string'?linkedEpanetSimulation.report:'';
+      const latestResults=frames.length?frames[frames.length-1]:null;
+      const overlay=latestResults?buildHydraulicOverlay(merged,latestResults,hydraulicMetric):null;
       setWaterCad(merged);
-      setHydraulicReport(typeof linkedEpanetSimulation?.report==='string'?linkedEpanetSimulation.report:'');
-      if(frames.length){
-        setHydraulicResultSeries(frames);
-        setHydraulicTimeIndex(frames.length-1);
-        setHydraulicResults(frames[frames.length-1]);
-        setHydraulicOverlay(buildHydraulicOverlay(merged,frames[frames.length-1],hydraulicMetric));
-      }else{
-        setHydraulicResultSeries([]);
-        setHydraulicTimeIndex(0);
-        setHydraulicResults(null);
-        setHydraulicOverlay(null);
-      }
-      setMessage('Synchronized saved EPANET network into CAD: '+merged.components.length+' network objects'+(frames.length?' and '+frames.length+' hydraulic result timestep(s)':'')+'. CAD-only fittings and matching surveyed geometry are retained where IDs and coordinates match.');
+      setHydraulicReport(report);
+      setHydraulicResultSeries(frames);
+      setHydraulicTimeIndex(frames.length?frames.length-1:0);
+      setHydraulicResults(latestResults);
+      setHydraulicOverlay(overlay);
+      // Persist the received network and results as one atomic drawing snapshot.
+      // Do not rely on a later command-line save to capture state updates that
+      // React has not committed yet.
+      void onSave({
+        ...(initialData||{}),
+        shapes,
+        waterCad:merged,
+        hydraulicResults:latestResults,
+        hydraulicResultSeries:frames,
+        hydraulicReport:report,
+        hydraulicOverlay:overlay,
+        hydraulicTimeIndex:frames.length?frames.length-1:0,
+        updatedAt:new Date().toISOString(),
+        format:'RayanAqua CAD v3',
+        schemaVersion:1,
+      }).then(()=>{
+        setMessage('Synchronized saved EPANET network into CAD: '+merged.components.length+' network objects'+(frames.length?' and '+frames.length+' hydraulic result timestep(s)':'')+'. Network geometry, hydraulic properties and simulation results saved to this drawing.');
+      }).catch(error=>{
+        setMessage(error instanceof Error?'EPANET network imported but drawing save failed: '+error.message:'EPANET network imported but drawing save failed.');
+      });
     }catch(error){setMessage(error instanceof Error?'EPANET-to-CAD synchronization failed: '+error.message:'EPANET-to-CAD synchronization failed.');}
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[linkedEpanetInp,linkedEpanetUpdatedAt]);
+  },[linkedEpanetInp,linkedEpanetUpdatedAt,linkedEpanetSimulation,linkedEpanetIdMap]);
   const [terrainCoverM, setTerrainCoverM] = useState(1.2);
   const [terrainProfileSpacingM, setTerrainProfileSpacingM] = useState(5);
   const [drafting, setDrafting] = useState<DraftingDocument>(() => createDraftingDocument(initialData?.drafting));
