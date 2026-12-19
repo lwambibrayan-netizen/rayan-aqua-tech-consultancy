@@ -62,10 +62,23 @@ async function openV3CadWorkspace(page, initialDrawing = null) {
   const workspace = await prepareWorkspace(page, initialDrawing);
   await page.goto('/?cadEngine=occt');
   const mobileMenu = page.getByRole('button', { name: 'Open navigation' });
-  if (await mobileMenu.isVisible()) await mobileMenu.click();
-  await page.getByRole('button', { name: /Projects/ }).first().click();
+  const mobile = await mobileMenu.isVisible();
+  if (mobile) {
+    await mobileMenu.click();
+    const sidebar = page.locator('.sidebar.sidebar-open');
+    await expect(sidebar).toBeVisible();
+    await sidebar.getByRole('button', { name: /Projects/ }).click();
+  } else {
+    await page.getByRole('button', { name: /Projects/ }).first().click();
+  }
   await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
-  await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
+  if (mobile) {
+    const cadCard = page.getByRole('button', { name: /CAD & 3D engineering workspace/ });
+    await expect(cadCard).toBeVisible();
+    await cadCard.click();
+  } else {
+    await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
+  }
 
   const frame = page.locator('iframe[title="AquaCAD Workspace Shell V3"]');
   await expect(frame).toBeVisible({ timeout: 30_000 });
@@ -76,7 +89,6 @@ async function openV3CadWorkspace(page, initialDrawing = null) {
   await expect(shell.locator('#cl')).toBeVisible();
   return { workspace, shell, frame };
 }
-
 test('OCCT remains the only active 2D engine when legacy engine overrides are requested', async ({ page }) => {
   test.setTimeout(120_000);
   const initialDrawing = {
@@ -644,11 +656,11 @@ test('Piping and Aqua workspaces expose water-network design and hydraulic tools
   await shell.getByLabel('Workspace').selectOption('Piping & Aqua');
   await shell.getByRole('tab', { name: 'Piping' }).click();
   for (const tool of ['Auto-Route', 'Build Network', 'Run Hydraulics', 'Results', 'Sizing', 'Fire Flow', 'Pump', 'Hydraulic Valve', 'Tank']) {
-    await expect(shell.getByRole('button', { name: tool })).toBeVisible();
+    await expect(shell.getByRole('button', { name: tool }).first()).toBeVisible();
   }
   await shell.getByRole('tab', { name: 'Aqua' }).click();
   for (const tool of ['Trench', 'Terrain', 'Profile', 'Cross-Section', 'Manhole', 'Thrust Block', 'Auto-Slope', 'EPANET Import', 'EPANET Export']) {
-    await expect(shell.getByRole('button', { name: tool })).toBeVisible();
+    await expect(shell.getByRole('button', { name: tool }).first()).toBeVisible();
   }
 });
 
@@ -737,11 +749,11 @@ test('P&ID, piping and Aqua tabs expose engineering drawing and deliverable comm
   await shell.getByLabel('Workspace').selectOption('Piping & Aqua');
   await shell.getByRole('tab', { name: 'P&ID' }).click();
   for (const tool of ['PID Line', 'Equipment Symbol', 'Valve Symbol', 'Instrument Bubble', 'Consistency Check', 'Line List', 'Equipment List']) {
-    await expect(shell.getByRole('button', { name: tool })).toBeVisible();
+    await expect(shell.getByRole('button', { name: tool }).first()).toBeVisible();
   }
   await shell.getByRole('tab', { name: 'Piping' }).click();
   for (const tool of ['Isometric', 'Spool', 'MTO', 'Spec Editor', 'Catalog Builder']) {
-    await expect(shell.getByRole('button', { name: tool })).toBeVisible();
+    await expect(shell.getByRole('button', { name: tool }).first()).toBeVisible();
   }
   await shell.getByRole('tab', { name: 'Aqua' }).click();
   await expect(shell.getByRole('button', { name: 'Profile' })).toBeVisible();
@@ -874,11 +886,11 @@ test('advanced CAD command groups expose block, standards, inquiry, exchange and
   const shell = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
   await shell.getByRole('tab', { name: 'Insert' }).click();
   for (const tool of ['Create Block', 'Edit Block', 'Define Attributes', 'Write Block', 'Attach', 'PDF Import', 'SVG Import', 'STEP Import', 'IGES Import', 'DXF Import']) {
-    await expect(shell.getByRole('button', { name: tool })).toBeVisible();
+    await expect(shell.getByRole('button', { name: tool }).first()).toBeVisible();
   }
   await shell.getByRole('tab', { name: 'Manage' }).click();
   for (const tool of ['User Interface', 'Tool Palettes', 'Edit Aliases', 'Workspaces', 'Configure Standards', 'Check Standards', 'Layer Translator', 'Purge', 'Audit']) {
-    await expect(shell.getByRole('button', { name: tool })).toBeVisible();
+    await expect(shell.getByRole('button', { name: tool }).first()).toBeVisible();
   }
   await shell.getByRole('tab', { name: 'Output' }).click();
   await expect(shell.getByRole('button', { name: 'Plot' })).toBeVisible();
