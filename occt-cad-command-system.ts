@@ -178,6 +178,25 @@ function parsePromptValue(step: CadPromptStep, raw: string, allowSignedRectangle
   return value;
 }
 
+function polylineArcBulge(start:{x:number;y:number}, through:{x:number;y:number}, end:{x:number;y:number}):number {
+  const determinant=2*(start.x*(through.y-end.y)+through.x*(end.y-start.y)+end.x*(start.y-through.y));
+  if(Math.abs(determinant)<1e-12) throw new Error('PLINE ARC points are collinear; choose a distinct point on the arc.');
+  const aa=start.x*start.x+start.y*start.y,bb=through.x*through.x+through.y*through.y,cc=end.x*end.x+end.y*end.y;
+  const center={x:(aa*(through.y-end.y)+bb*(end.y-start.y)+cc*(start.y-through.y))/determinant,y:(aa*(end.x-through.x)+bb*(start.x-end.x)+cc*(through.x-start.x))/determinant};
+  const startAngle=Math.atan2(start.y-center.y,start.x-center.x),throughAngle=Math.atan2(through.y-center.y,through.x-center.x);
+  let endAngle=Math.atan2(end.y-center.y,end.x-center.x);
+  const ccw=((throughAngle-startAngle+Math.PI*2)%(Math.PI*2))<=((endAngle-startAngle+Math.PI*2)%(Math.PI*2));
+  if(ccw){while(endAngle<=startAngle)endAngle+=Math.PI*2;}else{while(endAngle>=startAngle)endAngle-=Math.PI*2;}
+  const sweep=endAngle-startAngle;
+  if(Math.abs(sweep)<1e-12||Math.abs(sweep)>=Math.PI*2-1e-12) throw new Error('PLINE ARC requires a valid arc sweep.');
+  return Math.tan(sweep/4);
+}
+function resolveRelativePoint(value:CadCommandValue, base:CadCommandValue|undefined):CadCommandValue {
+  if(!value||typeof value!=='object'||Array.isArray(value)||!('x'in value)||!('y'in value)||!('relative'in value)||!value.relative)return value;
+  if(base&&typeof base==='object'&&!Array.isArray(base)&&'x'in base&&'y'in base)return{x:base.x+value.x,y:base.y+value.y};
+  return{x:value.x,y:value.y};
+}
+
 export function advanceAquaCadCommand(session:AquaCadCommandSession, raw:string):AquaCadCommandAdvance {
   const input=raw.trim();
   if (/^(ESC|CANCEL)$/i.test(input)) return {status:'cancelled'};
@@ -224,6 +243,33 @@ export function advanceAquaCadCommand(session:AquaCadCommandSession, raw:string)
       return {status:'complete',commandId:'circle',values:{...session.values,_circlePoints:circlePoints}};
     }
   }
+  // PLINE ARC stores a true circular segment as a bulge on the polyline edge.
+  if(session.command.id==='polyline'&&step.key==='vertex'){
+    const arcStage=Number(session.values._polylineArcStage??0);
+    if(arcStage===0&&/^(A|ARC)$/i.test(input)){
+      return{status:'prompt',session:{...session,values:{...session.values,_polylineArcStage:1},prompt:'Specify point on polyline arc'}};
+    }
+    if(arcStage===1||arcStage===2){
+      const parsed=parsePromptValue(p('arcPoint','Specify polyline arc point','point'),input);
+      if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))return{status:'error',message:'Enter a valid PLINE arc point as X,Y.'};
+      const vertices=Array.isArray(session.values.vertex)?session.values.vertex as readonly CadCommandValue[]:[];
+      const startValue=vertices.length?vertices[vertices.length-1]:session.values.start;
+      if(arcStage===1){
+        const through=resolveRelativePoint(parsed,startValue);
+        return{status:'prompt',session:{...session,values:{...session.values,_polylineArcStage:2,_polylineArcThrough:through},prompt:'Specify endpoint of polyline arc'}};
+      }
+      const startPoint=startValue as {x:number;y:number},throughPoint=session.values._polylineArcThrough as {x:number;y:number};
+      const endPoint=resolveRelativePoint(parsed,session.values._polylineArcThrough) as {x:number;y:number};
+      try{
+        const bulge=polylineArcBulge(startPoint,throughPoint,endPoint);
+        const bulges=Array.isArray(session.values._polylineBulges)?session.values._polylineBulges as readonly CadCommandValue[]:[];
+        const values={...session.values,vertex:[...vertices,endPoint],_polylineBulges:[...bulges,bulge]};
+        delete (values as Record<string,CadCommandValue>)._polylineArcStage;
+        delete (values as Record<string,CadCommandValue>)._polylineArcThrough;
+        return{status:'prompt',session:{...session,values,prompt:step.prompt}};
+      }catch(error){return{status:'error',message:error instanceof Error?error.message:String(error)};}
+    }
+  }
   // CIRCLE supports the conventional Diameter option at its radius prompt.
   if (session.command.id === 'circle' && step.key === 'radius') {
     if (session.values._diameter === true) {
@@ -239,7 +285,14 @@ export function advanceAquaCadCommand(session:AquaCadCommandSession, raw:string)
   }
   if (step.repeat && /^(ENTER|DONE|FINISH|CLOSE)$/i.test(input)) {
     const values={...session.values};
-    if (/^CLOSE$/i.test(input)) values.closed=true;
+    if (/^CLOSE$/i.test(input)) {
+      values.closed=true;
+      if(session.command.id==='polyline'){
+        const bulges=Array.isArray(values._polylineBulges)?values._polylineBulges as readonly CadCommandValue[]:[];
+        const vertices=Array.isArray(values.vertex)?values.vertex as readonly CadCommandValue[]:[];
+        if(bulges.length<vertices.length)values._polylineBulges=[...bulges,...Array(vertices.length-bulges.length).fill(0)];
+      }
+    }
     const nextIndex=session.stepIndex+1;
     return nextIndex>=session.command.steps.length
       ? {status:'complete',commandId:session.command.id,values}
@@ -272,7 +325,7 @@ export function advanceAquaCadCommand(session:AquaCadCommandSession, raw:string)
         ? {status:'complete',commandId:session.command.id,values}
         : {status:'prompt',session:{...session,stepIndex:nextIndex,values,prompt:session.command.steps[nextIndex].prompt}};
     }
-    if (option === 'ARC') return {status:'error',message:'PLINE Arc segment mode is not yet available. Use ARC to create a three-point arc, then JOIN it to the polyline.'};
+    if (option === 'ARC') return {status:'prompt',session:{...session,values:{...session.values,_polylineArcStage:1},prompt:'Specify point on polyline arc'}};
     if (option === 'UNDO') {
       const previous=Array.isArray(session.values[step.key])?[...session.values[step.key] as readonly CadCommandValue[]]:[];
       previous.pop();
@@ -289,6 +342,10 @@ export function advanceAquaCadCommand(session:AquaCadCommandSession, raw:string)
     }
   }
   const values={...session.values,[step.key]:step.repeat ? [...(Array.isArray(session.values[step.key]) ? session.values[step.key] as readonly CadCommandValue[] : []),value] : value};
+  if(session.command.id==='polyline'&&step.key==='vertex'){
+    const bulges=Array.isArray(session.values._polylineBulges)?session.values._polylineBulges as readonly CadCommandValue[]:[];
+    values._polylineBulges=[...bulges,0];
+  }
   if (step.repeat) return {status:'prompt',session:{...session,values,prompt:step.prompt}};
   const nextIndex=session.stepIndex+1;
   if (nextIndex>=session.command.steps.length) return {status:'complete',commandId:session.command.id,values};
