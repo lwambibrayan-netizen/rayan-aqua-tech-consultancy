@@ -562,6 +562,7 @@ export function breakDraftLine(entities:readonly DraftEntity[],id:string,first:D
   return best;
  };
  const p1=project(first),p2=project(second);
+ if(p1.index===p2.index&&Math.abs(p1.t-p2.t)<=1e-9)throw new Error('BREAK points must be different.');
  if(source.closed){
   const points:DraftPoint[]=[p2.point],bulges:number[]=[];
   let index=p2.index,t=p2.t,finished=false;
