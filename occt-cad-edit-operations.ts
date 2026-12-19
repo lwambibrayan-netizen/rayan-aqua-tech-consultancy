@@ -232,6 +232,7 @@ function offsetClosedPolylineExact(entity:DraftEntity,distance:number,side:Draft
   if(index<count-1){points.push(segment.end);if(!hit){points.push(next.start);bulges.push(0);}}
   else if(!hit){points.push(segment.end);bulges.push(0);}
  }
+ points[0]=segments[0].start;
  if(points.length!==bulges.length)throw new Error('OFFSET could not construct a closed curve with consistent segment data.');
  return {id:createId(),type:'polyline',points,bulges,closed:true,layer:entity.layer};
 }
