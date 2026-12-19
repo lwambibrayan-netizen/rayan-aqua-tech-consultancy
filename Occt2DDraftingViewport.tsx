@@ -632,7 +632,10 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       advanceDrawingCommand(input);
       return;
     }
-    if (activeDrawingSession && !resolveAquaCadCommand(name) && !/^(ESC|CANCEL)$/i.test(name)) {
+    const activePrompt=activeDrawingSession?.command.steps[activeDrawingSession.stepIndex];
+    const promptKeyword=Boolean(activePrompt?.keywords?.some(keyword=>keyword.toUpperCase()===input.toUpperCase()||keyword.toUpperCase().startsWith(input.toUpperCase())));
+    const repeatControl=Boolean(activePrompt?.repeat&&/^(UNDO|U|ENTER|DONE|FINISH|CLOSE)$/i.test(input));
+    if (activeDrawingSession && (!resolveAquaCadCommand(name)||promptKeyword||repeatControl) && !/^(ESC|CANCEL)$/i.test(name)) {
       advanceDrawingCommand(input);
       return;
     }
