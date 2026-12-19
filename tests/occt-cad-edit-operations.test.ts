@@ -24,6 +24,12 @@ describe('OCCT drawing edit operations',()=>{
     const changed=stretchDraftEntities([line],['l1'],{minX:-1,minY:-1,maxX:1,maxY:1},0,4)[0];
     expect(changed.points).toEqual([{x:0,y:4},{x:10,y:0}]);
   });
+  it('reverses bulge direction when mirroring circular polyline segments',()=>{
+    const arc:DraftEntity={id:'arc',type:'polyline',points:[{x:0,y:0},{x:10,y:0}],bulges:[1],layer:'0'};
+    const mirrored=mirrorDraftEntities([arc],['arc'],{x:0,y:0},{x:0,y:1})[0];
+    expect(mirrored.type).toBe('polyline');
+    if(mirrored.type==='polyline')expect(mirrored.bulges).toEqual([-1]);
+  });
   it('creates rectangular arrays and erases selected IDs',()=>{
     const array=rectangularArrayDraftEntities([line],['l1'],2,3,4,5,()=>Math.random().toString());
     expect(array).toHaveLength(6);expect(array[5].points[0]).toEqual({x:10,y:4});
