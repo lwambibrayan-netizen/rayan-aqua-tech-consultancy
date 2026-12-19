@@ -1419,7 +1419,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
           const next=data.value as {textHeight?:number;arrowSize?:number;precision?:number;suffix?:string};
           const valid=Number.isFinite(next.textHeight)&&Number(next.textHeight)>0&&Number.isFinite(next.arrowSize)&&Number(next.arrowSize)>0&&Number.isInteger(next.precision)&&Number(next.precision)>=0&&Number(next.precision)<=8&&typeof next.suffix==='string'&&next.suffix.length<=16;
           if(!valid){setStatus('CAD Settings: invalid dimension style values.');return;}
-          documentStoreRef.current={...documentStoreRef.current,services:{...services,dimensionStyle:{textHeight:Number(next.textHeight),arrowSize:Number(next.arrowSize),precision:Number(next.precision),suffix:next.suffix}}};
+          documentStoreRef.current={...documentStoreRef.current,services:{...services,dimensionStyle:{textHeight:Number(next.textHeight),arrowSize:Number(next.arrowSize),precision:Number(next.precision),suffix:next.suffix as string}}};
           onSave(documentStoreRef.current);setStatus('Dimension style saved to the drawing.');
         }
       }
