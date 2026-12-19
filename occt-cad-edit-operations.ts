@@ -8,6 +8,11 @@ export type DraftEntity = Readonly<{
 }>;
 const clone=(e:DraftEntity):DraftEntity=>({...e,points:e.points.map(p=>({...p})),...(e.bulges?{bulges:[...e.bulges]}:{}),...(e.ellipse?{ellipse:{...e.ellipse,center:{...e.ellipse.center}}}:{})});
 
+function rectangleAsClosedPolyline(entity:DraftEntity):DraftEntity{
+ if(entity.type!=='rect')return clone(entity);
+ const [a,b]=entity.points;
+ return {id:entity.id,type:'polyline',points:[point(a.x,a.y),point(b.x,a.y),point(b.x,b.y),point(a.x,b.y)],bulges:[0,0,0,0],closed:true,layer:entity.layer};
+}
 function circleAsClosedPolyline(entity:DraftEntity):DraftEntity{
  if(entity.type!=='circle')return clone(entity);
  const center=entity.points[0],radius=entity.radius??0;
@@ -153,6 +158,7 @@ export function offsetDraftLine(entity:DraftEntity,distance:number,side:DraftPoi
     if(nextRadius<=1e-12)throw new Error('Offset distance would collapse the circle.');
     return {...clone(entity),id:createId(),radius:nextRadius};
   }
+  if(entity.type==='rect')return offsetClosedPolylineExact(rectangleAsClosedPolyline(entity),distance,side,createId);
   if(entity.type==='polyline'){
    if(entity.points.length<2)throw new Error('Cannot offset a polyline with fewer than two vertices.');
    return entity.closed?offsetClosedPolylineExact(entity,distance,side,createId):offsetOpenPolylineExact(entity,distance,side,createId);
@@ -290,7 +296,10 @@ function offsetOpenPolylineExact(entity:DraftEntity,distance:number,side:DraftPo
 }
 export function trimDraftLine(target:DraftEntity,boundary:DraftEntity,pick:DraftPoint):DraftEntity|null{
  if(target.type==='circle')target=circleAsClosedPolyline(target);
+ if(target.type==='rect')target=rectangleAsClosedPolyline(target);
  if(boundary.type==='circle')boundary=circleAsClosedPolyline(boundary);
+ if(boundary.type==='rect')boundary=rectangleAsClosedPolyline(boundary);
+ if(boundary.type==='rect')boundary=rectangleAsClosedPolyline(boundary);
  if((target.type!=='line'&&target.type!=='polyline')||(boundary.type!=='line'&&boundary.type!=='polyline'))throw new Error('TRIM supports line and polyline cutting/target entities.');
  assertVector(pick);
  const targetSegments=polylineSegments(target),boundarySegments=polylineSegments(boundary);
@@ -559,7 +568,7 @@ export function lengthenDraftLine(entity:DraftEntity,distance:number):DraftEntit
 /** Break a straight line between two picked points, retaining both outside pieces. */
 export function breakDraftLine(entities:readonly DraftEntity[],id:string,first:DraftPoint,second:DraftPoint,createId:()=>string,tolerance=1e-6):DraftEntity[]{
  const original=entities.find(entity=>entity.id===id);
- if(original?.type==='circle')entities=entities.map(entity=>entity.id===id?circleAsClosedPolyline(entity):clone(entity));
+ if(original?.type==='circle'||original?.type==='rect')entities=entities.map(entity=>entity.id===id?(entity.type==='circle'?circleAsClosedPolyline(entity):rectangleAsClosedPolyline(entity)):clone(entity));
  assertVector(first);assertVector(second);
  const source=entities.find(entity=>entity.id===id);
  if(!source||(source.type!=='line'&&source.type!=='polyline'))throw new Error('BREAK requires a line or polyline.');
