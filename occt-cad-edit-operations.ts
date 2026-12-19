@@ -92,6 +92,24 @@ function curvePointAt(entity:DraftEntity,index:number,t:number):DraftPoint{
  const a=entity.points[index],b=entity.points[(index+1)%entity.points.length],bulge=entity.type==='polyline'?(entity.bulges?.[index]??0):0;
  return pointOnBulge(a,b,bulge,t);
 }
+function bulgeCircle(a:DraftPoint,b:DraftPoint,bulge:number):{center:DraftPoint;radius:number;startAngle:number;sweep:number}{
+ const dx=b.x-a.x,dy=b.y-a.y,chord=Math.hypot(dx,dy),offset=chord*(1-bulge*bulge)/(4*bulge),mid=point((a.x+b.x)/2,(a.y+b.y)/2);
+ return {center:point(mid.x-dy/chord*offset,mid.y+dx/chord*offset),radius:chord*(1+bulge*bulge)/(4*Math.abs(bulge)),startAngle:Math.atan2(a.y-(mid.y-dy/chord*offset),a.x-(mid.x-dy/chord*offset)),sweep:4*Math.atan(bulge)};
+}
+function circleSegmentIntersections(center:DraftPoint,radius:number,a:DraftPoint,b:DraftPoint):DraftPoint[]{
+ const dx=b.x-a.x,dy=b.y-a.y,fx=a.x-center.x,fy=a.y-center.y,A=dx*dx+dy*dy;
+ if(A<=1e-24)return [];
+ const B=2*(fx*dx+fy*dy),C=fx*fx+fy*fy-radius*radius,disc=B*B-4*A*C;
+ if(disc<-1e-9)return [];
+ const root=Math.sqrt(Math.max(0,disc)),ts=[(-B-root)/(2*A),(-B+root)/(2*A)];
+ return ts.filter((t,index)=>t>=-1e-9&&t<=1+1e-9&&(index===0||Math.abs(t-ts[0])>1e-9)).map(t=>point(a.x+dx*t,a.y+dy*t));
+}
+function directedAngleDelta(from:number,to:number,direction:number):number{
+ let delta=(to-from)*direction;
+ while(delta<0)delta+=Math.PI*2;
+ while(delta>=Math.PI*2)delta-=Math.PI*2;
+ return delta;
+}
 function curveTangentAt(entity:DraftEntity,index:number,t:number):DraftPoint{
  const a=entity.points[index],b=entity.points[(index+1)%entity.points.length],bulge=entity.type==='polyline'?(entity.bulges?.[index]??0):0;
  if(Math.abs(bulge)<1e-12){const length=Math.hypot(b.x-a.x,b.y-a.y)||1;return point((b.x-a.x)/length,(b.y-a.y)/length);}
@@ -210,12 +228,19 @@ export function extendDraftLineToBoundary(target:DraftEntity,boundary:DraftEntit
  const points=[...target.points],bulges=[...(target.bulges??Array(target.points.length-1).fill(0))];
  const index=best.index,oldBulge=bulges[index]??0;
  if(Math.abs(oldBulge)>1e-12){
-  const endpoint=best.atStart?target.points[0]:target.points[target.points.length-1],neighbor=best.atStart?target.points[1]:target.points[target.points.length-2];
-  const t=curveTangentAt(target,index,best.atStart?0:1),delta=point(best.hit.x-endpoint.x,best.hit.y-endpoint.y);
-  if(Math.abs(t.x*delta.y-t.y*delta.x)>1e-5*Math.max(1,best.distance))throw new Error('EXTEND arc endpoint must remain tangent to the existing circular segment.');
+  const arc=bulgeCircle(target.points[index],target.points[index+1],oldBulge),direction=Math.sign(arc.sweep);
+  const candidates=boundarySegments.flatMap(segment=>circleSegmentIntersections(arc.center,arc.radius,segment.a,segment.b));
+  const endpointAngle=best.atStart?arc.startAngle:arc.startAngle+arc.sweep;
+  const eligible=candidates.map(hit=>({hit,angle:Math.atan2(hit.y-arc.center.y,hit.x-arc.center.x)})).map(item=>({...item,extra:directedAngleDelta(endpointAngle,item.angle,best.atStart?-direction:direction)})).filter(item=>item.extra>1e-7&&item.extra<Math.PI*2-1e-7).sort((a,b)=>a.extra-b.extra);
+  const arcHit=eligible[0];
+  if(!arcHit)throw new Error('EXTEND could not find a forward intersection on the selected circular polyline segment.');
+  const newSweep=arc.sweep+direction*arcHit.extra;
+  if(Math.abs(newSweep)>=Math.PI*2-1e-7)throw new Error('EXTEND would create a full-circle polyline segment.');
+  if(best.atStart)points[0]=arcHit.hit;else points[points.length-1]=arcHit.hit;
+  bulges[index]=Math.tan(newSweep/4);
+ }else{
+  if(best.atStart)points[0]=best.hit;else points[points.length-1]=best.hit;
  }
- if(best.atStart){points[0]=best.hit;bulges[index]=oldBulge;}
- else {points[points.length-1]=best.hit;bulges[index]=oldBulge;}
  return {...clone(target),points,bulges};
 }
 export function polarArrayDraftEntities(
