@@ -215,7 +215,9 @@ test('AquaCAD V3 routes 2D commands into the Open CASCADE viewport and saves the
   await expect(viewport).toContainText('Specify endpoint of polyline arc', { timeout: 10_000 });
   await commandLine.fill('310,160'); await commandLine.press('Enter');
   await expect(viewport).toContainText('Specify next vertex or [Arc/Close/Undo]', { timeout: 10_000 });
-  await commandLine.press('Enter');
+  // Finish the repeating prompt through the active dynamic-input control;
+  // the command-line row is not guaranteed to retain focus after point entry.
+  await shellFrame.getByLabel('Dynamic coordinate or polar input').press('Enter');
   await expect(viewport).toContainText('6 entities', { timeout: 30_000 });
   await expect(viewport).toContainText('OCCT ready', { timeout: 30_000 });
 
