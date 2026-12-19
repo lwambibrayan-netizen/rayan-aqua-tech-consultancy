@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   alignDraftEntities, breakDraftLine, divideDraftPath, measureDraftPath, matchDraftProperties, reverseDraftEntities, copyDraftEntities, eraseDraftEntities, extendDraftLine, extendDraftLineToBoundary, lengthenDraftLine, mirrorDraftEntities,
   moveDraftEntities, offsetDraftLine, rectangularArrayDraftEntities, polarArrayDraftEntities, pathArrayDraftEntities,
-  rotateDraftEntities, scaleDraftEntities, trimDraftLine, type DraftEntity,
+  rotateDraftEntities, scaleDraftEntities, stretchDraftEntities, trimDraftLine, type DraftEntity,
 } from '../occt-cad-edit-operations';
 
 const line:DraftEntity={id:'l1',type:'line',points:[{x:0,y:0},{x:10,y:0}],layer:'0'};
@@ -19,6 +19,10 @@ describe('OCCT drawing edit operations',()=>{
     expect(mirrorDraftEntities([line],['l1'],{x:0,y:0},{x:0,y:1})[0].points[1].x).toBeCloseTo(-10);
     const scaled=scaleDraftEntities([circle],['c1'],{x:0,y:0},2)[0];
     expect(scaled.points[0]).toEqual({x:10,y:10});expect(scaled.radius).toBe(4);
+  });
+  it('stretches only vertices inside the actual crossing-window bounds',()=>{
+    const changed=stretchDraftEntities([line],['l1'],{minX:-1,minY:-1,maxX:1,maxY:1},0,4)[0];
+    expect(changed.points).toEqual([{x:0,y:4},{x:10,y:0}]);
   });
   it('creates rectangular arrays and erases selected IDs',()=>{
     const array=rectangularArrayDraftEntities([line],['l1'],2,3,4,5,()=>Math.random().toString());
