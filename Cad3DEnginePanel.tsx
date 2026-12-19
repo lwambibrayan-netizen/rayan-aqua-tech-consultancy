@@ -1108,6 +1108,14 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         if ((cadEngineMode === 'cadcraft' || cadEngineMode === 'occt') && view === '2d') {
           const definition = ALL_CAD_TOOL_REGISTRY.find(tool => tool.id === id);
           const label = String(data.label || definition?.label || '');
+          const hostDocumentAction = definition && (
+            (definition.action === 'dimension' && label.trim().toUpperCase() === 'MEASURE: VOLUME') ||
+            (definition.action === 'open-insert' && ['CREATE BLOCK', 'WRITE BLOCK', 'BLOCK DEFINITION'].includes(label.trim().toUpperCase()))
+          );
+          if (definition && hostDocumentAction) {
+            executeCadAction(definition.action, label);
+            return;
+          }
           const routedCommand = definition ? resolveOcctCadCommand(definition.action, label) : null;
           const legacyCommands:Record<string,string> = {
             'aq.file.new':'NEW','aq.file.save':'QSAVE','aq.io.dxf-export':'DXFOUT',
@@ -2955,10 +2963,18 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
   });
 
   function executeCadAction(action: CadToolAction, toolLabel = '') {
+    // These two project-level operations belong to the host document, not the
+    // OCCT viewport command interpreter. Keep them on the parent document path
+    // so block definitions persist in the project and volume inquiry opens the
+    // B-rep workbench instead of being misinterpreted as a linear dimension.
+    const normalizedToolLabel = toolLabel.trim().toUpperCase().replace(/\\s+/g, ' ');
+    const hostDocumentAction =
+      (action === 'dimension' && normalizedToolLabel === 'MEASURE: VOLUME') ||
+      (action === 'open-insert' && ['CREATE BLOCK', 'WRITE BLOCK', 'BLOCK DEFINITION'].includes(normalizedToolLabel));
     // The production 2D engine is OCCT. Route drafting commands into its
     // viewport-owned command interpreter; the legacy React SVG handlers below
     // are not connected to the active OCCT document.
-    if (cadEngineMode === 'occt' && view === '2d') {
+    if (cadEngineMode === 'occt' && view === '2d' && !hostDocumentAction) {
       const label = toolLabel.trim().toUpperCase().replace(/\s+/g, ' ');
       if (action === 'open-annotate' && label === 'ANNOTATION TOOLS') {
         setRibbonTab('Annotate');
