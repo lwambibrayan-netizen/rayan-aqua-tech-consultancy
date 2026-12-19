@@ -889,7 +889,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         return;
       }
       if (data.type === 'AQUACAD_SHELL_READY') {
-        const shellMode = cadEngineMode === 'occt' ? 'AQUACAD_OCCT_MODE' : cadEngineMode === 'cadcraft' ? 'AQUACAD_CADCRAFT_MODE' : 'AQUACAD_KJDRAW_MODE';
+        const shellMode = 'AQUACAD_OCCT_MODE';
         v3FrameRef.current?.contentWindow?.postMessage({ type: shellMode }, window.location.origin);
         const waterShapes = (waterCad.components || []).map(component => ({ id: 'water-' + component.id, type: 'polyline', points: (component.geometry || []).map(point => ({ x: point.x, y: point.y })), layer: 'Water Network' }));
         v3FrameRef.current?.contentWindow?.postMessage({
@@ -1184,7 +1184,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
       }
       if (data.type === 'AQUACAD_INPUT') {
         const value = String(data.value || '').trim();
-        if ((cadEngineMode === 'cadcraft' || cadEngineMode === 'occt') && view === '2d') {
+        if (cadEngineMode === 'occt' && view === '2d') {
           if (value) {
             // The OCCT viewport owns the latest command callback. Keep every
             // command-line submission on this same-origin OCCT message route.
