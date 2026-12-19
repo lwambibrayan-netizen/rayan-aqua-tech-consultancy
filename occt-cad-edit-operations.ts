@@ -222,7 +222,7 @@ function offsetClosedPolylineExact(entity:DraftEntity,distance:number,side:Draft
  }
  const points:DraftPoint[]=[segments[0].start],bulges:number[]=[];
  for(let index=0;index<count;index++){
-  const segment=segments[index],next=segments[(index+1)%count],hit=Math.hypot(segment.end.x-next.start.x,segment.end.y-next.start.y)<=1e-9?point((segment.end.x+next.start.x)/2,(segment.end.y+next.start.y)/2):offsetCurveIntersection(segment,next);
+  const segment=segments[index],next=segments[(index+1)%count],hit=Math.hypot(segment.end.x-next.start.x,segment.end.y-next.start.y)<=1e-6?point((segment.end.x+next.start.x)/2,(segment.end.y+next.start.y)/2):offsetCurveIntersection(segment,next);
   if(hit){segment.end=hit;next.start=hit;}
   if(segment.center&&segment.direction){
    const startAngle=Math.atan2(segment.start.y-segment.center.y,segment.start.x-segment.center.x),endAngle=Math.atan2(segment.end.y-segment.center.y,segment.end.x-segment.center.x);
