@@ -360,13 +360,13 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
           next=[...shapesRef.current,...markers];
         }
         else if(result.commandId==='lengthen'){
-          if(ids.length!==1)throw new Error('LENGTHEN requires exactly one straight line.');
+          if(ids.length!==1)throw new Error('LENGTHEN requires exactly one open line or polyline.');
           const source=shapesRef.current.find(shape=>shape.id===ids[0]);
-          if(!source)throw new Error('LENGTHEN could not find the selected line.');
+          if(!source)throw new Error('LENGTHEN could not find the selected path.');
           const changed=lengthenDraftLine(source,Number(result.values.distance));
           next=shapesRef.current.map(shape=>shape.id===source.id?changed as Shape:shape);
         } else if(result.commandId==='break'){
-          if(ids.length!==1)throw new Error('BREAK requires exactly one straight line.');
+          if(ids.length!==1)throw new Error('BREAK requires exactly one open line or polyline.');
           next=breakDraftLine(shapesRef.current,ids[0],asPoint('first'),asPoint('second'),()=> 'occt-'+crypto.randomUUID());
         } else if(result.commandId==='align'){
           next=alignDraftEntities(shapesRef.current,ids,asPoint('sourceA'),asPoint('sourceB'),asPoint('targetA'),asPoint('targetB'),String(result.values.scale).toUpperCase()!=='NO');
