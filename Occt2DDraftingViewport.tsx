@@ -183,6 +183,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
   const cursorWorldRef = useRef<Occt2DPoint | null>(null);
   const snapRef = useRef<{ point: Occt2DPoint; kind: string } | null>(null);
   const selectionDragRef = useRef<{ start: Occt2DPoint; end: Occt2DPoint } | null>(null);
+  const lastCrossingWindowRef=useRef<{minX:number;minY:number;maxX:number;maxY:number}|null>(null);
   const gripDragRef = useRef<{shapeId:string;grip:CadGrip;point:Occt2DPoint}|null>(null);
   const selectedIdsRef = useRef<Set<string>>(new Set());
   const activeLayerRef = useRef('0');
@@ -422,9 +423,10 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
             next=[...shapesRef.current,...copies];
           }
         } else if(result.commandId==='stretch'){
-          const base=asPoint('base'),target=asPoint('target'),points=selectedShapes.flatMap(shape=>shape.points);
-          const window={minX:Math.min(...points.map(point=>point.x)),minY:Math.min(...points.map(point=>point.y)),maxX:Math.max(...points.map(point=>point.x)),maxY:Math.max(...points.map(point=>point.y))};
+          const base=asPoint('base'),target=asPoint('target'),window=lastCrossingWindowRef.current;
+          if(!window)throw new Error('STRETCH requires a right-to-left crossing selection. Drag a crossing window around the vertices to stretch.');
           next=stretchDraftEntities(shapesRef.current,ids,window,target.x-base.x,target.y-base.y);
+          lastCrossingWindowRef.current=null;
         } else if(result.commandId==='offset') {
           const sourceId=Array.isArray(result.values.entity)?String(result.values.entity[0]??''):String(result.values.entity??'');
           const source=shapesRef.current.find(shape=>shape.id===sourceId);
@@ -1958,18 +1960,19 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         if (edit.stage===0) { editSessionRef.current={...edit,stage:1,base:point,axisStart:point}; setStatus(edit.command+': specify destination point.'); render(); return; }
         try {
           const dx=point.x-(edit.base?.x??0),dy=point.y-(edit.base?.y??0);
-          const selectedEntities=shapesRef.current.filter(shape=>edit.ids.includes(shape.id));
-          const allPoints=selectedEntities.flatMap(shape=>shape.points);
-          const window=allPoints.length?{minX:Math.min(...allPoints.map(p=>p.x)),minY:Math.min(...allPoints.map(p=>p.y)),maxX:Math.max(...allPoints.map(p=>p.x)),maxY:Math.max(...allPoints.map(p=>p.y))}:{minX:0,minY:0,maxX:0,maxY:0};
+          const window=lastCrossingWindowRef.current;
+          if(edit.command==='STRETCH'&&!window)throw new Error('STRETCH requires a right-to-left crossing selection. Drag a crossing window around the vertices to stretch.');
+          const stretchWindow=window??{minX:0,minY:0,maxX:0,maxY:0};
           const next = edit.command==='MOVE'
             ? moveDraftEntities(shapesRef.current,edit.ids,dx,dy)
             : edit.command==='COPY'
               ? copyDraftEntities(shapesRef.current,edit.ids,dx,dy,()=> 'occt-'+crypto.randomUUID())
               : edit.command==='STRETCH'
-                ? stretchDraftEntities(shapesRef.current,edit.ids,window,dx,dy)
+                ? stretchDraftEntities(shapesRef.current,edit.ids,stretchWindow,dx,dy)
                 : mirrorDraftEntities(shapesRef.current,edit.ids,edit.axisStart??edit.base??point,point);
           publish(next.map(entity=>({...entity,points:[...entity.points],...(entity.bulges?{bulges:[...entity.bulges]}:{})})) as Shape[]);
           editSessionRef.current=null;
+          if(edit.command==='STRETCH')lastCrossingWindowRef.current=null;
           setDynamicEntry('');
           setStatus(edit.command+' completed for '+edit.ids.length+' selected object(s).');
         } catch(error){setStatus(error instanceof Error?error.message:String(error));}
@@ -2079,6 +2082,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       const canvasWidth=canvasRef.current!.clientWidth, canvasHeight=canvasRef.current!.clientHeight;
       const screenPick=(screenPoint:Occt2DPoint)=>selectAtCanvasPoint(visibleShapes,screenPoint,canvasWidth,canvasHeight,viewRef.current,16);
       if (clickSelection) {
+        lastCrossingWindowRef.current=null;
         // Single-click selection follows CAD pick semantics: choose only the
         // nearest entity inside the pick aperture. Shift-click adds/removes one
         // entity without replacing the existing selection.
@@ -2092,7 +2096,13 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
           selectedIdsRef.current=new Set(nearest?[nearest]:[]);
         }
       } else {
-        const windowSelection = selectByCanvasWindow(visibleShapes, worldToScreen(drag.start,canvasWidth,canvasHeight), canvasPoint, canvasWidth, canvasHeight, viewRef.current);
+        const startScreen=worldToScreen(drag.start,canvasWidth,canvasHeight);
+        const crossing=canvasPoint.x<startScreen.x;
+        lastCrossingWindowRef.current=crossing?{
+          minX:Math.min(drag.start.x,drag.end.x),minY:Math.min(drag.start.y,drag.end.y),
+          maxX:Math.max(drag.start.x,drag.end.x),maxY:Math.max(drag.start.y,drag.end.y),
+        }:null;
+        const windowSelection = selectByCanvasWindow(visibleShapes, startScreen, canvasPoint, canvasWidth, canvasHeight, viewRef.current);
         // A drag is a window/crossing selection, never a fuzzy point pick.
         // Falling back to the drag centre caused near-miss empty windows to
         // select geometry outside the window, which violates CAD pick semantics.
