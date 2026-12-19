@@ -163,7 +163,7 @@ export function trimDraftLine(target:DraftEntity,boundary:DraftEntity,pick:Draft
  const a=target.points[index],b=target.points[index+1],bulge=target.bulges?.[index]??0;
  const approximateT=chosen.segment.t0+(chosen.segment.t1-chosen.segment.t0)*chosen.localT;
  const t=chosen.segment.t1-chosen.segment.t0>1e-12?approximateT:chosen.localT;
- const removeStart=Math.hypot(pick.x,a.x,pick.y-a.y)<Math.hypot(pick.x-b.x,pick.y-b.y);
+ const removeStart=Math.hypot(pick.x-a.x,pick.y-a.y)<Math.hypot(pick.x-b.x,pick.y-b.y);
  const [firstBulge,secondBulge]=splitBulge(bulge,t),points=[...target.points],bulges=[...(target.bulges??Array(target.points.length-1).fill(0))];
  if(removeStart){points[index]=chosen.hit;bulges[index]=secondBulge;}
  else {points[index+1]=chosen.hit;bulges[index]=firstBulge;}
