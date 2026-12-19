@@ -431,32 +431,10 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
   const saveDrawingRef = useRef<(documentStore?: Occt2DDocumentStore)=>Promise<void>>(async()=>{});
   const handleOcctSave = useCallback((documentStore?: Occt2DDocumentStore) => { void saveDrawingRef.current(documentStore); }, []);
   const [engineViewport, setEngineViewport] = useState({ left: 0, top: 0, width: 0, height: 0 });
-  const [shellViewportElement, setShellViewportElement] = useState<HTMLElement | null>(null);  const [shellViewportElement, setShellViewportElement] = useState<HTMLElement | null>(null);
+  const [shellViewportElement, setShellViewportElement] = useState<HTMLElement | null>(null);
 
-  async function startNewKJDrawDrawing() {
-    const next = createKJDrawProjectDocument(projectId, units === 'mm' ? 'millimeter' : 'meter');
-    const editor = kjdrawEditorRef.current;
-    if (editor) {
-      waterCadSyncBusyRef.current = true;
-      try { await editor.setDocument(next.document); }
-      finally {
-        waterCadSyncBusyRef.current = false;
-        if (waterCadSyncPendingRef.current) {
-          waterCadSyncPendingRef.current = false;
-          setWaterCadSyncRevision(revision => revision + 1);
-        }
-      }
-    }
-    setKjdrawProject(next);
-    setHistory(createHistory<Shape[]>([]));
-    setKjdrawStats({ revision: next.document.revision, entityCount: next.document.listEntities().length });
-    setSelectedShapeIds([]);
-    setSelectedShapeId('');
-    setMessage('New blank KJDraw drawing created. Save the project to persist it.');
-  }
   const [history, setHistory] = useState(() => createHistory<Shape[]>(initialData?.shapes || []));
   const [waterCad, setWaterCad] = useState<WaterCadDocument>(() => initialData?.waterCad ? { ...initialData.waterCad, horizontalCrs: initialData.waterCad.horizontalCrs ?? 'LOCAL_METRIC', horizontalUnits: initialData.waterCad.horizontalUnits ?? 'm' } : { schemaVersion: 1, units: 'm', verticalDatum: 'Project datum - confirm before design', horizontalCrs: 'LOCAL_METRIC', horizontalUnits: 'm' as const, components: [] });
-  const [waterCadSyncRevision, setWaterCadSyncRevision] = useState(0);
   const [terrainGrid, setTerrainGrid] = useState<TerrainGrid | null>(() => initialData?.terrainGrid || null);
   const [occtStepModels, setOcctStepModels] = useState<SavedOcctModels>(() => initialData?.occtStepModels || {a:null,b:null,active:'a'});
   const [occtCommandRequest, setOcctCommandRequest] = useState<{name:string;token:number}|null>(null);
@@ -934,17 +912,6 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
           }
           return;
         }
-        const kjCanvas = kjdrawEditorRef.current?.element.querySelector('canvas');
-        if (kjCanvas) {
-          const rect = kjCanvas.getBoundingClientRect();
-          const clientX = rect.left + Math.max(0, Math.min(1, Number(data.x) || 0)) * rect.width;
-          const clientY = rect.top + Math.max(0, Math.min(1, Number(data.y) || 0)) * rect.height;
-          const init = { bubbles: true, cancelable: true, clientX, clientY, button: Number(data.button) || 0, pointerId: Number(data.pointerId) || 1, pointerType: 'mouse' };
-          if (String(data.phase).startsWith('pointer')) kjCanvas.dispatchEvent(new PointerEvent(String(data.phase), init));
-          else if (data.phase === 'click') kjCanvas.dispatchEvent(new MouseEvent('click', init));
-          else if (data.phase === 'wheel') kjCanvas.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, clientX, clientY, deltaY: Number(data.deltaY) || 0 }));
-          return;
-        }
         const svg = svgRef.current;
         if (!svg) return;
         const rect = svg.getBoundingClientRect();
@@ -985,10 +952,6 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
       document.removeEventListener('keydown', dismissOnEscape, true);
     };
   }, [shellMenu]);
-
-  useEffect(() => {
-    kjdrawEditorRef.current?.setOptions({ grid: gridVisible });
-  }, [gridVisible, kjdrawProject]);
 
   useEffect(() => {
     v3FrameRef.current?.contentWindow?.postMessage({ type: 'AQUACAD_ENGINE_STATUS', message }, window.location.origin);
@@ -1865,7 +1828,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         shapes, waterCad, terrainGrid: grid, occtStepModels, hydraulicResults, hydraulicResultSeries, hydraulicReport, hydraulicOverlay,
         drafting: { ...drafting, dimensionStyle }, blockDefinitions, blockInstances, layerStates, cadTables, tableStyle, annotationStyles, pdfUnderlay, paperLayouts, units, schemaVersion: 1,
         coordinateSystem: calibratedMetresPerUnit ? 'calibrated-local-grid' : 'legacy-unscaled-drawing-units',
-        calibratedMetresPerUnit, viewport: viewBox, kjdrawDocument: kjdrawEditorRef.current?.document?.serialize() ?? kjdrawProject?.document.serialize(), format: 'RayanAqua CAD v3', updatedAt: new Date().toISOString(),
+        calibratedMetresPerUnit, viewport: viewBox, format: 'RayanAqua CAD v3', updatedAt: new Date().toISOString(),
       });
       setMessage('PyQGIS DEM surface saved into this CAD drawing: ' + grid.width + ' × ' + grid.height + ' samples · ' + grid.crs + ' · ' + grid.verticalDatum + '. Terrain alignment still requires matching network CRS, metre units and vertical datum.');
     } catch (error) {
@@ -4170,7 +4133,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
             }} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '7px 10px', border: 0, borderRadius: 3, background: 'transparent', color: 'inherit', cursor: 'pointer', font: 'inherit' }}>{label}</button>)}
           </div>
         </div>}
-        {view === '3d' && engineViewport.width > 0 && <div className="aquacad-3d-engine-viewport" data-aquacad-3d-viewport="true" ref={hostRef} style={{ position: 'absolute', left: kjdrawViewport.left, top: kjdrawViewport.top, width: kjdrawViewport.width, height: Math.max(0, kjdrawViewport.height - 90), zIndex: 4, pointerEvents: 'auto', overflow: 'hidden', borderRadius: 4, background: '#edf3f1' }} />}
+        {view === '3d' && engineViewport.width > 0 && <div className="aquacad-3d-engine-viewport" data-aquacad-3d-viewport="true" ref={hostRef} style={{ position: 'absolute', left: engineViewport.left, top: kjdrawViewport.top, width: kjdrawViewport.width, height: Math.max(0, kjdrawViewport.height - 90), zIndex: 4, pointerEvents: 'auto', overflow: 'hidden', borderRadius: 4, background: '#edf3f1' }} />}
       </div>
       <div className="aquacad-engine-bridge" aria-hidden="true" style={{ position: 'fixed', left: -18000, top: 0, width: 1600, height: 1000, opacity: 0, pointerEvents: 'none', zIndex: -1, overflow: 'hidden' }}>
         {engineWorkspace}
