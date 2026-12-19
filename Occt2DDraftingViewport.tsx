@@ -160,7 +160,7 @@ function xrefAnnotationShapes(annotation:DraftAnnotation):Shape[]{
 function transformXrefShape(shape:Shape,xref:CadXref):Shape{
  const angle=xref.rotationDeg*Math.PI/180,cos=Math.cos(angle),sin=Math.sin(angle);
  const transform=(p:Occt2DPoint):Occt2DPoint=>{const x=p.x*xref.scale.x,y=p.y*xref.scale.y;return{x:xref.insertion.x+x*cos-y*sin,y:xref.insertion.y+x*sin+y*cos};};
- return {...shape,id:xref.id+':'+shape.id,points:shape.points.map(transform),
+ return {...shape,id:xref.id+':'+shape.id,points:shape.points.map(transform),...(shape.bulges?{bulges:shape.bulges.map(value=>xref.scale.x*xref.scale.y<0?-value:value)}:{}),
   ...(shape.radius!==undefined?{radius:shape.radius*Math.sqrt(Math.abs(xref.scale.x*xref.scale.y))}:{}),
   ...(shape.ellipse?{ellipse:{...shape.ellipse,center:transform(shape.ellipse.center),majorRadius:shape.ellipse.majorRadius*Math.sqrt(Math.abs(xref.scale.x*xref.scale.y)),minorRadius:shape.ellipse.minorRadius*Math.sqrt(Math.abs(xref.scale.x*xref.scale.y)),rotationRad:shape.ellipse.rotationRad+angle}}:{}),
   ...(shape.annotation?.rotation!==undefined?{annotation:{...shape.annotation,rotation:shape.annotation.rotation+angle}}:{})};
