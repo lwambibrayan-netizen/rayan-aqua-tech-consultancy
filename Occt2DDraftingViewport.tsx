@@ -1608,7 +1608,27 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         } else if (aquaSession.command.id === 'rectangle') {
           ctx.rect(a.x,a.y,b.x-a.x,b.y-a.y);
         } else if (aquaSession.command.id === 'circle') {
-          ctx.arc(a.x,a.y,Math.hypot(b.x-a.x,b.y-a.y),0,Math.PI*2);
+          const mode=String(aquaSession.values._circleMode??'').toUpperCase();
+          const construction=Array.isArray(aquaSession.values._circlePoints)?aquaSession.values._circlePoints as readonly {x:number;y:number}[]:[];
+          if(mode==='2P'){
+            const first=construction[0]??first;
+            const center={x:(first.x+cursor.x)/2,y:(first.y+cursor.y)/2};
+            const cp=worldToScreen(center,width,height),radius=Math.hypot(cursor.x-first.x,cursor.y-first.y)*viewRef.current.scale/2;
+            ctx.arc(cp.x,cp.y,radius,0,Math.PI*2);
+          }else if(mode==='3P'&&construction.length>=2){
+            const [p1,p2]=construction,p3=cursor;
+            const determinant=2*(p1.x*(p2.y-p3.y)+p2.x*(p3.y-p1.y)+p3.x*(p1.y-p2.y));
+            if(Math.abs(determinant)>1e-10){
+              const aa=p1.x*p1.x+p1.y*p1.y,bb=p2.x*p2.x+p2.y*p2.y,cc=p3.x*p3.x+p3.y*p3.y;
+              const center={x:(aa*(p2.y-p3.y)+bb*(p3.y-p1.y)+cc*(p1.y-p2.y))/determinant,y:(aa*(p3.x-p2.x)+bb*(p1.x-p3.x)+cc*(p2.x-p1.x))/determinant};
+              const cp=worldToScreen(center,width,height),radius=Math.hypot(p1.x-center.x,p1.y-center.y)*viewRef.current.scale;
+              ctx.arc(cp.x,cp.y,radius,0,Math.PI*2);
+            }else{ctx.moveTo(a.x,a.y);ctx.lineTo(rawB.x,rawB.y);}
+          }else{
+            const center=aquaSession.values.center as {x:number;y:number}|undefined;
+            const origin=center?worldToScreen(center,width,height):a;
+            ctx.arc(origin.x,origin.y,Math.hypot(rawB.x-origin.x,rawB.y-origin.y),0,Math.PI*2);
+          }
         } else if (aquaSession.command.id === 'ellipse') {
           const axisStart=aquaSession.values.axisStart as {x:number;y:number}|undefined;
           const axisEnd=aquaSession.values.axisEnd as {x:number;y:number}|undefined;
