@@ -81,13 +81,23 @@ describe('OCCT drawing edit operations',()=>{
     const boundary:DraftEntity={id:'b',type:'line',points:[{x:12,y:-5},{x:12,y:5}],layer:'0'};
     const poly:DraftEntity={id:'p',type:'polyline',points:[{x:0,y:0},{x:10,y:0}],bulges:[0],layer:'0'};
     expect(extendDraftLineToBoundary(poly,boundary).points[1]).toEqual({x:12,y:0});
+    const arcBoundary:DraftEntity={id:'arc-boundary',type:'line',points:[{x:5,y:-8},{x:5,y:8}],layer:'0'};
+    const arc:DraftEntity={id:'arc',type:'polyline',points:[{x:0,y:0},{x:10,y:0}],bulges:[1],layer:'0'};
+    const extended=extendDraftLineToBoundary(arc,arcBoundary);
+    expect(extended.type).toBe('polyline');
+    if(extended.type==='polyline'){
+      expect(extended.points[1].x).toBeCloseTo(5);
+      expect(extended.points[1].y).toBeCloseTo(5);
+      expect(extended.bulges?.[0]).not.toBe(arc.bulges?.[0]);
+      expect(Math.hypot(extended.points[1].x-5,extended.points[1].y)).toBeCloseTo(5);
+    }
     expect(lengthenDraftLine(poly,5).points[1]).toEqual({x:15,y:0});
     const arc:DraftEntity={id:'arc',type:'polyline',points:[{x:0,y:0},{x:10,y:0}],bulges:[1],layer:'0'};
     const extendedArc=lengthenDraftLine(arc,2);
     expect(extendedArc.type).toBe('polyline');
     if(extendedArc.type==='polyline'){
       expect(extendedArc.bulges?.[0]).not.toBe(arc.bulges?.[0]);
-      expect(Math.hypot(extendedArc.points[1].x-5,extendedArc.points[1].y-5)).toBeCloseTo(Math.sqrt(50));
+      expect(Math.hypot(extendedArc.points[1].x-5,extendedArc.points[1].y)).toBeCloseTo(5);
     }
   });
   it('breaks open polylines at two interior picks and preserves arc bulges',()=>{
