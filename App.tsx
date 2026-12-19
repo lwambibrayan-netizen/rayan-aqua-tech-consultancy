@@ -590,6 +590,7 @@ function App() {
               linkedEpanetSimulation={pendingEpanetTransfer?.simulation ?? hydraulicDoc?.data?.simulation}
               linkedEpanetIdMap={pendingEpanetTransfer?.idMap ?? hydraulicDoc?.data?.cadIdMap}
               linkedEpanetUpdatedAt={pendingEpanetTransfer?.updatedAt ?? hydraulicDoc?.data?.generatedAt}
+              linkedEpanetForceSync={Boolean(pendingEpanetTransfer)}
               onSendToEpanet={openEpanetFromCad}
               onSave={data => saveDocument('drawing', data)}
               onExitWorkspace={() => { setPendingEpanetTransfer(null); setSection('Project workspace'); }}
