@@ -183,14 +183,13 @@ export function advanceAquaCadCommand(session:AquaCadCommandSession, raw:string)
   if (/^(ESC|CANCEL)$/i.test(input)) return {status:'cancelled'};
   if (!session.command.steps.length) return {status:'complete',commandId:session.command.id,values:session.values};
   const step=session.command.steps[session.stepIndex];
+  if (!step) return {status:'complete',commandId:session.command.id,values:session.values};
   if(session.command.id==='copy'&&step.key==='target'&&/^(M|MULTIPLE)$/i.test(input)){
     return {status:'prompt',session:{...session,values:{...session.values,_copyMultiple:true},prompt:'Specify another destination point or press Enter to finish multiple copies'}};
   }
   if(session.command.id==='copy'&&step.key==='target'&&session.values._copyMultiple===true&&/^(ENTER|DONE|FINISH)$/i.test(input)){
     return {status:'complete',commandId:'copy',values:{...session.values,_finishMultiple:true}};
   }
-  if (!step) return {status:'complete',commandId:session.command.id,values:session.values};
-
   // AutoCAD-style CIRCLE construction methods: centre/radius, centre/diameter, 2P and 3P.
   if (session.command.id === 'circle' && step.key === 'center') {
     const mode = String(session.values._circleMode ?? '').toUpperCase();
