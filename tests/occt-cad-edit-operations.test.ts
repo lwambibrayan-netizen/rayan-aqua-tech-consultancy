@@ -113,7 +113,7 @@ describe('OCCT drawing edit operations',()=>{
     expect(extended.type).toBe('polyline');
     if(extended.type==='polyline'){
       expect(extended.points[1].x).toBeCloseTo(8);
-      expect(extended.points[1].y).toBeCloseTo(3);
+      expect(extended.points[1].y).toBeCloseTo(4);
       expect(extended.bulges?.[0]).not.toBe(arc.bulges?.[0]);
       expect(Math.hypot(extended.points[1].x-5,extended.points[1].y)).toBeCloseTo(5);
     }
