@@ -102,7 +102,7 @@ function curvePointAt(entity:DraftEntity,index:number,t:number):DraftPoint{
 }
 function bulgeCircle(a:DraftPoint,b:DraftPoint,bulge:number):{center:DraftPoint;radius:number;startAngle:number;sweep:number}{
  const dx=b.x-a.x,dy=b.y-a.y,chord=Math.hypot(dx,dy),offset=chord*(1-bulge*bulge)/(4*bulge),mid=point((a.x+b.x)/2,(a.y+b.y)/2);
- return {center:point(mid.x-dy/chord*offset,mid.y+dx/chord*offset),radius:chord*(1+bulge*bulge)/(4*Math.abs(bulge)),startAngle:Math.atan2(a.y-(mid.y-dy/chord*offset),a.x-(mid.x-dy/chord*offset)),sweep:4*Math.atan(bulge)};
+ return {center:point(mid.x-dy/chord*offset,mid.y+dx/chord*offset),radius:chord*(1+bulge*bulge)/(4*Math.abs(bulge)),startAngle:Math.atan2(a.y-(mid.y+dx/chord*offset),a.x-(mid.x-dy/chord*offset)),sweep:4*Math.atan(bulge)};
 }
 function circleSegmentIntersections(center:DraftPoint,radius:number,a:DraftPoint,b:DraftPoint):DraftPoint[]{
  const dx=b.x-a.x,dy=b.y-a.y,fx=a.x-center.x,fy=a.y-center.y,A=dx*dx+dy*dy;
