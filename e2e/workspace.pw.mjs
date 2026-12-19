@@ -1874,7 +1874,11 @@ test('OCCT MOVE and COPY preserve source geometry and apply exact base-to-target
   await expect(viewport).toContainText('MOVE completed');
   await expect(viewport).toContainText('1 entities');
   await command.fill('QSAVE');await command.press('Enter');
-  await expect.poll(()=>workspace.getSavedDocument('drawing')?.shapes?.length??0,{timeout:30_000}).toBe(1);
+  await expect.poll(()=>{
+    const line=workspace.getSavedDocument('drawing')?.shapes?.find(shape=>shape.type==='line');
+    if(!line?.points||line.points.length!==2)return 0;
+    return Math.hypot(line.points[0].x-originalLine[0].x,line.points[0].y-originalLine[0].y);
+  },{timeout:30_000}).toBeGreaterThan(0);
   const movedSnapshot=workspace.getSavedDocument('drawing')?.shapes?.find(shape=>shape.type==='line');
   expect(movedSnapshot?.points).toHaveLength(2);
   const moveDx=movedSnapshot.points[0].x-originalLine[0].x,moveDy=movedSnapshot.points[0].y-originalLine[0].y;
