@@ -16,9 +16,10 @@ import { filletPolylineCorner, chamferPolylineCorner } from './cad-editing';
 import { cadLayerDashPattern, cadLayerOpacity, cadLayerStrokeWidth } from './occt-cad-layer-rendering';
 import { clientToCanvas, adaptiveGrid, canvasToWorld, constrainPoint, findObjectSnap, fitViewToShapes, parseDynamicInput, selectAtCanvasPoint, selectAtPoint, selectByCanvasWindow, selectByFence, selectByLasso, selectByWindow, worldToCanvas, zoomAt, type CanvasShape } from './occt-cad-canvas-core';
 import { getEntityGrips, applyEntityGrip, type CadGrip } from './occt-cad-grips';
+import { convertCadInputToMetres } from './cad-command-input';
 import { createDefaultCadPaperLayout, renderCadLayoutSvg, renderCadLayoutPdf, type CadPlotEntity } from './occt-cad-plotting';
 import { fitViewportScale } from './cad-paper-space';
-import { upsertPaperLayout, createPlotSettings, DEFAULT_CAD_DIMENSION_STYLE, DEFAULT_CAD_UNITS_SETTINGS, attachExternalReference, detachExternalReference, setExternalReferenceState, removePaperLayout, solveCadConstraints, type CadConstraint, type CadConstraintPoint, type CadXref, type CadPaperLayout } from './occt-cad-document-services';
+import { upsertPaperLayout, createPlotSettings, DEFAULT_CAD_DIMENSION_STYLE, DEFAULT_CAD_UNITS_SETTINGS, DEFAULT_CAD_DRAFTING_SETTINGS, attachExternalReference, detachExternalReference, setExternalReferenceState, removePaperLayout, solveCadConstraints, type CadConstraint, type CadConstraintPoint, type CadXref, type CadPaperLayout } from './occt-cad-document-services';
 type Shape = { id: string; type: 'line' | 'polyline' | 'rect' | 'circle'; points: Occt2DPoint[]; radius?: number; bulges?: number[]; ellipse?: {center:Occt2DPoint;majorRadius:number;minorRadius:number;rotationRad:number}; layer: string; closed?: boolean; annotation?: {kind:'text'|'dimension'|'leader';text:string;height:number;rotation?:number}; hatch?:{pattern:'ANSI31'|'ANSI32'|'ANSI33'|'SOLID';scale:number;angle:number}; };
 
 type Props = {
@@ -90,18 +91,7 @@ function applyDocumentConstraints(shapes:readonly Shape[],constraints:readonly C
  return shapes.map(shape=>{const radius=radiusLookup.get(shape.id+':0');return {...shape,points:shape.points.map((point,index)=>lookup.get(shape.id+':'+index)??point),...(shape.type==='circle'&&radius!==undefined?{radius}:{})};});
 }
 function cadUnitFactor(unit:'m'|'mm'|'cm'|'ft'):number{return unit==='mm'?0.001:unit==='cm'?0.01:unit==='ft'?0.3048:1;}
-function convertCadInputToMetres(raw:string,kind:string,factor:number):string{
- if(factor===1)return raw;
- const numeric='[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?';
- if(kind==='distance'&&new RegExp('^'+numeric+'$').test(raw.trim()))return String(Number(raw)*factor);
- if(kind==='point'){
-  const cartesian=new RegExp('^(@?)('+numeric+'),('+numeric+')$').exec(raw.trim());
-  if(cartesian)return (cartesian[1]??'')+(Number(cartesian[2])*factor)+','+(Number(cartesian[3])*factor);
-  const polar=new RegExp('^@('+numeric+')<('+numeric+')$').exec(raw.trim());
-  if(polar)return '@'+(Number(polar[1])*factor)+'<'+polar[2];
- }
- return raw;
-}
+
 
 function toCadPlotEntities(shapes:readonly Shape[]):CadPlotEntity[]{
  return shapes.filter(shape=>!shape.id.startsWith('water-')).flatMap<CadPlotEntity>(shape=>{
@@ -177,12 +167,12 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
   const [tool, setTool] = useState<Tool>('select');
   const [geometryReady, setGeometryReady] = useState(false);
   const [kernelReady, setKernelReady] = useState(false);
-  const [gridVisible, setGridVisible] = useState(true);
-  const [objectSnapEnabled, setObjectSnapEnabled] = useState(true);
-  const [gridSnapEnabled, setGridSnapEnabled] = useState(true);
-  const [orthoEnabled, setOrthoEnabled] = useState(false);
-  const [polarEnabled, setPolarEnabled] = useState(false);
-  const [dynamicInputEnabled, setDynamicInputEnabled] = useState(true);
+  const [gridVisible, setGridVisible] = useState(documentStoreRef.current.services?.drafting?.gridVisible ?? DEFAULT_CAD_DRAFTING_SETTINGS.gridVisible);
+  const [objectSnapEnabled, setObjectSnapEnabled] = useState(documentStoreRef.current.services?.drafting?.objectSnapEnabled ?? DEFAULT_CAD_DRAFTING_SETTINGS.objectSnapEnabled);
+  const [gridSnapEnabled, setGridSnapEnabled] = useState(documentStoreRef.current.services?.drafting?.gridSnapEnabled ?? DEFAULT_CAD_DRAFTING_SETTINGS.gridSnapEnabled);
+  const [orthoEnabled, setOrthoEnabled] = useState(documentStoreRef.current.services?.drafting?.orthoEnabled ?? DEFAULT_CAD_DRAFTING_SETTINGS.orthoEnabled);
+  const [polarEnabled, setPolarEnabled] = useState(documentStoreRef.current.services?.drafting?.polarEnabled ?? DEFAULT_CAD_DRAFTING_SETTINGS.polarEnabled);
+  const [dynamicInputEnabled, setDynamicInputEnabled] = useState(documentStoreRef.current.services?.drafting?.dynamicInputEnabled ?? DEFAULT_CAD_DRAFTING_SETTINGS.dynamicInputEnabled);
   const [selectionVersion, setSelectionVersion] = useState(0);
   const [layerVersion, setLayerVersion] = useState(0);
   const [cursorReadout, setCursorReadout] = useState<Occt2DPoint | null>(null);
@@ -190,6 +180,15 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
   // Keep the native dynamic-input value synchronous with document-level capture listeners.
   // React's controlled-input render can otherwise clear the DOM value before Enter is handled.
   const dynamicEntryRef = useRef('');
+
+  useEffect(() => {
+    const services = documentStoreRef.current.services ?? { layouts:[], plotSettings:[], constraints:[], xrefs:[] };
+    const drafting = { gridVisible, objectSnapEnabled, gridSnapEnabled, orthoEnabled, polarEnabled, dynamicInputEnabled };
+    if (JSON.stringify(services.drafting ?? DEFAULT_CAD_DRAFTING_SETTINGS) === JSON.stringify(drafting)) return;
+    documentStoreRef.current = { ...documentStoreRef.current, services: { ...services, drafting } };
+    onSave(documentStoreRef.current);
+  }, [gridVisible, objectSnapEnabled, gridSnapEnabled, orthoEnabled, polarEnabled, dynamicInputEnabled, onSave]);
+
 
   const commandPrompt = (command: string, step: number, fallback: string) => {
     const definition = resolveAquaCadCommand(command);
@@ -285,6 +284,10 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     if (result.status === 'error') {
       aquaSessionRef.current = session;
       setStatus(result.message);
+      return true;
+    }
+    if(result.commandId==='copy'&&result.values._finishMultiple===true){
+      setStatus('COPY multiple placement finished.');
       return true;
     }
     if(result.commandId==='matchprop'){
@@ -410,6 +413,12 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
           next=rectangularArrayDraftEntities(shapesRef.current,ids,Number(result.values.rows),Number(result.values.columns),Number(result.values.rowSpacing),Number(result.values.columnSpacing),()=> 'occt-'+crypto.randomUUID());
         }
         publish(next.map(entity=>({...entity,points:[...entity.points],...(entity.bulges?{bulges:[...entity.bulges]}:{}),...(entity.ellipse?{ellipse:{...entity.ellipse,center:{...entity.ellipse.center}}}:{})})) as Shape[]);
+        if(result.commandId==='copy'&&result.values._copyMultiple===true){
+          const definition=resolveAquaCadCommand('copy');
+          if(definition)aquaSessionRef.current={command:definition,stepIndex:2,values:{selection:ids,base:asPoint('base'),_copyMultiple:true},prompt:'Specify another destination point or press Enter to finish multiple copies',complete:false};
+          setStatus('COPY: another placement point, or Enter to finish.');
+          render();return true;
+        }
         setStatus(result.commandId.toUpperCase()+' completed for '+ids.length+' selected object(s).');
       } catch(error){setStatus(error instanceof Error?error.message:String(error));}
       return true;
@@ -633,7 +642,10 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       advanceDrawingCommand(input);
       return;
     }
-    if (activeDrawingSession && !resolveAquaCadCommand(name) && !/^(ESC|CANCEL)$/i.test(name)) {
+    const activePrompt=activeDrawingSession?.command.steps[activeDrawingSession.stepIndex];
+    const promptKeyword=Boolean(activePrompt?.keywords?.some(keyword=>keyword.toUpperCase()===input.toUpperCase()||keyword.toUpperCase().startsWith(input.toUpperCase())));
+    const repeatControl=Boolean(activePrompt?.repeat&&/^(UNDO|U|ENTER|DONE|FINISH|CLOSE)$/i.test(input));
+    if (activeDrawingSession && (!resolveAquaCadCommand(name)||promptKeyword||repeatControl) && !/^(ESC|CANCEL)$/i.test(name)) {
       advanceDrawingCommand(input);
       return;
     }
@@ -1340,7 +1352,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     const listener = (event: MessageEvent) => {
       if (event.origin !== targetWindow.location.origin) return;
       const data = event.data;
-      if (data?.type === 'AQUACAD_CADCRAFT_COMMAND') { const commandText=String(data.text||''); execute(commandText); }
+      if (data?.type === 'AQUACAD_OCCT_COMMAND' || data?.type === 'AQUACAD_CADCRAFT_COMMAND') { const commandText=String(data.text||''); execute(commandText); }
       if (data?.type === 'AQUACAD_ENGINE_SYNC' && Array.isArray(data.shapes)) {
         const incoming = data.shapes as Shape[];
         // The parent broadcasts after every viewport edit. Do not reset the
@@ -1372,17 +1384,21 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
           selectedIdsRef.current = new Set(data.selectedIds.filter((id: unknown): id is string => typeof id === 'string'));
           setSelectionVersion(value => value + 1);
         }
-        const settings = data.settings || {};
-        if (typeof settings.GRID === 'boolean') setGridVisible(settings.GRID);
-        if (typeof settings.OSNAP === 'boolean') setObjectSnapEnabled(settings.OSNAP);
-        if (typeof settings.SNAP === 'boolean') setGridSnapEnabled(settings.SNAP);
-        if (typeof settings.ORTHO === 'boolean') setOrthoEnabled(settings.ORTHO);
-        if (typeof settings.POLAR === 'boolean') setPolarEnabled(settings.POLAR);
+        // Drafting preferences are loaded from the drawing document. Shell sync
+        // supplies toolbar state only; it must not overwrite saved per-drawing modes.
         // Parent-to-viewport synchronization is often repeated after parent renders.
         // Only publish back when the actual user drawing changed; otherwise this
         // callback creates a new parent array, retriggers AQUACAD_ENGINE_SYNC and
         // can enter a React update-depth loop that blocks command dispatch.
         if (drawingChanged) onShapesChange(incomingDrawing);
+      }
+      if (data?.type === 'AQUACAD_SETTINGS_REQUEST') {
+        const services=documentStoreRef.current.services??{layouts:[],plotSettings:[],constraints:[],xrefs:[]};
+        targetWindow.parent.postMessage({type:'AQUACAD_SETTINGS_STATE',settings:{
+          drafting:services.drafting??DEFAULT_CAD_DRAFTING_SETTINGS,
+          units:services.units??DEFAULT_CAD_UNITS_SETTINGS,
+          dimensionStyle:services.dimensionStyle??DEFAULT_CAD_DIMENSION_STYLE,
+        }},window.location.origin);
       }
       if (data?.type === 'AQUACAD_SETTING') {
         if (data.key === 'GRID') { setGridVisible(Boolean(data.value)); setStatus(data.value ? 'Grid enabled.' : 'Grid hidden.'); }
@@ -1391,6 +1407,21 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         if (data.key === 'ORTHO') setOrthoEnabled(Boolean(data.value));
         if (data.key === 'POLAR') setPolarEnabled(Boolean(data.value));
         if (data.key === 'DYNINPUT') setDynamicInputEnabled(Boolean(data.value));
+        const services=documentStoreRef.current.services??{layouts:[],plotSettings:[],constraints:[],xrefs:[]};
+        if(data.key==='UNITS'&&data.value&&typeof data.value==='object'){
+          const next=data.value as {displayUnits?:string;linearPrecision?:number;angularPrecision?:number};
+          const valid=['m','mm','cm','ft'].includes(String(next.displayUnits))&&Number.isInteger(next.linearPrecision)&&Number(next.linearPrecision)>=0&&Number(next.linearPrecision)<=8&&Number.isInteger(next.angularPrecision)&&Number(next.angularPrecision)>=0&&Number(next.angularPrecision)<=6;
+          if(!valid){setStatus('CAD Settings: invalid drawing units or precision.');return;}
+          documentStoreRef.current={...documentStoreRef.current,services:{...services,units:{displayUnits:next.displayUnits as 'm'|'mm'|'cm'|'ft',linearPrecision:Number(next.linearPrecision),angularPrecision:Number(next.angularPrecision)}}};
+          onSave(documentStoreRef.current);setStatus('Drawing units and coordinate precision saved.');
+        }
+        if(data.key==='DIMSTYLE'&&data.value&&typeof data.value==='object'){
+          const next=data.value as {textHeight?:number;arrowSize?:number;precision?:number;suffix?:string};
+          const valid=Number.isFinite(next.textHeight)&&Number(next.textHeight)>0&&Number.isFinite(next.arrowSize)&&Number(next.arrowSize)>0&&Number.isInteger(next.precision)&&Number(next.precision)>=0&&Number(next.precision)<=8&&typeof next.suffix==='string'&&next.suffix.length<=16;
+          if(!valid){setStatus('CAD Settings: invalid dimension style values.');return;}
+          documentStoreRef.current={...documentStoreRef.current,services:{...services,dimensionStyle:{textHeight:Number(next.textHeight),arrowSize:Number(next.arrowSize),precision:Number(next.precision),suffix:next.suffix as string}}};
+          onSave(documentStoreRef.current);setStatus('Dimension style saved to the drawing.');
+        }
       }
     };
     targetWindow.addEventListener('message', listener);
@@ -1586,7 +1617,27 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         } else if (aquaSession.command.id === 'rectangle') {
           ctx.rect(a.x,a.y,b.x-a.x,b.y-a.y);
         } else if (aquaSession.command.id === 'circle') {
-          ctx.arc(a.x,a.y,Math.hypot(b.x-a.x,b.y-a.y),0,Math.PI*2);
+          const mode=String(aquaSession.values._circleMode??'').toUpperCase();
+          const construction=Array.isArray(aquaSession.values._circlePoints)?aquaSession.values._circlePoints as readonly {x:number;y:number}[]:[];
+          if(mode==='2P'){
+            const firstPoint=construction[0]??first;
+            const center={x:(firstPoint.x+cursor.x)/2,y:(firstPoint.y+cursor.y)/2};
+            const cp=worldToScreen(center,width,height),radius=Math.hypot(cursor.x-firstPoint.x,cursor.y-firstPoint.y)*viewRef.current.scale/2;
+            ctx.arc(cp.x,cp.y,radius,0,Math.PI*2);
+          }else if(mode==='3P'&&construction.length>=2){
+            const [p1,p2]=construction,p3=cursor;
+            const determinant=2*(p1.x*(p2.y-p3.y)+p2.x*(p3.y-p1.y)+p3.x*(p1.y-p2.y));
+            if(Math.abs(determinant)>1e-10){
+              const aa=p1.x*p1.x+p1.y*p1.y,bb=p2.x*p2.x+p2.y*p2.y,cc=p3.x*p3.x+p3.y*p3.y;
+              const center={x:(aa*(p2.y-p3.y)+bb*(p3.y-p1.y)+cc*(p1.y-p2.y))/determinant,y:(aa*(p3.x-p2.x)+bb*(p1.x-p3.x)+cc*(p2.x-p1.x))/determinant};
+              const cp=worldToScreen(center,width,height),radius=Math.hypot(p1.x-center.x,p1.y-center.y)*viewRef.current.scale;
+              ctx.arc(cp.x,cp.y,radius,0,Math.PI*2);
+            }else{ctx.moveTo(a.x,a.y);ctx.lineTo(rawB.x,rawB.y);}
+          }else{
+            const center=aquaSession.values.center as {x:number;y:number}|undefined;
+            const origin=center?worldToScreen(center,width,height):a;
+            ctx.arc(origin.x,origin.y,Math.hypot(rawB.x-origin.x,rawB.y-origin.y),0,Math.PI*2);
+          }
         } else if (aquaSession.command.id === 'ellipse') {
           const axisStart=aquaSession.values.axisStart as {x:number;y:number}|undefined;
           const axisEnd=aquaSession.values.axisEnd as {x:number;y:number}|undefined;

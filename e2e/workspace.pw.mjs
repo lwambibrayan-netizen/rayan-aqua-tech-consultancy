@@ -57,7 +57,7 @@ const user = {
   created_at: '2026-01-01T00:00:00.000Z',
 };
 
-test('CADCraft remains available as an optional comparison engine', async ({ page }) => {
+test('OCCT remains the only active 2D engine when legacy engine overrides are requested', async ({ page }) => {
   test.setTimeout(120_000);
   const initialDrawing = {
     shapes: [],
@@ -72,43 +72,21 @@ test('CADCraft remains available as an optional comparison engine', async ({ pag
       }]
     }
   };
-  const workspace = await prepareWorkspace(page, initialDrawing);
+  await prepareWorkspace(page, initialDrawing);
   await page.goto('/?cadEngine=cadcraft');
   await page.getByRole('button', { name: /Projects/ }).first().click();
   await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
-  const cadcraftOpenStartedAt = Date.now();
   await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
 
   const shellFrame = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
-  const cadFrame = shellFrame.frameLocator('iframe#cadcraft-frame');
+  const viewport = shellFrame.locator('#vp [data-aquacad-occt-viewport="true"]');
   await expect(page.locator('iframe[title="AquaCAD Workspace Shell V3"]')).toBeVisible();
   await expect(shellFrame.locator('#tabs')).toBeVisible();
   await expect(shellFrame.locator('#rib')).toBeVisible();
   await expect(shellFrame.locator('#cl')).toBeVisible();
-  await expect(shellFrame.locator('#vp iframe#cadcraft-frame')).toBeVisible({timeout:45_000});
-  await expect(cadFrame.locator('#cadcraft_canvas')).toBeVisible();
-
-  await expect.poll(async () => cadFrame.locator('body').evaluate(() => Boolean(window.cadcraft?.request)), {timeout:45_000}).toBe(true);
-  // WASM loads in the nested CADCraft document, not in the outer V3 shell.
-  const cadcraftStartup = await cadFrame.locator('body').evaluate(() => ({
-    readyMs: performance.now(),
-    wasm: performance.getEntriesByType('resource')
-      .filter(entry => new URL(entry.name).pathname === '/cadcraft/cadcraft-web-ea868676d4be379b_bg.wasm')
-      .map(entry => ({startTime: Math.round(entry.startTime), duration: Math.round(entry.duration), transferSize: entry.transferSize}))
-  }));
-  console.log('CADCRAFT_STARTUP_METRICS', JSON.stringify({
-    fromWorkspaceOpenMs: Date.now() - cadcraftOpenStartedAt,
-    wasm: cadcraftStartup.wasm
-  }));
-  expect(cadcraftStartup.wasm.length).toBeGreaterThan(0);
-  const ping = await cadFrame.locator('body').evaluate(async () => await window.cadcraft.request('ping', {}));
-  expect(JSON.stringify(ping)).toContain('pong');
-  const ui = await cadFrame.locator('body').evaluate(async () => await window.cadcraft.request('ui.inspect', {}));
-  expect(JSON.stringify(ui)).toContain('showToolsets');
-  console.log('CADCRAFT_UI_INSPECT', JSON.stringify(ui));
-
-  // CADCraft is retained only as an optional comparison mode; OCCT is the default 2D engine.
-  // Its command and project-save acceptance is covered by the OCCT viewport test below.
+  await expect(viewport).toBeVisible({timeout:45_000});
+  await expect(viewport).toContainText('OCCT kernel ready',{timeout:90_000});
+  await expect(shellFrame.locator('#vp iframe#cadcraft-frame')).toHaveCount(0);
 });
 
 test('master aquaCAD shell replaces legacy chrome and exposes only connected workspace tools', async ({ page }) => {
@@ -191,12 +169,31 @@ test('AquaCAD V3 routes 2D commands into the Open CASCADE viewport and saves the
   await commandLine.press('Enter');
   await expect(viewport).toContainText('1 entities', { timeout: 30_000 });
 
-  await commandLine.fill('CIRCLE');
-  await commandLine.press('Enter');
+  // The top search palette must launch native OCCT commands and accept a
+  // distance value as the next prompt response, including explicit units.
+  const commandSearch = shellFrame.getByRole('textbox', { name: 'Search commands' });
+  await commandSearch.fill('CIRCLE');
+  await commandSearch.press('Enter');
   await canvas.click({ position: { x: 120, y: 160 } });
   await expect(viewport).toContainText('Specify radius or [Diameter]', { timeout: 10_000 });
-  await canvas.click({ position: { x: 168, y: 160 } });
+  await commandSearch.fill('48mm');
+  await commandSearch.press('Enter');
   await expect(viewport).toContainText('2 entities', { timeout: 30_000 });
+
+  // Exercise the complete 2-point and 3-point circle input sequences with
+  // relative coordinates from the preceding construction point.
+  await commandLine.fill('CIRCLE'); await commandLine.press('Enter');
+  await commandLine.fill('2P'); await commandLine.press('Enter');
+  await commandLine.fill('20,20'); await commandLine.press('Enter');
+  await commandLine.fill('@20,0'); await commandLine.press('Enter');
+  await expect(viewport).toContainText('3 entities', { timeout: 30_000 });
+
+  await commandLine.fill('CIRCLE'); await commandLine.press('Enter');
+  await commandLine.fill('3P'); await commandLine.press('Enter');
+  await commandLine.fill('0,0'); await commandLine.press('Enter');
+  await commandLine.fill('@10,0'); await commandLine.press('Enter');
+  await commandLine.fill('@0,10'); await commandLine.press('Enter');
+  await expect(viewport).toContainText('4 entities', { timeout: 30_000 });
 
   await commandLine.fill('RECTANG');
   await commandLine.press('Enter');
@@ -206,14 +203,24 @@ test('AquaCAD V3 routes 2D commands into the Open CASCADE viewport and saves the
   await canvas.click({ position: { x: 270, y: 80 } });
   await expect(viewport).toContainText('Specify rectangle width', { timeout: 10_000 });
   await canvas.click({ position: { x: 270, y: 120 } });
-  await expect(viewport).toContainText('3 entities', { timeout: 30_000 });
+  await expect(viewport).toContainText('5 entities', { timeout: 30_000 });
   await expect(viewport).toContainText('OCCT ready', { timeout: 30_000 });
 
   await commandLine.fill('QSAVE');
   await commandLine.press('Enter');
-  await expect.poll(() => workspace.getSavedDocument('drawing')?.shapes?.length || 0, { timeout: 30_000 }).toBe(3);
+  await expect.poll(() => workspace.getSavedDocument('drawing')?.shapes?.length || 0, { timeout: 30_000 }).toBe(5);
   const savedTypes = workspace.getSavedDocument('drawing')?.shapes?.map(shape => shape.type) ?? [];
   expect(savedTypes).toEqual(expect.arrayContaining(['line', 'circle', 'rect']));
+
+  // All drafting preferences, units and dimension styles live under one Options dialog.
+  await shellFrame.locator('#am').click();
+  await shellFrame.getByRole('button', { name: 'Options…' }).click();
+  await expect(shellFrame.locator('#cadOptions')).toBeVisible();
+  await expect(shellFrame.locator('#cadOptions')).toContainText('Drafting & Precision');
+  await expect(shellFrame.locator('#cadOptions')).toContainText('Drawing Units');
+  await expect(shellFrame.locator('#cadOptions')).toContainText('Dimension Style');
+  await shellFrame.getByRole('button', { name: 'Apply settings' }).click();
+  await expect(shellFrame.locator('#cadOptions')).toBeHidden();
 });
 
 test('OCCT PLOT exports the current model as a paper-space SVG download', async ({ page }) => {
@@ -1848,8 +1855,14 @@ test('OCCT MOVE and COPY preserve source geometry and apply exact base-to-target
   const dynamic=shell.getByLabel('Dynamic coordinate or polar input');
   await dynamic.press('Enter');
   await expect(viewport).toContainText('1 entities');
+  await command.fill('QSAVE');await command.press('Enter');
+  await expect.poll(()=>workspace.getSavedDocument('drawing')?.shapes?.length??0,{timeout:30_000}).toBe(1);
+  const originalLine=workspace.getSavedDocument('drawing')?.shapes?.find(shape=>shape.type==='line')?.points;
+  expect(originalLine).toHaveLength(2);
 
-  // Select the line explicitly, then move it using two canvas points.
+  // Select the line explicitly, then move it using two canvas points. The
+  // viewport may auto-fit after edits, so verify translation/length invariants
+  // instead of assuming a fixed pixel-to-model scale.
   await command.fill('SELECT');await command.press('Enter');
   await canvas.click({position:{x:144,y:120}});
   await expect(viewport).toContainText('1 object(s) selected.');
@@ -1860,16 +1873,30 @@ test('OCCT MOVE and COPY preserve source geometry and apply exact base-to-target
   await canvas.click({position:{x:140,y:140}});
   await expect(viewport).toContainText('MOVE completed');
   await expect(viewport).toContainText('1 entities');
+  await command.fill('QSAVE');await command.press('Enter');
+  await expect.poll(()=>{
+    const line=workspace.getSavedDocument('drawing')?.shapes?.find(shape=>shape.type==='line');
+    if(!line?.points||line.points.length!==2)return 0;
+    return Math.hypot(line.points[0].x-originalLine[0].x,line.points[0].y-originalLine[0].y);
+  },{timeout:30_000}).toBeGreaterThan(0);
+  const movedSnapshot=workspace.getSavedDocument('drawing')?.shapes?.find(shape=>shape.type==='line');
+  expect(movedSnapshot?.points).toHaveLength(2);
+  const moveDx=movedSnapshot.points[0].x-originalLine[0].x,moveDy=movedSnapshot.points[0].y-originalLine[0].y;
+  expect(Math.hypot(moveDx,moveDy)).toBeGreaterThan(0);
+  expect(movedSnapshot.points[1].x-originalLine[1].x).toBeCloseTo(moveDx,5);
+  expect(movedSnapshot.points[1].y-originalLine[1].y).toBeCloseTo(moveDy,5);
+  expect(Math.hypot(movedSnapshot.points[1].x-movedSnapshot.points[0].x,movedSnapshot.points[1].y-movedSnapshot.points[0].y))
+    .toBeCloseTo(Math.hypot(originalLine[1].x-originalLine[0].x,originalLine[1].y-originalLine[0].y),5);
 
-  // Reselect the moved line and copy it by a second exact point displacement.
+  // Reselect the moved line and copy it using exact model-space coordinates.
   await command.fill('SELECT');await command.press('Enter');
   await canvas.click({position:{x:164,y:140}});
   await expect(viewport).toContainText('1 object(s) selected.');
   await command.fill('COPY');await command.press('Enter');
   await expect(viewport).toContainText('specify base point',{ignoreCase:true});
-  await canvas.click({position:{x:140,y:140}});
+  await command.fill('0,0');await command.press('Enter');
   await expect(viewport).toContainText('specify second point',{ignoreCase:true});
-  await canvas.click({position:{x:160,y:160}});
+  await command.fill('1,1');await command.press('Enter');
   await expect(viewport).toContainText('COPY completed');
   await expect(viewport).toContainText('2 entities');
 
@@ -1883,14 +1910,10 @@ test('OCCT MOVE and COPY preserve source geometry and apply exact base-to-target
   expect(lines).toHaveLength(2);
   const ordered=lines.map(shape=>shape.points).sort((a,b)=>a[0].x-b[0].x);
   const moved=ordered[0],copied=ordered[1];
-  // COPY was specified from canvas (140,140) to (160,160): a 20 px
-  // right/down vector. The original test incorrectly compared this offset
-  // with the source line's 48 px length, expecting 1 unit instead of 20/48.
-  // At the unchanged 48 px/unit viewport scale, the exact world vector is
-  // (+20/48, -20/48); verify the persisted copy against that input vector.
-  const expectedCopyOffset=20/48;
-  expect(copied[0].x-moved[0].x).toBeCloseTo(expectedCopyOffset,5);
-  expect(copied[0].y-moved[0].y).toBeCloseTo(-expectedCopyOffset,5);
+  // COPY used typed base (0,0) and target (1,1), so the copied entity must
+  // retain an exact (+1,+1) model-space displacement independent of viewport zoom.
+  expect(copied[0].x-moved[0].x).toBeCloseTo(1,5);
+  expect(copied[0].y-moved[0].y).toBeCloseTo(1,5);
 });
 
 

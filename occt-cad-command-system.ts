@@ -1,9 +1,9 @@
 /**
  * AquaCAD command interpreter for the OCCT drafting workspace.
  *
- * CADCraft is used only as a workflow reference: aliases, staged prompts,
- * keyword options, typed values and command lifecycle. Geometry remains owned
- * by the OCCT document/operation layer.
+ * AutoCAD is the behavioural reference for aliases, staged prompts, keyword
+ * options, typed values and command lifecycle. Geometry remains owned by the
+ * OCCT document and operation layer.
  */
 export type CadCommandValue = string | number | boolean | Readonly<{ x: number; y: number; relative?: boolean }> | readonly string[] | readonly CadCommandValue[];
 export type CadPromptKind = 'point' | 'distance' | 'angle' | 'integer' | 'selection' | 'text' | 'keyword';
@@ -184,7 +184,12 @@ export function advanceAquaCadCommand(session:AquaCadCommandSession, raw:string)
   if (!session.command.steps.length) return {status:'complete',commandId:session.command.id,values:session.values};
   const step=session.command.steps[session.stepIndex];
   if (!step) return {status:'complete',commandId:session.command.id,values:session.values};
-
+  if(session.command.id==='copy'&&step.key==='target'&&/^(M|MULTIPLE)$/i.test(input)){
+    return {status:'prompt',session:{...session,values:{...session.values,_copyMultiple:true},prompt:'Specify another destination point or press Enter to finish multiple copies'}};
+  }
+  if(session.command.id==='copy'&&step.key==='target'&&session.values._copyMultiple===true&&/^(ENTER|DONE|FINISH)$/i.test(input)){
+    return {status:'complete',commandId:'copy',values:{...session.values,_finishMultiple:true}};
+  }
   // AutoCAD-style CIRCLE construction methods: centre/radius, centre/diameter, 2P and 3P.
   if (session.command.id === 'circle' && step.key === 'center') {
     const mode = String(session.values._circleMode ?? '').toUpperCase();
@@ -196,10 +201,20 @@ export function advanceAquaCadCommand(session:AquaCadCommandSession, raw:string)
       const parsed = parsePromptValue(p('circlePoint','Specify circle construction point','point'),input);
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {status:'error',message:'Enter a valid point as X,Y.'};
       const previous = Array.isArray(session.values._circlePoints) ? session.values._circlePoints as readonly CadCommandValue[] : [];
-      const circlePoints = [...previous, parsed];
+      // CIRCLE's 2P/3P points are stored under _circlePoints rather than the
+      // ordinary prompt key. Resolve relative coordinates against the last
+      // accepted construction point, just as repeated LINE/PLINE points do.
+      let resolvedPoint: CadCommandValue = parsed;
+      if ('relative' in parsed && parsed.relative) {
+        const previousPoint = previous[previous.length - 1];
+        if (previousPoint && typeof previousPoint === 'object' && !Array.isArray(previousPoint) && 'x' in previousPoint && 'y' in previousPoint) {
+          resolvedPoint = { x: previousPoint.x + parsed.x, y: previousPoint.y + parsed.y };
+        }
+      }
+      const circlePoints = [...previous, resolvedPoint];
       const required = mode === '2P' ? 2 : 3;
       if (circlePoints.length < required) {
-        const prompt = mode === '2P' ? 'Specify second endpoint of circle diameter' : 'Specify second point on circle';
+        const prompt = mode === '2P' ? 'Specify second endpoint of circle diameter' : circlePoints.length===1 ? 'Specify second point on circle' : 'Specify third point on circle';
         return {status:'prompt',session:{...session,values:{...session.values,_circlePoints:circlePoints},prompt}};
       }
       if (mode === '3P') {
@@ -245,10 +260,30 @@ export function advanceAquaCadCommand(session:AquaCadCommandSession, raw:string)
   }
   let value=parsePromptValue(step,input,session.command.id==='rectangle');
   if (value===null) return {status:'error',message:'Invalid input for '+step.key+'. '+step.prompt};
+  // Resolve abbreviated prompt keywords before treating them as point values.
+  // For example, AutoCAD-style PLINE "C" must close the polyline, not append
+  // the literal string "CLOSE" as a vertex.
+  if (step.repeat && typeof value === 'string') {
+    const option=value.toUpperCase();
+    if (option === 'CLOSE') {
+      const values={...session.values,closed:true};
+      const nextIndex=session.stepIndex+1;
+      return nextIndex>=session.command.steps.length
+        ? {status:'complete',commandId:session.command.id,values}
+        : {status:'prompt',session:{...session,stepIndex:nextIndex,values,prompt:session.command.steps[nextIndex].prompt}};
+    }
+    if (option === 'ARC') return {status:'error',message:'PLINE Arc segment mode is not yet available. Use ARC to create a three-point arc, then JOIN it to the polyline.'};
+    if (option === 'UNDO') {
+      const previous=Array.isArray(session.values[step.key])?[...session.values[step.key] as readonly CadCommandValue[]]:[];
+      previous.pop();
+      return {status:'prompt',session:{...session,values:{...session.values,[step.key]:previous},prompt:step.prompt}};
+    }
+  }
   // Resolve relative coordinates against the previous accepted point, as CAD users expect.
   if (step.kind === 'point' && !Array.isArray(value) && typeof value === 'object' && 'relative' in value && value.relative) {
     const previousValues = session.values[step.key];
-    const previousPoint = Array.isArray(previousValues) ? previousValues[previousValues.length - 1] : session.values.start;
+    const relativeBaseKey:Record<string,string>={target:'base',axisEnd:'axisStart',through:'start',end:'through',second:'first',location:'second',landing:'arrow'};
+    const previousPoint = Array.isArray(previousValues) ? previousValues[previousValues.length - 1] : (session.values[relativeBaseKey[step.key]??'']??session.values.start);
     if (previousPoint && typeof previousPoint === 'object' && !Array.isArray(previousPoint) && 'x' in previousPoint && 'y' in previousPoint) {
       value = { x: previousPoint.x + value.x, y: previousPoint.y + value.y };
     }

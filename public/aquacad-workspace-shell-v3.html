@@ -56,7 +56,7 @@ main{flex:1;display:flex;min-height:0}main[data-side=right] #pal{order:2;border-
 .ov{position:absolute;color:var(--mu);font-size:11px}#vl button{padding:0 3px;color:var(--mu)}#vl button:hover{color:var(--tx)}
 #vc{right:50px;top:26px;width:62px;height:62px;border:1px solid var(--ln);border-radius:8px;background:var(--rb);color:var(--tx);font-weight:600;font-size:11px;opacity:.9}
 #nav{position:absolute;right:6px;top:34px;display:flex;flex-direction:column;background:var(--rb);border:1px solid var(--ln);border-radius:5px;overflow:hidden}#nav button{width:30px;height:28px;color:var(--mu)}#nav button.on{background:var(--sel);color:var(--tx)}
-body.kjdraw-active #tabs,body.kjdraw-active #rib,body.kjdraw-active #dt,body.kjdraw-active #pal,body.kjdraw-active #bt{display:none!important}body.cadcraft-active #cv,body.cadcraft-active #vc,body.cadcraft-active #vl,body.cadcraft-active #nav,body.cadcraft-active #qp,body.cadcraft-active #start{display:none!important}body.cadcraft-active #vp{background:#85898D}body.cadcraft-active #vp>iframe#cadcraft-frame{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}body.kjdraw-active main{flex:1;min-height:0}body.kjdraw-active #vp{display:block;position:relative;flex:1;min-width:0;min-height:0;background:#85898D}body.kjdraw-active #cv{visibility:hidden}body.kjdraw-active #vc,body.kjdraw-active #vl,body.kjdraw-active #nav,body.kjdraw-active #qp,body.kjdraw-active #start{display:none!important}
+
 #qp{position:absolute;left:12px;top:34px;background:var(--rb);border:1px solid var(--ln);border-radius:3px;padding:6px 10px;min-width:150px;font-size:11px}
 #start{position:absolute;inset:0;background:var(--vb);padding:28px 40px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:22px;align-content:start;z-index:5}#start h3{margin:0 0 8px}
 #start .c{background:var(--rb);border:1px solid var(--ln);border-radius:6px;padding:14px}#start button.l{display:block;width:100%;text-align:left;padding:5px 6px;border-radius:3px}#start button.l:hover{background:var(--hv)}
@@ -71,7 +71,20 @@ body.kjdraw-active #tabs,body.kjdraw-active #rib,body.kjdraw-active #dt,body.kjd
 #menu{min-width:190px;padding:3px}#menu button{display:block;width:100%;text-align:left;padding:6px 10px;border-radius:3px}#menu button:hover,#menu button:focus{background:var(--hv);outline:0}
 #slide{display:grid;grid-auto-flow:column;grid-template-rows:repeat(5,25px);gap:0 4px;padding:3px}
 #appm{left:6px;top:30px;width:min(520px,96vw);display:grid;grid-template-columns:1fr 1fr;gap:0;z-index:55}#appm .a,#appm .b{padding:8px}#appm .b{border-left:1px solid var(--ln)}#appm button.l{display:block;width:100%;text-align:left;padding:7px 8px;border-radius:3px}#appm button.l:hover{background:var(--hv)}
-#tip{z-index:60;padding:6px 9px;max-width:270px;pointer-events:none}#help{display:none;background:var(--sel);padding:5px 12px}#help.o{display:block}
+#tip{z-index:60;padding:6px 9px;max-width:270px;pointer-events:none}
+#cadOptions{position:fixed;inset:0;z-index:90;background:#0009;display:grid;place-items:center;padding:14px}
+#cadOptions[hidden]{display:none}
+#cadOptions .cadopt-panel{width:min(640px,96vw);max-height:88vh;overflow:auto;background:var(--rb);color:var(--tx);border:1px solid var(--ln);border-radius:7px;box-shadow:0 16px 50px #0009;padding:16px}
+#cadOptions .cadopt-head{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--ln);padding-bottom:10px;margin-bottom:12px}
+#cadOptions .cadopt-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#cadOptions fieldset{border:1px solid var(--ln);border-radius:5px;padding:10px;min-width:0}
+#cadOptions legend{padding:0 5px;color:var(--tx);font-weight:600}
+#cadOptions label{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:7px 0;font-size:12px;color:var(--tx)}
+#cadOptions input:not([type=checkbox]),#cadOptions select{width:130px;max-width:55%;background:var(--cmd);color:var(--tx);border:1px solid var(--ln);border-radius:3px;padding:5px}
+#cadOptions .cadopt-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+#cadOptions .cadopt-actions button{padding:7px 13px;border:1px solid var(--ln);border-radius:4px}
+@media(max-width:560px){#cadOptions .cadopt-grid{grid-template-columns:1fr}#cadOptions .cadopt-panel{max-height:94vh}}
+#help{display:none;background:var(--sel);padding:5px 12px}#help.o{display:block}
 @media(max-width:820px){#pal{position:absolute;z-index:15;height:60%;bottom:26px;width:100%;border:0}#qw{width:110px}}
 
 /* AquaCAD v3 drafting-shell refinement: AutoCAD-inspired hierarchy, canvas priority and responsive controls */
@@ -187,17 +200,17 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 <symbol id="n" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4"/></symbol><symbol id="o" viewBox="0 0 24 24"><path d="M3 18V7h6l2 2h8v9z"/></symbol>
 <symbol id="s" viewBox="0 0 24 24"><path d="M5 3h12l3 3v15H5zM8 3v6h8V3M8 21v-7h8v7"/></symbol><symbol id="p" viewBox="0 0 24 24"><path d="M7 8V3h10v5M5 8h14v8h-3v5H8v-5H5z"/></symbol>
 <symbol id="u" viewBox="0 0 24 24"><path d="M9 6L4 11l5 5M4 11h9a6 6 0 0 1 0 12"/></symbol><symbol id="r" viewBox="0 0 24 24"><path d="M15 6l5 5-5 5M20 11h-9a6 6 0 0 0 0 12"/></symbol>
-<symbol id="q" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="M15 15l6 6"/></symbol><symbol id="w" viewBox="0 0 24 24"><path d="M14 4a5 5 0 0 0-5 6l-6 6 5 5 6-6a5 5 0 0 0 6-5l-3 3-3-1-1-3z"/></symbol>
+<symbol id="icon-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="M15 15l6 6"/></symbol><symbol id="w" viewBox="0 0 24 24"><path d="M14 4a5 5 0 0 0-5 6l-6 6 5 5 6-6a5 5 0 0 0 6-5l-3 3-3-1-1-3z"/></symbol>
 </defs></svg>
 <div id="tt"><button id="am" aria-label="Application menu">a</button><span id="qat" style="display:flex;gap:1px"></span><button id="qd" aria-label="Customize Quick Access Toolbar">▾</button><span id="ttl">Rayan aquaCAD 1.0 &nbsp; Project Drawing.aqcad</span>
-<div id="qw"><input id="q" placeholder="Type a keyword or phrase" aria-label="Search commands"><svg class="i"><use href="#q"/></svg><div id="qr" hidden></div></div><button id="si" style="padding:0 8px" disabled title="Authenticated through the project workspace">PROJECT LINKED</button><button id="hq" aria-label="Help">?</button><button id="minimizeCad" aria-label="Minimize ribbon" title="Collapse ribbon">–</button><button id="restoreCad" aria-label="Restore ribbon" title="Restore ribbon">▢</button><button id="exitCad" aria-label="Exit CAD" title="Return to project workspace">✕</button></div>
+<div id="qw"><input id="q" placeholder="Type a keyword or phrase" aria-label="Search commands"><svg class="i"><use href="#icon-search"/></svg><div id="qr" hidden></div></div><button id="si" style="padding:0 8px" disabled title="Authenticated through the project workspace">PROJECT LINKED</button><button id="hq" aria-label="Help">?</button><button id="minimizeCad" aria-label="Minimize ribbon" title="Collapse ribbon">–</button><button id="restoreCad" aria-label="Restore ribbon" title="Restore ribbon">▢</button><button id="exitCad" aria-label="Exit CAD" title="Return to project workspace">✕</button></div>
 <div id="tabs" role="tablist"></div>
 <div id="help">Connected to the project CAD engine. Ribbon tools and command-line entries are dispatched to the active project drawing; use Esc to cancel and Ctrl+Z / Ctrl+Y for history.</div>
 <div id="rib"></div><div id="dt"></div>
 <main id="main" data-side="left"><aside id="pal" hidden></aside>
 <div id="vp"><canvas id="cv"></canvas><div class="ov" id="vl" style="left:10px;top:8px"></div><button class="ov" id="vc" aria-label="ViewCube">TOP</button><div id="nav"></div><div id="qp" hidden></div><div id="start" hidden></div></div></main>
 <div id="cl"><div id="sug" hidden></div><div id="hist" aria-live="polite"></div><div class="row"><button id="cw" aria-label="Customize"><svg class="i"><use href="#w"/></svg></button><span id="pr">Command:</span><input id="ci" aria-label="Command line" autocomplete="off" placeholder="Type a command"></div></div>
-<div id="bt"></div><div id="menu" hidden role="menu"></div><div id="slide" hidden></div><div id="appm" hidden></div><div id="tip" hidden></div>
+<div id="bt"></div><div id="menu" hidden role="menu"></div><div id="slide" hidden></div><div id="appm" hidden></div><div id="tip" hidden></div><div id="cadOptions" hidden role="dialog" aria-modal="true" aria-label="CAD Settings"><div class="cadopt-panel"></div></div>
 <script>
 const SRC='<!doctype html>\n'+document.documentElement.outerHTML;
 const $=i=>document.getElementById(i),slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''),css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
@@ -299,6 +312,7 @@ const selLay=()=>{const e=ents().find(x=>SEL.has(x.id));if(!e){log('Select an ob
 H['aq.lay.isolate']={now(){const L=selLay();if(L){push();D.LY.forEach(x=>x.on=x==L?1:0);draw();renderPal()}}};H['aq.lay.unisolate']={now(){push();D.LY.forEach(x=>x.on=1);draw();renderPal()}};
 // ===== run / active tool / contextual tabs =====
 function run(id){const R=REG[id];if(!R)return;
+ if(String(R.label||'').toLowerCase()==='options'){openCadOptions();return;}
  if(window.parent!==window&&window.__AQUACAD_EXTERNAL_ENGINE__){
   if(id.startsWith('aq.close.')){window.parent.postMessage({type:'AQUACAD_EXIT'},location.origin);return;}
   const canonical=base(id),source=REG[canonical]||R,target=(source.locs||[])[0]?.split(' > ')[0];
@@ -343,9 +357,22 @@ function qat(){const q=$('qat');q.replaceChildren();QAT.forEach(id=>{const R=REG
 $('qd').onclick=()=>menu($('qd'),Object.keys(REG).filter(i=>i.startsWith('aq.file.')&&!REG[i].parent).map(i=>({label:(QAT.includes(i)?'✓ ':'    ')+REG[i].label,id:i})),i=>{const k=QAT.indexOf(i.id);k<0?QAT.push(i.id):QAT.splice(k,1);qat()});
 function goTo(id){const B=REG[base(id)],inWS=l=>WS[ws].includes(l.split(' > ')[0]),any=l=>Object.values(WS).some(a=>a.includes(l.split(' > ')[0])),loc=B.locs.find(inWS)||B.locs.find(any);
  if(loc){const t=loc.split(' > ')[0];if(!WS[ws].includes(t)){ws=Object.keys(WS).find(k=>WS[k].includes(t));bar()}tab=t;tabs();ribbon();const s=document.querySelector(`.sp[data-id="${B.id}"]`);if(s){s.classList.add('fl');s.scrollIntoView({inline:'center',block:'nearest'});setTimeout(()=>s.classList.remove('fl'),1400)}}run(id)}
-$('q').oninput=e=>{const v=e.target.value.toLowerCase().trim(),r=$('qr');r.replaceChildren();if(!v){r.hidden=true;return}const res=TOOLS.filter(t=>t.label.toLowerCase().includes(v)||t.alias.toLowerCase()==v||t.id.includes(v)).slice(0,9);
- res.forEach((t,i)=>{const b=el('button',i?'':'f',`${t.label}  ·  ${t.locs[0]}${t.alias?'  ('+t.alias+')':''}`);b.onclick=()=>{r.hidden=true;$('q').value='';goTo(t.id)};r.append(b)});r.hidden=!res.length};
-$('q').onkeydown=e=>{if(e.key=='Enter'){const f=$('qr').querySelector('button');if(f)f.click()}if(e.key=='Escape'){$('qr').hidden=true;e.target.blur()}};
+$('q').oninput=e=>{
+ const v=e.target.value.toLowerCase().trim(),r=$('qr');r.replaceChildren();if(!v){r.hidden=true;return}
+ const tools=TOOLS.filter(t=>t.label.toLowerCase().includes(v)||t.alias.toLowerCase()===v||t.id.includes(v)).slice(0,5);
+ const commands=(D.cadCommands||[]).filter(c=>String(c.label||'').toLowerCase().includes(v)||String(c.id||'').includes(v)||(c.aliases||[]).some(a=>String(a).toLowerCase().startsWith(v))).slice(0,6);
+ tools.forEach((t,i)=>{const b=el('button',i?'':'f',`${t.label}  ·  ${t.locs[0]}${t.alias?'  ('+t.alias+')':''}`);b.onclick=()=>{r.hidden=true;$('q').value='';goTo(t.id)};r.append(b)});
+ commands.forEach((c,i)=>{const b=el('button',(!tools.length&&i===0)?'f':'',`${c.label}  ·  OCCT command  ${(c.aliases||[]).slice(0,2).join(', ')}`);b.onclick=()=>{r.hidden=true;$('q').value='';window.parent.postMessage({type:'AQUACAD_INPUT',value:c.id},location.origin)};r.append(b)});
+ r.hidden=!r.children.length;
+};
+$('q').onkeydown=e=>{if(e.key=='Enter'){
+ const raw=e.target.value.trim(),lower=raw.toLowerCase(),cadValue=/^@?[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:mm|cm|km|m|in|ft)?(?:,(?:@)?[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:mm|cm|km|m|in|ft)?)?(?:<[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:deg)?)?$/i.test(raw)||/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:deg|rad|°)$/i.test(raw);
+ if(window.__AQUACAD_EXTERNAL_ENGINE__&&cadValue){window.parent.postMessage({type:'AQUACAD_INPUT',value:raw},location.origin);e.target.value='';$('qr').hidden=true;return;}
+ const cadCommand=(D.cadCommands||[]).find(c=>[c.id,c.label,...(c.aliases||[])].some(name=>String(name).toLowerCase()===lower));
+ if(cadCommand&&window.__AQUACAD_EXTERNAL_ENGINE__){e.target.value='';$('qr').hidden=true;window.parent.postMessage({type:'AQUACAD_INPUT',value:cadCommand.id},location.origin);return;}
+ const exact=ALIAS[lower];if(exact){e.target.value='';$('qr').hidden=true;goTo(exact);return;}
+ const f=$('qr').querySelector('button');if(f)f.click();
+ }if(e.key=='Escape'){$('qr').hidden=true;e.target.blur()}};
 const hideCommandSuggestions=()=>{const popup=$('sug');if(!popup)return;popup.hidden=true;popup.style.display='none';popup.style.pointerEvents='none';popup.setAttribute('aria-hidden','true');popup.replaceChildren()}; $('ci').oninput=e=>{const v=e.target.value.toLowerCase().trim(),s=$('sug');s.replaceChildren();if(v.length<2||/^[-\d.]+$/.test(v)){hideCommandSuggestions();return}const ks=Object.keys(ALIAS).filter(k=>k.startsWith(v)).slice(0,6);ks.forEach(k=>{const b=el('button',0,k+'   '+REG[ALIAS[k]].locs[0]);b.onclick=()=>{e.target.value='';hideCommandSuggestions();goTo(ALIAS[k])};s.append(b)});s.hidden=!ks.length;s.style.display=ks.length?'block':'none';s.style.pointerEvents=ks.length?'auto':'none';s.setAttribute('aria-hidden',String(!ks.length))};
 $('ci').onkeydown=e=>{if(e.key==='Escape'){hideCommandSuggestions();return}if(e.key!='Enter')return;const raw=e.target.value.trim(),s=raw.toLowerCase();e.target.value='';hideCommandSuggestions();
  if(renaming){applyRename(raw);return}const h=HH();
@@ -440,6 +467,54 @@ function openPal(n){pn=n;$('pal').hidden=false;renderPal()}
 function renderPal(){const p=$('pal');if(p.hidden)return;p.replaceChildren();const c=el('div','pc'),dk=el('button',0,pside=='left'?'Dock right':'Dock left');dk.onclick=()=>{pside=pside=='left'?'right':'left';$('main').dataset.side=pside;renderPal()};const x=el('button',0,'✕');x.setAttribute('aria-label','Close palette');x.onclick=()=>{p.hidden=true;draw()};c.append(dk,x);
  const h=el('div','ph');PN.forEach(n=>{const b=el('button',n==pn?'s':'',n);b.onclick=()=>{pn=n;renderPal()};h.append(b)});p.append(c,h,PALS[pn]());draw()}
 const renderPalIf=n=>{if(!$('pal').hidden&&pn==n)renderPal()};const insp=()=>renderPalIf('Wiring');
+
+function openCadOptions(){
+ const overlay=$('cadOptions'),panel=overlay.querySelector('.cadopt-panel');
+ const defaults={drafting:{gridVisible:true,objectSnapEnabled:true,gridSnapEnabled:true,orthoEnabled:false,polarEnabled:false,dynamicInputEnabled:true},units:{displayUnits:'m',linearPrecision:3,angularPrecision:1},dimensionStyle:{textHeight:0.16,arrowSize:0.12,precision:3,suffix:' m'}};
+ const state=()=>window.__AQUACAD_SETTINGS__||defaults;
+ const field=(parent,label,control)=>{const row=el('label',0,label);row.append(control);parent.append(row)};
+ const numberInput=(value,step,min)=>{const input=el('input');input.type='number';input.step=step;input.min=min;input.value=String(value);return input};
+ const render=()=>{
+  const current=state(),d={...defaults.drafting,...(current.drafting||{})},u={...defaults.units,...(current.units||{})},m={...defaults.dimensionStyle,...(current.dimensionStyle||{})};
+  panel.replaceChildren();
+  const head=el('div','cadopt-head'),title=el('strong',0,'CAD Settings'),close=el('button',0,'✕');close.setAttribute('aria-label','Close CAD Settings');close.onclick=()=>{overlay.hidden=true};head.append(title,close);panel.append(head);
+  const grid=el('div','cadopt-grid'),draft=el('fieldset'),draftLegend=el('legend',0,'Drafting & Precision');draft.append(draftLegend);
+  const toggles=[
+   ['Grid display','GRID',d.gridVisible,'gridVisible'],['Object snaps','OSNAP',d.objectSnapEnabled,'objectSnapEnabled'],
+   ['Grid snap','SNAP',d.gridSnapEnabled,'gridSnapEnabled'],['Ortho mode','ORTHO',d.orthoEnabled,'orthoEnabled'],
+   ['Polar tracking','POLAR',d.polarEnabled,'polarEnabled'],['Dynamic input','DYNINPUT',d.dynamicInputEnabled,'dynamicInputEnabled']
+  ];
+  const controls={};
+  toggles.forEach(([label,key,value,prop])=>{const c=el('input');c.type='checkbox';c.checked=!!value;controls[prop]=c;field(draft,label,c)});
+  const units=el('fieldset');units.append(el('legend',0,'Drawing Units'));
+  const unit=el('select');['m','mm','cm','ft'].forEach(v=>unit.append(new Option(v.toUpperCase(),v)));unit.value=u.displayUnits;
+  const linear=numberInput(u.linearPrecision,1,0),angular=numberInput(u.angularPrecision,1,0);
+  field(units,'Display units',unit);field(units,'Linear precision (0–8)',linear);field(units,'Angular precision (0–6)',angular);
+  const dims=el('fieldset');dims.append(el('legend',0,'Dimension Style'));
+  const textHeight=numberInput(m.textHeight,'any',0.000001),arrowSize=numberInput(m.arrowSize,'any',0.000001),precision=numberInput(m.precision,1,0),suffix=el('input');suffix.type='text';suffix.value=m.suffix;
+  field(dims,'Text height (model units)',textHeight);field(dims,'Arrow size (model units)',arrowSize);field(dims,'Precision (0–8)',precision);field(dims,'Suffix',suffix);
+  const note=el('p','mu','These settings are saved with the active drawing. Model geometry remains stored in metres; display units affect typed distances and coordinate readouts.');
+  grid.append(draft,units,dims);panel.append(grid,note);
+  const actions=el('div','cadopt-actions'),cancelButton=el('button',0,'Cancel'),apply=el('button',0,'Apply settings');
+  cancelButton.onclick=()=>{overlay.hidden=true};
+  apply.onclick=()=>{
+   const drafting={gridVisible:controls.gridVisible.checked,objectSnapEnabled:controls.objectSnapEnabled.checked,gridSnapEnabled:controls.gridSnapEnabled.checked,orthoEnabled:controls.orthoEnabled.checked,polarEnabled:controls.polarEnabled.checked,dynamicInputEnabled:controls.dynamicInputEnabled.checked};
+   const unitValue={displayUnits:unit.value,linearPrecision:Number(linear.value),angularPrecision:Number(angular.value)};
+   const dimensionValue={textHeight:Number(textHeight.value),arrowSize:Number(arrowSize.value),precision:Number(precision.value),suffix:suffix.value};
+   if(!Number.isInteger(unitValue.linearPrecision)||unitValue.linearPrecision<0||unitValue.linearPrecision>8||!Number.isInteger(unitValue.angularPrecision)||unitValue.angularPrecision<0||unitValue.angularPrecision>6||!(dimensionValue.textHeight>0)||!(dimensionValue.arrowSize>0)||!Number.isInteger(dimensionValue.precision)||dimensionValue.precision<0||dimensionValue.precision>8||dimensionValue.suffix.length>16){log('CAD Settings: check unit precision and positive dimension sizes.');return}
+   const keys={GRID:drafting.gridVisible,OSNAP:drafting.objectSnapEnabled,SNAP:drafting.gridSnapEnabled,ORTHO:drafting.orthoEnabled,POLAR:drafting.polarEnabled,DYN:drafting.dynamicInputEnabled};
+   Object.entries(keys).forEach(([key,value])=>{T[key]=value?1:0});
+   bar();
+   window.parent.postMessage({type:'AQUACAD_SETTING',key:'UNITS',value:unitValue},location.origin);
+   window.parent.postMessage({type:'AQUACAD_SETTING',key:'DIMSTYLE',value:dimensionValue},location.origin);
+   Object.entries(keys).forEach(([key,value])=>window.parent.postMessage({type:'AQUACAD_SETTING',key,value},location.origin));
+   window.__AQUACAD_SETTINGS__={drafting,units:unitValue,dimensionStyle:dimensionValue};overlay.hidden=true;log('CAD Settings applied and saved to the active drawing.');
+  };
+  actions.append(cancelButton,apply);panel.append(actions);
+ };
+ window.__AQUACAD_RENDER_OPTIONS__=render;render();overlay.hidden=false;
+ if(window.parent!==window)window.parent.postMessage({type:'AQUACAD_SETTINGS_REQUEST'},location.origin);
+}
 // ===== layouts, documents, application menu, start page =====
 function setSpace(s){space=s;mvp=null;SEL.clear();cancel();$('vc').hidden=$('vl').hidden=s!='Model';$('nav').hidden=false;tabs();ribbon();bar();draw();selChanged()}
 function newLayout(){push();let n=1;while(D.lay.includes('Layout'+n))n++;const nm='Layout'+n;D.lay.push(nm);D.E[nm]=[vp(D,14,12,283,198)];setSpace(nm)}
@@ -452,7 +527,7 @@ function docs(){const b=$('dt');b.replaceChildren();[{n:'Start'},...DOCS].forEac
 function startPage(){const s=$('start');s.replaceChildren();const c=(h,items)=>{const d=el('div','c');d.append(el('h3',0,h));items.forEach(([n,f])=>{const b=el('button','l',n);b.onclick=f;d.append(b)});s.append(d)};
  c('Recent',DOCS.map((d,i)=>[d.n+'.aqcad',()=>docSel(i+1)]));c('Templates',[['Metric – A3 landscape',newDoc],['Imperial – ARCH D',newDoc],['Piping – ISO sheet',newDoc],['Water site plan',newDoc]]);c('Learn',[['Quick start',()=>log('Tutorial (stub)')],['What is new',()=>log('Release notes (stub)')],['Wiring help',()=>$('help').classList.toggle('o')]])}
 function appMenu(){const a=$('appm');a.replaceChildren();const l=el('div','a'),r=el('div','b');['New','Open','Save','Save As','Export','Publish','Print','Drawing Utilities','Close'].forEach(n=>{const b=el('button','l',n);b.onclick=()=>{a.hidden=true;if(n==='Close'){window.parent.postMessage({type:'AQUACAD_EXIT'},location.origin);return}if(n==='Drawing Utilities'){menu(b,['Audit','Purge','Units','Layer Manager','Scale'].map(label=>({label})),item=>{const id=ALIAS[item.label.toLowerCase()];if(id)run(id);else log(item.label+' utility opened from the project engine.');});return}const id=ALIAS[n.toLowerCase()];if(id)run(id);else if(n==='Print')window.print();else log('Application command '+n+' was not found in the command registry.');};l.append(b)});
- r.append(el('div','mu','Recent documents'));DOCS.forEach((d,i)=>{const b=el('button','l',d.n+'.aqcad');b.onclick=()=>{a.hidden=true;docSel(i+1)};r.append(b)});const o=el('button','l','Options…');o.onclick=()=>{a.hidden=true;const id=ALIAS['options'];if(id)run(id);else log('Options are available in the Manage ribbon.');};const x=el('button','l','Exit');x.onclick=()=>{a.hidden=true;window.parent.postMessage({type:'AQUACAD_EXIT'},location.origin);};r.append(o,x);a.append(l,r);a.hidden=false}
+ r.append(el('div','mu','Recent documents'));DOCS.forEach((d,i)=>{const b=el('button','l',d.n+'.aqcad');b.onclick=()=>{a.hidden=true;docSel(i+1)};r.append(b)});const o=el('button','l','Options…');o.onclick=()=>{a.hidden=true;openCadOptions();};const x=el('button','l','Exit');x.onclick=()=>{a.hidden=true;window.parent.postMessage({type:'AQUACAD_EXIT'},location.origin);};r.append(o,x);a.append(l,r);a.hidden=false}
 $('am').onclick=()=>$('appm').hidden?appMenu():$('appm').hidden=true;
 $('si').onclick=()=>{};$('hq').onclick=()=>{const help=$('help');help.hidden=!help.hidden;};
 // ===== status bar =====
@@ -480,72 +555,10 @@ qat();docs();startPage();vlbl();tabs();ribbon();bar();$('start').hidden=true;dra
 window.__AQUACAD_EXTERNAL_ENGINE__=window.parent!==window;
 if(window.__AQUACAD_EXTERNAL_ENGINE__){const exit=$('exitCad');if(exit)exit.addEventListener('click',()=>window.parent.postMessage({type:'AQUACAD_EXIT'},location.origin));}
 if(window.__AQUACAD_EXTERNAL_ENGINE__){
- // CADCraft lives inside #vp; keep the V3 shell chrome as the only application chrome.
- const setEngineMode=mode=>{
-  document.body.classList.toggle('cadcraft-active',mode==='cadcraft');
-  document.body.classList.toggle('kjdraw-active',mode==='kjdraw');
-  const frame=mode==='cadcraft'?ensureCadCraftFrame():cadcraftFrame();
-  if(frame){frame.style.visibility=mode==='cadcraft'?'visible':'hidden';frame.style.pointerEvents=mode==='cadcraft'?'auto':'none';}
- };
- const cadcraftFrame=()=>document.getElementById('cadcraft-frame');
- // Start CADCraft while the V3 shell is opening, not after the user switches to 2D.
- // The iframe owns its own module map, so preloading assets in the shell alone
- // cannot initialize the WebAssembly runtime inside CADCraft.
- const ensureCadCraftFrame=()=>{
-  let frame=cadcraftFrame();
-  if(frame)return frame;
-  frame=document.createElement('iframe');
-  frame.id='cadcraft-frame';
-  frame.title='CADCraft 2D Engine';
-  frame.src='/cadcraft/index.html';
-  frame.loading='eager';
-  frame.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;visibility:hidden;pointer-events:none';
-  $('vp').appendChild(frame);
-  return frame;
- };
- window.addEventListener('message',event=>{
-  if(event.origin!==location.origin)return;
-  const frame=cadcraftFrame();
-  const data=event.data||{};
-  if(event.source===frame?.contentWindow){
-   if(typeof data.type==='string'&&data.type.startsWith('cadcraft:')){
-    if(data.type==='cadcraft:ready'){
-     const api=frame.contentWindow?.cadcraft;
-     if(api?.request){
-      api.request('ui.set',{
-       showToolsets:false,showPalettes:false,showToolbar:false,showFileTabs:false,
-       showStatusBar:false,showCommandLine:false,showViewcube:false,showLayerList:false,
-       inWindowMenu:false,startTab:false
-      }).then(()=>Promise.all([
-       // Use CADCraft's native drafting settings, not a CSS overlay. A 0.2-unit
-       // minor interval and every fifth line major produce 1 x 1 drawing-unit cells
-       // subdivided into 25 squares; CADCraft adapts visibility as the user zooms.
-       api.request('engine.execute',{command:'dsettings',params:{gridunit:[0.2,0.2],gridmajor:5}}),
-       api.request('engine.execute',{command:'grid',params:{on:true}})
-      ])).catch(error=>window.parent.postMessage({type:'AQUACAD_CADCRAFT_EVENT',payload:{type:'cadcraft:failed',error:String(error)}},location.origin));
-     }
-    }
-    window.parent.postMessage({type:'AQUACAD_CADCRAFT_EVENT',payload:data},location.origin);
-   }
-   return;
-  }
-  if(event.source!==window.parent)return;
-  if(data.type==='AQUACAD_CADCRAFT_MODE'){setEngineMode('cadcraft');return;}
-  if(data.type==='AQUACAD_KJDRAW_MODE'){setEngineMode('kjdraw');return;}
-  if(data.type==='AQUACAD_OCCT_MODE'){setEngineMode('occt');return;}
-  if(data.type==='AQUACAD_CADCRAFT_FORWARD'&&frame?.contentWindow){
-   frame.contentWindow.postMessage(data.message,location.origin);return;
-  }
-  if(data.type==='AQUACAD_CADCRAFT_COMMAND'&&frame?.contentWindow?.cadcraft?.request){
-   frame.contentWindow.cadcraft.request('cmdline.input',{text:String(data.text||'')})
-    .then(result=>window.parent.postMessage({type:'AQUACAD_CADCRAFT_EVENT',payload:{type:'cadcraft:command-result',result}},location.origin))
-    .catch(error=>window.parent.postMessage({type:'AQUACAD_CADCRAFT_EVENT',payload:{type:'cadcraft:failed',error:String(error)}},location.origin));
-  }
- });
- setEngineMode('kjdraw');
+ // OCCT is the sole drafting engine. The OCCT viewport owns drawing commands,
+ // pointer input, selection and document synchronization inside #vp.
  const sign=$('si');if(sign){sign.textContent='PROJECT LINKED';sign.disabled=true;}
- 
- $('minimizeCad')?.addEventListener('click',()=>{rs=2;document.body.classList.remove('rs0','rs1','rs2','tmp');document.body.classList.add('rs2');tabs();ribbon();});
+  $('minimizeCad')?.addEventListener('click',()=>{rs=2;document.body.classList.remove('rs0','rs1','rs2','tmp');document.body.classList.add('rs2');tabs();ribbon();});
  $('restoreCad')?.addEventListener('click',()=>{rs=0;document.body.classList.remove('rs0','rs1','rs2','tmp');document.body.classList.add('rs0');tabs();ribbon();});
 }
 if(window.__AQUACAD_EXTERNAL_ENGINE__){
@@ -592,7 +605,8 @@ if(window.__AQUACAD_EXTERNAL_ENGINE__){
  window.addEventListener('message',event=>{
   if(event.source!==window.parent)return;
   const data=event.data||{};
-  if(data.type==='AQUACAD_ENGINE_SYNC'){window.__AQUACAD_EXTERNAL_ENGINE__=true;if(data.projectName)$('ttl').textContent='Rayan aquaCAD 1.0 · '+data.projectName+'.aqcad';if(Number.isFinite(data.commandCount))D.engineCommandCount=data.commandCount;if(Array.isArray(data.blocks)){D.blocks=data.blocks;renderPalIf('Blocks');}
+  if(data.type==='AQUACAD_SETTINGS_STATE'){window.__AQUACAD_SETTINGS__=data.settings||{};if(typeof window.__AQUACAD_RENDER_OPTIONS__==='function')window.__AQUACAD_RENDER_OPTIONS__();return;}
+  if(data.type==='AQUACAD_ENGINE_SYNC'){window.__AQUACAD_EXTERNAL_ENGINE__=true;if(data.projectName)$('ttl').textContent='Rayan aquaCAD 1.0 · '+data.projectName+'.aqcad';if(Number.isFinite(data.commandCount))D.engineCommandCount=data.commandCount;if(Array.isArray(data.cadCommands))D.cadCommands=data.cadCommands;if(Array.isArray(data.blocks)){D.blocks=data.blocks;renderPalIf('Blocks');}
    const source=Array.isArray(data.shapes)?data.shapes:[];
    D.E.Model=source.map((shape,index)=>{
     const id=index+1,layer=shape.layer||'0',points=Array.isArray(shape.points)?shape.points:[];

@@ -40,6 +40,7 @@ import OcctKernelWorkbench, { type SavedOcctModels } from './OcctKernelWorkbench
 import WaterEngineeringDesignPanel from './WaterEngineeringDesignPanel';
 import { ALL_CAD_TOOL_REGISTRY, findCadTool, resolveCadTool, searchCadTools, type CadToolAction } from './cad-tool-registry';
 import { parseCadPointInput } from './cad-command-input';
+import { AQUACAD_COMMANDS } from './occt-cad-command-system';
 import { resolveOcctCadCommand } from './cad-occt-action-routing';
 import { importIgesWireframe, exportIgesWireframe } from './cad-iges';
 import { importSvgWireframe } from './cad-svg';
@@ -473,8 +474,8 @@ function findSnap(svg: SVGSVGElement, cursor: Point2D, shapes: Shape[], enabled:
 }
 
 export default function Cad3DEnginePanel({ projectId, projectName, initialData, gisFeatures = [], linkedEpanetInp = '', linkedEpanetSimulation, linkedEpanetIdMap, linkedEpanetUpdatedAt, linkedEpanetForceSync = false, onSendToEpanet, onSave, onExitWorkspace }: Props) {
-  const requestedCadEngine = new URLSearchParams(window.location.search).get('cadEngine');
-  const cadEngineMode = requestedCadEngine === 'cadcraft' ? 'cadcraft' : requestedCadEngine === 'kjdraw' ? 'kjdraw' : 'occt';
+  // AquaCAD has one authoritative 2D drafting engine. Legacy URL overrides are ignored.
+  const cadEngineMode: string = 'occt';
   const [cadcraftReady, setCadcraftReady] = useState(false);
   const [cadcraftDrawing, setCadcraftDrawing] = useState<{name:string;bytesBase64:string}|null>(() => initialData?.cadcraftDrawing || null);
   const cadcraftDrawingRef = useRef<{name:string;bytesBase64:string}|null>(initialData?.cadcraftDrawing || null);
@@ -744,9 +745,8 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
   const [shellMenu, setShellMenu] = useState<{ items: string[]; left: number; top: number } | null>(null);
 
   useEffect(() => {
-    // CADCraft is the active 2D engine by default. Do not initialize the
-    // fallback KJDraw document unless the user explicitly selects KJDraw;
-    // starting both engines needlessly competes for CPU and delays readiness.
+    // OCCT is the sole active 2D engine. Do not initialize legacy KJDraw;
+    // starting inactive engines needlessly competes for CPU and delays readiness.
     if (cadEngineMode !== 'kjdraw') return;
     let active = true;
     const loadKJDraw = async () => {
@@ -823,6 +823,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         projectName: projectName || 'Project Drawing',
         projectId,
         commandCount: ALL_CAD_TOOL_REGISTRY.length,
+          cadCommands: AQUACAD_COMMANDS.map(({id,label,aliases,description})=>({id,label,aliases,description})),
         blocks: ENGINEERING_BLOCK_LIBRARY.map(block=>({name:block.name,category:block.category,description:block.description})),
         settings: { OSNAP: snapEnabled, GRID: gridVisible, SNAP: gridSnapEnabled, ORTHO: orthoEnabled, POLAR: polarEnabled, ISO: isometricEnabled, ANNO: annotationsVisible, LWT: showLineweights },
         layers: [...drafting.layers.map(item => ({ name: item.name, color: item.color, visible: item.visible, locked: item.locked })), { name: 'Water Network', color: '#38a6a0', visible: true, locked: false }],
@@ -835,6 +836,14 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
     const onShellMessage = async (event: MessageEvent) => {
       if (event.origin !== window.location.origin) return;
       const data = event.data || {};
+      if (data.type === 'AQUACAD_SETTINGS_REQUEST') {
+        v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_SETTINGS_REQUEST'},window.location.origin);
+        return;
+      }
+      if (data.type === 'AQUACAD_SETTINGS_STATE') {
+        v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_SETTINGS_STATE',settings:data.settings||{}},window.location.origin);
+        return;
+      }
       if (data.type === 'AQUACAD_CADCRAFT_EVENT') {
         const payload = data.payload || {};
         if (payload.type === 'cadcraft:ready') {
@@ -881,7 +890,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         return;
       }
       if (data.type === 'AQUACAD_SHELL_READY') {
-        const shellMode = cadEngineMode === 'occt' ? 'AQUACAD_OCCT_MODE' : cadEngineMode === 'cadcraft' ? 'AQUACAD_CADCRAFT_MODE' : 'AQUACAD_KJDRAW_MODE';
+        const shellMode = 'AQUACAD_OCCT_MODE';
         v3FrameRef.current?.contentWindow?.postMessage({ type: shellMode }, window.location.origin);
         const waterShapes = (waterCad.components || []).map(component => ({ id: 'water-' + component.id, type: 'polyline', points: (component.geometry || []).map(point => ({ x: point.x, y: point.y })), layer: 'Water Network' }));
         v3FrameRef.current?.contentWindow?.postMessage({
@@ -892,6 +901,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
           projectName: projectName || 'Project Drawing',
           projectId,
           commandCount: ALL_CAD_TOOL_REGISTRY.length,
+          cadCommands: AQUACAD_COMMANDS.map(({id,label,aliases,description})=>({id,label,aliases,description})),
         blocks: ENGINEERING_BLOCK_LIBRARY.map(block=>({name:block.name,category:block.category,description:block.description})),
           settings: { OSNAP: snapEnabled, GRID: gridVisible, SNAP: gridSnapEnabled, ORTHO: orthoEnabled, POLAR: polarEnabled, ISO: isometricEnabled, ANNO: annotationsVisible, LWT: showLineweights },
           layers: [...drafting.layers.map(item => ({ name: item.name, color: item.color, visible: item.visible, locked: item.locked })), { name: 'Water Network', color: '#38a6a0', visible: true, locked: false }],
@@ -900,6 +910,8 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         return;
       }
       if (data.type === 'AQUACAD_SETTING') {
+        v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_SETTING',key:data.key,value:data.value},window.location.origin);
+        if (data.key === 'UNITS' || data.key === 'DIMSTYLE') return;
         const enabled=Boolean(data.value);
         switch(String(data.key||'')) {
           case 'OSNAP': setSnapEnabled(enabled); break;
@@ -907,6 +919,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
           case 'SNAP': setGridSnapEnabled(enabled); break;
           case 'ORTHO': setOrthoEnabled(enabled); break;
           case 'POLAR': setPolarEnabled(enabled); break;
+          case 'DYNINPUT': break;
           case 'ISO': setIsometricEnabled(enabled); break;
           case 'ANNO': setAnnotationsVisible(enabled); break;
           case 'LWT': setShowLineweights(enabled); break;
@@ -1123,7 +1136,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
       }
       if (data.type === 'AQUACAD_COMMAND') {
         const id = String(data.id || '');
-        if ((cadEngineMode === 'cadcraft' || cadEngineMode === 'occt') && view === '2d') {
+        if (cadEngineMode === 'occt' && view === '2d') {
           const definition = ALL_CAD_TOOL_REGISTRY.find(tool => tool.id === id);
           const label = String(data.label || definition?.label || '');
           const hostDocumentAction = definition && (
@@ -1144,7 +1157,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
             ? (label.toLowerCase().includes('polar') ? 'POLARARRAY' : 'ARRAY')
             : routedCommand ?? legacyCommands[id];
           if (command !== undefined) {
-            if (command) v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_CADCRAFT_COMMAND',text:command},window.location.origin);
+            if (command) v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_OCCT_COMMAND',text:command},window.location.origin);
             return;
           }
           if (definition) {
@@ -1173,16 +1186,11 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
       }
       if (data.type === 'AQUACAD_INPUT') {
         const value = String(data.value || '').trim();
-        if ((cadEngineMode === 'cadcraft' || cadEngineMode === 'occt') && view === '2d') {
-          if (value && cadEngineMode === 'occt') {
-            // Use the same-origin message bridge for every command. Calling the
-            // iframe global directly races the React portal lifecycle: the shell
-            // can retain a stale callback while the OCCT viewport is remounted.
-            // The viewport owns the message listener and resolves the latest
-            // execute callback, so command sessions survive selection/render updates.
-            v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_CADCRAFT_COMMAND',text:value},window.location.origin);
-          } else if(value) {
-            v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_CADCRAFT_COMMAND',text:value},window.location.origin);
+        if (cadEngineMode === 'occt' && view === '2d') {
+          if (value) {
+            // The OCCT viewport owns the latest command callback. Keep every
+            // command-line submission on this same-origin OCCT message route.
+            v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_OCCT_COMMAND',text:value},window.location.origin);
           }
           return;
         }
@@ -2280,7 +2288,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
   }
 
   async function saveDrawing(occtDocumentStore?: Occt2DDocumentStore) {
-    // OCCT owns the default 2D geometry; CADCraft and KJDraw remain explicit comparison modes.
+    // OCCT exclusively owns active 2D geometry; legacy engine documents are not initialized.
     const liveDocument = cadEngineMode === 'kjdraw' ? (kjdrawEditorRef.current?.document ?? kjdrawProject?.document) : null;
     // In OCCT mode the viewport commits geometry synchronously to its document
     // transaction before React's parent setShapes state update is flushed.
@@ -3023,7 +3031,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         }
         const frame = v3FrameRef.current?.contentWindow;
         if (!frame) { setMessage('AquaCAD OCCT viewport is not ready; command was not started.'); return; }
-        frame.postMessage({ type: 'AQUACAD_CADCRAFT_COMMAND', text: command }, window.location.origin);
+        frame.postMessage({ type: 'AQUACAD_OCCT_COMMAND', text: command }, window.location.origin);
         setMessage('OCCT ' + command + ' command sent to the active drawing.');
         return;
       }

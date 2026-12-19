@@ -170,6 +170,61 @@ describe('AquaCAD staged command interpreter', () => {
     }
   });
 
+  it('resolves relative points from the previous 2-point circle diameter endpoint', () => {
+    let step = advanceAquaCadCommand(beginAquaCadCommand('CIRCLE'), '2P');
+    if (step.status !== 'prompt') throw new Error('Expected first 2P point prompt');
+    step = advanceAquaCadCommand(step.session, '10,10');
+    if (step.status !== 'prompt') throw new Error('Expected second 2P point prompt');
+    expect(advanceAquaCadCommand(step.session, '@4,0')).toMatchObject({
+      status: 'complete',
+      commandId: 'circle',
+      values: { _circleMode: '2P', _circlePoints: [{ x: 10, y: 10 }, { x: 14, y: 10 }] },
+    });
+  });
+
+  it('resolves each relative point from the previous 3-point circle construction point', () => {
+    let step = advanceAquaCadCommand(beginAquaCadCommand('CIRCLE'), '3P');
+    if (step.status !== 'prompt') throw new Error('Expected first 3P point prompt');
+    step = advanceAquaCadCommand(step.session, '10,0');
+    if (step.status !== 'prompt') throw new Error('Expected second 3P point prompt');
+    step = advanceAquaCadCommand(step.session, '@0,2');
+    if (step.status !== 'prompt') throw new Error('Expected third 3P point prompt');
+    expect(advanceAquaCadCommand(step.session, '@-2,-2')).toMatchObject({
+      status: 'complete',
+      commandId: 'circle',
+      values: { _circleMode: '3P', _circlePoints: [{ x: 10, y: 0 }, { x: 10, y: 2 }, { x: 8, y: 0 }] },
+    });
+  });
+
+  it('supports AutoCAD-style COPY Multiple and relative destination coordinates', () => {
+    let step=advanceAquaCadCommand(beginAquaCadCommand('COPY'),'source-1');
+    if(step.status!=='prompt')throw new Error('Expected COPY base-point prompt');
+    step=advanceAquaCadCommand(step.session,'10,10');
+    if(step.status!=='prompt')throw new Error('Expected COPY destination prompt');
+    step=advanceAquaCadCommand(step.session,'M');
+    expect(step).toMatchObject({status:'prompt',session:{values:{selection:['source-1'],base:{x:10,y:10},_copyMultiple:true}}});
+    if(step.status!=='prompt')throw new Error('Expected multiple destination prompt');
+    const placed=advanceAquaCadCommand(step.session,'@5,-2');
+    expect(placed).toMatchObject({status:'complete',commandId:'copy',values:{target:{x:15,y:8},_copyMultiple:true}});
+    expect(advanceAquaCadCommand(step.session,'ENTER')).toMatchObject({status:'complete',commandId:'copy',values:{_finishMultiple:true}});
+  });
+
+  it('resolves relative destination points from the command base point', () => {
+    let step=advanceAquaCadCommand(beginAquaCadCommand('MOVE'),'source-1');
+    if(step.status!=='prompt')throw new Error('Expected MOVE base-point prompt');
+    step=advanceAquaCadCommand(step.session,'20,30');
+    if(step.status!=='prompt')throw new Error('Expected MOVE target prompt');
+    expect(advanceAquaCadCommand(step.session,'@4,6')).toMatchObject({status:'complete',commandId:'move',values:{target:{x:24,y:36}}});
+  });
+
+  it('closes a polyline with the C keyword without adding a string vertex', () => {
+    let step=advanceAquaCadCommand(beginAquaCadCommand('PLINE'),'0,0');
+    if(step.status!=='prompt')throw new Error('Expected PLINE vertex prompt');
+    step=advanceAquaCadCommand(step.session,'10,0');
+    if(step.status!=='prompt')throw new Error('Expected repeated PLINE vertex prompt');
+    expect(advanceAquaCadCommand(step.session,'C')).toMatchObject({status:'complete',commandId:'polyline',values:{closed:true,vertex:[{x:10,y:0}]}})
+  });
+
   it('cancels the active command without producing a drawing operation', () => {
     expect(advanceAquaCadCommand(beginAquaCadCommand('MOVE'),'ESC')).toEqual({status:'cancelled'});
   });
