@@ -255,6 +255,25 @@ export function advanceAquaCadCommand(session:AquaCadCommandSession, raw:string)
   }
   let value=parsePromptValue(step,input,session.command.id==='rectangle');
   if (value===null) return {status:'error',message:'Invalid input for '+step.key+'. '+step.prompt};
+  // Resolve abbreviated prompt keywords before treating them as point values.
+  // For example, AutoCAD-style PLINE "C" must close the polyline, not append
+  // the literal string "CLOSE" as a vertex.
+  if (step.repeat && typeof value === 'string') {
+    const option=value.toUpperCase();
+    if (option === 'CLOSE') {
+      const values={...session.values,closed:true};
+      const nextIndex=session.stepIndex+1;
+      return nextIndex>=session.command.steps.length
+        ? {status:'complete',commandId:session.command.id,values}
+        : {status:'prompt',session:{...session,stepIndex:nextIndex,values,prompt:session.command.steps[nextIndex].prompt}};
+    }
+    if (option === 'ARC') return {status:'error',message:'PLINE Arc segment mode is not yet available. Use ARC to create a three-point arc, then JOIN it to the polyline.'};
+    if (option === 'UNDO') {
+      const previous=Array.isArray(session.values[step.key])?[...session.values[step.key] as readonly CadCommandValue[]]:[];
+      previous.pop();
+      return {status:'prompt',session:{...session,values:{...session.values,[step.key]:previous},prompt:step.prompt}};
+    }
+  }
   // Resolve relative coordinates against the previous accepted point, as CAD users expect.
   if (step.kind === 'point' && !Array.isArray(value) && typeof value === 'object' && 'relative' in value && value.relative) {
     const previousValues = session.values[step.key];
