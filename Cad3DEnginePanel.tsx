@@ -2967,7 +2967,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
     // OCCT viewport command interpreter. Keep them on the parent document path
     // so block definitions persist in the project and volume inquiry opens the
     // B-rep workbench instead of being misinterpreted as a linear dimension.
-    const normalizedToolLabel = toolLabel.trim().toUpperCase().replace(/\\s+/g, ' ');
+    const normalizedToolLabel = toolLabel.trim().toUpperCase().replace(/\s+/g, ' ');
     const hostDocumentAction =
       (action === 'dimension' && normalizedToolLabel === 'MEASURE: VOLUME') ||
       (action === 'open-insert' && ['CREATE BLOCK', 'WRITE BLOCK', 'BLOCK DEFINITION'].includes(normalizedToolLabel));
