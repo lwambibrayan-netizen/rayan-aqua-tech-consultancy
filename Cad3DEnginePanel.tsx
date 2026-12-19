@@ -1297,14 +1297,16 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
 
   useEffect(() => {
     setHistory(createHistory<Shape[]>(initialData?.shapes || []));
-    setWaterCad(initialData?.waterCad ? { ...initialData.waterCad, horizontalCrs: initialData.waterCad.horizontalCrs ?? 'LOCAL_METRIC', horizontalUnits: initialData.waterCad.horizontalUnits ?? 'm' } : { schemaVersion: 1, units: 'm', verticalDatum: 'Project datum - confirm before design', horizontalCrs: 'LOCAL_METRIC', horizontalUnits: 'm' as const, components: [] });
+    if(!linkedEpanetInp.trim()) {
+      setWaterCad(initialData?.waterCad ? { ...initialData.waterCad, horizontalCrs: initialData.waterCad.horizontalCrs ?? 'LOCAL_METRIC', horizontalUnits: initialData.waterCad.horizontalUnits ?? 'm' } : { schemaVersion: 1, units: 'm', verticalDatum: 'Project datum - confirm before design', horizontalCrs: 'LOCAL_METRIC', horizontalUnits: 'm' as const, components: [] });
+      setHydraulicResults(initialData?.hydraulicResults || null);
+      setHydraulicResultSeries(initialData?.hydraulicResultSeries || []);
+      setHydraulicReport(initialData?.hydraulicReport || '');
+      setHydraulicTimeIndex(0);
+      setHydraulicOverlay(initialData?.hydraulicOverlay || null);
+    }
     setTerrainGrid(initialData?.terrainGrid || null);
     setOcctStepModels(initialData?.occtStepModels || {a:null,b:null,active:'a'});
-    setHydraulicResults(initialData?.hydraulicResults || null);
-    setHydraulicResultSeries(initialData?.hydraulicResultSeries || []);
-    setHydraulicReport(initialData?.hydraulicReport || '');
-    setHydraulicTimeIndex(0);
-    setHydraulicOverlay(initialData?.hydraulicOverlay || null);
     setDrafting(createDraftingDocument(initialData?.drafting));
     setPaperLayouts(initialData?.paperLayouts || []);
     setBlockDefinitions(initialData?.blockDefinitions || []);
