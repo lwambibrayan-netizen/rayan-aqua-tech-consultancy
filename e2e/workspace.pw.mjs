@@ -1792,7 +1792,7 @@ test('AquaCAD join, explode and erase commands update selected drawing entities'
 });
 
 
-test('AquaCAD OFFSET prompts for distance, source selection and side and creates a parallel entity',async({page})=>{
+test('AquaCAD OFFSET supports straight lines and bulged polyline curves through the command interpreter',async({page})=>{
   test.setTimeout(180_000);
   await prepareWorkspace(page);
   await page.goto('/?cadEngine=occt');
@@ -1822,6 +1822,34 @@ test('AquaCAD OFFSET prompts for distance, source selection and side and creates
   await dynamic.fill('0,1');await dynamic.press('Enter');
   await expect(viewport).toContainText('OFFSET completed');
   await expect(viewport).toContainText('2 entities');
+
+  // Offset a true circular polyline segment by ID through the same command
+  // interpreter; the resulting geometry must retain its non-zero bulge.
+  await command.fill('PLINE');await command.press('Enter');
+  await dynamic.fill('300,160');await dynamic.press('Enter');
+  await dynamic.fill('A');await dynamic.press('Enter');
+  await dynamic.fill('305,165');await dynamic.press('Enter');
+  await dynamic.fill('310,160');await dynamic.press('Enter');
+  await expect(viewport).toContainText('Specify next vertex or [Arc/Close/Undo]');
+  await dynamic.press('Enter');
+  await expect(viewport).toContainText('3 entities');
+  await command.fill('QSAVE');await command.press('Enter');
+  await expect.poll(()=>workspace.getSavedDocument('drawing')?.shapes?.length??0,{timeout:30_000}).toBe(3);
+  const sourceArc=workspace.getSavedDocument('drawing')?.shapes?.find(entity=>entity.type==='polyline'&&entity.bulges?.some(value=>Math.abs(value)>1e-6));
+  expect(sourceArc).toBeTruthy();
+
+  await command.fill('OFFSET');await command.press('Enter');
+  await dynamic.fill('0.5');await dynamic.press('Enter');
+  await expect(viewport).toContainText('Select object to offset');
+  await dynamic.fill(sourceArc.id);await dynamic.press('Enter');
+  await expect(viewport).toContainText('Specify side point');
+  await dynamic.fill('300,170');await dynamic.press('Enter');
+  await expect(viewport).toContainText('OFFSET completed');
+  await expect(viewport).toContainText('4 entities');
+  await command.fill('QSAVE');await command.press('Enter');
+  await expect.poll(()=>workspace.getSavedDocument('drawing')?.shapes?.length??0,{timeout:30_000}).toBe(4);
+  const offsetArc=workspace.getSavedDocument('drawing')?.shapes?.find(entity=>entity.id!==sourceArc.id&&entity.type==='polyline'&&entity.bulges?.some(value=>Math.abs(value)>1e-6));
+  expect(offsetArc,'OFFSET must preserve the source circular bulge in the created curve').toBeTruthy();
 });
 
 test('OCCT endpoint object snap locks canvas-picked geometry to the exact source endpoint',async({page})=>{
