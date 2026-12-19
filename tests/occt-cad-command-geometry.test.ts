@@ -36,6 +36,14 @@ describe('OCCT staged command geometry executor', () => {
     expect(build('polygon', { sides: 6, center: { x: 0, y: 0 }, radius: 2, mode: 'INSCRIBED' })[0].points).toHaveLength(6);
   });
 
+  it('preserves a PLINE ARC segment as a true bulged polyline edge',()=>{
+    const polyline=build('polyline',{start:{x:0,y:0},vertex:[{x:10,y:0},{x:20,y:0}],_polylineBulges:[0,Math.tan(Math.PI/8)]})[0];
+    expect(polyline.type).toBe('polyline');
+    expect(polyline.bulges).toHaveLength(2);
+    expect(polyline.bulges?.[0]).toBe(0);
+    expect(polyline.bulges?.[1]).toBeCloseTo(Math.tan(Math.PI/8),8);
+  });
+
   it('represents a three-point arc with an exact DXF bulge', () => {
     const arc = build('arc', { start: { x: 1, y: 0 }, through: { x: 0, y: 1 }, end: { x: -1, y: 0 } })[0];
     expect(arc.type).toBe('polyline');

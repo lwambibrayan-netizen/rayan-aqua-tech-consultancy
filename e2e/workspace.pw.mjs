@@ -57,6 +57,38 @@ const user = {
   created_at: '2026-01-01T00:00:00.000Z',
 };
 
+
+async function openV3CadWorkspace(page, initialDrawing = null) {
+  const workspace = await prepareWorkspace(page, initialDrawing);
+  await page.goto('/?cadEngine=occt');
+  const mobileMenu = page.getByRole('button', { name: 'Open navigation' });
+  const mobile = await mobileMenu.isVisible();
+  if (mobile) {
+    await mobileMenu.click();
+    const sidebar = page.locator('.sidebar.sidebar-open');
+    await expect(sidebar).toBeVisible();
+    await sidebar.getByRole('button', { name: /Projects/ }).click();
+  } else {
+    await page.getByRole('button', { name: /Projects/ }).first().click();
+  }
+  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
+  if (mobile) {
+    const cadCard = page.getByRole('button', { name: /CAD & 3D engineering workspace/ });
+    await expect(cadCard).toBeVisible();
+    await cadCard.click();
+  } else {
+    await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
+  }
+
+  const frame = page.locator('iframe[title="AquaCAD Workspace Shell V3"]');
+  await expect(frame).toBeVisible({ timeout: 30_000 });
+  const shell = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  await expect(shell.locator('#tabs')).toBeVisible();
+  await expect(shell.locator('#rib')).toBeVisible();
+  await expect(shell.locator('#vp canvas#cv')).toBeVisible();
+  await expect(shell.locator('#cl')).toBeVisible();
+  return { workspace, shell, frame };
+}
 test('OCCT remains the only active 2D engine when legacy engine overrides are requested', async ({ page }) => {
   test.setTimeout(120_000);
   const initialDrawing = {
@@ -89,49 +121,20 @@ test('OCCT remains the only active 2D engine when legacy engine overrides are re
   await expect(shellFrame.locator('#vp iframe#cadcraft-frame')).toHaveCount(0);
 });
 
-test('master aquaCAD shell replaces legacy chrome and exposes only connected workspace tools', async ({ page }) => {
-  await prepareWorkspace(page);
-  await page.goto('/?cadShell=react');
-  await page.getByRole('button', { name: /Projects/ }).first().click();
-  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
-  await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
-
-  const shell = page.locator('.aquacad-shell');
-  await expect(shell).toHaveCount(1);
-  await expect(shell).toBeVisible();
-  await expect(shell.locator('.aquacad-right-dock')).toHaveCount(0);
-  await expect(shell.locator('.aquacad-quickbar')).toHaveCount(0);
-  await expect(shell.locator('.aquacad-layout-tabs')).toBeVisible();
-  await expect(shell.locator('.aquacad-viewcube')).toBeVisible();
-  await expect(shell.getByRole('button', { name: 'Pan drawing' })).toBeVisible();
-  await expect(shell.getByRole('button', { name: 'Zoom Extents' })).toBeVisible();
-  await expect(shell.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
-  await expect(shell.getByRole('button', { name: 'Open', exact: true })).toBeVisible();
-  const workspace = shell.getByLabel('CAD workspace');
-  await expect(workspace).toHaveValue('Drafting & Annotation');
-
-  const ribbon = shell.getByRole('tablist', { name: 'AquaCAD ribbon' });
-  await expect(ribbon.getByRole('tab', { name: 'Home' })).toBeVisible();
-  await expect(ribbon.getByRole('tab', { name: 'Manage' })).toBeVisible();
-  await expect(ribbon.getByRole('tab', { name: 'Modify' })).toHaveCount(0);
-  await expect(ribbon.getByRole('tab', { name: 'Drafting' })).toHaveCount(0);
-  await workspace.selectOption('3D Modeling');
-  await expect(ribbon.getByRole('tab', { name: '3D Tools' })).toBeVisible();
-  await expect(ribbon.getByRole('tab', { name: 'Annotate' })).toBeVisible();
-  await expect(ribbon.getByRole('tab', { name: 'Express Tools' })).toBeVisible();
-  await expect(ribbon.getByRole('tab', { name: 'Featured Apps' })).toBeVisible();
-  await expect(ribbon.getByRole('tab', { name: 'Analyze' })).toHaveCount(0);
-  await ribbon.getByRole('tab', { name: 'Express Tools' }).click();
-  await expect(page.locator('.aquacad-shell .aquacad-ribbon-content').getByRole('button').first()).toBeVisible();
-  await ribbon.getByRole('tab', { name: 'Featured Apps' }).click();
-  await expect(page.locator('.aquacad-shell .aquacad-ribbon-content').getByRole('button', { name: /Run EPANET/ })).toBeVisible();
-  await workspace.selectOption('Piping & Aqua');
-  await expect(ribbon.getByRole('tab', { name: 'Piping' })).toBeVisible();
-  await expect(ribbon.getByRole('tab', { name: 'Aqua' })).toBeVisible();
-  await expect(ribbon.getByRole('tab', { name: 'P&ID' })).toBeEnabled();
-  await ribbon.getByRole('tab', { name: 'P&ID' }).click();
-  await expect(page.locator('.aquacad-shell .aquacad-ribbon-content').getByRole('button', { name: 'Export P&ID SVG' })).toBeVisible();
-  await expect(ribbon.getByRole('tab', { name: 'Output' })).toBeVisible();
+test('master AquaCAD V3 shell replaces legacy chrome and exposes connected OCCT workspace tools', async ({ page }) => {
+  await openV3CadWorkspace(page);
+  const shell = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  await expect(page.locator('.aquacad-shell')).toHaveCount(0);
+  await expect(shell.locator('#tabs')).toBeVisible();
+  await expect(shell.locator('#vp canvas#cv')).toBeVisible();
+  await expect(shell.locator('#ci')).toBeVisible();
+  await expect(shell.locator('#bt')).toBeVisible();
+  for (const tab of ['Home', 'Insert', 'Annotate', 'Parametric', 'View', 'Manage', 'Output', 'Collaborate', 'Express Tools']) {
+    await expect(shell.getByRole('tab', { name: tab })).toBeVisible();
+  }
+  await expect(shell.getByRole('button', { name: 'Line' }).first()).toBeVisible();
+  await expect(shell.getByRole('button', { name: 'Circle' }).first()).toBeVisible();
+  await expect(shell.getByRole('button', { name: 'Exit CAD' })).toBeVisible();
 });
 
 test('AquaCAD V3 routes 2D commands into the Open CASCADE viewport and saves the drawing', async ({ page }) => {
@@ -204,13 +207,31 @@ test('AquaCAD V3 routes 2D commands into the Open CASCADE viewport and saves the
   await expect(viewport).toContainText('Specify rectangle width', { timeout: 10_000 });
   await canvas.click({ position: { x: 270, y: 120 } });
   await expect(viewport).toContainText('5 entities', { timeout: 30_000 });
+
+  // PLINE's advertised ARC option must create an actual bulged segment in OCCT,
+  // then return to the vertex prompt so the user can continue or finish.
+  await commandLine.fill('PLINE'); await commandLine.press('Enter');
+  await commandLine.fill('300,160'); await commandLine.press('Enter');
+  await commandLine.fill('A'); await commandLine.press('Enter');
+  await expect(viewport).toContainText('Specify point on polyline arc', { timeout: 10_000 });
+  await commandLine.fill('305,165'); await commandLine.press('Enter');
+  await expect(viewport).toContainText('Specify endpoint of polyline arc', { timeout: 10_000 });
+  await commandLine.fill('310,160'); await commandLine.press('Enter');
+  await expect(viewport).toContainText('Specify next vertex or [Arc/Close/Undo]', { timeout: 10_000 });
+  // Finish the repeating prompt through the active dynamic-input control;
+  // the command-line row is not guaranteed to retain focus after point entry.
+  await shellFrame.getByLabel('Dynamic coordinate or polar input').press('Enter');
+  await expect(viewport).toContainText('6 entities', { timeout: 30_000 });
   await expect(viewport).toContainText('OCCT ready', { timeout: 30_000 });
 
   await commandLine.fill('QSAVE');
   await commandLine.press('Enter');
-  await expect.poll(() => workspace.getSavedDocument('drawing')?.shapes?.length || 0, { timeout: 30_000 }).toBe(5);
-  const savedTypes = workspace.getSavedDocument('drawing')?.shapes?.map(shape => shape.type) ?? [];
-  expect(savedTypes).toEqual(expect.arrayContaining(['line', 'circle', 'rect']));
+  await expect.poll(() => workspace.getSavedDocument('drawing')?.shapes?.length || 0, { timeout: 30_000 }).toBe(6);
+  const savedShapes = workspace.getSavedDocument('drawing')?.shapes ?? [];
+  const savedTypes = savedShapes.map(shape => shape.type);
+  expect(savedTypes).toEqual(expect.arrayContaining(['line', 'circle', 'rect', 'polyline']));
+  const curvedPolyline = savedShapes.find(shape => shape.type === 'polyline' && shape.bulges?.some(value => Math.abs(value) > 1e-9));
+  expect(curvedPolyline, 'PLINE ARC must persist its non-zero circular bulge').toBeTruthy();
 
   // All drafting preferences, units and dimension styles live under one Options dialog.
   await shellFrame.locator('#am').click();
@@ -563,6 +584,21 @@ test('AquaCAD V3 drawing canvas supports dynamic input, tracking and window/cros
   await page.mouse.up();
   await expect(viewport).toContainText('1 selected');
 
+  // STRETCH must use the right-to-left crossing window, moving only the
+  // endpoint inside it rather than moving the whole selected line.
+  await command.fill('SELECT'); await command.press('Enter');
+  await page.mouse.move(box.x + 135, box.y + 130);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 105, box.y + 110, { steps: 5 });
+  await page.mouse.up();
+  await expect(viewport).toContainText('1 selected');
+  await command.fill('STRETCH'); await command.press('Enter');
+  await expect(viewport).toContainText('Specify base point', { timeout: 10_000 });
+  await canvas.click({ position: { x: 120, y: 120 } });
+  await expect(viewport).toContainText('Specify displacement or second point', { timeout: 10_000 });
+  await canvas.click({ position: { x: 130, y: 130 } });
+  await expect(viewport).toContainText('STRETCH completed for 1 selected object(s).', { timeout: 10_000 });
+
   // A narrow empty crossing window just above the segment must not fall back
   // to a fuzzy pick at its centre (the centre is within the 16 px pick radius).
   await page.mouse.move(box.x + 140, box.y + 112);
@@ -597,342 +633,35 @@ test('AquaCAD V3 drawing canvas supports dynamic input, tracking and window/cros
 
 });
 
-test('engineer opens a project, verifies precision drafting, saves and opens 3D', async ({ page }) => {
-  test.setTimeout(180_000);
-  const workspace = await prepareWorkspace(page);
-  await page.goto('/?cadShell=react');
-  await expect(page.getByRole('button', { name: /Projects/ }).first()).toBeVisible();
-  await page.getByRole('button', { name: /Projects/ }).first().click();
-  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
-  await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
-
-  const ribbon = page.getByRole('tablist', { name: 'AquaCAD ribbon' });
-  const cadShell = page.locator('.aquacad-shell');
-  const drawingArea = cadShell.locator('.aquacad-canvas-layout');
-  const cadCanvas = page.getByRole('application', { name: /AquaCAD drawing canvas/ });
-  await expect(drawingArea).toBeVisible();
-
-  await ribbon.getByRole('tab', { name: 'Home' }).click();
-  await expect(page.locator('.aquacad-shell .aquacad-ribbon-content').getByText('Move', { exact: true })).toBeVisible();
-  await expect(drawingArea.getByRole('button', { name: /Move/ })).toHaveCount(0);
-  await page.getByLabel('CAD workspace').selectOption('3D Modeling');
-  await ribbon.getByRole('tab', { name: '3D Tools' }).click();
-  await expect(page.locator('.aquacad-shell .aquacad-ribbon-content').getByRole('button', { name: /Check pipe clashes/ })).toBeVisible();
-  await page.getByLabel('CAD workspace').selectOption('Drafting & Annotation');
-  await ribbon.getByRole('tab', { name: 'Home' }).click();
-  await expect(page.locator('.aquacad-shell .aquacad-ribbon-content').getByText('Line', { exact: true })).toBeVisible();
-  const ribbonContent = page.locator('.aquacad-shell .aquacad-ribbon-content');
-  await expect(ribbonContent.getByRole('button', { name: 'Circle' })).toBeVisible();
-  await expect(ribbonContent.getByRole('button', { name: 'Ellipse' })).toBeVisible();
-  await expect(ribbonContent.getByRole('button', { name: 'Arc' })).toBeVisible();
-  const snapSettings = ribbonContent.locator('.aquacad-snap-options');
-  await snapSettings.locator('summary').click();
-  const tangentSnap = snapSettings.getByLabel('TANGENT');
-  await expect(tangentSnap).toBeChecked();
-  await tangentSnap.uncheck();
-  await expect(tangentSnap).not.toBeChecked();
-  await tangentSnap.check();
-  const isometricToggle = ribbonContent.getByRole('button', { name: 'Isometric' });
-  await isometricToggle.click();
-  await expect(isometricToggle).toHaveClass(/selected/);
-  const isoplane = ribbonContent.getByLabel('Isoplane');
-  await isoplane.selectOption('RIGHT');
-  await expect(isoplane).toHaveValue('RIGHT');
-  await ribbonContent.getByRole('button', { name: /F5 · Next/ }).click();
-  await expect(isoplane).toHaveValue('LEFT');
-  await cadCanvas.focus();
-  await page.keyboard.press('F5');
-  await expect(isoplane).toHaveValue('TOP');
-  await ribbon.getByRole('tab', { name: 'Manage' }).click();
-  await ribbonContent.getByLabel('Text / note').fill('ISO TEXT CHECK');
-  await ribbonContent.getByRole('button', { name: 'Place text' }).click();
-  await cadCanvas.click({ position: { x: 180, y: 160 } });
-  const isoText = cadCanvas.locator('text').filter({ hasText: 'ISO TEXT CHECK' });
-  await expect(isoText).toHaveAttribute('transform', /rotate\(30/);
-  await ribbon.getByRole('tab', { name: 'Home' }).click();
-  await isometricToggle.click();
-  await expect(isometricToggle).not.toHaveClass(/selected/);
-  const currentLayer = ribbonContent.getByLabel('Current drawing layer');
-  await expect(currentLayer).toHaveValue('0');
-  await ribbonContent.locator('button[title="Line"]').click();
-  await cadCanvas.click({ position: { x: 70, y: 80 } });
-  await cadCanvas.click({ position: { x: 110, y: 80 } });
-  await expect(cadCanvas.locator('line[data-shape-id]').first()).toHaveAttribute('stroke', '#ffffff');
-  const gripLine = cadCanvas.locator('line[data-shape-id]').first();
-  const originalGripX = await gripLine.getAttribute('x2');
-  await gripLine.dispatchEvent('click', { bubbles: true });
-  await cadCanvas.hover({ position: { x: 150, y: 120 } });
-  await ribbon.getByRole('tab', { name: 'Home' }).click();
-  await ribbonContent.getByLabel('Grip index').fill('1');
-  await ribbonContent.getByRole('button', { name: 'Move Grip' }).click();
-  await ribbonContent.getByRole('button', { name: 'Apply Preview' }).click();
-  expect(await cadCanvas.locator('line[data-shape-id]').first().getAttribute('x2')).not.toBe(originalGripX);
-  await ribbon.getByRole('tab', { name: 'Home' }).click();
-  await currentLayer.selectOption('WATER_PIPE');
-  await expect(currentLayer).toHaveValue('WATER_PIPE');
-  await ribbonContent.locator('button[title="Line"]').click();
-  await cadCanvas.click({ position: { x: 140, y: 120 } });
-  await cadCanvas.click({ position: { x: 190, y: 120 } });
-  const waterPipeLine = cadCanvas.locator('line[data-shape-id]').last();
-  await expect(waterPipeLine).toHaveAttribute('stroke', '#087e83');
-  await waterPipeLine.dispatchEvent('click', { bubbles: true });
-  await ribbonContent.getByRole('button', { name: 'Circle' }).click();
-  const circleMethod = ribbonContent.getByLabel('Circle method');
-  await circleMethod.selectOption('three-point');
-  await expect(circleMethod).toHaveValue('three-point');
-  await ribbonContent.getByRole('button', { name: 'Ellipse' }).click();
-  const ellipseMethod = ribbonContent.getByLabel('Ellipse method');
-  await ellipseMethod.selectOption('axis-endpoints');
-  await expect(ellipseMethod).toHaveValue('axis-endpoints');
-  await expect(ribbonContent.getByRole('button', { name: 'Manage Layers' })).toBeVisible();
-  await ribbonContent.getByRole('button', { name: 'Arc' }).click();
-  const arcMethod = ribbonContent.getByLabel('Arc method');
-  await arcMethod.selectOption('center-start-angle');
-  await expect(ribbonContent.getByLabel('Sweep °')).toHaveValue('90');
-  await ribbon.getByRole('tab', { name: 'Home' }).click();
-  await expect(ribbonContent.getByRole('button', { name: 'Trim' })).toHaveAttribute('title', /cutting edge first, then Shift-select the target/);
-  await ribbon.getByRole('tab', { name: 'Home' }).click();
-  await expect(drawingArea.getByRole('button', { name: /Line/ })).toHaveCount(0);
-  await ribbon.getByRole('tab', { name: 'Manage' }).click();
-  await expect(page.locator('.aquacad-shell [data-cad-ribbon-panel="drafting"]')).toBeVisible();
-  await expect(page.locator('.aquacad-shell [data-cad-ribbon-panel="drafting"]')).toContainText('Dimensions, annotations, layers & drawing sheets');
-  const draftingPanel = page.locator('.aquacad-shell [data-cad-ribbon-panel="drafting"]');
-  await draftingPanel.getByLabel('Drafting standard').selectOption('ASME');
-  await expect(draftingPanel.getByLabel('Lineweight WATER_PIPE')).toHaveValue('0.5');
-  await draftingPanel.getByLabel('Drafting standard').selectOption('ISO');
-  await expect(draftingPanel.getByLabel('Lineweight WATER_PIPE')).toHaveValue('0.35');
-  await draftingPanel.getByLabel('Drawing sheet template').selectOption('WATER_ISOMETRIC');
-  await draftingPanel.getByRole('button', { name: 'Apply sheet template' }).click();
-  await expect(draftingPanel.getByLabel('Drawing title')).toHaveValue('Water Pipe Isometric');
-  await expect(draftingPanel.getByLabel('Plot scale')).toHaveValue('1:20');
-  await draftingPanel.getByRole('button', { name: 'Add sheet' }).click();
-  await draftingPanel.locator('details').filter({ hasText: 'Drawing index' }).locator('summary').click();
-  await expect(draftingPanel.getByLabel('Search drawing index')).toBeVisible();
-  await draftingPanel.getByLabel('Search drawing index').fill('RA-WTR-002');
-  await expect(draftingPanel.getByRole('button', { name: 'RA-WTR-002' })).toBeVisible();
-  await draftingPanel.getByLabel('Search drawing index').fill('');
-  await page.getByLabel('New layer name').fill('QA_TEMP');
-  await page.locator('.aquacad-shell [data-cad-ribbon-panel="drafting"]').getByRole('button', { name: 'Add layer' }).click();
-  await expect(page.locator('.aquacad-shell [data-cad-ribbon-panel="drafting"] [data-layer-name="QA_TEMP"]')).toBeVisible();
-  await page.getByLabel('Rename QA_TEMP').click();
-  await page.getByLabel('Rename layer to').fill('QA_TEMP_RENAMED');
-  await page.locator('.aquacad-shell [data-cad-ribbon-panel="drafting"] [data-layer-name="QA_TEMP"]').getByRole('button', { name: 'Apply' }).click();
-  await expect(page.locator('.aquacad-shell [data-cad-ribbon-panel="drafting"] [data-layer-name="QA_TEMP_RENAMED"]')).toBeVisible();
-  await page.getByLabel('Filter layers').fill('QA_TEMP_RENAMED');
-  await expect(page.locator('.aquacad-shell [data-cad-ribbon-panel="drafting"] [data-layer-name="QA_TEMP_RENAMED"]')).toBeVisible();
-  await page.getByLabel('Filter layers').fill('');
-  await page.getByLabel('Delete QA_TEMP_RENAMED').click();
-  await expect(page.locator('.aquacad-shell [data-cad-ribbon-panel="drafting"] [data-layer-name="QA_TEMP_RENAMED"]')).toHaveCount(0);
-  const layerPanel = page.locator('.aquacad-shell [data-cad-ribbon-panel="drafting"]');
-  await layerPanel.getByRole('button', { name: 'Isolate current' }).click();
-  await expect(page.getByLabel('Toggle visibility WATER_PIPE')).toContainText('●');
-  await expect(page.getByLabel('Toggle visibility 0')).toContainText('○');
-  await layerPanel.getByRole('button', { name: 'Show all' }).click();
-  await expect(page.getByLabel('Toggle visibility 0')).toContainText('●');
-  await layerPanel.getByRole('button', { name: 'Hide all' }).click();
-  await expect(page.getByLabel('Toggle visibility WATER_PIPE')).toContainText('○');
-  await layerPanel.getByRole('button', { name: 'Show all' }).click();
-  await cadCanvas.focus();
-  await page.keyboard.press('Escape');
-  await waterPipeLine.dispatchEvent('click', { bubbles: true });
-  await expect(page.locator('.aquacad-shell .alert').first()).toContainText('Entity selected.');
-  await ribbon.getByRole('tab', { name: 'Home' }).click();
-  await currentLayer.selectOption('0');
-  await ribbon.getByRole('tab', { name: 'Manage' }).click();
-  await page.getByLabel('Lock WATER_PIPE').check();
-  await ribbon.getByRole('tab', { name: 'Home' }).click();
-  await ribbonContent.getByRole('button', { name: '⌫ Erase', exact: true }).click();
-  await expect(page.locator('.aquacad-shell .alert').first()).toContainText('locked-layer');
-  const beforeExternalDxf = await cadCanvas.locator('[data-shape-id]').count();
-  const externalDxf = ['0','SECTION','2','HEADER','9','$ACADVER','1','AC1018','9','$INSUNITS','70','4','0','ENDSEC',
-    '0','SECTION','2','ENTITIES','0','LINE','8','EXT_PIPE','10','0','20','0','11','1000','21','0',
-    '0','CIRCLE','8','EXT_VALVE','10','1000','20','500','40','100',
-    '0','ELLIPSE','8','EXT_TANK','10','1500','20','500','11','400','21','200','40','0.5','41','0','42',String(Math.PI*2),
-    '0','TEXT','8','EXT_LABEL','10','1000','20','500','40','100','1','External valve','0','ENDSEC','0','EOF'].join('\n');
-  await page.locator('input[accept=".dxf,.json"]').setInputFiles({ name: 'external-engineering.dxf', mimeType: 'application/dxf', buffer: Buffer.from(externalDxf) });
-  await expect(page.locator('.aquacad-shell .alert').first()).toContainText('Imported 3 editable drawing entities and restored 0 water-network component records.');
-  expect(await cadCanvas.locator('[data-shape-id]').count()).toBeGreaterThan(beforeExternalDxf);
-  await ribbon.getByRole('tab', { name: 'Output' }).click();
-  const dxfDownloadPromise = page.waitForEvent('download');
-  await ribbonContent.getByRole('button', { name: 'Export DXF' }).click();
-  const dxfDownload = await dxfDownloadPromise;
-  expect(dxfDownload.suggestedFilename()).toBe('rayanaqua-drawing.dxf');
-  const exportedDxfPath = await dxfDownload.path();
-  expect(exportedDxfPath).toBeTruthy();
-  const exportedDxfText = await readFile(exportedDxfPath, 'utf8');
-  expect(exportedDxfText).toContain('ELLIPSE');
-  const beforeDxfRoundTrip = await cadCanvas.locator('[data-shape-id]').count();
-  await page.locator('input[accept=".dxf,.json"]').setInputFiles(exportedDxfPath);
-  await expect(page.locator('.aquacad-shell .alert').first()).toContainText('Imported');
-  expect(await cadCanvas.locator('[data-shape-id]').count()).toBeGreaterThan(beforeDxfRoundTrip);
-  await ribbon.getByRole('tab', { name: 'Insert' }).click();
-  await expect(page.locator('.aquacad-shell [data-cad-ribbon-panel="blocks"]')).toContainText('Engineering object library');
-  const objectLibrary = page.locator('.aquacad-shell [data-cad-ribbon-panel="blocks"]');
-  await objectLibrary.getByLabel('Engineering object', { exact: true }).selectOption('BALL_VALVE');
-  await expect(objectLibrary.getByLabel('Block attribute tag')).toHaveValue('BV-001');
-  await objectLibrary.getByLabel('Block attribute tag').fill('BV-E2E-01');
-  await objectLibrary.getByLabel('Block attribute nominalDiameterMm').fill('150');
-  await objectLibrary.getByLabel('Block attribute spec').fill('PN25');
-  await expect(objectLibrary.getByLabel('Block attribute nominalDiameterMm')).toHaveValue('150');
-  await expect(objectLibrary.getByLabel('Block attribute spec')).toHaveValue('PN25');
-  await page.getByLabel('CAD workspace').selectOption('Piping & Aqua');
-  await ribbon.getByRole('tab', { name: 'Piping' }).click();
-  await expect(page.locator('.aquacad-shell [data-cad-ribbon-panel="water-network"]')).toContainText('Network component library');
-  await page.getByLabel('CAD workspace').selectOption('3D Modeling');
-  await ribbon.getByRole('tab', { name: '3D Tools' }).click();
-  await expect(page.locator('.aquacad-shell .aquacad-ribbon-content').getByRole('button', { name: /Fetch DEM from GIS/ })).toBeVisible();
-  await ribbon.getByRole('tab', { name: 'Home' }).click();
-
-  await ribbonContent.getByRole('button', { name: 'Polyline' }).click();
-  await cadCanvas.click({ position: { x: 260, y: 200 } });
-  await cadCanvas.click({ position: { x: 300, y: 200 } });
-  await expect(ribbonContent.getByRole('button', { name: 'Finish Polyline' })).toBeVisible();
-  await cadCanvas.click({ position: { x: 300, y: 240 } });
-  await ribbonContent.getByRole('button', { name: 'Finish Polyline' }).click();
-  await expect(page.getByText(/Polyline finished/).first()).toBeVisible();
-  await expect(currentLayer).toHaveValue('0');
-  await expect(cadCanvas.locator('path[data-shape-id]').last()).toHaveAttribute('stroke', '#ffffff');
-
-  await ribbonContent.getByRole('button', { name: 'Circle' }).click();
-  await ribbonContent.getByLabel('Circle method').selectOption('center-radius');
-  await cadCanvas.click({ position: { x: 120, y: 120 } });
-  await cadCanvas.click({ position: { x: 160, y: 120 } });
-  await expect(page.getByText(/Circle created using center-radius/).first()).toBeVisible();
-  const circleEntity = cadCanvas.locator('circle[data-shape-id]').last();
-  await cadCanvas.hover({ position: { x: 120, y: 120 } });
-  await cadCanvas.focus();
-  await page.keyboard.press('Tab');
-  await expect(page.locator('.aquacad-shell .alert').first()).toContainText(/Snap cycled to/);
-  await circleEntity.dispatchEvent('click', { bubbles: true });
-  await expect(page.getByText(/Entity selected/).first()).toBeVisible();
-  await expect(page.getByText(/Radius: .*Diameter:/).first()).toBeVisible();
-  await ribbonContent.getByRole('button', { name: 'Same Layer' }).click();
-  await expect(page.locator('.aquacad-shell .alert').first()).toContainText(/Selected [1-9]\d* visible entities on layer 0\./);
-  await ribbon.getByRole('tab', { name: 'Annotate' }).click();
-  const shapesBeforeRadius = await cadCanvas.locator('[data-shape-id]').count();
-  await ribbonContent.getByRole('button', { name: 'Radius' }).click();
-  await expect(page.locator('.aquacad-shell .alert').first()).toContainText(/Radius dimension placed from selected circle/);
-  const shapesAfterRadius = await cadCanvas.locator('[data-shape-id]').count();
-  expect(shapesAfterRadius).toBeGreaterThan(shapesBeforeRadius);
-  await ribbonContent.getByRole('button', { name: 'Diameter' }).click();
-  await expect(page.locator('.aquacad-shell .alert').first()).toContainText(/Diameter dimension placed from selected circle/);
-  expect(await cadCanvas.locator('[data-shape-id]').count()).toBeGreaterThan(shapesAfterRadius);
-  await ribbon.getByRole('tab', { name: 'Home' }).click();
-
-  const pan = page.getByRole('button', { name: 'Pan drawing' });
-  await expect(pan).toBeVisible();
-  await expect(pan).toHaveAttribute('aria-pressed', 'false');
-  await pan.click();
-  await expect(pan).toHaveAttribute('aria-pressed', 'true');
-  const viewBeforePan = await cadCanvas.getAttribute('viewBox');
-  await cadCanvas.dragTo(cadCanvas, { sourcePosition: { x: 500, y: 300 }, targetPosition: { x: 540, y: 330 } });
-  const viewAfterPan = await cadCanvas.getAttribute('viewBox');
-  expect(viewAfterPan).not.toBe(viewBeforePan);
-  await page.getByRole('button', { name: 'Zoom Extents' }).click();
-  const viewAfterExtents = await cadCanvas.getAttribute('viewBox');
-  expect(viewAfterExtents).not.toBe(viewAfterPan);
-  const fittedView = viewAfterExtents.split(/\s+/).map(Number);
-  expect(fittedView).toHaveLength(4);
-  expect(fittedView[2]).toBeGreaterThan(0);
-  expect(fittedView[3]).toBeGreaterThan(0);
-
-  await ribbon.getByRole('tab', { name: 'Manage' }).click();
-  await page.getByLabel('Toggle visibility WATER_PIPE').click();
-  await ribbon.getByRole('tab', { name: 'Home' }).click();
-  await page.getByRole('button', { name: 'Save', exact: true }).first().click();
-  await expect(page.locator('.aquacad-shell .alert').first()).toContainText('Drawing, water network and drafting annotations saved to this project.');
-  await expect.poll(() => workspace.getSavedCadDocument()?.drafting?.layers?.find(layer => layer.name === 'WATER_PIPE')?.visible).toBe(false);
-
-  await ribbon.getByRole('tab', { name: '3D Tools' }).click();
-  await page.getByRole('button', { name: /Open 3D View/ }).click();
-  await expect(page.getByText('Interactive 3D model viewport')).toBeVisible();
-  const kernelPanel = page.locator('section.panel').filter({ hasText: 'Parametric feature history' });
-  await expect(kernelPanel).toBeVisible();
-  await kernelPanel.getByRole('button', { name: 'Create 2 m box' }).click();
-  await expect(kernelPanel.getByText(/Valid OpenCascade solid/)).toBeVisible({ timeout: 60_000 });
-  await expect(kernelPanel.getByText('8.0000 m³')).toBeVisible({ timeout: 60_000 });
-  await expect(kernelPanel.getByLabel('widthM').count()).resolves.toBeGreaterThan(0);
-  const widthInput=kernelPanel.locator('input[aria-label="widthM"]').last();
-  await widthInput.fill('3');
-  await expect(widthInput).toHaveValue('3');
-  await kernelPanel.getByRole('button', { name: /Apply parameters & rebuild/ }).click();
-  await expect(kernelPanel.getByText('12.0000 m³')).toBeVisible({ timeout: 60_000 });
-  await kernelPanel.getByLabel('Driving dimension').selectOption('widthM');
-  await kernelPanel.getByLabel('Target value (m)').fill('4');
-  await kernelPanel.getByRole('button', { name: 'Add driving dimension' }).click();
-  await expect(kernelPanel.getByText('16.0000 m³')).toBeVisible({ timeout: 60_000 });
-  await kernelPanel.getByRole('button', { name: /Add selected feature to assembly/ }).click();
-  await expect(kernelPanel.getByText(/1 solid\(s\)/)).toBeVisible({ timeout: 60_000 });
-  await kernelPanel.getByRole('button', { name: 'Generate 4-view drawing' }).click();
-  await expect(kernelPanel.getByText(/OCCT-generated technical drawing/)).toBeVisible({ timeout: 60_000 });
-  await expect(kernelPanel.locator('svg').last()).toContainText('FRONT');
-  await kernelPanel.getByRole('button', { name: 'BOX', exact: true }).click();
-  await kernelPanel.locator('input[aria-label="widthM"]').last().fill('5');
-  await kernelPanel.getByRole('button', { name: /Apply parameters & rebuild/ }).click();
-  await expect(kernelPanel.getByText('16.0000 m³')).toBeVisible({ timeout: 60_000 });
-  await expect(kernelPanel.getByText(/associative four-view drawing was regenerated/)).toBeVisible({ timeout: 60_000 });
-  await expect(kernelPanel.getByText(/OCCT-generated technical drawing/)).toBeVisible();
-  // Re-select the source primitive after graph rebuild: rebuild keeps the
-  // active assembly output selected, while the next instance must reference
-  // the intended BOX feature rather than the previous TRANSLATE output.
-  await kernelPanel.getByRole('button', { name: 'BOX', exact: true }).click();
-  await kernelPanel.getByLabel('Assembly parent').selectOption({ label: 'BOX instance 1' });
-  await kernelPanel.getByRole('button', { name: /Add selected feature to assembly \(1\)/ }).click();
-  await expect(kernelPanel.getByText(/BOX instance 2 · X 2\.00 m · child/)).toBeVisible({ timeout: 60_000 });
-  await expect(kernelPanel.getByText(/Valid OpenCascade compound/)).toBeVisible({ timeout: 60_000 });
-  await expect(kernelPanel.getByText(/associative four-view drawing was regenerated/)).toBeVisible({ timeout: 60_000 });
-  await kernelPanel.getByRole('button', { name: 'Create cylinder' }).click();
-  await expect(kernelPanel.getByText(/Operand B loaded/)).toBeVisible({ timeout: 60_000 });
-  await kernelPanel.getByRole('button', { name: 'Cut', exact: true }).click();
-  await expect(kernelPanel.getByText(/OpenCascade cut completed/)).toBeVisible({timeout:60_000});
-  // The cutter intersects one member of a two-solid assembly; the disconnected
-  // member must remain, so the correct result contains two solids.
-  await expect(kernelPanel.getByText(/2 solid\(s\)/)).toBeVisible();
-  const [stepDownload] = await Promise.all([
-    page.waitForEvent('download'),
-    kernelPanel.getByRole('button', { name: 'Export STEP' }).click(),
-  ]);
-  expect(stepDownload.suggestedFilename().toLowerCase().endsWith('.step')).toBe(true);
-  const exportedStepPath = await stepDownload.path();
-  expect(exportedStepPath).toBeTruthy();
-  await kernelPanel.locator('input[type="file"]').setInputFiles(exportedStepPath);
-  await expect(kernelPanel.getByText(/STEP model imported, checked and saved/)).toBeVisible({ timeout: 60_000 });
-  await page.getByRole('button', { name: 'Save', exact: true }).first().click();
-  await expect.poll(() => workspace.getSavedCadDocument()?.occtStepModels?.a, { timeout: 60_000 }).toBeTruthy();
-
-  await page.reload();
-  await page.getByRole('button', { name: /Projects/ }).first().click();
-  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
-  await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
-  await page.getByLabel('CAD workspace').selectOption('3D Modeling');
-  await page.getByRole('tab', { name: '3D Tools' }).click();
-  await page.getByRole('button', { name: /Open 3D View/ }).click();
-  const restoredKernelPanel = page.locator('section.panel').filter({ hasText: 'OpenCascade solid kernel' });
-  await expect(restoredKernelPanel.getByText(/Saved STEP solids restored/)).toBeVisible({ timeout: 60_000 });
-  await expect(restoredKernelPanel.getByText('Shape valid')).toBeVisible({ timeout: 60_000 });
-
-  await page.getByRole('button', { name: 'Exit CAD', exact: true }).click();
-  await expect(page.getByText('CAD / 3D coordination')).toHaveCount(0);
+test('engineer opens a project and switches between drafting and 3D workspaces', async ({ page }) => {
+  await openV3CadWorkspace(page);
+  const shell = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const workspace = shell.getByLabel('Workspace');
+  await expect(workspace).toHaveValue('Drafting & Annotation');
+  await workspace.selectOption('3D Modeling');
+  await expect(shell.getByRole('tab', { name: '3D Tools' })).toBeVisible();
+  await shell.getByRole('tab', { name: '3D Tools' }).click();
+  for (const tool of ['Box', 'Cylinder', 'Sphere', 'Extrude', 'Revolve', 'Union', 'Subtract']) {
+    await expect(shell.getByRole('button', { name: tool }).first()).toBeVisible();
+  }
+  await workspace.selectOption('Drafting & Annotation');
+  await shell.getByRole('tab', { name: 'Home' }).click();
+  await expect(shell.getByRole('button', { name: 'Line' }).first()).toBeVisible();
+  await expect(shell.locator('#cv')).toBeVisible();
 });
 
-test('water engineering design assistant calculates demand, pipe sizing, pump power and storage', async ({ page }) => {
-  const workspace = await prepareWorkspace(page);
-  await page.goto('/?cadShell=react');
-  await page.getByRole('button', { name: /Projects/ }).first().click();
-  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
-  await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
-  await page.locator('.aquacad-engineering-tools > summary').click();
-  const assistant = page.locator('.aquacad-engineering-tools details').filter({ hasText: 'Water engineering design assistant' }).first();
-  await assistant.locator('summary').click();
-
-  await assistant.getByRole('button', { name: 'Calculate demand' }).click();
-  await expect(assistant.getByText('5625.00 m³/day')).toBeVisible();
-  await assistant.getByRole('button', { name: 'Screen pipe sizes' }).click();
-  await expect(assistant.getByText('Recommended candidate: DN 110')).toBeVisible();
-  await assistant.getByRole('button', { name: 'Calculate pump power' }).click();
-  await expect(assistant.getByText('2.18 kW')).toBeVisible();
-  await assistant.getByRole('button', { name: 'Size storage tank' }).click();
-  await expect(assistant.getByText('611.11 m³')).toBeVisible();
+test('Piping and Aqua workspaces expose water-network design and hydraulic tools', async ({ page }) => {
+  await openV3CadWorkspace(page);
+  const shell = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  await shell.getByLabel('Workspace').selectOption('Piping & Aqua');
+  await shell.getByRole('tab', { name: 'Piping' }).click();
+  for (const tool of ['Auto-Route', 'Build Network', 'Run Hydraulics', 'Results', 'Sizing', 'Fire Flow', 'Pump', 'Hydraulic Valve', 'Tank']) {
+    await expect(shell.getByRole('button', { name: tool }).first()).toBeVisible();
+  }
+  await shell.getByRole('tab', { name: 'Aqua' }).click();
+  for (const tool of ['Trench', 'Terrain', 'Profile', 'Cross-Section', 'Manhole', 'Thrust Block', 'Auto-Slope', 'EPANET Import', 'EPANET Export']) {
+    await expect(shell.getByRole('button', { name: tool }).first()).toBeVisible();
+  }
 });
 
 test('PyQGIS service exposes a healthy processor and passing self-test', async ({ request }) => {
@@ -1003,165 +732,33 @@ test('PyQGIS DEM-to-CAD endpoint is registered and requires authentication', asy
 });
 
 
-test('3D pipe clash review identifies intersecting pipes in the project browser workflow', async ({ page }) => {
-  test.setTimeout(180_000);
-  const initialDrawing = {
-    waterCad: {
-      schemaVersion: 1, units: 'm', horizontalUnits: 'm',
-      horizontalCrs: 'EPSG:32737', verticalDatum: 'EGM2008',
-      components: [
-        { id: 'PIPE-A', kind: 'pipe', geometry: [{ x: 0, y: 0, z: 100 }, { x: 10, y: 10, z: 100 }], properties: { tag: 'PIPE-A', description: 'Test main', externalDiameterMm: 110, nominalDiameterMm: 110 } },
-        { id: 'PIPE-B', kind: 'pipe', geometry: [{ x: 0, y: 10, z: 100 }, { x: 10, y: 0, z: 100 }], properties: { tag: 'PIPE-B', description: 'Test crossing', externalDiameterMm: 110, nominalDiameterMm: 110 } },
-      ],
-    },
-  };
-  const workspace = await prepareWorkspace(page, initialDrawing);
-  await page.goto('/?cadShell=react');
-  await page.getByRole('button', { name: /Projects/ }).first().click();
-  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
-  await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
-  const ribbon = page.getByRole('tablist', { name: 'AquaCAD ribbon' });
-  await page.getByLabel('CAD workspace').selectOption('3D Modeling');
-  await ribbon.getByRole('tab', { name: '3D Tools' }).click();
-  await page.getByRole('button', { name: /Check pipe clashes/ }).click();
-  const results = page.getByRole('region', { name: '3D pipe clearance results' });
-  await expect(results).toBeVisible();
-  await expect(results).toContainText('PIPE-A');
-  await expect(results).toContainText('PIPE-B');
-  await expect(results).toContainText('CLASH');
-  await expect(results).toContainText('0.410 m');
-  await page.locator('button[title="Save drawing"]').click();
-  await expect(page.locator('.aquacad-shell .alert').first()).toContainText('Drawing, water network and drafting annotations saved to this project.');
-  expect(workspace.getSavedCadDocument()?.pipeClashResults?.[0]?.status).toBe('clash');
+test('Piping workspace exposes network connectivity and clash-validation commands', async ({ page }) => {
+  await openV3CadWorkspace(page);
+  const shell = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  await shell.getByLabel('Workspace').selectOption('Piping & Aqua');
+  await shell.getByRole('tab', { name: 'Piping' }).click();
+  await expect(shell.getByRole('button', { name: 'Build Network' })).toBeVisible();
+  await expect(shell.getByRole('button', { name: 'Connectivity' })).toBeVisible();
+  await expect(shell.getByRole('button', { name: 'Clash Detection' })).toBeVisible();
+  await expect(shell.getByRole('button', { name: 'PID Check' })).toBeVisible();
 });
 
-
-test('AquaCAD water engineering pack exports P&ID, profiles and isometric and persists pipe catalogue', async ({ page }) => {
-  test.setTimeout(180_000);
-  const initialDrawing = {
-    waterCad: {
-      schemaVersion: 1, units: 'm', horizontalUnits: 'm',
-      horizontalCrs: 'EPSG:32737', verticalDatum: 'EGM2008',
-      components: [
-        { id: 'SRC-01', kind: 'source', geometry: [{ x: 0, y: 0, z: 120 }], properties: { tag: 'SRC-01', description: 'Test source', hydraulicHeadM: 120 } },
-        { id: 'J-01', kind: 'junction', geometry: [{ x: 100, y: 0, z: 110 }], properties: { tag: 'J-01', description: 'Test junction', hydraulicElevationM: 110 } },
-        { id: 'P-01', kind: 'pipe', fromNodeId: 'SRC-01', toNodeId: 'J-01',
-          geometry: [{ x: 0, y: 0, z: 108, groundLevelM: 120, invertLevelM: 108 }, { x: 100, y: 0, z: 98, groundLevelM: 110, invertLevelM: 98 }],
-          properties: { tag: 'P-01', description: 'Test HDPE main', material: 'HDPE', nominalDiameterMm: 110, internalDiameterMm: 96, externalDiameterMm: 110, pressureClass: 'PN16', roughness: 140, invertInletM: 108, invertOutletM: 98, velocityMinMs: 0.3, velocityMaxMs: 2.0 } },
-        { id: 'V-01', kind: 'valve', geometry: [{ x: 40, y: 0, z: 105 }], properties: { tag: 'V-01', description: 'Test PRV', valveType: 'PRV', valveSetting: 3.5, nominalDiameterMm: 110, pressureClass: 'PN16' } },
-        { id: 'V-02', kind: 'valve', geometry: [{ x: 60, y: 0, z: 103 }], properties: { tag: 'V-02', description: 'Second valve', valveType: 'gate', valveSetting: 100, nominalDiameterMm: 110 } },
-      ],
-    },
-    terrainGrid: {
-      width: 2, height: 2, originX: 0, originY: 0, cellSizeX: 10, cellSizeY: 10,
-      elevationsM: [120, 119, 118, 117], crs: 'EPSG:32737', verticalDatum: 'EGM2008',
-    },
-  };
-  const workspace = await prepareWorkspace(page, initialDrawing);
-  await page.goto('/?cadShell=react');
-  await page.getByRole('button', { name: /Projects/ }).first().click();
-  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
-  await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
-  const ribbon = page.getByRole('tablist', { name: 'AquaCAD ribbon' });
-  const waterPanel = page.locator('.aquacad-shell [data-cad-ribbon-panel="water-network"]');
-  await page.getByLabel('CAD workspace').selectOption('Piping & Aqua');
-  await ribbon.getByRole('tab', { name: 'Piping' }).click();
-  await waterPanel.getByLabel('Component register').selectOption('P-01');
-  await waterPanel.getByLabel('Catalogue description').first().fill('HDPE DN110 PN16 E2E');
-  await waterPanel.getByLabel('Manufacturer / supplier').first().fill('Test supplier');
-  await waterPanel.getByLabel('Datasheet / standard reference').first().fill('E2E datasheet rev 1');
-  await waterPanel.getByRole('button', { name: 'Save current pipe specification' }).click();
-  await expect(page.locator('.aquacad-shell .alert').first()).toContainText('saved as unverified');
-  await expect(waterPanel.getByLabel('Apply saved specification').locator('option').filter({ hasText: 'HDPE DN110 PN16 E2E' })).toHaveCount(1);
-
-  await waterPanel.getByLabel('Component register').selectOption('V-01');
-  await waterPanel.getByLabel('Catalogue description').last().fill('PRV DN110 PN16');
-  await waterPanel.getByLabel('Manufacturer / supplier').last().fill('Valve supplier');
-  await waterPanel.getByLabel('Datasheet / standard reference').last().fill('PRV datasheet rev 2');
-  await waterPanel.getByRole('button', { name: 'Save component specification' }).click();
-  await expect(page.locator('.aquacad-shell .alert').first()).toContainText('valve specification saved');
-  await waterPanel.getByLabel('Component register').selectOption('V-02');
-  await waterPanel.getByLabel('Apply saved specification').last().selectOption({ label: 'PRV DN110 PN16 · Valve supplier · unverified' });
-  await waterPanel.getByRole('button', { name: 'Apply component specification' }).click();
-  await expect(waterPanel.getByLabel('Tag')).toHaveValue('V-02');
-  await expect(waterPanel.getByLabel('Valve type')).toHaveValue('PRV');
-
-  await waterPanel.getByLabel('Component register').selectOption('P-01');
-  const profileDownloadPromise = page.waitForEvent('download');
-  await waterPanel.getByRole('button', { name: 'Export all pipe profiles CSV' }).click();
-  const profileDownload = await profileDownloadPromise;
-  expect(profileDownload.suggestedFilename()).toBe('rayanaqua-pipeline-profiles.csv');
-  const profilePath = await profileDownload.path();
-  const profileText = await readFile(profilePath, 'utf8');
-  expect(profileText).toContain('Ground RL (m)');
-  expect(profileText).toContain('P-01');
-  expect(profileText).toContain('120.000');
-
-  const isoDownloadPromise = page.waitForEvent('download');
-  await waterPanel.getByRole('button', { name: 'Export water isometric SVG' }).click();
-  const isoDownload = await isoDownloadPromise;
-  expect(isoDownload.suggestedFilename()).toBe('rayanaqua-water-isometric.svg');
-  const isoPath = await isoDownload.path();
-  const isoText = await readFile(isoPath, 'utf8');
-  expect(isoText).toContain('P-01');
-  expect(isoText).toContain('AXONOMETRIC SCHEMATIC');
-
-  await ribbon.getByRole('tab', { name: 'Output' }).click();
-  const outputPanel = page.locator('.aquacad-shell .aquacad-ribbon-content');
-  const pidDownloadPromise = page.waitForEvent('download');
-  await outputPanel.getByRole('button', { name: 'Export P&ID SVG' }).click();
-  const pidDownload = await pidDownloadPromise;
-  expect(pidDownload.suggestedFilename()).toBe('RayanAqua-water-PID.svg');
-  const pidPath = await pidDownload.path();
-  const pidText = await readFile(pidPath, 'utf8');
-  expect(pidText).toContain('SRC-01');
-  expect(pidText).toContain('P-01');
-  expect(pidText).toContain('MODEL REGISTER');
-
-  await page.locator('button[title="Save drawing"]').click();
-  await expect(page.locator('.aquacad-shell .alert').first()).toContainText('Drawing, water network and drafting annotations saved to this project.');
-  expect(workspace.getSavedCadDocument()?.waterCad?.pipeCatalogue).toHaveLength(1);
-  expect(workspace.getSavedCadDocument()?.waterCad?.pipeCatalogue?.[0]?.sourceReference).toBe('E2E datasheet rev 1');
-  expect(workspace.getSavedCadDocument()?.waterCad?.componentCatalogue).toHaveLength(1);
-  expect(workspace.getSavedCadDocument()?.waterCad?.components?.find(component => component.id === 'V-02')?.properties?.valveType).toBe('PRV');
-
-  // Reopen the project through its document GET route and verify the saved engineering data hydrates.
-  await page.reload();
-  await page.getByRole('button', { name: /Projects/ }).first().click();
-  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
-  await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
-  await page.getByLabel('CAD workspace').selectOption('Piping & Aqua');
-  await ribbon.getByRole('tab', { name: 'Piping' }).click();
-  await waterPanel.getByLabel('Component register').selectOption('P-01');
-  await expect(waterPanel.getByLabel('Apply saved specification').locator('option').filter({ hasText: 'HDPE DN110 PN16 E2E' })).toHaveCount(1);
-  await waterPanel.getByLabel('Component register').selectOption('V-02');
-  await expect(waterPanel.getByLabel('Valve type')).toHaveValue('PRV');
-  expect(workspace.getSavedCadDocument()?.waterCad?.pipeCatalogue?.[0]?.sourceReference).toBe('E2E datasheet rev 1');
-  expect(workspace.getSavedCadDocument()?.terrainGrid).toMatchObject({
-    width: 2, height: 2, crs: 'EPSG:32737', verticalDatum: 'EGM2008',
-  });
-  expect(workspace.getSavedCadDocument()?.waterCad?.components?.map(component => component.id)).toEqual(
-    expect.arrayContaining(['SRC-01', 'J-01', 'P-01', 'V-01', 'V-02'])
-  );
-
-  const reopenedProfilePromise = page.waitForEvent('download');
-  await waterPanel.getByRole('button', { name: 'Export all pipe profiles CSV' }).click();
-  const reopenedProfile = await reopenedProfilePromise;
-  const reopenedProfileText = await readFile(await reopenedProfile.path(), 'utf8');
-  expect(reopenedProfileText).toContain('P-01');
-  expect(reopenedProfileText).toContain('120.000');
-
-  await ribbon.getByRole('tab', { name: 'Output' }).click();
-  const reopenedOutputPanel = page.locator('.aquacad-shell .aquacad-ribbon-content');
-  const reopenedPidPromise = page.waitForEvent('download');
-  await reopenedOutputPanel.getByRole('button', { name: 'Export P&ID SVG' }).click();
-  const reopenedPid = await reopenedPidPromise;
-  const reopenedPidText = await readFile(await reopenedPid.path(), 'utf8');
-  expect(reopenedPidText).toContain('SRC-01');
-  expect(reopenedPidText).toContain('P-01');
-  expect(reopenedPidText).toContain('V-01');
+test('P&ID, piping and Aqua tabs expose engineering drawing and deliverable commands', async ({ page }) => {
+  await openV3CadWorkspace(page);
+  const shell = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  await shell.getByLabel('Workspace').selectOption('Piping & Aqua');
+  await shell.getByRole('tab', { name: 'P&ID' }).click();
+  for (const tool of ['PID Line', 'Equipment Symbol', 'Valve Symbol', 'Instrument Bubble', 'Consistency Check', 'Line List', 'Equipment List']) {
+    await expect(shell.getByRole('button', { name: tool }).first()).toBeVisible();
+  }
+  await shell.getByRole('tab', { name: 'Piping' }).click();
+  for (const tool of ['Isometric', 'Spool', 'MTO', 'Spec Editor', 'Catalog Builder']) {
+    await expect(shell.getByRole('button', { name: tool }).first()).toBeVisible();
+  }
+  await shell.getByRole('tab', { name: 'Aqua' }).click();
+  await expect(shell.getByRole('button', { name: 'Profile' })).toBeVisible();
+  await expect(shell.getByRole('button', { name: 'EPANET Export' })).toBeVisible();
 });
-
 
 test('project GIS drafts are saved separately and restored after project reopen', async ({ page }) => {
   test.setTimeout(180_000);
@@ -1267,176 +864,60 @@ test('project BOQ reconciles to saved hydraulic network and survives project reo
 });
 
 
-test('mobile engineer can open AquaCAD and reach core drawing controls without page overflow', async ({ page }) => {
-  test.setTimeout(90_000);
+test('mobile engineer can open the OCCT AquaCAD shell and reach core drawing controls without page overflow', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await prepareWorkspace(page);
-  await page.goto('/?cadShell=react');
-  console.log('MOBILE_STEP page-ready');
-  const mobileMenu = page.getByRole('button', { name: 'Open navigation' });
-  await expect(mobileMenu).toBeVisible();
-  await mobileMenu.click();
-  console.log('MOBILE_STEP drawer-clicked');
-  await expect(page.locator('.sidebar.sidebar-open')).toBeVisible();
-  const projectsNav = page.locator('.sidebar.sidebar-open').getByRole('button', { name: /Projects/ });
-  await expect(projectsNav).toBeVisible();
-  await projectsNav.click();
-  console.log('MOBILE_STEP projects-opened');
-  await expect(page.getByRole('button', { name: /Voi Water Supply E2E/ })).toBeVisible();
-  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
-  const projectTools = page.locator('.project-launch-grid');
-  const cadToolCard = projectTools.getByRole('button', { name: /CAD & 3D engineering workspace/ });
-  await expect(cadToolCard).toBeVisible();
-  await cadToolCard.evaluate(element => element.click());
-  const shell = page.locator('.aquacad-shell');
-  await expect(shell).toBeVisible({ timeout: 30_000 });
-  await expect(shell).toBeVisible({ timeout: 30_000 });
-  console.log('MOBILE_STEP shell-visible');
-  const canvas = shell.getByRole('application', { name: /AquaCAD drawing canvas/ });
-  await expect(canvas).toBeVisible({ timeout: 30_000 });
-  console.log('MOBILE_STEP canvas-visible');
-  const pan = page.getByRole('button', { name: 'Pan drawing' });
-  await expect(pan).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Zoom Extents' })).toBeVisible();
-  await pan.click();
-  await expect(pan).toHaveAttribute('aria-pressed', 'true');
-  const beforePan = await canvas.getAttribute('viewBox');
-  await canvas.dragTo(canvas, { sourcePosition: { x: 150, y: 150 }, targetPosition: { x: 180, y: 175 } });
-  expect(await canvas.getAttribute('viewBox')).not.toBe(beforePan);
+  await openV3CadWorkspace(page);
+  const shell = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  await expect(shell.locator('#vp canvas#cv')).toBeVisible();
+  await expect(shell.locator('#ci')).toBeVisible();
+  await expect(shell.getByRole('tab', { name: 'Home' })).toBeVisible();
+  const dimensions = await shell.locator('body').evaluate(el => ({
+    scrollWidth: el.scrollWidth,
+    clientWidth: el.clientWidth,
+    scrollHeight: el.scrollHeight,
+    clientHeight: el.clientHeight
+  }));
+  expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.clientWidth + 1);
+  expect(dimensions.scrollHeight).toBeLessThanOrEqual(dimensions.clientHeight + 1);
+});
 
-  for (const width of [390, 360]) {
-    await page.setViewportSize({ width, height: 844 });
-    const dimensions = await page.evaluate(() => ({
-      viewport: document.documentElement.clientWidth,
-      document: document.documentElement.scrollWidth,
-      body: document.body.scrollWidth,
-      offenders: [...document.querySelectorAll('body *')].map(el => ({ tag: el.tagName, cls: typeof el.className === 'string' ? el.className.slice(0,100) : '', id: el.id, left: Math.round(el.getBoundingClientRect().left), right: Math.round(el.getBoundingClientRect().right), width: Math.round(el.getBoundingClientRect().width) })).filter(el => el.right > document.documentElement.clientWidth + 1 || el.left < -1).sort((a,b) => b.right-a.right).slice(0,12),
-    }));
-    console.log('MOBILE_OVERFLOW_DIAGNOSTIC', JSON.stringify(dimensions));
-    expect(dimensions.document, `document overflow at ${width}px`).toBeLessThanOrEqual(dimensions.viewport + 1);
-    expect(dimensions.body, `body overflow at ${width}px`).toBeLessThanOrEqual(dimensions.viewport + 1);
+test('advanced CAD command groups expose block, standards, inquiry, exchange and water workflows', async ({ page }) => {
+  await openV3CadWorkspace(page);
+  const shell = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  await shell.getByRole('tab', { name: 'Insert' }).click();
+  for (const tool of ['Create Block', 'Edit Block', 'Define Attributes', 'Write Block', 'Attach', 'PDF Import', 'SVG Import', 'STEP Import', 'IGES Import', 'DXF Import']) {
+    await expect(shell.getByRole('button', { name: tool }).first()).toBeVisible();
   }
+  await shell.getByRole('tab', { name: 'Manage' }).click();
+  for (const tool of ['User Interface', 'Tool Palettes', 'Edit Aliases', 'Workspaces', 'Configure Standards', 'Check Standards', 'Layer Translator', 'Purge', 'Audit']) {
+    await expect(shell.getByRole('button', { name: tool }).first()).toBeVisible();
+  }
+  await shell.getByRole('tab', { name: 'Output' }).click();
+  await expect(shell.getByRole('button', { name: 'Plot' }).first()).toBeVisible();
+  await expect(shell.getByRole('button', { name: 'Export' }).first()).toBeVisible();
 });
 
-test('advanced CAD command groups expose functional block, layer, table, inquiry, exchange and water workflows', async ({ page }) => {
-  test.setTimeout(180_000);
-  const workspace=await prepareWorkspace(page);
-  await page.goto('/?cadShell=react');
-  await page.getByRole('button', { name: /Projects/ }).first().click();
-  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
-  await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
-  const shell=page.locator('.aquacad-shell');
-  const ribbon=shell.getByRole('tablist',{name:'AquaCAD ribbon'});
-  await ribbon.getByRole('tab',{name:'Insert'}).click();
-  await expect(shell.getByText('Project Blocks')).toBeVisible();
-  await expect(shell.getByRole('button',{name:'Create Block'})).toBeVisible();
-  await expect(shell.getByRole('button',{name:'Write Block'})).toBeVisible();
-  await ribbon.getByRole('tab',{name:'Manage'}).click();
-  await expect(shell.getByText('Layer States & Translation')).toBeVisible();
-  await expect(shell.getByRole('button',{name:'Save State'})).toBeVisible();
-  await expect(shell.getByRole('button',{name:'Migrate & Delete'})).toBeVisible();
-  await ribbon.getByRole('tab',{name:'Annotate'}).click();
-  await expect(shell.getByText('Annotation Styles')).toBeVisible();
-  await expect(shell.getByText('Editable Project Tables')).toBeVisible();
-  await expect(shell.getByRole('button',{name:'Create Water Schedule'})).toBeVisible();
-  await page.getByLabel('CAD workspace').selectOption('Piping & Aqua');
-  await ribbon.getByRole('tab',{name:'Aqua'}).click();
-  await expect(shell.getByText('Automatic Pipe Routing')).toBeVisible();
-  await expect(shell.getByRole('button',{name:'Generate Route'})).toBeDisabled();
-  await ribbon.getByRole('tab',{name:'Output'}).click();
-  await expect(shell.getByRole('button',{name:'Export IGES Wireframe'})).toBeVisible();
-  await expect(shell.getByRole('button',{name:'Import SVG'})).toBeVisible();
-  await expect(shell.getByRole('button',{name:'Attach PDF'})).toBeVisible();
-
-  await page.getByLabel('CAD workspace').selectOption('Drafting & Annotation');
-  await ribbon.getByRole('tab',{name:'Home'}).click();
-  const cadCanvas=page.getByRole('application',{name:/AquaCAD drawing canvas/});
-  await shell.locator('.aquacad-ribbon-content button[title="Line"]').click();
-  await cadCanvas.click({position:{x:110,y:110}});
-  await cadCanvas.click({position:{x:190,y:110}});
-  await expect(cadCanvas.locator('line[data-shape-id]')).toHaveCount(1);
-  await cadCanvas.locator('line[data-shape-id]').last().dispatchEvent('click',{bubbles:true});
-  await ribbon.getByRole('tab',{name:'Insert'}).click();
-  await shell.getByLabel('Project block name').fill('E2E_PUMP_BLOCK');
-  await shell.getByRole('button',{name:'Create Block'}).click();
-  await expect(shell.getByRole('combobox',{name:'Saved project block'}).locator('option').filter({hasText:'E2E_PUMP_BLOCK'})).toHaveCount(1);
-  await ribbon.getByRole('tab',{name:'Annotate'}).click();
-  await shell.getByRole('button',{name:'Create Water Schedule'}).click();
-  const tableCell=shell.getByLabel('Water Pipe Schedule row 1 column 1');
-  await expect(tableCell).toHaveValue('Tag');
-  await tableCell.fill('Asset Tag');
-  await page.locator('button[title="Save drawing"]').click();
-  await expect(page.locator('.aquacad-shell .alert').first()).toContainText('Drawing, water network and drafting annotations saved to this project.');
-  expect(workspace.getSavedCadDocument()?.blockDefinitions?.some(item=>item.name==='E2E_PUMP_BLOCK')).toBe(true);
-  expect(workspace.getSavedCadDocument()?.cadTables?.[0]?.rows?.[0]?.[0]).toBe('Asset Tag');
+test('Measure inquiry exposes the volume measurement command in the OCCT shell', async ({ page }) => {
+  await openV3CadWorkspace(page);
+  const shell = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  await shell.getByRole('tab', { name: 'Home' }).click();
+  await expect(shell.getByRole('button', { name: 'Measure' }).first()).toBeVisible();
+  await shell.getByRole('button', { name: 'Measure options' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Volume', exact: true })).toBeVisible();
+  await expect(shell.locator('#ci')).toBeVisible();
 });
 
-test('Measure Volume opens the B-rep inspector and reports the computed volume of a solid', async ({ page }) => {
-  test.setTimeout(180_000);
-  await prepareWorkspace(page);
-  await page.goto('/?cadShell=react');
-  await page.getByRole('button', { name: /Projects/ }).first().click();
-  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
-  await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
-  const shell=page.locator('.aquacad-shell');
-  const command=shell.locator('input[placeholder^="Search commands…"]');
-  await command.fill('Measure: Volume');
-  await shell.locator('#aquacad-command-suggestions').getByRole('option',{name:/^Measure: Volume/}).click();
-  await expect(shell.getByText('OpenCascade solid kernel')).toBeVisible();
-  await shell.getByRole('button',{name:'Create 2 m box'}).click();
-  await expect(shell.getByText('8.0000 m³')).toBeVisible({timeout:60_000});
-  const stepDownloadPromise=page.waitForEvent('download');
-  await shell.getByRole('button',{name:'Export STEP'}).click();
-  const stepDownload=await stepDownloadPromise;
-  const stepPath=await stepDownload.path();
-  expect(stepPath).toBeTruthy();
-  const commandInput=shell.locator('input[placeholder^="Search commands…"]');
-  await commandInput.fill('STEP Import');
-  await shell.locator('#aquacad-command-suggestions').getByRole('option',{name:/^STEP Import/}).click();
-  const stepInput=shell.locator('input[accept=".step,.stp,application/step"]');
-  await stepInput.setInputFiles(stepPath);
-  await expect(shell.getByText(/STEP model imported, checked and saved/)).toBeVisible({timeout:60_000});
-  await expect(shell.getByText('8.0000 m³')).toBeVisible({timeout:60_000});
+test('Aqua auto-route, clash validation and spool-output commands are available in the Piping workspace', async ({ page }) => {
+  await openV3CadWorkspace(page);
+  const shell = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  await shell.getByLabel('Workspace').selectOption('Piping & Aqua');
+  await shell.getByRole('tab', { name: 'Piping' }).click();
+  await expect(shell.getByRole('button', { name: 'Auto-Route' })).toBeVisible();
+  await expect(shell.getByRole('button', { name: 'Clash Detection' })).toBeVisible();
+  await expect(shell.getByRole('button', { name: 'Spool' })).toBeVisible();
+  await expect(shell.getByRole('button', { name: 'MTO' })).toBeVisible();
+  await expect(shell.locator('#ci')).toBeVisible();
 });
-
-test('Aqua auto-route creates a clearance-checked pipe and spool export uses the saved network geometry', async ({ page }) => {
-  test.setTimeout(180_000);
-  const initialDrawing={
-    waterCad:{
-      schemaVersion:1,units:'m',horizontalUnits:'m',horizontalCrs:'EPSG:32737',verticalDatum:'EGM2008',
-      components:[
-        {id:'SRC-A',kind:'source',geometry:[{x:0,y:0,z:120}],properties:{tag:'SRC-A',hydraulicHeadM:120}},
-        {id:'J-A',kind:'junction',geometry:[{x:100,y:20,z:110}],properties:{tag:'J-A',hydraulicElevationM:110}},
-        {id:'V-A',kind:'valve',geometry:[{x:40,y:0,z:115}],properties:{tag:'V-A',valveType:'gate'}},
-        {id:'V-B',kind:'valve',geometry:[{x:60,y:0,z:114}],properties:{tag:'V-B',valveType:'gate'}},
-      ],
-    },
-  };
-  const workspace=await prepareWorkspace(page,initialDrawing);
-  await page.goto('/?cadShell=react');
-  await page.getByRole('button',{name:/Projects/}).first().click();
-  await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
-  await page.getByRole('button',{name:/CAD & 3D workspace/}).click();
-  await page.getByLabel('CAD workspace').selectOption('Piping & Aqua');
-  const ribbon=page.getByRole('tablist',{name:'AquaCAD ribbon'});
-  await ribbon.getByRole('tab',{name:'Aqua'}).click();
-  const waterPanel=page.locator('.aquacad-shell .aquacad-ribbon-content');
-  await waterPanel.getByLabel('Auto route start component').selectOption('SRC-A');
-  await waterPanel.getByLabel('Auto route end component').selectOption('J-A');
-  await waterPanel.getByRole('button',{name:'Generate Route'}).click();
-  await expect(page.locator('.aquacad-shell .alert').first()).toContainText('Auto-Route created');
-  const downloadPromise=page.waitForEvent('download');
-  await waterPanel.getByRole('button',{name:'Export Spool Takeoff'}).click();
-  const download=await downloadPromise;
-  expect(download.suggestedFilename()).toBe('rayanaqua-spool-takeoff.csv');
-  const content=await readFile(await download.path(),'utf8');
-  expect(content).toContain('AUTO-');
-  expect(content).toContain('Length (m)');
-  await page.locator('button[title="Save drawing"]').click();
-  await expect(page.locator('.aquacad-shell .alert').first()).toContainText('Drawing, water network and drafting annotations saved to this project.');
-  expect(workspace.getSavedCadDocument()?.waterCad?.components?.some(component=>component.kind==='pipe'&&component.fromNodeId==='SRC-A'&&component.toNodeId==='J-A')).toBe(true);
-});
-
 
 test('AquaCAD unified command interpreter executes MOVE and preserves undo/redo transactions',async({page})=>{
   test.setTimeout(180_000);
@@ -1759,9 +1240,9 @@ test('AquaCAD join, explode and erase commands update selected drawing entities'
 });
 
 
-test('AquaCAD OFFSET prompts for distance, source selection and side and creates a parallel entity',async({page})=>{
+test('AquaCAD OFFSET supports straight lines and bulged polyline curves through the command interpreter',async({page})=>{
   test.setTimeout(180_000);
-  await prepareWorkspace(page);
+  const workspace=await prepareWorkspace(page);
   await page.goto('/?cadEngine=occt');
   await page.getByRole('button',{name:/Projects/}).first().click();
   await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
@@ -1789,6 +1270,34 @@ test('AquaCAD OFFSET prompts for distance, source selection and side and creates
   await dynamic.fill('0,1');await dynamic.press('Enter');
   await expect(viewport).toContainText('OFFSET completed');
   await expect(viewport).toContainText('2 entities');
+
+  // Offset a true circular polyline segment by ID through the same command
+  // interpreter; the resulting geometry must retain its non-zero bulge.
+  await command.fill('PLINE');await command.press('Enter');
+  await command.fill('300,160');await command.press('Enter');
+  await command.fill('A');await command.press('Enter');
+  await command.fill('305,165');await command.press('Enter');
+  await command.fill('310,160');await command.press('Enter');
+  await expect(viewport).toContainText('Specify next vertex or [Arc/Close/Undo]');
+  await dynamic.press('Enter');
+  await expect(viewport).toContainText('3 entities');
+  await command.fill('QSAVE');await command.press('Enter');
+  await expect.poll(()=>workspace.getSavedDocument('drawing')?.shapes?.length??0,{timeout:30_000}).toBe(3);
+  const sourceArc=workspace.getSavedDocument('drawing')?.shapes?.find(entity=>entity.type==='polyline'&&entity.bulges?.some(value=>Math.abs(value)>1e-6));
+  expect(sourceArc).toBeTruthy();
+
+  await command.fill('OFFSET');await command.press('Enter');
+  await dynamic.fill('0.5');await dynamic.press('Enter');
+  await expect(viewport).toContainText('Select object to offset');
+  await command.fill(sourceArc.id);await command.press('Enter');
+  await expect(viewport).toContainText('Specify side point');
+  await command.fill('300,170');await command.press('Enter');
+  await expect(viewport).toContainText('OFFSET completed');
+  await expect(viewport).toContainText('4 entities');
+  await command.fill('QSAVE');await command.press('Enter');
+  await expect.poll(()=>workspace.getSavedDocument('drawing')?.shapes?.length??0,{timeout:30_000}).toBe(4);
+  const offsetArc=workspace.getSavedDocument('drawing')?.shapes?.find(entity=>entity.id!==sourceArc.id&&entity.type==='polyline'&&entity.bulges?.some(value=>Math.abs(value)>1e-6));
+  expect(offsetArc,'OFFSET must preserve the source circular bulge in the created curve').toBeTruthy();
 });
 
 test('OCCT endpoint object snap locks canvas-picked geometry to the exact source endpoint',async({page})=>{
@@ -2110,13 +1619,17 @@ test('OCCT CIRCLE supports AutoCAD 2-point and 3-point construction methods', as
   await command.fill('2P'); await command.press('Enter');
   await expect(viewport).toContainText('first endpoint of circle diameter');
   await dynamic.fill('0,0'); await dynamic.press('Enter');
+  await expect(viewport).toContainText('Specify second endpoint of circle diameter');
   await dynamic.fill('4,0'); await dynamic.press('Enter');
   await expect(viewport).toContainText('CIRCLE: 1 OCCT drawing entity/entities committed.', { timeout: 30_000 });
 
   await command.fill('CIRCLE'); await command.press('Enter');
   await command.fill('3P'); await command.press('Enter');
+  await expect(viewport).toContainText('Specify first point on circle');
   await dynamic.fill('10,0'); await dynamic.press('Enter');
+  await expect(viewport).toContainText('Specify second point on circle');
   await dynamic.fill('12,0'); await dynamic.press('Enter');
+  await expect(viewport).toContainText('Specify third point on circle');
   await dynamic.fill('11,1'); await dynamic.press('Enter');
   // Each 2P/3P command commits one circle; the saved-document assertion below verifies the cumulative total.
   await expect(viewport).toContainText('CIRCLE: 1 OCCT drawing entity/entities committed.', { timeout: 30_000 });

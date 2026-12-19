@@ -59,6 +59,31 @@ function transformBlockShape(shape:Shape,base:Occt2DPoint,insertion:Occt2DPoint,
   };
 }
 
+function tracePolylineWithBulges(
+  ctx:CanvasRenderingContext2D,
+  points:readonly Occt2DPoint[],
+  bulges:readonly number[]|undefined,
+  closed:boolean,
+  project:(point:Occt2DPoint)=>{x:number;y:number},
+  scale:number,
+):void {
+  if(points.length<2)return;
+  const first=project(points[0]);ctx.moveTo(first.x,first.y);
+  const segments=closed?points.length:points.length-1;
+  for(let index=0;index<segments;index++){
+    const a=points[index],b=points[(index+1)%points.length],bulge=bulges?.[index]??0;
+    if(!Number.isFinite(bulge)||Math.abs(bulge)<1e-12){const screen=project(b);ctx.lineTo(screen.x,screen.y);continue;}
+    const dx=b.x-a.x,dy=b.y-a.y,chord=Math.hypot(dx,dy);
+    if(chord<1e-12){const screen=project(b);ctx.lineTo(screen.x,screen.y);continue;}
+    const offset=chord*(1-bulge*bulge)/(4*bulge),mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+    const center={x:mid.x-(dy/chord)*offset,y:mid.y+(dx/chord)*offset};
+    const radius=chord*(1+bulge*bulge)/(4*Math.abs(bulge)),centerScreen=project(center),aScreen=project(a);
+    const startAngle=Math.atan2(aScreen.y-centerScreen.y,aScreen.x-centerScreen.x),sweep=-4*Math.atan(bulge);
+    ctx.arc(centerScreen.x,centerScreen.y,radius*scale,startAngle,startAngle+sweep,sweep<0);
+  }
+  if(closed)ctx.closePath();
+}
+
 function toOcctEntity(shape: Shape): Occt2DEntity | null {
   if (shape.type === 'circle' && shape.points[0] && shape.radius && shape.radius > 0) {
     return { id: shape.id, type: 'circle', center: shape.points[0], radius: shape.radius };
@@ -104,7 +129,7 @@ function toCadPlotEntities(shapes:readonly Shape[]):CadPlotEntity[]{
   if(shape.type==='circle')return[{id:shape.id,type:'circle' as const,points:[shape.points[0]],radius:shape.radius??0.01,layer:shape.layer,...(shape.hatch?{hatch:shape.hatch}:{})}];
   if(shape.type==='rect')return[{id:shape.id,type:'rect' as const,points:[shape.points[0],shape.points[1]] as const,layer:shape.layer,...(shape.hatch?{hatch:shape.hatch}:{})}];
   if(shape.type==='line')return[{id:shape.id,type:'line' as const,points:[shape.points[0],shape.points[1]] as const,layer:shape.layer}];
-  return[{id:shape.id,type:'polyline' as const,points:shape.points,closed:shape.closed,layer:shape.layer,...(shape.hatch?{hatch:shape.hatch}:{})}];
+  return[{id:shape.id,type:'polyline' as const,points:shape.points,closed:shape.closed,bulges:shape.bulges,layer:shape.layer,...(shape.hatch?{hatch:shape.hatch}:{})}];
  });
 }
 
@@ -135,7 +160,7 @@ function xrefAnnotationShapes(annotation:DraftAnnotation):Shape[]{
 function transformXrefShape(shape:Shape,xref:CadXref):Shape{
  const angle=xref.rotationDeg*Math.PI/180,cos=Math.cos(angle),sin=Math.sin(angle);
  const transform=(p:Occt2DPoint):Occt2DPoint=>{const x=p.x*xref.scale.x,y=p.y*xref.scale.y;return{x:xref.insertion.x+x*cos-y*sin,y:xref.insertion.y+x*sin+y*cos};};
- return {...shape,id:xref.id+':'+shape.id,points:shape.points.map(transform),
+ return {...shape,id:xref.id+':'+shape.id,points:shape.points.map(transform),...(shape.bulges?{bulges:shape.bulges.map(value=>xref.scale.x*xref.scale.y<0?-value:value)}:{}),
   ...(shape.radius!==undefined?{radius:shape.radius*Math.sqrt(Math.abs(xref.scale.x*xref.scale.y))}:{}),
   ...(shape.ellipse?{ellipse:{...shape.ellipse,center:transform(shape.ellipse.center),majorRadius:shape.ellipse.majorRadius*Math.sqrt(Math.abs(xref.scale.x*xref.scale.y)),minorRadius:shape.ellipse.minorRadius*Math.sqrt(Math.abs(xref.scale.x*xref.scale.y)),rotationRad:shape.ellipse.rotationRad+angle}}:{}),
   ...(shape.annotation?.rotation!==undefined?{annotation:{...shape.annotation,rotation:shape.annotation.rotation+angle}}:{})};
@@ -158,6 +183,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
   const cursorWorldRef = useRef<Occt2DPoint | null>(null);
   const snapRef = useRef<{ point: Occt2DPoint; kind: string } | null>(null);
   const selectionDragRef = useRef<{ start: Occt2DPoint; end: Occt2DPoint } | null>(null);
+  const lastCrossingWindowRef=useRef<{minX:number;minY:number;maxX:number;maxY:number}|null>(null);
   const gripDragRef = useRef<{shapeId:string;grip:CadGrip;point:Occt2DPoint}|null>(null);
   const selectedIdsRef = useRef<Set<string>>(new Set());
   const activeLayerRef = useRef('0');
@@ -334,13 +360,13 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
           next=[...shapesRef.current,...markers];
         }
         else if(result.commandId==='lengthen'){
-          if(ids.length!==1)throw new Error('LENGTHEN requires exactly one straight line.');
+          if(ids.length!==1)throw new Error('LENGTHEN requires exactly one open line or polyline.');
           const source=shapesRef.current.find(shape=>shape.id===ids[0]);
-          if(!source)throw new Error('LENGTHEN could not find the selected line.');
+          if(!source)throw new Error('LENGTHEN could not find the selected path.');
           const changed=lengthenDraftLine(source,Number(result.values.distance));
           next=shapesRef.current.map(shape=>shape.id===source.id?changed as Shape:shape);
         } else if(result.commandId==='break'){
-          if(ids.length!==1)throw new Error('BREAK requires exactly one straight line.');
+          if(ids.length!==1)throw new Error('BREAK requires exactly one open line or polyline.');
           next=breakDraftLine(shapesRef.current,ids[0],asPoint('first'),asPoint('second'),()=> 'occt-'+crypto.randomUUID());
         } else if(result.commandId==='align'){
           next=alignDraftEntities(shapesRef.current,ids,asPoint('sourceA'),asPoint('sourceB'),asPoint('targetA'),asPoint('targetB'),String(result.values.scale).toUpperCase()!=='NO');
@@ -397,9 +423,10 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
             next=[...shapesRef.current,...copies];
           }
         } else if(result.commandId==='stretch'){
-          const base=asPoint('base'),target=asPoint('target'),points=selectedShapes.flatMap(shape=>shape.points);
-          const window={minX:Math.min(...points.map(point=>point.x)),minY:Math.min(...points.map(point=>point.y)),maxX:Math.max(...points.map(point=>point.x)),maxY:Math.max(...points.map(point=>point.y))};
+          const base=asPoint('base'),target=asPoint('target'),window=lastCrossingWindowRef.current;
+          if(!window)throw new Error('STRETCH requires a right-to-left crossing selection. Drag a crossing window around the vertices to stretch.');
           next=stretchDraftEntities(shapesRef.current,ids,window,target.x-base.x,target.y-base.y);
+          lastCrossingWindowRef.current=null;
         } else if(result.commandId==='offset') {
           const sourceId=Array.isArray(result.values.entity)?String(result.values.entity[0]??''):String(result.values.entity??'');
           const source=shapesRef.current.find(shape=>shape.id===sourceId);
@@ -1538,6 +1565,8 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
           shape.ellipse.majorRadius * viewRef.current.scale,
           shape.ellipse.minorRadius * viewRef.current.scale,
           -shape.ellipse.rotationRad, 0, Math.PI * 2);
+      } else if(shape.type==='polyline'&&shape.bulges?.some(value=>Math.abs(value)>1e-12)){
+        tracePolylineWithBulges(ctx,shape.points,shape.bulges,Boolean(shape.closed),point=>worldToScreen(point,width,height),viewRef.current.scale);
       } else {
         const points = shape.type === 'rect' && shape.points.length >= 2
           ? [shape.points[0], { x: shape.points[1].x, y: shape.points[0].y }, shape.points[1], { x: shape.points[0].x, y: shape.points[1].y }, shape.points[0]]
@@ -1931,18 +1960,19 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         if (edit.stage===0) { editSessionRef.current={...edit,stage:1,base:point,axisStart:point}; setStatus(edit.command+': specify destination point.'); render(); return; }
         try {
           const dx=point.x-(edit.base?.x??0),dy=point.y-(edit.base?.y??0);
-          const selectedEntities=shapesRef.current.filter(shape=>edit.ids.includes(shape.id));
-          const allPoints=selectedEntities.flatMap(shape=>shape.points);
-          const window=allPoints.length?{minX:Math.min(...allPoints.map(p=>p.x)),minY:Math.min(...allPoints.map(p=>p.y)),maxX:Math.max(...allPoints.map(p=>p.x)),maxY:Math.max(...allPoints.map(p=>p.y))}:{minX:0,minY:0,maxX:0,maxY:0};
+          const window=lastCrossingWindowRef.current;
+          if(edit.command==='STRETCH'&&!window)throw new Error('STRETCH requires a right-to-left crossing selection. Drag a crossing window around the vertices to stretch.');
+          const stretchWindow=window??{minX:0,minY:0,maxX:0,maxY:0};
           const next = edit.command==='MOVE'
             ? moveDraftEntities(shapesRef.current,edit.ids,dx,dy)
             : edit.command==='COPY'
               ? copyDraftEntities(shapesRef.current,edit.ids,dx,dy,()=> 'occt-'+crypto.randomUUID())
               : edit.command==='STRETCH'
-                ? stretchDraftEntities(shapesRef.current,edit.ids,window,dx,dy)
+                ? stretchDraftEntities(shapesRef.current,edit.ids,stretchWindow,dx,dy)
                 : mirrorDraftEntities(shapesRef.current,edit.ids,edit.axisStart??edit.base??point,point);
           publish(next.map(entity=>({...entity,points:[...entity.points],...(entity.bulges?{bulges:[...entity.bulges]}:{})})) as Shape[]);
           editSessionRef.current=null;
+          if(edit.command==='STRETCH')lastCrossingWindowRef.current=null;
           setDynamicEntry('');
           setStatus(edit.command+' completed for '+edit.ids.length+' selected object(s).');
         } catch(error){setStatus(error instanceof Error?error.message:String(error));}
@@ -2052,6 +2082,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       const canvasWidth=canvasRef.current!.clientWidth, canvasHeight=canvasRef.current!.clientHeight;
       const screenPick=(screenPoint:Occt2DPoint)=>selectAtCanvasPoint(visibleShapes,screenPoint,canvasWidth,canvasHeight,viewRef.current,16);
       if (clickSelection) {
+        lastCrossingWindowRef.current=null;
         // Single-click selection follows CAD pick semantics: choose only the
         // nearest entity inside the pick aperture. Shift-click adds/removes one
         // entity without replacing the existing selection.
@@ -2065,7 +2096,13 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
           selectedIdsRef.current=new Set(nearest?[nearest]:[]);
         }
       } else {
-        const windowSelection = selectByCanvasWindow(visibleShapes, worldToScreen(drag.start,canvasWidth,canvasHeight), canvasPoint, canvasWidth, canvasHeight, viewRef.current);
+        const startScreen=worldToScreen(drag.start,canvasWidth,canvasHeight);
+        const crossing=canvasPoint.x<startScreen.x;
+        lastCrossingWindowRef.current=crossing?{
+          minX:Math.min(drag.start.x,drag.end.x),minY:Math.min(drag.start.y,drag.end.y),
+          maxX:Math.max(drag.start.x,drag.end.x),maxY:Math.max(drag.start.y,drag.end.y),
+        }:null;
+        const windowSelection = selectByCanvasWindow(visibleShapes, startScreen, canvasPoint, canvasWidth, canvasHeight, viewRef.current);
         // A drag is a window/crossing selection, never a fuzzy point pick.
         // Falling back to the drag centre caused near-miss empty windows to
         // select geometry outside the window, which violates CAD pick semantics.

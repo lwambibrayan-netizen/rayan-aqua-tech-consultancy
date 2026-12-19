@@ -82,7 +82,10 @@ export function buildAquaCadCommandGeometry(
       const vertices = [point(values.start, 'Polyline start'), ...points(values.vertex, 'Polyline vertices')];
       if (vertices.length < 2) throw new Error('PLINE needs at least two vertices.');
       const closed = values.closed === true;
-      return [make(id(), 'polyline', vertices, layer, { closed })];
+      const rawBulges=Array.isArray(values._polylineBulges)?values._polylineBulges:[];
+      const bulges=rawBulges.map((value,index)=>{const amount=Number(value);if(!Number.isFinite(amount))throw new Error('PLINE segment '+(index+1)+' has an invalid arc bulge.');return amount;});
+      if(bulges.length&&bulges.length!==vertices.length-1)throw new Error('PLINE arc data does not match its segment count.');
+      return [make(id(), 'polyline', vertices, layer, { closed, ...(bulges.length?{bulges}: {}) })];
     }
     case 'circle': {
       const mode = String(values._circleMode ?? '').toUpperCase();

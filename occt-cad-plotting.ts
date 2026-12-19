@@ -11,7 +11,7 @@ import {
 export type CadPlotHatch=Readonly<{pattern:'ANSI31'|'ANSI32'|'ANSI33'|'SOLID';scale:number;angle:number}>;
 export type CadPlotEntity =
   | Readonly<{id:string;type:'line';points:readonly [CadPoint,CadPoint];layer:string;hatch?:CadPlotHatch}>
-  | Readonly<{id:string;type:'polyline';points:readonly CadPoint[];closed?:boolean;layer:string;hatch?:CadPlotHatch}>
+  | Readonly<{id:string;type:'polyline';points:readonly CadPoint[];closed?:boolean;bulges?:readonly number[];layer:string;hatch?:CadPlotHatch}>
   | Readonly<{id:string;type:'rect';points:readonly [CadPoint,CadPoint];layer:string;hatch?:CadPlotHatch}>
   | Readonly<{id:string;type:'circle';points:readonly [CadPoint];radius:number;layer:string;hatch?:CadPlotHatch}>
   | Readonly<{id:string;type:'text';points:readonly [CadPoint];text:string;height:number;rotationDeg?:number;layer:string;hatch?:CadPlotHatch}>;
@@ -25,6 +25,23 @@ function paperPoint(layout:CadPaperLayout,v:CadPaperLayout['viewports'][number],
  const dx=p.x-v.center.x,dy=p.y-v.center.y;
  return{x:v.xMm+v.widthMm/2+scale*(dx*c-dy*s),y:v.yMm+v.heightMm/2-scale*(dx*s+dy*c)};
 }
+function sampleCadPolyline(entity:Extract<CadPlotEntity,{type:'polyline'}>):CadPoint[]{
+ const points=entity.points;if(points.length<2)return points.map(point=>({...point}));
+ const result:CadPoint[]=[],segments=entity.closed?points.length:points.length-1;
+ for(let index=0;index<segments;index++){
+  const a=points[index],b=points[(index+1)%points.length],bulge=entity.bulges?.[index]??0;
+  if(index===0)result.push({...a});
+  if(!Number.isFinite(bulge)||Math.abs(bulge)<1e-12){result.push({...b});continue;}
+  const dx=b.x-a.x,dy=b.y-a.y,chord=Math.hypot(dx,dy);
+  if(chord<1e-12){result.push({...b});continue;}
+  const offset=chord*(1-bulge*bulge)/(4*bulge),mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+  const center={x:mid.x-(dy/chord)*offset,y:mid.y+(dx/chord)*offset};
+  const radius=chord*(1+bulge*bulge)/(4*Math.abs(bulge)),start=Math.atan2(a.y-center.y,a.x-center.x),sweep=4*Math.atan(bulge);
+  const steps=Math.max(4,Math.ceil(Math.abs(sweep)/(Math.PI/36)));
+  for(let step=1;step<=steps;step++){const angle=start+sweep*step/steps;result.push({x:center.x+radius*Math.cos(angle),y:center.y+radius*Math.sin(angle)});}
+ }
+ return result;
+}
 function visibleEntity(entity:CadPlotEntity,layers:CadPlotLayerMap):boolean{
  const style=layers[entity.layer];return style?.visible!==false&&style?.plot!==false;
 }
@@ -32,7 +49,8 @@ function entityColor(entity:CadPlotEntity,layers:CadPlotLayerMap,settings:CadPlo
  return settings.monochrome?'#000000':(layers[entity.layer]?.color||'#152c3a');
 }
 function svgEntity(entity:CadPlotEntity,layout:CadPaperLayout,v:CadPaperLayout['viewports'][number],layers:CadPlotLayerMap,settings:CadPlotSettings):string{
- const pts=entity.points.map(p=>paperPoint(layout,v,p)),color=entityColor(entity,layers,settings);
+ const modelPoints=entity.type==='polyline'?sampleCadPolyline(entity):entity.points;
+ const pts=modelPoints.map(p=>paperPoint(layout,v,p)),color=entityColor(entity,layers,settings);
  const weight=settings.lineweights?(layers[entity.layer]?.lineWeightMm??0.18):0.18,lineType=layers[entity.layer]?.lineType??'CONTINUOUS',dash:Record<string,string>={DASHED:'3 1.5',CENTER:'6 1.5 1 1.5',HIDDEN:'1.5 1.5',PHANTOM:'6 1.5 1 1.5 1 1.5'},opacity=Math.max(0,Math.min(1,1-(layers[entity.layer]?.transparency??0)/100));
  const common=`fill="none" stroke="${color}" stroke-opacity="${fmt(opacity)}" stroke-width="${fmt(weight)}"${dash[lineType]?` stroke-dasharray="${dash[lineType]}"`:''} vector-effect="none"`;
  let hatchFill='';
@@ -72,10 +90,17 @@ export function transformCadXrefEntities(xref:CadXref,entities:readonly CadPlotE
  const angle=xref.rotationDeg*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
  const transform=(p:CadPoint):CadPoint=>{const x=p.x*xref.scale.x,y=p.y*xref.scale.y;return{x:xref.insertion.x+x*c-y*s,y:xref.insertion.y+x*s+y*c};};
  return entities.map((entity,index)=>{
-  const points=entity.points.map(transform);
   const id=xref.id+':'+entity.id+':'+index;
-  if(entity.type==='circle')return{...entity,id,points:[points[0]],radius:entity.radius*Math.sqrt(Math.abs(xref.scale.x*xref.scale.y))};
-  return{...entity,id,points} as CadPlotEntity;
+  if(entity.type==='circle'){
+   const points=entity.points.map(transform);
+   return{...entity,id,points:[points[0]],radius:entity.radius*Math.sqrt(Math.abs(xref.scale.x*xref.scale.y))};
+  }
+  if(entity.type==='polyline'&&entity.bulges?.some(value=>Math.abs(value)>1e-12)){
+   const nonUniform=Math.abs(Math.abs(xref.scale.x)-Math.abs(xref.scale.y))>1e-9;
+   if(nonUniform)return{...entity,id,points:sampleCadPolyline(entity).map(transform),bulges:undefined};
+   return{...entity,id,points:entity.points.map(transform),bulges:entity.bulges.map(value=>xref.scale.x*xref.scale.y<0?-value:value)};
+  }
+  return{...entity,id,points:entity.points.map(transform)} as CadPlotEntity;
  });
 }
 export function renderCadLayoutSvg(layout:CadPaperLayout,entities:readonly CadPlotEntity[],settings:CadPlotSettings,layers:CadPlotLayerMap={}):string{
@@ -108,7 +133,7 @@ function pdfHatchOperations(entity:CadPlotEntity,layout:CadPaperLayout,v:CadPape
   path=`${fmt(cx+r)} ${fmt(cy)} m ${fmt(cx+r)} ${fmt(cy+k)} ${fmt(cx+k)} ${fmt(cy+r)} ${fmt(cx)} ${fmt(cy+r)} c ${fmt(cx-k)} ${fmt(cy+r)} ${fmt(cx-r)} ${fmt(cy+k)} ${fmt(cx-r)} ${fmt(cy)} c ${fmt(cx-r)} ${fmt(cy-k)} ${fmt(cx-k)} ${fmt(cy-r)} ${fmt(cx)} ${fmt(cy-r)} c ${fmt(cx+k)} ${fmt(cy-r)} ${fmt(cx+r)} ${fmt(cy-k)} ${fmt(cx+r)} ${fmt(cy)} c h`;
   bounds=[{x:cx-r,y:cy-r},{x:cx+r,y:cy+r}];
  }else{
-  const model=entity.type==='rect'?[entity.points[0],{x:entity.points[1].x,y:entity.points[0].y},entity.points[1],{x:entity.points[0].x,y:entity.points[1].y}]:entity.points;
+  const model:readonly CadPoint[]=entity.type==='rect'?[entity.points[0],{x:entity.points[1].x,y:entity.points[0].y},entity.points[1],{x:entity.points[0].x,y:entity.points[1].y}]:sampleCadPolyline(entity);
   bounds=model.map(point=>{const paper=paperPoint(layout,v,point);return{x:paper.x*72/25.4,y:pageH-paper.y*72/25.4};});
   if(bounds.length<3)return [];
   path=pdfPathPoint(model[0],pageH);
@@ -132,7 +157,8 @@ export function renderCadLayoutPdf(layout:CadPaperLayout,entities:readonly CadPl
   ops.push('q',`${fmt(left)} ${fmt(bottom)} ${fmt(w)} ${fmt(h)} re W n`);
   for(const entity of entities){
    if(!visibleEntity(entity,layers))continue;
-   const p=entity.points.map(point=>paperPoint(layout,v,point));
+   const plotPoints=entity.type==='polyline'?sampleCadPolyline(entity):entity.points;
+   const p=plotPoints.map(point=>paperPoint(layout,v,point));
    const color=settings.monochrome?'0 0 0':((layers[entity.layer]?.color??'#152c3a').match(/[0-9a-f]{2}/gi)||['15','2c','3a']).slice(0,3).map(x=>fmt(parseInt(x,16)/255)).join(' ');
    const lw=settings.lineweights?(layers[entity.layer]?.lineWeightMm??0.18):0.18;
    ops.push(...pdfHatchOperations(entity,layout,v,pageH,color,lw));

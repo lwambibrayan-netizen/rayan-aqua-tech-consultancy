@@ -30,6 +30,15 @@ describe('OCCT paper-space plotting and external reference geometry',()=>{
   const pdf=new TextDecoder().decode(renderCadLayoutPdf(rotated,rect,createDefaultCadPlotSettings(rotated,'PDF')));
   expect(svg).toContain('<path');expect(pdf).toContain(' h S');
  });
+ it('plots bulged polyline arcs as curved paths in SVG and PDF',()=>{
+  const arc:CadPlotEntity[]=[{id:'arc-poly',type:'polyline',points:[{x:10,y:0},{x:20,y:0}],bulges:[-1],layer:'0'}];
+  const svg=renderCadLayoutSvg(layout,arc,createDefaultCadPlotSettings(layout,'SVG'));
+  const pdf=new TextDecoder().decode(renderCadLayoutPdf(layout,arc,createDefaultCadPlotSettings(layout,'PDF')));
+  const svgPath=svg.match(/<path[^>]+d="([^"]+)"/)?.[1]??'';
+  const pdfOps=pdf.slice(pdf.indexOf('stream\n'),pdf.indexOf('\nendstream'));
+  expect((svgPath.match(/ L /g)||[]).length).toBeGreaterThan(10);
+  expect((pdfOps.match(/ l/g)||[]).length).toBeGreaterThan(10);
+ });
  it('keeps leader path geometry and leader annotation text in vector output',()=>{
   const leader:CadPlotEntity[]=[{id:'leader',type:'polyline',points:[{x:1,y:1},{x:2,y:1},{x:3,y:2}],layer:'ANNO'},{id:'leader-text',type:'text',points:[{x:3,y:2}],text:'DN150 HDPE',height:0.2,layer:'ANNO'}];
   const svg=renderCadLayoutSvg(layout,leader,createDefaultCadPlotSettings(layout,'SVG'));
