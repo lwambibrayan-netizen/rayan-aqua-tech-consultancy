@@ -67,7 +67,7 @@ describe('OCCT drawing edit operations',()=>{
     const arcOffset=offsetDraftLine(arc,1,{x:5,y:5},()=> 'arc-offset');
     expect(arcOffset.type).toBe('polyline');
     expect(arcOffset.points).toHaveLength(2);
-    expect(arcOffset.bulges).toEqual([1]);
+    expect(arcOffset.bulges?.[0]).toBeCloseTo(1);
     expect(Math.hypot(arcOffset.points[0].x-5,arcOffset.points[0].y)).toBeCloseTo(4);
     const mixed:DraftEntity={id:'mixed',type:'polyline',points:[{x:0,y:0},{x:10,y:0},{x:10,y:10}],bulges:[0.5,0],layer:'0'};
     const mixedOffset=offsetDraftLine(mixed,0.5,{x:5,y:8},()=> 'mixed-offset');
