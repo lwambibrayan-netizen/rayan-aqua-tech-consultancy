@@ -1110,7 +1110,8 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
           const label = String(data.label || definition?.label || '');
           const hostDocumentAction = definition && (
             (definition.action === 'dimension' && label.trim().toUpperCase() === 'MEASURE: VOLUME') ||
-            (definition.action === 'open-insert' && ['CREATE BLOCK', 'WRITE BLOCK', 'BLOCK DEFINITION'].includes(label.trim().toUpperCase()))
+            (definition.action === 'open-insert' && ['CREATE BLOCK', 'WRITE BLOCK', 'BLOCK DEFINITION'].includes(label.trim().toUpperCase())) ||
+            (definition.action === 'open-annotate' && ['TABLE', 'TABLE STYLE'].includes(label.trim().toUpperCase()))
           );
           if (definition && hostDocumentAction) {
             executeCadAction(definition.action, label);
@@ -2970,7 +2971,8 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
     const normalizedToolLabel = toolLabel.trim().toUpperCase().replace(/\s+/g, ' ');
     const hostDocumentAction =
       (action === 'dimension' && normalizedToolLabel === 'MEASURE: VOLUME') ||
-      (action === 'open-insert' && ['CREATE BLOCK', 'WRITE BLOCK', 'BLOCK DEFINITION'].includes(normalizedToolLabel));
+      (action === 'open-insert' && ['CREATE BLOCK', 'WRITE BLOCK', 'BLOCK DEFINITION'].includes(normalizedToolLabel)) ||
+      (action === 'open-annotate' && ['TABLE', 'TABLE STYLE'].includes(normalizedToolLabel));
     // The production 2D engine is OCCT. Route drafting commands into its
     // viewport-owned command interpreter; the legacy React SVG handlers below
     // are not connected to the active OCCT document.
