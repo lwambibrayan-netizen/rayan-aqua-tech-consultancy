@@ -7,11 +7,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Download, FileUp, Layers3, Save, Crosshair, Maximize2, Minimize2, ChevronDown } from 'lucide-react';
 import { api } from './client';
-import { KJDraw, type KJDrawEditor } from '@kanjieteam/kjdraw/react';
 import Occt2DDraftingViewport from './Occt2DDraftingViewport';
 import { createOcct2DDocumentStore, type Occt2DDocumentStore } from './occt-2d-document';
-import { createKJDrawProjectDocument, openKJDrawProjectDocument, importAquaCadShapes, exportAquaCadShapes, syncWaterCadShapes, waterCadToAquaCadShapes, type KJDrawProjectDocument } from './kjdraw-engine-adapter';
-import { isAquaCadNativeCommandInput, executeAquaCadNativeCommandInput } from './kjdraw-native-extensions';
 import { connectPipeEndpoints, createWaterComponent, component3dLength, componentPlanLength, restoreWaterCadComponentsFromDxf, waterComponentToDxfShape, type WaterCadComponent, type WaterCadDocument, type WaterComponentKind } from './water-cad';
 import { createDraftingDocument, makeAlignedDimension, makeLinearDimension, measureDimension, formatDimension, sheetDimensionsMm, validateDraftingDocument, findAssociativeAnchor, findAssociativeCircle, resolveAssociativeDimension, resolveAssociativeRadialDimension, resolveAssociativeAngularDimension, measureAngularDimension, type DraftingDocument, type DraftAnnotation, type DraftLayer } from './cad-drafting';
 import { exportDraftingDxf, importDraftingDxf, type DxfShape } from './cad-dxf';
@@ -48,14 +45,6 @@ import { createBlockDefinition, updateBlockDefinitionFromInstance, instantiateBl
 
 type Point2D = { x: number; y: number };
 
-function dispatchKJDrawCommandInput(editor: KJDrawEditor, value: string): boolean {
-  const input = editor.element.querySelector<HTMLInputElement>('[data-command]');
-  if (!input) return false;
-  input.value = value;
-  input.dispatchEvent(new Event('input', { bubbles: true }));
-  input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
-  return true;
-}
 type Shape = {
   id: string;
   type: 'line' | 'polyline' | 'rect' | 'circle';
@@ -96,43 +85,6 @@ type SelectedShape = Shape | null;
 
 const makeId = () => Math.random().toString(36).slice(2, 10);
 
-// CADCraft's host bridge has shipped save payloads as Uint8Array, ArrayBuffer,
-// Blob, UTF-8 DXF strings, and JSON-serialized Buffer objects. Normalize the
-// actual "data" field instead of assuming one transport representation.
-async function normalizeCadCraftSaveBytes(value: unknown): Promise<Uint8Array> {
-  if (value instanceof ArrayBuffer) return new Uint8Array(value);
-  if (ArrayBuffer.isView(value)) {
-    return new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
-  }
-  if (typeof Blob !== 'undefined' && value instanceof Blob) {
-    return new Uint8Array(await value.arrayBuffer());
-  }
-  if (typeof value === 'string') {
-    const dataUri = value.match(/^data:[^,]*;base64,(.+)$/s);
-    if (dataUri) {
-      const binary = atob(dataUri[1]);
-      return Uint8Array.from(binary, character => character.charCodeAt(0));
-    }
-    return new TextEncoder().encode(value);
-  }
-  if (Array.isArray(value) && value.every(item => Number.isInteger(item) && item >= 0 && item <= 255)) {
-    return Uint8Array.from(value);
-  }
-  if (value && typeof value === 'object') {
-    const record = value as Record<string, unknown>;
-    if (record.type === 'Buffer' && Array.isArray(record.data)) {
-      return normalizeCadCraftSaveBytes(record.data);
-    }
-    if (record.data !== undefined) return normalizeCadCraftSaveBytes(record.data);
-    if (record.bytes !== undefined) return normalizeCadCraftSaveBytes(record.bytes);
-    if (record.buffer instanceof ArrayBuffer) {
-      const offset = Number(record.byteOffset) || 0;
-      const length = Number(record.byteLength) || (record.buffer.byteLength - offset);
-      return new Uint8Array(record.buffer, offset, length);
-    }
-  }
-  return new Uint8Array();
-}
 const WIDTH = 1000;
 const HEIGHT = 650;
 const SNAP_PIXELS = 16;
@@ -476,22 +428,10 @@ function findSnap(svg: SVGSVGElement, cursor: Point2D, shapes: Shape[], enabled:
 export default function Cad3DEnginePanel({ projectId, projectName, initialData, gisFeatures = [], linkedEpanetInp = '', linkedEpanetSimulation, linkedEpanetIdMap, linkedEpanetUpdatedAt, linkedEpanetForceSync = false, onSendToEpanet, onSave, onExitWorkspace }: Props) {
   // AquaCAD has one authoritative 2D drafting engine. Legacy URL overrides are ignored.
   const cadEngineMode: string = 'occt';
-  const [cadcraftReady, setCadcraftReady] = useState(false);
-  const [cadcraftDrawing, setCadcraftDrawing] = useState<{name:string;bytesBase64:string}|null>(() => initialData?.cadcraftDrawing || null);
-  const cadcraftDrawingRef = useRef<{name:string;bytesBase64:string}|null>(initialData?.cadcraftDrawing || null);
-  const cadcraftOpenSentRef = useRef(false);
   const saveDrawingRef = useRef<(documentStore?: Occt2DDocumentStore)=>Promise<void>>(async()=>{});
-  const handleOcctSave = useCallback((documentStore?: Occt2DDocumentStore) => {
-    void saveDrawingRef.current(documentStore);
-  }, []);
-  const kjdrawEditorRef = useRef<KJDrawEditor | null>(null);
-  const waterCadSyncBusyRef = useRef(false);
-  const waterCadSyncPendingRef = useRef(false);
-  const lastWaterSyncFitProjectRef = useRef<KJDrawProjectDocument | null>(null);
-  const [kjdrawProject, setKjdrawProject] = useState<KJDrawProjectDocument | null>(null);
-  const [kjdrawStats, setKjdrawStats] = useState({ revision: 0, entityCount: 0 });
-  const [kjdrawViewport, setKjdrawViewport] = useState({ left: 0, top: 0, width: 0, height: 0 });
-  const [shellViewportElement, setShellViewportElement] = useState<HTMLElement | null>(null);
+  const handleOcctSave = useCallback((documentStore?: Occt2DDocumentStore) => { void saveDrawingRef.current(documentStore); }, []);
+  const [engineViewport, setEngineViewport] = useState({ left: 0, top: 0, width: 0, height: 0 });
+  const [shellViewportElement, setShellViewportElement] = useState<HTMLElement | null>(null);  const [shellViewportElement, setShellViewportElement] = useState<HTMLElement | null>(null);
 
   async function startNewKJDrawDrawing() {
     const next = createKJDrawProjectDocument(projectId, units === 'mm' ? 'millimeter' : 'meter');
@@ -744,61 +684,6 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
   const v3FrameRef = useRef<HTMLIFrameElement>(null);
   const [shellMenu, setShellMenu] = useState<{ items: string[]; left: number; top: number } | null>(null);
 
-  useEffect(() => {
-    // OCCT is the sole active 2D engine. Do not initialize legacy KJDraw;
-    // starting inactive engines needlessly competes for CPU and delays readiness.
-    if (cadEngineMode !== 'kjdraw') return;
-    let active = true;
-    const loadKJDraw = async () => {
-      try {
-        const project = initialData?.kjdrawDocument
-          ? openKJDrawProjectDocument(projectId, String(initialData.kjdrawDocument))
-          : createKJDrawProjectDocument(projectId, initialData?.units === 'mm' ? 'millimeter' : 'meter');
-        if (!initialData?.kjdrawDocument) await importAquaCadShapes(project, initialData?.shapes || []);
-        if (!active) return;
-        setHistory(createHistory<Shape[]>(exportAquaCadShapes(project.document).filter(shape => !shape.id.startsWith('water-')) as Shape[]));
-        setKjdrawStats({ revision: project.document.revision, entityCount: project.document.listEntities().length });
-        setKjdrawProject(project);
-        if (project.warnings.length) setMessage('KJDraw migration warnings: ' + project.warnings.join(' '));
-      } catch (error) {
-        if (active) setMessage(error instanceof Error ? 'KJDraw initialization failed: ' + error.message : 'KJDraw initialization failed.');
-      }
-    };
-    void loadKJDraw();
-    return () => { active = false; };
-  }, [cadEngineMode, projectId, initialData?.kjdrawDocument, initialData?.shapes, initialData?.units]);
-  useEffect(() => {
-    if (!kjdrawProject) return;
-    if (waterCadSyncBusyRef.current) { waterCadSyncPendingRef.current = true; return; }
-    let active = true;
-    const shouldFitAfterSync = lastWaterSyncFitProjectRef.current !== kjdrawProject;
-    waterCadSyncBusyRef.current = true;
-    const nativeWaterShapes = waterCadToAquaCadShapes(waterCad, calibratedMetresPerUnit || 1);
-    void syncWaterCadShapes(kjdrawProject, nativeWaterShapes).then(() => {
-      if (active) {
-        setKjdrawStats({ revision: kjdrawProject.document.revision, entityCount: kjdrawProject.document.listEntities().length });
-        if (shouldFitAfterSync && nativeWaterShapes.length) {
-          const editor = kjdrawEditorRef.current;
-          // The V3 shell reports its viewport asynchronously. Fit only after the
-          // KJDraw canvas has completed layout, otherwise its initial 1px
-          // measurement can leave imported water geometry outside the hit area.
-          requestAnimationFrame(() => requestAnimationFrame(() => {
-            if (active && kjdrawEditorRef.current === editor) editor?.fit();
-          }));
-        }
-        lastWaterSyncFitProjectRef.current = kjdrawProject;
-      }
-    }).catch(error => {
-      if (active) setMessage(error instanceof Error ? 'Water network to KJDraw synchronization failed: ' + error.message : 'Water network to KJDraw synchronization failed.');
-    }).finally(() => {
-      waterCadSyncBusyRef.current = false;
-      if (waterCadSyncPendingRef.current) {
-        waterCadSyncPendingRef.current = false;
-        setWaterCadSyncRevision(revision => revision + 1);
-      }
-    });
-    return () => { active = false; };
-  }, [kjdrawProject, waterCad.components, calibratedMetresPerUnit, waterCadSyncRevision]);
   const useV3Shell = new URLSearchParams(window.location.search).get('cadShell') !== 'react';
   const hostRef = useRef<HTMLDivElement>(null);
   const terrainFileRef = useRef<HTMLInputElement>(null);
@@ -842,38 +727,6 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
       }
       if (data.type === 'AQUACAD_SETTINGS_STATE') {
         v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_SETTINGS_STATE',settings:data.settings||{}},window.location.origin);
-        return;
-      }
-      if (data.type === 'AQUACAD_CADCRAFT_EVENT') {
-        const payload = data.payload || {};
-        if (payload.type === 'cadcraft:ready') {
-          setCadcraftReady(true);
-          if (!cadcraftOpenSentRef.current) {
-            cadcraftOpenSentRef.current = true;
-            const bytes = cadcraftDrawingRef.current?.bytesBase64
-              ? Uint8Array.from(atob(cadcraftDrawingRef.current.bytesBase64), character => character.charCodeAt(0))
-              : new TextEncoder().encode(exportDxf([...shapes, ...waterCadToAquaCadShapes(waterCad, calibratedMetresPerUnit || 1)]));
-            const name = cadcraftDrawingRef.current?.name || ((projectName || 'Project Drawing') + '.dxf');
-            v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_CADCRAFT_FORWARD',message:{type:'cadcraft:open',name,bytes}},window.location.origin);
-          }
-          return;
-        }
-        if (payload.type === 'cadcraft:dirty') { setMessage(payload.dirty ? 'CADCraft drawing has unsaved changes.' : 'CADCraft drawing is saved.'); return; }
-        if (payload.type === 'cadcraft:save') {
-          // The V3 bridge forwards CADCraft's "data" value using structured clone.
-          // It may be a Blob; await its bytes before updating the project document.
-          const raw = await normalizeCadCraftSaveBytes(payload.bytes ?? payload.data);
-          if (!raw.length) { setMessage('CADCraft save returned no drawing bytes (payload keys: ' + Object.keys(payload).join(', ') + '); project was not overwritten.'); return; }
-          let binary = '';
-          for (let offset=0; offset<raw.length; offset+=0x8000) binary += String.fromCharCode(...raw.subarray(offset,offset+0x8000));
-          const next = {name:String(payload.name || ((projectName || 'Project Drawing') + '.dxf')),bytesBase64:btoa(binary)};
-          cadcraftDrawingRef.current = next;
-          setCadcraftDrawing(next);
-          void saveDrawingRef.current();
-          return;
-        }
-        if (payload.type === 'cadcraft:failed') { setMessage('CADCraft failed: ' + String(payload.error || 'unknown startup error')); return; }
-        if (payload.type === 'cadcraft:command-result' && payload.result?.error) { setMessage('CADCraft command refused: ' + String(payload.result.error)); return; }
         return;
       }
       if (data.type === 'AQUACAD_MENU_OPEN') {
@@ -929,11 +782,6 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
       }
       if (data.type === 'AQUACAD_SELECTION_SYNC') {
         const ids: string[] = Array.isArray(data.selectedIds) ? (data.selectedIds as unknown[]).map(String) : [];
-        const editor = kjdrawEditorRef.current;
-        if (editor?.document) {
-          const nativeIds = new Set(editor.document.listEntities().map(entity => entity.id));
-          void editor.setSelection(ids.filter(id => nativeIds.has(id))).catch(error => setMessage(error instanceof Error ? 'KJDraw selection sync failed: ' + error.message : 'KJDraw selection sync failed.'));
-        }
         const waterId = ids.find(id => id.startsWith('water-'));
         const drawingIds = ids.filter(id => !id.startsWith('water-'));
         setSelectedWaterId(waterId ? waterId.slice('water-'.length) : '');
@@ -947,11 +795,8 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         const target=String(data.layer||'').trim();
         if(!ids.length||!target){setMessage('Select a drawing entity and a valid target layer.');return;}
         setShapes(current=>current.map(shape=>ids.includes(shape.id)?{...shape,layer:target}:shape));
-        const editor = kjdrawEditorRef.current;
-        const layerRecord = editor?.document?.listObjects({ type: 'LAYER' }).find(record => record.name === target);
-        if (editor && layerRecord) void editor.execute('PROPERTIES', { ids, patch: { payload: { layerId: layerRecord.id } } }).catch(error => setMessage(error instanceof Error ? 'KJDraw layer assignment failed: ' + error.message : 'KJDraw layer assignment failed.'));
         setDrafting(current=>current.layers.some(item=>item.name===target)?current:{...current,layers:[...current.layers,{name:target,color:'#4aa3e0',lineType:'CONTINUOUS',lineWeightMm:0.25,visible:true,locked:false,plot:true}]});
-        setMessage('Layer '+target+' assigned to '+ids.length+' selected drawing '+(ids.length===1?'entity.':'entities.')+' in AquaCAD and KJDraw.');
+        setMessage('Layer '+target+' assigned to '+ids.length+' selected drawing '+(ids.length===1?'entity.':'entities.')+' in AquaCAD.');
         return;
       }
       if (data.type === 'AQUACAD_BLOCK_CREATE') {
@@ -990,114 +835,28 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         return;
       }
       if (data.type === 'AQUACAD_PROPERTY') {
-        const key = String(data.key || '');
-        const value = String(data.value || 'ByLayer');
-        const selectedIds = Array.isArray(data.selectedIds) ? data.selectedIds.map(String) : [];
-        const colors: Record<string, string> = { Red: '#e53935', Yellow: '#fdd835', Green: '#43a047', Cyan: '#00acc1', Blue: '#1e88e5', Magenta: '#d81b60', White: '#ffffff' };
-        const aciColors: Record<string, number> = { ByBlock: 0, Red: 1, Yellow: 2, Green: 3, Cyan: 4, Blue: 5, Magenta: 6, White: 7, ByLayer: 256 };
-        const lineTypes: Record<string, number[]> = { CONTINUOUS: [], DASHED: [4, -2], CENTER: [8, -1, 1, -1], HIDDEN: [2, -1], PHANTOM: [8, -1, 1, -1, 1, -1] };
-        const editor = kjdrawEditorRef.current;
-        const shapePatch: Partial<Shape> = {};
-        const nativePayload: Record<string, unknown> = {};
-        const nativeLayerPatch: Record<string, unknown> = {};
-        if (key === 'color') {
-          shapePatch.color = value === 'ByLayer' || value === 'ByBlock' ? undefined : colors[value];
-          nativePayload.color = aciColors[value] ?? 256;
-          nativePayload.trueColor = null;
-          nativeLayerPatch.color = aciColors[value] > 0 && aciColors[value] < 256 ? aciColors[value] : 7;
-          nativeLayerPatch.trueColor = null;
-        } else if (key === 'lineType') {
-          const name = value.toUpperCase();
-          shapePatch.lineType = value === 'ByLayer' || value === 'ByBlock' ? undefined : name;
-          nativePayload.linetypeName = name;
-          nativePayload.linetypeId = null;
-        } else if (key === 'lineWeightMm') {
-          const match = value.match(/([0-9]+(?:\.[0-9]+)?)/);
-          shapePatch.lineWeightMm = match ? Number(match[1]) : undefined;
-          const weight = value === 'ByLayer' ? -1 : value === 'ByBlock' ? -2 : value === 'Default' ? -3 : match ? Math.round(Number(match[1]) * 100) : -1;
-          nativePayload.lineweight = weight;
-          nativeLayerPatch.lineweight = weight >= 0 ? weight : -1;
-        } else return;
-
-        const applyNativeProperty = async () => {
-          if (!editor?.document) {
-            if (selectedIds.length) setShapes(current => current.map(shape => selectedIds.includes(shape.id) ? { ...shape, ...shapePatch } : shape));
-            return;
-          }
-          if (selectedIds.length) {
-            if (key === 'lineType' && value !== 'ByLayer' && value !== 'ByBlock') {
-              const name = value.toUpperCase();
-              let record = editor.document.getTable('linetypes')?.records.find(item => item.name === name);
-              if (!record) {
-                await editor.execute('LINETYPE', { name, pattern: lineTypes[name] || [4, -2] });
-                record = editor.document.getTable('linetypes')?.records.find(item => item.name === name);
-              }
-              if (record) { nativePayload.linetypeId = record.id; nativePayload.linetypeName = record.name; }
-            }
-            await editor.execute('PROPERTIES', { ids: selectedIds, patch: { payload: nativePayload } });
-          } else {
-            const currentLayerName = typeof data.currentLayer === 'string' && data.currentLayer.trim() ? data.currentLayer : layer;
-            const record = editor.document.listObjects({ type: 'LAYER' }).find(item => item.name === currentLayerName);
-            if (!record) throw new Error('The current KJDraw layer could not be found: ' + currentLayerName);
-            if (key === 'lineType') {
-              const name = value === 'ByLayer' || value === 'ByBlock' ? 'CONTINUOUS' : value.toUpperCase();
-              let lineType = editor.document.getTable('linetypes')?.records.find(item => item.name === name);
-              if (!lineType) {
-                await editor.execute('LINETYPE', { name, pattern: lineTypes[name] || [4, -2] });
-                lineType = editor.document.getTable('linetypes')?.records.find(item => item.name === name);
-              }
-              if (!lineType) throw new Error('KJDraw could not create the ' + name + ' linetype.');
-              nativeLayerPatch.linetypeId = lineType.id;
-            }
-            await editor.execute('LAYERUPDATE', { id: record.id, patch: nativeLayerPatch });
-          }
-        };
-        void applyNativeProperty().then(() => {
-          if (selectedIds.length) setMessage(key + ' applied to ' + selectedIds.length + ' selected drawing ' + (selectedIds.length === 1 ? 'entity.' : 'entities.') + ' in KJDraw.');
-          else {
-            setDrafting(current => ({ ...current, layers: current.layers.map(item => item.name === (typeof data.currentLayer === 'string' ? data.currentLayer : layer) ? {
-              ...item,
-              ...(key === 'color' ? { color: shapePatch.color || '#ffffff' } : {}),
-              ...(key === 'lineType' ? { lineType: (shapePatch.lineType || 'CONTINUOUS') as 'CONTINUOUS' | 'DASHED' | 'CENTER' | 'HIDDEN' | 'PHANTOM' } : {}),
-              ...(key === 'lineWeightMm' ? { lineWeightMm: shapePatch.lineWeightMm || 0.25 } : {}),
-            } : item) }));
-            setMessage(key + ' set as the current layer default in AquaCAD and KJDraw.');
-          }
-        }).catch(error => setMessage(error instanceof Error ? 'KJDraw property update failed: ' + error.message : 'KJDraw property update failed.'));
-        return;
+        const key=String(data.key||''),value=String(data.value||'ByLayer'),ids=Array.isArray(data.selectedIds)?data.selectedIds.map(String):[];
+        const colors:Record<string,string>={Red:'#e53935',Yellow:'#fdd835',Green:'#43a047',Cyan:'#00acc1',Blue:'#1e88e5',Magenta:'#d81b60',White:'#ffffff'};
+        const patch:Partial<Shape>={};
+        if(key==='color')patch.color=value==='ByLayer'||value==='ByBlock'?undefined:colors[value];
+        else if(key==='lineType')patch.lineType=value==='ByLayer'||value==='ByBlock'?undefined:value.toUpperCase();
+        else if(key==='lineWeightMm'){const match=value.match(/([0-9]+(?:\.[0-9]+)?)/);patch.lineWeightMm=match?Number(match[1]):undefined;}
+        else return;
+        if(ids.length)setShapes(current=>current.map(shape=>ids.includes(shape.id)?{...shape,...patch}:shape));
+        else setDrafting(current=>({...current,layers:current.layers.map(item=>item.name===(typeof data.currentLayer==='string'?data.currentLayer:layer)?{
+          ...item,...(key==='color'?{color:patch.color||'#ffffff'}:{}),
+          ...(key==='lineType'?{lineType:(patch.lineType||'CONTINUOUS') as 'CONTINUOUS'|'DASHED'|'CENTER'|'HIDDEN'|'PHANTOM'}:{}),
+          ...(key==='lineWeightMm'?{lineWeightMm:patch.lineWeightMm||0.25}:{})
+        }:item)}));
+        setMessage(key+' updated in the OCCT drawing properties.');return;
       }
       if (data.type === 'AQUACAD_LAYERS_SYNC') {
         const incoming=Array.isArray(data.layers)?data.layers:[];
-        setDrafting(current=>{
-          const existing=new Map(current.layers.map(item=>[item.name,item]));
-          const template=current.layers[0];
-          const layers=incoming.map((item:{name:string;color?:string;visible?:boolean;locked?:boolean})=>{
-            const previous=existing.get(item.name)||template;
-            return {...previous,name:item.name,color:item.color||previous.color,visible:item.visible!==false,locked:Boolean(item.locked)};
-          });
-          return {...current,layers:layers.length?layers:current.layers};
-        });
+        setDrafting(current=>{const existing=new Map(current.layers.map(item=>[item.name,item])),template=current.layers[0];
+          const layers=incoming.map((item:{name:string;color?:string;visible?:boolean;locked?:boolean})=>{const previous=existing.get(item.name)||template;return {...previous,name:item.name,color:item.color||previous.color,visible:item.visible!==false,locked:Boolean(item.locked)};});
+          return {...current,layers:layers.length?layers:current.layers};});
         if(typeof data.currentLayer==='string'&&data.currentLayer.trim())setLayer(data.currentLayer);
-        const editor = kjdrawEditorRef.current;
-        if (editor?.document) {
-          void (async () => {
-            for (const item of incoming as Array<{name:string;color?:string;visible?:boolean;locked?:boolean}>) {
-              const name = String(item.name || '').trim();
-              if (!name) continue;
-              const hex = /^#[0-9a-f]{6}$/i.test(String(item.color || '')) ? String(item.color).slice(1) : '4aa3e0';
-              const trueColor = Number.parseInt(hex, 16);
-              const layerRecord = editor.document?.listObjects({ type: 'LAYER' }).find(record => record.name === name);
-              const patch = { color: 7, trueColor, visible: item.visible !== false, locked: Boolean(item.locked) };
-              if (layerRecord) await editor.execute('LAYERUPDATE', { id: layerRecord.id, patch });
-              else await editor.execute('LAYERNEW', { name, ...patch });
-            }
-            const currentName = String(data.currentLayer || '').trim();
-            const currentRecord = editor.document?.listObjects({ type: 'LAYER' }).find(record => record.name === currentName);
-            if (currentRecord) await editor.execute('LAYERCURRENT', { id: currentRecord.id });
-          })().catch(error => setMessage(error instanceof Error ? 'KJDraw layer synchronization failed: ' + error.message : 'KJDraw layer synchronization failed.'));
-        }
-        setMessage('V3 layer palette changes synchronized to the project CAD and KJDraw engines. Save the drawing to persist the changes.');
-        return;
+        setMessage('V3 layer palette changes synchronized with the OCCT drawing. Save the drawing to persist the changes.');return;
       }
       if (data.type === 'AQUACAD_SETTING') {
         const enabled = Boolean(data.value);
@@ -1124,7 +883,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
           const shellRect = v3FrameRef.current?.parentElement?.getBoundingClientRect();
           const frameOffsetX = frameRect && shellRect ? frameRect.left - shellRect.left : 0;
           const frameOffsetY = frameRect && shellRect ? frameRect.top - shellRect.top : 0;
-          setKjdrawViewport({ left: left + frameOffsetX, top: top + frameOffsetY, width, height });
+          setEngineViewport({ left: left + frameOffsetX, top: top + frameOffsetY, width, height });
         }
         return;
       }
@@ -1135,105 +894,19 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         return;
       }
       if (data.type === 'AQUACAD_COMMAND') {
-        const id = String(data.id || '');
-        if (cadEngineMode === 'occt' && view === '2d') {
-          const definition = ALL_CAD_TOOL_REGISTRY.find(tool => tool.id === id);
-          const label = String(data.label || definition?.label || '');
-          const hostDocumentAction = definition && (
-            (definition.action === 'dimension' && label.trim().toUpperCase() === 'MEASURE: VOLUME') ||
-            (definition.action === 'open-insert' && ['CREATE BLOCK', 'WRITE BLOCK', 'BLOCK DEFINITION'].includes(label.trim().toUpperCase())) ||
-            (definition.action === 'open-annotate' && ['TABLE', 'TABLE STYLE'].includes(label.trim().toUpperCase()))
-          );
-          if (definition && hostDocumentAction) {
-            executeCadAction(definition.action, label);
-            return;
-          }
-          const routedCommand = definition ? resolveOcctCadCommand(definition.action, label) : null;
-          const legacyCommands:Record<string,string> = {
-            'aq.file.new':'NEW','aq.file.save':'QSAVE','aq.io.dxf-export':'DXFOUT',
-            'aq.nav.zoom.all':'ZOOM A',
-          };
-          const command = id === 'aq.mod.array'
-            ? (label.toLowerCase().includes('polar') ? 'POLARARRAY' : 'ARRAY')
-            : routedCommand ?? legacyCommands[id];
-          if (command !== undefined) {
-            if (command) v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_OCCT_COMMAND',text:command},window.location.origin);
-            return;
-          }
-          if (definition) {
-            const occtCoreActions = new Set<CadToolAction>([
-              'draw-line','draw-polyline','draw-polygon','draw-spline','draw-revision-cloud',
-              'draw-rectangle','draw-circle','draw-ellipse','draw-arc','select','erase',
-              'undo','redo','pan','zoom-extents','toggle-osnap','toggle-grid',
-              'toggle-ortho','toggle-polar','dimension','text','leader','open-modify',
-              'open-manage','open-insert','open-annotate',
-            ]);
-            if (occtCoreActions.has(definition.action)) {
-              setMessage(label + ' is not currently supported by the active OCCT command engine; no legacy drawing operation was run.');
-              return;
-            }
-            executeCadAction(definition.action, label);
-            return;
-          }
-        }
-        const editor = kjdrawEditorRef.current;
-        if (editor && view === '2d' && id === 'aq.file.new') {
-          if (window.confirm('Start a new blank KJDraw drawing? Unsaved 2D changes will be discarded.')) {
-            void startNewKJDrawDrawing().catch(error => setMessage(error instanceof Error ? 'Could not create a new KJDraw drawing: ' + error.message : 'Could not create a new KJDraw drawing.'));
-          }
-          return;
-        }
+        const id=String(data.id||'');if(view!=='2d')return;
+        const definition=ALL_CAD_TOOL_REGISTRY.find(tool=>tool.id===id),label=String(data.label||definition?.label||'');
+        const hostDocumentAction=definition&&((definition.action==='dimension'&&label.trim().toUpperCase()==='MEASURE: VOLUME')||
+          (definition.action==='open-insert'&&['CREATE BLOCK','WRITE BLOCK','BLOCK DEFINITION'].includes(label.trim().toUpperCase()))||
+          (definition.action==='open-annotate'&&['TABLE','TABLE STYLE'].includes(label.trim().toUpperCase())));
+        if(definition&&hostDocumentAction){executeCadAction(definition.action,label);return;}
+        const routed=definition?resolveOcctCadCommand(definition.action,label):null,aliases:Record<string,string>={'aq.file.new':'NEW','aq.file.save':'QSAVE','aq.io.dxf-export':'DXFOUT','aq.nav.zoom.all':'ZOOM A'};
+        const command=id==='aq.mod.array'?(label.toLowerCase().includes('polar')?'POLARARRAY':'ARRAY'):routed??aliases[id];
+        if(command!==undefined){if(command)v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_OCCT_COMMAND',text:command},window.location.origin);return;}
+        if(definition)executeCadAction(definition.action,label);
       }
       if (data.type === 'AQUACAD_INPUT') {
-        const value = String(data.value || '').trim();
-        if (cadEngineMode === 'occt' && view === '2d') {
-          if (value) {
-            // The OCCT viewport owns the latest command callback. Keep every
-            // command-line submission on this same-origin OCCT message route.
-            v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_OCCT_COMMAND',text:value},window.location.origin);
-          }
-          return;
-        }
-        const command = value.split(/[\\s,]+/)[0]?.toUpperCase();
-        if (view === '2d' && kjdrawEditorRef.current && isAquaCadNativeCommandInput(value)) {
-          void executeAquaCadNativeCommandInput(kjdrawEditorRef.current, value)
-            .then(() => setMessage('KJDraw native extension command completed: ' + command + '.'))
-            .catch(error => setMessage(error instanceof Error ? 'KJDraw ' + command + ' failed: ' + error.message : 'KJDraw ' + command + ' failed.'));
-          return;
-        }
-        const commandTools: Record<string, 'line'|'polyline'|'circle'|'rectangle'|'arc'|'ellipse'|'spline'|'text'|'hatch'|'dimension'|'move'|'copy'|'select'|'pan'|'measure'> = {
-          LINE: 'line', L: 'line', PLINE: 'polyline', POLYLINE: 'polyline', PL: 'polyline',
-          CIRCLE: 'circle', C: 'circle', RECTANGLE: 'rectangle', RECTANG: 'rectangle', REC: 'rectangle',
-          ARC: 'arc', A: 'arc', ELLIPSE: 'ellipse', EL: 'ellipse', SPLINE: 'spline', SPL: 'spline',
-          TEXT: 'text', MTEXT: 'text', HATCH: 'hatch', H: 'hatch', DIM: 'dimension',
-          MOVE: 'move', M: 'move', COPY: 'copy', CO: 'copy', SELECT: 'select', PAN: 'pan', DIST: 'measure', MEASURE: 'measure',
-        };
-        if (view === '2d' && (command === 'NEW' || command === 'N' || command === 'QNEW') && kjdrawEditorRef.current) {
-          if (window.confirm('Start a new blank KJDraw drawing? Unsaved 2D changes will be discarded.')) {
-            const next = createKJDrawProjectDocument(projectId, units === 'mm' ? 'millimeter' : 'meter');
-            setKjdrawProject(next);
-            setHistory(createHistory<Shape[]>([]));
-            setKjdrawStats({ revision: next.document.revision, entityCount: 0 });
-            setSelectedShapeIds([]);
-            setSelectedShapeId('');
-            setMessage('New blank KJDraw drawing created. Save the project to persist it.');
-          }
-        } else if (view === '2d' && (command === 'ERASE' || command === 'E') && kjdrawEditorRef.current) {
-          const ids = kjdrawEditorRef.current.getSelection();
-          if (ids.length) void kjdrawEditorRef.current.execute('ERASE', { ids });
-          else setMessage('Select one or more KJDraw objects before Erase.');
-        } else if (view === '2d' && command && kjdrawEditorRef.current && commandTools[command]) {
-          kjdrawEditorRef.current.setTool(commandTools[command]);
-          setMessage('KJDraw command active: ' + command + '.');
-        } else if ((command === 'SAVE' || command === 'QSAVE') && kjdrawEditorRef.current) void saveDrawing();
-        else if (view === '2d' && (command === 'UNDO' || command === 'U') && kjdrawEditorRef.current) void kjdrawEditorRef.current.undo();
-        else if (view === '2d' && command === 'REDO' && kjdrawEditorRef.current) void kjdrawEditorRef.current.redo();
-        else if (value && view === '2d' && kjdrawEditorRef.current) {
-          if (dispatchKJDrawCommandInput(kjdrawEditorRef.current, value)) setMessage('KJDraw command input: ' + value);
-          else executeCadCommand(value);
-        } else if (value) executeCadCommand(value);
-        else executeCadCommand('');
-        return;
+        const value=String(data.value||'').trim();if(value&&view==='2d')v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_OCCT_COMMAND',text:value},window.location.origin);return;
       }
       if (data.type === 'AQUACAD_EXIT') {
         onExitWorkspace?.();
@@ -2289,7 +1962,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
 
   async function saveDrawing(occtDocumentStore?: Occt2DDocumentStore) {
     // OCCT exclusively owns active 2D geometry; legacy engine documents are not initialized.
-    const liveDocument = cadEngineMode === 'kjdraw' ? (kjdrawEditorRef.current?.document ?? kjdrawProject?.document) : null;
+    const liveDocument = null;
     // In OCCT mode the viewport commits geometry synchronously to its document
     // transaction before React's parent setShapes state update is flushed.
     // QSAVE can therefore run in the same browser task and observe stale React
@@ -2333,8 +2006,6 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         coordinateSystem: calibratedMetresPerUnit ? 'calibrated-local-grid' : 'legacy-unscaled-drawing-units',
         calibratedMetresPerUnit,
         viewport: viewBox,
-        kjdrawDocument: cadEngineMode === 'kjdraw' ? kjdrawProject?.document.serialize() : undefined,
-        cadcraftDrawing: cadcraftDrawingRef.current || cadcraftDrawing || undefined,
         format: 'RayanAqua CAD v3',
         updatedAt: new Date().toISOString(),
       });
@@ -2876,7 +2547,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         }
       });
     };
-  }, [view, shapes, waterCad, terrainGrid, hydraulicOverlay, calibratedMetresPerUnit, kjdrawViewport.left, kjdrawViewport.top, kjdrawViewport.width, kjdrawViewport.height]);
+  }, [view, shapes, waterCad, terrainGrid, hydraulicOverlay, calibratedMetresPerUnit, engineViewport.left, engineViewport.top, engineViewport.width, engineViewport.height]);
 
   const formatLength = (drawingUnits: number) => calibratedMetresPerUnit
     ? ((drawingUnits * calibratedMetresPerUnit) * (units === 'mm' ? 1000 : 1)).toFixed(3) + ' ' + units
@@ -3033,135 +2704,6 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         if (!frame) { setMessage('AquaCAD OCCT viewport is not ready; command was not started.'); return; }
         frame.postMessage({ type: 'AQUACAD_OCCT_COMMAND', text: command }, window.location.origin);
         setMessage('OCCT ' + command + ' command sent to the active drawing.');
-        return;
-      }
-    }
-    // In KJDraw comparison mode, activate the native KJDraw tool/command surface before the
-    // legacy AquaCAD SVG handlers. Interactive commands are entered into the
-    // mounted KJDraw command line; direct edits use the typed editor API.
-    const nativeEditor = view === '2d' ? kjdrawEditorRef.current : null;
-    if (nativeEditor && !nativeEditor.disposed) {
-      const label = toolLabel.trim().toUpperCase().replace(/\\s+/g, ' ');
-      const activateTool = (tool: Parameters<KJDrawEditor['setTool']>[0], message = tool.toUpperCase()) => {
-        nativeEditor.setTool(tool);
-        setMessage('KJDraw native ' + message + ' tool active.');
-      };
-      const startCommand = (command: string) => {
-        if (dispatchKJDrawCommandInput(nativeEditor, command)) {
-          setMessage('KJDraw native ' + command + ' command started. Complete its prompts in the KJDraw command workflow.');
-        } else {
-          setMessage('KJDraw command input is unavailable; ' + command + ' was not sent to the legacy drawing engine.');
-        }
-      };
-
-      const drawTools: Partial<Record<CadToolAction, Parameters<KJDrawEditor['setTool']>[0]>> = {
-        'draw-line': 'line', 'draw-polyline': 'polyline', 'draw-polygon': 'polygon',
-        'draw-spline': 'spline', 'draw-rectangle': 'rectangle', 'draw-circle': 'circle',
-        'draw-ellipse': 'ellipse', 'draw-arc': 'arc', 'select': 'select',
-        'dimension': 'dimension', 'text': 'text', 'leader': 'leader',
-      };
-      if (action === 'draw-line' && label === 'RAY') { activateTool('ray', 'RAY'); return; }
-      if (action === 'draw-line' && ['XLINE', 'CONSTRUCTION LINE'].includes(label)) { activateTool('xline', 'XLINE'); return; }
-      const nativeTool = drawTools[action];
-      if (nativeTool) { activateTool(nativeTool); return; }
-
-      if (action === 'erase') {
-        const ids = [...nativeEditor.getSelection()];
-        if (!ids.length) { setMessage('KJDraw ERASE: select drawing entities first.'); return; }
-        void nativeEditor.execute('ERASE', { ids }).then(() => setMessage('KJDraw erased ' + ids.length + ' selected object(s).'))
-          .catch(error => setMessage(error instanceof Error ? 'KJDraw ERASE failed: ' + error.message : 'KJDraw ERASE failed.'));
-        return;
-      }
-      if (action === 'undo') { void nativeEditor.undo().then(() => setMessage('KJDraw undo applied.')).catch(error => setMessage(error instanceof Error ? error.message : 'KJDraw undo failed.')); return; }
-      if (action === 'redo') { void nativeEditor.redo().then(() => setMessage('KJDraw redo applied.')).catch(error => setMessage(error instanceof Error ? error.message : 'KJDraw redo failed.')); return; }
-      if (action === 'zoom-extents') { nativeEditor.fit(); setMessage('KJDraw drawing fitted to viewport.'); return; }
-      if (action === 'pan') {
-        const currentTool = nativeEditor.workbench.snapshot().tool;
-        activateTool(currentTool === 'pan' ? 'select' : 'pan', currentTool === 'pan' ? 'SELECT' : 'PAN');
-        return;
-      }
-      if (action === 'toggle-osnap') {
-        const modes = snapEnabled ? [] : RUNNING_SNAP_MODES.map(mode => mode.toLowerCase());
-        void nativeEditor.execute('SNAPSETTINGS', { modes, radius: 12 })
-          .then(() => setMessage('KJDraw object snaps ' + (snapEnabled ? 'disabled' : 'enabled') + '.'))
-          .catch(error => setMessage(error instanceof Error ? error.message : 'KJDraw object snap update failed.'));
-        setSnapEnabled(value => !value);
-        return;
-      }
-      if (action === 'toggle-ortho') {
-        void nativeEditor.execute('ORTHO', { enabled: !orthoEnabled })
-          .then(() => setMessage('KJDraw orthographic mode ' + (!orthoEnabled ? 'enabled' : 'disabled') + '.'))
-          .catch(error => setMessage(error instanceof Error ? error.message : 'KJDraw ORTHO update failed.'));
-        setOrthoEnabled(value => !value);
-        return;
-      }
-      if (action === 'toggle-polar') {
-        void nativeEditor.execute('POLAR', { enabled: !polarEnabled, angleIncrement: 45 })
-          .then(() => setMessage('KJDraw polar tracking ' + (!polarEnabled ? 'enabled' : 'disabled') + '.'))
-          .catch(error => setMessage(error instanceof Error ? error.message : 'KJDraw POLAR update failed.'));
-        setPolarEnabled(value => !value);
-        return;
-      }
-      if (action === 'toggle-grid') {
-        setMessage('Grid display is controlled by the KJDraw editor grid option; grid snapping is not changed by this command.');
-        return;
-      }
-
-      if (action === 'open-modify') {
-        const directTools: Record<string, Parameters<KJDrawEditor['setTool']>[0]> = {
-          MOVE: 'move', COPY: 'copy', SELECT: 'select', FENCE: 'fence',
-          MEASURE: 'measure', POINT: 'point', RAY: 'ray', XLINE: 'xline',
-          HATCH: 'hatch', LEADER: 'leader',
-        };
-        if (directTools[label]) { activateTool(directTools[label], label); return; }
-        const commands: Record<string, string> = {
-          ROTATE: 'ROTATE', MIRROR: 'MIRROR', SCALE: 'SCALE', STRETCH: 'STRETCH',
-          TRIM: 'TRIM', EXTEND: 'EXTEND', FILLET: 'FILLET', CHAMFER: 'CHAMFER',
-          OFFSET: 'OFFSET', 'RECTANGULAR ARRAY': 'ARRAYRECT', ARRAY: 'ARRAYRECT',
-          'POLAR ARRAY': 'ARRAYPOLAR', 'ARRAY: POLAR': 'ARRAYPOLAR',
-          BREAK: 'BREAK', EXPLODE: 'EXPLODE', JOIN: 'JOIN',
-          'EDIT POLYLINE': 'PEDIT', 'EDIT HATCH': 'HATCHEDIT',
-          'EDIT SPLINE': 'GRIPEDIT', LENGTHEN: 'LENGTHEN',
-          'MEASURE: LENGTH': 'LENGTH', 'MEASURE: AREA': 'AREA',
-          'MEASURE: DISTANCE': 'DISTANCE', 'MEASURE: ANGLE': 'ANGLE',
-          'ID POINT': 'NEAREST',
-        };
-        if (commands[label]) { startCommand(commands[label]); return; }
-        const extensionCommands: Record<string,string> = { 'PATH ARRAY':'ARRAYPATH', 'ARRAY: PATH':'ARRAYPATH', 'DONUT':'DONUT', 'WIPEOUT':'WIPEOUT', 'REVISION CLOUD':'REVISIONCLOUD', 'GRADIENT':'GRADIENT', 'DIVIDE':'DIVIDE', 'OVERKILL':'OVERKILL', 'BLEND':'BLEND' };
-        if (extensionCommands[label]) {
-          const command = extensionCommands[label];
-          setCommandLine(command + ' ');
-          const syntax: Record<string,string> = {
-            REVISIONCLOUD:'REVISIONCLOUD x1,y1 x2,y2 [scallopRadius]', WIPEOUT:'WIPEOUT x1,y1 x2,y2 x3,y3 [more vertices]',
-            DONUT:'DONUT centerX,centerY outerRadius innerRadius', DIVIDE:'DIVIDE segmentCount (select one LINE/LWPOLYLINE first)',
-            OVERKILL:'OVERKILL (select objects; exact duplicate geometry only)', ARRAYPATH:'ARRAYPATH pathEntityId totalItems (select source objects and path)',
-            BLEND:'BLEND x1,y1 x2,y2 x3,y3 [more fit points]', GRADIENT:'GRADIENT x1,y1 x2,y2 [#startColor #endColor bands]'
-          };
-          setMessage('Native KJDraw extension ready. Command syntax: ' + syntax[command] + '.');
-          return;
-        }
-      }
-
-      if (action === 'leader') { activateTool('leader', 'LEADER'); return; }
-      if (action === 'open-manage') {
-        nativeEditor.setOptions({ layers: true });
-        setMessage('KJDraw native Layers panel enabled. Manage visibility, lock state and current layer there.');
-        return;
-      }
-      if (action === 'open-insert') { startCommand('BLOCKINSERT'); return; }
-      if (action === 'open-annotate') {
-        if (label.includes('TEXT STYLE')) startCommand('TEXTSTYLE');
-        else if (label.includes('DIMENSION STYLE')) startCommand('DIMSTYLE');
-        else if (label.includes('LEADER')) activateTool('leader', 'LEADER');
-        else if (label.includes('TEXT')) activateTool('text', 'TEXT');
-        else activateTool('dimension', 'DIMENSION');
-        return;
-      }
-      if (action === 'text' && label.includes('STYLE')) { startCommand('TEXTSTYLE'); return; }
-      if (action === 'dimension' && label.includes('STYLE')) { startCommand('DIMSTYLE'); return; }
-      if (action === 'draw-revision-cloud') {
-        setCommandLine('REVISIONCLOUD ');
-        setMessage('Native KJDraw revision cloud extension ready. Enter: REVISIONCLOUD x1,y1 x2,y2 [scallopRadius].');
         return;
       }
     }
@@ -3647,14 +3189,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
 
   function executeCadCommand(rawCommand: string) {
     const command = rawCommand.trim();
-    if (view === '2d' && kjdrawEditorRef.current && isAquaCadNativeCommandInput(command)) {
-      void executeAquaCadNativeCommandInput(kjdrawEditorRef.current, command)
-        .then(() => setMessage('KJDraw native extension command completed.'))
-        .catch(error => setMessage(error instanceof Error ? 'KJDraw native extension failed: ' + error.message : 'KJDraw native extension failed.'));
-      setCommandLine('');
-      return;
-    }
-    if (!command) {
+        if (!command) {
       if (mode === 'polyline' && draft.length > 1) finishPolyline(false);
       else if (mode === 'spline' && draft.length >= 3) finishSpline();
       else if (mode !== 'select' && draft.length) { setDraft([]); setMode('select'); setMessage('Active drawing command cancelled.'); }
@@ -4611,43 +4146,11 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
           const frame = v3FrameRef.current;
           const doc = frame?.contentDocument;
           if (doc) {
-            // KJDraw's package styles are loaded by the parent Vite app. Mirror
-            // them into the same-origin shell document before mounting via portal.
-            const existing = doc.head.querySelector('style[data-kjdraw-host-styles]');
-            if (!existing) {
-              const cssText: string[] = [];
-              for (const sheet of Array.from(document.styleSheets)) {
-                try {
-                  const collect = (rules: CSSRuleList): string[] => Array.from(rules).flatMap(rule => {
-                    const nested = (rule as CSSGroupingRule).cssRules;
-                    if (nested) {
-                      const inner = collect(nested);
-                      const header = rule.cssText.slice(0, rule.cssText.indexOf('{')).trim();
-                      return inner.length ? [`${header} {${inner.join('\n')}}`] : [];
-                    }
-                    const text = rule.cssText || '';
-                    return /\\.kjwb|data-kjdraw|@font-face|:root\\s*\\{/.test(text) ? [text] : [];
-                  });
-                  cssText.push(...collect(sheet.cssRules));
-                } catch { /* Cross-origin stylesheets are not needed by KJDraw. */ }
-              }
-              const style = doc.createElement('style');
-              style.setAttribute('data-kjdraw-host-styles', 'true');
-              style.textContent = cssText.join('\n');
-              doc.head.appendChild(style);
-            }
-            setShellViewportElement(doc.getElementById('vp'));
+            setShellViewportElement(doc.getElementById('vp'));setShellViewportElement(doc.getElementById('vp'));
           }
           frame?.contentWindow?.postMessage({ type: 'AQUACAD_ENGINE_STATUS', message: message || 'Project CAD engine connected.' }, window.location.origin);
         }} />
-        <style>{`
-          .aquacad-kjdraw-viewport,
-          .aquacad-kjdraw-viewport > [data-kjdraw-react],
-          .aquacad-kjdraw-viewport .kjwb { display: block; width: 100%; height: 100%; min-width: 0; min-height: 0; }
-          .aquacad-kjdraw-viewport .kjwb .workspace { min-width: 0; min-height: 0; height: 100%; }
-          .aquacad-kjdraw-viewport .kjwb .canvas-wrap,
-          .aquacad-kjdraw-viewport .kjwb .canvas-wrap canvas { min-width: 0; min-height: 0; }
-        `}</style>
+        
         {cadEngineMode === 'occt' && shellViewportElement && createPortal(
           <Occt2DDraftingViewport
             targetWindow={shellViewportElement.ownerDocument.defaultView!}
@@ -4659,151 +4162,6 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
           shellViewportElement
         )}
 
-        {cadEngineMode === 'kjdraw' && kjdrawProject && shellViewportElement && createPortal(<div className="aquacad-kjdraw-viewport" data-kjdraw-grid-background="#85898D" data-kjdraw-grid-major-step-m="1" data-kjdraw-grid-minor-step-m="0.2" data-kjdraw-grid-subdivisions="5" data-kjdraw-document-id={kjdrawProject.document.id} data-kjdraw-revision={kjdrawStats.revision} data-kjdraw-entity-count={kjdrawStats.entityCount} data-kjdraw-water-entity-count={waterCadToAquaCadShapes(waterCad, calibratedMetresPerUnit || 1).length} data-selected-water-id={selectedWaterId} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', zIndex: 5, pointerEvents: view === '2d' ? 'auto' : 'none', overflow: 'hidden', display: view === '2d' ? 'block' : 'none', background: '#85898D' }}>
-          <KJDraw ref={kjdrawEditorRef} sdk={kjdrawProject.sdk} document={kjdrawProject.document} locale="en" theme="light" layout="classic" toolbar={true} layers={true} properties={true} grid={true} title="AquaCAD 2D" style={{ width: '100%', height: '100%', backgroundColor: '#85898D' }}
-            onReady={editor => {
-              kjdrawEditorRef.current = editor;
-              editor.setTool('select');
-              // AquaCAD metric model-space grid: 1 m major squares, each split into
-              // 5 x 5 cells (0.2 m). Draw during KJDraw's own grid paint pass so
-              // the grid remains behind geometry and follows the native camera.
-              const renderer = editor.workbench.renderer;
-              renderer.setTheme('light');
-              renderer.setBackground('#85898D');
-              renderer.setGrid(true);
-              const canvas = editor.element.querySelector<HTMLCanvasElement>('canvas[data-canvas]');
-              // Paint after KJDraw's frame render; do not depend on its private
-              // one-pixel grid-dot implementation, which changes between versions.
-              const nativeRender = renderer.render.bind(renderer);
-              renderer.render = (() => {
-                const result = nativeRender();
-                if (canvas) canvas.dataset.aquacadGridPaint = gridVisibleRef.current ? 'enabled' : 'disabled';
-                if (!gridVisibleRef.current) return result;
-                const context = renderer.context;
-                const viewWidth = canvas?.clientWidth || editor.element.clientWidth || 1;
-                const viewHeight = canvas?.clientHeight || editor.element.clientHeight || 1;
-                if (viewWidth <= 1 || viewHeight <= 1) return result;
-                const lower = renderer.screenToWorld([0, viewHeight]);
-                const upper = renderer.screenToWorld([viewWidth, 0]);
-                const metresPerDrawingUnit = Math.max(1e-9, calibratedMetresPerUnitRef.current || 1);
-                const minorStep = 0.2 / metresPerDrawingUnit;
-                const majorStep = 1 / metresPerDrawingUnit;
-                const pixelRatio = canvas ? canvas.width / Math.max(1, viewWidth) : 1;
-                context.save();
-                context.lineWidth = 1 / Math.max(1, pixelRatio);
-                context.strokeStyle = '#B5BBC0';
-                context.globalAlpha = 0.58;
-                context.beginPath();
-                const xStart = Math.ceil(lower[0] / minorStep), xEnd = Math.floor(upper[0] / minorStep);
-                const yStart = Math.ceil(lower[1] / minorStep), yEnd = Math.floor(upper[1] / minorStep);
-                for (let index = xStart; index <= xEnd && index - xStart < 1800; index++) {
-                  if (index % 5 === 0) continue;
-                  const x = renderer.worldToScreen([index * minorStep, 0])[0];
-                  context.moveTo(x, 0); context.lineTo(x, viewHeight);
-                }
-                for (let index = yStart; index <= yEnd && index - yStart < 1800; index++) {
-                  if (index % 5 === 0) continue;
-                  const y = renderer.worldToScreen([0, index * minorStep])[1];
-                  context.moveTo(0, y); context.lineTo(viewWidth, y);
-                }
-                context.stroke();
-                context.strokeStyle = '#D5D9DC';
-                context.globalAlpha = 0.9;
-                context.beginPath();
-                const majorXStart = Math.ceil(lower[0] / majorStep), majorYStart = Math.ceil(lower[1] / majorStep);
-                for (let index = majorXStart; index <= Math.floor(upper[0] / majorStep) && index - majorXStart < 1800; index++) {
-                  const x = renderer.worldToScreen([index * majorStep, 0])[0];
-                  context.moveTo(x, 0); context.lineTo(x, viewHeight);
-                }
-                for (let index = majorYStart; index <= Math.floor(upper[1] / majorStep) && index - majorYStart < 1800; index++) {
-                  const y = renderer.worldToScreen([0, index * majorStep])[1];
-                  context.moveTo(0, y); context.lineTo(viewWidth, y);
-                }
-                context.stroke();
-                context.restore();
-                return result;
-              }) as typeof renderer.render;
-              if (canvas) {
-                // Run after KJDraw's own pointer-up handler. Its native handler can
-                // otherwise publish an empty selection after a host-side pick. Use
-                // client coordinates converted to canvas-local CSS pixels: renderer
-                // selectBox explicitly consumes CSS pixels, not device pixels.
-                const pickWaterEntity = (event: PointerEvent) => {
-                  if (event.button !== 0) return;
-                  const rect = canvas.getBoundingClientRect();
-                  const x = event.clientX - rect.left;
-                  const y = event.clientY - rect.top;
-                  requestAnimationFrame(() => {
-                    if (kjdrawEditorRef.current !== editor || editor.disposed) return;
-                    const tolerance = 8;
-                    const ids = editor.workbench.renderer.selectBox(
-                      [x + tolerance, y + tolerance],
-                      [x - tolerance, y - tolerance],
-                    );
-                    if (ids.length) void editor.setSelection(ids);
-                  });
-                };
-                canvas.addEventListener('pointerup', pickWaterEntity, true);
-                editor.on('dispose', () => canvas.removeEventListener('pointerup', pickWaterEntity, true));
-              }
-              // KJDraw may become ready before imported water entities finish syncing.
-              // Fit again after the editor has painted its real canvas dimensions so
-              // the first imported network is visible and selectable on initial load.
-              requestAnimationFrame(() => requestAnimationFrame(() => {
-                if (kjdrawEditorRef.current === editor) editor.fit();
-              }));
-              setKjdrawStats({ revision: editor.document?.revision ?? 0, entityCount: editor.document?.listEntities().length ?? 0 });
-            }}
-            onChange={event => {
-              const allNativeShapes = exportAquaCadShapes(event.document);
-              const waterShapes = allNativeShapes.filter(shape => shape.id.startsWith('water-'));
-              const nextShapes = allNativeShapes.filter(shape => !shape.id.startsWith('water-')) as Shape[];
-              setShapes(nextShapes);
-              const metresPerDrawingUnit = calibratedMetresPerUnit || 1;
-              const waterById = new Map(waterShapes.map(shape => [shape.id, shape]));
-              setWaterCad(current => {
-                let changed = false;
-                const components = current.components.map(component => {
-                  const native = waterById.get('water-' + component.id);
-                  if (!native) return component;
-                  let geometry = component.geometry;
-                  let properties = component.properties;
-                  if (component.kind === 'pipe' && native.type === 'polyline' && native.points.length > 1) {
-                    geometry = native.points.map((point, index) => ({
-                      ...(component.geometry[index] || {}),
-                      x: point.x * metresPerDrawingUnit,
-                      y: point.y * metresPerDrawingUnit,
-                    }));
-                  } else if (native.type === 'circle' && native.points[0]) {
-                    const center = native.points[0];
-                    geometry = [{ ...(component.geometry[0] || {}), x: center.x * metresPerDrawingUnit, y: center.y * metresPerDrawingUnit }];
-                    if (component.kind === 'tank' || component.kind === 'reservoir') {
-                      properties = { ...properties, tankDiameterM: (native.radius || 0) * 2 * metresPerDrawingUnit };
-                    }
-                  } else if (native.type === 'rect' && native.points.length >= 2) {
-                    const a = native.points[0], b = native.points[1];
-                    geometry = [{ ...(component.geometry[0] || {}), x: (a.x + b.x) / 2 * metresPerDrawingUnit, y: (a.y + b.y) / 2 * metresPerDrawingUnit }];
-                    properties = { ...properties, chamberLengthM: Math.abs(b.x - a.x) * metresPerDrawingUnit, chamberWidthM: Math.abs(b.y - a.y) * metresPerDrawingUnit };
-                  }
-                  if (JSON.stringify(geometry) !== JSON.stringify(component.geometry) || JSON.stringify(properties) !== JSON.stringify(component.properties)) {
-                    changed = true;
-                    return { ...component, geometry, properties };
-                  }
-                  return component;
-                });
-                return changed ? { ...current, components } : current;
-              });
-              if (!waterCadSyncBusyRef.current) {
-                const expectedWaterIds = waterCadToAquaCadShapes(waterCad, metresPerDrawingUnit).map(shape => shape.id);
-                const presentWaterIds = new Set(waterShapes.map(shape => shape.id));
-                if (expectedWaterIds.some(id => !presentWaterIds.has(id))) setWaterCadSyncRevision(revision => revision + 1);
-              }
-              setKjdrawStats({ revision: event.revision, entityCount: event.entityCount });
-              setMessage('KJDraw 2D drawing updated. Save the project to persist the native drawing.');
-            }}
-            onSelectionChange={event => { const ids = [...event.ids]; const waterId = ids.find(id => id.startsWith('water-')); const drawingIds = ids.filter(id => !id.startsWith('water-')); setSelectedWaterId(waterId ? waterId.slice('water-'.length) : ''); setSelectedShapeIds(drawingIds); setSelectedShapeId(drawingIds[0] || ''); }}
-            onError={error => setMessage(error instanceof Error ? 'KJDraw error: ' + error.message : 'KJDraw drawing error.')} />
-        </div>, shellViewportElement)}
         {shellMenu && <div data-aquacad-menu-portal="true" style={{ position: 'absolute', inset: 0, zIndex: 10000, pointerEvents: 'none' }}>
           <div role="menu" aria-label="CAD ribbon menu" style={{ position: 'absolute', left: Math.min(shellMenu.left, Math.max(4, (v3FrameRef.current?.clientWidth || 1000) - 220)), top: Math.min(shellMenu.top, Math.max(4, (v3FrameRef.current?.clientHeight || 640) - 80)), minWidth: 190, maxWidth: 'min(320px, 90vw)', maxHeight: 'min(70vh, 520px)', overflowY: 'auto', padding: 4, background: '#252b33', color: '#f3f5f7', border: '1px solid #687482', borderRadius: 4, boxShadow: '0 8px 24px #0008', pointerEvents: 'auto', font: '13px Arial, sans-serif' }}>
             {shellMenu.items.map((label, index) => <button key={index} type="button" role="menuitem" onClick={() => {
@@ -4812,7 +4170,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
             }} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '7px 10px', border: 0, borderRadius: 3, background: 'transparent', color: 'inherit', cursor: 'pointer', font: 'inherit' }}>{label}</button>)}
           </div>
         </div>}
-        {view === '3d' && kjdrawViewport.width > 0 && <div className="aquacad-3d-engine-viewport" data-aquacad-3d-viewport="true" ref={hostRef} style={{ position: 'absolute', left: kjdrawViewport.left, top: kjdrawViewport.top, width: kjdrawViewport.width, height: Math.max(0, kjdrawViewport.height - 90), zIndex: 4, pointerEvents: 'auto', overflow: 'hidden', borderRadius: 4, background: '#edf3f1' }} />}
+        {view === '3d' && engineViewport.width > 0 && <div className="aquacad-3d-engine-viewport" data-aquacad-3d-viewport="true" ref={hostRef} style={{ position: 'absolute', left: kjdrawViewport.left, top: kjdrawViewport.top, width: kjdrawViewport.width, height: Math.max(0, kjdrawViewport.height - 90), zIndex: 4, pointerEvents: 'auto', overflow: 'hidden', borderRadius: 4, background: '#edf3f1' }} />}
       </div>
       <div className="aquacad-engine-bridge" aria-hidden="true" style={{ position: 'fixed', left: -18000, top: 0, width: 1600, height: 1000, opacity: 0, pointerEvents: 'none', zIndex: -1, overflow: 'hidden' }}>
         {engineWorkspace}
