@@ -238,6 +238,31 @@ describe('AquaCAD staged command interpreter', () => {
   if(result.status==='complete')expect(result.values.width).toBe(-4);
  });
 
+  it('keeps PLINE ARC undo state aligned with vertices and bulges',()=>{
+    let step=advanceAquaCadCommand(beginAquaCadCommand('PLINE'),'0,0');
+    if(step.status!=='prompt')throw new Error('Expected PLINE vertex prompt');
+    step=advanceAquaCadCommand(step.session,'10,0');
+    if(step.status!=='prompt')throw new Error('Expected repeated PLINE vertex prompt');
+    step=advanceAquaCadCommand(step.session,'A');
+    if(step.status!=='prompt')throw new Error('Expected arc through-point prompt');
+    step=advanceAquaCadCommand(step.session,'10,5');
+    if(step.status!=='prompt')throw new Error('Expected arc endpoint prompt');
+    step=advanceAquaCadCommand(step.session,'20,0');
+    if(step.status!=='prompt')throw new Error('Expected PLINE continuation prompt');
+    step=advanceAquaCadCommand(step.session,'U');
+    if(step.status!=='prompt')throw new Error('Expected PLINE undo prompt');
+    expect(step.session.values.vertex).toEqual([{x:10,y:0}]);
+    expect(step.session.values._polylineBulges).toEqual([0]);
+    step=advanceAquaCadCommand(step.session,'A');
+    if(step.status!=='prompt')throw new Error('Expected arc through-point prompt');
+    step=advanceAquaCadCommand(step.session,'UNDO');
+    expect(step).toMatchObject({status:'prompt',session:{prompt:'Specify next vertex or [Arc/Close/Undo]'}});
+    if(step.status==='prompt'){
+      expect(step.session.values._polylineArcStage).toBeUndefined();
+      expect(step.session.values._polylineArcThrough).toBeUndefined();
+    }
+  });
+
   it('supports PLINE ARC segments and preserves their circular bulge', () => {
     let step=advanceAquaCadCommand(beginAquaCadCommand('PLINE'),'0,0');
     if(step.status!=='prompt')throw new Error('Expected PLINE vertex prompt');
