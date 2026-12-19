@@ -475,7 +475,7 @@ function findSnap(svg: SVGSVGElement, cursor: Point2D, shapes: Shape[], enabled:
 
 export default function Cad3DEnginePanel({ projectId, projectName, initialData, gisFeatures = [], linkedEpanetInp = '', linkedEpanetSimulation, linkedEpanetIdMap, linkedEpanetUpdatedAt, linkedEpanetForceSync = false, onSendToEpanet, onSave, onExitWorkspace }: Props) {
   // AquaCAD has one authoritative 2D drafting engine. Legacy URL overrides are ignored.
-  const cadEngineMode = 'occt' as const;
+  const cadEngineMode: string = 'occt';
   const [cadcraftReady, setCadcraftReady] = useState(false);
   const [cadcraftDrawing, setCadcraftDrawing] = useState<{name:string;bytesBase64:string}|null>(() => initialData?.cadcraftDrawing || null);
   const cadcraftDrawingRef = useRef<{name:string;bytesBase64:string}|null>(initialData?.cadcraftDrawing || null);
@@ -745,9 +745,8 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
   const [shellMenu, setShellMenu] = useState<{ items: string[]; left: number; top: number } | null>(null);
 
   useEffect(() => {
-    // CADCraft is the active 2D engine by default. Do not initialize the
-    // fallback KJDraw document unless the user explicitly selects KJDraw;
-    // starting both engines needlessly competes for CPU and delays readiness.
+    // OCCT is the sole active 2D engine. Do not initialize legacy KJDraw;
+    // starting inactive engines needlessly competes for CPU and delays readiness.
     if (cadEngineMode !== 'kjdraw') return;
     let active = true;
     const loadKJDraw = async () => {
@@ -2289,7 +2288,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
   }
 
   async function saveDrawing(occtDocumentStore?: Occt2DDocumentStore) {
-    // OCCT owns the default 2D geometry; CADCraft and KJDraw remain explicit comparison modes.
+    // OCCT exclusively owns active 2D geometry; legacy engine documents are not initialized.
     const liveDocument = cadEngineMode === 'kjdraw' ? (kjdrawEditorRef.current?.document ?? kjdrawProject?.document) : null;
     // In OCCT mode the viewport commits geometry synchronously to its document
     // transaction before React's parent setShapes state update is flushed.
