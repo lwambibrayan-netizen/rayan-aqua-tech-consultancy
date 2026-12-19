@@ -53,6 +53,52 @@ export function rectangularArrayDraftEntities(entities:readonly DraftEntity[],id
   }
   return output;
 }
+
+type DraftSegment=Readonly<{a:DraftPoint;b:DraftPoint;index:number;t0:number;t1:number;bulge:number}>;
+function polylineSegments(entity:DraftEntity,arcSteps=48):DraftSegment[]{
+ if(entity.type==='line')return [{a:entity.points[0],b:entity.points[1],index:0,t0:0,t1:1,bulge:0}];
+ if(entity.type!=='polyline')return [];
+ const count=entity.closed?entity.points.length:entity.points.length-1,result:DraftSegment[]=[];
+ for(let index=0;index<count;index++){
+  const a=entity.points[index],b=entity.points[(index+1)%entity.points.length],bulge=entity.bulges?.[index]??0;
+  if(Math.abs(bulge)<1e-12){result.push({a,b,index,t0:0,t1:1,bulge:0});continue;}
+  const dx=b.x-a.x,dy=b.y-a.y,chord=Math.hypot(dx,dy),offset=chord*(1-bulge*bulge)/(4*bulge),mid=point((a.x+b.x)/2,(a.y+b.y)/2);
+  const center=point(mid.x-dy/chord*offset,mid.y+dx/chord*offset),radius=chord*(1+bulge*bulge)/(4*Math.abs(bulge));
+  const start=Math.atan2(a.y-center.y,a.x-center.x),sweep=4*Math.atan(bulge),steps=Math.max(4,Math.ceil(Math.abs(sweep)/(Math.PI/arcSteps)));
+  let previous=a;
+  for(let step=1;step<=steps;step++){
+   const t=step/steps,angle=start+sweep*t,next=step===steps?b:point(center.x+radius*Math.cos(angle),center.y+radius*Math.sin(angle));
+   result.push({a:previous,b:next,index,t0:(step-1)/steps,t1:t,bulge});previous=next;
+  }
+ }
+ return result;
+}
+function pointSegmentParameter(p:DraftPoint,a:DraftPoint,b:DraftPoint):number{
+ const dx=b.x-a.x,dy=b.y-a.y,l2=dx*dx+dy*dy;
+ return l2<=1e-24?0:Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/l2));
+}
+function splitBulge(bulge:number,t:number):[number,number]{
+ if(Math.abs(bulge)<1e-12)return[0,0];
+ const angle=4*Math.atan(bulge);
+ return [Math.tan(angle*t/4),Math.tan(angle*(1-t)/4)];
+}
+function pointOnBulge(a:DraftPoint,b:DraftPoint,bulge:number,t:number):DraftPoint{
+ if(Math.abs(bulge)<1e-12)return point(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t);
+ const dx=b.x-a.x,dy=b.y-a.y,chord=Math.hypot(dx,dy),offset=chord*(1-bulge*bulge)/(4*bulge),mid=point((a.x+b.x)/2,(a.y+b.y)/2);
+ const center=point(mid.x-dy/chord*offset,mid.y+dx/chord*offset),radius=chord*(1+bulge*bulge)/(4*Math.abs(bulge)),start=Math.atan2(a.y-center.y,a.x-center.x),angle=start+4*Math.atan(bulge)*t;
+ return point(center.x+radius*Math.cos(angle),center.y+radius*Math.sin(angle));
+}
+function curvePointAt(entity:DraftEntity,index:number,t:number):DraftPoint{
+ const a=entity.points[index],b=entity.points[(index+1)%entity.points.length],bulge=entity.type==='polyline'?(entity.bulges?.[index]??0):0;
+ return pointOnBulge(a,b,bulge,t);
+}
+function curveTangentAt(entity:DraftEntity,index:number,t:number):DraftPoint{
+ const a=entity.points[index],b=entity.points[(index+1)%entity.points.length],bulge=entity.type==='polyline'?(entity.bulges?.[index]??0):0;
+ if(Math.abs(bulge)<1e-12){const length=Math.hypot(b.x-a.x,b.y-a.y)||1;return point((b.x-a.x)/length,(b.y-a.y)/length);}
+ const p=pointOnBulge(a,b,bulge,t),dx=b.x-a.x,dy=b.y-a.y,chord=Math.hypot(dx,dy),offset=chord*(1-bulge*bulge)/(4*bulge),mid=point((a.x+b.x)/2,(a.y+b.y)/2),center=point(mid.x-dy/chord*offset,mid.y+dx/chord*offset);
+ const angle=Math.atan2(p.y-center.y,p.x-center.x)+(bulge>0?Math.PI/2:-Math.PI/2);
+ return point(Math.cos(angle),Math.sin(angle));
+}
 function lineEndpoints(e:DraftEntity):readonly [DraftPoint,DraftPoint]|null{
   if(e.type==='line'&&e.points.length===2)return [e.points[0],e.points[1]];
   return null;
@@ -68,7 +114,25 @@ export function offsetDraftLine(entity:DraftEntity,distance:number,side:DraftPoi
     if(nextRadius<=1e-12)throw new Error('Offset distance would collapse the circle.');
     return {...clone(entity),id:createId(),radius:nextRadius};
   }
-  const ends=lineEndpoints(entity);if(!ends)throw new Error('Offset currently supports straight lines and circles.');
+  if(entity.type==='polyline'){
+   if(entity.closed)throw new Error('OFFSET currently supports open polylines; closed offset requires a region operation.');
+   if(entity.points.length<2)throw new Error('Cannot offset a polyline with fewer than two vertices.');
+   const segments=polylineSegments(entity,96),first=segments[0],probe=point((first.a.x+first.b.x)/2,(first.a.y+first.b.y)/2),tangent=curveTangentAt(entity,first.index,(first.t0+first.t1)/2),normal=point(-tangent.y,tangent.x),sideSign=(side.x-probe.x)*normal.x+(side.y-probe.y)*normal.y>=0?1:-1;
+   const shifted=segments.map(segment=>{
+    const mid=point((segment.a.x+segment.b.x)/2,(segment.a.y+segment.b.y)/2),tan=curveTangentAt(entity,segment.index,(segment.t0+segment.t1)/2),n=point(-tan.y,tan.x);
+    const sign=sideSign;
+    return {a:point(segment.a.x+n.x*distance*sign,segment.a.y+n.y*distance*sign),b:point(segment.b.x+n.x*distance*sign,segment.b.y+n.y*distance*sign)};
+   });
+   const output=[shifted[0].a];
+   for(let i=0;i<shifted.length-1;i++){
+    const prev=shifted[i],next=shifted[i+1],hit=intersectionPoint(prev.a,prev.b,next.a,next.b,false);
+    const join=hit??point((prev.b.x+next.a.x)/2,(prev.b.y+next.a.y)/2);
+    output.push(join);
+   }
+   output.push(shifted[shifted.length-1].b);
+   return {id:createId(),type:'polyline',points:output,bulges:Array(output.length-1).fill(0),layer:entity.layer};
+  }
+  const ends=lineEndpoints(entity);if(!ends)throw new Error('OFFSET supports straight lines, circles and open polylines.');
   const [a,b]=ends,dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(len<=1e-12)throw new Error('Cannot offset a zero-length line.');
   const nx=-dy/len,ny=dx/len,mid=point((a.x+b.x)/2,(a.y+b.y)/2),sign=(side.x-mid.x)*nx+(side.y-mid.y)*ny>=0?1:-1;
   return {id:createId(),type:'line',points:[point(a.x+nx*distance*sign,a.y+ny*distance*sign),point(b.x+nx*distance*sign,b.y+ny*distance*sign)],layer:entity.layer};
@@ -79,15 +143,31 @@ function intersectionPoint(a:DraftPoint,b:DraftPoint,c:DraftPoint,d:DraftPoint,s
   if(segmentsOnly&&(t<0||t>1||u<0||u>1))return null;return point(a.x+t*rx,a.y+t*ry);
 }
 export function trimDraftLine(target:DraftEntity,boundary:DraftEntity,pick:DraftPoint):DraftEntity|null{
-  const t=lineEndpoints(target),b=lineEndpoints(boundary);if(!t||!b)throw new Error('Trim requires straight line entities.');
-  const hit=intersectionPoint(t[0],t[1],b[0],b[1]);if(!hit)return clone(target);
-  // AutoCAD TRIM removes the side under the pick cursor and keeps the
-  // opposite side. The old implementation retained the picked side, which
-  // made a click on the left segment trim the right segment instead.
-  const removeStart=Math.hypot(pick.x-t[0].x,pick.y-t[0].y)<Math.hypot(pick.x-t[1].x,pick.y-t[1].y);
-  const keepPoint:DraftPoint=removeStart?t[1]:t[0];
-  if(Math.hypot(keepPoint.x-hit.x,keepPoint.y-hit.y)<=1e-12)return null;
-  return {...clone(target),points:removeStart?[hit,keepPoint]:[keepPoint,hit]};
+ if((target.type!=='line'&&target.type!=='polyline')||(boundary.type!=='line'&&boundary.type!=='polyline'))throw new Error('TRIM supports line and polyline cutting/target entities.');
+ assertVector(pick);
+ const targetSegments=polylineSegments(target),boundarySegments=polylineSegments(boundary);
+ const candidates:{segment:DraftSegment;hit:DraftPoint;distance:number;localT:number}[]=[];
+ for(const segment of targetSegments)for(const cutter of boundarySegments){
+  const hit=intersectionPoint(segment.a,segment.b,cutter.a,cutter.b);if(!hit)continue;
+  const localT=pointSegmentParameter(hit,segment.a,segment.b),distance=Math.hypot(pick.x-(segment.a.x+(segment.b.x-segment.a.x)*localT),pick.y-(segment.a.y+(segment.b.y-segment.a.y)*localT));
+  candidates.push({segment,hit,distance,localT});
+ }
+ if(!candidates.length)return clone(target);
+ const chosen=[...candidates].sort((a,b)=>a.distance-b.distance)[0],index=chosen.segment.index;
+ if(target.type==='line'){
+  const [a,b]=target.points,removeStart=Math.hypot(pick.x-a.x,pick.y-a.y)<Math.hypot(pick.x-b.x,pick.y-b.y),keep=removeStart?b:a;
+  if(Math.hypot(keep.x-chosen.hit.x,keep.y-chosen.hit.y)<=1e-12)return null;
+  return {...clone(target),points:removeStart?[chosen.hit,keep]:[keep,chosen.hit]};
+ }
+ if(target.closed)throw new Error('TRIM on closed polylines is not yet supported; use an open polyline or explode the closed boundary.');
+ const a=target.points[index],b=target.points[index+1],bulge=target.bulges?.[index]??0;
+ const approximateT=chosen.segment.t0+(chosen.segment.t1-chosen.segment.t0)*chosen.localT;
+ const t=chosen.segment.t1-chosen.segment.t0>1e-12?approximateT:chosen.localT;
+ const removeStart=Math.hypot(pick.x,a.x,pick.y-a.y)<Math.hypot(pick.x-b.x,pick.y-b.y);
+ const [firstBulge,secondBulge]=splitBulge(bulge,t),points=[...target.points],bulges=[...(target.bulges??Array(target.points.length-1).fill(0))];
+ if(removeStart){points[index]=chosen.hit;bulges[index]=secondBulge;}
+ else {points[index+1]=chosen.hit;bulges[index]=firstBulge;}
+ return {...clone(target),points,bulges};
 }
 export function extendDraftLine(target:DraftEntity,boundary:DraftEntity,pick:DraftPoint):DraftEntity{
   const t=lineEndpoints(target),b=lineEndpoints(boundary);if(!t||!b)throw new Error('Extend requires straight line entities.');
@@ -108,13 +188,35 @@ export function extendDraftLine(target:DraftEntity,boundary:DraftEntity,pick:Dra
 // endpoint pick. Choose the endpoint nearest the infinite-line intersection
 // so reversed line direction cannot cause the wrong end to be extended.
 export function extendDraftLineToBoundary(target:DraftEntity,boundary:DraftEntity):DraftEntity{
-  const t=lineEndpoints(target),b=lineEndpoints(boundary);
-  if(!t||!b)throw new Error('Extend requires straight line entities.');
-  const hit=intersectionPoint(t[0],t[1],b[0],b[1],false);
-  if(!hit)return clone(target);
-  const [start,end]=t;
-  const pick=Math.hypot(hit.x-start.x,hit.y-start.y)<=Math.hypot(hit.x-end.x,hit.y-end.y)?start:end;
-  return extendDraftLine(target,boundary,pick);
+ if((target.type!=='line'&&target.type!=='polyline')||(boundary.type!=='line'&&boundary.type!=='polyline'))throw new Error('EXTEND supports line and polyline boundary/target entities.');
+ const targetSegments=polylineSegments(target),boundarySegments=polylineSegments(boundary);
+ const endpoints=target.type==='line'?[0,1]:target.closed?[]:[0,target.points.length-1];
+ if(!endpoints.length)throw new Error('EXTEND requires an open line or polyline target.');
+ let best:{index:number;atStart:boolean;hit:DraftPoint;distance:number}|null=null;
+ for(const atStart of [true,false]){
+  const index=atStart?0:target.points.length-2,seg=targetSegments.find(s=>s.index===index&&(atStart?s.t0===0:s.t1===1));
+  if(!seg)continue;
+  const endpoint=atStart?seg.a:seg.b,neighbor=atStart?seg.b:seg.a,dx=endpoint.x-neighbor.x,dy=endpoint.y-neighbor.y;
+  for(const cutter of boundarySegments){
+   const hit=intersectionPoint(neighbor,point(endpoint.x+dx*100000,endpoint.y+dy*100000),cutter.a,cutter.b,false);
+   if(!hit)continue;
+   const distance=Math.hypot(hit.x-endpoint.x,hit.y-endpoint.y);
+   if(distance<=1e-9)continue;
+   if(!best||distance<best.distance)best={index,atStart,hit,distance};
+  }
+ }
+ if(!best)return clone(target);
+ if(target.type==='line')return {...clone(target),points:best.atStart?[best.hit,target.points[1]]:[target.points[0],best.hit]};
+ const points=[...target.points],bulges=[...(target.bulges??Array(target.points.length-1).fill(0))];
+ const index=best.index,oldBulge=bulges[index]??0;
+ if(Math.abs(oldBulge)>1e-12){
+  const endpoint=best.atStart?target.points[0]:target.points[target.points.length-1],neighbor=best.atStart?target.points[1]:target.points[target.points.length-2];
+  const t=curveTangentAt(target,index,best.atStart?0:1),delta=point(best.hit.x-endpoint.x,best.hit.y-endpoint.y);
+  if(Math.abs(t.x*delta.y-t.y*delta.x)>1e-5*Math.max(1,best.distance))throw new Error('EXTEND arc endpoint must remain tangent to the existing circular segment.');
+ }
+ if(best.atStart){points[0]=best.hit;bulges[index]=oldBulge;}
+ else {points[points.length-1]=best.hit;bulges[index]=oldBulge;}
+ return {...clone(target),points,bulges};
 }
 export function polarArrayDraftEntities(
   entities:readonly DraftEntity[],ids:readonly string[],center:DraftPoint,count:number,totalAngleDegrees:number,createId:()=>string,
@@ -265,38 +367,56 @@ export function eraseDraftEntities(entities:readonly DraftEntity[],ids:readonly 
 
 /** Extend the terminal end of a straight line by a signed model-space distance. */
 export function lengthenDraftLine(entity:DraftEntity,distance:number):DraftEntity{
-  if(entity.type!=='line'||entity.points.length!==2)throw new Error('LENGTHEN currently requires one straight line.');
-  if(!Number.isFinite(distance)||Math.abs(distance)<=1e-12)throw new Error('LENGTHEN distance must be finite and non-zero.');
-  const [start,end]=entity.points,dx=end.x-start.x,dy=end.y-start.y,length=Math.hypot(dx,dy);
-  if(length<=1e-12)throw new Error('Cannot lengthen a zero-length line.');
-  const nextLength=length+distance;
-  if(nextLength<=1e-12)throw new Error('LENGTHEN would collapse or reverse the line.');
-  return {...clone(entity),points:[{...start},{x:start.x+dx/length*nextLength,y:start.y+dy/length*nextLength}]};
+ if((entity.type!=='line'&&entity.type!=='polyline')||(entity.type==='polyline'&&entity.closed))throw new Error('LENGTHEN requires an open line or polyline.');
+ if(!Number.isFinite(distance)||Math.abs(distance)<=1e-12)throw new Error('LENGTHEN distance must be finite and non-zero.');
+ const points=[...entity.points],bulges=entity.type==='polyline'?[...(entity.bulges??Array(points.length-1).fill(0))]:undefined,index=points.length-2,start=points[index],end=points[index+1],bulge=bulges?.[index]??0;
+ if(Math.abs(bulge)>1e-12){
+  const chord=Math.hypot(end.x-start.x,end.y-start.y),offset=chord*(1-bulge*bulge)/(4*bulge),mid=point((start.x+end.x)/2,(start.y+end.y)/2),center=point(mid.x-(end.y-start.y)/chord*offset,mid.y+(end.x-start.x)/chord*offset),radius=chord*(1+bulge*bulge)/(4*Math.abs(bulge)),sweep=4*Math.atan(bulge),angle=Math.atan2(end.y-center.y,end.x-center.x),delta=distance/radius*Math.sign(sweep),nextSweep=sweep+delta;
+  if(Math.abs(nextSweep)>=Math.PI*2-1e-8||Math.abs(nextSweep)<=1e-8)throw new Error('LENGTHEN would collapse or create a full-circle segment.');
+  points[index+1]=point(center.x+radius*Math.cos(angle+delta),center.y+radius*Math.sin(angle+delta));bulges![index]=Math.tan(nextSweep/4);
+  return {...clone(entity),points,bulges};
+ }
+ const dx=end.x-start.x,dy=end.y-start.y,length=Math.hypot(dx,dy),nextLength=length+distance;
+ if(length<=1e-12)throw new Error('Cannot lengthen a zero-length segment.');
+ if(nextLength<=1e-12)throw new Error('LENGTHEN would collapse or reverse the segment.');
+ points[index+1]=point(start.x+dx/length*nextLength,start.y+dy/length*nextLength);
+ return {...clone(entity),points,...(bulges?{bulges}:{})};
 }
 
 /** Break a straight line between two picked points, retaining both outside pieces. */
-export function breakDraftLine(
-  entities:readonly DraftEntity[],id:string,first:DraftPoint,second:DraftPoint,createId:()=>string,tolerance=1e-6,
-):DraftEntity[]{
-  assertVector(first);assertVector(second);
-  const source=entities.find(entity=>entity.id===id);
-  if(!source||source.type!=='line'||source.points.length!==2)throw new Error('BREAK currently requires one straight line.');
-  const [a,b]=source.points,dx=b.x-a.x,dy=b.y-a.y,length2=dx*dx+dy*dy;
-  if(length2<=1e-24)throw new Error('Cannot break a zero-length line.');
-  const project=(p:DraftPoint)=>{
-    const t=((p.x-a.x)*dx+(p.y-a.y)*dy)/length2;
-    const q={x:a.x+t*dx,y:a.y+t*dy};
-    if(t<=0||t>=1||Math.hypot(q.x-p.x,q.y-p.y)>tolerance)throw new Error('BREAK points must lie on the interior of the selected line.');
-    return {t,point:q};
-  };
-  const p1=project(first),p2=project(second);
-  if(Math.abs(p1.t-p2.t)<=1e-10)throw new Error('BREAK points must be different.');
-  const [left,right]=p1.t<p2.t?[p1,p2]:[p2,p1];
-  const pieces:DraftEntity[]=[];
-  if(left.t>1e-10)pieces.push({...clone(source),points:[{...a},left.point]});
-  if(right.t<1-1e-10)pieces.push({...clone(source),id:createId(),points:[right.point,{...b}]});
-  if(!pieces.length)throw new Error('BREAK would remove the entire line.');
-  return entities.flatMap(entity=>entity.id===id?pieces:[clone(entity)]);
+export function breakDraftLine(entities:readonly DraftEntity[],id:string,first:DraftPoint,second:DraftPoint,createId:()=>string,tolerance=1e-6):DraftEntity[]{
+ assertVector(first);assertVector(second);
+ const source=entities.find(entity=>entity.id===id);
+ if(!source||(source.type!=='line'&&source.type!=='polyline')||(source.type==='polyline'&&source.closed))throw new Error('BREAK requires an open line or polyline.');
+ const project=(p:DraftPoint)=>{
+  const segments=polylineSegments(source,128);let best:{index:number;t:number;point:DraftPoint;distance:number}|null=null;
+  for(const segment of segments){const local=pointSegmentParameter(p,segment.a,segment.b),q=point(segment.a.x+(segment.b.x-segment.a.x)*local,segment.a.y+(segment.b.y-segment.a.y)*local),distance=Math.hypot(q.x-p.x,q.y-p.y);
+   if(!best||distance<best.distance){const t=segment.t0+(segment.t1-segment.t0)*local;best={index:segment.index,t,point:q,distance};}}
+  if(!best||best.distance>tolerance||best.t<=1e-9||best.t>=1-1e-9&&best.index===source.points.length-2)throw new Error('BREAK points must lie on the interior of the selected line or polyline.');
+  return best;
+ };
+ const p1=project(first),p2=project(second);
+ const pathPosition=(p:{index:number;t:number})=>p.index+p.t;
+ if(Math.abs(pathPosition(p1)-pathPosition(p2))<=1e-9)throw new Error('BREAK points must be different.');
+ const [left,right]=pathPosition(p1)<pathPosition(p2)?[p1,p2]:[p2,p1];
+ const points=source.points,bulges=source.type==='polyline'?(source.bulges??Array(points.length-1).fill(0)):[0];
+ const makePiece=(from:{index:number;t:number;point:DraftPoint},to:{index:number;t:number;point:DraftPoint},pieceId:string):DraftEntity|null=>{
+  const out=[from.point],outBulges:number[]=[];
+  if(from.index===to.index){const split=splitBulge(bulges[from.index]??0,to.t-from.t);out.push(to.point);outBulges.push(split[0]);}
+  else{
+   const firstSplit=splitBulge(bulges[from.index]??0,from.t);outBulges.push(firstSplit[1]);out.push(...points.slice(from.index+1,to.index+1));
+   for(let i=from.index+1;i<to.index;i++)outBulges.push(bulges[i]??0);
+   const lastSplit=splitBulge(bulges[to.index]??0,to.t);outBulges.push(lastSplit[0]);out.push(to.point);
+  }
+  if(out.length<2)return null;
+  return {...clone(source),id:pieceId,points:out,...(source.type==='polyline'?{bulges:outBulges}:{})};
+ };
+ const pieces:DraftEntity[]=[];
+ const firstPiece=makePiece({index:0,t:0,point:points[0]},left,source.id);
+ const secondPiece=makePiece(right,{index:points.length-2,t:1,point:points[points.length-1]},createId());
+ if(firstPiece)pieces.push(firstPiece);if(secondPiece)pieces.push(secondPiece);
+ if(!pieces.length)throw new Error('BREAK would remove the entire entity.');
+ return entities.flatMap(entity=>entity.id===id?pieces:[clone(entity)]);
 }
 
 /** Align selected geometry from a two-point source vector to a two-point target vector. */
