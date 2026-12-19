@@ -893,8 +893,8 @@ test('advanced CAD command groups expose block, standards, inquiry, exchange and
     await expect(shell.getByRole('button', { name: tool }).first()).toBeVisible();
   }
   await shell.getByRole('tab', { name: 'Output' }).click();
-  await expect(shell.getByRole('button', { name: 'Plot' })).toBeVisible();
-  await expect(shell.getByRole('button', { name: 'Export' })).toBeVisible();
+  await expect(shell.getByRole('button', { name: 'Plot' }).first()).toBeVisible();
+  await expect(shell.getByRole('button', { name: 'Export' }).first()).toBeVisible();
 });
 
 test('Measure inquiry exposes the volume measurement command in the OCCT shell', async ({ page }) => {
