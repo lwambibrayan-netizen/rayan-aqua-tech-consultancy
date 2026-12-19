@@ -16,6 +16,7 @@ import { filletPolylineCorner, chamferPolylineCorner } from './cad-editing';
 import { cadLayerDashPattern, cadLayerOpacity, cadLayerStrokeWidth } from './occt-cad-layer-rendering';
 import { clientToCanvas, adaptiveGrid, canvasToWorld, constrainPoint, findObjectSnap, fitViewToShapes, parseDynamicInput, selectAtCanvasPoint, selectAtPoint, selectByCanvasWindow, selectByFence, selectByLasso, selectByWindow, worldToCanvas, zoomAt, type CanvasShape } from './occt-cad-canvas-core';
 import { getEntityGrips, applyEntityGrip, type CadGrip } from './occt-cad-grips';
+import { convertCadInputToMetres } from './cad-command-input';
 import { createDefaultCadPaperLayout, renderCadLayoutSvg, renderCadLayoutPdf, type CadPlotEntity } from './occt-cad-plotting';
 import { fitViewportScale } from './cad-paper-space';
 import { upsertPaperLayout, createPlotSettings, DEFAULT_CAD_DIMENSION_STYLE, DEFAULT_CAD_UNITS_SETTINGS, attachExternalReference, detachExternalReference, setExternalReferenceState, removePaperLayout, solveCadConstraints, type CadConstraint, type CadConstraintPoint, type CadXref, type CadPaperLayout } from './occt-cad-document-services';
@@ -90,18 +91,7 @@ function applyDocumentConstraints(shapes:readonly Shape[],constraints:readonly C
  return shapes.map(shape=>{const radius=radiusLookup.get(shape.id+':0');return {...shape,points:shape.points.map((point,index)=>lookup.get(shape.id+':'+index)??point),...(shape.type==='circle'&&radius!==undefined?{radius}:{})};});
 }
 function cadUnitFactor(unit:'m'|'mm'|'cm'|'ft'):number{return unit==='mm'?0.001:unit==='cm'?0.01:unit==='ft'?0.3048:1;}
-function convertCadInputToMetres(raw:string,kind:string,factor:number):string{
- if(factor===1)return raw;
- const numeric='[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?';
- if(kind==='distance'&&new RegExp('^'+numeric+'$').test(raw.trim()))return String(Number(raw)*factor);
- if(kind==='point'){
-  const cartesian=new RegExp('^(@?)('+numeric+'),('+numeric+')$').exec(raw.trim());
-  if(cartesian)return (cartesian[1]??'')+(Number(cartesian[2])*factor)+','+(Number(cartesian[3])*factor);
-  const polar=new RegExp('^@('+numeric+')<('+numeric+')$').exec(raw.trim());
-  if(polar)return '@'+(Number(polar[1])*factor)+'<'+polar[2];
- }
- return raw;
-}
+
 
 function toCadPlotEntities(shapes:readonly Shape[]):CadPlotEntity[]{
  return shapes.filter(shape=>!shape.id.startsWith('water-')).flatMap<CadPlotEntity>(shape=>{
