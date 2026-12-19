@@ -2643,8 +2643,9 @@ test('EPANET Send to AquaCAD transfers network geometry, hydraulic properties an
   await expect(page.locator('.aquacad-standalone-workspace')).toBeVisible({ timeout: 30_000 });
   const shell = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
   const viewport = shell.locator('#vp [data-aquacad-occt-viewport="true"]');
-  const shellDocument = shell.locator('.aquacad-shell');
-  const syncStatus = shellDocument.getByText(/Synchronized saved EPANET network into CAD/);
+  // The status strip is a sibling of .aquacad-shell in the iframe document,
+  // so scope the confirmation to the iframe rather than the shell root.
+  const syncStatus = shell.getByText(/Synchronized saved EPANET network into CAD/);
   await expect(viewport).toContainText('OCCT kernel ready', { timeout: 90_000 });
   // The sync confirmation is in the shell's bottom status strip, not the canvas.
   await expect(syncStatus).toContainText(/3 network objects and \d+ hydraulic result timestep/,{timeout:30_000});
