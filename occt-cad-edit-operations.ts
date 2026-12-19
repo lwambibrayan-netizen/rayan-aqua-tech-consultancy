@@ -299,7 +299,6 @@ export function trimDraftLine(target:DraftEntity,boundary:DraftEntity,pick:Draft
  if(target.type==='rect')target=rectangleAsClosedPolyline(target);
  if(boundary.type==='circle')boundary=circleAsClosedPolyline(boundary);
  if(boundary.type==='rect')boundary=rectangleAsClosedPolyline(boundary);
- if(boundary.type==='rect')boundary=rectangleAsClosedPolyline(boundary);
  if((target.type!=='line'&&target.type!=='polyline')||(boundary.type!=='line'&&boundary.type!=='polyline'))throw new Error('TRIM supports line and polyline cutting/target entities.');
  assertVector(pick);
  const targetSegments=polylineSegments(target),boundarySegments=polylineSegments(boundary);
@@ -361,6 +360,7 @@ export function extendDraftLine(target:DraftEntity,boundary:DraftEntity,pick:Dra
 // so reversed line direction cannot cause the wrong end to be extended.
 export function extendDraftLineToBoundary(target:DraftEntity,boundary:DraftEntity):DraftEntity{
  if(boundary.type==='circle')boundary=circleAsClosedPolyline(boundary);
+ if(boundary.type==='rect')boundary=rectangleAsClosedPolyline(boundary);
  if((target.type!=='line'&&target.type!=='polyline')||(boundary.type!=='line'&&boundary.type!=='polyline'))throw new Error('EXTEND supports line and polyline boundary/target entities.');
  const targetSegments=polylineSegments(target),boundarySegments=polylineSegments(boundary);
  if(target.type==='polyline'&&target.closed)throw new Error('EXTEND requires an open line or polyline target.');
