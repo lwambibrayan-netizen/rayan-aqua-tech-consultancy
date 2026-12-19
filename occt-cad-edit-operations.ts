@@ -104,6 +104,19 @@ function circleSegmentIntersections(center:DraftPoint,radius:number,a:DraftPoint
  const root=Math.sqrt(Math.max(0,disc)),ts=[(-B-root)/(2*A),(-B+root)/(2*A)];
  return ts.filter((t,index)=>t>=-1e-9&&t<=1+1e-9&&(index===0||Math.abs(t-ts[0])>1e-9)).map(t=>point(a.x+dx*t,a.y+dy*t));
 }
+function projectPointToCurveSegment(entity:DraftEntity,index:number,p:DraftPoint):{t:number;point:DraftPoint;distance:number}{
+ const a=entity.points[index],b=entity.points[(index+1)%entity.points.length],bulge=entity.type==='polyline'?(entity.bulges?.[index]??0):0;
+ if(Math.abs(bulge)<1e-12){
+  const t=pointSegmentParameter(p,a,b),q=point(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t);
+  return {t,point:q,distance:Math.hypot(p.x-q.x,p.y-q.y)};
+ }
+ const arc=bulgeCircle(a,b,bulge),dx=p.x-arc.center.x,dy=p.y-arc.center.y,radial=Math.hypot(dx,dy);
+ if(radial<=1e-12)return {t:0,point:a,distance:arc.radius};
+ const angle=Math.atan2(dy,dx),delta=directedAngleDelta(arc.startAngle,angle,Math.sign(arc.sweep)),t=Math.max(0,Math.min(1,delta/Math.abs(arc.sweep)));
+ const q=point(arc.center.x+arc.radius*Math.cos(angle),arc.center.y+arc.radius*Math.sin(angle));
+ const within=delta<=Math.abs(arc.sweep)+1e-8;
+ return {t,point:within?q:(Math.hypot(p.x-a.x,p.y-a.y)<=Math.hypot(p.x-b.x,p.y-b.y)?a:b),distance:within?Math.abs(radial-arc.radius):Math.min(Math.hypot(p.x-a.x,p.y-a.y),Math.hypot(p.x-b.x,p.y-b.y))};
+}
 function directedAngleDelta(from:number,to:number,direction:number):number{
  let delta=(to-from)*direction;
  while(delta<0)delta+=Math.PI*2;
@@ -416,10 +429,12 @@ export function breakDraftLine(entities:readonly DraftEntity[],id:string,first:D
  const source=entities.find(entity=>entity.id===id);
  if(!source||(source.type!=='line'&&source.type!=='polyline')||(source.type==='polyline'&&source.closed))throw new Error('BREAK requires an open line or polyline.');
  const project=(p:DraftPoint)=>{
-  const segments=polylineSegments(source,128);let best:{index:number;t:number;point:DraftPoint;distance:number}|null=null;
-  for(const segment of segments){const local=pointSegmentParameter(p,segment.a,segment.b),q=point(segment.a.x+(segment.b.x-segment.a.x)*local,segment.a.y+(segment.b.y-segment.a.y)*local),distance=Math.hypot(q.x-p.x,q.y-p.y);
-   if(!best||distance<best.distance){const t=segment.t0+(segment.t1-segment.t0)*local;best={index:segment.index,t,point:q,distance};}}
-  if(!best||best.distance>tolerance||best.t<=1e-9||best.t>=1-1e-9&&best.index===source.points.length-2)throw new Error('BREAK points must lie on the interior of the selected line or polyline.');
+  let best:{index:number;t:number;point:DraftPoint;distance:number}|null=null;
+  for(let index=0;index<source.points.length-1;index++){
+   const hit=projectPointToCurveSegment(source,index,p);
+   if(!best||hit.distance<best.distance)best={index,t:hit.t,point:hit.point,distance:hit.distance};
+  }
+  if(!best||best.distance>tolerance||best.t<=1e-9&&best.index===0||best.t>=1-1e-9&&best.index===source.points.length-2)throw new Error('BREAK points must lie on the interior of the selected line or polyline.');
   return best;
  };
  const p1=project(first),p2=project(second);
