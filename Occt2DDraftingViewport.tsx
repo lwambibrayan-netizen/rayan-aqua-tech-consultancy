@@ -129,7 +129,7 @@ function toCadPlotEntities(shapes:readonly Shape[]):CadPlotEntity[]{
   if(shape.type==='circle')return[{id:shape.id,type:'circle' as const,points:[shape.points[0]],radius:shape.radius??0.01,layer:shape.layer,...(shape.hatch?{hatch:shape.hatch}:{})}];
   if(shape.type==='rect')return[{id:shape.id,type:'rect' as const,points:[shape.points[0],shape.points[1]] as const,layer:shape.layer,...(shape.hatch?{hatch:shape.hatch}:{})}];
   if(shape.type==='line')return[{id:shape.id,type:'line' as const,points:[shape.points[0],shape.points[1]] as const,layer:shape.layer}];
-  return[{id:shape.id,type:'polyline' as const,points:shape.points,closed:shape.closed,layer:shape.layer,...(shape.hatch?{hatch:shape.hatch}:{})}];
+  return[{id:shape.id,type:'polyline' as const,points:shape.points,closed:shape.closed,bulges:shape.bulges,layer:shape.layer,...(shape.hatch?{hatch:shape.hatch}:{})}];
  });
 }
 
