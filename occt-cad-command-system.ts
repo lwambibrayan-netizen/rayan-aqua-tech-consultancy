@@ -214,7 +214,7 @@ export function advanceAquaCadCommand(session:AquaCadCommandSession, raw:string)
       const circlePoints = [...previous, resolvedPoint];
       const required = mode === '2P' ? 2 : 3;
       if (circlePoints.length < required) {
-        const prompt = mode === '2P' ? 'Specify second endpoint of circle diameter' : 'Specify second point on circle';
+        const prompt = mode === '2P' ? 'Specify second endpoint of circle diameter' : circlePoints.length===1 ? 'Specify second point on circle' : 'Specify third point on circle';
         return {status:'prompt',session:{...session,values:{...session.values,_circlePoints:circlePoints},prompt}};
       }
       if (mode === '3P') {
