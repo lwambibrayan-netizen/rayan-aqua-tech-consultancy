@@ -56,10 +56,37 @@ export async function createOcctCylinder(radiusM:number,heightM:number):Promise<
   return (await getOcctWorker()).makeCylinder(toKernelLength(radiusM),toKernelLength(heightM));
 }
 export async function combineOcctShapes(operation:'fuse'|'cut'|'common',a:ShapeHandle,b:ShapeHandle):Promise<ShapeHandle> {
-  const kernel=await getOcctWorker();
-  if(operation==='fuse')return kernel.fuse(a,b);
-  if(operation==='cut')return kernel.cut(a,b);
-  return kernel.common(a,b);
+  const worker=await getOcctWorker(),kernel=worker.kernel;
+  if(operation==='cut'&&(await inspectOcctShape(a)).type.toLowerCase()==='compound') {
+    // Apply the cutter to each constituent solid: the WASM boolean bridge can
+    // stall when a compound is passed as the left operand. Rebuild the result
+    // compound so disconnected assembly members are retained.
+    const sourceSolids=await kernel.getSubShapes(a,'solid');
+    const cutResults:ShapeHandle[]=[];
+    let returned:ShapeHandle|null=null;
+    try {
+      if(!sourceSolids.length)throw new Error('The compound contains no solids to cut.');
+      for(const solid of sourceSolids) {
+        const cutResult=await kernel.cut(solid,b);
+        const info=await inspectOcctShape(cutResult);
+        if(!info.valid) {
+          await releaseOcctShape(cutResult);
+          throw new Error('OpenCascade produced an invalid solid while cutting a compound.');
+        }
+        if(info.solidCount>0&&info.volumeM3>1e-12)cutResults.push(cutResult);
+        else await releaseOcctShape(cutResult);
+      }
+      if(!cutResults.length)throw new Error('The cut removed every solid from the compound.');
+      returned=cutResults.length===1?cutResults[0]:await kernel.makeCompound(cutResults);
+      return returned;
+    } finally {
+      await Promise.all(sourceSolids.map(shape=>releaseOcctShape(shape).catch(()=>undefined)));
+      await Promise.all(cutResults.filter(shape=>shape!==returned).map(shape=>releaseOcctShape(shape).catch(()=>undefined)));
+    }
+  }
+  if(operation==='fuse')return worker.fuse(a,b);
+  if(operation==='cut')return worker.cut(a,b);
+  return worker.common(a,b);
 }
 export async function inspectOcctShape(shape:ShapeHandle):Promise<KernelShapeInfo> {
   const kernel=await getOcctWorker(),proxy=kernel.kernel;

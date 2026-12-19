@@ -131,6 +131,7 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
       featureModelIdsRef.current={a:feature.id,b:null};
       setParametricDocument(nextDocument);setSelectedFeatureId(feature.id);setFeatureEditDraft({});
       await persistModels(result,null,'a',nextDocument);
+      setMessage('OpenCascade '+operation+' completed. Valid OpenCascade '+inspected.type+' · '+inspected.solidCount+' solid(s) · '+inspected.faceCount+' face(s).');
     }catch(error){await releaseOcctShape(result);await showShape(active==='a'?shapeA:shapeB);throw error;}
     await releaseOcctShape(shapeA);await releaseOcctShape(shapeB);
     setShapeA(result);setShapeB(null);setActive('a');

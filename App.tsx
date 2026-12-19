@@ -107,6 +107,7 @@ function App() {
   const [pendingCadInp, setPendingCadInp] = useState('');
   const [pendingCadIdMap, setPendingCadIdMap] = useState<any[]>([]);
   const [cadImportToken, setCadImportToken] = useState(0);
+  const [pendingEpanetTransfer, setPendingEpanetTransfer] = useState<{inp:string;simulation:any;idMap:any[];updatedAt:string}|null>(null);
   const documentLoadRef = useRef(0);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -469,6 +470,7 @@ function App() {
     setPendingCadInp('');
     setPendingCadIdMap([]);
     setCadImportToken(0);
+    setPendingEpanetTransfer(null);
     setHydraulicDoc(null);
     setGisDoc(null);
     setBoqDoc(null);
@@ -502,6 +504,15 @@ function App() {
     setSection('Engineering tools');
     setMobileNav(false);
     setNotice('Opening EPANET with the latest GIS draft features.');
+  }
+
+  async function openCadFromEpanet(transfer: {inp:string;simulation:any;idMap:any[];updatedAt:string}) {
+    if(!activeProject)throw new Error('Choose a project before sending a network to AquaCAD.');
+    if(!transfer.inp.trim())throw new Error('EPANET did not provide a saved INP network for AquaCAD.');
+    setPendingEpanetTransfer(transfer);
+    setNotice('Saved EPANET network and simulation payload handed to AquaCAD.');
+    setSection('CAD & 3D workspace');
+    setMobileNav(false);
   }
 
   function openEpanetFromCad(input: string, idMap: any[] = []) {
@@ -575,13 +586,14 @@ function App() {
               projectName={activeProject.title}
               initialData={drawingDoc?.data}
               gisFeatures={gisDoc?.data?.featureCollection?.features ?? []}
-              linkedEpanetInp={hydraulicDoc?.data?.inp ?? ''}
-              linkedEpanetSimulation={hydraulicDoc?.data?.simulation}
-              linkedEpanetIdMap={hydraulicDoc?.data?.cadIdMap}
-              linkedEpanetUpdatedAt={hydraulicDoc?.data?.generatedAt}
+              linkedEpanetInp={pendingEpanetTransfer?.inp ?? hydraulicDoc?.data?.inp ?? ''}
+              linkedEpanetSimulation={pendingEpanetTransfer?.simulation ?? hydraulicDoc?.data?.simulation}
+              linkedEpanetIdMap={pendingEpanetTransfer?.idMap ?? hydraulicDoc?.data?.cadIdMap}
+              linkedEpanetUpdatedAt={pendingEpanetTransfer?.updatedAt ?? hydraulicDoc?.data?.generatedAt}
+              linkedEpanetForceSync={Boolean(pendingEpanetTransfer)}
               onSendToEpanet={openEpanetFromCad}
               onSave={data => saveDocument('drawing', data)}
-              onExitWorkspace={() => setSection('Project workspace')}
+              onExitWorkspace={() => { setPendingEpanetTransfer(null); setSection('Project workspace'); }}
             />
           </Suspense>
         ) : (
@@ -1220,6 +1232,7 @@ function App() {
                 cadImportInp={pendingCadInp}
                 cadImportToken={cadImportToken}
                 cadImportIdMap={pendingCadIdMap}
+                onSendToCad={openCadFromEpanet}
                 onSave={data => saveDocument('hydraulic', data)}
               />
               </Suspense>

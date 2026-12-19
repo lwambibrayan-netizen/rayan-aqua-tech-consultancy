@@ -40,6 +40,7 @@ import OcctKernelWorkbench, { type SavedOcctModels } from './OcctKernelWorkbench
 import WaterEngineeringDesignPanel from './WaterEngineeringDesignPanel';
 import { ALL_CAD_TOOL_REGISTRY, findCadTool, resolveCadTool, searchCadTools, type CadToolAction } from './cad-tool-registry';
 import { parseCadPointInput } from './cad-command-input';
+import { resolveOcctCadCommand } from './cad-occt-action-routing';
 import { importIgesWireframe, exportIgesWireframe } from './cad-iges';
 import { importSvgWireframe } from './cad-svg';
 import { createBlockDefinition, updateBlockDefinitionFromInstance, instantiateBlock, saveLayerState, restoreLayerState, translateLayerEntities, deleteLayerWithMigration, walkLayer, createCadTable, updateCadTableCell, identifyCadPoint, blendPolylineVertex, generateSpoolTakeoff, createOrthogonalRoute, clipLineOutsideBoundary, type CadBlockDefinition, type CadBlockInstance, type CadLayerState, type CadTable } from './cad-advanced-operations';
@@ -83,6 +84,7 @@ type Props = {
   linkedEpanetSimulation?: any;
   linkedEpanetIdMap?: Array<{epanetId:string;cadId:string;kind:'node'|'link'}>;
   linkedEpanetUpdatedAt?: string;
+  linkedEpanetForceSync?: boolean;
   onSendToEpanet?: (input: string, idMap: Array<{epanetId:string;cadId:string;kind:'node'|'link'}>) => void;
   onSave: (data: any) => Promise<void> | void;
   onExitWorkspace?: () => void;
@@ -470,7 +472,7 @@ function findSnap(svg: SVGSVGElement, cursor: Point2D, shapes: Shape[], enabled:
   return best;
 }
 
-export default function Cad3DEnginePanel({ projectId, projectName, initialData, gisFeatures = [], linkedEpanetInp = '', linkedEpanetSimulation, linkedEpanetIdMap, linkedEpanetUpdatedAt, onSendToEpanet, onSave, onExitWorkspace }: Props) {
+export default function Cad3DEnginePanel({ projectId, projectName, initialData, gisFeatures = [], linkedEpanetInp = '', linkedEpanetSimulation, linkedEpanetIdMap, linkedEpanetUpdatedAt, linkedEpanetForceSync = false, onSendToEpanet, onSave, onExitWorkspace }: Props) {
   const requestedCadEngine = new URLSearchParams(window.location.search).get('cadEngine');
   const cadEngineMode = requestedCadEngine === 'cadcraft' ? 'cadcraft' : requestedCadEngine === 'kjdraw' ? 'kjdraw' : 'occt';
   const [cadcraftReady, setCadcraftReady] = useState(false);
@@ -549,7 +551,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
     if(!linkedEpanetInp.trim())return;
     const epanetTime=linkedEpanetUpdatedAt?Date.parse(linkedEpanetUpdatedAt):NaN;
     const drawingTime=initialData?.updatedAt?Date.parse(initialData.updatedAt):NaN;
-    if(Number.isFinite(epanetTime)&&Number.isFinite(drawingTime)&&drawingTime>epanetTime){
+    if(!linkedEpanetForceSync&&Number.isFinite(epanetTime)&&Number.isFinite(drawingTime)&&drawingTime>epanetTime){
       setMessage('The saved CAD drawing is newer than the saved EPANET model. Send CAD to EPANET again before synchronizing to avoid replacing newer drawing edits.');
       return;
     }
@@ -568,23 +570,40 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         nodes:frame.nodes.map(node=>({...node,id:resultIdMap.get(node.id)??node.id})),
         links:frame.links.map(link=>({...link,id:resultIdMap.get(link.id)??link.id}))
       }));
+      const report=typeof linkedEpanetSimulation?.report==='string'?linkedEpanetSimulation.report:'';
+      const latestResults=frames.length?frames[frames.length-1]:null;
+      const overlay=latestResults?buildHydraulicOverlay(merged,latestResults,hydraulicMetric):null;
       setWaterCad(merged);
-      setHydraulicReport(typeof linkedEpanetSimulation?.report==='string'?linkedEpanetSimulation.report:'');
-      if(frames.length){
-        setHydraulicResultSeries(frames);
-        setHydraulicTimeIndex(frames.length-1);
-        setHydraulicResults(frames[frames.length-1]);
-        setHydraulicOverlay(buildHydraulicOverlay(merged,frames[frames.length-1],hydraulicMetric));
-      }else{
-        setHydraulicResultSeries([]);
-        setHydraulicTimeIndex(0);
-        setHydraulicResults(null);
-        setHydraulicOverlay(null);
-      }
-      setMessage('Synchronized saved EPANET network into CAD: '+merged.components.length+' network objects'+(frames.length?' and '+frames.length+' hydraulic result timestep(s)':'')+'. CAD-only fittings and matching surveyed geometry are retained where IDs and coordinates match.');
+      setHydraulicReport(report);
+      setHydraulicResultSeries(frames);
+      setHydraulicTimeIndex(frames.length?frames.length-1:0);
+      setHydraulicResults(latestResults);
+      setHydraulicOverlay(overlay);
+      // Persist the received network and results as one atomic drawing snapshot.
+      // Do not rely on a later command-line save to capture state updates that
+      // React has not committed yet.
+      void (async () => {
+        try {
+          await onSave({
+            ...(initialData||{}),
+            shapes,
+            waterCad:merged,
+            hydraulicResults:latestResults,
+            hydraulicResultSeries:frames,
+            hydraulicReport:report,
+            hydraulicOverlay:overlay,
+            hydraulicTimeIndex:frames.length?frames.length-1:0,
+            updatedAt:new Date().toISOString(),
+            format:'RayanAqua CAD v3',
+            schemaVersion:1,
+          });
+          setMessage('Synchronized saved EPANET network into CAD: '+merged.components.length+' network objects'+(frames.length?' and '+frames.length+' hydraulic result timestep(s)':'')+'. Network geometry, hydraulic properties and simulation results saved to this drawing.');
+        } catch (error: unknown) {
+          setMessage(error instanceof Error?'EPANET network imported but drawing save failed: '+error.message:'EPANET network imported but drawing save failed.');
+        }
+      })();
     }catch(error){setMessage(error instanceof Error?'EPANET-to-CAD synchronization failed: '+error.message:'EPANET-to-CAD synchronization failed.');}
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[linkedEpanetInp,linkedEpanetUpdatedAt]);
+  },[linkedEpanetInp,linkedEpanetUpdatedAt,linkedEpanetSimulation,linkedEpanetIdMap,linkedEpanetForceSync]);
   const [terrainCoverM, setTerrainCoverM] = useState(1.2);
   const [terrainProfileSpacingM, setTerrainProfileSpacingM] = useState(5);
   const [drafting, setDrafting] = useState<DraftingDocument>(() => createDraftingDocument(initialData?.drafting));
@@ -1105,22 +1124,42 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
       if (data.type === 'AQUACAD_COMMAND') {
         const id = String(data.id || '');
         if ((cadEngineMode === 'cadcraft' || cadEngineMode === 'occt') && view === '2d') {
-          const commands:Record<string,string> = {
-            'aq.draw.line':'LINE','aq.draw.polyline':'PLINE','aq.draw.circle':'CIRCLE','aq.draw.rectangle':'RECTANG',
-            'aq.draw.arc':'ARC','aq.draw.ellipse':'ELLIPSE','aq.draw.spline':'SPLINE','aq.draw.text':'MTEXT',
-            'aq.ann.text':'MTEXT','aq.ann.single-line-text':'TEXT','aq.mod.move':'MOVE','aq.mod.copy':'COPY',
-            'aq.mod.rotate':'ROTATE','aq.mod.mirror':'MIRROR','aq.mod.scale':'SCALE','aq.mod.trim':'TRIM',
-            'aq.mod.extend':'EXTEND','aq.mod.fillet':'FILLET','aq.mod.chamfer':'CHAMFER','aq.mod.offset':'OFFSET',
-            'aq.mod.array.rectangular':'ARRAYRECT','aq.mod.array.polar':'ARRAYPOLAR','aq.mod.erase':'ERASE',
-            'aq.edit.undo':'U','aq.file.undo':'U','aq.edit.redo':'REDO','aq.file.redo':'REDO',
-            'aq.file.new':'NEW','aq.file.save':'QSAVE','aq.io.dxf-export':'DXFOUT','aq.nav.zoom.extents':'ZOOM E',
-            'aq.nav.zoom.all':'ZOOM A','aq.select':'SELECT'
+          const definition = ALL_CAD_TOOL_REGISTRY.find(tool => tool.id === id);
+          const label = String(data.label || definition?.label || '');
+          const hostDocumentAction = definition && (
+            (definition.action === 'dimension' && label.trim().toUpperCase() === 'MEASURE: VOLUME') ||
+            (definition.action === 'open-insert' && ['CREATE BLOCK', 'WRITE BLOCK', 'BLOCK DEFINITION'].includes(label.trim().toUpperCase())) ||
+            (definition.action === 'open-annotate' && ['TABLE', 'TABLE STYLE'].includes(label.trim().toUpperCase()))
+          );
+          if (definition && hostDocumentAction) {
+            executeCadAction(definition.action, label);
+            return;
+          }
+          const routedCommand = definition ? resolveOcctCadCommand(definition.action, label) : null;
+          const legacyCommands:Record<string,string> = {
+            'aq.file.new':'NEW','aq.file.save':'QSAVE','aq.io.dxf-export':'DXFOUT',
+            'aq.nav.zoom.all':'ZOOM A',
           };
           const command = id === 'aq.mod.array'
-            ? (String(data.label||'').toLowerCase().includes('polar') ? 'ARRAYPOLAR' : 'ARRAYRECT')
-            : commands[id];
+            ? (label.toLowerCase().includes('polar') ? 'POLARARRAY' : 'ARRAY')
+            : routedCommand ?? legacyCommands[id];
           if (command !== undefined) {
             if (command) v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_CADCRAFT_COMMAND',text:command},window.location.origin);
+            return;
+          }
+          if (definition) {
+            const occtCoreActions = new Set<CadToolAction>([
+              'draw-line','draw-polyline','draw-polygon','draw-spline','draw-revision-cloud',
+              'draw-rectangle','draw-circle','draw-ellipse','draw-arc','select','erase',
+              'undo','redo','pan','zoom-extents','toggle-osnap','toggle-grid',
+              'toggle-ortho','toggle-polar','dimension','text','leader','open-modify',
+              'open-manage','open-insert','open-annotate',
+            ]);
+            if (occtCoreActions.has(definition.action)) {
+              setMessage(label + ' is not currently supported by the active OCCT command engine; no legacy drawing operation was run.');
+              return;
+            }
+            executeCadAction(definition.action, label);
             return;
           }
         }
@@ -1131,72 +1170,6 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
           }
           return;
         }
-        if (editor && id === 'aq.file.save') { void saveDrawing(); return; }
-        if (editor && view === '2d' && id === 'aq.io.dxf-export') {
-          void editor.save({ format: 'DXF', download: true })
-            .then(() => setMessage('Exported the native KJDraw drawing as DXF. Review the exported file before issuing it for construction.'))
-            .catch(error => setMessage(error instanceof Error ? 'KJDraw DXF export failed: ' + error.message : 'KJDraw DXF export failed.'));
-          return;
-        }
-        const nativeCommandById: Record<string, string> = {
-          'aq.mod.rotate': 'ROTATE',
-          'aq.mod.mirror': 'MIRROR',
-          'aq.mod.scale': 'SCALE',
-          'aq.mod.trim': 'TRIM',
-          'aq.mod.extend': 'EXTEND',
-          'aq.mod.fillet': 'FILLET',
-          'aq.mod.chamfer': 'CHAMFER',
-          'aq.mod.offset': 'OFFSET',
-          'aq.mod.array.rectangular': 'ARRAYRECT',
-          'aq.mod.array.polar': 'ARRAYPOLAR',
-          'aq.mod.explode': 'EXPLODE',
-          'aq.mod.break': 'BREAK',
-          'aq.mod.break.at.point': 'BREAK',
-        };
-        const commandLabel = String(data.label || '').toLowerCase();
-        const nativeCommand = id === 'aq.mod.array'
-          ? commandLabel.includes('polar') ? 'ARRAYPOLAR' : commandLabel.includes('path') ? undefined : 'ARRAYRECT'
-          : nativeCommandById[id];
-        if (editor && view === '2d' && nativeCommand) {
-          if (dispatchKJDrawCommandInput(editor, nativeCommand)) setMessage('KJDraw command active: ' + nativeCommand + '. Follow the prompts in the drawing command line.');
-          else setMessage('KJDraw command input is not available for ' + nativeCommand + '.');
-          return;
-        }
-        if (editor && view === '2d' && (id === 'aq.edit.undo' || id === 'aq.file.undo' || id === 'aq.edit.redo' || id === 'aq.file.redo')) {
-          void (id === 'aq.edit.undo' || id === 'aq.file.undo' ? editor.undo() : editor.redo());
-          return;
-        }
-        if (editor && view === '2d' && (id === 'aq.nav.zoom.extents' || id === 'aq.nav.zoom.all' || id === 'aq.view.zoom-extents')) {
-          editor.fit();
-          return;
-        }
-        if (editor && view === '2d' && id === 'aq.mod.erase') {
-          const ids = editor.getSelection();
-          if (ids.length) void editor.execute('ERASE', { ids });
-          else setMessage('Select one or more KJDraw objects before Erase.');
-          return;
-        }
-        const kjTool = ({
-          'aq.draw.line': 'line', 'aq.draw.polyline': 'polyline', 'aq.draw.circle': 'circle',
-          'aq.draw.rectangle': 'rectangle', 'aq.draw.arc': 'arc', 'aq.draw.ellipse': 'ellipse',
-          'aq.draw.spline': 'spline', 'aq.draw.text': 'text', 'aq.ann.text': 'text',
-          'aq.ann.single-line-text': 'text', 'aq.draw.hatch': 'hatch',
-          'aq.draw.dimension': 'dimension', 'aq.mod.move': 'move', 'aq.mod.copy': 'copy',
-          'aq.select': 'select', 'aq.nav.pan': 'pan', 'aq.view.pan': 'pan', 'aq.inq.measure': 'measure',
-          'aq.ann.dimension': 'dimension', 'aq.ann.dimension-linear': 'dimension', 'aq.ann.dimension-aligned': 'dimension',
-        } as Record<string, 'line'|'polyline'|'circle'|'rectangle'|'arc'|'ellipse'|'spline'|'text'|'hatch'|'dimension'|'move'|'copy'|'select'|'pan'|'measure'>)[id];
-        if (kjTool && editor && view === '2d') {
-          editor.setTool(kjTool);
-          setMessage('KJDraw 2D engine: ' + String(data.label || kjTool) + ' tool active.');
-          return;
-        }
-        const tool = resolveCadTool(String(data.id || ''), String(data.label || ''));
-        const paletteByCommand:Record<string,string>={'aq.lay.layer-properties':'Layers','aq.pal.layers-palette':'Layers','aq.prop.properties':'Properties','aq.pal.properties-palette':'Properties','aq.cont.tool-palettes':'Tool Palettes','aq.pal.tool-palettes':'Tool Palettes','aq.cust.tool-palettes':'Tool Palettes','aq.pal.sheet-set-manager':'Sheet Sets','aq.pal.external-references':'External References','aq.pal.model-explorer':'Model Explorer','aq.cont.content-browser':'Blocks'};
-        const paletteName=paletteByCommand[String(data.id||'')];
-        if(paletteName){v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_PALETTE_OPEN',name:paletteName},window.location.origin);return;}
-        if (tool) executeCadAction(tool.action, String(data.label || tool.label));
-        else setMessage('The V3 shell command ' + String(data.id || '') + ' is not registered in the project engine.');
-        return;
       }
       if (data.type === 'AQUACAD_INPUT') {
         const value = String(data.value || '').trim();
@@ -1342,14 +1315,16 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
 
   useEffect(() => {
     setHistory(createHistory<Shape[]>(initialData?.shapes || []));
-    setWaterCad(initialData?.waterCad ? { ...initialData.waterCad, horizontalCrs: initialData.waterCad.horizontalCrs ?? 'LOCAL_METRIC', horizontalUnits: initialData.waterCad.horizontalUnits ?? 'm' } : { schemaVersion: 1, units: 'm', verticalDatum: 'Project datum - confirm before design', horizontalCrs: 'LOCAL_METRIC', horizontalUnits: 'm' as const, components: [] });
+    if(!linkedEpanetInp.trim()) {
+      setWaterCad(initialData?.waterCad ? { ...initialData.waterCad, horizontalCrs: initialData.waterCad.horizontalCrs ?? 'LOCAL_METRIC', horizontalUnits: initialData.waterCad.horizontalUnits ?? 'm' } : { schemaVersion: 1, units: 'm', verticalDatum: 'Project datum - confirm before design', horizontalCrs: 'LOCAL_METRIC', horizontalUnits: 'm' as const, components: [] });
+      setHydraulicResults(initialData?.hydraulicResults || null);
+      setHydraulicResultSeries(initialData?.hydraulicResultSeries || []);
+      setHydraulicReport(initialData?.hydraulicReport || '');
+      setHydraulicTimeIndex(0);
+      setHydraulicOverlay(initialData?.hydraulicOverlay || null);
+    }
     setTerrainGrid(initialData?.terrainGrid || null);
     setOcctStepModels(initialData?.occtStepModels || {a:null,b:null,active:'a'});
-    setHydraulicResults(initialData?.hydraulicResults || null);
-    setHydraulicResultSeries(initialData?.hydraulicResultSeries || []);
-    setHydraulicReport(initialData?.hydraulicReport || '');
-    setHydraulicTimeIndex(0);
-    setHydraulicOverlay(initialData?.hydraulicOverlay || null);
     setDrafting(createDraftingDocument(initialData?.drafting));
     setPaperLayouts(initialData?.paperLayouts || []);
     setBlockDefinitions(initialData?.blockDefinitions || []);
@@ -3009,7 +2984,51 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
   });
 
   function executeCadAction(action: CadToolAction, toolLabel = '') {
-    // In 2D, activate the native KJDraw tool/command surface before the
+    // These two project-level operations belong to the host document, not the
+    // OCCT viewport command interpreter. Keep them on the parent document path
+    // so block definitions persist in the project and volume inquiry opens the
+    // B-rep workbench instead of being misinterpreted as a linear dimension.
+    const normalizedToolLabel = toolLabel.trim().toUpperCase().replace(/\s+/g, ' ');
+    const hostDocumentAction =
+      (action === 'dimension' && normalizedToolLabel === 'MEASURE: VOLUME') ||
+      (action === 'open-insert' && ['CREATE BLOCK', 'WRITE BLOCK', 'BLOCK DEFINITION'].includes(normalizedToolLabel)) ||
+      (action === 'open-annotate' && ['TABLE', 'TABLE STYLE'].includes(normalizedToolLabel));
+    // The production 2D engine is OCCT. Route drafting commands into its
+    // viewport-owned command interpreter; the legacy React SVG handlers below
+    // are not connected to the active OCCT document.
+    if (cadEngineMode === 'occt' && view === '2d' && !hostDocumentAction) {
+      const label = toolLabel.trim().toUpperCase().replace(/\s+/g, ' ');
+      if (action === 'open-annotate' && label === 'ANNOTATION TOOLS') {
+        setRibbonTab('Annotate');
+        setMessage('Annotation tools opened. Choose a dimension, text or leader command.');
+        return;
+      }
+      if (action === 'open-modify' && label === 'MODIFY TOOLS') {
+        setRibbonTab('Modify');
+        setMessage('Modify tools opened. Choose an editing command.');
+        return;
+      }
+      const command = resolveOcctCadCommand(action, toolLabel);
+      const routedActions = new Set<CadToolAction>([
+        'draw-line','draw-polyline','draw-polygon','draw-spline','draw-revision-cloud',
+        'draw-rectangle','draw-circle','draw-ellipse','draw-arc','select','erase',
+        'undo','redo','pan','zoom-extents','toggle-osnap','toggle-grid',
+        'toggle-ortho','toggle-polar','dimension','text','leader','open-modify',
+        'open-manage','open-insert','open-annotate',
+      ]);
+      if (routedActions.has(action)) {
+        if (!command) {
+          setMessage((toolLabel || action) + ' is not currently supported by the active OCCT command engine; no legacy drawing operation was run.');
+          return;
+        }
+        const frame = v3FrameRef.current?.contentWindow;
+        if (!frame) { setMessage('AquaCAD OCCT viewport is not ready; command was not started.'); return; }
+        frame.postMessage({ type: 'AQUACAD_CADCRAFT_COMMAND', text: command }, window.location.origin);
+        setMessage('OCCT ' + command + ' command sent to the active drawing.');
+        return;
+      }
+    }
+    // In KJDraw comparison mode, activate the native KJDraw tool/command surface before the
     // legacy AquaCAD SVG handlers. Interactive commands are entered into the
     // mounted KJDraw command line; direct edits use the typed editor API.
     const nativeEditor = view === '2d' ? kjdrawEditorRef.current : null;
