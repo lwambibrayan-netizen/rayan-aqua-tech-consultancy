@@ -917,6 +917,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
           case 'SNAP': setGridSnapEnabled(enabled); break;
           case 'ORTHO': setOrthoEnabled(enabled); break;
           case 'POLAR': setPolarEnabled(enabled); break;
+          case 'DYNINPUT': break;
           case 'ISO': setIsometricEnabled(enabled); break;
           case 'ANNO': setAnnotationsVisible(enabled); break;
           case 'LWT': setShowLineweights(enabled); break;
