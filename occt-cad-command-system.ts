@@ -196,7 +196,17 @@ export function advanceAquaCadCommand(session:AquaCadCommandSession, raw:string)
       const parsed = parsePromptValue(p('circlePoint','Specify circle construction point','point'),input);
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {status:'error',message:'Enter a valid point as X,Y.'};
       const previous = Array.isArray(session.values._circlePoints) ? session.values._circlePoints as readonly CadCommandValue[] : [];
-      const circlePoints = [...previous, parsed];
+      // CIRCLE's 2P/3P points are stored under _circlePoints rather than the
+      // ordinary prompt key. Resolve relative coordinates against the last
+      // accepted construction point, just as repeated LINE/PLINE points do.
+      let resolvedPoint: CadCommandValue = parsed;
+      if ('relative' in parsed && parsed.relative) {
+        const previousPoint = previous[previous.length - 1];
+        if (previousPoint && typeof previousPoint === 'object' && !Array.isArray(previousPoint) && 'x' in previousPoint && 'y' in previousPoint) {
+          resolvedPoint = { x: previousPoint.x + parsed.x, y: previousPoint.y + parsed.y };
+        }
+      }
+      const circlePoints = [...previous, resolvedPoint];
       const required = mode === '2P' ? 2 : 3;
       if (circlePoints.length < required) {
         const prompt = mode === '2P' ? 'Specify second endpoint of circle diameter' : 'Specify second point on circle';
