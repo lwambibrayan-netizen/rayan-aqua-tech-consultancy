@@ -80,6 +80,13 @@ describe('OCCT drawing edit operations',()=>{
     expect(inner.points).toHaveLength(4);
     expect(inner.points[0].x).toBeCloseTo(2);
     expect(inner.points[0].y).toBeCloseTo(2);
+    const closedCircle:DraftEntity={id:'closed-circle',type:'polyline',points:[{x:5,y:0},{x:0,y:5},{x:-5,y:0},{x:0,y:-5}],bulges:Array(4).fill(Math.tan(Math.PI/8)),closed:true,layer:'0'};
+    const smaller=offsetDraftLine(closedCircle,1,{x:0,y:0},()=> 'smaller-circle');
+    expect(smaller.closed).toBe(true);
+    expect(smaller.points).toHaveLength(4);
+    expect(smaller.bulges).toHaveLength(4);
+    expect(smaller.bulges?.every(value=>Math.abs(value)>1e-6)).toBe(true);
+    expect(Math.hypot(smaller.points[0].x,smaller.points[0].y)).toBeCloseTo(4);
   });
   it('trims a polyline segment while preserving the untrimmed vertices and arc bulge',()=>{
     const target:DraftEntity={id:'target',type:'polyline',points:[{x:0,y:0},{x:10,y:0},{x:20,y:0}],bulges:[0.5,0],layer:'0'};
