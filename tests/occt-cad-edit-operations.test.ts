@@ -73,7 +73,8 @@ describe('OCCT drawing edit operations',()=>{
     const cutter:DraftEntity={id:'cutter',type:'line',points:[{x:5,y:-5},{x:5,y:5}],layer:'0'};
     const trimmed=trimDraftLine(target,cutter,{x:2,y:0});
     expect(trimmed?.type).toBe('polyline');
-    expect(trimmed?.points[0]).toEqual({x:5,y:0});
+    expect(trimmed?.points[0].x).toBeCloseTo(5);
+    expect(trimmed?.points[0].y).toBeCloseTo(-2.5,1);
     expect(trimmed?.points[1]).toEqual({x:10,y:0});
     expect(trimmed?.bulges?.[0]).toBeCloseTo(Math.tan(4*Math.atan(0.5)*0.5/4));
   });
@@ -102,10 +103,11 @@ describe('OCCT drawing edit operations',()=>{
   });
   it('breaks open polylines at two interior picks and preserves arc bulges',()=>{
     const poly:DraftEntity={id:'p',type:'polyline',points:[{x:0,y:0},{x:10,y:0},{x:20,y:0}],bulges:[0.5,0],layer:'0'};
-    const broken=breakDraftLine([poly],'p',{x:5,y:0},{x:15,y:0},()=> 'p-right');
+    const broken=breakDraftLine([poly],'p',{x:5,y:-2.5},{x:15,y:0},()=> 'p-right');
     expect(broken).toHaveLength(2);
     expect(broken[0].points[0]).toEqual({x:0,y:0});
     expect(broken[0].points[1].x).toBeCloseTo(5);
+    expect(broken[0].points[1].y).toBeCloseTo(-2.5,1);
     expect(broken[1].points[0].x).toBeCloseTo(15);
     expect(broken[1].points[1]).toEqual({x:20,y:0});
     expect(broken[0].type).toBe('polyline');
