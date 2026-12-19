@@ -84,6 +84,7 @@ type Props = {
   linkedEpanetSimulation?: any;
   linkedEpanetIdMap?: Array<{epanetId:string;cadId:string;kind:'node'|'link'}>;
   linkedEpanetUpdatedAt?: string;
+  linkedEpanetForceSync?: boolean;
   onSendToEpanet?: (input: string, idMap: Array<{epanetId:string;cadId:string;kind:'node'|'link'}>) => void;
   onSave: (data: any) => Promise<void> | void;
   onExitWorkspace?: () => void;
@@ -471,7 +472,7 @@ function findSnap(svg: SVGSVGElement, cursor: Point2D, shapes: Shape[], enabled:
   return best;
 }
 
-export default function Cad3DEnginePanel({ projectId, projectName, initialData, gisFeatures = [], linkedEpanetInp = '', linkedEpanetSimulation, linkedEpanetIdMap, linkedEpanetUpdatedAt, onSendToEpanet, onSave, onExitWorkspace }: Props) {
+export default function Cad3DEnginePanel({ projectId, projectName, initialData, gisFeatures = [], linkedEpanetInp = '', linkedEpanetSimulation, linkedEpanetIdMap, linkedEpanetUpdatedAt, linkedEpanetForceSync = false, onSendToEpanet, onSave, onExitWorkspace }: Props) {
   const requestedCadEngine = new URLSearchParams(window.location.search).get('cadEngine');
   const cadEngineMode = requestedCadEngine === 'cadcraft' ? 'cadcraft' : requestedCadEngine === 'kjdraw' ? 'kjdraw' : 'occt';
   const [cadcraftReady, setCadcraftReady] = useState(false);
@@ -550,7 +551,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
     if(!linkedEpanetInp.trim())return;
     const epanetTime=linkedEpanetUpdatedAt?Date.parse(linkedEpanetUpdatedAt):NaN;
     const drawingTime=initialData?.updatedAt?Date.parse(initialData.updatedAt):NaN;
-    if(Number.isFinite(epanetTime)&&Number.isFinite(drawingTime)&&drawingTime>epanetTime){
+    if(!linkedEpanetForceSync&&Number.isFinite(epanetTime)&&Number.isFinite(drawingTime)&&drawingTime>epanetTime){
       setMessage('The saved CAD drawing is newer than the saved EPANET model. Send CAD to EPANET again before synchronizing to avoid replacing newer drawing edits.');
       return;
     }
@@ -602,7 +603,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         }
       })();
     }catch(error){setMessage(error instanceof Error?'EPANET-to-CAD synchronization failed: '+error.message:'EPANET-to-CAD synchronization failed.');}
-  },[linkedEpanetInp,linkedEpanetUpdatedAt,linkedEpanetSimulation,linkedEpanetIdMap]);
+  },[linkedEpanetInp,linkedEpanetUpdatedAt,linkedEpanetSimulation,linkedEpanetIdMap,linkedEpanetForceSync]);
   const [terrainCoverM, setTerrainCoverM] = useState(1.2);
   const [terrainProfileSpacingM, setTerrainProfileSpacingM] = useState(5);
   const [drafting, setDrafting] = useState<DraftingDocument>(() => createDraftingDocument(initialData?.drafting));
