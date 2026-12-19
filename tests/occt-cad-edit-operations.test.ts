@@ -87,6 +87,18 @@ describe('OCCT drawing edit operations',()=>{
     expect(trimmed?.points[1]).toEqual({x:10,y:0});
     expect(trimmed?.bulges?.[0]).toBeCloseTo(Math.tan(4*Math.atan(0.5)*0.5/4));
   });
+  it('trims closed polylines into an open remaining path without dropping vertices',()=>{
+    const square:DraftEntity={id:'square',type:'polyline',points:[{x:0,y:0},{x:10,y:0},{x:10,y:10},{x:0,y:10}],closed:true,bulges:[0,0,0,0],layer:'0'};
+    const cutter:DraftEntity={id:'cutter',type:'line',points:[{x:5,y:-2},{x:5,y:2}],layer:'0'};
+    const trimmed=trimDraftLine(square,cutter,{x:2,y:0});
+    expect(trimmed?.type).toBe('polyline');
+    expect(trimmed?.closed).toBe(false);
+    expect(trimmed?.points).toHaveLength(5);
+    expect(trimmed?.points[0]).toEqual({x:5,y:0});
+    expect(trimmed?.points[1]).toEqual({x:10,y:0});
+    expect(trimmed?.points[4]).toEqual({x:0,y:0});
+    expect(trimmed?.bulges).toHaveLength(4);
+  });
   it('extends open polyline ends and lengthens line/polyline straight or circular ends',()=>{
     const boundary:DraftEntity={id:'b',type:'line',points:[{x:12,y:-5},{x:12,y:5}],layer:'0'};
     const poly:DraftEntity={id:'p',type:'polyline',points:[{x:0,y:0},{x:10,y:0}],bulges:[0],layer:'0'};
