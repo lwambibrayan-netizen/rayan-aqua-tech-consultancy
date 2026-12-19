@@ -1383,6 +1383,14 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         // can enter a React update-depth loop that blocks command dispatch.
         if (drawingChanged) onShapesChange(incomingDrawing);
       }
+      if (data?.type === 'AQUACAD_SETTINGS_REQUEST') {
+        const services=documentStoreRef.current.services??{layouts:[],plotSettings:[],constraints:[],xrefs:[]};
+        targetWindow.parent.postMessage({type:'AQUACAD_SETTINGS_STATE',settings:{
+          drafting:services.drafting??DEFAULT_CAD_DRAFTING_SETTINGS,
+          units:services.units??DEFAULT_CAD_UNITS_SETTINGS,
+          dimensionStyle:services.dimensionStyle??DEFAULT_CAD_DIMENSION_STYLE,
+        }},window.location.origin);
+      }
       if (data?.type === 'AQUACAD_SETTING') {
         if (data.key === 'GRID') { setGridVisible(Boolean(data.value)); setStatus(data.value ? 'Grid enabled.' : 'Grid hidden.'); }
         if (data.key === 'OSNAP') setObjectSnapEnabled(Boolean(data.value));
@@ -1390,6 +1398,21 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         if (data.key === 'ORTHO') setOrthoEnabled(Boolean(data.value));
         if (data.key === 'POLAR') setPolarEnabled(Boolean(data.value));
         if (data.key === 'DYNINPUT') setDynamicInputEnabled(Boolean(data.value));
+        const services=documentStoreRef.current.services??{layouts:[],plotSettings:[],constraints:[],xrefs:[]};
+        if(data.key==='UNITS'&&data.value&&typeof data.value==='object'){
+          const next=data.value as {displayUnits?:string;linearPrecision?:number;angularPrecision?:number};
+          const valid=['m','mm','cm','ft'].includes(String(next.displayUnits))&&Number.isInteger(next.linearPrecision)&&Number(next.linearPrecision)>=0&&Number(next.linearPrecision)<=8&&Number.isInteger(next.angularPrecision)&&Number(next.angularPrecision)>=0&&Number(next.angularPrecision)<=6;
+          if(!valid){setStatus('CAD Settings: invalid drawing units or precision.');return;}
+          documentStoreRef.current={...documentStoreRef.current,services:{...services,units:{displayUnits:next.displayUnits as 'm'|'mm'|'cm'|'ft',linearPrecision:Number(next.linearPrecision),angularPrecision:Number(next.angularPrecision)}}};
+          onSave(documentStoreRef.current);setStatus('Drawing units and coordinate precision saved.');
+        }
+        if(data.key==='DIMSTYLE'&&data.value&&typeof data.value==='object'){
+          const next=data.value as {textHeight?:number;arrowSize?:number;precision?:number;suffix?:string};
+          const valid=Number.isFinite(next.textHeight)&&Number(next.textHeight)>0&&Number.isFinite(next.arrowSize)&&Number(next.arrowSize)>0&&Number.isInteger(next.precision)&&Number(next.precision)>=0&&Number(next.precision)<=8&&typeof next.suffix==='string'&&next.suffix.length<=16;
+          if(!valid){setStatus('CAD Settings: invalid dimension style values.');return;}
+          documentStoreRef.current={...documentStoreRef.current,services:{...services,dimensionStyle:{textHeight:Number(next.textHeight),arrowSize:Number(next.arrowSize),precision:Number(next.precision),suffix:next.suffix}}};
+          onSave(documentStoreRef.current);setStatus('Dimension style saved to the drawing.');
+        }
       }
     };
     targetWindow.addEventListener('message', listener);
