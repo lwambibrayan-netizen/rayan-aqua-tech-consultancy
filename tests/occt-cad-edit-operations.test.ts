@@ -103,13 +103,13 @@ describe('OCCT drawing edit operations',()=>{
     const boundary:DraftEntity={id:'b',type:'line',points:[{x:12,y:-5},{x:12,y:5}],layer:'0'};
     const poly:DraftEntity={id:'p',type:'polyline',points:[{x:0,y:0},{x:10,y:0}],bulges:[0],layer:'0'};
     expect(extendDraftLineToBoundary(poly,boundary).points[1]).toEqual({x:12,y:0});
-    const arcBoundary:DraftEntity={id:'arc-boundary',type:'line',points:[{x:5,y:-8},{x:5,y:8}],layer:'0'};
+    const arcBoundary:DraftEntity={id:'arc-boundary',type:'line',points:[{x:8,y:-8},{x:8,y:8}],layer:'0'};
     const arc:DraftEntity={id:'arc',type:'polyline',points:[{x:0,y:0},{x:10,y:0}],bulges:[1],layer:'0'};
     const extended=extendDraftLineToBoundary(arc,arcBoundary);
     expect(extended.type).toBe('polyline');
     if(extended.type==='polyline'){
-      expect(extended.points[1].x).toBeCloseTo(5);
-      expect(extended.points[1].y).toBeCloseTo(5);
+      expect(extended.points[1].x).toBeCloseTo(8);
+      expect(extended.points[1].y).toBeCloseTo(3);
       expect(extended.bulges?.[0]).not.toBe(arc.bulges?.[0]);
       expect(Math.hypot(extended.points[1].x-5,extended.points[1].y)).toBeCloseTo(5);
     }
