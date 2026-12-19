@@ -66,7 +66,16 @@ describe('OCCT drawing edit operations',()=>{
     const arc:DraftEntity={id:'arc-path',type:'polyline',points:[{x:0,y:0},{x:10,y:0}],bulges:[1],layer:'0'};
     const arcOffset=offsetDraftLine(arc,1,{x:5,y:5},()=> 'arc-offset');
     expect(arcOffset.type).toBe('polyline');
-    expect(arcOffset.points.length).toBeGreaterThan(3);
+    expect(arcOffset.points).toHaveLength(2);
+    expect(arcOffset.bulges).toEqual([1]);
+    expect(Math.hypot(arcOffset.points[0].x-5,arcOffset.points[0].y)).toBeCloseTo(4);
+    const closed:DraftEntity={id:'closed',type:'polyline',points:[{x:0,y:0},{x:10,y:0},{x:10,y:10},{x:0,y:10}],closed:true,layer:'0'};
+    const inner=offsetDraftLine(closed,2,{x:5,y:4},()=> 'closed-offset');
+    expect(inner.type).toBe('polyline');
+    expect(inner.closed).toBe(true);
+    expect(inner.points).toHaveLength(4);
+    expect(inner.points[0].x).toBeCloseTo(2);
+    expect(inner.points[0].y).toBeCloseTo(2);
   });
   it('trims a polyline segment while preserving the untrimmed vertices and arc bulge',()=>{
     const target:DraftEntity={id:'target',type:'polyline',points:[{x:0,y:0},{x:10,y:0},{x:20,y:0}],bulges:[0.5,0],layer:'0'};
