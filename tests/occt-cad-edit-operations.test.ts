@@ -56,6 +56,50 @@ describe('OCCT drawing edit operations',()=>{
     expect(inside.radius).toBe(1);
     expect(()=>offsetDraftLine(circle,2,{x:5,y:5},()=> 'collapse')).toThrow(/collapse/);
   });
+  it('offsets open polylines including bulged segments into editable geometry',()=>{
+    const poly:DraftEntity={id:'p',type:'polyline',points:[{x:0,y:0},{x:10,y:0},{x:10,y:10}],bulges:[0,0],layer:'0'};
+    const offset=offsetDraftLine(poly,2,{x:5,y:4},()=> 'p-offset');
+    expect(offset.type).toBe('polyline');
+    expect(offset.points.length).toBeGreaterThanOrEqual(3);
+    expect(offset.points[0].y).toBeCloseTo(2);
+    expect(offset.points[offset.points.length-1].x).toBeCloseTo(8);
+    const arc:DraftEntity={id:'arc-path',type:'polyline',points:[{x:0,y:0},{x:10,y:0}],bulges:[1],layer:'0'};
+    const arcOffset=offsetDraftLine(arc,1,{x:5,y:5},()=> 'arc-offset');
+    expect(arcOffset.type).toBe('polyline');
+    expect(arcOffset.points.length).toBeGreaterThan(3);
+  });
+  it('trims a polyline segment while preserving the untrimmed vertices and arc bulge',()=>{
+    const target:DraftEntity={id:'target',type:'polyline',points:[{x:0,y:0},{x:10,y:0},{x:20,y:0}],bulges:[0.5,0],layer:'0'};
+    const cutter:DraftEntity={id:'cutter',type:'line',points:[{x:5,y:-5},{x:5,y:5}],layer:'0'};
+    const trimmed=trimDraftLine(target,cutter,{x:2,y:0});
+    expect(trimmed?.type).toBe('polyline');
+    expect(trimmed?.points[0]).toEqual({x:5,y:0});
+    expect(trimmed?.points[1]).toEqual({x:10,y:0});
+    expect(trimmed?.bulges?.[0]).toBeCloseTo(Math.tan(4*Math.atan(0.5)*0.5/4));
+  });
+  it('extends open polyline ends and lengthens line/polyline straight or circular ends',()=>{
+    const boundary:DraftEntity={id:'b',type:'line',points:[{x:12,y:-5},{x:12,y:5}],layer:'0'};
+    const poly:DraftEntity={id:'p',type:'polyline',points:[{x:0,y:0},{x:10,y:0}],bulges:[0],layer:'0'};
+    expect(extendDraftLineToBoundary(poly,boundary).points[1]).toEqual({x:12,y:0});
+    expect(lengthenDraftLine(poly,5).points[1]).toEqual({x:15,y:0});
+    const arc:DraftEntity={id:'arc',type:'polyline',points:[{x:0,y:0},{x:10,y:0}],bulges:[1],layer:'0'};
+    const extendedArc=lengthenDraftLine(arc,2);
+    expect(extendedArc.type).toBe('polyline');
+    if(extendedArc.type==='polyline'){
+      expect(extendedArc.bulges?.[0]).not.toBe(arc.bulges?.[0]);
+      expect(Math.hypot(extendedArc.points[1].x-5,extendedArc.points[1].y-5)).toBeCloseTo(Math.sqrt(50));
+    }
+  });
+  it('breaks open polylines at two interior picks and preserves arc bulges',()=>{
+    const poly:DraftEntity={id:'p',type:'polyline',points:[{x:0,y:0},{x:10,y:0},{x:20,y:0}],bulges:[0.5,0],layer:'0'};
+    const broken=breakDraftLine([poly],'p',{x:5,y:0},{x:15,y:0},()=> 'p-right');
+    expect(broken).toHaveLength(2);
+    expect(broken[0].points[0]).toEqual({x:0,y:0});
+    expect(broken[0].points[1].x).toBeCloseTo(5);
+    expect(broken[1].points[0].x).toBeCloseTo(15);
+    expect(broken[1].points[1]).toEqual({x:20,y:0});
+    expect(broken[0].type).toBe('polyline');
+  });
   it('trims or extends a line at a boundary intersection',()=>{
     const boundary:DraftEntity={id:'b',type:'line',points:[{x:5,y:-5},{x:5,y:5}],layer:'0'};
     // AutoCAD TRIM removes the segment clicked by the user.
