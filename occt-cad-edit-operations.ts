@@ -163,7 +163,7 @@ export function offsetDraftLine(entity:DraftEntity,distance:number,side:DraftPoi
    if(entity.points.length<2)throw new Error('Cannot offset a polyline with fewer than two vertices.');
    return entity.closed?offsetClosedPolylineExact(entity,distance,side,createId):offsetOpenPolylineExact(entity,distance,side,createId);
   }
-  const ends=lineEndpoints(entity);if(!ends)throw new Error('OFFSET supports straight lines, circles and open polylines.');
+  const ends=lineEndpoints(entity);if(!ends)throw new Error('OFFSET supports lines, circles, rectangles and open or closed polylines.');
   const [a,b]=ends,dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(len<=1e-12)throw new Error('Cannot offset a zero-length line.');
   const nx=-dy/len,ny=dx/len,mid=point((a.x+b.x)/2,(a.y+b.y)/2),sign=(side.x-mid.x)*nx+(side.y-mid.y)*ny>=0?1:-1;
   return {id:createId(),type:'line',points:[point(a.x+nx*distance*sign,a.y+ny*distance*sign),point(b.x+nx*distance*sign,b.y+ny*distance*sign)],layer:entity.layer};
@@ -299,7 +299,7 @@ export function trimDraftLine(target:DraftEntity,boundary:DraftEntity,pick:Draft
  if(target.type==='rect')target=rectangleAsClosedPolyline(target);
  if(boundary.type==='circle')boundary=circleAsClosedPolyline(boundary);
  if(boundary.type==='rect')boundary=rectangleAsClosedPolyline(boundary);
- if((target.type!=='line'&&target.type!=='polyline')||(boundary.type!=='line'&&boundary.type!=='polyline'))throw new Error('TRIM supports line and polyline cutting/target entities.');
+ if((target.type!=='line'&&target.type!=='polyline')||(boundary.type!=='line'&&boundary.type!=='polyline'))throw new Error('TRIM supports lines, polylines, circles and rectangles as targets or cutting boundaries.');
  assertVector(pick);
  const targetSegments=polylineSegments(target),boundarySegments=polylineSegments(boundary);
  const candidates:{segment:DraftSegment;hit:DraftPoint;distance:number;localT:number}[]=[];
@@ -361,7 +361,7 @@ export function extendDraftLine(target:DraftEntity,boundary:DraftEntity,pick:Dra
 export function extendDraftLineToBoundary(target:DraftEntity,boundary:DraftEntity):DraftEntity{
  if(boundary.type==='circle')boundary=circleAsClosedPolyline(boundary);
  if(boundary.type==='rect')boundary=rectangleAsClosedPolyline(boundary);
- if((target.type!=='line'&&target.type!=='polyline')||(boundary.type!=='line'&&boundary.type!=='polyline'))throw new Error('EXTEND supports line and polyline boundary/target entities.');
+ if((target.type!=='line'&&target.type!=='polyline')||(boundary.type!=='line'&&boundary.type!=='polyline'))throw new Error('EXTEND supports open line/polyline targets and line/polyline/circle/rectangle boundaries.');
  const targetSegments=polylineSegments(target),boundarySegments=polylineSegments(boundary);
  if(target.type==='polyline'&&target.closed)throw new Error('EXTEND requires an open line or polyline target.');
  let best:{index:number;atStart:boolean;hit:DraftPoint;distance:number}|null=null;
