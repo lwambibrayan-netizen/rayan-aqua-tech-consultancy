@@ -169,12 +169,31 @@ test('AquaCAD V3 routes 2D commands into the Open CASCADE viewport and saves the
   await commandLine.press('Enter');
   await expect(viewport).toContainText('1 entities', { timeout: 30_000 });
 
-  await commandLine.fill('CIRCLE');
-  await commandLine.press('Enter');
+  // The top search palette must launch native OCCT commands and accept a
+  // distance value as the next prompt response, including explicit units.
+  const commandSearch = shellFrame.locator('#q');
+  await commandSearch.fill('CIRCLE');
+  await commandSearch.press('Enter');
   await canvas.click({ position: { x: 120, y: 160 } });
   await expect(viewport).toContainText('Specify radius or [Diameter]', { timeout: 10_000 });
-  await canvas.click({ position: { x: 168, y: 160 } });
+  await commandSearch.fill('48mm');
+  await commandSearch.press('Enter');
   await expect(viewport).toContainText('2 entities', { timeout: 30_000 });
+
+  // Exercise the complete 2-point and 3-point circle input sequences with
+  // relative coordinates from the preceding construction point.
+  await commandLine.fill('CIRCLE'); await commandLine.press('Enter');
+  await commandLine.fill('2P'); await commandLine.press('Enter');
+  await commandLine.fill('20,20'); await commandLine.press('Enter');
+  await commandLine.fill('@20,0'); await commandLine.press('Enter');
+  await expect(viewport).toContainText('3 entities', { timeout: 30_000 });
+
+  await commandLine.fill('CIRCLE'); await commandLine.press('Enter');
+  await commandLine.fill('3P'); await commandLine.press('Enter');
+  await commandLine.fill('0,0'); await commandLine.press('Enter');
+  await commandLine.fill('@10,0'); await commandLine.press('Enter');
+  await commandLine.fill('@0,10'); await commandLine.press('Enter');
+  await expect(viewport).toContainText('4 entities', { timeout: 30_000 });
 
   await commandLine.fill('RECTANG');
   await commandLine.press('Enter');
@@ -184,14 +203,24 @@ test('AquaCAD V3 routes 2D commands into the Open CASCADE viewport and saves the
   await canvas.click({ position: { x: 270, y: 80 } });
   await expect(viewport).toContainText('Specify rectangle width', { timeout: 10_000 });
   await canvas.click({ position: { x: 270, y: 120 } });
-  await expect(viewport).toContainText('3 entities', { timeout: 30_000 });
+  await expect(viewport).toContainText('5 entities', { timeout: 30_000 });
   await expect(viewport).toContainText('OCCT ready', { timeout: 30_000 });
 
   await commandLine.fill('QSAVE');
   await commandLine.press('Enter');
-  await expect.poll(() => workspace.getSavedDocument('drawing')?.shapes?.length || 0, { timeout: 30_000 }).toBe(3);
+  await expect.poll(() => workspace.getSavedDocument('drawing')?.shapes?.length || 0, { timeout: 30_000 }).toBe(5);
   const savedTypes = workspace.getSavedDocument('drawing')?.shapes?.map(shape => shape.type) ?? [];
   expect(savedTypes).toEqual(expect.arrayContaining(['line', 'circle', 'rect']));
+
+  // All drafting preferences, units and dimension styles live under one Options dialog.
+  await shellFrame.locator('#am').click();
+  await shellFrame.getByRole('button', { name: 'Options…' }).click();
+  await expect(shellFrame.locator('#cadOptions')).toBeVisible();
+  await expect(shellFrame.locator('#cadOptions')).toContainText('Drafting & Precision');
+  await expect(shellFrame.locator('#cadOptions')).toContainText('Drawing Units');
+  await expect(shellFrame.locator('#cadOptions')).toContainText('Dimension Style');
+  await shellFrame.getByRole('button', { name: 'Apply settings' }).click();
+  await expect(shellFrame.locator('#cadOptions')).toBeHidden();
 });
 
 test('OCCT PLOT exports the current model as a paper-space SVG download', async ({ page }) => {
