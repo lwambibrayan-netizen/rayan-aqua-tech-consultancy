@@ -835,6 +835,14 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
     const onShellMessage = async (event: MessageEvent) => {
       if (event.origin !== window.location.origin) return;
       const data = event.data || {};
+      if (data.type === 'AQUACAD_SETTINGS_REQUEST') {
+        v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_SETTINGS_REQUEST'},window.location.origin);
+        return;
+      }
+      if (data.type === 'AQUACAD_SETTINGS_STATE') {
+        v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_SETTINGS_STATE',settings:data.settings||{}},window.location.origin);
+        return;
+      }
       if (data.type === 'AQUACAD_CADCRAFT_EVENT') {
         const payload = data.payload || {};
         if (payload.type === 'cadcraft:ready') {
@@ -900,6 +908,8 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         return;
       }
       if (data.type === 'AQUACAD_SETTING') {
+        v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_SETTING',key:data.key,value:data.value},window.location.origin);
+        if (data.key === 'UNITS' || data.key === 'DIMSTYLE') return;
         const enabled=Boolean(data.value);
         switch(String(data.key||'')) {
           case 'OSNAP': setSnapEnabled(enabled); break;
