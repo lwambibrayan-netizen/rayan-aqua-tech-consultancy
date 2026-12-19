@@ -61,6 +61,8 @@ const user = {
 async function openV3CadWorkspace(page, initialDrawing = null) {
   const workspace = await prepareWorkspace(page, initialDrawing);
   await page.goto('/?cadEngine=occt');
+  const mobileMenu = page.getByRole('button', { name: 'Open navigation' });
+  if (await mobileMenu.isVisible()) await mobileMenu.click();
   await page.getByRole('button', { name: /Projects/ }).first().click();
   await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
   await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
@@ -871,7 +873,7 @@ test('advanced CAD command groups expose block, standards, inquiry, exchange and
   await openV3CadWorkspace(page);
   const shell = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
   await shell.getByRole('tab', { name: 'Insert' }).click();
-  for (const tool of ['Create Block', 'Edit Block', 'Define Attributes', 'Write Block', 'Xref', 'PDF Import', 'SVG Import', 'STEP Import', 'IGES Import', 'DXF Import']) {
+  for (const tool of ['Create Block', 'Edit Block', 'Define Attributes', 'Write Block', 'Attach', 'PDF Import', 'SVG Import', 'STEP Import', 'IGES Import', 'DXF Import']) {
     await expect(shell.getByRole('button', { name: tool })).toBeVisible();
   }
   await shell.getByRole('tab', { name: 'Manage' }).click();
