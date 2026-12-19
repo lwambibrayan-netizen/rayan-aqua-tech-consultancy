@@ -222,8 +222,11 @@ test('AquaCAD V3 routes 2D commands into the Open CASCADE viewport and saves the
   await commandLine.fill('QSAVE');
   await commandLine.press('Enter');
   await expect.poll(() => workspace.getSavedDocument('drawing')?.shapes?.length || 0, { timeout: 30_000 }).toBe(6);
-  const savedTypes = workspace.getSavedDocument('drawing')?.shapes?.map(shape => shape.type) ?? [];
-  expect(savedTypes).toEqual(expect.arrayContaining(['line', 'circle', 'rect']));
+  const savedShapes = workspace.getSavedDocument('drawing')?.shapes ?? [];
+  const savedTypes = savedShapes.map(shape => shape.type);
+  expect(savedTypes).toEqual(expect.arrayContaining(['line', 'circle', 'rect', 'polyline']));
+  const curvedPolyline = savedShapes.find(shape => shape.type === 'polyline' && shape.bulges?.some(value => Math.abs(value) > 1e-9));
+  expect(curvedPolyline, 'PLINE ARC must persist its non-zero circular bulge').toBeTruthy();
 
   // All drafting preferences, units and dimension styles live under one Options dialog.
   await shellFrame.locator('#am').click();
