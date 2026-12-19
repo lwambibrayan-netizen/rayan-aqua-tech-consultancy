@@ -1339,7 +1339,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     const listener = (event: MessageEvent) => {
       if (event.origin !== targetWindow.location.origin) return;
       const data = event.data;
-      if (data?.type === 'AQUACAD_CADCRAFT_COMMAND') { const commandText=String(data.text||''); execute(commandText); }
+      if (data?.type === 'AQUACAD_OCCT_COMMAND' || data?.type === 'AQUACAD_CADCRAFT_COMMAND') { const commandText=String(data.text||''); execute(commandText); }
       if (data?.type === 'AQUACAD_ENGINE_SYNC' && Array.isArray(data.shapes)) {
         const incoming = data.shapes as Shape[];
         // The parent broadcasts after every viewport edit. Do not reset the
