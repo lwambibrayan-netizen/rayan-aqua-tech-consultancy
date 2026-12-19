@@ -93,11 +93,11 @@ describe('OCCT drawing edit operations',()=>{
       expect(Math.hypot(extended.points[1].x-5,extended.points[1].y)).toBeCloseTo(5);
     }
     expect(lengthenDraftLine(poly,5).points[1]).toEqual({x:15,y:0});
-    const arc:DraftEntity={id:'arc',type:'polyline',points:[{x:0,y:0},{x:10,y:0}],bulges:[1],layer:'0'};
-    const extendedArc=lengthenDraftLine(arc,2);
+    const arcToLengthen:DraftEntity={id:'arc-lengthen',type:'polyline',points:[{x:0,y:0},{x:10,y:0}],bulges:[1],layer:'0'};
+    const extendedArc=lengthenDraftLine(arcToLengthen,2);
     expect(extendedArc.type).toBe('polyline');
     if(extendedArc.type==='polyline'){
-      expect(extendedArc.bulges?.[0]).not.toBe(arc.bulges?.[0]);
+      expect(extendedArc.bulges?.[0]).not.toBe(arcToLengthen.bulges?.[0]);
       expect(Math.hypot(extendedArc.points[1].x-5,extendedArc.points[1].y)).toBeCloseTo(5);
     }
   });
