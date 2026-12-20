@@ -80,6 +80,41 @@ function solveThreeByThree(matrix:number[][],rhs:number[]):number[]|null {
   }
   return [rows[0][3],rows[1][3],rows[2][3]];
 }
+function arcFromStartEndAngle(id:string,start:DraftPoint,end:DraftPoint,angleDeg:number,layer:string):ExecutableDraftEntity {
+  const dx=end.x-start.x,dy=end.y-start.y,chord=Math.hypot(dx,dy),angle=Math.abs(angleDeg)*Math.PI/180;
+  if(chord<=1e-9||!Number.isFinite(angleDeg)||angle<=1e-9||angle>=Math.PI*2-1e-9)throw new Error('Arc chord and included angle must be non-zero; angle must be less than 360 degrees.');
+  const sine=Math.sin(angle/2);if(Math.abs(sine)<=1e-9)throw new Error('The requested arc angle does not define a finite radius.');
+  const radius=chord/(2*sine),offset=chord/(2*Math.tan(angle/2));
+  const midpoint={x:(start.x+end.x)/2,y:(start.y+end.y)/2},normal={x:-dy/chord,y:dx/chord};
+  const centers=[{x:midpoint.x+normal.x*offset,y:midpoint.y+normal.y*offset},{x:midpoint.x-normal.x*offset,y:midpoint.y-normal.y*offset}];
+  const desired=Math.sign(angleDeg||1)*angle;
+  const candidates=centers.map(center=>{
+    const a=Math.atan2(start.y-center.y,start.x-center.x),b=Math.atan2(end.y-center.y,end.x-center.x);
+    const ccw=(b-a+Math.PI*2)%(Math.PI*2),sweep=desired>0?ccw:ccw-Math.PI*2;
+    return {center,sweep,error:Math.abs(sweep-desired)};
+  }).sort((a,b)=>a.error-b.error);
+  if(!candidates[0]||candidates[0].error>1e-6)throw new Error('No valid circle satisfies the selected arc angle.');
+  return arcFromCenterAndSweep(id,candidates[0].center,start,candidates[0].sweep,layer);
+}
+function arcFromStartEndRadius(id:string,start:DraftPoint,end:DraftPoint,radius:number,side:DraftPoint,layer:string):ExecutableDraftEntity {
+  const dx=end.x-start.x,dy=end.y-start.y,chord=Math.hypot(dx,dy);
+  if(chord<=1e-9||radius<chord/2-1e-9)throw new Error('Arc radius must be at least half the distance between its endpoints.');
+  const half=chord/2,offset=Math.sqrt(Math.max(0,radius*radius-half*half)),midpoint={x:(start.x+end.x)/2,y:(start.y+end.y)/2},normal={x:-dy/chord,y:dx/chord};
+  const centers=[{x:midpoint.x+normal.x*offset,y:midpoint.y+normal.y*offset},{x:midpoint.x-normal.x*offset,y:midpoint.y-normal.y*offset}];
+  centers.sort((a,b)=>Math.hypot(a.x-side.x,a.y-side.y)-Math.hypot(b.x-side.x,b.y-side.y));
+  return arcFromCenterToEnd(id,centers[0],start,end,layer);
+}
+function arcFromStartEndDirection(id:string,start:DraftPoint,end:DraftPoint,directionPoint:DraftPoint,layer:string):ExecutableDraftEntity {
+  const tx=directionPoint.x-start.x,ty=directionPoint.y-start.y,tangentLength=Math.hypot(tx,ty),dx=end.x-start.x,dy=end.y-start.y,chord=Math.hypot(dx,dy);
+  if(tangentLength<=1e-9||chord<=1e-9)throw new Error('Arc start, end and tangent direction points must be distinct.');
+  const tangent={x:tx/tangentLength,y:ty/tangentLength},normal={x:-tangent.y,y:tangent.x},denominator=2*(normal.x*dx+normal.y*dy);
+  if(Math.abs(denominator)<=1e-9)throw new Error('The selected tangent direction is parallel to the chord and does not define a finite arc.');
+  const offset=(dx*dx+dy*dy)/denominator,center={x:start.x+normal.x*offset,y:start.y+normal.y*offset};
+  const startAngle=Math.atan2(start.y-center.y,start.x-center.x),endAngle=Math.atan2(end.y-center.y,end.x-center.x);
+  const ccw=(endAngle-startAngle+Math.PI*2)%(Math.PI*2),ccwTangent={x:-Math.sin(startAngle),y:Math.cos(startAngle)};
+  const sweep=(ccwTangent.x*tangent.x+ccwTangent.y*tangent.y)>=0?ccw:ccw-Math.PI*2;
+  return arcFromCenterAndSweep(id,center,start,sweep,layer);
+}
 function circleTangentToTwoLines(id:string,first:NormalizedLine,second:NormalizedLine,radius:number,side:DraftPoint,layer:string):ExecutableDraftEntity {
   const candidates:DraftPoint[]=[];
   for(const signA of [-1,1])for(const signB of [-1,1]){
@@ -278,6 +313,15 @@ export function buildAquaCadCommandGeometry(
       const radius=Math.hypot(start.x-center.x,start.y-center.y);
       if(radius<=1e-9)throw new Error('Arc start and centre must be distinct.');
       return [arcFromCenterAndSweep(id(),center,start,length/radius,layer)];
+    }
+    case 'arc-sea': {
+      return [arcFromStartEndAngle(id(),point(values.start,'Arc start'),point(values.end,'Arc end'),finiteNumber(values.angleDeg,'Arc included angle'),layer)];
+    }
+    case 'arc-ser': {
+      return [arcFromStartEndRadius(id(),point(values.start,'Arc start'),point(values.end,'Arc end'),number(values.radius,'Arc radius'),point(values.sidePoint,'Arc centre side selection'),layer)];
+    }
+    case 'arc-sed': {
+      return [arcFromStartEndDirection(id(),point(values.start,'Arc start'),point(values.end,'Arc end'),point(values.directionPoint,'Arc tangent direction'),layer)];
     }
     case 'polygon': {
       const sides = Number(values.sides);
