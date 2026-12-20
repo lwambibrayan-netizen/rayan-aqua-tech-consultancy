@@ -102,6 +102,39 @@ export async function inspectOcctShape(shape:ShapeHandle):Promise<KernelShapeInf
   return {shape,valid,type,bounds,volumeM3:rawVolume/1e9,surfaceAreaM2:rawArea/1e6,vertexCount,edgeCount,wireCount,faceCount,shellCount,solidCount};
 }
 /** Build the saved water-engineering network as one native OCCT B-rep compound for the 3D model viewport. */
+export async function copyOcctShape(shape:ShapeHandle):Promise<ShapeHandle> {
+  return (await getOcctWorker()).kernel.copy(shape);
+}
+export async function alignOcctShapeToOrigin(shape:ShapeHandle):Promise<ShapeHandle> {
+  const worker=await getOcctWorker(),bounds=await worker.kernel.getBoundingBox(shape);
+  const center={x:(bounds.xmin+bounds.xmax)/2,y:(bounds.ymin+bounds.ymax)/2,z:(bounds.zmin+bounds.zmax)/2};
+  return worker.kernel.translate(shape,-center.x,-center.y,-center.z);
+}
+async function firstOcctWireForFace(shape:ShapeHandle):Promise<{all:ShapeHandle[];wire:ShapeHandle}> {
+  const worker=await getOcctWorker();
+  if(await worker.kernel.isWire(shape))return {all:[],wire:shape};
+  const all=await worker.kernel.getSubShapes(shape,'wire');
+  if(!all.length)throw new Error('Planar Surface requires a closed OCCT wire boundary.');
+  return {all,wire:all[0]};
+}
+export async function createOcctPlanarSurface(shape:ShapeHandle):Promise<ShapeHandle> {
+  const worker=await getOcctWorker(),{all,wire}=await firstOcctWireForFace(shape);
+  try{return await worker.kernel.makeFace(wire);}
+  finally{await Promise.all(all.map(item=>releaseOcctShape(item).catch(()=>undefined)));}
+}
+export async function convertOcctShellToSolid(shape:ShapeHandle):Promise<ShapeHandle> {
+  const worker=await getOcctWorker();
+  if(await worker.kernel.isShell(shape))return worker.kernel.makeSolid(shape);
+  const shells=await worker.kernel.getSubShapes(shape,'shell');
+  if(!shells.length)throw new Error('Convert to Solid requires a closed OCCT shell.');
+  try{return await worker.kernel.makeSolid(shells[0]);}
+  finally{await Promise.all(shells.map(shell=>releaseOcctShape(shell).catch(()=>undefined)));}
+}
+export async function sewOcctShapes(shapes:ShapeHandle[],toleranceM=0.000001):Promise<ShapeHandle> {
+  if(shapes.length<2)throw new Error('Knit / Stitch requires at least two OCCT faces or shells.');
+  return (await getOcctWorker()).kernel.sewAndSolidify(shapes,toKernelLength(toleranceM));
+}
+
 export async function createOcctWaterNetworkShape(document:WaterCadDocument):Promise<ShapeHandle|null> {
   const components=document.components??[];
   if(!components.length)return null;
