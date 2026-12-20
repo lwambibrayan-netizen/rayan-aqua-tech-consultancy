@@ -160,7 +160,6 @@ export async function createOcctWaterNetworkShape(document:WaterCadDocument):Pro
     if(!info.valid){await releaseOcctShape(compound);throw new Error('The saved water network could not be assembled into a valid OCCT 3D compound.');}
     return compound;
   }catch(error){
-    await Promise.all(parts.map(part=>releaseOcctShape(part).catch(()=>undefined)));
     throw error;
   }finally{
     // makeCompound owns independent TopoDS references; child handles can be released.
