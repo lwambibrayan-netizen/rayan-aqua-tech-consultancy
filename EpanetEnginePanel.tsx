@@ -230,7 +230,15 @@ export default function EpanetEnginePanel({projectTitle,initialData,gisFeatures=
   const checks=validate(imported);
   const warnings=[...inputWarnings,...checks,...(linkIssues.length?['Skipped '+linkIssues.length+' unconnectable GIS pipeline segment(s): '+linkIssues.slice(0,4).join(' ')]:[])];
   setNet(imported);setSim(null);setSelectedNode('');setSelectedLink('');setErr('');
-  setNote('GIS network transferred into EPANET: '+nodes.length+' nodes and '+links.length+' links ('+topology.generatedJunctions+' topology junctions generated; '+Math.max(0,topology.splitLinks-hydraulicLines.length)+' additional pipe segments created). You can edit missing hydraulic inputs here. Simulation remains blocked until required engineering data are valid.'+(warnings.length?' Items to complete: '+warnings.slice(0,5).join(' '):' Review all elevations, demands and source levels before design use.'));
+  const importedAt=new Date().toISOString();
+  setNote('GIS network transferred into EPANET: '+nodes.length+' nodes and '+links.length+' links ('+topology.generatedJunctions+' topology junctions generated; '+Math.max(0,topology.splitLinks-hydraulicLines.length)+' additional pipe segments created). Saving this hydraulic revision to the project…'+(warnings.length?' Items to complete: '+warnings.slice(0,5).join(' '):' Review all elevations, demands and source levels before design use.'));
+  // Persist GIS-originated hydraulic revisions so the saved EPANET document
+  // stays aligned with the GIS draft, not merely the current editor state.
+  void onSave({type:'rayan-aqua-hydraulic-network',version:9,network:imported,inp:toInp(imported),cadIdMap:cadImportIdMap,simulation:null,generatedAt:importedAt,source:'gis-sync'}).then(()=>{
+    setNote('GIS changes synchronized into the saved EPANET model: '+nodes.length+' nodes and '+links.length+' links. Review missing engineering inputs before simulation.');
+  }).catch(error=>{
+    setErr(error instanceof Error?'GIS was imported into EPANET, but its hydraulic save failed: '+error.message:'GIS was imported, but the hydraulic save failed.');
+  });
  }
  useEffect(()=>{
   if(gisImportToken<=0||lastGisImportTokenRef.current===gisImportToken)return;
