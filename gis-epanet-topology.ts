@@ -38,7 +38,7 @@ function isConnectedCrossing(feature: HydraulicGisFeature): boolean {
   const p = feature.properties || {};
   if (p.hydraulic_connection === false || p.hydraulic_connection === 'false') return false;
   const crossing = String(p.crossing_type || p.connection_type || '').toLowerCase().replace(/[ _-]+/g, '');
-  return !['unconnected', 'gradeSeparated', 'overpass', 'underpass', 'notconnected'].includes(crossing);
+  return !['unconnected', 'gradeseparated', 'overpass', 'underpass', 'notconnected'].includes(crossing);
 }
 
 /**
