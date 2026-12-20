@@ -582,6 +582,7 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
       <span style={{fontSize:11,padding:'4px 8px',borderRadius:20,background:info?.valid?'#e3f4ec':'#edf2f0',color:info?.valid?'#176b4d':'#53635f'}}>{info?(info.valid?'Shape valid':'Shape invalid'):'Kernel on demand'}</span>
     </div>
     <div data-testid="occt-water-network-status" className="muted" style={{fontSize:11,marginTop:6}}>{waterNetworkStatus}</div>
+    <div ref={hostRef} style={{height:300,minHeight:240,width:'100%',overflow:'hidden',borderRadius:8,border:'1px solid #d6e0dc'}}/>
     <div style={{display:'flex',gap:7,flexWrap:'wrap',margin:'12px 0'}}>
       <button className="secondary-button" disabled={busy} onClick={()=>void run(makeBox)}>Create 2 m box</button>
       <button className="secondary-button" disabled={busy} onClick={()=>void run(makeCylinder)}>Create cylinder</button>
@@ -634,7 +635,7 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
       <button className="secondary-button" disabled={!technicalDrawingSvg} onClick={downloadTechnicalDrawing}>Download SVG drawing</button>
       <label className="secondary-button" style={{cursor:'pointer'}}>Import STEP<input ref={stepFileRef} type="file" accept=".step,.stp,application/step" hidden disabled={busy} onChange={event=>{void importFile(event.target.files?.[0]);event.currentTarget.value='';}}/></label>
     </div>
-    <div ref={hostRef} style={{height:300,minHeight:240,width:'100%',overflow:'hidden',borderRadius:8,border:'1px solid #d6e0dc'}}/>
+
     <div style={{marginTop:10,padding:10,border:'1px solid #cbd9d5',borderRadius:8}}>
       <div style={{display:'flex',justifyContent:'space-between',gap:8,alignItems:'center',flexWrap:'wrap'}}>
         <strong>Parametric feature history</strong><span className="muted" style={{fontSize:10}}>Revision {parametricDocument.revision} · {parametricDocument.features.length} feature(s)</span>
