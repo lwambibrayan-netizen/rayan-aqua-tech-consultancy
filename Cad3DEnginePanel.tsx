@@ -909,16 +909,19 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         return;
       }
       if (data.type === 'AQUACAD_COMMAND') {
-        const id=String(data.id||'');if(view!=='2d')return;
-        const definition=ALL_CAD_TOOL_REGISTRY.find(tool=>tool.id===id),label=String(data.label||definition?.label||'');
-        const hostDocumentAction=definition&&((definition.action==='dimension'&&label.trim().toUpperCase()==='MEASURE: VOLUME')||
-          (definition.action==='open-insert'&&['CREATE BLOCK','WRITE BLOCK','BLOCK DEFINITION'].includes(label.trim().toUpperCase()))||
-          (definition.action==='open-annotate'&&['TABLE','TABLE STYLE'].includes(label.trim().toUpperCase())));
-        if(definition&&hostDocumentAction){executeCadAction(definition.action,label);return;}
-        const routed=definition?resolveOcctCadCommand(definition.action,label):null,aliases:Record<string,string>={'aq.file.new':'NEW','aq.file.save':'QSAVE','aq.io.dxf-export':'DXFOUT','aq.nav.zoom.all':'ZOOM A'};
-        const command=id==='aq.mod.array'?(label.toLowerCase().includes('polar')?'POLARARRAY':'ARRAY'):routed??aliases[id];
-        if(command!==undefined){if(command)v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_OCCT_COMMAND',text:command},window.location.origin);return;}
-        if(definition)executeCadAction(definition.action,label);
+        if (view !== '2d') return;
+        const id = String(data.id || '');
+        const label = String(data.label || '');
+        const definition = resolveCadTool(id, label);
+        if (!definition) {
+          setMessage('CAD command "' + (label || id || 'unknown') + '" is not registered; no drawing operation was executed.');
+          return;
+        }
+        // All ribbon, palette, search and shortcut commands enter the same
+        // engine dispatcher. It sends drafting commands to the OCCT viewport
+        // and keeps project/document services in this engine panel.
+        executeCadAction(definition.action, label || definition.label);
+        return;
       }
       if (data.type === 'AQUACAD_INPUT') {
         const value=String(data.value||'').trim();if(value&&view==='2d')v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_OCCT_COMMAND',text:value},window.location.origin);return;
@@ -2653,8 +2656,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
     // B-rep workbench instead of being misinterpreted as a linear dimension.
     const normalizedToolLabel = toolLabel.trim().toUpperCase().replace(/\s+/g, ' ');
     const hostDocumentAction =
-      (action === 'dimension' && normalizedToolLabel === 'MEASURE: VOLUME') ||
-      (action === 'open-insert' && ['CREATE BLOCK', 'WRITE BLOCK', 'BLOCK DEFINITION'].includes(normalizedToolLabel)) ||
+      (action === 'dimension' && ['MEASURE: VOLUME', 'ID POINT', 'MEASURE: POINT'].includes(normalizedToolLabel)) ||
       (action === 'open-annotate' && ['TABLE', 'TABLE STYLE'].includes(normalizedToolLabel));
     // The production 2D engine is OCCT. Route drafting commands into its
     // viewport-owned command interpreter; the legacy React SVG handlers below
