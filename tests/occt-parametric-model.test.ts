@@ -16,6 +16,14 @@ describe('OCCT parametric model document',()=>{
     expect(next.revision).toBe(2);
     expect(next.activeFeatureId).toBe('EXTRUSION');
   });
+  it('accepts STL import as a persistent OCCT feature with no upstream dependency',()=>{
+    const imported=appendOcctFeature(createOcctParametricDocument(),{
+      id:'STL-IMPORT',name:'Imported STL',operation:'import-stl',inputs:[],
+      parameters:{stlData:'c29saWQ='},createdAt:'2026-12-21T00:00:00.000Z',updatedAt:'2026-12-21T00:00:00.000Z',
+    });
+    expect(validateOcctParametricDocument(imported)).toEqual([]);
+    expect(imported.features[0]).toMatchObject({operation:'import-stl',inputs:[],parameters:{stlData:'c29saWQ='}});
+  });
   it('rejects missing feature references and dependency cycles',()=>{
     const document={...createOcctParametricDocument(),features:[
       feature('A','extrude',['B']),feature('B','revolve',['A']),
