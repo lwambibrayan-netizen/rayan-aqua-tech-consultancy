@@ -13,9 +13,9 @@ import type { WaterCadDocument } from './water-cad';
 import { addOcctAssemblyComponent, addOcctModelConstraint, appendOcctFeature, createOcctParametricDocument, resolveOcctAssemblyTransforms, solveOcctParameterConstraints, updateOcctFeature, type OcctFeature, type OcctFeatureOperation, type OcctParametricDocument } from './occt-parametric-model';
 
 export type SavedOcctModels = Readonly<{a:string|null;b:string|null;active:'a'|'b';technicalDrawingSvg?:string;parametricDocument?:OcctParametricDocument;featureModelIds?:{a:string|null;b:string|null}}>;
-type Props = { initialModels?:SavedOcctModels|null; onModelsChange?:(models:SavedOcctModels)=>void; commandRequest?:{name:string;token:number}|null; waterCad?:WaterCadDocument|null };
+type Props = { initialModels?:SavedOcctModels|null; onModelsChange?:(models:SavedOcctModels)=>void; commandRequest?:{name:string;token:number}|null; onCommandHandled?:(token:number)=>void; waterCad?:WaterCadDocument|null };
 
-export default function OcctKernelWorkbench({initialModels,onModelsChange,commandRequest,waterCad}:Props) {
+export default function OcctKernelWorkbench({initialModels,onModelsChange,commandRequest,onCommandHandled,waterCad}:Props) {
   const hostRef=useRef<HTMLDivElement>(null),sceneRef=useRef<THREE.Scene|null>(null),cameraRef=useRef<THREE.PerspectiveCamera|null>(null),controlsRef=useRef<OrbitControls|null>(null),stepFileRef=useRef<HTMLInputElement>(null),stlFileRef=useRef<HTMLInputElement>(null);
   const activeMeshRef=useRef<THREE.Mesh|null>(null),waterMeshRef=useRef<THREE.Mesh|null>(null),lastRestoredRef=useRef('');
   const [shapeA,setShapeA]=useState<ShapeHandle|null>(null),[shapeB,setShapeB]=useState<ShapeHandle|null>(null);
@@ -450,7 +450,7 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
   useEffect(()=>{
     if(!commandRequest||commandRequest.token===handledCommandRef.current)return;
     handledCommandRef.current=commandRequest.token;
-    void run(()=>executeCommand(commandRequest.name));
+    void run(()=>executeCommand(commandRequest.name)).then(()=>onCommandHandled?.(commandRequest.token));
   // command token is the request identity; the workbench handles each request once.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[commandRequest?.token]);
