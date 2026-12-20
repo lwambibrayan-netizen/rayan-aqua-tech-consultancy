@@ -3078,12 +3078,12 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
           setRibbonTab('3D Modeling'); setView('3d');
           setOcctCommandRequest({name:operation.includes('union')?'fuse':operation.includes('subtract')?'cut':'common',token:++occtCommandCounter.current});
           setMessage('Running the requested OpenCascade boolean operation on the loaded operand solids.');
-        } else if (['extrude','revolve','3d move','3d rotate','3d scale','3d mirror'].some(command=>operation===command||operation.startsWith(command+' '))) {
-          const command=operation.includes('extrude')?'extrude':operation.includes('revolve')?'revolve':operation.includes('move')?'translate':operation.includes('rotate')?'rotate':operation.includes('scale')?'scale':'mirror';
+        } else if (['extrude','revolve','3d move','3d rotate','3d scale','3d mirror','section plane','live section','generate section','interfere','interference check','repair','clean','flatshot'].some(command=>operation===command||operation.startsWith(command+' '))) {
+          const command=operation.includes('extrude')?'extrude':operation.includes('revolve')?'revolve':operation.includes('move')?'translate':operation.includes('rotate')?'rotate':operation.includes('scale')?'scale':operation.includes('mirror')?'mirror':operation.includes('section')?'section':operation.includes('interfere')?'interfere':operation.includes('interference')?'interfere':operation.includes('flatshot')?'flatshot':'repair';
           setRibbonTab('3D Modeling'); setView('3d');
           setOcctCommandRequest({name:command,token:++occtCommandCounter.current});
           setMessage('Running '+toolLabel+' with the OpenCascade B-rep feature engine.');
-        } else if (/orbit|sweep|loft|solid|surface|mesh|slice|interfere|clean|separate|shell|fillet|chamfer|hole|thread|rib|draft|pattern|mirror feature|direct edit|section|flatshot|3d/.test(operation)) {
+        } else if (/orbit|sweep|loft|solid|surface|mesh|slice|separate|shell|fillet|chamfer|hole|thread|rib|draft|pattern|mirror feature|direct edit|3d/.test(operation)) {
           setRibbonTab('3D Modeling'); setView('3d');
           setMessage((toolLabel || '3D modelling') + ' opened in the OCCT-backed 3D workspace. Choose an available operation there.');
         } else {
