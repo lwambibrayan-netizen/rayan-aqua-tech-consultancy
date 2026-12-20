@@ -464,7 +464,6 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
       <button className="secondary-button" disabled={!technicalDrawingSvg} onClick={downloadTechnicalDrawing}>Download SVG drawing</button>
       <label className="secondary-button" style={{cursor:'pointer'}}>Import STEP<input ref={stepFileRef} type="file" accept=".step,.stp,application/step" hidden disabled={busy} onChange={event=>{void importFile(event.target.files?.[0]);event.currentTarget.value='';}}/></label>
     </div>
-    <input ref={stlFileRef} type="file" accept=".stl,model/stl,application/sla" hidden onChange={event=>{void importStlFile(event.target.files?.[0]);event.currentTarget.value='';}}/>
     <div ref={hostRef} style={{height:300,minHeight:240,width:'100%',overflow:'hidden',borderRadius:8,border:'1px solid #d6e0dc'}}/>
     <div style={{marginTop:10,padding:10,border:'1px solid #cbd9d5',borderRadius:8}}>
       <div style={{display:'flex',justifyContent:'space-between',gap:8,alignItems:'center',flexWrap:'wrap'}}>
