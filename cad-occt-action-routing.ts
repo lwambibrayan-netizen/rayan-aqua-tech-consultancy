@@ -12,6 +12,7 @@ export function resolveOcctCadCommand(action: string, label = ''): string | null
     'undo':'U','redo':'REDO','pan':'PAN','zoom-extents':'ZE',
     'toggle-osnap':'OSNAP','toggle-grid':'GRID','toggle-ortho':'ORTHO',
   };
+  if (action === 'draw-revision-cloud') return 'REVCLOUD';
   if (action === 'draw-line' && ['RAY','CONSTRUCTION LINE'].includes(name)) return null;
   if (action === 'draw-polyline' && name === 'MULTILINE') return null;
   if (action === 'draw-rectangle' && ['SLOT','RECTANGULAR VIEWPORT'].includes(name)) return null;
