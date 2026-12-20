@@ -909,7 +909,6 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         return;
       }
       if (data.type === 'AQUACAD_COMMAND') {
-        if (view !== '2d') return;
         const id = String(data.id || '');
         const label = String(data.label || '');
         const definition = ALL_CAD_TOOL_REGISTRY.find(tool => tool.id === id) || findCadTool(label);
@@ -917,14 +916,28 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
           setMessage('CAD command "' + (label || id || 'unknown') + '" is not registered; no drawing operation was executed.');
           return;
         }
+        const threeDEngineActions = new Set<CadToolAction>([
+          'open-view','open-water-network','water-pipe','water-bend','water-tee',
+          'water-reducer','water-valve','water-pump','water-tank','run-epanet',
+          'import-epanet','export-epanet','export-dxf','export-pid','export-profile',
+          'export-isometric','export-boq','clash-check','drawing-audit','save',
+          'new-drawing','open-dxf',
+        ]);
+        if (view !== '2d' && !threeDEngineActions.has(definition.action)) {
+          setMessage((label || definition.label) + ' is a 2D drafting tool. Switch to Top / 2D view to run it through the OCCT drawing engine.');
+          return;
+        }
         // All ribbon, palette, search and shortcut commands enter the same
-        // engine dispatcher. It sends drafting commands to the OCCT viewport
-        // and keeps project/document services in this engine panel.
+        // engine dispatcher. 2D drafting goes to the OCCT viewport; 3D and
+        // project/document operations stay in the OCCT-backed CAD workbenches.
         executeCadAction(definition.action, label || definition.label);
         return;
       }
       if (data.type === 'AQUACAD_INPUT') {
-        const value=String(data.value||'').trim();if(value&&view==='2d')v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_OCCT_COMMAND',text:value},window.location.origin);return;
+        const value=String(data.value||'').trim();
+        if(value&&view==='2d')v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_OCCT_COMMAND',text:value},window.location.origin);
+        else if(value)setMessage('Typed 2D CAD commands require Top / 2D view. Use the 3D tools for solid-model operations.');
+        return;
       }
       if (data.type === 'AQUACAD_EXIT') {
         onExitWorkspace?.();
