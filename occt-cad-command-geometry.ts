@@ -42,6 +42,24 @@ function circumcircle(a: DraftPoint, b: DraftPoint, c: DraftPoint) {
   else { while (end >= start) end -= Math.PI * 2; }
   return { center, radius, start, end };
 }
+function arcFromCenterToEnd(id:string,center:DraftPoint,start:DraftPoint,end:DraftPoint,layer:string):ExecutableDraftEntity {
+  const radius=Math.hypot(start.x-center.x,start.y-center.y),endRadius=Math.hypot(end.x-center.x,end.y-center.y);
+  if(radius<=1e-9||Math.abs(radius-endRadius)>Math.max(1e-6,radius*1e-6))throw new Error('Arc start and end points must lie on the same non-zero circle about the specified centre.');
+  const startAngle=Math.atan2(start.y-center.y,start.x-center.x),endAngle=Math.atan2(end.y-center.y,end.x-center.x);
+  const sweep=(endAngle-startAngle+Math.PI*2)%(Math.PI*2);
+  if(sweep<=1e-9||sweep>=Math.PI*2-1e-9)throw new Error('Arc end point must differ from its start point.');
+  return make(id,'polyline',[start,end],layer,{bulges:[Math.tan(sweep/4)]});
+}
+function arcFromCenterAndSweep(id:string,center:DraftPoint,start:DraftPoint,sweep:number,layer:string):ExecutableDraftEntity {
+  const radius=Math.hypot(start.x-center.x,start.y-center.y);
+  if(radius<=1e-9||!Number.isFinite(sweep)||Math.abs(sweep)<=1e-9||Math.abs(sweep)>=Math.PI*2-1e-9)throw new Error('Arc radius and included sweep must be non-zero; the sweep must be less than 360 degrees.');
+  const endAngle=Math.atan2(start.y-center.y,start.x-center.x)+sweep;
+  const end={x:center.x+radius*Math.cos(endAngle),y:center.y+radius*Math.sin(endAngle)};
+  return make(id,'polyline',[start,end],layer,{bulges:[Math.tan(sweep/4)]});
+}
+function finiteNumber(value:CadCommandValue|undefined,label:string):number {
+  const result=Number(value);if(!Number.isFinite(result))throw new Error(label+' must be a finite number.');return result;
+}
 function splineSamples(input: DraftPoint[], closed: boolean): DraftPoint[] {
   if (input.length < (closed ? 3 : 2)) throw new Error('A spline needs at least two fit points (three when closed).');
   const result: DraftPoint[] = [];
@@ -174,6 +192,32 @@ export function buildAquaCadCommandGeometry(
       const arc = circumcircle(a, b, c);
       const bulge = Math.tan((arc.end - arc.start) / 4);
       return [make(id(), 'polyline', [a, c], layer, { bulges: [bulge] })];
+    }
+    case 'arc-sce': {
+      return [arcFromCenterToEnd(id(),point(values.center,'Arc centre'),point(values.start,'Arc start'),point(values.end,'Arc end'),layer)];
+    }
+    case 'arc-cse': {
+      return [arcFromCenterToEnd(id(),point(values.center,'Arc centre'),point(values.start,'Arc start'),point(values.end,'Arc end'),layer)];
+    }
+    case 'arc-sca': {
+      const start=point(values.start,'Arc start'),center=point(values.center,'Arc centre'),angle=finiteNumber(values.angleDeg,'Arc included angle');
+      return [arcFromCenterAndSweep(id(),center,start,angle*Math.PI/180,layer)];
+    }
+    case 'arc-csa': {
+      const center=point(values.center,'Arc centre'),start=point(values.start,'Arc start'),angle=finiteNumber(values.angleDeg,'Arc included angle');
+      return [arcFromCenterAndSweep(id(),center,start,angle*Math.PI/180,layer)];
+    }
+    case 'arc-scl': {
+      const start=point(values.start,'Arc start'),center=point(values.center,'Arc centre'),length=number(values.length,'Arc length');
+      const radius=Math.hypot(start.x-center.x,start.y-center.y);
+      if(radius<=1e-9)throw new Error('Arc start and centre must be distinct.');
+      return [arcFromCenterAndSweep(id(),center,start,length/radius,layer)];
+    }
+    case 'arc-csl': {
+      const center=point(values.center,'Arc centre'),start=point(values.start,'Arc start'),length=number(values.length,'Arc length');
+      const radius=Math.hypot(start.x-center.x,start.y-center.y);
+      if(radius<=1e-9)throw new Error('Arc start and centre must be distinct.');
+      return [arcFromCenterAndSweep(id(),center,start,length/radius,layer)];
     }
     case 'polygon': {
       const sides = Number(values.sides);
