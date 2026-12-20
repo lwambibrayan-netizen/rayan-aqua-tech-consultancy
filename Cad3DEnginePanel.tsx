@@ -439,9 +439,19 @@ function resolveOcctBlockInterop(store:Occt2DDocumentStore|undefined,fallbackDef
   const entityIds=store.document.entities.filter(entity=>(entity as unknown as {blockInstanceId?:string}).blockInstanceId===instance.id).map(entity=>entity.id);
   return{id:instance.id,definitionId:instance.definitionId,name:definition?.name??instance.definitionId,entityIds,insertion:{x:instance.insertion.x,y:instance.insertion.y},rotationDeg:instance.rotation*180/Math.PI,scaleX:instance.scale.x,scaleY:instance.scale.y,attributes:instance.attributes} as CadBlockInstance;
  });
+ const xrefDefinitions=(store.services?.xrefs??[]).flatMap(xref=>{
+  const entities=store.blocks?.['__XREF__'+xref.id];if(!entities)return[];
+  return[{id:'xref-block-'+xref.id,name:'XREF_'+xref.id.replace(/[^A-Za-z0-9_-]/g,'_'),basePoint:{x:0,y:0},entities:entities as any,createdAt:'2026-12-20T00:00:00.000Z',updatedAt:'2026-12-20T00:00:00.000Z',revision:1} as CadBlockDefinition];
+ });
+ const xrefInstances=(store.services?.xrefs??[]).map(xref=>({
+  id:xref.id,definitionId:'xref-block-'+xref.id,name:'XREF_'+xref.id.replace(/[^A-Za-z0-9_-]/g,'_'),
+  entityIds:store.document.entities.filter(entity=>(entity as unknown as {blockInstanceId?:string}).blockInstanceId===xref.id).map(entity=>entity.id),
+  insertion:{x:xref.insertion.x,y:xref.insertion.y},rotationDeg:xref.rotationDeg,scaleX:xref.scale.x,scaleY:xref.scale.y,
+  visible:xref.visible,locked:xref.locked,source:xref.source,status:xref.status,revision:xref.revision,
+ }) as CadBlockInstance[]);
  return{
-  definitions:[...fallbackDefinitions.filter(item=>!definitions.some(incoming=>incoming.id===item.id)),...definitions],
-  instances:[...fallbackInstances.filter(item=>!instances.some(incoming=>incoming.id===item.id)),...instances],
+  definitions:[...fallbackDefinitions.filter(item=>!definitions.some(incoming=>incoming.id===item.id)&&!xrefDefinitions.some(incoming=>incoming.id===item.id)),...definitions,...xrefDefinitions],
+  instances:[...fallbackInstances.filter(item=>!instances.some(incoming=>incoming.id===item.id)&&!xrefInstances.some(incoming=>incoming.id===item.id)),...instances,...xrefInstances],
  };
 }
 
@@ -2323,7 +2333,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
     });
     const exportDocument={...drafting,annotations:[...drafting.annotations,...occtAnnotations]};
     const blockInterop=resolveOcctBlockInterop(occtDocumentStoreRef.current,blockDefinitions,blockInstances);
-    const dxf = exportDraftingDxf([...shapes, ...waterDrawing], exportDocument, metresPerUnit, { cadBlockDefinitionsJson: JSON.stringify(blockInterop.definitions), cadBlockInstancesJson: JSON.stringify(blockInterop.instances), cadDimensionStyleJson: JSON.stringify(drafting.dimensionStyle ?? null), cadSheetJson: JSON.stringify(drafting.sheet), cadSheetsJson: JSON.stringify(drafting.sheets), cadDraftingStandard: drafting.standard });
+    const dxf = exportDraftingDxf([...shapes, ...waterDrawing], exportDocument, metresPerUnit, { cadBlockDefinitionsJson: JSON.stringify(blockInterop.definitions), cadBlockInstancesJson: JSON.stringify(blockInterop.instances), cadXrefsJson:JSON.stringify(occtDocumentStoreRef.current?.services?.xrefs??[]), cadDimensionStyleJson: JSON.stringify(drafting.dimensionStyle ?? null), cadSheetJson: JSON.stringify(drafting.sheet), cadSheetsJson: JSON.stringify(drafting.sheets), cadDraftingStandard: drafting.standard });
     const url = URL.createObjectURL(new Blob([dxf], { type: 'application/dxf' }));
     const anchor = document.createElement('a');
     anchor.href = url;
