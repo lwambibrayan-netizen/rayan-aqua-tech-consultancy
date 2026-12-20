@@ -736,7 +736,7 @@ test('GIS sends an interconnected crossing water network into EPANET as split li
   });
   await expect(gis).toContainText('Imported and plotted 6 GEOJSON feature(s)', { timeout: 30_000 });
   await gis.getByRole('button', { name: 'EPANET', exact: true }).click();
-  await gis.getByRole('button', { name: 'Open EPANET', exact: true }).click();
+  await gis.getByRole('button', { name: /Open EPANET/ }).first().click();
 
   const epanet = page.locator('.ra-epanet-engine');
   await expect(epanet).toContainText('GIS network transferred into EPANET: 5 nodes and 4 links', { timeout: 60_000 });
