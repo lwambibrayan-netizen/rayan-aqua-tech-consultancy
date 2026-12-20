@@ -24,6 +24,16 @@ describe('OCCT parametric model document',()=>{
     expect(validateOcctParametricDocument(imported)).toEqual([]);
     expect(imported.features[0]).toMatchObject({operation:'import-stl',inputs:[],parameters:{stlData:'c29saWQ='}});
   });
+  it('accepts section as a persistent OCCT feature operation',()=>{
+    const base=appendOcctFeature(createOcctParametricDocument(),feature('BASE','box'));
+    const section=appendOcctFeature(base,{
+      id:'SECTION',name:'Section plane',operation:'section',inputs:['BASE'],
+      parameters:{planePointXM:0,planePointYM:0,planePointZM:0,normalXM:0,normalYM:0,normalZM:1},
+      createdAt:'2026-12-21T00:00:00.000Z',updatedAt:'2026-12-21T00:00:00.000Z',
+    });
+    expect(validateOcctParametricDocument(section)).toEqual([]);
+    expect(section.activeFeatureId).toBe('SECTION');
+  });
   it('rejects missing feature references and dependency cycles',()=>{
     const document={...createOcctParametricDocument(),features:[
       feature('A','extrude',['B']),feature('B','revolve',['A']),
