@@ -83,7 +83,11 @@ describe('AquaCAD Workspace Shell V3 command bridge', () => {
     expect(workbench).toContain("name==='section'");
     expect(workbench).toContain('checkInterference');
     expect(workbench).toContain('repairActiveShape');
+    expect(workbench).toContain('exportAssemblyBom');
+    expect(workbench).toContain("name==='insert-component'");
+    expect(workbench).toContain("name==='bom'");
     expect(panel).toContain("name:'interfere'");
+    expect(panel).toContain("operation==='bom'?'bom'");
     expect(workbench).toContain('rebuildOcctFeatureGraph');
     expect(panel).toContain("setOcctCommandRequest({name:command");
   });
