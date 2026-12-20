@@ -138,7 +138,7 @@ const point2 = (p: CadPoint2) => finite([p.x, p.y]);
 const point3 = (p: CadPoint3) => finite([p.x, p.y, p.z]);
 export const EMPTY_OCCT_CAD_PARITY_DATA: OcctCadParityData = Object.freeze({
   version: 1, splines: {}, ellipses: {}, hatches: {}, blockDefinitions: {}, blockInstances: {},
-  dimensions: {}, xrefs: {}, ucs: {}, activeUcs: 'WORLD', layerStates: {}, layouts: [], recovery: [],
+  dimensions: {}, xrefs: {}, ucs: {}, activeUcs: 'WORLD', layerStates: {}, layouts: [], recovery: [], nativeDxf: {},
 });
 export function validateOcctCadParityData(data: OcctCadParityData): void {
   if (!data || data.version !== 1) throw new Error('Unsupported OCCT CAD parity data version.');
