@@ -9,6 +9,7 @@ import { Download, FileUp, Layers3, Save, Crosshair, Maximize2, Minimize2, Chevr
 import { api } from './client';
 import Occt2DDraftingViewport from './Occt2DDraftingViewport';
 import { createOcct2DDocumentStore, type Occt2DDocumentStore } from './occt-2d-document';
+import { EMPTY_OCCT_CAD_PARITY_DATA } from './occt-cad-parity-model';
 import { connectPipeEndpoints, createWaterComponent, component3dLength, componentPlanLength, restoreWaterCadComponentsFromDxf, waterComponentToDxfShape, type WaterCadComponent, type WaterCadDocument, type WaterComponentKind } from './water-cad';
 import { createDraftingDocument, makeAlignedDimension, makeLinearDimension, measureDimension, formatDimension, sheetDimensionsMm, validateDraftingDocument, findAssociativeAnchor, findAssociativeCircle, resolveAssociativeDimension, resolveAssociativeRadialDimension, resolveAssociativeAngularDimension, measureAngularDimension, type DraftingDocument, type DraftAnnotation, type DraftLayer } from './cad-drafting';
 import { exportDraftingDxf, importDraftingDxf, type DxfShape } from './cad-dxf';
@@ -425,11 +426,31 @@ function findSnap(svg: SVGSVGElement, cursor: Point2D, shapes: Shape[], enabled:
   return best;
 }
 
+
+function resolveOcctBlockInterop(store:Occt2DDocumentStore|undefined,fallbackDefinitions:CadBlockDefinition[],fallbackInstances:CadBlockInstance[]):{definitions:CadBlockDefinition[];instances:CadBlockInstance[]}{
+ if(!store?.parity)return{definitions:fallbackDefinitions,instances:fallbackInstances};
+ const definitions=Object.values(store.parity.blockDefinitions).map(definition=>({
+  id:definition.id,name:definition.name,basePoint:{x:definition.basePoint.x,y:definition.basePoint.y},
+  entities:(store.blocks?.[definition.name]??[]) as any,
+  createdAt:definition.createdAt??'2026-12-20T00:00:00.000Z',updatedAt:definition.updatedAt??'2026-12-20T00:00:00.000Z',revision:definition.revision??1,
+ }));
+ const instances=Object.values(store.parity.blockInstances).map(instance=>{
+  const definition=store.parity!.blockDefinitions[instance.definitionId];
+  const entityIds=store.document.entities.filter(entity=>(entity as unknown as {blockInstanceId?:string}).blockInstanceId===instance.id).map(entity=>entity.id);
+  return{id:instance.id,definitionId:instance.definitionId,name:definition?.name??instance.definitionId,entityIds,insertion:{x:instance.insertion.x,y:instance.insertion.y},rotationDeg:instance.rotation*180/Math.PI,scaleX:instance.scale.x,scaleY:instance.scale.y} as CadBlockInstance;
+ });
+ return{
+  definitions:[...fallbackDefinitions.filter(item=>!definitions.some(incoming=>incoming.id===item.id)),...definitions],
+  instances:[...fallbackInstances.filter(item=>!instances.some(incoming=>incoming.id===item.id)),...instances],
+ };
+}
+
 export default function Cad3DEnginePanel({ projectId, projectName, initialData, gisFeatures = [], linkedEpanetInp = '', linkedEpanetSimulation, linkedEpanetIdMap, linkedEpanetUpdatedAt, linkedEpanetForceSync = false, onSendToEpanet, onSave, onExitWorkspace }: Props) {
   // AquaCAD has one authoritative 2D drafting engine. Legacy URL overrides are ignored.
   const cadEngineMode: string = 'occt';
   const saveDrawingRef = useRef<(documentStore?: Occt2DDocumentStore)=>Promise<void>>(async()=>{});
-  const handleOcctSave = useCallback((documentStore?: Occt2DDocumentStore) => { void saveDrawingRef.current(documentStore); }, []);
+  const occtDocumentStoreRef = useRef<Occt2DDocumentStore|undefined>(initialData?.occtDocumentStore);
+  const handleOcctSave = useCallback((documentStore?: Occt2DDocumentStore) => { if(documentStore)occtDocumentStoreRef.current=documentStore;void saveDrawingRef.current(documentStore); }, []);
   const [engineViewport, setEngineViewport] = useState({ left: 0, top: 0, width: 0, height: 0 });
   const [shellViewportElement, setShellViewportElement] = useState<HTMLElement | null>(null);
 
@@ -1373,6 +1394,8 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         importedShapes = data.map((shape: Shape) => ({ ...shape, id: makeId() }));
       } else {
         const imported = importDraftingDxf(text, calibratedMetresPerUnit ?? undefined, Number(drafting.sheet.scale.split(':')[1]) || 100);
+        const baseStore=occtDocumentStoreRef.current??createOcct2DDocumentStore(shapes as any),baseParity=baseStore.parity??EMPTY_OCCT_CAD_PARITY_DATA;
+        occtDocumentStoreRef.current={...baseStore,parity:{...baseParity,nativeDxf:{...(baseParity.nativeDxf??{}),['dxf-import-'+Date.now()]:imported.nativeDocument}}};
         if (!imported.shapes.length && !imported.annotations.length) throw new Error('The DXF contains no supported drawing geometry or annotations.');
         if (!calibratedMetresPerUnit && imported.metresPerDrawingUnit !== null) setCalibratedMetresPerUnit(imported.metresPerDrawingUnit);
         // Restore engineering records before assigning fresh drawing-entity IDs.
@@ -1945,7 +1968,10 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
     setBusy(true);
     try {
       setShapes(drawingShapes);
-      const persistedOcctDocumentStore = occtDocumentStore ?? createOcct2DDocumentStore(drawingShapes as any);
+      const baseStore=occtDocumentStore??createOcct2DDocumentStore(drawingShapes as any),previousParity=occtDocumentStoreRef.current?.parity??EMPTY_OCCT_CAD_PARITY_DATA,currentParity=baseStore.parity??EMPTY_OCCT_CAD_PARITY_DATA;
+      const persistedOcctDocumentStore:Occt2DDocumentStore={...baseStore,parity:{...previousParity,...currentParity,nativeDxf:{...(previousParity.nativeDxf??{}),...(currentParity.nativeDxf??{})}}};
+      occtDocumentStoreRef.current=persistedOcctDocumentStore;
+      const blockInterop=resolveOcctBlockInterop(persistedOcctDocumentStore,blockDefinitions,blockInstances);
       await onSave({
         shapes: drawingShapes,
         occtDocument: persistedOcctDocumentStore.document,
@@ -1959,7 +1985,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         hydraulicOverlay,
         pipeClashResults,
         drafting: { ...drafting, dimensionStyle },
-        blockDefinitions, blockInstances, layerStates, cadTables, tableStyle, annotationStyles, pdfUnderlay,
+        blockDefinitions:blockInterop.definitions, blockInstances:blockInterop.instances, layerStates, cadTables, tableStyle, annotationStyles, pdfUnderlay,
         paperLayouts,
         units,
         schemaVersion: 1,
@@ -2291,7 +2317,8 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
       occtAnnotations.push({id:shape.id,kind:'text',layer:shape.layer,at:{...at},text:annotation.text,heightMm:paperTextHeightMm,rotationDeg:(annotation.rotation??0)*180/Math.PI});
     });
     const exportDocument={...drafting,annotations:[...drafting.annotations,...occtAnnotations]};
-    const dxf = exportDraftingDxf([...shapes, ...waterDrawing], exportDocument, metresPerUnit, { cadBlockDefinitionsJson: JSON.stringify(blockDefinitions), cadBlockInstancesJson: JSON.stringify(blockInstances), cadDimensionStyleJson: JSON.stringify(drafting.dimensionStyle ?? null), cadSheetJson: JSON.stringify(drafting.sheet), cadSheetsJson: JSON.stringify(drafting.sheets), cadDraftingStandard: drafting.standard });
+    const blockInterop=resolveOcctBlockInterop(occtDocumentStoreRef.current,blockDefinitions,blockInstances);
+    const dxf = exportDraftingDxf([...shapes, ...waterDrawing], exportDocument, metresPerUnit, { cadBlockDefinitionsJson: JSON.stringify(blockInterop.definitions), cadBlockInstancesJson: JSON.stringify(blockInterop.instances), cadDimensionStyleJson: JSON.stringify(drafting.dimensionStyle ?? null), cadSheetJson: JSON.stringify(drafting.sheet), cadSheetsJson: JSON.stringify(drafting.sheets), cadDraftingStandard: drafting.standard });
     const url = URL.createObjectURL(new Blob([dxf], { type: 'application/dxf' }));
     const anchor = document.createElement('a');
     anchor.href = url;
@@ -3188,7 +3215,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
           <Occt2DDraftingViewport
             targetWindow={shellViewportElement.ownerDocument.defaultView!}
             initialShapes={shapes}
-            initialDocumentStore={initialData?.occtDocumentStore}
+            initialDocumentStore={occtDocumentStoreRef.current??initialData?.occtDocumentStore}
             onShapesChange={setShapes}
             onSave={handleOcctSave}
           />,
