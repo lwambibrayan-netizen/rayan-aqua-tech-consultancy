@@ -256,7 +256,7 @@ export function exportDraftingDxf(shapes:DxfShape[], drafting:DraftingDocument, 
   const emitPreservedNative=(record:DxfNativeRecord,sourceId:string)=>{
     const handle=(nextEntityHandle++).toString(16).toUpperCase();
     out.push('0',record.type,'5',handle,'100','AcDbEntity','8',record.layer||'0');
-    for(const [code,value] of record.pairs){if(code==='5'||code==='8')continue;out.push(code,value);}
+    for(const [code,value] of record.pairs){if(code==='5'||code==='8'||(code==='100'&&value==='AcDbEntity'))continue;out.push(code,value);}
     out.push(...xdataPairs({__cadSourceEntityId:sourceId,__cadNativeEntityPreserved:true}));
   };
   for(const [shapeIndex,shape] of shapes.entries()){
