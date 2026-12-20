@@ -192,6 +192,10 @@ export function validateOcctCadParityData(data: OcctCadParityData): void {
     if (!name || coordinateSystem.name !== name || !point3(coordinateSystem.origin) ||
       !point3(coordinateSystem.xAxis) || !point3(coordinateSystem.yAxis)) throw new Error('Invalid user coordinate system: ' + name);
   }
+  for (const [name, coordinateSystem] of Object.entries(data.ucs)) {
+    const x=coordinateSystem.xAxis,y=coordinateSystem.yAxis,unitX=Math.hypot(x.x,x.y,x.z),unitY=Math.hypot(y.x,y.y,y.z),dot=x.x*y.x+x.y*y.y+x.z*y.z;
+    if (Math.abs(unitX-1)>1e-6 || Math.abs(unitY-1)>1e-6 || Math.abs(dot)>1e-6) throw new Error('UCS axes must be normalized and orthogonal: '+name);
+  }
   if (data.activeUcs !== 'WORLD' && !data.ucs[data.activeUcs]) throw new Error('Active UCS does not exist.');
   const layoutIds = new Set<string>();
   for (const layout of data.layouts) {

@@ -116,6 +116,14 @@ function applyDocumentConstraints(shapes:readonly Shape[],constraints:readonly C
  const solved=solveCadConstraints(points,activeConstraints),lookup=new Map(solved.map(item=>[item.id,item.point])),radiusLookup=new Map(solved.map(item=>[item.id,item.radius]));
  return shapes.map(shape=>{const radius=radiusLookup.get(shape.id+':0');return {...shape,points:shape.points.map((point,index)=>lookup.get(shape.id+':'+index)??point),...(shape.type==='circle'&&radius!==undefined?{radius}:{})};});
 }
+
+function ucsToWorld(point:Occt2DPoint,ucs?:{origin:{x:number;y:number;z:number};xAxis:{x:number;y:number;z:number};yAxis:{x:number;y:number;z:number}}):Occt2DPoint{
+ if(!ucs)return point;return{x:ucs.origin.x+ucs.xAxis.x*point.x+ucs.yAxis.x*point.y,y:ucs.origin.y+ucs.xAxis.y*point.x+ucs.yAxis.y*point.y};
+}
+function worldToUcs(point:Occt2DPoint,ucs?:{origin:{x:number;y:number;z:number};xAxis:{x:number;y:number;z:number};yAxis:{x:number;y:number;z:number}}):Occt2DPoint{
+ if(!ucs)return point;const dx=point.x-ucs.origin.x,dy=point.y-ucs.origin.y;return{x:dx*ucs.xAxis.x+dy*ucs.xAxis.y,y:dx*ucs.yAxis.x+dy*ucs.yAxis.y};
+}
+
 function cadUnitFactor(unit:'m'|'mm'|'cm'|'ft'):number{return unit==='mm'?0.001:unit==='cm'?0.01:unit==='ft'?0.3048:1;}
 
 
@@ -799,6 +807,30 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
 
 
 
+    if(definition?.id==='ucs'){
+      const action=(args[0]||'LIST').toUpperCase(),name=args.slice(1).join(' ').trim(),parity={...EMPTY_OCCT_CAD_PARITY_DATA,...(documentStoreRef.current.parity??{})},systems=parity.ucs;
+      const persist=(ucs:typeof systems,activeUcs:string)=>{documentStoreRef.current={...documentStoreRef.current,parity:{...parity,ucs,activeUcs}};onSave(documentStoreRef.current);};
+      if(action==='LIST'){setStatus('UCS: WORLD'+(Object.keys(systems).length?' · '+Object.keys(systems).join(' · '):''));return;}
+      if(action==='WORLD'){persist(systems,'WORLD');setStatus('World UCS activated.');render();return;}
+      if(action==='NEW'||action==='ORIGIN'){
+        const [systemName,originText,angleText]=args.slice(1).join(' ').split('|').map(value=>value.trim()),xy=(action==='ORIGIN'?systemName:originText)?.split(',').map(Number),angle=Number(action==='ORIGIN'?originText:angleText??0)*Math.PI/180;
+        const key=action==='ORIGIN'?'CURRENT':systemName;
+        if(!key||!xy||xy.length!==2||xy.some(value=>!Number.isFinite(value))||!Number.isFinite(angle)){setStatus('UCS NEW format: UCS NEW name|origin-x,origin-y|rotation-degrees. UCS ORIGIN format: UCS ORIGIN x,y|rotation-degrees.');return;}
+        const ucs={name:key,origin:{x:xy[0],y:xy[1],z:0},xAxis:{x:Math.cos(angle),y:Math.sin(angle),z:0},yAxis:{x:-Math.sin(angle),y:Math.cos(angle),z:0},saved:action==='NEW'};
+        persist({...systems,[key]:ucs},key);setStatus('UCS '+key+' created and activated.');render();return;
+      }
+      if(action==='SAVE'){
+        const active=systems[parity.activeUcs];if(!active){setStatus('UCS SAVE: no custom UCS is active.');return;}if(!name){setStatus('UCS SAVE requires a name.');return;}
+        const saved={...active,name,saved:true};const next={...systems,[name]:saved};if(name!==parity.activeUcs)delete next[parity.activeUcs];persist(next,name);setStatus('UCS saved as '+name+'.');return;
+      }
+      if(action==='SET'){
+        if(!systems[name]){setStatus('UCS SET: named coordinate system not found: '+name);return;}persist(systems,name);setStatus('UCS '+name+' activated.');render();return;
+      }
+      if(action==='DELETE'){
+        if(!systems[name]){setStatus('UCS DELETE: coordinate system not found: '+name);return;}const next={...systems};delete next[name];persist(next,parity.activeUcs===name?'WORLD':parity.activeUcs);setStatus('UCS '+name+' deleted.');render();return;
+      }
+      setStatus('UCS actions: WORLD, LIST, NEW name|x,y|angle, ORIGIN x,y|angle, SAVE name, SET name, DELETE name.');return;
+    }
     if(definition?.id==='layerstate'){
       const action=(args[0]||'LIST').toUpperCase(),name=args.slice(1).join(' ').trim();
       const parity={...EMPTY_OCCT_CAD_PARITY_DATA,...(documentStoreRef.current.parity??{})},states=parity.layerStates??{};
@@ -1527,7 +1559,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     return () => { cancelled = true; void nextRelease; };
   }, [initialShapes, layerVersion]);
 
-  const worldToScreen = (point: Occt2DPoint, width: number, height: number) => worldToCanvas(point, width, height, viewRef.current);
+  const worldToScreen = (point: Occt2DPoint, width: number, height: number) => worldToCanvas(worldToUcs(point,documentStoreRef.current.parity?.ucs[documentStoreRef.current.parity.activeUcs]), width, height, viewRef.current);
 
   const render = useCallback(() => {
     const canvas = canvasRef.current;
@@ -1837,7 +1869,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
 
   const screenToWorld = (x: number, y: number): Occt2DPoint => {
     const canvas = canvasRef.current!;
-    return canvasToWorld({ x, y }, canvas.clientWidth, canvas.clientHeight, viewRef.current);
+    return ucsToWorld(canvasToWorld({ x, y }, canvas.clientWidth, canvas.clientHeight, viewRef.current),documentStoreRef.current.parity?.ucs[documentStoreRef.current.parity.activeUcs]);
   };
 
   const pointerCanvasPoint = (event: { clientX:number; clientY:number }): Occt2DPoint => {
@@ -1857,7 +1889,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         if(!selectedIdsRef.current.has(shape.id))continue;
         if((documentStoreRef.current.services?.xrefs??[]).some(xref=>xref.locked&&shape.id.startsWith(xref.id+':')))continue;
         for(const grip of getEntityGrips(shape as CanvasShape)){
-          const screen=worldToCanvas(grip.point,canvasRef.current!.clientWidth,canvasRef.current!.clientHeight,viewRef.current);
+          const screen=worldToCanvas(worldToUcs(grip.point,documentStoreRef.current.parity?.ucs[documentStoreRef.current.parity.activeUcs]),canvasRef.current!.clientWidth,canvasRef.current!.clientHeight,viewRef.current);
           const d=Math.hypot(screen.x-canvasPoint.x,screen.y-canvasPoint.y);
           if(d<=9&&(!nearest||d<nearest.distance))nearest={shapeId:shape.id,grip,point:grip.point,distance:d};
         }
