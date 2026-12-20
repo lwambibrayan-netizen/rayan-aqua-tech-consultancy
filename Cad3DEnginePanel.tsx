@@ -2656,7 +2656,8 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
     const normalizedToolLabel = toolLabel.trim().toUpperCase().replace(/\s+/g, ' ');
     const hostDocumentAction =
       (action === 'dimension' && ['MEASURE: VOLUME', 'ID POINT', 'MEASURE: POINT'].includes(normalizedToolLabel)) ||
-      (action === 'open-annotate' && ['TABLE', 'TABLE STYLE'].includes(normalizedToolLabel));
+      (action === 'open-annotate' && ['TABLE', 'TABLE STYLE'].includes(normalizedToolLabel)) ||
+      (action === 'open-output' && ['PLOT', 'PAGE SETUP MANAGER', 'PREVIEW', 'EXPORT', 'PUBLISH', 'ETRANSMIT', 'ARCHIVE', 'SHARE', 'COMPARE DRAWINGS', 'COMMENTS', 'VERSION HISTORY', 'EXPRESS COMMAND SEARCH'].includes(normalizedToolLabel));
     // The production 2D engine is OCCT. Route drafting commands into its
     // viewport-owned command interpreter; the legacy React SVG handlers below
     // are not connected to the active OCCT document.
@@ -2678,7 +2679,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         'draw-rectangle','draw-circle','draw-ellipse','draw-arc','select','erase',
         'undo','redo','pan','zoom-extents','toggle-osnap','toggle-grid',
         'toggle-ortho','toggle-polar','dimension','text','leader','open-modify',
-        'open-manage','open-insert','open-annotate',
+        'open-manage','open-insert','open-annotate','open-output',
       ]);
       if (routedActions.has(action)) {
         if (!command) {
@@ -2688,6 +2689,10 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         const frame = v3FrameRef.current?.contentWindow;
         if (!frame) { setMessage('AquaCAD OCCT viewport is not ready; command was not started.'); return; }
         frame.postMessage({ type: 'AQUACAD_OCCT_COMMAND', text: command }, window.location.origin);
+        if (action === 'draw-circle') {
+          const circleOption = label.includes('2-POINT') ? '2P' : label.includes('3-POINT') ? '3P' : label.includes('CENTER DIAMETER') ? 'D' : '';
+          if (circleOption) frame.postMessage({ type: 'AQUACAD_OCCT_COMMAND', text: circleOption }, window.location.origin);
+        }
         setMessage('OCCT ' + command + ' command sent to the active drawing.');
         return;
       }
