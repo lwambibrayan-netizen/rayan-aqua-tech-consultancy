@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { Mesh, ShapeHandle } from 'occt-wasm';
 import {
-  combineOcctShapes, createOcctBox, createOcctCylinder, createOcctSphere, createOcctCone, createOcctTorus, createOcctEllipsoid, exportOcctStep,
-  importOcctStep, inspectOcctShape, releaseOcctShape,
+  combineOcctShapes, createOcctBox, createOcctCylinder, createOcctSphere, createOcctCone, createOcctTorus, createOcctEllipsoid, exportOcctStep, exportOcctStl,
+  importOcctStep, importOcctStl, inspectOcctShape, releaseOcctShape,
   tessellateOcctShape, renderOcctTechnicalDrawing, rebuildOcctFeatureGraph, type KernelShapeInfo,
 } from './occt-kernel';
 import { addOcctAssemblyComponent, addOcctModelConstraint, appendOcctFeature, createOcctParametricDocument, resolveOcctAssemblyTransforms, solveOcctParameterConstraints, updateOcctFeature, type OcctFeature, type OcctFeatureOperation, type OcctParametricDocument } from './occt-parametric-model';
@@ -13,7 +13,7 @@ export type SavedOcctModels = Readonly<{a:string|null;b:string|null;active:'a'|'
 type Props = { initialModels?:SavedOcctModels|null; onModelsChange?:(models:SavedOcctModels)=>void; commandRequest?:{name:string;token:number}|null };
 
 export default function OcctKernelWorkbench({initialModels,onModelsChange,commandRequest}:Props) {
-  const hostRef=useRef<HTMLDivElement>(null),sceneRef=useRef<THREE.Scene|null>(null),stepFileRef=useRef<HTMLInputElement>(null);
+  const hostRef=useRef<HTMLDivElement>(null),sceneRef=useRef<THREE.Scene|null>(null),stepFileRef=useRef<HTMLInputElement>(null),stlFileRef=useRef<HTMLInputElement>(null);
   const activeMeshRef=useRef<THREE.Mesh|null>(null),lastRestoredRef=useRef('');
   const [shapeA,setShapeA]=useState<ShapeHandle|null>(null),[shapeB,setShapeB]=useState<ShapeHandle|null>(null);
   const [active,setActive]=useState<'a'|'b'>('a'),[mesh,setMesh]=useState<Mesh|null>(null);
@@ -99,7 +99,8 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
   async function executeCommand(name:string) {
     if(name==='export-step') { await downloadStep(); return; }
     if(name==='import-step') { stepFileRef.current?.click(); setMessage('Select a STEP file to import and validate as an OpenCascade B-rep solid.'); return; }
-    if(name==='export-stl'||name==='import-stl') { setMessage('STL mesh exchange is not implemented in this workbench yet. Use STEP AP214 for editable solid-model interchange; no STL file was generated.'); return; }
+    if(name==='export-stl') { await downloadStl(); return; }
+    if(name==='import-stl') { stlFileRef.current?.click(); setMessage('Select an STL mesh to import, validate and store in the OCCT feature history. STL units are interpreted as millimetres.'); return; }
     if(name==='fuse'||name==='cut'||name==='common') { await booleanOperation(name); return; }
     await makePrimitive(name);
   }
@@ -159,6 +160,47 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
       setMessage('STEP model imported, checked and saved into the drawing state. Save the drawing to persist it to this project.');
     });
   }
+  function encodeStlFeature(bytes:Uint8Array):string {
+    let binary='';
+    const chunkSize=0x8000;
+    for(let offset=0;offset<bytes.length;offset+=chunkSize)binary+=String.fromCharCode(...bytes.subarray(offset,Math.min(bytes.length,offset+chunkSize)));
+    return btoa(binary);
+  }
+  async function importStlFile(file?:File) {
+    if(!file)return;
+    await run(async()=>{
+      const bytes=new Uint8Array(await file.arrayBuffer());
+      if(!bytes.length)throw new Error('The selected STL file is empty.');
+      const shape=await importOcctStl(bytes);
+      try{
+        const inspected=await showShape(shape);
+        if(!inspected.valid)throw new Error('Imported STL mesh failed OpenCascade B-rep validity checks and was not saved.');
+        const feature=makeFeature('import-stl',{stlData:encodeStlFeature(bytes)});
+        const nextDocument=appendOcctFeature(parametricDocument,feature);
+        featureModelIdsRef.current={a:feature.id,b:null};
+        setParametricDocument(nextDocument);setSelectedFeatureId(feature.id);setFeatureEditDraft({});
+        await persistModels(shape,null,'a',nextDocument);
+      }catch(error){
+        await releaseOcctShape(shape);
+        const previous=active==='a'?(shapeA??shapeB):(shapeB??shapeA);
+        if(previous)await showShape(previous);else{setInfo(null);setMesh(null);}
+        throw error;
+      }
+      if(shapeA)await releaseOcctShape(shapeA);if(shapeB)await releaseOcctShape(shapeB);
+      setShapeA(shape);setShapeB(null);setActive('a');
+      setMessage('STL imported, validated by OpenCascade and saved in the parametric feature history. STL input units were interpreted as millimetres.');
+    });
+  }
+  async function downloadStl() {
+    const shape=activeShape();if(!shape)throw new Error('Create or import a solid before exporting STL.');
+    await run(async()=>{
+      const stl=await exportOcctStl(shape,0.001);
+      const url=URL.createObjectURL(new Blob([stl],{type:'model/stl'}));
+      const anchor=document.createElement('a');anchor.href=url;anchor.download='rayanaqua-solid-model.stl';anchor.click();URL.revokeObjectURL(url);
+      setMessage('OpenCascade exported an ASCII STL mesh in millimetres.');
+    });
+  }
+
   async function addSelectedFeatureToAssembly() {
     if(!selectedFeatureId||!parametricDocument.features.some(feature=>feature.id===selectedFeatureId))throw new Error('Select an existing feature to add to the assembly.');
     const sourceFeature=parametricDocument.features.find(feature=>feature.id===selectedFeatureId)!;
@@ -373,10 +415,13 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
       <button className="secondary-button" disabled={busy||!shapeA||!shapeB} onClick={()=>void run(()=>booleanOperation('cut'))}>Cut</button>
       <button className="secondary-button" disabled={busy||!shapeA||!shapeB} onClick={()=>void run(()=>booleanOperation('common'))}>Common</button>
       <button className="secondary-button" disabled={busy||!activeShape()||!info?.valid} onClick={()=>void downloadStep()}>Export STEP</button>
+      <button className="secondary-button" disabled={busy||!activeShape()||!info?.valid} onClick={()=>void downloadStl()}>Export STL</button>
+      <label className="secondary-button" style={{cursor:'pointer'}}>Import STL<input ref={stlFileRef} type="file" accept=".stl,model/stl,application/sla" hidden disabled={busy} onChange={event=>{void importStlFile(event.target.files?.[0]);event.currentTarget.value='';}}/></label>
       <button className="secondary-button" disabled={busy||!activeShape()||!info?.valid} onClick={()=>void run(generateTechnicalDrawing)}>Generate 4-view drawing</button>
       <button className="secondary-button" disabled={!technicalDrawingSvg} onClick={downloadTechnicalDrawing}>Download SVG drawing</button>
       <label className="secondary-button" style={{cursor:'pointer'}}>Import STEP<input ref={stepFileRef} type="file" accept=".step,.stp,application/step" hidden disabled={busy} onChange={event=>{void importFile(event.target.files?.[0]);event.currentTarget.value='';}}/></label>
     </div>
+    <input ref={stlFileRef} type="file" accept=".stl,model/stl,application/sla" hidden onChange={event=>{void importStlFile(event.target.files?.[0]);event.currentTarget.value='';}}/>
     <div ref={hostRef} style={{height:300,minHeight:240,width:'100%',overflow:'hidden',borderRadius:8,border:'1px solid #d6e0dc'}}/>
     <div style={{marginTop:10,padding:10,border:'1px solid #cbd9d5',borderRadius:8}}>
       <div style={{display:'flex',justifyContent:'space-between',gap:8,alignItems:'center',flexWrap:'wrap'}}>
