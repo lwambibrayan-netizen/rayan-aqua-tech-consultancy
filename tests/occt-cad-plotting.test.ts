@@ -68,4 +68,15 @@ describe('OCCT paper-space plotting and external reference geometry',()=>{
   expect(transformed?.points[0]?.x).toBeCloseTo(10);expect(transformed?.points[0]?.y).toBeCloseTo(22);
   expect(transformed?.points[1]?.x).toBeCloseTo(10);expect(transformed?.points[1]?.y).toBeCloseTo(24);
  });
+
+  it('applies saved CTB-style monochrome and grayscale tables to both plot renderers', () => {
+    const layout={...createDefaultCadPaperLayout('plot-style','Plot Style Test'),plotStyleTable:'monochrome.ctb'};
+    const settings=createDefaultCadPlotSettings(layout,'PDF');
+    const entities:CadPlotEntity[]=[{id:'line-1',type:'line',points:[{x:0,y:0},{x:1,y:1}],layer:'WATER'}];
+    const svg=renderCadLayoutSvg(layout,entities,settings,{WATER:{color:'#ff0000'}});
+    expect(svg).toContain('stroke="#000000"');
+    const grayscale=renderCadLayoutSvg({...layout,plotStyleTable:'grayscale.ctb'},entities,settings,{WATER:{color:'#ff0000'}});
+    expect(grayscale).toContain('stroke="#363636"');
+  });
+
 });

@@ -1045,6 +1045,13 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         const next=upsertPaperLayout(services,{...layout,viewports:layout.viewports.map(item=>item.id===viewportId?{...item,scale}:item)});
         documentStoreRef.current={...documentStoreRef.current,services:next};onSave(documentStoreRef.current);setStatus('Viewport scale updated.');return;
       }
+      if(action==='PLOTSTYLE'){
+        const [layoutName,tableName]=args.slice(1).join(' ').split('|').map(value=>value.trim()),layout=services.layouts.find(item=>item.id===layoutName||item.name.toLowerCase()===layoutName?.toLowerCase());
+        const supported=['color.ctb','monochrome.ctb','grayscale.ctb','screening-50.ctb'];
+        if(!layout||!tableName||!supported.includes(tableName.toLowerCase())){setStatus('LAYOUT PLOTSTYLE format: PLOTSTYLE layout-name|color.ctb|monochrome.ctb|grayscale.ctb|screening-50.ctb.');return;}
+        const next=upsertPaperLayout(services,{...layout,plotStyleTable:tableName.toLowerCase()});
+        documentStoreRef.current={...documentStoreRef.current,services:next};onSave(documentStoreRef.current);setStatus('Plot style '+tableName+' assigned to '+layout.name+'.');return;
+      }
       if(action==='PREVIEW'){
         const requested=args.slice(1).join(' ').trim(),layout=services.layouts.find(item=>item.id===requested||item.name.toLowerCase()===requested.toLowerCase())??services.layouts.find(item=>item.id===services.activeLayoutId)??services.layouts[0];
         if(!layout){setStatus('LAYOUT PREVIEW: create a paper layout first.');return;}
@@ -1091,7 +1098,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         documentStoreRef.current={...documentStoreRef.current,services:next};onSave(documentStoreRef.current);
         setStatus('Viewport geometry and scale updated for '+layout.name+'.');return;
       }
-      setStatus('LAYOUT actions: LIST, NEW, SET, DELETE, SHEET, ORIENTATION, VIEWPORT, ADDVIEWPORT, DELETEVIEWPORT, VIEWPORTSCALE, VIEWPORTCAMERA, AUTOFIT, TITLE, PREVIEW.');return;
+      setStatus('LAYOUT actions: LIST, NEW, SET, DELETE, SHEET, ORIENTATION, VIEWPORT, ADDVIEWPORT, DELETEVIEWPORT, VIEWPORTSCALE, VIEWPORTCAMERA, AUTOFIT, TITLE, PLOTSTYLE, PREVIEW.');return;
     }
 
     if(definition?.id==='xref'){
