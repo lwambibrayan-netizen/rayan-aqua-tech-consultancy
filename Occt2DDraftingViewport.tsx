@@ -541,7 +541,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       const definitionId=definition?.id??'block-definition-'+name.toLowerCase().replace(/[^a-z0-9_-]/g,'-');
       const instanceId='block-instance-'+crypto.randomUUID(),inserted=source.map(shape=>({...transformBlockShape(shape,{x:0,y:0},insertion,scale,rotation),blockDefinitionId:definitionId,blockInstanceId:instanceId,blockName:name}));
       const nativeDefinition=definition??{id:definitionId,name,basePoint:{x:0,y:0,z:0},entityIds:source.map(shape=>shape.id),attributeDefinitions:[]};
-      documentStoreRef.current={...documentStoreRef.current,parity:{...parity,blockDefinitions:{...parity.blockDefinitions,[definitionId]:nativeDefinition},blockInstances:{...parity.blockInstances,[instanceId]:{id:instanceId,definitionId,insertion:{x:insertion.x,y:insertion.y,z:0},scale:{x:scale,y:scale,z:1},rotation:rotation*Math.PI/180,attributes:{}}}}};
+      documentStoreRef.current={...documentStoreRef.current,parity:{...parity,blockDefinitions:{...parity.blockDefinitions,[definitionId]:nativeDefinition},blockInstances:{...parity.blockInstances,[instanceId]:{id:instanceId,definitionId,insertion:{x:insertion.x,y:insertion.y,z:0},scale:{x:scale,y:scale,z:1},rotation:rotation*Math.PI/180,attributes:Object.fromEntries((nativeDefinition.attributeDefinitions??[]).map(attribute=>[attribute.tag,attribute.defaultValue??'']))}}}}};
       publish([...shapesRef.current,...inserted]);
       onSave(documentStoreRef.current);
       setStatus('Inserted native block instance '+name+' ('+inserted.length+' display entities).');
@@ -1167,6 +1167,23 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         onSave(documentStoreRef.current);setStatus('XREF '+existing.name+' detached.');return;
       }
       setStatus('XREF action not supported: '+action+'.');return;
+    }
+
+    if(definition?.id==='attdef'){
+      const [blockName,tag,prompt,defaultValue]=args.slice(1).join(' ').split('|').map(value=>value.trim());
+      const parity=documentStoreRef.current.parity??EMPTY_OCCT_CAD_PARITY_DATA,block=Object.values(parity.blockDefinitions).find(item=>item.name.toLowerCase()===blockName?.toLowerCase());
+      if(!block||!tag){setStatus('ATTDEF format: ATTDEF block-name|TAG|prompt|default-value. Create the block first.');return;}
+      const attribute={tag:tag.toUpperCase(),prompt:prompt||tag,defaultValue:defaultValue??'',required:false},nextBlock={...block,attributeDefinitions:[...block.attributeDefinitions.filter(item=>item.tag!==attribute.tag),attribute]};
+      documentStoreRef.current={...documentStoreRef.current,parity:{...parity,blockDefinitions:{...parity.blockDefinitions,[block.id]:nextBlock}}};
+      onSave(documentStoreRef.current);setStatus('Attribute '+attribute.tag+' defined on block '+block.name+'.');return;
+    }
+    if(definition?.id==='attedit'){
+      const [instanceId,tag,...valueParts]=args.slice(1).join(' ').split('|'),value=valueParts.join('|').trim(),parity=documentStoreRef.current.parity??EMPTY_OCCT_CAD_PARITY_DATA,instance=parity.blockInstances[instanceId];
+      if(!instance||!tag){setStatus('ATTEDIT format: ATTEDIT block-instance-id|TAG|value.');return;}
+      const definition=parity.blockDefinitions[instance.definitionId],attribute=definition?.attributeDefinitions.find(item=>item.tag.toUpperCase()===tag.trim().toUpperCase());
+      if(!attribute){setStatus('ATTEDIT: attribute '+tag+' is not defined on this block.');return;}
+      documentStoreRef.current={...documentStoreRef.current,parity:{...parity,blockInstances:{...parity.blockInstances,[instanceId]:{...instance,attributes:{...instance.attributes,[attribute.tag]:value}}}}};
+      onSave(documentStoreRef.current);setStatus('Block attribute '+attribute.tag+' updated.');return;
     }
 
     if (definition?.id === 'block') {
