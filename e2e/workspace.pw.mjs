@@ -757,8 +757,8 @@ test('GIS sends an interconnected crossing water network into EPANET as split li
   await gis.getByRole('button', { name: /Open EPANET/ }).first().click();
 
   const epanet = page.locator('.ra-epanet-engine');
-  await expect(epanet).toContainText('GIS network transferred into EPANET: 5 nodes and 4 links', { timeout: 60_000 });
-  await expect(epanet).toContainText('1 topology junctions generated');
+  await expect(epanet).toContainText('GIS changes synchronized into the saved EPANET model: 5 nodes and 4 links', { timeout: 60_000 });
+  await expect(epanet).toContainText('GJ_auto-junction-1');
   const drawing = epanet.locator('[data-epanet-region="drawing"] svg');
   await expect(drawing.locator('circle')).toHaveCount(5);
   await expect(drawing.locator('line[stroke="#2c8aa1"]')).toHaveCount(4);
