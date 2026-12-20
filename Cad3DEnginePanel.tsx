@@ -3,8 +3,6 @@ import { createPortal } from 'react-dom';
 import { createHistory, pushHistory, undoHistory, redoHistory, objectSnapCandidates, circularArcSnapCandidates, ellipticalCurveSnapCandidates, constrainPointToAngle, DEFAULT_SNAP_PRIORITY } from './cad-geometry';
 import { snapToIsometricGrid, constrainToIsoplaneAxis, isoplaneTextRotationDeg, nextIsoPlane, type IsoPlane } from './cad-isometric';
 import { moveEntities, copyEntities, rotateEntities, mirrorEntities, stretchEntities, rectangularArray, trimLine, extendLine, offsetLine, offsetPolyline, selectEntitiesInWindow, chamferPolylineCorner, filletPolylineCorner, editEntityGrip, scaleEntities, validateCadEntities, trimPolylineSegment, extendPolylineSegment } from './cad-editing';
-import * as THREE from 'three';
-import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Download, FileUp, Layers3, Save, Crosshair, Maximize2, Minimize2, ChevronDown } from 'lucide-react';
 import { api } from './client';
 import Occt2DDraftingViewport from './Occt2DDraftingViewport';
@@ -2340,215 +2338,6 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
     URL.revokeObjectURL(url);
   }
 
-  useEffect(() => {
-    if (view !== '3d' || !hostRef.current) return;
-    const host = hostRef.current;
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#edf3f1');
-    const camera = new THREE.PerspectiveCamera(45, host.clientWidth / Math.max(host.clientHeight, 1), 0.1, 10000);
-    camera.position.set(550, 650, 900);
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(host.clientWidth, host.clientHeight);
-    host.appendChild(renderer.domElement);
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x68766f, 2));
-    const light = new THREE.DirectionalLight(0xffffff, 2);
-    light.position.set(300, 700, 500);
-    scene.add(light);
-    // Engineering model grid is sized after model extents are calculated.
-    // Render the engineering network from project-metre XYZ geometry, not as a flat 2D extrusion.
-    const horizontalScale = waterCad.horizontalUnits === 'ft' ? 0.3048 : 1;
-    const networkPoints = waterCad.components.flatMap(component => component.geometry);
-    const nodeElevations = new Map(waterCad.components.filter(component=>['junction','source','tank','reservoir'].includes(component.kind)).map(component=>[component.id,component.properties.hydraulicElevationM??component.geometry[0]?.z]));
-    const portElevations=new Map<string,number>();
-    waterCad.components.forEach(component=>{
-      getWaterPorts(component).forEach((port,index)=>{
-        const endpointId=index===0?component.fromNodeId:index===1?component.toNodeId:undefined;
-        const endpointLevel=endpointId?nodeElevations.get(endpointId):undefined;
-        const geometryPoint=component.kind==='pipe'?(index===0?component.geometry[0]:component.geometry[component.geometry.length-1]):component.geometry[port.index]??component.geometry[0];
-        const level=port.point.z??port.point.invertLevelM??geometryPoint?.z??geometryPoint?.invertLevelM??endpointLevel??component.properties.hydraulicElevationM;
-        if(typeof level==='number'&&Number.isFinite(level))portElevations.set(port.id,level);
-      });
-    });
-    const elevationConnections=waterCad.connections??[];
-    for(let pass=0;pass<elevationConnections.length;pass++){
-      let changed=false;
-      elevationConnections.forEach(connection=>{
-        const a=portElevations.get(connection.aPortId),b=portElevations.get(connection.bPortId);
-        if(a!==undefined&&b===undefined){portElevations.set(connection.bPortId,a);changed=true;}
-        else if(b!==undefined&&a===undefined){portElevations.set(connection.aPortId,b);changed=true;}
-      });
-      if(!changed)break;
-    }
-    const cadPoints = shapes.flatMap(shape => shape.points.map(point=>({x:point.x*(calibratedMetresPerUnit??1),y:point.y*(calibratedMetresPerUnit??1)})));
-    const terrainAligned = !!terrainGrid && waterCad.horizontalUnits === 'm' && waterCad.horizontalCrs === terrainGrid.crs && waterCad.verticalDatum === terrainGrid.verticalDatum;
-    const terrainValues = (terrainAligned ? terrainGrid?.elevationsM : undefined)?.filter((value): value is number => typeof value === 'number' && Number.isFinite(value)) ?? [];
-    const networkElevations = [
-      ...networkPoints.flatMap(point=>[point.z,point.invertLevelM]),
-      ...waterCad.components.map(component=>component.properties.hydraulicElevationM),
-      ...[...nodeElevations.values()],
-    ].filter((value):value is number=>typeof value==='number'&&Number.isFinite(value));
-    const verticalBase = terrainValues.length ? terrainValues.reduce((minimum,value)=>Math.min(minimum,value),Infinity) : networkElevations.length ? Math.min(...networkElevations) : 0;
-    const allX = [...networkPoints.map(point => point.x*horizontalScale), ...cadPoints.map(point=>point.x), ...(terrainAligned && terrainGrid ? [terrainGrid.originX, terrainGrid.originX + (terrainGrid.width-1)*terrainGrid.cellSizeX] : [])];
-    const allY = [...networkPoints.map(point => point.y*horizontalScale), ...cadPoints.map(point=>point.y), ...(terrainAligned && terrainGrid ? [terrainGrid.originY, terrainGrid.originY + (terrainGrid.height-1)*terrainGrid.cellSizeY] : [])];
-    const centreX = allX.length ? (Math.min(...allX)+Math.max(...allX))/2 : 0;
-    const centreY = allY.length ? (Math.min(...allY)+Math.max(...allY))/2 : 0;
-    const span = Math.max(allX.length ? Math.max(...allX)-Math.min(...allX) : 0, allY.length ? Math.max(...allY)-Math.min(...allY) : 0, 10);
-    scene.add(new THREE.GridHelper(span*1.5,Math.min(100,Math.max(10,Math.round(span/5)))));
-    camera.far=Math.max(10000,span*10);camera.updateProjectionMatrix();
-    camera.position.set(span*0.9, span*0.8, span*1.1);
-    camera.lookAt(0,0,0);
-    shapes.forEach(shape => {
-      const material = new THREE.MeshStandardMaterial({ color: '#167b78' });
-      if (shape.type === 'circle') {
-        const radius = Math.max(shape.radius || 4, 2);
-        const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius*(calibratedMetresPerUnit??1), radius*(calibratedMetresPerUnit??1), 0.1, 24), material);
-        mesh.position.set(shape.points[0].x*(calibratedMetresPerUnit??1)-centreX, 0, shape.points[0].y*(calibratedMetresPerUnit??1)-centreY);
-        scene.add(mesh);
-      } else if (shape.type === 'rect') {
-        const a = shape.points[0];
-        const b = shape.points[1];
-        const mesh = new THREE.Mesh(
-          new THREE.BoxGeometry(Math.max(0.1, Math.abs(b.x - a.x)*(calibratedMetresPerUnit??1)), 0.1, Math.max(0.1, Math.abs(b.y - a.y)*(calibratedMetresPerUnit??1))),
-          material
-        );
-        mesh.position.set((a.x + b.x) / 2*(calibratedMetresPerUnit??1)-centreX, 0, (a.y + b.y) / 2*(calibratedMetresPerUnit??1)-centreY);
-        scene.add(mesh);
-      } else if (shape.points.length > 1) {
-        const route=(shape.type==='polyline'?expandedPolylinePoints(shape):shape.points).map(point => new THREE.Vector3(point.x*(calibratedMetresPerUnit??1)-centreX, 0, point.y*(calibratedMetresPerUnit??1)-centreY));
-        for(let index=1;index<route.length;index++){
-          const segment=new THREE.LineCurve3(route[index-1],route[index]);
-          scene.add(new THREE.Mesh(new THREE.TubeGeometry(segment,1,Math.max(0.02,1.8*(calibratedMetresPerUnit??1)),8,false),material));
-        }
-      }
-    });
-
-    if (terrainAligned && terrainGrid) {
-      const stride=Math.max(1,Math.ceil(Math.max(terrainGrid.width,terrainGrid.height)/200));
-      const cols=Array.from({length:Math.ceil((terrainGrid.width-1)/stride)+1},(_,index)=>Math.min(index*stride,terrainGrid.width-1));
-      const rows=Array.from({length:Math.ceil((terrainGrid.height-1)/stride)+1},(_,index)=>Math.min(index*stride,terrainGrid.height-1));
-      const positions:number[]=[]; const indices:number[]=[]; const sampled:number[]=[];
-      rows.forEach(row=>cols.forEach(col=>{
-        const elevation=terrainGrid.elevationsM[row*terrainGrid.width+col];sampled.push(elevation===null?NaN:elevation);
-        positions.push(terrainGrid.originX+col*terrainGrid.cellSizeX-centreX,elevation===null?0:elevation-verticalBase,terrainGrid.originY+row*terrainGrid.cellSizeY-centreY);
-      }));
-      for(let row=0;row<rows.length-1;row++) for(let col=0;col<cols.length-1;col++){
-        const a=row*cols.length+col,b=a+1,c=a+cols.length,d=c+1;
-        if([sampled[a],sampled[b],sampled[c]].every(Number.isFinite))indices.push(a,c,b);
-        if([sampled[b],sampled[c],sampled[d]].every(Number.isFinite))indices.push(b,c,d);
-      }
-      const geometry=new THREE.BufferGeometry();
-      geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
-      geometry.setIndex(indices);geometry.computeVertexNormals();
-      const material=new THREE.MeshStandardMaterial({color:'#b8c6a5',side:THREE.DoubleSide,transparent:true,opacity:0.55,wireframe:false});
-      scene.add(new THREE.Mesh(geometry,material));
-    }
-    const addPipeTube=(route:THREE.Vector3[],radius:number,colour:string)=>{
-      if(route.length<2)return;
-      for(let index=1;index<route.length;index++){
-        const segment=new THREE.LineCurve3(route[index-1],route[index]);
-        const mesh=new THREE.Mesh(new THREE.TubeGeometry(segment,1,radius,12,false),new THREE.MeshStandardMaterial({color:colour}));
-        scene.add(mesh);
-      }
-    };
-    waterCad.components.forEach(component=>{
-      const fromElevation=component.fromNodeId?nodeElevations.get(component.fromNodeId):undefined;
-      const toElevation=component.toNodeId?nodeElevations.get(component.toNodeId):undefined;
-      const connectedLevels=getWaterPorts(component).map(port=>portElevations.get(port.id)).filter((level):level is number=>typeof level==='number'&&Number.isFinite(level));
-      const connectedMean=connectedLevels.length?connectedLevels.reduce((sum,level)=>sum+level,0)/connectedLevels.length:undefined;
-      const baseLevel=component.properties.hydraulicElevationM??fromElevation??toElevation??connectedMean??component.geometry[0]?.z??component.geometry[0]?.invertLevelM??0;
-      const routeLengths=[0];
-      for(let index=1;index<component.geometry.length;index++){const a=component.geometry[index-1],b=component.geometry[index];routeLengths.push(routeLengths[index-1]+Math.hypot(b.x-a.x,b.y-a.y));}
-      const totalRouteLength=routeLengths[routeLengths.length-1]??0;
-      const pointElevation=(point:{x:number;y:number;z?:number;invertLevelM?:number},index:number)=>{
-        if(typeof point.z==='number'&&Number.isFinite(point.z))return point.z;
-        if(typeof point.invertLevelM==='number'&&Number.isFinite(point.invertLevelM))return point.invertLevelM;
-        if(component.kind==='pipe'&&terrainAligned&&terrainGrid){const terrainCentreline=samplePipeCentrelineElevation(component,point,terrainGrid,terrainCoverM);if(terrainCentreline!==null)return terrainCentreline;}
-        if(fromElevation!==undefined&&toElevation!==undefined&&totalRouteLength>0)return fromElevation+(toElevation-fromElevation)*(routeLengths[index]??0)/totalRouteLength;
-        return baseLevel;
-      };
-      const to3d=(point:{x:number;y:number;z?:number;invertLevelM?:number},index=0)=>new THREE.Vector3(point.x*horizontalScale-centreX,pointElevation(point,index)-verticalBase,point.y*horizontalScale-centreY);
-      const points=component.geometry.map((point,index)=>to3d(point,index));
-      const overlayItem=hydraulicOverlay?.items.find(item=>item.componentId===component.id);
-      const colour=overlayItem?.colour??'#087e83';
-      const radius=Math.max((component.properties.externalDiameterMm??component.properties.nominalDiameterMm??100)/2000,0.025);
-      if(component.kind==='pipe') {
-        addPipeTube(points,radius,colour);
-        if(overlayItem?.direction&&overlayItem.direction!=='stagnant'&&points.length>1){
-          let from=points[0],to=points[points.length-1];if(overlayItem.direction==='reverse'){const swap=from;from=to;to=swap;}
-          const direction=to.clone().sub(from);const arrow=new THREE.Mesh(new THREE.ConeGeometry(Math.max(radius*2,0.08),Math.max(radius*5,0.2),12),new THREE.MeshStandardMaterial({color:colour}));
-          arrow.position.copy(from).add(to).multiplyScalar(0.5);arrow.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),direction.normalize());scene.add(arrow);
-        }
-      } else if(component.kind==='bend') {
-        const route=buildBendCentreline(component,24).map(point=>to3d({...point,z:point.z??baseLevel}));
-        addPipeTube(route,radius,colour);
-      } else if(component.kind==='tee') {
-        buildTeeCentreline(component).forEach(branch=>addPipeTube(branch.map(point=>to3d({...point,z:point.z??baseLevel})),radius,colour));
-      } else if(component.kind==='reducer') {
-        const ports=buildReducerCentreline(component).map(point=>to3d({...point,z:point.z??baseLevel}));
-        if(ports.length===2){
-          const direction=ports[1].clone().sub(ports[0]);const length=direction.length();
-          if(length>0){
-            const outletRadius=Math.max((component.properties.outletDiameterMm??component.properties.nominalDiameterMm??100)/2000,0.025);
-            const mesh=new THREE.Mesh(new THREE.CylinderGeometry(outletRadius,radius,length,16),new THREE.MeshStandardMaterial({color:colour}));
-            mesh.position.copy(ports[0]).add(ports[1]).multiplyScalar(0.5);
-            mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),direction.normalize());scene.add(mesh);
-          }
-        }
-      } else if(component.kind==='pump'||component.kind==='valve'||component.kind==='meter') {
-        const ports=getWaterPorts(component).slice(0,2).map((port,index)=>to3d({...port.point,z:(index===0?fromElevation:toElevation)??baseLevel},index));
-        if(ports.length===2){
-          const direction=ports[1].clone().sub(ports[0]);const length=Math.max(direction.length(),component.properties.fittingLengthM??0.5);
-          const mesh=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,length,16),new THREE.MeshStandardMaterial({color:colour}));
-          mesh.position.copy(ports[0]).add(ports[1]).multiplyScalar(0.5);
-          mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),direction.length()>0?direction.normalize():new THREE.Vector3(1,0,0));scene.add(mesh);
-        }
-      } else if(component.kind==='tank'||component.kind==='reservoir') {
-        const height=Math.max(component.properties.tankMaxLevelM??component.properties.tankOperatingLevelM??3,1);
-        const tankRadius=Math.max((component.properties.tankDiameterM??7)/2,0.5);
-        const mesh=new THREE.Mesh(new THREE.CylinderGeometry(tankRadius,tankRadius,height,24),new THREE.MeshStandardMaterial({color:colour,transparent:true,opacity:0.8}));
-        mesh.position.copy(points[0]??new THREE.Vector3()).add(new THREE.Vector3(0,height/2,0));scene.add(mesh);
-      } else if(component.kind==='chamber') {
-        const mesh=new THREE.Mesh(new THREE.BoxGeometry(component.properties.chamberLengthM??1.2,component.properties.chamberDepthM??1.5,component.properties.chamberWidthM??1),new THREE.MeshStandardMaterial({color:colour,wireframe:true}));
-        mesh.position.copy(points[0]??new THREE.Vector3());scene.add(mesh);
-      } else if(points.length) {
-        const marker=new THREE.Mesh(new THREE.SphereGeometry(Math.max(radius,0.12),16,12),new THREE.MeshStandardMaterial({color:colour}));
-        marker.position.copy(points[0]);scene.add(marker);
-      }
-    });
-    const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true;
-    const resize = () => {
-      if (!host.clientWidth || !host.clientHeight) return;
-      camera.aspect = host.clientWidth / host.clientHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(host.clientWidth, host.clientHeight);
-    };
-    const observer = new ResizeObserver(resize);
-    observer.observe(host);
-    let frame = 0;
-    const animate = () => {
-      frame = requestAnimationFrame(animate);
-      controls.update();
-      renderer.render(scene, camera);
-    };
-    animate();
-    return () => {
-      cancelAnimationFrame(frame);
-      observer.disconnect();
-      controls.dispose();
-      renderer.dispose();
-      host.replaceChildren();
-      scene.traverse(object => {
-        if (object instanceof THREE.Mesh) {
-          object.geometry.dispose();
-          if (Array.isArray(object.material)) object.material.forEach(material => material.dispose());
-          else object.material.dispose();
-        }
-      });
-    };
-  }, [view, shapes, waterCad, terrainGrid, hydraulicOverlay, calibratedMetresPerUnit, engineViewport.left, engineViewport.top, engineViewport.width, engineViewport.height]);
-
   const formatLength = (drawingUnits: number) => calibratedMetresPerUnit
     ? ((drawingUnits * calibratedMetresPerUnit) * (units === 'mm' ? 1000 : 1)).toFixed(3) + ' ' + units
     : drawingUnits.toFixed(3) + ' drawing units (unscaled)';
@@ -3251,7 +3040,9 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
             }} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '7px 10px', border: 0, borderRadius: 3, background: 'transparent', color: 'inherit', cursor: 'pointer', font: 'inherit' }}>{label}</button>)}
           </div>
         </div>}
-        {view === '3d' && engineViewport.width > 0 && <div className="aquacad-3d-engine-viewport" data-aquacad-3d-viewport="true" ref={hostRef} style={{ position: 'absolute', left: engineViewport.left, top: engineViewport.top, width: engineViewport.width, height: Math.max(0, engineViewport.height - 90), zIndex: 4, pointerEvents: 'auto', overflow: 'hidden', borderRadius: 4, background: '#edf3f1' }} />}
+        {view === '3d' && engineViewport.width > 0 && <div className="aquacad-3d-engine-viewport" data-aquacad-3d-viewport="true" ref={hostRef} style={{ position: 'absolute', left: engineViewport.left, top: engineViewport.top, width: engineViewport.width, height: Math.max(0, engineViewport.height - 90), zIndex: 4, pointerEvents: 'auto', overflow: 'auto', borderRadius: 4, background: '#edf3f1' }}>
+          <OcctKernelWorkbench initialModels={occtStepModels} onModelsChange={setOcctStepModels} commandRequest={occtCommandRequest}/>
+        </div>}
       </div>
     </>
   );
