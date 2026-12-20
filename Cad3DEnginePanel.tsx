@@ -450,9 +450,10 @@ function resolveOcctBlockInterop(store:Occt2DDocumentStore|undefined,fallbackDef
   insertion:{x:xref.insertion.x,y:xref.insertion.y},rotationDeg:xref.rotationDeg,scaleX:xref.scale.x,scaleY:xref.scale.y,
   visible:xref.visible,locked:xref.locked,source:xref.source,status:xref.status,revision:xref.revision,
  }) as CadBlockInstance);
+ const mergedInstances=instances.map(instance=>{const xref=(store.services?.xrefs??[]).find(item=>item.id===instance.id);return xref?({...instance,visible:xref.visible,locked:xref.locked,source:xref.source,status:xref.status,revision:xref.revision} as CadBlockInstance):instance;});
  return{
   definitions:[...fallbackDefinitions.filter(item=>!definitions.some(incoming=>incoming.id===item.id)&&!xrefDefinitions.some(incoming=>incoming.id===item.id)),...definitions,...xrefDefinitions.filter(item=>!definitions.some(existing=>existing.id===item.id))],
-  instances:[...fallbackInstances.filter(item=>!instances.some(incoming=>incoming.id===item.id)&&!xrefInstances.some(incoming=>incoming.id===item.id)),...instances,...xrefInstances.filter(item=>!instances.some(existing=>existing.id===item.id))],
+  instances:[...fallbackInstances.filter(item=>!mergedInstances.some(incoming=>incoming.id===item.id)&&!xrefInstances.some(incoming=>incoming.id===item.id)),...mergedInstances,...xrefInstances.filter(item=>!mergedInstances.some(existing=>existing.id===item.id))],
  };
 }
 
