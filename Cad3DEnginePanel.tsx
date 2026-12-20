@@ -451,8 +451,8 @@ function resolveOcctBlockInterop(store:Occt2DDocumentStore|undefined,fallbackDef
   visible:xref.visible,locked:xref.locked,source:xref.source,status:xref.status,revision:xref.revision,
  }) as CadBlockInstance);
  return{
-  definitions:[...fallbackDefinitions.filter(item=>!definitions.some(incoming=>incoming.id===item.id)&&!xrefDefinitions.some(incoming=>incoming.id===item.id)),...definitions,...xrefDefinitions],
-  instances:[...fallbackInstances.filter(item=>!instances.some(incoming=>incoming.id===item.id)&&!xrefInstances.some(incoming=>incoming.id===item.id)),...instances,...xrefInstances],
+  definitions:[...fallbackDefinitions.filter(item=>!definitions.some(incoming=>incoming.id===item.id)&&!xrefDefinitions.some(incoming=>incoming.id===item.id)),...definitions,...xrefDefinitions.filter(item=>!definitions.some(existing=>existing.id===item.id))],
+  instances:[...fallbackInstances.filter(item=>!instances.some(incoming=>incoming.id===item.id)&&!xrefInstances.some(incoming=>incoming.id===item.id)),...instances,...xrefInstances.filter(item=>!instances.some(existing=>existing.id===item.id))],
  };
 }
 
