@@ -18,23 +18,24 @@ export function resolveOcctCadCommand(action: string, label = ''): string | null
     if (name.includes('ANGULAR')) return 'DAN';
     if (name.includes('RADIUS')) return 'DRA';
     if (name.includes('DIAMETER')) return 'DDI';
+    if (name === 'DIMENSION' || name === 'LINEAR DIMENSION') return 'DLI';
     if (name === 'DIMENSION STYLE' || name === 'DIMSTYLE') return 'DIMSTYLE';
     if (name === 'MEASURE: DISTANCE' || name === 'DISTANCE') return 'MEASURE';
     if (name === 'MEASURE: AREA' || name === 'AREA') return 'AREA';
     if (name === 'MEASURE: LENGTH' || name === 'LENGTH') return 'MEASUREPATH';
-    if (name === 'MEASURE: POINT' || name === 'ID POINT') return 'ID';
-    if (name === 'MEASURE: VOLUME') return null; // handled by the OCCT B-rep workbench
-    return 'DLI';
+    if (name === 'MEASURE: VOLUME' || name === 'ID POINT' || name === 'MEASURE: POINT') return null;
+    return null;
   }
   if (action === 'open-annotate') {
     if (name.includes('TEXT')) return 'MTEXT';
-    if (name.includes('LEADER')) return 'LEADER';
+    if (name.includes('LEADER') && !name.includes('STYLE')) return 'LEADER';
     if (name.includes('ANGULAR')) return 'DAN';
     if (name.includes('RADIUS')) return 'DRA';
     if (name.includes('DIAMETER')) return 'DDI';
     if (name.includes('ALIGNED')) return 'DAL';
-    if (name === 'DIMENSION STYLE' || name === 'TABLE STYLE' || name === 'TABLE') return null;
-    return name === 'ANNOTATION TOOLS' ? null : 'DLI';
+    if (name === 'DIMENSION' || name === 'LINEAR DIMENSION') return 'DLI';
+    if (name === 'DIMENSION STYLE') return 'DIMSTYLE';
+    return null;
   }
   if (action === 'open-modify') {
     const modify: Record<string,string> = {
@@ -47,7 +48,7 @@ export function resolveOcctCadCommand(action: string, label = ''): string | null
       'MEASURE: DISTANCE':'MEASURE','MEASURE: AREA':'AREA',
       HATCH:'HATCH','REMOVE HATCH':'UNHATCH','MATCH PROPERTIES':'MATCHPROP',
       REVERSE:'REVERSE','FENCE SELECT':'FENCE','LASSO SELECT':'LASSO',
-      ALIGN:'ALIGN','POINT':'POINT','CLOSE POLYLINE':'PEDIT',
+      ALIGN:'ALIGN','POINT':'POINT',
     };
     if (name === 'MODIFY TOOLS') return null;
     return modify[name] ?? null;
@@ -58,7 +59,7 @@ export function resolveOcctCadCommand(action: string, label = ''): string | null
   }
   if (action === 'open-insert') {
     if (name === 'CREATE BLOCK' || name === 'BLOCK DEFINITION') return 'BLOCK';
-    if (name === 'WRITE BLOCK') return null; // no WBLOCK executor exists in the OCCT command catalogue yet
+    if (name === 'WRITE BLOCK') return null;
     if (name.includes('INSERT')) return 'INSERT';
     return null;
   }
