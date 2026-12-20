@@ -22,6 +22,14 @@ describe('OCCT staged command geometry executor', () => {
     expect(spline.points[spline.points.length - 1]).toEqual({ x: 2, y: 0 });
   });
 
+  it('creates a donut as inner and outer concentric OCCT circles',()=>{
+    const donut=build('donut',{center:{x:2,y:3},inner:2,outer:6});
+    expect(donut).toHaveLength(2);
+    expect(donut[0]).toMatchObject({type:'circle',points:[{x:2,y:3}],radius:3});
+    expect(donut[1]).toMatchObject({type:'circle',points:[{x:2,y:3}],radius:1});
+    expect(()=>build('donut',{center:{x:0,y:0},inner:8,outer:4})).toThrow(/outer diameter/);
+  });
+
   it('creates spaced multiline entities and a closed analytic slot outline',()=>{
     const lines=build('multiline',{start:{x:0,y:0},end:{x:10,y:0},spacing:0.5,count:3});
     expect(lines).toHaveLength(3);
