@@ -4,15 +4,38 @@
  * command rather than falling back to the legacy shell/React drawing handlers.
  */
 export function resolveOcctCadCommand(action: string, label = ''): string | null {
-  const name = label.trim().toUpperCase().replace(/\s+/g, ' ');
+  const name = label.trim().toUpperCase().replace(/\\s+/g, ' ');
   const direct: Record<string,string> = {
     'draw-line':'LINE','draw-polyline':'PLINE','draw-polygon':'POL',
     'draw-spline':'SPL','draw-rectangle':'RECTANG','draw-circle':'CIRCLE',
     'draw-ellipse':'EL','draw-arc':'ARC','select':'SELECT','erase':'ERASE',
     'undo':'U','redo':'REDO','pan':'PAN','zoom-extents':'ZE',
     'toggle-osnap':'OSNAP','toggle-grid':'GRID','toggle-ortho':'ORTHO',
-    'toggle-polar':'POLAR','text':'TEXT','leader':'LEADER',
   };
+  if (action === 'draw-line' && ['RAY','CONSTRUCTION LINE'].includes(name)) return null;
+  if (action === 'draw-polyline' && name === 'MULTILINE') return null;
+  if (action === 'draw-rectangle' && ['SLOT','RECTANGULAR VIEWPORT'].includes(name)) return null;
+  if (action === 'draw-circle' && /TAN|TANGENT/.test(name)) return null;
+  if (action === 'draw-arc' && name !== 'ARC' && !name.includes('3-POINT')) return null;
+  if (action === 'draw-ellipse' && name !== 'ELLIPSE' && !name.includes('AXIS')) return null;
+  if (action === 'draw-spline' && name.includes('CONTROL VERTICES')) return null;
+  if (action === 'text') {
+    if (name === 'TEXT' || name === 'SINGLE-LINE TEXT') return 'TEXT';
+    return null;
+  }
+  if (action === 'leader') {
+    if (name === 'LEADER' || name === 'MULTILEADER' || name === 'ADD LEADER') return 'LEADER';
+    return null;
+  }
+  if (action === 'toggle-polar') {
+    if (name === 'POLAR TRACKING') return 'POLAR';
+    if (name === 'POLAR ARRAY') return 'POLARARRAY';
+    return null;
+  }
+  if (action === 'zoom-extents') {
+    if (name === 'ZOOM' || name === 'ZOOM: EXTENTS' || name === 'ZOOM EXTENTS' || name === 'ZOOM: ALL' || name === 'ZOOM ALL') return 'ZE';
+    return null;
+  }
   if (action === 'dimension') {
     if (name.includes('ALIGNED')) return 'DAL';
     if (name.includes('ANGULAR')) return 'DAN';
@@ -23,10 +46,10 @@ export function resolveOcctCadCommand(action: string, label = ''): string | null
     if (name === 'MEASURE: DISTANCE' || name === 'DISTANCE') return 'MEASURE';
     if (name === 'MEASURE: AREA' || name === 'AREA') return 'AREA';
     if (name === 'MEASURE: LENGTH' || name === 'LENGTH') return 'MEASUREPATH';
-    if (name === 'MEASURE: VOLUME' || name === 'ID POINT' || name === 'MEASURE: POINT') return null;
     return null;
   }
   if (action === 'open-annotate') {
+    if (name === 'SINGLE-LINE TEXT') return 'TEXT';
     if (name.includes('TEXT') && !name.includes('STYLE')) return 'MTEXT';
     if (name.includes('LEADER') && !name.includes('STYLE')) return 'LEADER';
     if (name.includes('ANGULAR')) return 'DAN';
@@ -42,9 +65,10 @@ export function resolveOcctCadCommand(action: string, label = ''): string | null
       MOVE:'MOVE',COPY:'COPY',ROTATE:'ROTATE',MIRROR:'MIRROR',SCALE:'SCALE',
       STRETCH:'STRETCH',TRIM:'TRIM',EXTEND:'EXTEND',FILLET:'FILLET',
       CHAMFER:'CHAMFER',OFFSET:'OFFSET','RECTANGULAR ARRAY':'ARRAY',
-      ARRAY:'ARRAY','POLAR ARRAY':'POLARARRAY','PATH ARRAY':'PATHARRAY',
-      BREAK:'BREAK',EXPLODE:'EXPLODE',JOIN:'JOIN',LENGTHEN:'LENGTHEN',
-      DIVIDE:'DIVIDE','MEASURE: LENGTH':'MEASUREPATH',
+      ARRAY:'ARRAY','ARRAY: RECTANGULAR':'ARRAY','POLAR ARRAY':'POLARARRAY',
+      'ARRAY: POLAR':'POLARARRAY','PATH ARRAY':'PATHARRAY','ARRAY: PATH':'PATHARRAY',
+      BREAK:'BREAK','BREAK AT POINT':'BREAK',EXPLODE:'EXPLODE',JOIN:'JOIN',
+      LENGTHEN:'LENGTHEN',DIVIDE:'DIVIDE','MEASURE: LENGTH':'MEASUREPATH',
       'MEASURE: DISTANCE':'MEASURE','MEASURE: AREA':'AREA',
       HATCH:'HATCH','REMOVE HATCH':'UNHATCH','MATCH PROPERTIES':'MATCHPROP',
       REVERSE:'REVERSE','FENCE SELECT':'FENCE','LASSO SELECT':'LASSO',
@@ -54,14 +78,23 @@ export function resolveOcctCadCommand(action: string, label = ''): string | null
     return modify[name] ?? null;
   }
   if (action === 'open-manage') {
-    if (name === 'LAYER MANAGER' || name.startsWith('LAYER')) return 'LAYER';
+    if (['LAYER MANAGER','LAYER PROPERTIES','LAYERS PALETTE'].includes(name)) return 'LAYER';
+    if (name === 'MATCH PROPERTIES') return 'MATCHPROP';
+    if (name === 'LIST') return 'LIST';
     return null;
   }
   if (action === 'open-insert') {
     if (name === 'CREATE BLOCK' || name === 'BLOCK DEFINITION') return 'BLOCK';
-    if (name === 'WRITE BLOCK') return null;
-    if (name.includes('INSERT')) return 'INSERT';
+    if (name === 'INSERT' || name.startsWith('INSERT:')) return 'INSERT';
     return null;
+  }
+  if (action === 'open-output') {
+    const output: Record<string,string> = {
+      'BREAK LINE':'BREAK','SUPER HATCH':'HATCH','MULTIPLE COPY':'COPY',
+      'ROTATE BY OBJECT':'ROTATE','MOVE COPY ROTATE':'MOVE',
+      'LAYER WALK EXPRESS':'LAYER','LAYER MATCH EXPRESS':'MATCHPROP',
+    };
+    return output[name] ?? null;
   }
   if (action === 'draw-revision-cloud') return null;
   return direct[action] ?? null;
