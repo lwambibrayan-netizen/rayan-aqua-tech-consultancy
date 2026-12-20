@@ -16,7 +16,7 @@ export type SavedOcctModels = Readonly<{a:string|null;b:string|null;active:'a'|'
 type Props = { initialModels?:SavedOcctModels|null; onModelsChange?:(models:SavedOcctModels)=>void; commandRequest?:{name:string;token:number}|null; waterCad?:WaterCadDocument|null };
 
 export default function OcctKernelWorkbench({initialModels,onModelsChange,commandRequest,waterCad}:Props) {
-  const hostRef=useRef<HTMLDivElement>(null),sceneRef=useRef<THREE.Scene|null>(null),stepFileRef=useRef<HTMLInputElement>(null),stlFileRef=useRef<HTMLInputElement>(null);
+  const hostRef=useRef<HTMLDivElement>(null),sceneRef=useRef<THREE.Scene|null>(null),cameraRef=useRef<THREE.PerspectiveCamera|null>(null),controlsRef=useRef<OrbitControls|null>(null),stepFileRef=useRef<HTMLInputElement>(null),stlFileRef=useRef<HTMLInputElement>(null);
   const activeMeshRef=useRef<THREE.Mesh|null>(null),waterMeshRef=useRef<THREE.Mesh|null>(null),lastRestoredRef=useRef('');
   const [shapeA,setShapeA]=useState<ShapeHandle|null>(null),[shapeB,setShapeB]=useState<ShapeHandle|null>(null);
   const [active,setActive]=useState<'a'|'b'>('a'),[mesh,setMesh]=useState<Mesh|null>(null),[waterMesh,setWaterMesh]=useState<Mesh|null>(null);
@@ -469,6 +469,7 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     const host=hostRef.current;if(!host)return;
     const scene=new THREE.Scene();scene.background=new THREE.Color('#f2f6f5');sceneRef.current=scene;
     const camera=new THREE.PerspectiveCamera(42,host.clientWidth/Math.max(host.clientHeight,1),0.01,10000);
+    cameraRef.current=camera;
     camera.position.set(4,4,6);
     const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});
     renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));renderer.setSize(host.clientWidth,host.clientHeight);
@@ -476,12 +477,12 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     scene.add(new THREE.HemisphereLight(0xffffff,0x66736f,2));
     const light=new THREE.DirectionalLight(0xffffff,2);light.position.set(4,7,5);scene.add(light);
     scene.add(new THREE.GridHelper(10,20,0x8b9c98,0xd6dfdc));
-    const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.target.set(1,1,1);
+    const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.target.set(1,1,1);controlsRef.current=controls;
     let frame=0;
     const animate=()=>{frame=requestAnimationFrame(animate);controls.update();renderer.render(scene,camera);};animate();
     const resize=()=>{if(!host.clientWidth||!host.clientHeight)return;camera.aspect=host.clientWidth/host.clientHeight;camera.updateProjectionMatrix();renderer.setSize(host.clientWidth,host.clientHeight);};
     const observer=new ResizeObserver(resize);observer.observe(host);
-    return ()=>{cancelAnimationFrame(frame);observer.disconnect();controls.dispose();renderer.dispose();host.removeChild(renderer.domElement);sceneRef.current=null;};
+    return ()=>{cancelAnimationFrame(frame);observer.disconnect();controls.dispose();renderer.dispose();host.removeChild(renderer.domElement);sceneRef.current=null;cameraRef.current=null;controlsRef.current=null;};
   },[]);
   useEffect(()=>{
     const scene=sceneRef.current;if(!scene)return;
@@ -523,6 +524,15 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     geometry.setIndex(new THREE.BufferAttribute(waterMesh.indices,1));geometry.computeBoundingSphere();
     const material=new THREE.MeshStandardMaterial({color:'#287b9a',metalness:0.08,roughness:0.62,side:THREE.DoubleSide});
     const rendered=new THREE.Mesh(geometry,material);scene.add(rendered);waterMeshRef.current=rendered;
+    if(waterMesh.positions.length>=3&&cameraRef.current&&controlsRef.current){
+      const positions=waterMesh.positions;
+      let minX=Infinity,minY=Infinity,minZ=Infinity,maxX=-Infinity,maxY=-Infinity,maxZ=-Infinity;
+      for(let index=0;index<positions.length;index+=3){minX=Math.min(minX,positions[index]);maxX=Math.max(maxX,positions[index]);minY=Math.min(minY,positions[index+1]);maxY=Math.max(maxY,positions[index+1]);minZ=Math.min(minZ,positions[index+2]);maxZ=Math.max(maxZ,positions[index+2]);}
+      const center=new THREE.Vector3((minX+maxX)/2,(minY+maxY)/2,(minZ+maxZ)/2),extent=Math.max(maxX-minX,maxY-minY,maxZ-minZ,1);
+      controlsRef.current.target.copy(center);
+      cameraRef.current.position.set(center.x+extent*1.7,center.y+extent*1.5,center.z+extent*1.9);
+      cameraRef.current.near=Math.max(0.001,extent/10000);cameraRef.current.far=Math.max(10000,extent*12);cameraRef.current.updateProjectionMatrix();controlsRef.current.update();
+    }
   },[waterMesh]);
   useEffect(()=>{
     if(signature===lastRestoredRef.current)return;
