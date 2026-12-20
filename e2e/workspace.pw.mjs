@@ -985,7 +985,12 @@ test('Aqua auto-route, clash validation and spool-output commands are available 
 
 test('AquaCAD unified command interpreter executes MOVE and preserves undo/redo transactions',async({page})=>{
   test.setTimeout(180_000);
-  const workspace=await prepareWorkspace(page);
+  const initialDrawing={
+    shapes:[],units:'m',
+    waterCad:{schemaVersion:1,units:'m',verticalDatum:'OCCT 3D E2E datum',horizontalCrs:'LOCAL_METRIC',horizontalUnits:'m',
+      components:[{id:'PIPE-OCCT-3D',kind:'pipe',geometry:[{x:0,y:0,z:0},{x:10,y:0,z:0}],properties:{tag:'PIPE-OCCT-3D',material:'HDPE',nominalDiameterMm:110}}]}
+  };
+  const workspace=await prepareWorkspace(page,initialDrawing);
   await page.goto('/?cadEngine=occt');
   await page.getByRole('button',{name:/Projects/}).first().click();
   await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
@@ -2285,6 +2290,7 @@ test('OCCT 3D workbench mounts as the active CAD engine and persists a pyramid p
   await search.fill('Pyramid');
   await shell.getByRole('button',{name:/Pyramid/}).last().click();
   await expect(workbench).toBeVisible({timeout:30_000});
+  await expect(workbench.getByTestId('occt-water-network-status')).toContainText('OCCT water network loaded: 1 engineering component(s).',{timeout:90_000});
   await expect(workbench).toContainText('OpenCascade pyramid created as a valid B-rep solid and saved into the drawing state.',{timeout:90_000});
 
   await search.fill('Extrude');
