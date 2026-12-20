@@ -114,9 +114,6 @@ export type CadRecoveryRecord = Readonly<{
   reason: 'autosave' | 'manual' | 'recovery';
   checksum: string;
 }>;
-export type CadNativeDxfRecord = Readonly<{ handle?: string; type: string; layer: string; pairs: readonly (readonly [string,string])[] }>;
-export type CadNativeDxfBlock = Readonly<{ name: string; basePoint: CadPoint2; flags: number; path?: string; records: readonly CadNativeDxfRecord[] }>;
-export type CadNativeDxfDocument = Readonly<{ version: 1; entities: readonly CadNativeDxfRecord[]; blocks: readonly CadNativeDxfBlock[] }>;
 export type OcctCadParityData = Readonly<{
   version: 1;
   splines: Readonly<Record<string, CadNurbsCurve>>;
@@ -131,7 +128,6 @@ export type OcctCadParityData = Readonly<{
   layerStates: Readonly<Record<string, CadLayerState>>;
   layouts: readonly CadLayout[];
   recovery: readonly CadRecoveryRecord[];
-  nativeDxf?: Readonly<Record<string, CadNativeDxfDocument>>;
 }>;
 const finite = (values: readonly number[]) => values.every(Number.isFinite);
 const point2 = (p: CadPoint2) => finite([p.x, p.y]);
@@ -203,17 +199,6 @@ export function validateOcctCadParityData(data: OcctCadParityData): void {
         !point2(viewport.viewCenter) || !finite([viewport.scale, viewport.viewHeight, viewport.twist]) ||
         viewport.scale <= 0 || viewport.viewHeight <= 0) throw new Error('Invalid paper-space viewport: ' + viewport.id);
       viewportIds.add(viewport.id);
-    }
-  }
-  for (const [sourceId, document] of Object.entries(data.nativeDxf ?? {})) {
-    if (!sourceId || document.version !== 1 || !Array.isArray(document.entities) || !Array.isArray(document.blocks)) throw new Error('Invalid preserved native DXF document: ' + sourceId);
-    const validateRecord = (record: CadNativeDxfRecord) => {
-      if (!record.type.trim() || !record.layer.trim() || !Array.isArray(record.pairs) || record.pairs.some(pair => pair.length !== 2 || typeof pair[0] !== 'string' || typeof pair[1] !== 'string')) throw new Error('Invalid preserved DXF entity record in ' + sourceId);
-    };
-    document.entities.forEach(validateRecord);
-    for (const block of document.blocks) {
-      if (!block.name.trim() || !point2(block.basePoint) || !Number.isFinite(block.flags)) throw new Error('Invalid preserved DXF block in ' + sourceId);
-      block.records.forEach(validateRecord);
     }
   }
   for (const record of data.recovery) {
