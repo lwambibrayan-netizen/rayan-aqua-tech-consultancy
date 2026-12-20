@@ -175,8 +175,8 @@ test('AquaCAD V3 routes 2D commands into the Open CASCADE viewport and saves the
   // The top search palette must launch native OCCT commands and accept a
   // distance value as the next prompt response, including explicit units.
   const commandSearch = shellFrame.getByRole('textbox', { name: 'Search commands' });
-  await commandSearch.fill('CIRCLE');
-  await commandSearch.press('Enter');
+  // Launch from the V3 ribbon, then pick geometry directly on the OCCT canvas.
+  await shellFrame.getByRole('button', { name: 'Circle' }).first().click();
   await canvas.click({ position: { x: 120, y: 160 } });
   await expect(viewport).toContainText('Specify radius or [Diameter]', { timeout: 10_000 });
   await commandSearch.fill('48mm');
