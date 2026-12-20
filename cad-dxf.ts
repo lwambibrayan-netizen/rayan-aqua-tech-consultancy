@@ -41,7 +41,7 @@ function dxfShapeFingerprint(shape: Pick<DxfShape,'type'|'points'|'radius'|'bulg
   return JSON.stringify({type:shape.type,points:shape.points,radius:shape.radius,bulges:shape.bulges,ellipse:shape.ellipse,layer:shape.layer,closed:shape.closed,hatch:shape.hatch});
 }
 const entity = (kind:string, values:(string|number)[], handle:string) => {
-  const subclasses:Record<string,string>={LINE:'AcDbLine',CIRCLE:'AcDbCircle',LWPOLYLINE:'AcDbPolyline',TEXT:'AcDbText',DIMENSION:'AcDbDimension'};
+  const subclasses:Record<string,string>={LINE:'AcDbLine',CIRCLE:'AcDbCircle',LWPOLYLINE:'AcDbPolyline',TEXT:'AcDbText',DIMENSION:'AcDbDimension',HATCH:'AcDbHatch'};
   const layerIndex=values.findIndex(value=>String(value)==='8');
   const output=['0',kind,'5',handle,'100','AcDbEntity'];
   if(layerIndex>=0){output.push(String(values[layerIndex]),String(values[layerIndex+1]));}
@@ -321,6 +321,16 @@ export function exportDraftingDxf(shapes:DxfShape[], drafting:DraftingDocument, 
     if(shape.blockInstanceId&&nativeInstanceIds.has(shape.blockInstanceId))continue;
     if(shape.nativeRecord && shape.nativeFingerprint===dxfShapeFingerprint(shape) && ['SPLINE','ELLIPSE','HATCH'].includes(shape.nativeRecord.type)){
       emitPreservedNative(shape.nativeRecord,shape.id); continue;
+    }
+    if(shape.hatch&&shape.type==='polyline'&&shape.closed&&shape.points.length>=3){
+      const pattern=shape.hatch.pattern,angles=pattern==='ANSI31'?[45]:pattern==='ANSI32'?[45,135]:pattern==='ANSI33'?[45,90,135]:[];
+      const hatchValues:(string|number)[]=['8',layer,'2',pattern,'70',pattern==='SOLID'?'1':'0','71','0','91','1','92','2','72','0','73','1','93',String(shape.points.length)];
+      shape.points.forEach(point=>hatchValues.push('10',fmt(point.x/metresPerDrawingUnit),'20',fmt(point.y/metresPerDrawingUnit)));
+      hatchValues.push('97','0','75','0','76',pattern==='SOLID'?'1':'1','41',fmt(shape.hatch.scale),'52',fmt(shape.hatch.angle),'77','0','78',String(angles.length));
+      angles.forEach(angle=>hatchValues.push('53',fmt(angle+shape.hatch!.angle),'43','0','44','0','45','0','46',fmt(0.1*shape.hatch!.scale),'79','0'));
+      hatchValues.push('98','0');
+      out.push(...emitEntity('HATCH',hatchValues),...xdataPairs({__cadSourceEntityId:shape.id,__cadNativeEntityPreserved:false}));
+      continue;
     }
     const appendEngineeringXData=()=>{
       const metadata={...(shape.engineeringData||{}),...(shape.blockDefinitionId?{__cadBlockDefinitionId:shape.blockDefinitionId}:{}),...(shape.blockInstanceId?{__cadBlockInstanceId:shape.blockInstanceId}:{}),...(shape.blockName?{__cadBlockName:shape.blockName}:{}),__cadSourceEntityId:shape.id,...(shapeIndex===0&&documentMetadata?{__cadDocumentMetadata:JSON.stringify(documentMetadata)}:{})};
