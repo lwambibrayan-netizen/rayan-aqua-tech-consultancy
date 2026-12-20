@@ -247,6 +247,7 @@ export async function rebuildOcctFeatureGraph(document:OcctParametricDocument):P
         case 'rotate': result=await placeOcctShape(inputs[0],{tx:0,ty:0,tz:0,rx:number(feature,'rxRad',0),ry:number(feature,'ryRad',0),rz:number(feature,'rzRad',0)});break;
         case 'scale': result=await scaleOcctShape(inputs[0],number(feature,'factor'),{x:number(feature,'centerXM',0),y:number(feature,'centerYM',0),z:number(feature,'centerZM',0)});break;
         case 'mirror': result=await mirrorOcctShape(inputs[0],{x:number(feature,'pointXM',0),y:number(feature,'pointYM',0),z:number(feature,'pointZM',0)},{x:number(feature,'normalXM',1),y:number(feature,'normalYM',0),z:number(feature,'normalZM',0)});break;
+        case 'section': result=await sectionOcctPlane(inputs[0],{x:number(feature,'planePointXM',0),y:number(feature,'planePointYM',0),z:number(feature,'planePointZM',0)},{x:number(feature,'normalXM',0),y:number(feature,'normalYM',0),z:number(feature,'normalZM',1)});break;
         default: throw new Error('Unsupported OCCT feature operation '+String(feature.operation)+'.');
       }
       const info=await inspectOcctShape(result);
