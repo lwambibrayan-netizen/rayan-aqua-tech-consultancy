@@ -27,7 +27,7 @@ export function resolveOcctCadCommand(action: string, label = ''): string | null
     return null;
   }
   if (action === 'open-annotate') {
-    if (name.includes('TEXT')) return 'MTEXT';
+    if (name.includes('TEXT') && !name.includes('STYLE')) return 'MTEXT';
     if (name.includes('LEADER') && !name.includes('STYLE')) return 'LEADER';
     if (name.includes('ANGULAR')) return 'DAN';
     if (name.includes('RADIUS')) return 'DRA';
