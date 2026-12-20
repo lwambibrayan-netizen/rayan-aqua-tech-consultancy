@@ -310,7 +310,7 @@ export function exportDraftingDxf(shapes:DxfShape[], drafting:DraftingDocument, 
       out.push(...emitEntity('ARC',['8',item.layer,'10',fmt(vertex.x),'20',fmt(vertex.y),'40',fmt(radius),'50',fmt(start*180/Math.PI),'51',fmt(end*180/Math.PI),'100','AcDbArc']));
       for(const [point,angle] of [[startPoint,start+Math.PI/2],[endPoint,end-Math.PI/2]] as Array<[{x:number;y:number},number]>){for(const side of [-1,1])blockLine(item.layer,point,{x:point.x+dimensionArrow*Math.cos(angle+side*0.45),y:point.y+dimensionArrow*Math.sin(angle+side*0.45)});}
       const degrees=sweep*180/Math.PI;blockText(item.layer,textAt,degrees.toFixed(item.precision)+'°',midAngle*180/Math.PI);
-    }else{
+    }else if(item.kind==='radial'){
       const center=model(item.center),radius=item.radiusM/metresPerDrawingUnit,angle=item.leaderAngleRad,dir={x:Math.cos(angle),y:Math.sin(angle)},start=item.dimensionType==='diameter'?{x:center.x-radius*dir.x,y:center.y-radius*dir.y}:center,end={x:center.x+radius*dir.x,y:center.y+radius*dir.y},textAt={x:end.x+dimensionArrow*1.8*dir.x,y:end.y+dimensionArrow*1.8*dir.y};
       blockLine(item.layer,start,end);
       for(const side of [-1,1])blockLine(item.layer,end,{x:end.x-dimensionArrow*dir.x+dimensionArrow*0.35*(-dir.y)*side,y:end.y-dimensionArrow*dir.y+dimensionArrow*0.35*dir.x*side});
