@@ -22,6 +22,15 @@ describe('OCCT staged command geometry executor', () => {
     expect(spline.points[spline.points.length - 1]).toEqual({ x: 2, y: 0 });
   });
 
+  it('creates revision clouds as editable closed OCCT polylines with scalloped bulges',()=>{
+    const cloud=build('revisioncloud',{first:{x:0,y:0},opposite:{x:20,y:10}})[0];
+    expect(cloud.type).toBe('polyline');
+    expect(cloud.closed).toBe(true);
+    expect(cloud.points.length).toBeGreaterThanOrEqual(8);
+    expect(cloud.bulges).toHaveLength(cloud.points.length);
+    expect(cloud.bulges?.every(value=>value===1)).toBe(true);
+  });
+
   it('creates a visible point marker from one location', () => {
     const marker = build('point', { location: { x: 2, y: 3 } });
     expect(marker).toHaveLength(2);
