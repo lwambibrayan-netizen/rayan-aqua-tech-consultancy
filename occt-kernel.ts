@@ -478,6 +478,11 @@ export async function rebuildOcctFeatureGraph(document:OcctParametricDocument):P
         case 'sweep': result=await sweepOcctShapes(inputs[0],inputs[1]);break;
         case 'linear-pattern': result=await linearPatternOcctShape(inputs[0],{x:number(feature,'directionX',1),y:number(feature,'directionY',0),z:number(feature,'directionZ',0)},number(feature,'spacingM'),number(feature,'count'));break;
         case 'circular-pattern': result=await circularPatternOcctShape(inputs[0],{x:number(feature,'centerXM',0),y:number(feature,'centerYM',0),z:number(feature,'centerZM',0)},{x:number(feature,'axisX',0),y:number(feature,'axisY',0),z:number(feature,'axisZ',1)},number(feature,'angleRad'),number(feature,'count'));break;
+        case 'planar-surface': result=await createOcctPlanarSurface(inputs[0]);break;
+        case 'convert-solid': result=await convertOcctShellToSolid(inputs[0]);break;
+        case 'sew': result=await sewOcctShapes([inputs[0],inputs[1]]);break;
+        case 'align': result=await alignOcctShapeToOrigin(inputs[0]);break;
+        case 'copy': result=await copyOcctShape(inputs[0]);break;
         default: throw new Error('Unsupported OCCT feature operation '+String(feature.operation)+'.');
       }
       const info=await inspectOcctShape(result);
