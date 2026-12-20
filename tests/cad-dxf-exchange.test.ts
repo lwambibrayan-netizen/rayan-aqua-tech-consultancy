@@ -589,7 +589,8 @@ print(stream.getvalue(), end='')
     const source=['0','SECTION','2','ENTITIES','0','HATCH','8','FILL','2','ANSI31','70','0','71','0','91','1','92','2','72','0','73','1','93','3',
       '10','0','20','0','10','4','20','0','10','4','20','4','97','0','75','0','76','1','98','0','0','ENDSEC','0','EOF'].join('\n');
     const imported=importDraftingDxf(source),edited=imported.shapes.map(shape=>({...shape,hatch:{pattern:'ANSI32' as const,scale:2,angle:30}}));
-    const exported=exportDraftingDxf(edited,createDraftingDocument(),1);
+    const exported=exportDraftingDxf(edited,createDraftingDocument(),1),audited=ezdxfRoundTrip(exported);
+    expect(audited).toContain('0\nHATCH');
     expect(exported).toContain('0\nHATCH');
     expect(exported).toContain('2\nANSI32');
     expect(exported).toContain('41\n2');
