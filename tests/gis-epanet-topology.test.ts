@@ -60,6 +60,27 @@ describe('GIS to EPANET hydraulic topology', () => {
     expect(result.lines[0].properties).toMatchObject({ from_node_id: 'source', to_node_id: 'junction' });
   });
 
+  it('connects a mapped reservoir to a pipe interior by splitting the pipe at a shared node', () => {
+    const result = buildHydraulicGisTopology(
+      [point('reservoir', [38.501, -3.2], 'R')],
+      [pipe('main', [[38.5, -3.2], [38.502, -3.2]], { diameter_mm: 160, material: 'HDPE' })],
+    );
+    expect(result.lines).toHaveLength(2);
+    expect(result.lines.some(line => line.properties?.from_node_id === 'reservoir' || line.properties?.to_node_id === 'reservoir')).toBe(true);
+    expect(result.lines.filter(line => line.properties?.__sourceGisFeatureId === 'main'))
+      .toHaveLength(2);
+    expect(result.lines.every(line => line.properties?.diameter_mm === 160 && line.properties?.material === 'HDPE')).toBe(true);
+  });
+
+  it('snaps a source point slightly offset from a pipe within the topology tolerance', () => {
+    const result = buildHydraulicGisTopology(
+      [point('source-offset', [38.501, -3.19999], 'R')],
+      [pipe('main', [[38.5, -3.2], [38.502, -3.2]])],
+    );
+    expect(result.lines).toHaveLength(2);
+    expect(result.lines.some(line => line.properties?.from_node_id === 'source-offset' || line.properties?.to_node_id === 'source-offset')).toBe(true);
+  });
+
   it('preserves original pipe attributes on every generated segment', () => {
     const result = buildHydraulicGisTopology(
       [point('source', [38.5, -3.2], 'R')],
