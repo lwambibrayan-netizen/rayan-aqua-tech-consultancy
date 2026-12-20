@@ -3078,9 +3078,14 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
           setRibbonTab('3D Modeling'); setView('3d');
           setOcctCommandRequest({name:operation.includes('union')?'fuse':operation.includes('subtract')?'cut':'common',token:++occtCommandCounter.current});
           setMessage('Running the requested OpenCascade boolean operation on the loaded operand solids.');
-        } else if (/orbit|extrude|revolve|sweep|loft|solid|surface|mesh|slice|interfere|clean|separate|shell|fillet|chamfer|hole|thread|rib|draft|pattern|mirror feature|direct edit|section|flatshot|3d/.test(operation)) {
+        } else if (['extrude','revolve','3d move','3d rotate','3d scale','3d mirror'].some(command=>operation===command||operation.startsWith(command+' '))) {
+          const command=operation.includes('extrude')?'extrude':operation.includes('revolve')?'revolve':operation.includes('move')?'translate':operation.includes('rotate')?'rotate':operation.includes('scale')?'scale':'mirror';
           setRibbonTab('3D Modeling'); setView('3d');
-          setMessage((toolLabel || '3D modelling') + ' opened in the OCCT-backed 3D workspace. Choose a supported operation there.');
+          setOcctCommandRequest({name:command,token:++occtCommandCounter.current});
+          setMessage('Running '+toolLabel+' with the OpenCascade B-rep feature engine.');
+        } else if (/orbit|sweep|loft|solid|surface|mesh|slice|interfere|clean|separate|shell|fillet|chamfer|hole|thread|rib|draft|pattern|mirror feature|direct edit|section|flatshot|3d/.test(operation)) {
+          setRibbonTab('3D Modeling'); setView('3d');
+          setMessage((toolLabel || '3D modelling') + ' opened in the OCCT-backed 3D workspace. Choose an available operation there.');
         } else {
           setRibbonTab('View');
           setMessage((toolLabel || 'View') + ' controls opened.');
