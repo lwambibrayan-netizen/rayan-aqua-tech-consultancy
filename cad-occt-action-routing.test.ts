@@ -6,23 +6,39 @@ describe('OCCT CAD action routing', () => {
     ['draw-line','Line','LINE'],
     ['draw-circle','Circle','CIRCLE'],
     ['draw-polyline','Polyline','PLINE'],
-    ['draw-polygon','Polygon','POLYGON'],
+    ['draw-polygon','Polygon','POL'],
+    ['draw-spline','Spline','SPL'],
+    ['draw-rectangle','Rectangle','RECTANG'],
+    ['draw-ellipse','Ellipse','EL'],
+    ['draw-arc','Arc','ARC'],
     ['dimension','Aligned Dimension','DAL'],
     ['dimension','Angular Dimension','DAN'],
+    ['dimension','Radius Dimension','DRA'],
+    ['dimension','Diameter Dimension','DDI'],
+    ['dimension','Dimension Style','DIMSTYLE'],
+    ['dimension','Measure: Distance','MEASURE'],
+    ['dimension','Measure: Area','AREA'],
     ['open-modify','Move','MOVE'],
     ['open-modify','Rectangular Array','ARRAY'],
     ['open-modify','Polar Array','POLARARRAY'],
+    ['open-modify','Path Array','PATHARRAY'],
     ['open-modify','Match Properties','MATCHPROP'],
+    ['open-modify','Fence Select','FENCE'],
     ['open-manage','Layer Manager','LAYER'],
     ['open-insert','Insert Engineering Block','INSERT'],
+    ['open-insert','Create Block','BLOCK'],
     ['toggle-osnap','Object Snap','OSNAP'],
     ['zoom-extents','Zoom Extents','ZE'],
   ])('routes %s / %s to %s', (action,label,expected) => {
     expect(resolveOcctCadCommand(action,label)).toBe(expected);
   });
 
-  it('does not route unsupported legacy tools into the active OCCT viewport', () => {
-    expect(resolveOcctCadCommand('draw-revision-cloud','Revision Cloud')).toBeNull();
-    expect(resolveOcctCadCommand('open-modify','Modify Tools')).toBeNull();
+  it.each([
+    ['draw-revision-cloud','Revision Cloud'],
+    ['open-modify','Modify Tools'],
+    ['open-insert','Write Block'],
+    ['open-annotate','Table'],
+  ])('does not invent an OCCT command for %s / %s', (action,label) => {
+    expect(resolveOcctCadCommand(action,label)).toBeNull();
   });
 });
