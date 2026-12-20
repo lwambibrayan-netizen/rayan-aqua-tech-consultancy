@@ -87,6 +87,11 @@ describe('AquaCAD Workspace Shell V3 command bridge', () => {
     expect(workbench).toContain('holeOcctShape');
     expect(workbench).toContain("name==='hole'");
     expect(panel).toContain("operation.includes('hole')?'hole'");
+    expect(panel).toContain('waterCad={waterCad}');
+    expect(panel).toContain('onCommandHandled={token=>');
+    expect(workbench).toContain('createOcctWaterNetworkShape');
+    expect(workbench).toContain('occt-water-network-status');
+    expect(kernel).toContain('createOcctWaterNetworkShape');
     expect(panel).toContain("operation.includes('variable fillet')?'variable-fillet'");
     expect(panel).toContain("operation.includes('chamfer')&&operation.includes('angle')?'chamfer-angle'");
     expect(panel).toContain("operation.includes('defeature')||operation.includes('delete faces')?'defeature'");
