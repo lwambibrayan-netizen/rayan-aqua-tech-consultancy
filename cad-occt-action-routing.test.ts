@@ -11,6 +11,7 @@ describe('OCCT CAD action routing', () => {
     ['draw-rectangle','Rectangle','RECTANG'],
     ['draw-ellipse','Ellipse','EL'],
     ['draw-arc','Arc','ARC'],
+    ['draw-revision-cloud','Revision Cloud','REVCLOUD'],
     ['dimension','Aligned Dimension','DAL'],
     ['dimension','Angular Dimension','DAN'],
     ['dimension','Radius Dimension','DRA'],
@@ -46,7 +47,7 @@ describe('OCCT CAD action routing', () => {
   });
 
   it.each([
-    ['draw-revision-cloud','Revision Cloud'],
+
     ['open-modify','Modify Tools'],
     ['open-insert','Write Block'],
     ['open-annotate','Table'],
