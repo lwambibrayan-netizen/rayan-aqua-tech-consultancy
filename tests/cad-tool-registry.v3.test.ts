@@ -73,6 +73,17 @@ describe('AquaCAD Workspace Shell V3 command bridge', () => {
     }
   });
 
+  it('routes STL import and export through the OpenCascade 3D workbench', () => {
+    const workbench = readFileSync(new URL('../OcctKernelWorkbench.tsx', import.meta.url), 'utf8');
+    const kernel = readFileSync(new URL('../occt-kernel.ts', import.meta.url), 'utf8');
+    expect(workbench).toContain('importOcctStl');
+    expect(workbench).toContain('exportOcctStl');
+    expect(workbench).toContain("name==='import-stl'");
+    expect(workbench).toContain("name==='export-stl'");
+    expect(kernel).toContain("case 'import-stl':");
+    expect(workbench).not.toContain('STL mesh exchange is not implemented');
+  });
+
   it('routes New Drawing to the real engine reset workflow', () => {
     expect(findCadTool('aq.file.new')?.action).toBe('new-drawing');
   });
