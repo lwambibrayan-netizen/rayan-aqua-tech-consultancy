@@ -315,14 +315,32 @@ export async function sectionOcctPlane(shape:ShapeHandle,origin:{x:number;y:numb
   if(Math.hypot(normal.x,normal.y,normal.z)<=1e-12)throw new Error('Section plane normal must be non-zero.');
   return (await getOcctWorker()).kernel.sectionPlane(shape,{x:toKernelLength(origin.x),y:toKernelLength(origin.y),z:toKernelLength(origin.z)},normal);
 }
-export async function extrudeOcctShape(shape:ShapeHandle,vector:{x:number;y:number;z:number}):Promise<ShapeHandle> {
+export async function extrudeOcctShape(shape:ShapeHandle,vector:{x:number;y:number;z:number},faceIndices:number[]=[0]):Promise<ShapeHandle> {
   if(![vector.x,vector.y,vector.z].every(Number.isFinite)||Math.hypot(vector.x,vector.y,vector.z)<=1e-12)throw new Error('Extrusion vector must be finite and non-zero.');
-  return (await getOcctWorker()).kernel.extrude(shape,toKernelLength(vector.x),toKernelLength(vector.y),toKernelLength(vector.z));
+  const worker=await getOcctWorker(),dx=toKernelLength(vector.x),dy=toKernelLength(vector.y),dz=toKernelLength(vector.z);
+  if(await worker.kernel.isFace(shape))return worker.kernel.extrude(shape,dx,dy,dz);
+  if(await worker.kernel.isWire(shape)){
+    const face=await worker.kernel.makeFace(shape);
+    try{return await worker.kernel.extrude(face,dx,dy,dz);}
+    finally{await releaseOcctShape(face).catch(()=>undefined);}
+  }
+  const {all,selected}=await selectOcctSubShapes(shape,'face',faceIndices);
+  try{return await worker.kernel.extrude(selected[0],dx,dy,dz);}
+  finally{await Promise.all(all.map(face=>releaseOcctShape(face).catch(()=>undefined)));}
 }
-export async function revolveOcctShape(shape:ShapeHandle,point:{x:number;y:number;z:number},direction:{x:number;y:number;z:number},angleRadians:number):Promise<ShapeHandle> {
+export async function revolveOcctShape(shape:ShapeHandle,point:{x:number;y:number;z:number},direction:{x:number;y:number;z:number},angleRadians:number,faceIndices:number[]=[0]):Promise<ShapeHandle> {
   if(![point.x,point.y,point.z,direction.x,direction.y,direction.z,angleRadians].every(Number.isFinite))throw new Error('Revolution parameters must be finite.');
   if(Math.hypot(direction.x,direction.y,direction.z)<=1e-12||angleRadians===0||Math.abs(angleRadians)>Math.PI*2)throw new Error('Revolution requires a non-zero axis and an angle no greater than one full turn.');
-  return (await getOcctWorker()).kernel.revolve(shape,{point:{x:toKernelLength(point.x),y:toKernelLength(point.y),z:toKernelLength(point.z)},direction},angleRadians);
+  const worker=await getOcctWorker(),axis={point:{x:toKernelLength(point.x),y:toKernelLength(point.y),z:toKernelLength(point.z)},direction};
+  if(await worker.kernel.isFace(shape))return worker.kernel.revolve(shape,axis,angleRadians);
+  if(await worker.kernel.isWire(shape)){
+    const face=await worker.kernel.makeFace(shape);
+    try{return await worker.kernel.revolve(face,axis,angleRadians);}
+    finally{await releaseOcctShape(face).catch(()=>undefined);}
+  }
+  const {all,selected}=await selectOcctSubShapes(shape,'face',faceIndices);
+  try{return await worker.kernel.revolve(selected[0],axis,angleRadians);}
+  finally{await Promise.all(all.map(face=>releaseOcctShape(face).catch(()=>undefined)));}
 }
 async function selectOcctSubShapes(shape:ShapeHandle,type:'edge'|'face',indices:number[]):Promise<{all:ShapeHandle[];selected:ShapeHandle[]}> {
   const all=await getOcctSubShapes(shape,type);
@@ -512,8 +530,8 @@ export async function rebuildOcctFeatureGraph(document:OcctParametricDocument):P
         case 'fuse': case 'cut': case 'common':
           result=await combineOcctShapes(feature.operation,inputs[0],inputs[1]);break;
         case 'compound': result=await makeOcctCompound(inputs);break;
-        case 'extrude': result=await extrudeOcctShape(inputs[0],{x:number(feature,'vectorXM'),y:number(feature,'vectorYM'),z:number(feature,'vectorZM')});break;
-        case 'revolve': result=await revolveOcctShape(inputs[0],{x:number(feature,'pointXM',0),y:number(feature,'pointYM',0),z:number(feature,'pointZM',0)},{x:number(feature,'axisXM',0),y:number(feature,'axisYM',0),z:number(feature,'axisZM',1)},number(feature,'angleRad'));break;
+        case 'extrude': result=await extrudeOcctShape(inputs[0],{x:number(feature,'vectorXM'),y:number(feature,'vectorYM'),z:number(feature,'vectorZM')},indices(feature,'faceIndicesCsv'));break;
+        case 'revolve': result=await revolveOcctShape(inputs[0],{x:number(feature,'pointXM',0),y:number(feature,'pointYM',0),z:number(feature,'pointZM',0)},{x:number(feature,'axisXM',0),y:number(feature,'axisYM',0),z:number(feature,'axisZM',1)},number(feature,'angleRad'),indices(feature,'faceIndicesCsv'));break;
         case 'translate': result=await placeOcctShape(inputs[0],{tx:number(feature,'txM'),ty:number(feature,'tyM'),tz:number(feature,'tzM'),rx:0,ry:0,rz:0});break;
         case 'rotate': result=await placeOcctShape(inputs[0],{tx:0,ty:0,tz:0,rx:number(feature,'rxRad',0),ry:number(feature,'ryRad',0),rz:number(feature,'rzRad',0)});break;
         case 'scale': result=await scaleOcctShape(inputs[0],number(feature,'factor'),{x:number(feature,'centerXM',0),y:number(feature,'centerYM',0),z:number(feature,'centerZM',0)});break;
