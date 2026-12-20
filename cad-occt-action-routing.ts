@@ -85,7 +85,7 @@ export function resolveOcctCadCommand(action: string, label = ''): string | null
   }
   if (action === 'open-insert') {
     if (name === 'CREATE BLOCK' || name === 'BLOCK DEFINITION') return 'BLOCK';
-    if (name === 'INSERT' || name.startsWith('INSERT:')) return 'INSERT';
+    if (name.includes('INSERT')) return 'INSERT';
     return null;
   }
   if (action === 'open-output') {
