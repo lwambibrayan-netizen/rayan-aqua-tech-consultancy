@@ -43,6 +43,7 @@ export type CadBlockDefinition = Readonly<{
   basePoint: CadPoint3;
   entityIds: readonly string[];
   attributeDefinitions: readonly { tag: string; prompt?: string; defaultValue?: string; required?: boolean }[];
+  createdAt?: string; updatedAt?: string; revision?: number;
 }>;
 export type CadBlockInstance = Readonly<{
   id: string;
