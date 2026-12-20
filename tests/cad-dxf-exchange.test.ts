@@ -612,7 +612,8 @@ print(stream.getvalue(), end='')
     expect(imported.shapes[0].points).toHaveLength(5);
     expect(imported.shapes[0].hatch).toEqual({pattern:'ANSI31',scale:1,angle:0});
     expect(imported.shapes[0].nativeRecord?.type).toBe('HATCH');
-    expect(imported.warnings).toEqual([]);
+    expect(imported.warnings).toHaveLength(1);
+    expect(imported.warnings[0]).toMatch(/HATCH .* pattern, scale, angle and native boundary records are retained/);
   });
 
 });
