@@ -127,8 +127,8 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     if(name==='export-stl') { await downloadStl(); return; }
     if(name==='import-stl') { stlFileRef.current?.click(); setMessage('Select an STL mesh to import, validate and store in the OCCT feature history. STL units are interpreted as millimetres.'); return; }
     if(name==='fuse'||name==='cut'||name==='common') { await booleanOperation(name); return; }
-    if(name==='extrude') { await appendDerivedFeature('extrude',{vectorXM:0,vectorYM:0,vectorZM:extrusionDistance}); return; }
-    if(name==='revolve') { await appendDerivedFeature('revolve',{pointXM:0,pointYM:0,pointZM:0,axisXM:0,axisYM:0,axisZM:1,angleRad:revolutionAngleDeg*Math.PI/180}); return; }
+    if(name==='extrude') { await appendDerivedFeature('extrude',{faceIndicesCsv,vectorXM:0,vectorYM:0,vectorZM:extrusionDistance}); return; }
+    if(name==='revolve') { await appendDerivedFeature('revolve',{faceIndicesCsv,pointXM:0,pointYM:0,pointZM:0,axisXM:0,axisYM:0,axisZM:1,angleRad:revolutionAngleDeg*Math.PI/180}); return; }
     if(name==='translate') { await appendDerivedFeature('translate',{txM:transformDistance,tyM:0,tzM:0}); return; }
     if(name==='rotate') { await appendDerivedFeature('rotate',{rxRad:0,ryRad:0,rzRad:transformAngleDeg*Math.PI/180}); return; }
     if(name==='scale') { await appendDerivedFeature('scale',{factor:scaleFactor,centerXM:0,centerYM:0,centerZM:0}); return; }
