@@ -16,6 +16,13 @@ describe('OCCT parametric model document',()=>{
     expect(next.revision).toBe(2);
     expect(next.activeFeatureId).toBe('EXTRUSION');
   });
+  it('accepts native pyramid and wedge primitives as OCCT feature roots',()=>{
+    let document=createOcctParametricDocument();
+    document=appendOcctFeature(document,{...feature('PYRAMID','pyramid'),parameters:{widthM:2,depthM:2,heightM:3}});
+    document=appendOcctFeature(document,{...feature('WEDGE','wedge'),parameters:{widthM:2,depthM:2,heightM:1}});
+    expect(validateOcctParametricDocument(document)).toEqual([]);
+    expect(document.activeFeatureId).toBe('WEDGE');
+  });
   it('accepts STL import as a persistent OCCT feature with no upstream dependency',()=>{
     const imported=appendOcctFeature(createOcctParametricDocument(),{
       id:'STL-IMPORT',name:'Imported STL',operation:'import-stl',inputs:[],
