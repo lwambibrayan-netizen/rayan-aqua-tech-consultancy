@@ -167,8 +167,8 @@ async function findLeastCostRoute(start: number[], end: number[], obstacles: Fea
   return {coordinates:path,cost:dist[target],length_m:path.slice(1).reduce((sum,p,i)=>sum+Math.hypot((p[0]-path[i][0])*111320*latScale,(p[1]-path[i][1])*111320),0),maxSlope_percent:maxSlope};
 }
 
-export default function GisEnginePanel({ projectId, projectTitle, initialData, hydraulicNetwork, hydraulicSimulation, onSave, onSendToEpanet }: {
-  projectId: string; projectTitle?: string; initialData?: any; hydraulicNetwork?: any; hydraulicSimulation?: any;
+export default function GisEnginePanel({ projectId, projectTitle, initialData, hydraulicNetwork, hydraulicSimulation, hydraulicVersion = 0, onSave, onSendToEpanet }: {
+  projectId: string; projectTitle?: string; initialData?: any; hydraulicNetwork?: any; hydraulicSimulation?: any; hydraulicVersion?: number;
   onSave: (data: any) => void | Promise<void>; onSendToEpanet?: (features: any[], metadata?: any) => void;
 }) {
   const [features, setFeatures] = useState<Feature[]>([]);
@@ -558,7 +558,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
       const collection = { type: 'FeatureCollection', features: merged.map(featureToGeoJSON) };
       const epanetMetadata = { settings: hydraulicNetwork.settings, inpExtras: hydraulicNetwork.inpExtras };
       setDraftMetadata(epanetMetadata);
-      void onSave({ format: 'GeoJSON', crs: 'OGC:CRS84 (longitude, latitude)', featureCollection: collection, epanetMetadata, savedAt: new Date().toISOString(), synchronizedFromEpanet: true });
+      void onSave({ format: 'GeoJSON', crs: 'OGC:CRS84 (longitude, latitude)', featureCollection: collection, epanetMetadata, syncBaseHydraulicVersion: hydraulicVersion, savedAt: new Date().toISOString(), synchronizedFromEpanet: true });
     }
   }
 
@@ -800,7 +800,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
     setMessage('Exported GIS features and attributes as KMZ in WGS 84.');
   }
   function draftData() {
-    return { format: 'GeoJSON', crs: 'OGC:CRS84 (longitude, latitude)', featureCollection: { type: 'FeatureCollection', features: features.map(featureToGeoJSON) }, rasterLayers, epanetMetadata: draftMetadata || (hydraulicNetwork ? { settings: hydraulicNetwork.settings, inpExtras: hydraulicNetwork.inpExtras } : undefined), savedAt: new Date().toISOString() };
+    return { format: 'GeoJSON', crs: 'OGC:CRS84 (longitude, latitude)', featureCollection: { type: 'FeatureCollection', features: features.map(featureToGeoJSON) }, rasterLayers, epanetMetadata: draftMetadata || (hydraulicNetwork ? { settings: hydraulicNetwork.settings, inpExtras: hydraulicNetwork.inpExtras } : undefined), syncBaseHydraulicVersion: hydraulicVersion, savedAt: new Date().toISOString() };
   }
   async function loadCloudDraftData(draft: any) {
     if (draft.localOnly || draft.localBackup || draft.storageMode !== 'chunked') return draft.data;
