@@ -73,6 +73,17 @@ describe('AquaCAD Workspace Shell V3 command bridge', () => {
     }
   });
 
+  it('routes 3D extrusion, revolution and transform tools to persistent OCCT features', () => {
+    const panel = readFileSync(new URL('../Cad3DEnginePanel.tsx', import.meta.url), 'utf8');
+    const workbench = readFileSync(new URL('../OcctKernelWorkbench.tsx', import.meta.url), 'utf8');
+    for (const operation of ["'extrude'","'revolve'","'translate'","'rotate'","'scale'","'mirror'"]) {
+      expect(workbench).toContain(operation);
+    }
+    expect(workbench).toContain('appendDerivedFeature');
+    expect(workbench).toContain('rebuildOcctFeatureGraph');
+    expect(panel).toContain("setOcctCommandRequest({name:command");
+  });
+
   it('routes STL import and export through the OpenCascade 3D workbench', () => {
     const workbench = readFileSync(new URL('../OcctKernelWorkbench.tsx', import.meta.url), 'utf8');
     const kernel = readFileSync(new URL('../occt-kernel.ts', import.meta.url), 'utf8');
