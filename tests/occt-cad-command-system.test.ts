@@ -29,6 +29,7 @@ describe('AquaCAD staged command interpreter', () => {
     expect(resolveAquaCadCommand('REVCLOUD')).toMatchObject({id:'revisioncloud'});
     expect(resolveAquaCadCommand('MLINE')).toMatchObject({id:'multiline'});
     expect(resolveAquaCadCommand('SLOT')).toMatchObject({id:'slot'});
+    expect(resolveAquaCadCommand('DO')).toMatchObject({id:'donut'});
     expect(resolveAquaCadCommand('not-a-command')).toBeNull();
   });
 
