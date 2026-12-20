@@ -11,6 +11,8 @@ export type HydraulicGisFeature = {
 type XY = { x: number; y: number };
 type Break = { distance: number; coordinate: number[] };
 
+export const normalizeHydraulicGisCategory = (value: unknown): string => String(value ?? '').trim().toLowerCase().replace(/[\s_-]+/g, '');
+
 const EARTH_RADIUS_M = 6371008.8;
 const toLocal = (coordinate: number[], latitudeOrigin: number): XY => ({
   x: Number(coordinate[0]) * Math.PI / 180 * EARTH_RADIUS_M * Math.cos(latitudeOrigin * Math.PI / 180),
