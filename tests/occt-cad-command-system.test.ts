@@ -26,6 +26,9 @@ describe('AquaCAD staged command interpreter', () => {
     expect(resolveAquaCadCommand('RECOVERY')).toMatchObject({id:'recovery'});
     expect(resolveAquaCadCommand('ATTDEF')).toMatchObject({id:'attdef'});
     expect(resolveAquaCadCommand('ATTEDIT')).toMatchObject({id:'attedit'});
+    expect(resolveAquaCadCommand('REVCLOUD')).toMatchObject({id:'revisioncloud'});
+    expect(resolveAquaCadCommand('MLINE')).toMatchObject({id:'multiline'});
+    expect(resolveAquaCadCommand('SLOT')).toMatchObject({id:'slot'});
     expect(resolveAquaCadCommand('not-a-command')).toBeNull();
   });
 
@@ -42,6 +45,29 @@ describe('AquaCAD staged command interpreter', () => {
       expect(advanceAquaCadCommand(session,'ENTER')).toMatchObject({status:'complete',commandId:name.toLowerCase()});
     }
   });
+  it('stages revision-cloud, multiline and slot input through the OCCT interpreter',()=>{
+    let cloud=beginAquaCadCommand('REVCLOUD');
+    let step=advanceAquaCadCommand(cloud,'0,0');
+    if(step.status!=='prompt')throw new Error('Expected revision cloud opposite-corner prompt');
+    expect(advanceAquaCadCommand(step.session,'20,10')).toMatchObject({status:'complete',commandId:'revisioncloud'});
+
+    let multiline=beginAquaCadCommand('MLINE');
+    step=advanceAquaCadCommand(multiline,'0,0');
+    if(step.status!=='prompt')throw new Error('Expected multiline end prompt');
+    step=advanceAquaCadCommand(step.session,'10,0');
+    if(step.status!=='prompt')throw new Error('Expected multiline spacing prompt');
+    step=advanceAquaCadCommand(step.session,'0.5');
+    if(step.status!=='prompt')throw new Error('Expected multiline count prompt');
+    expect(advanceAquaCadCommand(step.session,'3')).toMatchObject({status:'complete',commandId:'multiline'});
+
+    let slot=beginAquaCadCommand('SLOT');
+    step=advanceAquaCadCommand(slot,'0,0');
+    if(step.status!=='prompt')throw new Error('Expected slot second-centre prompt');
+    step=advanceAquaCadCommand(step.session,'10,0');
+    if(step.status!=='prompt')throw new Error('Expected slot width prompt');
+    expect(advanceAquaCadCommand(step.session,'2')).toMatchObject({status:'complete',commandId:'slot'});
+  });
+
   it('advances a line prompt through multiple vertices and finishes on Enter', () => {
     let session=beginAquaCadCommand('LINE');
     let result=advanceAquaCadCommand(session,'0,0');
