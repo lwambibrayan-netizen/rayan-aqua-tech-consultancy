@@ -1131,10 +1131,13 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
             const metresPerUnit=imported?.metresPerDrawingUnit??1;
             const sourceShapes:Shape[]=importedShapes.map(shape=>{const ellipse=(shape as {ellipse?:Shape['ellipse']}).ellipse;return {...shape,points:shape.points.map(point=>({x:point.x*metresPerUnit,y:point.y*metresPerUnit})),...(shape.radius!==undefined?{radius:shape.radius*metresPerUnit}:{}),...(ellipse?{ellipse:{...ellipse,center:{x:ellipse.center.x*metresPerUnit,y:ellipse.center.y*metresPerUnit},majorRadius:ellipse.majorRadius*metresPerUnit,minorRadius:ellipse.minorRadius*metresPerUnit}}:{})};}) as Shape[];
             if(imported)sourceShapes.push(...imported.annotations.flatMap(annotation=>xrefAnnotationShapes(annotation)));
-            blocksRef.current['__XREF__'+xref.id]=sourceShapes;
+            const xrefBlockName='XREF_'+xref.id.replace(/[^A-Za-z0-9_-]/g,'_'),xrefDefinitionId='xref-block-'+xref.id;
+            blocksRef.current['__XREF__'+xref.id]=sourceShapes;blocksRef.current[xrefBlockName]=sourceShapes;
             const transformed=sourceShapes.map(shape=>transformXrefShape(shape,xref));
-            const nextServices=attachExternalReference({...services,xrefs:services.xrefs.filter(item=>item.id!==xref.id)},xref);
-            documentStoreRef.current={...documentStoreRef.current,services:nextServices,...(imported?{parity:{...(documentStoreRef.current.parity??EMPTY_OCCT_CAD_PARITY_DATA),nativeDxf:{...(documentStoreRef.current.parity?.nativeDxf??{}),[xref.id]:imported.nativeDocument}}}:{})};
+            const nextServices=attachExternalReference({...services,xrefs:services.xrefs.filter(item=>item.id!==xref.id)},xref),parity=documentStoreRef.current.parity??EMPTY_OCCT_CAD_PARITY_DATA,priorDefinition=parity.blockDefinitions[xrefDefinitionId],now=new Date().toISOString();
+            const xrefDefinition={id:xrefDefinitionId,name:xrefBlockName,basePoint:{x:0,y:0,z:0},entityIds:sourceShapes.map(shape=>shape.id),attributeDefinitions:[],createdAt:priorDefinition?.createdAt??now,updatedAt:now,revision:(priorDefinition?.revision??0)+1};
+            const xrefInstance={id:xref.id,definitionId:xrefDefinitionId,insertion:{x:xref.insertion.x,y:xref.insertion.y,z:0},scale:{x:xref.scale.x,y:xref.scale.y,z:1},rotation:xref.rotationDeg*Math.PI/180,attributes:{}};
+            documentStoreRef.current={...documentStoreRef.current,services:nextServices,parity:{...parity,blockDefinitions:{...parity.blockDefinitions,[xrefDefinitionId]:xrefDefinition},blockInstances:{...parity.blockInstances,[xref.id]:xrefInstance},...(imported?{nativeDxf:{...(parity.nativeDxf??{}),[xref.id]:imported.nativeDocument}}:{})}};
             persistBlocks();
             publish([...shapesRef.current.filter(shape=>!shape.id.startsWith(xref.id+':')),...transformed]);
             for(const layer of imported?.layers??[])if(!layersRef.current[layer.name])layersRef.current[layer.name]={...defaultLayerStyle(),color:layer.color,lineType:layer.lineType as LayerStyle['lineType'],lineWeightMm:layer.lineWeightMm,visible:layer.visible,locked:layer.locked,plot:layer.plot};
@@ -1178,9 +1181,10 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         onSave(documentStoreRef.current);setStatus('XREF '+existing.name+' '+(action==='LOCK'?'locked':'unlocked')+'.');return;
       }
       if(action==='DETACH'){
-        documentStoreRef.current={...documentStoreRef.current,services:detachExternalReference(services,existing.id),parity:{...(documentStoreRef.current.parity??EMPTY_OCCT_CAD_PARITY_DATA),nativeDxf:Object.fromEntries(Object.entries(documentStoreRef.current.parity?.nativeDxf??{}).filter(([sourceId])=>sourceId!==existing.id))}};
+        const parity=documentStoreRef.current.parity??EMPTY_OCCT_CAD_PARITY_DATA,nextDefinitions={...parity.blockDefinitions},nextInstances={...parity.blockInstances};delete nextDefinitions['xref-block-'+existing.id];delete nextInstances[existing.id];
+        documentStoreRef.current={...documentStoreRef.current,services:detachExternalReference(services,existing.id),parity:{...parity,blockDefinitions:nextDefinitions,blockInstances:nextInstances,nativeDxf:Object.fromEntries(Object.entries(parity.nativeDxf??{}).filter(([sourceId])=>sourceId!==existing.id))}};
         publish(shapesRef.current.filter(shape=>!shape.id.startsWith(existing.id+':')));
-        delete blocksRef.current['__XREF__'+existing.id];persistBlocks();
+        delete blocksRef.current['__XREF__'+existing.id];delete blocksRef.current['XREF_'+existing.id.replace(/[^A-Za-z0-9_-]/g,'_')];persistBlocks();
         onSave(documentStoreRef.current);setStatus('XREF '+existing.name+' detached.');return;
       }
       setStatus('XREF action not supported: '+action+'.');return;
