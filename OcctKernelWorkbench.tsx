@@ -117,6 +117,8 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     if(name==='interfere') { await checkInterference(); return; }
     if(name==='repair') { await repairActiveShape(); return; }
     if(name==='flatshot') { await generateTechnicalDrawing(); return; }
+    if(name==='insert-component') { await addSelectedFeatureToAssembly(); return; }
+    if(name==='bom') { exportAssemblyBom(); return; }
     await makePrimitive(name);
   }
   async function appendDerivedFeature(operation:'extrude'|'revolve'|'translate'|'rotate'|'scale'|'mirror'|'section',parameters:Record<string,number>) {
@@ -265,6 +267,19 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
       const anchor=document.createElement('a');anchor.href=url;anchor.download='rayanaqua-solid-model.stl';anchor.click();URL.revokeObjectURL(url);
       setMessage('OpenCascade exported an ASCII STL mesh in millimetres.');
     });
+  }
+
+  function exportAssemblyBom() {
+    if(!parametricDocument.assembly.length)throw new Error('The OCCT assembly has no components; add components before exporting its BOM.');
+    const rows=[['Item','Component ID','Component','Feature','Quantity','X (m)','Y (m)','Z (m)','Visible','Fixed']];
+    parametricDocument.assembly.forEach((component,index)=>{
+      const feature=parametricDocument.features.find(item=>item.id===component.featureId);
+      rows.push([String(index+1),component.id,component.name,feature?.name??component.featureId,'1',String(component.transform.tx),String(component.transform.ty),String(component.transform.tz),String(component.visible),String(component.fixed)]);
+    });
+    const csv=rows.map(row=>row.map(value=>'"'+String(value).replace(/"/g,'""')+'"').join(',')).join('\n');
+    const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+    const anchor=document.createElement('a');anchor.href=url;anchor.download='rayanaqua-occt-assembly-bom.csv';anchor.click();URL.revokeObjectURL(url);
+    setMessage('Exported the OCCT assembly bill of materials with '+parametricDocument.assembly.length+' component row(s).');
   }
 
   async function addSelectedFeatureToAssembly() {
@@ -519,6 +534,7 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
         <button className="secondary-button" disabled={busy||!(selectedFeatureId??activeFeature?.id)||!constraintParameter||!Number.isFinite(constraintValue)||constraintValue<0} onClick={()=>void run(addDrivingDimensionConstraint)}>Add driving dimension</button>
         <label style={{display:'grid',gap:3,fontSize:10}}>Assembly parent<select aria-label="Assembly parent" value={assemblyParentId} onChange={event=>setAssemblyParentId(event.target.value)} style={{minWidth:140}}><option value="">Root component</option>{parametricDocument.assembly.map(component=><option key={component.id} value={component.id}>{component.name}</option>)}</select></label>
         <button className="secondary-button" disabled={busy||!selectedFeatureId} onClick={()=>void run(addSelectedFeatureToAssembly)}>Add selected feature to assembly ({parametricDocument.assembly.length})</button>
+        <button className="secondary-button" disabled={busy||!parametricDocument.assembly.length} onClick={()=>exportAssemblyBom()}>Export assembly BOM</button>
       </div>}
     </div>
     {technicalDrawingSvg&&<div style={{marginTop:10,border:'1px solid #cbd9d5',borderRadius:8,background:'#f5f7f6',overflow:'auto'}}><div style={{padding:'7px 10px',fontSize:11,fontWeight:600}}>OCCT-generated technical drawing · hidden edges dashed</div><div style={{padding:8}} dangerouslySetInnerHTML={{__html:technicalDrawingSvg}}/></div>}
