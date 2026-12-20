@@ -50,6 +50,25 @@ describe('OCCT staged command geometry executor', () => {
     expect(cloud.bulges?.every(value=>value===1)).toBe(true);
   });
 
+  it('builds analytic arc variants from centre, angle and arc-length inputs',()=>{
+    const start={x:1,y:0},center={x:0,y:0},end={x:0,y:1};
+    for(const id of ['arc-sce','arc-cse']){
+      const arc=build(id,{start,center,end})[0];
+      expect(arc.type).toBe('polyline');expect(arc.points).toEqual([start,end]);
+      expect(arc.bulges?.[0]).toBeCloseTo(Math.tan(Math.PI/8),8);
+    }
+    for(const id of ['arc-sca','arc-csa']){
+      const arc=build(id,{start,center,angleDeg:90})[0];
+      expect(arc.points[1].x).toBeCloseTo(0,8);expect(arc.points[1].y).toBeCloseTo(1,8);
+    }
+    for(const id of ['arc-scl','arc-csl']){
+      const arc=build(id,{start,center,length:Math.PI/2})[0];
+      expect(arc.points[1].x).toBeCloseTo(0,8);expect(arc.points[1].y).toBeCloseTo(1,8);
+    }
+    expect(()=>build('arc-sce',{start,center,end:{x:0,y:2}})).toThrow(/same non-zero circle/);
+    expect(()=>build('arc-sca',{start,center,angleDeg:360})).toThrow(/less than 360/);
+  });
+
   it('creates a visible point marker from one location', () => {
     const marker = build('point', { location: { x: 2, y: 3 } });
     expect(marker).toHaveLength(2);
