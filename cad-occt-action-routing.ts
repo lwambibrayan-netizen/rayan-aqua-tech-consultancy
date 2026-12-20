@@ -14,8 +14,9 @@ export function resolveOcctCadCommand(action: string, label = ''): string | null
   };
   if (action === 'draw-revision-cloud') return 'REVCLOUD';
   if (action === 'draw-line' && ['RAY','CONSTRUCTION LINE'].includes(name)) return null;
-  if (action === 'draw-polyline' && name === 'MULTILINE') return null;
-  if (action === 'draw-rectangle' && ['SLOT','RECTANGULAR VIEWPORT'].includes(name)) return null;
+  if (action === 'draw-polyline' && name === 'MULTILINE') return 'MLINE';
+  if (action === 'draw-rectangle' && name === 'SLOT') return 'SLOT';
+  if (action === 'draw-rectangle' && name === 'RECTANGULAR VIEWPORT') return null;
   if (action === 'draw-circle' && /TAN|TANGENT/.test(name)) return null;
   if (action === 'draw-arc' && name !== 'ARC' && !name.includes('3-POINT')) return null;
   if (action === 'draw-ellipse' && name !== 'ELLIPSE' && !name.includes('AXIS')) return null;
