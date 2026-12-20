@@ -69,6 +69,19 @@ describe('OCCT staged command geometry executor', () => {
     expect(cloud.bulges?.every(value=>value===1)).toBe(true);
   });
 
+  it('builds arcs from endpoints with included angle, radius or tangent direction',()=>{
+    const start={x:1,y:0},end={x:0,y:1};
+    const byAngle=build('arc-sea',{start,end,angleDeg:90})[0];
+    expect(byAngle.points[1].x).toBeCloseTo(0,8);expect(byAngle.points[1].y).toBeCloseTo(1,8);
+    expect(byAngle.bulges?.[0]).toBeCloseTo(Math.tan(Math.PI/8),8);
+    const byRadius=build('arc-ser',{start,end,radius:1,sidePoint:{x:0,y:0}})[0];
+    expect(byRadius.bulges?.[0]).toBeCloseTo(Math.tan(Math.PI/8),8);
+    const byDirection=build('arc-sed',{start,end,directionPoint:{x:1,y:1}})[0];
+    expect(byDirection.bulges?.[0]).toBeCloseTo(Math.tan(Math.PI/8),8);
+    expect(()=>build('arc-ser',{start,end,radius:0.5,sidePoint:{x:0,y:0}})).toThrow(/at least half/);
+    expect(()=>build('arc-sed',{start,end,directionPoint:{x:2,y:0}})).toThrow(/parallel to the chord/);
+  });
+
   it('builds analytic arc variants from centre, angle and arc-length inputs',()=>{
     const start={x:1,y:0},center={x:0,y:0},end={x:0,y:1};
     for(const id of ['arc-sce','arc-cse']){
