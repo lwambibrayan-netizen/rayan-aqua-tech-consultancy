@@ -249,9 +249,13 @@ export function exportDraftingDxf(shapes:DxfShape[], drafting:DraftingDocument, 
   out.push('0','ENDTAB','0','TABLE','2','APPID','5','1F','100','AcDbSymbolTable','70','1','0','APPID','5','21','100','AcDbSymbolTableRecord','100','AcDbRegAppTableRecord','2','RAYANAQUA_WATER','70','0','0','ENDTAB');
   out.push('0','TABLE','2','LAYER','5','22','100','AcDbSymbolTable','70',String(exportLayers.length));
   for(const [index,layer] of exportLayers.entries()) out.push('0','LAYER','5',(256+index).toString(16).toUpperCase(),'100','AcDbSymbolTableRecord','100','AcDbLayerTableRecord','2',layer.name,'70',layer.locked?'4':'0','62',layer.visible? '7':'-7','420',String(parseInt(layer.color.slice(1),16)),'6',layer.lineType,'370',String(Math.round(layer.lineWeightMm*100)),'290',layer.plot?'1':'0');
-  out.push('0','ENDTAB','0','ENDSEC');
+  out.push('0','ENDTAB','0','TABLE','2','DIMSTYLE','5','23','100','AcDbSymbolTable','70','1',
+    '0','DIMSTYLE','105','24','100','AcDbSymbolTableRecord','100','AcDbDimStyleTableRecord','2','Standard','70','0',
+    '40','1','41','2.5','42','0.625','43','3.75','44','1.25','140','2.5','141','2.5','147','0.625','71','0','72','0','73','0','74','0','77','1','78','0',
+    '0','ENDTAB','0','ENDSEC');
   let nextEntityHandle=4096;
   const emitEntity=(kind:string,values:(string|number)[])=>entity(kind,values,(nextEntityHandle++).toString(16).toUpperCase());
+  const model = (p:{x:number;y:number})=>({x:p.x/metresPerDrawingUnit,y:p.y/metresPerDrawingUnit});
   const xdataPairs=(metadata:DxfEngineeringData)=>{
     const serialized=JSON.stringify(metadata),encoder=new TextEncoder();
     if(encoder.encode(serialized).length>16000)throw new Error('DXF annotation metadata exceeds the XDATA limit.');
@@ -345,9 +349,7 @@ export function exportDraftingDxf(shapes:DxfShape[], drafting:DraftingDocument, 
     }
     appendEngineeringXData();
   }
-  const model = (p:{x:number;y:number})=>({x:p.x/metresPerDrawingUnit,y:p.y/metresPerDrawingUnit});
   const textEntity=(at:{x:number;y:number},text:string,height:number,layer:string,rotation=0,annotation?:DraftAnnotation)=>out.push(...emitEntity('TEXT',['8',layer,'10',fmt(at.x),'20',fmt(at.y),'40',fmt(height),'1',text.replace(/\n/g,' '),'50',fmt(rotation)]),...(annotation?xdataPairs({__cadAnnotationJson:JSON.stringify(annotation)}):[]));
-  let dimensionBlockIndex=1;
   for(const item of drafting.annotations){
     if(item.kind==='linear'||item.kind==='aligned'){
       const a=model(item.a),b=model(item.b),dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy),nx=-dy/(length||1),ny=dx/(length||1),offset=item.offsetM/metresPerDrawingUnit;
