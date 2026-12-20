@@ -7,6 +7,7 @@ import { api } from './client';
 import { deleteLocalGisDraft, getLocalGisDraft, listLocalGisDrafts, saveLocalGisDraft } from './gis-local-store';
 import { GIS_DRAFT_MAX_BYTES, splitGisPayload } from './gis-cloud-storage';
 import { parseGisImportFile } from './gis-import';
+import { normalizeHydraulicGisCategory } from './gis-epanet-topology';
 import { Download, FileUp, Layers3, MapPin, MousePointer2, Pentagon, Route, Save, Trash2, Waves, Ruler, LocateFixed, Mountain, FolderOpen, Plus, Copy } from 'lucide-react';
 
 type GisServerStatus = {
@@ -72,7 +73,7 @@ function fromGeoJSON(input: any): Feature[] {
   const source = input?.featureCollection ?? input;
   const rows = source?.type === 'FeatureCollection' ? source.features : source?.type === 'Feature' ? [source] : [];
   const valueFor = (properties: Record<string, unknown>, names: string[]) => {
-    const key = Object.keys(properties).find(item => names.includes(item.trim().toLowerCase().replace(/[\\s_-]+/g, '')));
+    const key = Object.keys(properties).find(item => names.includes(item.trim().toLowerCase().replace(/[\s_-]+/g, '')));
     return key ? properties[key] : undefined;
   };
   return rows.filter((f: any) => f?.geometry && ['Point', 'LineString', 'Polygon'].includes(f.geometry.type)).map((f: any) => {
@@ -80,7 +81,7 @@ function fromGeoJSON(input: any): Feature[] {
     const layerValue = valueFor(properties, ['category','layer','layername','sourcelayer','assettype','featuretype','objecttype','class','type']);
     const inferred = String(layerValue ?? (f.geometry.type === 'LineString' ? 'Pipeline' : f.geometry.type === 'Polygon' ? 'Boundary' : 'Other')).trim();
     const categoryAliases: Record<string,string> = { pipe:'Pipeline',pipeline:'Pipeline',road:'Road',river:'River',stream:'River',drain:'Drainage',drainage:'Drainage',tank:'Tank',reservoir:'Reservoir',source:'Water source',watersource:'Water source',junction:'Junction',boundary:'Boundary',plot:'Plot boundary',plotboundary:'Plot boundary',building:'Building' };
-    const normalized = inferred.toLowerCase().replace(/[\\s_-]+/g, '');
+    const normalized = inferred.toLowerCase().replace(/[\s_-]+/g, '');
     const category = categoryAliases[normalized] || inferred || 'Other';
     return {
       id: String(f.id || crypto.randomUUID()),
