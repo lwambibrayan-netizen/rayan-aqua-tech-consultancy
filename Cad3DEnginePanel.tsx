@@ -37,7 +37,7 @@ import { applyPipeCatalogueEntry, catalogueEntryFromPipe, savePipeCatalogueEntry
 import { applyWaterComponentCatalogueEntry, componentCatalogueEntryFromComponent, saveWaterComponentCatalogueEntry } from './water-component-catalogue';
 import OcctKernelWorkbench, { type SavedOcctModels } from './OcctKernelWorkbench';
 import WaterEngineeringDesignPanel from './WaterEngineeringDesignPanel';
-import { ALL_CAD_TOOL_REGISTRY, findCadTool, resolveCadTool, searchCadTools, type CadToolAction } from './cad-tool-registry';
+import { ALL_CAD_TOOL_REGISTRY, findCadTool, searchCadTools, type CadToolAction } from './cad-tool-registry';
 import { parseCadPointInput } from './cad-command-input';
 import { AQUACAD_COMMANDS } from './occt-cad-command-system';
 import { resolveOcctCadCommand } from './cad-occt-action-routing';
