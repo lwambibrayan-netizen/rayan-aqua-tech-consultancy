@@ -154,7 +154,7 @@ function expandBlockInserts(pairs: Pair[], warnings: string[]): Pair[] {
     for(const [childIndex,child] of block.entities.entries()){
       const get=(code:string)=>child.values.find(p=>p[0]===code)?.[1];
       let sourceIds:string[]=[];try{const raw=inheritedMetadata.__cadSourceEntityIds;sourceIds=Array.isArray(raw)?raw as string[]:typeof raw==='string'?JSON.parse(raw) as string[]:[];}catch{sourceIds=[];}
-      const childMetadata={...inheritedMetadata,__cadSourceEntityId:sourceIds[childIndex]??get('5')??(name+'-'+childIndex)};
+      const childMetadata:Record<string,unknown>={...inheritedMetadata,__cadSourceEntityId:sourceIds[childIndex]??get('5')??(name+'-'+childIndex)};
       delete childMetadata.__cadSourceEntityIds;
       const childLayer=get('8')||'0',resolvedLayer=childLayer==='0'?inheritedLayer:childLayer;
       if(child.type==='INSERT'){
@@ -195,7 +195,7 @@ function expandBlockInserts(pairs: Pair[], warnings: string[]): Pair[] {
       const sx=Math.hypot(transform.a,transform.c),sy=Math.hypot(transform.b,transform.d);
       if(Math.abs(sx-sy)>1e-9&&child.type==='CIRCLE')warnings.push('BLOCK '+name+' applies non-uniform scaling to a CIRCLE; the radius was approximated using the geometric-mean scale.');
       if(Math.abs(sx-sy)>1e-9&&child.type==='LWPOLYLINE'&&child.values.some(p=>p[0]==='42'))warnings.push('BLOCK '+name+' non-uniformly scales a bulged polyline; bulge geometry is approximate.');
-      output.push(['0',child.type],...values,...(Object.keys(childMetadata).length?['1001','RAYANAQUA_WATER','1000',JSON.stringify(childMetadata)] as Pair[]:[]));
+      output.push(['0',child.type],...values,...(Object.keys(childMetadata).length?([['1001','RAYANAQUA_WATER'],['1000',JSON.stringify(childMetadata)]] as Pair[]):[]));
     }
     return output;
   };
