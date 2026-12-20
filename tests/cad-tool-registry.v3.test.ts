@@ -89,7 +89,7 @@ describe('AquaCAD Workspace Shell V3 command bridge', () => {
     expect(panel).toContain("operation.includes('hole')?'hole'");
     expect(panel).toContain("operation.includes('variable fillet')?'variable-fillet'");
     expect(panel).toContain("operation.includes('chamfer')&&operation.includes('angle')?'chamfer-angle'");
-    expect(panel).toContain("operation.includes('delete faces')?'defeature'");
+    expect(panel).toContain("operation.includes('defeature')||operation.includes('delete faces')?'defeature'");
     expect(workbench).toContain("name==='variable-fillet'");
     expect(workbench).toContain("name==='chamfer-angle'");
     for (const operation of ['createOcctPlanarSurface','convertOcctShellToSolid','sewOcctShapes','alignOcctShapeToOrigin','copyOcctShape']) {
