@@ -6,6 +6,7 @@ import wasmAssetUrl from 'occt-wasm/dist/occt-wasm.wasm?url';
 import type { BoundingBox, Mesh, ShapeHandle, ShapeType, TessellateOptions } from 'occt-wasm';
 import type { OcctWorker as OcctWorkerInstance } from 'occt-wasm/worker';
 import { validateOcctParametricDocument, type OcctFeature, type OcctParametricDocument } from './occt-parametric-model';
+import type { WaterCadDocument, WaterCadComponent, WaterPoint } from './water-cad';
 
 /** OCCT uses millimetres internally; the AquaCAD project model uses metres. */
 export const OCCT_INTERNAL_UNITS_PER_METRE = 1000;
@@ -100,6 +101,74 @@ export async function inspectOcctShape(shape:ShapeHandle):Promise<KernelShapeInf
   const bounds:BoundingBox={xmin:toProjectLength(rawBounds.xmin),ymin:toProjectLength(rawBounds.ymin),zmin:toProjectLength(rawBounds.zmin),xmax:toProjectLength(rawBounds.xmax),ymax:toProjectLength(rawBounds.ymax),zmax:toProjectLength(rawBounds.zmax)};
   return {shape,valid,type,bounds,volumeM3:rawVolume/1e9,surfaceAreaM2:rawArea/1e6,vertexCount,edgeCount,wireCount,faceCount,shellCount,solidCount};
 }
+/** Build the saved water-engineering network as one native OCCT B-rep compound for the 3D model viewport. */
+export async function createOcctWaterNetworkShape(document:WaterCadDocument):Promise<ShapeHandle|null> {
+  const components=document.components??[];
+  if(!components.length)return null;
+  const api=(await getOcctWorker()).kernel,parts:ShapeHandle[]=[];
+  const zOf=(point:WaterPoint,component:WaterCadComponent)=>point.z??point.invertLevelM??point.groundLevelM??component.properties.hydraulicElevationM??0;
+  const radiusOf=(component:WaterCadComponent)=>Math.max(0.005,(component.properties.externalDiameterMm??component.properties.nominalDiameterMm??100)/2000);
+  const addPipeSegment=async(component:WaterCadComponent,start:WaterPoint,end:WaterPoint)=>{
+    const a={x:toKernelLength(start.x),y:toKernelLength(start.y),z:toKernelLength(zOf(start,component))};
+    const b={x:toKernelLength(end.x),y:toKernelLength(end.y),z:toKernelLength(zOf(end,component))};
+    const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,length=Math.hypot(dx,dy,dz);
+    if(length<=1e-6)return;
+    let shape=await api.makeCylinder(toKernelLength(radiusOf(component)),length);
+    try{
+      const direction={x:dx/length,y:dy/length,z:dz/length};
+      const axis={x:-direction.y,y:direction.x,z:0},axisLength=Math.hypot(axis.x,axis.y,axis.z);
+      const dot=Math.max(-1,Math.min(1,direction.z)),angle=Math.acos(dot);
+      if(axisLength>1e-9){
+        const rotated=await api.rotate(shape,{point:{x:0,y:0,z:0},direction:{x:axis.x/axisLength,y:axis.y/axisLength,z:axis.z/axisLength}},angle);
+        await releaseOcctShape(shape);shape=rotated;
+      }else if(dot<0){
+        const rotated=await api.rotate(shape,{point:{x:0,y:0,z:0},direction:{x:1,y:0,z:0}},Math.PI);
+        await releaseOcctShape(shape);shape=rotated;
+      }
+      const placed=await api.translate(shape,a.x,a.y,a.z);
+      await releaseOcctShape(shape);parts.push(placed);
+    }catch(error){await releaseOcctShape(shape).catch(()=>undefined);throw error;}
+  };
+  try{
+    for(const component of components){
+      const points=component.geometry??[];
+      if(points.length>1){
+        for(let index=0;index<points.length-1;index++)await addPipeSegment(component,points[index],points[index+1]);
+      }else if(points.length===1){
+        const point=points[0],x=toKernelLength(point.x),y=toKernelLength(point.y),z=toKernelLength(zOf(point,component));
+        if(component.kind==='chamber'){
+          const length=Math.max(0.1,component.properties.chamberLengthM??1),width=Math.max(0.1,component.properties.chamberWidthM??1),depth=Math.max(0.1,component.properties.chamberDepthM??1);
+          const shape=await api.makeBox(toKernelLength(length),toKernelLength(width),toKernelLength(depth));
+          const placed=await api.translate(shape,x-toKernelLength(length)/2,y-toKernelLength(width)/2,z-toKernelLength(depth)/2);
+          await releaseOcctShape(shape);parts.push(placed);
+        }else if(component.kind==='tank'||component.kind==='reservoir'){
+          const radius=Math.max(0.1,(component.properties.tankDiameterM??1)/2);
+          const height=Math.max(0.2,(component.properties.tankMaxLevelM??2)-(component.properties.tankMinLevelM??0));
+          const shape=await api.makeCylinder(toKernelLength(radius),toKernelLength(height));
+          const placed=await api.translate(shape,x,y,z);
+          await releaseOcctShape(shape);parts.push(placed);
+        }else{
+          const shape=await api.makeSphere(toKernelLength(Math.max(0.05,radiusOf(component)*1.4)));
+          const placed=await api.translate(shape,x,y,z);
+          await releaseOcctShape(shape);parts.push(placed);
+        }
+      }
+    }
+    if(!parts.length)return null;
+    const compound=await api.makeCompound(parts);
+    const info=await inspectOcctShape(compound);
+    if(!info.valid){await releaseOcctShape(compound);throw new Error('The saved water network could not be assembled into a valid OCCT 3D compound.');}
+    return compound;
+  }catch(error){
+    await Promise.all(parts.map(part=>releaseOcctShape(part).catch(()=>undefined)));
+    throw error;
+  }finally{
+    // makeCompound owns independent TopoDS references; child handles can be released.
+    // When a one-part compound is returned, release of its source handle is still safe.
+    await Promise.all(parts.map(part=>releaseOcctShape(part).catch(()=>undefined)));
+  }
+}
+
 export async function tessellateOcctShape(shape:ShapeHandle,options:TessellateOptions={linearDeflection:0.001,angularDeflection:0.1}):Promise<Mesh> {
   const kernelOptions={...options,linearDeflection:toKernelLength(options.linearDeflection??0.001),angularDeflection:options.angularDeflection??0.1};
   const mesh=await (await getOcctWorker()).tessellate(shape,kernelOptions);
