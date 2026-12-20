@@ -431,13 +431,13 @@ function resolveOcctBlockInterop(store:Occt2DDocumentStore|undefined,fallbackDef
  if(!store?.parity)return{definitions:fallbackDefinitions,instances:fallbackInstances};
  const definitions=Object.values(store.parity.blockDefinitions).map(definition=>({
   id:definition.id,name:definition.name,basePoint:{x:definition.basePoint.x,y:definition.basePoint.y},
-  entities:(store.blocks?.[definition.name]??[]) as any,
+  entities:(store.blocks?.[definition.name]??[]) as any,attributeDefinitions:definition.attributeDefinitions,
   createdAt:definition.createdAt??'2026-12-20T00:00:00.000Z',updatedAt:definition.updatedAt??'2026-12-20T00:00:00.000Z',revision:definition.revision??1,
  }));
  const instances=Object.values(store.parity.blockInstances).map(instance=>{
   const definition=store.parity!.blockDefinitions[instance.definitionId];
   const entityIds=store.document.entities.filter(entity=>(entity as unknown as {blockInstanceId?:string}).blockInstanceId===instance.id).map(entity=>entity.id);
-  return{id:instance.id,definitionId:instance.definitionId,name:definition?.name??instance.definitionId,entityIds,insertion:{x:instance.insertion.x,y:instance.insertion.y},rotationDeg:instance.rotation*180/Math.PI,scaleX:instance.scale.x,scaleY:instance.scale.y} as CadBlockInstance;
+  return{id:instance.id,definitionId:instance.definitionId,name:definition?.name??instance.definitionId,entityIds,insertion:{x:instance.insertion.x,y:instance.insertion.y},rotationDeg:instance.rotation*180/Math.PI,scaleX:instance.scale.x,scaleY:instance.scale.y,attributes:instance.attributes} as CadBlockInstance;
  });
  return{
   definitions:[...fallbackDefinitions.filter(item=>!definitions.some(incoming=>incoming.id===item.id)),...definitions],
@@ -450,7 +450,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
   const cadEngineMode: string = 'occt';
   const saveDrawingRef = useRef<(documentStore?: Occt2DDocumentStore)=>Promise<void>>(async()=>{});
   const occtDocumentStoreRef = useRef<Occt2DDocumentStore|undefined>(initialData?.occtDocumentStore);
-  const handleOcctSave = useCallback((documentStore?: Occt2DDocumentStore) => { if(documentStore)occtDocumentStoreRef.current=documentStore;void saveDrawingRef.current(documentStore); }, []);
+  const handleOcctSave = useCallback((documentStore?: Occt2DDocumentStore) => { void saveDrawingRef.current(documentStore); }, []);
   const [engineViewport, setEngineViewport] = useState({ left: 0, top: 0, width: 0, height: 0 });
   const [shellViewportElement, setShellViewportElement] = useState<HTMLElement | null>(null);
 
