@@ -60,6 +60,53 @@ function arcFromCenterAndSweep(id:string,center:DraftPoint,start:DraftPoint,swee
 function finiteNumber(value:CadCommandValue|undefined,label:string):number {
   const result=Number(value);if(!Number.isFinite(result))throw new Error(label+' must be a finite number.');return result;
 }
+type NormalizedLine={nx:number;ny:number;c:number};
+function normalizedLine(a:DraftPoint,b:DraftPoint):NormalizedLine {
+  const dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy);
+  if(length<=1e-9)throw new Error('Tangent line points must be distinct.');
+  const nx=-dy/length,ny=dx/length;
+  return {nx,ny,c:-(nx*a.x+ny*a.y)};
+}
+function solveThreeByThree(matrix:number[][],rhs:number[]):number[]|null {
+  const rows=matrix.map((row,index)=>[...row,rhs[index]]);
+  for(let column=0;column<3;column++){
+    let pivot=column;
+    for(let row=column+1;row<3;row++)if(Math.abs(rows[row][column])>Math.abs(rows[pivot][column]))pivot=row;
+    if(Math.abs(rows[pivot][column])<=1e-10)return null;
+    [rows[column],rows[pivot]]=[rows[pivot],rows[column]];
+    const divisor=rows[column][column];
+    for(let k=column;k<4;k++)rows[column][k]/=divisor;
+    for(let row=0;row<3;row++)if(row!==column){const factor=rows[row][column];for(let k=column;k<4;k++)rows[row][k]-=factor*rows[column][k];}
+  }
+  return [rows[0][3],rows[1][3],rows[2][3]];
+}
+function circleTangentToTwoLines(id:string,first:NormalizedLine,second:NormalizedLine,radius:number,side:DraftPoint,layer:string):ExecutableDraftEntity {
+  const candidates:DraftPoint[]=[];
+  for(const signA of [-1,1])for(const signB of [-1,1]){
+    const a=-first.c+signA*radius,b=-second.c+signB*radius,det=first.nx*second.ny-first.ny*second.nx;
+    if(Math.abs(det)<=1e-10)continue;
+    const center={x:(a*second.ny-first.ny*b)/det,y:(first.nx*b-a*second.nx)/det};
+    const da=Math.abs(first.nx*center.x+first.ny*center.y+first.c),db=Math.abs(second.nx*center.x+second.ny*center.y+second.c);
+    if(Math.abs(da-radius)<=1e-6&&Math.abs(db-radius)<=1e-6)candidates.push(center);
+  }
+  if(!candidates.length)throw new Error('No finite circle satisfies the two tangent lines and requested radius.');
+  candidates.sort((a,b)=>Math.hypot(a.x-side.x,a.y-side.y)-Math.hypot(b.x-side.x,b.y-side.y));
+  return make(id,'circle',[candidates[0]],layer,{radius});
+}
+function circleTangentToThreeLines(id:string,lines:NormalizedLine[],side:DraftPoint,layer:string):ExecutableDraftEntity {
+  const candidates: Array<{center:DraftPoint;radius:number}>=[];
+  for(const s1 of [-1,1])for(const s2 of [-1,1])for(const s3 of [-1,1]){
+    const signs=[s1,s2,s3],matrix=lines.map((line,index)=>[line.nx,line.ny,-signs[index]]),rhs=lines.map(line=>-line.c);
+    const solved=solveThreeByThree(matrix,rhs);if(!solved)continue;
+    const [x,y,radius]=solved;
+    if(!Number.isFinite(radius)||radius<=1e-9)continue;
+    const center={x,y};
+    if(lines.every(line=>Math.abs(Math.abs(line.nx*x+line.ny*y+line.c)-radius)<=1e-6))candidates.push({center,radius});
+  }
+  if(!candidates.length)throw new Error('No valid circle is tangent to all three selected lines.');
+  candidates.sort((a,b)=>Math.hypot(a.center.x-side.x,a.center.y-side.y)-Math.hypot(b.center.x-side.x,b.center.y-side.y));
+  return make(id,'circle',[candidates[0].center],layer,{radius:candidates[0].radius});
+}
 function splineSamples(input: DraftPoint[], closed: boolean): DraftPoint[] {
   if (input.length < (closed ? 3 : 2)) throw new Error('A spline needs at least two fit points (three when closed).');
   const result: DraftPoint[] = [];
@@ -104,6 +151,19 @@ export function buildAquaCadCommandGeometry(
       const bulges=rawBulges.map((value,index)=>{const amount=Number(value);if(!Number.isFinite(amount))throw new Error('PLINE segment '+(index+1)+' has an invalid arc bulge.');return amount;});
       if(bulges.length&&bulges.length!==vertices.length-1)throw new Error('PLINE arc data does not match its segment count.');
       return [make(id(), 'polyline', vertices, layer, { closed, ...(bulges.length?{bulges}: {}) })];
+    }
+    case 'circle-ttr': {
+      const first=normalizedLine(point(values.line1Start,'First tangent line start'),point(values.line1End,'First tangent line end'));
+      const second=normalizedLine(point(values.line2Start,'Second tangent line start'),point(values.line2End,'Second tangent line end'));
+      return [circleTangentToTwoLines(id(),first,second,number(values.radius,'Tangent circle radius'),point(values.sidePoint,'Tangent side selection'),layer)];
+    }
+    case 'circle-ttt': {
+      const lines=[
+        normalizedLine(point(values.line1Start,'First tangent line start'),point(values.line1End,'First tangent line end')),
+        normalizedLine(point(values.line2Start,'Second tangent line start'),point(values.line2End,'Second tangent line end')),
+        normalizedLine(point(values.line3Start,'Third tangent line start'),point(values.line3End,'Third tangent line end')),
+      ];
+      return [circleTangentToThreeLines(id(),lines,point(values.sidePoint,'Tangent solution region'),layer)];
     }
     case 'circle': {
       const mode = String(values._circleMode ?? '').toUpperCase();
