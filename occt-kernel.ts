@@ -345,6 +345,37 @@ export async function chamferOcctShape(shape:ShapeHandle,edgeIndices:number[],di
   try{return await worker.kernel.chamfer(shape,selected,toKernelLength(distanceM));}
   finally{await Promise.all(all.map(edge=>releaseOcctShape(edge).catch(()=>undefined)));}
 }
+export async function defeatureOcctShape(shape:ShapeHandle,faceIndices:number[]):Promise<ShapeHandle> {
+  const worker=await getOcctWorker(),{all,selected}=await selectOcctSubShapes(shape,'face',faceIndices);
+  try{return await worker.kernel.defeature(shape,selected,0);}
+  finally{await Promise.all(all.map(face=>releaseOcctShape(face).catch(()=>undefined)));}
+}
+export async function reverseOcctShape(shape:ShapeHandle):Promise<ShapeHandle> {
+  return (await getOcctWorker()).kernel.reverseShape(shape);
+}
+export async function simplifyOcctShape(shape:ShapeHandle):Promise<ShapeHandle> {
+  return (await getOcctWorker()).kernel.simplify(shape);
+}
+export async function healOcctSolid(shape:ShapeHandle):Promise<ShapeHandle> {
+  return (await getOcctWorker()).kernel.healSolid(shape,1e-6);
+}
+export async function removeOcctDegenerateEdges(shape:ShapeHandle):Promise<ShapeHandle> {
+  return (await getOcctWorker()).kernel.removeDegenerateEdges(shape);
+}
+export async function variableFilletOcctShape(shape:ShapeHandle,edgeIndices:number[],startRadiusM:number,endRadiusM:number):Promise<ShapeHandle> {
+  positiveFinite(startRadiusM,'Variable fillet start radius');positiveFinite(endRadiusM,'Variable fillet end radius');
+  if(edgeIndices.length!==1)throw new Error('Variable Fillet requires exactly one selected edge.');
+  const worker=await getOcctWorker(),{all,selected}=await selectOcctSubShapes(shape,'edge',edgeIndices);
+  try{return await worker.kernel.filletVariable(shape,selected[0],toKernelLength(startRadiusM),toKernelLength(endRadiusM));}
+  finally{await Promise.all(all.map(edge=>releaseOcctShape(edge).catch(()=>undefined)));}
+}
+export async function chamferAngleOcctShape(shape:ShapeHandle,edgeIndices:number[],distanceM:number,angleDeg:number):Promise<ShapeHandle> {
+  positiveFinite(distanceM,'Chamfer distance');
+  if(!Number.isFinite(angleDeg)||angleDeg<=0||angleDeg>=90)throw new Error('Chamfer angle must be greater than 0 and less than 90 degrees.');
+  const worker=await getOcctWorker(),{all,selected}=await selectOcctSubShapes(shape,'edge',edgeIndices);
+  try{return await worker.kernel.chamferDistAngle(shape,selected,toKernelLength(distanceM),angleDeg);}
+  finally{await Promise.all(all.map(edge=>releaseOcctShape(edge).catch(()=>undefined)));}
+}
 export async function shellOcctShape(shape:ShapeHandle,faceIndices:number[],thicknessM:number):Promise<ShapeHandle> {
   positiveFinite(thicknessM,'Shell thickness');
   const worker=await getOcctWorker(),{all,selected}=await selectOcctSubShapes(shape,'face',faceIndices);
