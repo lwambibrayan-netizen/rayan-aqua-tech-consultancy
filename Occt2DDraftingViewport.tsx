@@ -1049,7 +1049,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         const [layoutName,tableName]=args.slice(1).join(' ').split('|').map(value=>value.trim()),layout=services.layouts.find(item=>item.id===layoutName||item.name.toLowerCase()===layoutName?.toLowerCase());
         const supported=['color.ctb','monochrome.ctb','grayscale.ctb','screening-50.ctb'];
         if(!layout||!tableName||!supported.includes(tableName.toLowerCase())){setStatus('LAYOUT PLOTSTYLE format: PLOTSTYLE layout-name|color.ctb|monochrome.ctb|grayscale.ctb|screening-50.ctb.');return;}
-        const next=upsertPaperLayout(services,{...layout,plotStyleTable:tableName.toLowerCase()});
+        const next=upsertPaperLayout(services,{...layout,plotStyleTable:tableName.toLowerCase() as NonNullable<CadPaperLayout['plotStyleTable']>});
         documentStoreRef.current={...documentStoreRef.current,services:next};onSave(documentStoreRef.current);setStatus('Plot style '+tableName+' assigned to '+layout.name+'.');return;
       }
       if(action==='PREVIEW'){
