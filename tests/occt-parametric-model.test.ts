@@ -40,6 +40,16 @@ describe('OCCT parametric model document',()=>{
     const missing={...document,features:[...document.features.slice(0,2),feature('SWEEP','sweep',['A'])],activeFeatureId:'SWEEP'};
     expect(validateOcctParametricDocument(missing).map(issue=>issue.code)).toContain('FEATURE_INPUTS');
   });
+  it('validates OCCT surface, solid conversion, sewing, align and copy features',()=>{
+    let document=createOcctParametricDocument();
+    document=appendOcctFeature(document,feature('A','box'));
+    document=appendOcctFeature(document,feature('B','box'));
+    document=appendOcctFeature(document,feature('PLANAR','planar-surface',['A']));
+    document=appendOcctFeature(document,feature('SEW','sew',['A','B']));
+    document=appendOcctFeature(document,feature('ALIGN','align',['SEW']));
+    document=appendOcctFeature(document,feature('COPY','copy',['ALIGN']));
+    expect(validateOcctParametricDocument(document)).toEqual([]);
+  });
   it('accepts section as a persistent OCCT feature operation',()=>{
     const base=appendOcctFeature(createOcctParametricDocument(),feature('BASE','box'));
     const section=appendOcctFeature(base,{
