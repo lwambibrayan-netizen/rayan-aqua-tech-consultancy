@@ -50,6 +50,12 @@ describe('OCCT parametric model document',()=>{
     document=appendOcctFeature(document,feature('COPY','copy',['ALIGN']));
     expect(validateOcctParametricDocument(document)).toEqual([]);
   });
+  it('validates the OCCT through-hole feature as a one-input solid operation',()=>{
+    let document=createOcctParametricDocument();
+    document=appendOcctFeature(document,feature('BASE','box'));
+    document=appendOcctFeature(document,{...feature('HOLE','hole',['BASE']),parameters:{diameterM:0.05,depthM:0}});
+    expect(validateOcctParametricDocument(document)).toEqual([]);
+  });
   it('accepts section as a persistent OCCT feature operation',()=>{
     const base=appendOcctFeature(createOcctParametricDocument(),feature('BASE','box'));
     const section=appendOcctFeature(base,{
