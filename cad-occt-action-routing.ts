@@ -94,7 +94,7 @@ export function resolveOcctCadCommand(action: string, label = ''): string | null
     if (name === 'DEFINE ATTRIBUTES' || name === 'MANAGE ATTRIBUTES') return 'ATTDEF';
     if (name === 'EDIT ATTRIBUTES' || name === 'SYNCHRONIZE ATTRIBUTES') return 'ATTEDIT';
     if (name === 'ATTACH: XREF') return 'XREF';
-    if (name === 'INSERT' || name.startsWith('INSERT:')) return 'INSERT';
+    if (name.includes('INSERT')) return 'INSERT';
     return null;
   }
   if (action === 'open-output') {
