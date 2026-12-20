@@ -2803,7 +2803,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         catch (error) { setMessage(error instanceof Error ? error.message : 'Isometric export failed.'); }
         break;
       case 'export-boq': downloadWaterBoq(); break;
-      case 'clash-check': setRibbonTab('Aqua'); runPipeClashCheck(); break;
+      case 'clash-check': if(view==='3d'){setRibbonTab('3D Modeling');setOcctCommandRequest({name:'interfere',token:++occtCommandCounter.current});setMessage('Checking the two loaded OCCT B-rep operands for common volume.');}else{setRibbonTab('Aqua');runPipeClashCheck();} break;
       case 'drawing-audit': setRibbonTab('Manage'); runEngineeringAudit(); break;
       case 'open-modify': {
         setRibbonTab('Home');
