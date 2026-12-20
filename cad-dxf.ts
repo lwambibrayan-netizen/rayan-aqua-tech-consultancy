@@ -272,7 +272,7 @@ export function exportDraftingDxf(shapes:DxfShape[], drafting:DraftingDocument, 
   const validBlockDefinitions=new Map(blockDefinitions.filter(block=>block&&block.id&&block.name&&Array.isArray(block.entities)).map(block=>[block.id,block]));
   const validBlockInstances=blockInstances.filter(instance=>instance.visible!==false&&validBlockDefinitions.has(instance.definitionId)&&instance.insertion&&Number.isFinite(instance.insertion.x)&&Number.isFinite(instance.insertion.y));
   const nativeInstanceIds=new Set(validBlockInstances.map(instance=>instance.id));
-  const dimensionAnnotations=drafting.annotations.filter((item):item is Extract<DraftAnnotation,{kind:'linear'|'aligned'|'angular'|'radial'}>=>item.kind==='linear'||item.kind==='aligned'||item.kind==='angular'||item.kind==='radial');
+  const dimensionAnnotations=drafting.annotations.filter((item):item is Exclude<DraftAnnotation,{kind:'text'|'leader'}>=>item.kind==='linear'||item.kind==='aligned'||item.kind==='angular'||item.kind==='radial');
   const dimensionBlockNames=new Map(dimensionAnnotations.map((item,index)=>[item.id,'*D'+(index+1)]));
   out.push('0','SECTION','2','BLOCKS');
   for(const block of validBlockDefinitions.values()){
@@ -398,38 +398,8 @@ export function exportDraftingDxf(shapes:DxfShape[], drafting:DraftingDocument, 
     }
     if(item.kind==='text') textEntity(model(item.at),item.text,item.heightMm*(Number(drafting.sheet.scale.split(':')[1])||100)/1000/metresPerDrawingUnit,item.layer,item.rotationDeg,item);
     else if(item.kind==='leader'){
-      const pts=item.points.map(model); annotationGraphic('LWPOLYLINE',['8',item.layer,'90',pts.length,'70','0',...pts.flatMap(p=>['10',fmt(p.x),'20',fmt(p.y)])]);
-      const last=pts[pts.length-1]; textEntity({x:last.x+0.5,y:last.y+0.5},item.text,item.textHeightMm*(Number(drafting.sheet.scale.split(':')[1])||100)/1000/metresPerDrawingUnit,item.layer,0,item);
-    } else if(item.kind==='radial'){
-      const circle=item.circleId?shapes.find(shape=>shape.id===item.circleId&&shape.type==='circle'):undefined;
-      const center=circle?.points[0]||model(item.center),radius=circle?.radius??item.radiusM/metresPerDrawingUnit,angle=item.leaderAngleRad;
-      const edge={x:center.x+Math.cos(angle)*radius,y:center.y+Math.sin(angle)*radius},opposite={x:center.x-Math.cos(angle)*radius,y:center.y-Math.sin(angle)*radius};
-      if(item.dimensionType==='diameter')annotationGraphic('LINE',['8',item.layer,'10',fmt(opposite.x),'20',fmt(opposite.y),'11',fmt(edge.x),'21',fmt(edge.y)]);
-      else annotationGraphic('LINE',['8',item.layer,'10',fmt(center.x),'20',fmt(center.y),'11',fmt(edge.x),'21',fmt(edge.y)]);
-      const currentRadius=radius*metresPerDrawingUnit,label=(item.dimensionType==='radius'?'R ':'Ø ')+(item.dimensionType==='radius'?currentRadius:currentRadius*2).toFixed(item.precision);
-      textEntity({x:edge.x+0.2,y:edge.y+0.2},label,2.5*(Number(drafting.sheet.scale.split(':')[1])||100)/1000/metresPerDrawingUnit,item.layer,0,item);
-    } else if(item.kind==='angular'){
-      const resolved=resolveAssociativeAngularDimension(item,shapes,metresPerDrawingUnit),vertex=model(resolved.vertex),rayA=model(resolved.rayA),rayB=model(resolved.rayB),start=Math.atan2(rayA.y-vertex.y,rayA.x-vertex.x);
-      const end=Math.atan2(rayB.y-vertex.y,rayB.x-vertex.x),tau=Math.PI*2;
-      const sweep=((end-start+Math.PI*3)%tau)-Math.PI,radius=item.offsetM/metresPerDrawingUnit,arcPoints=Array.from({length:25},(_,i)=>({x:vertex.x+Math.cos(start+sweep*i/24)*radius,y:vertex.y+Math.sin(start+sweep*i/24)*radius}));
-      annotationGraphic('LINE',['8',item.layer,'10',fmt(vertex.x),'20',fmt(vertex.y),'11',fmt(rayA.x),'21',fmt(rayA.y)]);
-      annotationGraphic('LINE',['8',item.layer,'10',fmt(vertex.x),'20',fmt(vertex.y),'11',fmt(rayB.x),'21',fmt(rayB.y)]);
-      annotationGraphic('LWPOLYLINE',['8',item.layer,'90',String(arcPoints.length),'70','0',...arcPoints.flatMap(p=>['10',fmt(p.x),'20',fmt(p.y)])]);
-      const degrees=measureAngularDimension(resolved)*180/Math.PI,middle=arcPoints[Math.floor(arcPoints.length/2)];
-      textEntity(middle,degrees.toFixed(item.precision)+'°',2.5*(Number(drafting.sheet.scale.split(':')[1])||100)/1000/metresPerDrawingUnit,item.layer,0,item);
-    } else {
-      const a=model(item.a),b=model(item.b),dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len,off=item.offsetM/metresPerDrawingUnit;
-      const p1={x:a.x+nx*off,y:a.y+ny*off},p2={x:b.x+nx*off,y:b.y+ny*off};
-      const denominator=Number(drafting.sheet.scale.split(':')[1])||100,style=drafting.dimensionStyle;
-      const extOffset=(style?.extensionOffsetMm||1)*denominator/1000/metresPerDrawingUnit,extBeyond=(style?.extensionBeyondMm||1.5)*denominator/1000/metresPerDrawingUnit;
-      const e1={x:a.x+nx*extOffset,y:a.y+ny*extOffset},e2={x:b.x+nx*extOffset,y:b.y+ny*extOffset},e1End={x:p1.x+nx*extBeyond,y:p1.y+ny*extBeyond},e2End={x:p2.x+nx*extBeyond,y:p2.y+ny*extBeyond};
-      for(const [s,e] of [[e1,e1End],[e2,e2End],[p1,p2]]) annotationGraphic('LINE',['8',item.layer,'10',fmt(s.x),'20',fmt(s.y),'11',fmt(e.x),'21',fmt(e.y)]);
-      const arrow=(style?.arrowSizeMm||2.5)*denominator/1000/metresPerDrawingUnit,ux=dx/len,uy=dy/len;
-      for(const [p,sign] of [[p1,1],[p2,-1]] as Array<[{x:number;y:number},number]>){
-        for(const side of [-1,1]){const end={x:p.x+ux*arrow*sign+nx*arrow*0.5*side,y:p.y+uy*arrow*sign+ny*arrow*0.5*side};annotationGraphic('LINE',['8',item.layer,'10',fmt(p.x),'20',fmt(p.y),'11',fmt(end.x),'21',fmt(end.y)]);}
-      }
-      const label=item.textOverride||((item.kind==='aligned'?Math.hypot(item.b.x-item.a.x,item.b.y-item.a.y):Math.abs(item.b.x-item.a.x)).toFixed(item.precision));
-      textEntity({x:(p1.x+p2.x)/2,y:(p1.y+p2.y)/2},label,(style?.textHeightMm||2.5)*denominator/1000/metresPerDrawingUnit,item.layer,item.textRotationDeg||0,item);
+      const pts=item.points.map(model);annotationGraphic('LWPOLYLINE',['8',item.layer,'90',pts.length,'70','0',...pts.flatMap(point=>['10',fmt(point.x),'20',fmt(point.y)])]);
+      const last=pts[pts.length-1];textEntity({x:last.x+0.5,y:last.y+0.5},item.text,item.textHeightMm*(Number(drafting.sheet.scale.split(':')[1])||100)/1000/metresPerDrawingUnit,item.layer,0,item);
     }
   }
   out.push('0','ENDSEC','0','EOF');
