@@ -6,6 +6,8 @@ describe('OCCT CAD action routing', () => {
     ['draw-line','Line','LINE'],
     ['draw-circle','Circle','CIRCLE'],
     ['draw-polyline','Polyline','PLINE'],
+    ['draw-polyline','Multiline','MLINE'],
+    ['draw-rectangle','Slot','SLOT'],
     ['draw-polygon','Polygon','POL'],
     ['draw-spline','Spline','SPL'],
     ['draw-rectangle','Rectangle','RECTANG'],
