@@ -741,6 +741,17 @@ test('GIS sends an interconnected crossing water network into EPANET as split li
   const epanet = page.locator('.ra-epanet-engine');
   await expect(epanet).toContainText('GIS network transferred into EPANET: 5 nodes and 4 links', { timeout: 60_000 });
   await expect(epanet).toContainText('1 topology junctions generated');
+  const drawing = epanet.locator('[data-epanet-region="drawing"] svg');
+  await expect(drawing.locator('circle')).toHaveCount(5);
+  await expect(drawing.locator('line[stroke="#2c8aa1"]')).toHaveCount(4);
+  const geometry = await drawing.evaluate(svg => ({
+    viewBox: svg.getAttribute('viewBox'),
+    circles: [...svg.querySelectorAll('circle')].map(node => [Number(node.getAttribute('cx')), Number(node.getAttribute('cy'))]),
+    links: [...svg.querySelectorAll('line[stroke="#2c8aa1"]')].map(node => [Number(node.getAttribute('x1')), Number(node.getAttribute('y1')), Number(node.getAttribute('x2')), Number(node.getAttribute('y2'))]),
+  }));
+  expect(geometry.viewBox).toBe('0 0 900 420');
+  expect(geometry.circles.every(([x,y]) => x >= 0 && x <= 900 && y >= 0 && y <= 420)).toBe(true);
+  expect(geometry.links.every(([x1,y1,x2,y2]) => [x1,y1,x2,y2].every(Number.isFinite) && x1 >= 0 && x1 <= 900 && x2 >= 0 && x2 <= 900 && y1 >= 0 && y1 <= 420 && y2 >= 0 && y2 <= 420)).toBe(true);
 });
 
 test('GIS imports KML and KMZ placemarks into the project map', async ({ page }) => {
