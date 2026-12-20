@@ -127,6 +127,11 @@ function expandBlockInserts(pairs: Pair[], warnings: string[]): Pair[] {
   const end=pairs.findIndex((p,i)=>i>section&&p[0]==='0'&&p[1]==='ENDSEC');
   if(end<0)return pairs;
   const prefix=pairs.slice(0,section+1),entities=splitEntities(pairs.slice(section+1,end)),suffix=pairs.slice(end);
+  const metadataFor=(values:Pair[]):Record<string,unknown>=>{
+    const index=values.findIndex(([code,value])=>code==='1001'&&value==='RAYANAQUA_WATER');
+    if(index<0)return {};
+    try{const parsed=JSON.parse(values.slice(index+1).filter(([code])=>code==='1000').map(([,value])=>value).join(''));return parsed&&typeof parsed==='object'&&!Array.isArray(parsed)?parsed as Record<string,unknown>:{};}catch{return {};}
+  };
   const matrixFor=(at:{x:number;y:number},sx:number,sy:number,angle:number,base:{x:number;y:number}):Matrix=>{
     const cos=Math.cos(angle),sin=Math.sin(angle),a=cos*sx,b=-sin*sy,c=sin*sx,d=cos*sy;
     return {a,b,c,d,tx:at.x-a*base.x-b*base.y,ty:at.y-c*base.x-d*base.y};
@@ -139,15 +144,18 @@ function expandBlockInserts(pairs: Pair[], warnings: string[]): Pair[] {
     tx:outer.a*inner.tx+outer.b*inner.ty+outer.tx,
     ty:outer.c*inner.tx+outer.d*inner.ty+outer.ty,
   });
-  const expandBlock=(name:string,transform:Matrix,inheritedLayer:string,stack:string[],depth:number):Pair[]=>{
+  const expandBlock=(name:string,transform:Matrix,inheritedLayer:string,stack:string[],depth:number,inheritedMetadata:Record<string,unknown>={}):Pair[]=>{
     if(depth>12){warnings.push('Nested BLOCK depth limit reached at '+name+'.');return [];}
     if(stack.includes(name)){warnings.push('Skipped cyclic nested BLOCK reference '+[...stack,name].join(' -> ')+'.');return [];}
     const block=blocks.get(name);
     if(!block){warnings.push('Skipped INSERT referencing missing BLOCK '+name+'.');return [];}
     if(block.xref){warnings.push('Skipped external XREF '+name+'; external drawing files are not fetched or merged automatically.');return [];}
     const output:Pair[]=[];
-    for(const child of block.entities){
+    for(const [childIndex,child] of block.entities.entries()){
       const get=(code:string)=>child.values.find(p=>p[0]===code)?.[1];
+      const sourceIds=Array.isArray(inheritedMetadata.__cadSourceEntityIds)?inheritedMetadata.__cadSourceEntityIds as string[]:[];
+      const childMetadata={...inheritedMetadata,__cadSourceEntityId:sourceIds[childIndex]??get('5')??(name+'-'+childIndex)};
+      delete childMetadata.__cadSourceEntityIds;
       const childLayer=get('8')||'0',resolvedLayer=childLayer==='0'?inheritedLayer:childLayer;
       if(child.type==='INSERT'){
         const nestedName=(get('2')||'').toUpperCase(),nested=blocks.get(nestedName);
@@ -162,7 +170,7 @@ function expandBlockInserts(pairs: Pair[], warnings: string[]): Pair[] {
           const dx=column*columnSpacing*sx,dy=row*rowSpacing*sy;
           const cellAt={x:at.x+dx*cos-dy*sin,y:at.y+dx*sin+dy*cos};
           const nestedTransform=matrixFor(cellAt,sx,sy,angle,nested.base);
-          output.push(...expandBlock(nestedName,compose(transform,nestedTransform),resolvedLayer,[...stack,name],depth+1));
+          output.push(...expandBlock(nestedName,compose(transform,nestedTransform),resolvedLayer,[...stack,name],depth+1,{...childMetadata,...metadataFor(child.values)}));
         }
         continue;
       }
@@ -187,7 +195,7 @@ function expandBlockInserts(pairs: Pair[], warnings: string[]): Pair[] {
       const sx=Math.hypot(transform.a,transform.c),sy=Math.hypot(transform.b,transform.d);
       if(Math.abs(sx-sy)>1e-9&&child.type==='CIRCLE')warnings.push('BLOCK '+name+' applies non-uniform scaling to a CIRCLE; the radius was approximated using the geometric-mean scale.');
       if(Math.abs(sx-sy)>1e-9&&child.type==='LWPOLYLINE'&&child.values.some(p=>p[0]==='42'))warnings.push('BLOCK '+name+' non-uniformly scales a bulged polyline; bulge geometry is approximate.');
-      output.push(['0',child.type],...values);
+      output.push(['0',child.type],...values,...(Object.keys(childMetadata).length?['1001','RAYANAQUA_WATER','1000',JSON.stringify(childMetadata)] as Pair[]:[]));
     }
     return output;
   };
@@ -206,7 +214,7 @@ function expandBlockInserts(pairs: Pair[], warnings: string[]): Pair[] {
     for(let row=0;row<rows;row++)for(let column=0;column<columns;column++){
       const dx=column*columnSpacing*sx,dy=row*rowSpacing*sy;
       const cellAt={x:at.x+dx*cos-dy*sin,y:at.y+dx*sin+dy*cos};
-      expanded.push(...expandBlock(name,matrixFor(cellAt,sx,sy,angle,block.base),insertLayer,[],1));
+      const insertMetadata=metadataFor(item.values);expanded.push(...expandBlock(name,matrixFor(cellAt,sx,sy,angle,block.base),insertLayer,[],1,insertMetadata));
     }
   }
   return [...prefix,...expanded,...suffix];
@@ -241,7 +249,7 @@ export function exportDraftingDxf(shapes:DxfShape[], drafting:DraftingDocument, 
   out.push('0','ENDTAB','0','TABLE','2','APPID','5','1F','100','AcDbSymbolTable','70','1','0','APPID','5','21','100','AcDbSymbolTableRecord','100','AcDbRegAppTableRecord','2','RAYANAQUA_WATER','70','0','0','ENDTAB');
   out.push('0','TABLE','2','LAYER','5','22','100','AcDbSymbolTable','70',String(exportLayers.length));
   for(const [index,layer] of exportLayers.entries()) out.push('0','LAYER','5',(256+index).toString(16).toUpperCase(),'100','AcDbSymbolTableRecord','100','AcDbLayerTableRecord','2',layer.name,'70',layer.locked?'4':'0','62',layer.visible? '7':'-7','420',String(parseInt(layer.color.slice(1),16)),'6',layer.lineType,'370',String(Math.round(layer.lineWeightMm*100)),'290',layer.plot?'1':'0');
-  out.push('0','ENDTAB','0','ENDSEC','0','SECTION','2','ENTITIES');
+  out.push('0','ENDTAB','0','ENDSEC');
   let nextEntityHandle=4096;
   const emitEntity=(kind:string,values:(string|number)[])=>entity(kind,values,(nextEntityHandle++).toString(16).toUpperCase());
   const xdataPairs=(metadata:DxfEngineeringData)=>{
@@ -252,6 +260,34 @@ export function exportDraftingDxf(shapes:DxfShape[], drafting:DraftingDocument, 
     if(chunk)pairs.push('1000',chunk);
     return pairs;
   };
+  type ExportBlockEntity={id?:string;type:string;points?:{x:number;y:number}[];radius?:number;bulges?:number[];layer?:string};
+  type ExportBlockDefinition={id:string;name:string;basePoint:{x:number;y:number};entities:ExportBlockEntity[]};
+  type ExportBlockInstance={id:string;definitionId:string;name?:string;entityIds?:string[];insertion:{x:number;y:number};rotationDeg?:number;scaleX?:number;scaleY?:number};
+  const parseMetadataArray=<T,>(key:string):T[]=>{try{const parsed=JSON.parse(String(documentMetadata?.[key]??'[]'));return Array.isArray(parsed)?parsed as T[]:[];}catch{return [];}};
+  const blockDefinitions=parseMetadataArray<ExportBlockDefinition>('cadBlockDefinitionsJson'),blockInstances=parseMetadataArray<ExportBlockInstance>('cadBlockInstancesJson');
+  const validBlockDefinitions=new Map(blockDefinitions.filter(block=>block&&block.id&&block.name&&Array.isArray(block.entities)).map(block=>[block.id,block]));
+  const validBlockInstances=blockInstances.filter(instance=>validBlockDefinitions.has(instance.definitionId)&&instance.insertion&&Number.isFinite(instance.insertion.x)&&Number.isFinite(instance.insertion.y));
+  const nativeInstanceIds=new Set(validBlockInstances.map(instance=>instance.id));
+  out.push('0','SECTION','2','BLOCKS');
+  for(const block of validBlockDefinitions.values()){
+    out.push('0','BLOCK','5',(nextEntityHandle++).toString(16).toUpperCase(),'100','AcDbEntity','8','0','100','AcDbBlockBegin','2',block.name,'70','0','10',fmt(block.basePoint.x/metresPerDrawingUnit),'20',fmt(block.basePoint.y/metresPerDrawingUnit),'30','0');
+    for(const item of block.entities){
+      const points=(item.points??[]).map(point=>({x:(point.x-block.basePoint.x)/metresPerDrawingUnit,y:(point.y-block.basePoint.y)/metresPerDrawingUnit})),layer=item.layer||'0';
+      if(item.type==='line'&&points.length>=2)out.push(...emitEntity('LINE',['8',layer,'10',fmt(points[0].x),'20',fmt(points[0].y),'11',fmt(points[1].x),'21',fmt(points[1].y)]));
+      else if(item.type==='circle'&&points.length>=1)out.push(...emitEntity('CIRCLE',['8',layer,'10',fmt(points[0].x),'20',fmt(points[0].y),'40',fmt((item.radius??0)/metresPerDrawingUnit)]));
+      else if((item.type==='polyline'||item.type==='rect')&&points.length>=2){const closed=item.type==='rect'||(points.length>2&&Math.hypot(points[0].x-points[points.length-1].x,points[0].y-points[points.length-1].y)<1e-9);out.push(...emitEntity('LWPOLYLINE',['8',layer,'90',String(points.length),'70',closed?'1':'0']));points.forEach((point,index)=>out.push('10',fmt(point.x),'20',fmt(point.y),...(item.bulges?.[index]?[ '42',fmt(item.bulges[index]) ]:[])));}
+    }
+    out.push('0','ENDBLK','5',(nextEntityHandle++).toString(16).toUpperCase(),'100','AcDbEntity','8','0','100','AcDbBlockEnd');
+  }
+  out.push('0','ENDSEC','0','SECTION','2','ENTITIES');
+  const emitBlockInsert=(instance:ExportBlockInstance)=>{
+    const block=validBlockDefinitions.get(instance.definitionId);if(!block)return;
+    const layer=shapes.find(shape=>shape.blockInstanceId===instance.id)?.layer||'0';
+    const metadata={__cadBlockDefinitionId:block.id,__cadBlockInstanceId:instance.id,__cadBlockName:block.name,__cadSourceEntityIds:JSON.stringify(instance.entityIds??[])};
+    const values=['8',layer,'2',block.name,'10',fmt(instance.insertion.x/metresPerDrawingUnit),'20',fmt(instance.insertion.y/metresPerDrawingUnit),'30','0','41',fmt(instance.scaleX??1),'42',fmt(instance.scaleY??1),'43','1','50',fmt(instance.rotationDeg??0)];
+    out.push(...emitEntity('INSERT',values),...xdataPairs(metadata));
+  };
+  validBlockInstances.forEach(emitBlockInsert);
   const annotationGraphic=(kind:string,values:(string|number)[])=>out.push(...emitEntity(kind,values),...xdataPairs({__cadAnnotationGraphic:true}));
   const emitPreservedNative=(record:DxfNativeRecord,sourceId:string)=>{
     const handle=(nextEntityHandle++).toString(16).toUpperCase();
@@ -261,6 +297,7 @@ export function exportDraftingDxf(shapes:DxfShape[], drafting:DraftingDocument, 
   };
   for(const [shapeIndex,shape] of shapes.entries()){
     const layer=shape.layer||'0';
+    if(shape.blockInstanceId&&nativeInstanceIds.has(shape.blockInstanceId))continue;
     if(shape.nativeRecord && shape.nativeFingerprint===dxfShapeFingerprint(shape) && ['SPLINE','ELLIPSE','HATCH'].includes(shape.nativeRecord.type)){
       emitPreservedNative(shape.nativeRecord,shape.id); continue;
     }
