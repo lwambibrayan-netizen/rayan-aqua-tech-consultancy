@@ -203,6 +203,7 @@ function expandBlockInserts(pairs: Pair[], warnings: string[]): Pair[] {
   for(const item of entities){
     if(item.type!=='INSERT'){expanded.push(['0',item.type],...item.values);continue;}
     const get=(code:string)=>item.values.find(p=>p[0]===code)?.[1];
+    if(Number(get('60')||0)===1)continue;
     const name=(get('2')||'').toUpperCase(),block=blocks.get(name);
     if(!block){warnings.push('Skipped INSERT referencing missing BLOCK '+(get('2')||'(unnamed)')+'.');continue;}
     if(block.xref){warnings.push('Skipped external XREF '+name+'; external drawing files are not fetched or merged automatically.');continue;}
@@ -270,7 +271,7 @@ export function exportDraftingDxf(shapes:DxfShape[], drafting:DraftingDocument, 
   const parseMetadataArray=<T,>(key:string):T[]=>{try{const parsed=JSON.parse(String(documentMetadata?.[key]??'[]'));return Array.isArray(parsed)?parsed as T[]:[];}catch{return [];}};
   const blockDefinitions=parseMetadataArray<ExportBlockDefinition>('cadBlockDefinitionsJson'),blockInstances=parseMetadataArray<ExportBlockInstance>('cadBlockInstancesJson');
   const validBlockDefinitions=new Map(blockDefinitions.filter(block=>block&&block.id&&block.name&&Array.isArray(block.entities)).map(block=>[block.id,block]));
-  const validBlockInstances=blockInstances.filter(instance=>instance.visible!==false&&validBlockDefinitions.has(instance.definitionId)&&instance.insertion&&Number.isFinite(instance.insertion.x)&&Number.isFinite(instance.insertion.y));
+  const validBlockInstances=blockInstances.filter(instance=>validBlockDefinitions.has(instance.definitionId)&&instance.insertion&&Number.isFinite(instance.insertion.x)&&Number.isFinite(instance.insertion.y));
   const nativeInstanceIds=new Set(validBlockInstances.map(instance=>instance.id));
   const dimensionAnnotations=drafting.annotations.filter((item):item is Exclude<DraftAnnotation,{kind:'text'|'leader'}>=>item.kind==='linear'||item.kind==='aligned'||item.kind==='angular'||item.kind==='radial');
   const dimensionBlockNames=new Map(dimensionAnnotations.map((item,index)=>[item.id,'*D'+(index+1)]));
@@ -323,7 +324,7 @@ export function exportDraftingDxf(shapes:DxfShape[], drafting:DraftingDocument, 
     const block=validBlockDefinitions.get(instance.definitionId);if(!block)return;
     const layer=shapes.find(shape=>shape.blockInstanceId===instance.id)?.layer||'0';
     const metadata={__cadBlockDefinitionId:block.id,__cadBlockInstanceId:instance.id,__cadBlockName:block.name,__cadSourceEntityIds:JSON.stringify(instance.entityIds??[]),__cadBlockAttributesJson:JSON.stringify(instance.attributes??{}),...(instance.source?{__cadXrefSource:instance.source}:{}),...(instance.status?{__cadXrefStatus:instance.status}:{}),...(instance.revision?{__cadXrefRevision:instance.revision}:{}),__cadXrefLocked:instance.locked===true,...(validBlockInstances[0]?.id===instance.id&&documentMetadata?{__cadDocumentMetadata:JSON.stringify(documentMetadata)}:{})};
-    const values=['8',layer,'2',block.name,'10',fmt(instance.insertion.x/metresPerDrawingUnit),'20',fmt(instance.insertion.y/metresPerDrawingUnit),'30','0','41',fmt(instance.scaleX??1),'42',fmt(instance.scaleY??1),'43','1','50',fmt(instance.rotationDeg??0)];
+    const values=['8',layer,'2',block.name,'10',fmt(instance.insertion.x/metresPerDrawingUnit),'20',fmt(instance.insertion.y/metresPerDrawingUnit),'30','0','41',fmt(instance.scaleX??1),'42',fmt(instance.scaleY??1),'43','1','50',fmt(instance.rotationDeg??0),'60',instance.visible===false?'1':'0'];
     out.push(...emitEntity('INSERT',values),...xdataPairs(metadata));
   };
   validBlockInstances.forEach(emitBlockInsert);
