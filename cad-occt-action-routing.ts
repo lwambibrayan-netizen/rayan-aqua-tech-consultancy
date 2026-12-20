@@ -33,7 +33,12 @@ export function resolveOcctCadCommand(action: string, label = ''): string | null
     if (name === 'ARC' || name.includes('3-POINT')) return 'ARC';
     return null;
   }
-  if (action === 'draw-ellipse' && name !== 'ELLIPSE' && !name.includes('AXIS')) return null;
+  if (action === 'draw-ellipse') {
+    if (name.includes('ELLIPTICAL ARC')) return 'ELLIPSE-ARC';
+    if (name.includes('CENTER')) return 'ELLIPSE-CENTER';
+    if (name === 'ELLIPSE' || name.includes('AXIS')) return 'ELLIPSE';
+    return null;
+  }
   if (action === 'draw-spline' && name.includes('CONTROL VERTICES')) return null;
   if (action === 'text') {
     if (name === 'TEXT' || name === 'SINGLE-LINE TEXT') return 'TEXT';
