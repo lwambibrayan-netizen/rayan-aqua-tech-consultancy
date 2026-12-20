@@ -450,6 +450,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
   const cadEngineMode: string = 'occt';
   const saveDrawingRef = useRef<(documentStore?: Occt2DDocumentStore)=>Promise<void>>(async()=>{});
   const occtDocumentStoreRef = useRef<Occt2DDocumentStore|undefined>(initialData?.occtDocumentStore);
+  const lastSyncedSelectionRef = useRef<string|null>(null);
   const handleOcctSave = useCallback((documentStore?: Occt2DDocumentStore) => { void saveDrawingRef.current(documentStore); }, []);
   const [engineViewport, setEngineViewport] = useState({ left: 0, top: 0, width: 0, height: 0 });
   const [shellViewportElement, setShellViewportElement] = useState<HTMLElement | null>(null);
@@ -698,10 +699,13 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         points: (component.geometry || []).map(point => ({ x: point.x, y: point.y })),
         layer: 'Water Network',
       }));
+      const selectedIds=selectedWaterId?[...selectedShapeIds,'water-'+selectedWaterId]:selectedShapeIds;
+      const selectionKey=JSON.stringify([...selectedIds].sort()),selectionChanged=lastSyncedSelectionRef.current!==selectionKey;
+      if(selectionChanged)lastSyncedSelectionRef.current=selectionKey;
       target.postMessage({
         type: 'AQUACAD_ENGINE_SYNC',
         shapes: [...shapes, ...waterShapes],
-        selectedIds: selectedWaterId ? [...selectedShapeIds, 'water-' + selectedWaterId] : selectedShapeIds,
+        ...(selectionChanged?{selectedIds}:{}),
         currentLayer: layer,
         projectName: projectName || 'Project Drawing',
         projectId,
@@ -741,6 +745,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         return;
       }
       if (data.type === 'AQUACAD_SHELL_READY') {
+        lastSyncedSelectionRef.current=null;
         const shellMode = 'AQUACAD_OCCT_MODE';
         v3FrameRef.current?.contentWindow?.postMessage({ type: shellMode }, window.location.origin);
         const waterShapes = (waterCad.components || []).map(component => ({ id: 'water-' + component.id, type: 'polyline', points: (component.geometry || []).map(point => ({ x: point.x, y: point.y })), layer: 'Water Network' }));
@@ -1967,7 +1972,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
     }
     setBusy(true);
     try {
-      setShapes(drawingShapes);
+      if(!transactionShapes)setShapes(drawingShapes);
       const baseStore=occtDocumentStore??createOcct2DDocumentStore(drawingShapes as any),previousParity=occtDocumentStoreRef.current?.parity??EMPTY_OCCT_CAD_PARITY_DATA,currentParity=baseStore.parity??EMPTY_OCCT_CAD_PARITY_DATA;
       const persistedOcctDocumentStore:Occt2DDocumentStore={...baseStore,parity:{...previousParity,...currentParity,nativeDxf:{...(previousParity.nativeDxf??{}),...(currentParity.nativeDxf??{})}}};
       occtDocumentStoreRef.current=persistedOcctDocumentStore;
