@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { Mesh, ShapeHandle } from 'occt-wasm';
 import {
-  combineOcctShapes, createOcctBox, createOcctCylinder, createOcctSphere, createOcctCone, createOcctTorus, createOcctEllipsoid, exportOcctStep, exportOcctStl,
+  combineOcctShapes, createOcctBox, createOcctCylinder, createOcctSphere, createOcctCone, createOcctTorus, createOcctEllipsoid, createOcctPyramid, createOcctWedge, exportOcctStep, exportOcctStl,
   importOcctStep, importOcctStl, inspectOcctShape, releaseOcctShape, repairOcctShape,
   tessellateOcctShape, renderOcctTechnicalDrawing, rebuildOcctFeatureGraph, type KernelShapeInfo,
 } from './occt-kernel';
@@ -78,6 +78,8 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
       : name==='cone' ? await createOcctCone(1,0,2)
       : name==='torus' ? await createOcctTorus(1,0.3)
       : name==='ellipsoid' ? await createOcctEllipsoid(1.2,0.8,0.6)
+      : name==='pyramid' ? await createOcctPyramid(2,2,2)
+      : name==='wedge' ? await createOcctWedge(2,2,2)
       : name==='box' ? await createOcctBox(2,2,2)
       : name==='cylinder' ? await createOcctCylinder(0.65,2.5)
       : null;
@@ -85,7 +87,7 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     try {
       const inspected=await showShape(shape);
       if(!inspected.valid)throw new Error('OpenCascade rejected the '+name+' primitive; the previous model was preserved.');
-      const featureParameters:Record<string,number>=name==='sphere'?{radiusM:1}:name==='cone'?{bottomRadiusM:1,topRadiusM:0,heightM:2}:name==='torus'?{majorRadiusM:1,minorRadiusM:0.3}:name==='ellipsoid'?{radiusXM:1.2,radiusYM:0.8,radiusZM:0.6}:name==='cylinder'?{radiusM:0.65,heightM:2.5}:{widthM:2,heightM:2,depthM:2};
+      const featureParameters:Record<string,number>=name==='sphere'?{radiusM:1}:name==='cone'?{bottomRadiusM:1,topRadiusM:0,heightM:2}:name==='torus'?{majorRadiusM:1,minorRadiusM:0.3}:name==='ellipsoid'?{radiusXM:1.2,radiusYM:0.8,radiusZM:0.6}:name==='cylinder'?{radiusM:0.65,heightM:2.5}:{widthM:2,depthM:2,heightM:2};
       const feature=makeFeature(name as OcctFeatureOperation,featureParameters);
       const nextDocument=appendOcctFeature(parametricDocument,feature);
       featureModelIdsRef.current={...featureModelIdsRef.current,a:feature.id};
