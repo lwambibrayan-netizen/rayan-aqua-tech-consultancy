@@ -708,6 +708,41 @@ test('engineer opens the GIS workspace and sees terrain-to-CAD tools', async ({ 
   await expect(terrainPanel.getByRole('button', { name: /Send DEM surface to CAD \/ 3D/ })).toHaveCount(0);
 });
 
+test('GIS sends an interconnected crossing water network into EPANET as split links and junctions', async ({ page }) => {
+  test.setTimeout(180_000);
+  await prepareWorkspace(page);
+  await page.goto('/?cadShell=react');
+  await page.getByRole('button', { name: /Projects/ }).first().click();
+  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
+  await page.getByRole('button', { name: 'GIS workspace', exact: true }).click();
+
+  const gis = page.locator('.gis-ribbon-workspace');
+  await expect(gis).toBeVisible();
+  const geojson = {
+    type: 'FeatureCollection',
+    features: [
+      { type: 'Feature', id: 'source-01', geometry: { type: 'Point', coordinates: [38.500, -3.200] }, properties: { name: 'Intake', category: 'Water source', hydraulicNodeType: 'reservoir', Elevation_m: 12, Reservoir_Head_m: 55 } },
+      { type: 'Feature', id: 'junction-east', geometry: { type: 'Point', coordinates: [38.502, -3.200] }, properties: { name: 'East junction', category: 'Junction', hydraulicNodeType: 'junction', Elevation_m: 10, Demand_Lps: 5 } },
+      { type: 'Feature', id: 'junction-south', geometry: { type: 'Point', coordinates: [38.501, -3.201] }, properties: { name: 'South junction', category: 'Junction', hydraulicNodeType: 'junction', Elevation_m: 9, Demand_Lps: 2 } },
+      { type: 'Feature', id: 'junction-north', geometry: { type: 'Point', coordinates: [38.501, -3.199] }, properties: { name: 'North junction', category: 'Junction', hydraulicNodeType: 'junction', Elevation_m: 11, Demand_Lps: 3 } },
+      { type: 'Feature', id: 'main-east-west', geometry: { type: 'LineString', coordinates: [[38.500, -3.200], [38.502, -3.200]] }, properties: { name: 'East-west main', category: 'Pipeline', hydraulicLinkType: 'Pipe', Diameter_mm: 200, Roughness_C: 130, Length_m: 222, material: 'HDPE' } },
+      { type: 'Feature', id: 'main-north-south', geometry: { type: 'LineString', coordinates: [[38.501, -3.201], [38.501, -3.199]] }, properties: { name: 'North-south main', category: 'Pipeline', hydraulicLinkType: 'Pipe', Diameter_mm: 160, Roughness_C: 130, Length_m: 222, material: 'HDPE' } }
+    ]
+  };
+  await gis.locator('input[type="file"]').first().setInputFiles({
+    name: 'crossing-water-network.geojson',
+    mimeType: 'application/geo+json',
+    buffer: Buffer.from(JSON.stringify(geojson))
+  });
+  await expect(gis).toContainText('Imported and plotted 6 GEOJSON feature(s)', { timeout: 30_000 });
+  await gis.getByRole('tab', { name: 'EPANET' }).click();
+  await gis.getByRole('button', { name: 'Open EPANET', exact: true }).click();
+
+  const epanet = page.locator('.ra-epanet-engine');
+  await expect(epanet).toContainText('GIS network transferred into EPANET: 5 nodes and 4 links', { timeout: 60_000 });
+  await expect(epanet).toContainText('1 topology junctions generated');
+});
+
 test('GIS imports KML and KMZ placemarks into the project map', async ({ page }) => {
   await prepareWorkspace(page);
   await page.goto('/?cadShell=react');
