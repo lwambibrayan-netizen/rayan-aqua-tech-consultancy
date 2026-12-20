@@ -2,7 +2,7 @@
 
 ## Delivery contract
 
-This is one integrated OCCT-only CAD upgrade and one release candidate. The work may be implemented in coordinated code changes, but no partial feature set is to be presented as a completed release. KJDraw and CADCraft are not geometry engines in this workspace. The OCCT kernel and the AquaCAD document model remain authoritative. The V3 shell is the single user-facing workspace; its legacy #cv canvas is disabled in OCCT mode, and all model-space pointer input is handled by the OCCT viewport. Ribbon actions and command-line submissions route to the same OCCT command session.
+This is one integrated OCCT-only CAD upgrade and one release candidate. The work may be implemented in coordinated code changes, but no partial feature set is to be presented as a completed release. KJDraw and CADCraft are not geometry engines in this workspace. The OCCT kernel and the AquaCAD document model remain authoritative. The V3 shell is the single user-facing workspace; its legacy #cv canvas is disabled in OCCT mode, and all model-space pointer input is handled by the OCCT viewport. Ribbon actions and command-line submissions route to the same OCCT command session. The legacy shell-canvas pointer handlers and parent pointer relay are removed, leaving a single native pointer path on the OCCT canvas.
 
 The upgrade is feature-branch only. Do not merge to the production branch, promote a Vercel deployment, alter production data, or change EPANET/GIS behavior without the user's explicit release approval.
 
