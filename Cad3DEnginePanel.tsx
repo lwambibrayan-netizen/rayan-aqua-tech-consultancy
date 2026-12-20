@@ -9,6 +9,7 @@ import { Download, FileUp, Layers3, Save, Crosshair, Maximize2, Minimize2, Chevr
 import { api } from './client';
 import Occt2DDraftingViewport from './Occt2DDraftingViewport';
 import { createOcct2DDocumentStore, type Occt2DDocumentStore } from './occt-2d-document';
+import { EMPTY_CAD_DOCUMENT_SERVICES } from './occt-cad-document-services';
 import { EMPTY_OCCT_CAD_PARITY_DATA } from './occt-cad-parity-model';
 import { connectPipeEndpoints, createWaterComponent, component3dLength, componentPlanLength, restoreWaterCadComponentsFromDxf, waterComponentToDxfShape, type WaterCadComponent, type WaterCadDocument, type WaterComponentKind } from './water-cad';
 import { createDraftingDocument, makeAlignedDimension, makeLinearDimension, measureDimension, formatDimension, sheetDimensionsMm, validateDraftingDocument, findAssociativeAnchor, findAssociativeCircle, resolveAssociativeDimension, resolveAssociativeRadialDimension, resolveAssociativeAngularDimension, measureAngularDimension, type DraftingDocument, type DraftAnnotation, type DraftLayer } from './cad-drafting';
@@ -1409,8 +1410,10 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         importedShapes = data.map((shape: Shape) => ({ ...shape, id: makeId() }));
       } else {
         const imported = importDraftingDxf(text, calibratedMetresPerUnit ?? undefined, Number(drafting.sheet.scale.split(':')[1]) || 100);
-        const baseStore=occtDocumentStoreRef.current??createOcct2DDocumentStore(shapes as any),baseParity=baseStore.parity??EMPTY_OCCT_CAD_PARITY_DATA;
-        occtDocumentStoreRef.current={...baseStore,parity:{...baseParity,nativeDxf:{...(baseParity.nativeDxf??{}),['dxf-import-'+Date.now()]:imported.nativeDocument}}};
+        const baseStore=occtDocumentStoreRef.current??createOcct2DDocumentStore(shapes as any),baseParity=baseStore.parity??EMPTY_OCCT_CAD_PARITY_DATA,baseServices=baseStore.services??EMPTY_CAD_DOCUMENT_SERVICES;
+        let importedXrefs=baseServices.xrefs;
+        if(typeof imported.documentMetadata?.cadXrefsJson==='string'){try{const parsed=JSON.parse(imported.documentMetadata.cadXrefsJson);if(Array.isArray(parsed))importedXrefs=parsed;}catch{/* Keep existing XREF metadata if the exchange record is malformed. */}}
+        occtDocumentStoreRef.current={...baseStore,services:{...baseServices,xrefs:importedXrefs},parity:{...baseParity,nativeDxf:{...(baseParity.nativeDxf??{}),['dxf-import-'+Date.now()]:imported.nativeDocument}}};
         if (!imported.shapes.length && !imported.annotations.length) throw new Error('The DXF contains no supported drawing geometry or annotations.');
         if (!calibratedMetresPerUnit && imported.metresPerDrawingUnit !== null) setCalibratedMetresPerUnit(imported.metresPerDrawingUnit);
         // Restore engineering records before assigning fresh drawing-entity IDs.
