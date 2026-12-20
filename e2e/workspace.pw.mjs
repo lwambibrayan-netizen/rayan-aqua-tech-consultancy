@@ -90,6 +90,21 @@ async function openV3CadWorkspace(page, initialDrawing = null) {
   await expect(shell.locator('#cl')).toBeVisible();
   return { workspace, shell, frame };
 }
+test('AquaCAD unified workspace sends ribbon drawing picks directly to the sole OCCT canvas', async ({ page }) => {
+  test.setTimeout(120_000);
+  const { shell } = await openV3CadWorkspace(page);
+  const viewport = shell.locator('#vp [data-aquacad-occt-viewport="true"]');
+  const canvas = viewport.locator('canvas[aria-label="Open CASCADE 2D model space"]');
+  await expect(shell.locator('#vp canvas#cv')).toBeHidden();
+  await expect(canvas).toBeVisible();
+  await shell.getByRole('button', { name: 'Circle' }).first().click();
+  await expect(viewport).toContainText('Specify centre point', { timeout: 10_000 });
+  await canvas.click({ position: { x: 150, y: 130 } });
+  await expect(viewport).toContainText('Specify radius', { timeout: 10_000 });
+  await canvas.click({ position: { x: 190, y: 130 } });
+  await expect(viewport).toContainText('1 entities', { timeout: 30_000 });
+});
+
 test('OCCT remains the only active 2D engine when legacy engine overrides are requested', async ({ page }) => {
   test.setTimeout(120_000);
   const initialDrawing = {
