@@ -70,6 +70,23 @@ describe('AquaCAD staged command interpreter', () => {
     expect(advanceAquaCadCommand(step.session,'2')).toMatchObject({status:'complete',commandId:'slot'});
   });
 
+  it('stages all supported arc construction variants through the OCCT command interpreter',()=>{
+    const scenarios=[
+      ['ARC-SCE',['1,0','0,0','0,1'],'arc-sce'],
+      ['ARC-SCA',['1,0','0,0','90'],'arc-sca'],
+      ['ARC-SCL',['1,0','0,0','1.57079632679'],'arc-scl'],
+      ['ARC-CSE',['0,0','1,0','0,1'],'arc-cse'],
+      ['ARC-CSA',['0,0','1,0','90'],'arc-csa'],
+      ['ARC-CSL',['0,0','1,0','1.57079632679'],'arc-csl'],
+    ] as const;
+    for(const [alias,values,commandId] of scenarios){
+      let session=beginAquaCadCommand(alias);
+      let result:ReturnType<typeof advanceAquaCadCommand>|null=null;
+      for(const value of values){result=advanceAquaCadCommand(session,value);if(result.status==='prompt')session=result.session;}
+      expect(result).toMatchObject({status:'complete',commandId});
+    }
+  });
+
   it('advances a line prompt through multiple vertices and finishes on Enter', () => {
     let session=beginAquaCadCommand('LINE');
     let result=advanceAquaCadCommand(session,'0,0');
