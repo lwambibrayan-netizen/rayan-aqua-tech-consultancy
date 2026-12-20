@@ -92,8 +92,8 @@ describe('AquaCAD Workspace Shell V3 command bridge', () => {
     }
     expect(panel).toContain("operation.includes('planar surface')?'planar-surface'");
     expect(panel).toContain("operation.includes('convert to solid')?'convert-solid'");
-    for (const operation of ['filletOcctShape','chamferOcctShape','shellOcctShape','offsetOcctShape','thickenOcctShape','draftOcctShape','linearPatternOcctShape','circularPatternOcctShape','loftOcctShapes','sweepOcctShapes']) {
-      expect(workbench).toContain(operation);
+    for (const operation of ['filletOcctShape','chamferOcctShape','shellOcctShape','offsetOcctShape','thickenOcctShape','draftOcctShape','linearPatternOcctShape','circularPatternOcctShape','loftOcctShapes','sweepOcctShapes','holeOcctShape','defeatureOcctShape','reverseOcctShape','simplifyOcctShape','healOcctSolid','removeOcctDegenerateEdges','variableFilletOcctShape','chamferAngleOcctShape','createOcctPlanarSurface','convertOcctShellToSolid','sewOcctShapes','alignOcctShapeToOrigin','copyOcctShape']) {
+      expect(kernel).toContain(operation);
     }
     expect(panel).toContain("operation.includes('linear pattern')?'linear-pattern'");
     expect(workbench).toContain("name==='insert-component'");
