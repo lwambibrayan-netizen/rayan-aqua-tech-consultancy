@@ -322,6 +322,13 @@ export async function rebuildOcctFeatureGraph(document:OcctParametricDocument):P
     if(typeof value!=='string'||!value.trim())throw new Error('Feature '+feature.name+' needs a '+key+' value.');
     return value;
   };
+  const indices=(feature:OcctFeature,key:string):number[]=>{
+    const value=feature.parameters[key];
+    if(value===undefined)return [0];
+    const parsed=String(value).split(',').map(part=>Number(part.trim()));
+    if(!parsed.length||!parsed.every(index=>Number.isInteger(index)&&index>=0))throw new Error('Feature '+feature.name+' needs comma-separated non-negative '+key+' indices.');
+    return parsed;
+  };
   try{
     for(const feature of document.features){
       if(feature.suppressed)continue;
@@ -359,6 +366,16 @@ export async function rebuildOcctFeatureGraph(document:OcctParametricDocument):P
         case 'scale': result=await scaleOcctShape(inputs[0],number(feature,'factor'),{x:number(feature,'centerXM',0),y:number(feature,'centerYM',0),z:number(feature,'centerZM',0)});break;
         case 'mirror': result=await mirrorOcctShape(inputs[0],{x:number(feature,'pointXM',0),y:number(feature,'pointYM',0),z:number(feature,'pointZM',0)},{x:number(feature,'normalXM',1),y:number(feature,'normalYM',0),z:number(feature,'normalZM',0)});break;
         case 'section': result=await sectionOcctPlane(inputs[0],{x:number(feature,'planePointXM',0),y:number(feature,'planePointYM',0),z:number(feature,'planePointZM',0)},{x:number(feature,'normalXM',0),y:number(feature,'normalYM',0),z:number(feature,'normalZM',1)});break;
+        case 'fillet': result=await filletOcctShape(inputs[0],indices(feature,'edgeIndicesCsv'),number(feature,'radiusM'));break;
+        case 'chamfer': result=await chamferOcctShape(inputs[0],indices(feature,'edgeIndicesCsv'),number(feature,'distanceM'));break;
+        case 'shell': result=await shellOcctShape(inputs[0],indices(feature,'faceIndicesCsv'),number(feature,'thicknessM'));break;
+        case 'offset': result=await offsetOcctShape(inputs[0],number(feature,'distanceM'));break;
+        case 'thicken': result=await thickenOcctShape(inputs[0],number(feature,'thicknessM'));break;
+        case 'draft': result=await draftOcctShape(inputs[0],indices(feature,'faceIndicesCsv'),number(feature,'angleRad'),{x:number(feature,'directionX',0),y:number(feature,'directionY',0),z:number(feature,'directionZ',1)});break;
+        case 'loft': result=await loftOcctShapes(inputs[0],inputs[1],Boolean(feature.parameters.ruled));break;
+        case 'sweep': result=await sweepOcctShapes(inputs[0],inputs[1]);break;
+        case 'linear-pattern': result=await linearPatternOcctShape(inputs[0],{x:number(feature,'directionX',1),y:number(feature,'directionY',0),z:number(feature,'directionZ',0)},number(feature,'spacingM'),number(feature,'count'));break;
+        case 'circular-pattern': result=await circularPatternOcctShape(inputs[0],{x:number(feature,'centerXM',0),y:number(feature,'centerYM',0),z:number(feature,'centerZM',0)},{x:number(feature,'axisX',0),y:number(feature,'axisY',0),z:number(feature,'axisZ',1)},number(feature,'angleRad'),number(feature,'count'));break;
         default: throw new Error('Unsupported OCCT feature operation '+String(feature.operation)+'.');
       }
       const info=await inspectOcctShape(result);
