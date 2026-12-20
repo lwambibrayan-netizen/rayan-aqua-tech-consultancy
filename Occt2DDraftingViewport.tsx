@@ -1538,14 +1538,13 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     const origin = worldToScreen({ x: 0, y: 0 }, width, height);
     ctx.strokeStyle = '#D65A5A'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(0, origin.y); ctx.lineTo(width, origin.y); ctx.stroke();
     ctx.strokeStyle = '#4A9B74'; ctx.beginPath(); ctx.moveTo(origin.x, 0); ctx.lineTo(origin.x, height); ctx.stroke();
-    ctx.strokeStyle = '#152C3A'; ctx.lineWidth = 1.8; ctx.lineJoin = 'round';
-    for (const path of pathsRef.current) {
-      if (path.length < 2) continue;
-      ctx.beginPath();
-      const first = worldToScreen(path[0], width, height); ctx.moveTo(first.x, first.y);
-      for (let i = 1; i < path.length; i++) { const point = worldToScreen(path[i], width, height); ctx.lineTo(point.x, point.y); }
-      ctx.stroke();
-    }
+    // OCCT wireframe paths are a kernel diagnostic/validation result, not a
+    // second display model. The editable document entities below are rendered
+    // independently (one canvas path per entity). Drawing the sampled compound
+    // again here can visually bridge unrelated edge groups when tessellation
+    // metadata is flattened or reordered, producing phantom connector lines.
+    // Keep OCCT as the geometry kernel, but render only the authoritative
+    // document entities in model space.
     for (const shape of shapesRef.current) {
       const layerStyle=layersRef.current[shape.layer];
       if (layerStyle?.visible === false || layerStyle?.frozen) continue;
