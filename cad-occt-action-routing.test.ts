@@ -22,6 +22,7 @@ describe('OCCT CAD action routing', () => {
     ['dimension','Measure: Distance','MEASURE'],
     ['dimension','Measure: Area','AREA'],
     ['open-modify','Move','MOVE'],
+    ['open-modify','Donut','DONUT'],
     ['open-modify','Rectangular Array','ARRAY'],
     ['open-modify','Polar Array','POLARARRAY'],
     ['open-modify','Path Array','PATHARRAY'],
