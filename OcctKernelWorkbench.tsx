@@ -165,9 +165,8 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
       const previous=activeShape();if(previous)await showShape(previous);
       throw error;
     }
-    if(source!==shapeA&&source!==shapeB)await releaseOcctShape(source);
-    if(active==='a'){if(shapeA)await releaseOcctShape(shapeA);setShapeA(repaired);}
-    else{if(shapeB)await releaseOcctShape(shapeB);setShapeB(repaired);}
+    if(active==='a'){if(shapeA&&shapeA!==repaired)await releaseOcctShape(shapeA);setShapeA(repaired);}
+    else{if(shapeB&&shapeB!==repaired)await releaseOcctShape(shapeB);setShapeB(repaired);}
     setMessage('OpenCascade shape repair completed and the repaired B-rep was saved to the feature history.');
   }
 
