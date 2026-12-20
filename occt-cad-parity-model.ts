@@ -83,7 +83,7 @@ export type CadUcs = Readonly<{
 }>;
 export type CadLayerState = Readonly<{
   name: string;
-  layers: Readonly<Record<string, { visible: boolean; frozen: boolean; locked: boolean; color?: number; lineType?: string; lineWeight?: number; plot?: boolean }>>;
+  layers: Readonly<Record<string, { visible: boolean; frozen: boolean; locked: boolean; color?: string; lineType?: string; lineWeight?: number; plot?: boolean }>>;
 }>;
 export type CadLayoutViewport = Readonly<{
   id: string;

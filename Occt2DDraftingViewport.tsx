@@ -799,6 +799,33 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
 
 
 
+    if(definition?.id==='layerstate'){
+      const action=(args[0]||'LIST').toUpperCase(),name=args.slice(1).join(' ').trim();
+      const parity={...EMPTY_OCCT_CAD_PARITY_DATA,...(documentStoreRef.current.parity??{})},states=parity.layerStates??{};
+      if(action==='LIST'){setStatus(Object.keys(states).length?'Layer states: '+Object.keys(states).join(' · '):'No saved layer states. Use LAYERSTATE SAVE name.');return;}
+      if(action==='SAVE'){
+        if(!name){setStatus('LAYERSTATE SAVE requires a state name.');return;}
+        const layers=Object.fromEntries(Object.entries(layersRef.current).map(([layerName,style])=>[layerName,{visible:style.visible,frozen:style.frozen,locked:style.locked,color:style.color,lineType:style.lineType,lineWeight:style.lineWeightMm,plot:style.plot}]));
+        documentStoreRef.current={...documentStoreRef.current,parity:{...parity,layerStates:{...states,[name]:{name,layers}}}};
+        onSave(documentStoreRef.current);setStatus('Layer state '+name+' saved ('+Object.keys(layers).length+' layers).');return;
+      }
+      if(action==='RESTORE'){
+        const state=states[name];if(!state){setStatus('LAYERSTATE RESTORE: state not found: '+name);return;}
+        const restored:Record<string,LayerStyle>={};
+        for(const [layerName,style] of Object.entries(state.layers))restored[layerName]={...defaultLayerStyle(),visible:style.visible,frozen:style.frozen,locked:style.locked,color:typeof style.color==='string'&&/^#[0-9a-f]{6}$/i.test(style.color)?style.color:defaultLayerStyle().color,lineType:['CONTINUOUS','DASHED','CENTER','HIDDEN','PHANTOM'].includes(String(style.lineType))?style.lineType as LayerStyle['lineType']:'CONTINUOUS',lineWeightMm:Number.isFinite(style.lineWeight)?Number(style.lineWeight):0.18,plot:style.plot!==false,transparency:0};
+        layersRef.current={...restored,'0':restored['0']??defaultLayerStyle()};setLayerVersion(value=>value+1);
+        documentStoreRef.current={...documentStoreRef.current,parity};onSave(documentStoreRef.current);
+        targetWindow.parent.postMessage({type:'AQUACAD_LAYERS_SYNC',layers:Object.entries(layersRef.current).map(([layerName,item])=>({name:layerName,...item})),currentLayer:activeLayerRef.current},window.location.origin);
+        setStatus('Layer state '+name+' restored.');render();return;
+      }
+      if(action==='DELETE'){
+        if(!states[name]){setStatus('LAYERSTATE DELETE: state not found: '+name);return;}
+        const next={...states};delete next[name];documentStoreRef.current={...documentStoreRef.current,parity:{...parity,layerStates:next}};
+        onSave(documentStoreRef.current);setStatus('Layer state '+name+' deleted.');return;
+      }
+      setStatus('LAYERSTATE actions: SAVE name, RESTORE name, LIST, DELETE name.');return;
+    }
+
     if(definition?.id==='osnap'){setObjectSnapEnabled(value=>!value);setStatus('Object snap mode toggled.');return;}
     if(definition?.id==='ortho'){setOrthoEnabled(value=>!value);setStatus('Ortho mode toggled.');return;}
     if(definition?.id==='polar'){setPolarEnabled(value=>!value);setStatus('Polar tracking toggled.');return;}
