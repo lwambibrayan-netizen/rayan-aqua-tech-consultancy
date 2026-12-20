@@ -328,7 +328,7 @@ export function exportDraftingDxf(shapes:DxfShape[], drafting:DraftingDocument, 
       const hatchValues:(string|number)[]=['8',layer,'2',pattern,'70',pattern==='SOLID'?'1':'0','71','0','91','1','92','2','72','0','73','1','93',String(hatchPoints.length)];
       hatchPoints.forEach(point=>hatchValues.push('10',fmt(point.x/metresPerDrawingUnit),'20',fmt(point.y/metresPerDrawingUnit)));
       hatchValues.push('97','0','75','0','76',pattern==='SOLID'?'1':'1','41',fmt(shape.hatch.scale),'52',fmt(shape.hatch.angle),'77','0','78',String(angles.length));
-      angles.forEach(angle=>hatchValues.push('53',fmt(angle+shape.hatch!.angle),'43','0','44','0','45','0','46',fmt(0.1*shape.hatch!.scale),'79','0'));
+      angles.forEach(angle=>hatchValues.push('53',fmt(angle),'43','0','44','0','45','0','46',fmt(0.1*shape.hatch!.scale),'79','0'));
       hatchValues.push('98','0');
       out.push(...emitEntity('HATCH',hatchValues),...xdataPairs({__cadSourceEntityId:shape.id,__cadNativeEntityPreserved:false}));
       continue;
