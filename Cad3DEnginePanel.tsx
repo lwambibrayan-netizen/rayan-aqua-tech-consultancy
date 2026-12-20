@@ -1448,6 +1448,13 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
             .concat(instance.entityIds.map(id => sourceToImportedId.get(id)).filter((id): id is string => !!id))
             .filter((id, index, all) => all.indexOf(id) === index),
         }));
+        if(importedBlockDefinitions.length||importedBlockInstances.length){
+          const currentStore=occtDocumentStoreRef.current??createOcct2DDocumentStore(importedShapes as any),currentParity=currentStore.parity??EMPTY_OCCT_CAD_PARITY_DATA;
+          const importedBlocks=Object.fromEntries(importedBlockDefinitions.map(definition=>[definition.name,definition.entities as any]));
+          const parityDefinitions=Object.fromEntries(importedBlockDefinitions.map(definition=>[definition.id,{id:definition.id,name:definition.name,basePoint:{x:definition.basePoint.x,y:definition.basePoint.y,z:0},entityIds:definition.entities.map(entity=>entity.id),attributeDefinitions:(definition as any).attributeDefinitions??[],createdAt:definition.createdAt,updatedAt:definition.updatedAt,revision:definition.revision}]));
+          const parityInstances=Object.fromEntries(importedBlockInstances.map(instance=>[instance.id,{id:instance.id,definitionId:instance.definitionId,insertion:{x:instance.insertion.x,y:instance.insertion.y,z:0},scale:{x:instance.scaleX,y:instance.scaleY,z:1},rotation:instance.rotationDeg*Math.PI/180,attributes:(instance as any).attributes??{}}]));
+          occtDocumentStoreRef.current={...currentStore,blocks:{...(currentStore.blocks??{}),...importedBlocks},parity:{...currentParity,blockDefinitions:{...currentParity.blockDefinitions,...parityDefinitions},blockInstances:{...currentParity.blockInstances,...parityInstances}}};
+        }
         const remapAnchor = (anchor?: {entityId:string;pointIndex:number}) => anchor ? { ...anchor, entityId: sourceToImportedId.get(anchor.entityId) || anchor.entityId } : undefined;
         importedAnnotations = imported.annotations.map(annotation => {
           if (annotation.kind === 'linear' || annotation.kind === 'aligned') return { ...annotation, association: annotation.association ? { a: remapAnchor(annotation.association.a), b: remapAnchor(annotation.association.b) } : undefined };

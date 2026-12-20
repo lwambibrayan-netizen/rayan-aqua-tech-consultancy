@@ -26,7 +26,7 @@ type Shape = { id: string; type: 'line' | 'polyline' | 'rect' | 'circle'; blockD
 type Props = {
   targetWindow: Window;
     initialShapes: Shape[];
-  initialDocumentStore?: unknown;
+  initialDocumentStore?: Occt2DDocumentStore;
   onShapesChange: (shapes: Shape[]) => void;
   onSave: (documentStore: Occt2DDocumentStore) => void;
 };
@@ -207,6 +207,16 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
   const activeLayerRef = useRef('0');
   const layersRef = useRef<Record<string,LayerStyle>>({'0':defaultLayerStyle()});
   const blocksRef = useRef<Record<string,Shape[]>>(Object.fromEntries(Object.entries(documentStoreRef.current.blocks??{}).map(([name,entities])=>[name,entities.map(entity=>({...entity,points:[...entity.points]})) as Shape[]])));
+  const externalStoreFingerprintRef=useRef(JSON.stringify({blocks:initialDocumentStore?.blocks,services:initialDocumentStore?.services,parity:initialDocumentStore?.parity}));
+  useEffect(()=>{
+    if(!initialDocumentStore)return;
+    const external=restoreOcct2DDocumentStore(initialDocumentStore,shapesRef.current);
+    const fingerprint=JSON.stringify({blocks:external.blocks,services:external.services,parity:external.parity});
+    if(fingerprint===externalStoreFingerprintRef.current)return;
+    externalStoreFingerprintRef.current=fingerprint;
+    blocksRef.current=Object.fromEntries(Object.entries(external.blocks??{}).map(([name,entities])=>[name,entities.map(entity=>({...entity,points:[...entity.points]})) as Shape[]]));
+    documentStoreRef.current={...documentStoreRef.current,blocks:external.blocks,services:external.services,parity:external.parity};
+  },[initialDocumentStore]);
   const [status, setStatus] = useState('Open CASCADE 2D drafting ready.');
   const [tool, setTool] = useState<Tool>('select');
   const [geometryReady, setGeometryReady] = useState(false);
