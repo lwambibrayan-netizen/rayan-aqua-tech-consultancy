@@ -1,4 +1,5 @@
 import { EMPTY_CAD_DOCUMENT_SERVICES, validateCadDocumentServices, type CadDocumentServices } from './occt-cad-document-services';
+import { EMPTY_OCCT_CAD_PARITY_DATA, cloneOcctCadParityData, validateOcctCadParityData, type OcctCadParityData } from './occt-cad-parity-model';
 /**
  * Serializable 2D drawing document and transaction history for AquaCAD.
  *
@@ -29,6 +30,7 @@ export type Occt2DDocumentStore = Readonly<{
   redoStack: readonly (readonly OcctDocumentEntity[])[];
   blocks?: Readonly<Record<string, readonly OcctDocumentEntity[]>>;
   services?: CadDocumentServices;
+  parity?: OcctCadParityData;
 }>;
 
 function copyEntities(entities: readonly OcctDocumentEntity[]): OcctDocumentEntity[] {
@@ -80,7 +82,7 @@ export function createOcct2DDocument(entities: readonly OcctDocumentEntity[] = [
 
 export function createOcct2DDocumentStore(entities: readonly OcctDocumentEntity[] = []): Occt2DDocumentStore {
   const document = createOcct2DDocument(entities);
-  return { document, undoStack: [], redoStack: [], blocks: {}, services: EMPTY_CAD_DOCUMENT_SERVICES };
+  return { document, undoStack: [], redoStack: [], blocks: {}, services: EMPTY_CAD_DOCUMENT_SERVICES, parity: EMPTY_OCCT_CAD_PARITY_DATA };
 }
 
 /** Commit one atomic edit. A single command is one undo step. */
@@ -96,6 +98,7 @@ export function commitOcct2DEntities(
     redoStack: [],
     blocks: store.blocks ? Object.fromEntries(Object.entries(store.blocks).map(([name, entities]) => [name, copyEntities(entities)])) : {},
     services: store.services ?? EMPTY_CAD_DOCUMENT_SERVICES,
+    parity: cloneOcctCadParityData(store.parity ?? EMPTY_OCCT_CAD_PARITY_DATA),
   };
 }
 
@@ -108,6 +111,7 @@ export function undoOcct2DDocument(store: Occt2DDocumentStore): Occt2DDocumentSt
     redoStack: [...store.redoStack, copyEntities(store.document.entities)],
     ...(store.blocks ? { blocks: Object.fromEntries(Object.entries(store.blocks).map(([name, entities]) => [name, copyEntities(entities)])) } : {}),
     services: store.services ?? EMPTY_CAD_DOCUMENT_SERVICES,
+    parity: cloneOcctCadParityData(store.parity ?? EMPTY_OCCT_CAD_PARITY_DATA),
   };
 }
 
@@ -120,6 +124,7 @@ export function redoOcct2DDocument(store: Occt2DDocumentStore): Occt2DDocumentSt
     redoStack: store.redoStack.slice(0, -1),
     ...(store.blocks ? { blocks: Object.fromEntries(Object.entries(store.blocks).map(([name, entities]) => [name, copyEntities(entities)])) } : {}),
     services: store.services ?? EMPTY_CAD_DOCUMENT_SERVICES,
+    parity: cloneOcctCadParityData(store.parity ?? EMPTY_OCCT_CAD_PARITY_DATA),
   };
 }
 
@@ -138,6 +143,8 @@ export function restoreOcct2DDocumentStore(value: unknown, fallbackEntities: rea
   redoStack.forEach(snapshot => validateOcct2DEntities(snapshot));
   const services = candidate.services ?? EMPTY_CAD_DOCUMENT_SERVICES;
   validateCadDocumentServices(services);
+  const parity = candidate.parity ?? EMPTY_OCCT_CAD_PARITY_DATA;
+  validateOcctCadParityData(parity);
   const blocks = candidate.blocks ?? {};
   if (!blocks || typeof blocks !== 'object' || Array.isArray(blocks)) throw new Error('Saved OCCT block definitions are invalid.');
   for (const [name, entities] of Object.entries(blocks)) {
@@ -150,5 +157,6 @@ export function restoreOcct2DDocumentStore(value: unknown, fallbackEntities: rea
     redoStack: redoStack.map(snapshot => copyEntities(snapshot)),
     blocks: Object.fromEntries(Object.entries(blocks).map(([name, entities]) => [name, copyEntities(entities)])),
     services,
+    parity: cloneOcctCadParityData(parity),
   };
 }
