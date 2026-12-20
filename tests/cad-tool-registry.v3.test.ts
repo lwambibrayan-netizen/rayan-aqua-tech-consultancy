@@ -84,6 +84,10 @@ describe('AquaCAD Workspace Shell V3 command bridge', () => {
     expect(workbench).toContain('checkInterference');
     expect(workbench).toContain('repairActiveShape');
     expect(workbench).toContain('exportAssemblyBom');
+    for (const operation of ['filletOcctShape','chamferOcctShape','shellOcctShape','offsetOcctShape','thickenOcctShape','draftOcctShape','linearPatternOcctShape','circularPatternOcctShape','loftOcctShapes','sweepOcctShapes']) {
+      expect(workbench).toContain(operation);
+    }
+    expect(panel).toContain("operation.includes('linear pattern')?'linear-pattern'");
     expect(workbench).toContain("name==='insert-component'");
     expect(workbench).toContain("name==='bom'");
     expect(panel).toContain("name:'interfere'");
