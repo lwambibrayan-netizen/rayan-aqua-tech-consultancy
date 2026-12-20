@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { exceedsProjectDocumentLimit } from '../project-document-storage';
 
 type VercelRequest = Request;
 type VercelNodeRequest = {
@@ -109,7 +110,7 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
         }
         if (method === 'PUT' || method === 'POST') {
           const input = await bodyOf(request); if (input.data === undefined) return fail('Document data is required.');
-          const serialized = JSON.stringify(input.data); if (serialized.length > 220000) return fail('This document exceeds the 220 KB storage limit.', 413);
+          if (exceedsProjectDocumentLimit(input.data)) return fail('This document exceeds the 900 KB storage limit.', 413);
           const { data: current, error: readError } = await supabase.from('project_documents').select('version').eq('project_id', projectId).eq('kind', kind).maybeSingle();
           if (readError) throw readError;
           const nextVersion = (current?.version ?? 0) + 1;
