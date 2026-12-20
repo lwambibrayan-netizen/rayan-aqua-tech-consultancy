@@ -4,7 +4,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { Mesh, ShapeHandle } from 'occt-wasm';
 import {
   combineOcctShapes, createOcctBox, createOcctCylinder, createOcctSphere, createOcctCone, createOcctTorus, createOcctEllipsoid, exportOcctStep, exportOcctStl,
-  importOcctStep, importOcctStl, inspectOcctShape, releaseOcctShape,
+  importOcctStep, importOcctStl, inspectOcctShape, releaseOcctShape, repairOcctShape,
   tessellateOcctShape, renderOcctTechnicalDrawing, rebuildOcctFeatureGraph, type KernelShapeInfo,
 } from './occt-kernel';
 import { addOcctAssemblyComponent, addOcctModelConstraint, appendOcctFeature, createOcctParametricDocument, resolveOcctAssemblyTransforms, solveOcctParameterConstraints, updateOcctFeature, type OcctFeature, type OcctFeatureOperation, type OcctParametricDocument } from './occt-parametric-model';
@@ -113,9 +113,13 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     if(name==='rotate') { await appendDerivedFeature('rotate',{rxRad:0,ryRad:0,rzRad:transformAngleDeg*Math.PI/180}); return; }
     if(name==='scale') { await appendDerivedFeature('scale',{factor:scaleFactor,centerXM:0,centerYM:0,centerZM:0}); return; }
     if(name==='mirror') { await appendDerivedFeature('mirror',{pointXM:0,pointYM:0,pointZM:0,normalXM:1,normalYM:0,normalZM:0}); return; }
+    if(name==='section') { await appendDerivedFeature('section',{planePointXM:0,planePointYM:0,planePointZM:0,normalXM:0,normalYM:0,normalZM:1}); return; }
+    if(name==='interfere') { await checkInterference(); return; }
+    if(name==='repair') { await repairActiveShape(); return; }
+    if(name==='flatshot') { await generateTechnicalDrawing(); return; }
     await makePrimitive(name);
   }
-  async function appendDerivedFeature(operation:'extrude'|'revolve'|'translate'|'rotate'|'scale'|'mirror',parameters:Record<string,number>) {
+  async function appendDerivedFeature(operation:'extrude'|'revolve'|'translate'|'rotate'|'scale'|'mirror'|'section',parameters:Record<string,number>) {
     const source=activeShape();
     if(!source)throw new Error('Create or import a valid OCCT solid before running '+operation.toUpperCase()+'.');
     const modelIds={...featureModelIdsRef.current};
@@ -134,6 +138,37 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     setParametricDocument(nextDocument);setSelectedFeatureId(feature.id);setFeatureEditDraft(parameters);
     await applyFeatureEdits(nextDocument);
     setMessage('OpenCascade '+operation.toUpperCase()+' completed as a persistent parametric feature.');
+  }
+
+  async function checkInterference() {
+    if(!shapeA||!shapeB)throw new Error('Interference Check requires two loaded OCCT solids.');
+    const common=await combineOcctShapes('common',shapeA,shapeB);
+    try{
+      const info=await inspectOcctShape(common);
+      if(!info.valid)throw new Error('OCCT could not validate the common-volume result.');
+      setMessage(info.volumeM3>1e-12?'Interference detected: common volume '+info.volumeM3.toFixed(6)+' m³.':'No solid-volume interference detected between the two operands.');
+    }finally{await releaseOcctShape(common);}
+  }
+  async function repairActiveShape() {
+    const source=activeShape();if(!source)throw new Error('Load a solid before running OCCT shape repair.');
+    const repaired=await repairOcctShape(source);
+    try{
+      const info=await showShape(repaired);
+      if(!info.valid)throw new Error('OpenCascade repair did not produce a valid B-rep; original model retained.');
+      const feature=makeFeature('import-step',{stepData:await exportOcctStep(repaired)});
+      const nextDocument=appendOcctFeature(parametricDocument,feature);
+      featureModelIdsRef.current={...featureModelIdsRef.current,[active]:feature.id};
+      setParametricDocument(nextDocument);setSelectedFeatureId(feature.id);setFeatureEditDraft({});
+      await persistModels(active==='a'?repaired:shapeA,active==='b'?repaired:shapeB,active,nextDocument);
+    }catch(error){
+      await releaseOcctShape(repaired);
+      const previous=activeShape();if(previous)await showShape(previous);
+      throw error;
+    }
+    if(source!==shapeA&&source!==shapeB)await releaseOcctShape(source);
+    if(active==='a'){if(shapeA)await releaseOcctShape(shapeA);setShapeA(repaired);}
+    else{if(shapeB)await releaseOcctShape(shapeB);setShapeB(repaired);}
+    setMessage('OpenCascade shape repair completed and the repaired B-rep was saved to the feature history.');
   }
 
   async function makeCylinder() {
@@ -457,6 +492,9 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
       <label style={{display:'grid',gap:3,fontSize:10}}>Scale factor<input aria-label="3D scale factor" type="number" min="0.000001" step="any" value={scaleFactor} onChange={event=>setScaleFactor(Number(event.target.value))} style={{width:100}}/></label>
       <button className="secondary-button" disabled={busy||!activeShape()||!Number.isFinite(scaleFactor)||scaleFactor<=0} onClick={()=>void run(()=>executeCommand('scale'))}>3D Scale</button>
       <button className="secondary-button" disabled={busy||!activeShape()} onClick={()=>void run(()=>executeCommand('mirror'))}>3D Mirror X</button>
+      <button className="secondary-button" disabled={busy||!activeShape()} onClick={()=>void run(()=>executeCommand('section'))}>Section at Z=0</button>
+      <button className="secondary-button" disabled={busy||!shapeA||!shapeB} onClick={()=>void run(checkInterference)}>Interference Check</button>
+      <button className="secondary-button" disabled={busy||!activeShape()} onClick={()=>void run(repairActiveShape)}>Repair B-rep</button>
       <button className="secondary-button" disabled={busy||!activeShape()||!info?.valid} onClick={()=>void downloadStep()}>Export STEP</button>
       <button className="secondary-button" disabled={busy||!activeShape()||!info?.valid} onClick={()=>void downloadStl()}>Export STL</button>
       <label className="secondary-button" style={{cursor:'pointer'}}>Import STL<input ref={stlFileRef} type="file" accept=".stl,model/stl,application/sla" hidden disabled={busy} onChange={event=>{void importStlFile(event.target.files?.[0]);event.currentTarget.value='';}}/></label>
