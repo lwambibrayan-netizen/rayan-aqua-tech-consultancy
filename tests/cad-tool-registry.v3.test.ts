@@ -99,6 +99,7 @@ describe('AquaCAD Workspace Shell V3 command bridge', () => {
   it('routes STL import and export through the OpenCascade 3D workbench', () => {
     const workbench = readFileSync(new URL('../OcctKernelWorkbench.tsx', import.meta.url), 'utf8');
     const kernel = readFileSync(new URL('../occt-kernel.ts', import.meta.url), 'utf8');
+    const panel = readFileSync(new URL('../Cad3DEnginePanel.tsx', import.meta.url), 'utf8');
     expect(workbench).toContain('createOcctPyramid');
     expect(workbench).toContain('createOcctWedge');
     expect(panel).toContain('pyramid|wedge');
