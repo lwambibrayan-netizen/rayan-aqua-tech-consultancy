@@ -1149,7 +1149,7 @@ function App() {
                     <span className="status-pill">{gisDoc ? 'Saved version ' + gisDoc.version : 'GIS draft'}</span>
                   </div>
                   <Suspense fallback={<EngineeringModuleLoading label="GIS workspace" />}>
-                   <GisEnginePanel projectId={activeProject.id} projectTitle={activeProject.title} initialData={gisDoc?.data} hydraulicNetwork={hydraulicDoc?.data?.network} hydraulicSimulation={hydraulicDoc?.data?.simulation} onSave={data => saveDocument('gis', data)} onSendToEpanet={openLinkedEpanet} />
+                   <GisEnginePanel projectId={activeProject.id} projectTitle={activeProject.title} initialData={gisDoc?.data} hydraulicNetwork={hydraulicDoc?.data?.network} hydraulicSimulation={hydraulicDoc?.data?.simulation} hydraulicVersion={hydraulicDoc?.version ?? 0} onSave={data => saveDocument('gis', data)} onSendToEpanet={openLinkedEpanet} />
                  </Suspense>
                 </>
               )}
