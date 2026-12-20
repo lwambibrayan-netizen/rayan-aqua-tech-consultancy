@@ -61,12 +61,12 @@ export function buildHydraulicGisTopology(
     return { feature, coordinate: [Number(coordinates[0]), Number(coordinates[1])], local: toLocal(coordinates, latitudeOrigin) };
   }).filter(row => Number.isFinite(row.coordinate[0]) && Number.isFinite(row.coordinate[1]));
   const projected = lineFeatures.map((feature, index) => {
-    const coordinates = feature.geometry?.coordinates || feature.coordinates || [];
-    const local = coordinates.map(c => toLocal(c, latitudeOrigin));
+    const coordinates = (feature.geometry?.coordinates || feature.coordinates || []) as number[][];
+    const local: XY[] = coordinates.map((c: number[]) => toLocal(c, latitudeOrigin));
     const cumulative = [0];
     for (let i = 1; i < local.length; i++) cumulative.push(cumulative[i - 1] + distance(local[i - 1], local[i]));
     return { feature, index, coordinates, local, cumulative, breaks: [] as Break[] };
-  }).filter(row => row.local.length >= 2 && row.local.every(p => Number.isFinite(p.x) && Number.isFinite(p.y)));
+  }).filter(row => row.local.length >= 2 && row.local.every((p: XY) => Number.isFinite(p.x) && Number.isFinite(p.y)));
   const intersections: XY[] = [];
   for (let i = 0; i < projected.length; i++) {
     for (let j = i + 1; j < projected.length; j++) {
