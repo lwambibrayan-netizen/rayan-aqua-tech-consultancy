@@ -7,18 +7,19 @@ import {
   importOcctStep, importOcctStl, inspectOcctShape, releaseOcctShape, repairOcctShape,
   filletOcctShape, chamferOcctShape, shellOcctShape, offsetOcctShape, thickenOcctShape, draftOcctShape,
   linearPatternOcctShape, circularPatternOcctShape, loftOcctShapes, sweepOcctShapes,
-  tessellateOcctShape, renderOcctTechnicalDrawing, rebuildOcctFeatureGraph, type KernelShapeInfo,
+  tessellateOcctShape, createOcctWaterNetworkShape, renderOcctTechnicalDrawing, rebuildOcctFeatureGraph, type KernelShapeInfo,
 } from './occt-kernel';
+import type { WaterCadDocument } from './water-cad';
 import { addOcctAssemblyComponent, addOcctModelConstraint, appendOcctFeature, createOcctParametricDocument, resolveOcctAssemblyTransforms, solveOcctParameterConstraints, updateOcctFeature, type OcctFeature, type OcctFeatureOperation, type OcctParametricDocument } from './occt-parametric-model';
 
 export type SavedOcctModels = Readonly<{a:string|null;b:string|null;active:'a'|'b';technicalDrawingSvg?:string;parametricDocument?:OcctParametricDocument;featureModelIds?:{a:string|null;b:string|null}}>;
-type Props = { initialModels?:SavedOcctModels|null; onModelsChange?:(models:SavedOcctModels)=>void; commandRequest?:{name:string;token:number}|null };
+type Props = { initialModels?:SavedOcctModels|null; onModelsChange?:(models:SavedOcctModels)=>void; commandRequest?:{name:string;token:number}|null; waterCad?:WaterCadDocument|null };
 
-export default function OcctKernelWorkbench({initialModels,onModelsChange,commandRequest}:Props) {
+export default function OcctKernelWorkbench({initialModels,onModelsChange,commandRequest,waterCad}:Props) {
   const hostRef=useRef<HTMLDivElement>(null),sceneRef=useRef<THREE.Scene|null>(null),stepFileRef=useRef<HTMLInputElement>(null),stlFileRef=useRef<HTMLInputElement>(null);
-  const activeMeshRef=useRef<THREE.Mesh|null>(null),lastRestoredRef=useRef('');
+  const activeMeshRef=useRef<THREE.Mesh|null>(null),waterMeshRef=useRef<THREE.Mesh|null>(null),lastRestoredRef=useRef('');
   const [shapeA,setShapeA]=useState<ShapeHandle|null>(null),[shapeB,setShapeB]=useState<ShapeHandle|null>(null);
-  const [active,setActive]=useState<'a'|'b'>('a'),[mesh,setMesh]=useState<Mesh|null>(null);
+  const [active,setActive]=useState<'a'|'b'>('a'),[mesh,setMesh]=useState<Mesh|null>(null),[waterMesh,setWaterMesh]=useState<Mesh|null>(null);
   const [info,setInfo]=useState<KernelShapeInfo|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState('OpenCascade B-rep kernel is ready to initialize on demand.');
   const [technicalDrawingSvg,setTechnicalDrawingSvg]=useState(initialModels?.technicalDrawingSvg??'');
   const [parametricDocument,setParametricDocument]=useState<OcctParametricDocument>(initialModels?.parametricDocument??createOcctParametricDocument());
@@ -493,6 +494,36 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     const material=new THREE.MeshStandardMaterial({color:'#238b82',metalness:0.12,roughness:0.55,side:THREE.DoubleSide});
     const rendered=new THREE.Mesh(geometry,material);scene.add(rendered);activeMeshRef.current=rendered;
   },[mesh]);
+  useEffect(()=>{
+    let cancelled=false;
+    setWaterMesh(null);
+    if(!waterCad?.components?.length)return;
+    void (async()=>{
+      let shape:ShapeHandle|null=null;
+      try{
+        shape=await createOcctWaterNetworkShape(waterCad);
+        if(cancelled||!shape)return;
+        const rendered=await tessellateOcctShape(shape,{linearDeflection:0.02,angularDeflection:0.15});
+        if(!cancelled)setWaterMesh(rendered);
+      }catch(error){
+        if(!cancelled)setMessage(error instanceof Error?'OCCT water-network solid preview failed: '+error.message:'OCCT water-network solid preview failed.');
+      }finally{
+        if(shape)await releaseOcctShape(shape).catch(()=>undefined);
+      }
+    })();
+    return ()=>{cancelled=true;};
+  },[waterCad]);
+  useEffect(()=>{
+    const scene=sceneRef.current;if(!scene)return;
+    if(waterMeshRef.current){scene.remove(waterMeshRef.current);waterMeshRef.current.geometry.dispose();(waterMeshRef.current.material as THREE.Material).dispose();waterMeshRef.current=null;}
+    if(!waterMesh)return;
+    const geometry=new THREE.BufferGeometry();
+    geometry.setAttribute('position',new THREE.BufferAttribute(waterMesh.positions,3));
+    geometry.setAttribute('normal',new THREE.BufferAttribute(waterMesh.normals,3));
+    geometry.setIndex(new THREE.BufferAttribute(waterMesh.indices,1));geometry.computeBoundingSphere();
+    const material=new THREE.MeshStandardMaterial({color:'#287b9a',metalness:0.08,roughness:0.62,side:THREE.DoubleSide});
+    const rendered=new THREE.Mesh(geometry,material);scene.add(rendered);waterMeshRef.current=rendered;
+  },[waterMesh]);
   useEffect(()=>{
     if(signature===lastRestoredRef.current)return;
     let cancelled=false;
