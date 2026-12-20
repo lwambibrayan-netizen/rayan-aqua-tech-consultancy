@@ -541,7 +541,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       const definitionId=definition?.id??'block-definition-'+name.toLowerCase().replace(/[^a-z0-9_-]/g,'-');
       const instanceId='block-instance-'+crypto.randomUUID(),inserted=source.map(shape=>({...transformBlockShape(shape,{x:0,y:0},insertion,scale,rotation),blockDefinitionId:definitionId,blockInstanceId:instanceId,blockName:name}));
       const nativeDefinition=definition??{id:definitionId,name,basePoint:{x:0,y:0,z:0},entityIds:source.map(shape=>shape.id),attributeDefinitions:[]};
-      documentStoreRef.current={...documentStoreRef.current,parity:{...parity,blockDefinitions:{...parity.blockDefinitions,[definitionId]:nativeDefinition},blockInstances:{...parity.blockInstances,[instanceId]:{id:instanceId,definitionId,insertion:{x:insertion.x,y:insertion.y,z:0},scale:{x:scale,y:scale,z:1},rotation:rotation*Math.PI/180,attributes:Object.fromEntries((nativeDefinition.attributeDefinitions??[]).map(attribute=>[attribute.tag,attribute.defaultValue??'']))}}}}};
+      documentStoreRef.current={...documentStoreRef.current,parity:{...parity,blockDefinitions:{...parity.blockDefinitions,[definitionId]:nativeDefinition},blockInstances:{...parity.blockInstances,[instanceId]:{id:instanceId,definitionId,insertion:{x:insertion.x,y:insertion.y,z:0},scale:{x:scale,y:scale,z:1},rotation:rotation*Math.PI/180,attributes:Object.fromEntries((nativeDefinition.attributeDefinitions??[]).map(attribute=>[attribute.tag,attribute.defaultValue??'']))}}}};
       publish([...shapesRef.current,...inserted]);
       onSave(documentStoreRef.current);
       setStatus('Inserted native block instance '+name+' ('+inserted.length+' display entities).');
