@@ -21,7 +21,7 @@ import { convertCadInputToMetres } from './cad-command-input';
 import { createDefaultCadPaperLayout, renderCadLayoutSvg, renderCadLayoutPdf, type CadPlotEntity } from './occt-cad-plotting';
 import { fitViewportScale } from './cad-paper-space';
 import { upsertPaperLayout, createPlotSettings, DEFAULT_CAD_DIMENSION_STYLE, DEFAULT_CAD_UNITS_SETTINGS, DEFAULT_CAD_DRAFTING_SETTINGS, attachExternalReference, detachExternalReference, setExternalReferenceState, removePaperLayout, solveCadConstraints, type CadConstraint, type CadConstraintPoint, type CadXref, type CadPaperLayout } from './occt-cad-document-services';
-type Shape = { id: string; type: 'line' | 'polyline' | 'rect' | 'circle'; points: Occt2DPoint[]; radius?: number; bulges?: number[]; ellipse?: {center:Occt2DPoint;majorRadius:number;minorRadius:number;rotationRad:number}; layer: string; closed?: boolean; annotation?: {kind:'text'|'dimension'|'leader';text:string;height:number;rotation?:number}; hatch?:{pattern:'ANSI31'|'ANSI32'|'ANSI33'|'SOLID';scale:number;angle:number}; };
+type Shape = { id: string; type: 'line' | 'polyline' | 'rect' | 'circle'; blockDefinitionId?:string; blockInstanceId?:string; blockName?:string; points: Occt2DPoint[]; radius?: number; bulges?: number[]; ellipse?: {center:Occt2DPoint;majorRadius:number;minorRadius:number;rotationRad:number}; layer: string; closed?: boolean; annotation?: {kind:'text'|'dimension'|'leader';text:string;height:number;rotation?:number}; hatch?:{pattern:'ANSI31'|'ANSI32'|'ANSI33'|'SOLID';scale:number;angle:number}; };
 
 type Props = {
   targetWindow: Window;
@@ -522,7 +522,9 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       if(!name||!source.length){setStatus('BLOCK requires a name and at least one selected drawing entity.');return true;}
       const copy=source.map(shape=>transformBlockShape(shape,base,{x:0,y:0},1,0));
       blocksRef.current[name]=copy;
-      documentStoreRef.current={...documentStoreRef.current,blocks:Object.fromEntries(Object.entries(blocksRef.current).map(([blockName,entities])=>[blockName,entities.map(entity=>({...entity,points:[...entity.points]}))]))};
+      const parity=documentStoreRef.current.parity??EMPTY_OCCT_CAD_PARITY_DATA,existingDefinition=Object.values(parity.blockDefinitions).find(item=>item.name.toLowerCase()===name.toLowerCase()),definitionId=existingDefinition?.id??'block-definition-'+crypto.randomUUID();
+      const definition={id:definitionId,name,basePoint:{x:base.x,y:base.y,z:0},entityIds:copy.map(entity=>entity.id),attributeDefinitions:existingDefinition?.attributeDefinitions??[]};
+      documentStoreRef.current={...documentStoreRef.current,blocks:Object.fromEntries(Object.entries(blocksRef.current).map(([blockName,entities])=>[blockName,entities.map(entity=>({...entity,points:[...entity.points]}))])),parity:{...parity,blockDefinitions:{...parity.blockDefinitions,[definitionId]:definition}}};
       targetWindow.parent.postMessage({type:'AQUACAD_BLOCK_CREATE',name},window.location.origin);
       setStatus('Block definition '+name+' created with '+copy.length+' editable entities.');
       return true;
@@ -535,9 +537,14 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         setStatus('Requested saved project block '+name+' for insertion.');return true;
       }
       if(!Number.isFinite(scale)||scale<=0||!Number.isFinite(rotation)){setStatus('INSERT requires a positive scale and finite rotation.');return true;}
-      const inserted=source.map(shape=>transformBlockShape(shape,{x:0,y:0},insertion,scale,rotation));
+      const parity=documentStoreRef.current.parity??EMPTY_OCCT_CAD_PARITY_DATA,definition=Object.values(parity.blockDefinitions).find(item=>item.name.toLowerCase()===name.toLowerCase());
+      const definitionId=definition?.id??'block-definition-'+name.toLowerCase().replace(/[^a-z0-9_-]/g,'-');
+      const instanceId='block-instance-'+crypto.randomUUID(),inserted=source.map(shape=>({...transformBlockShape(shape,{x:0,y:0},insertion,scale,rotation),blockDefinitionId:definitionId,blockInstanceId:instanceId,blockName:name}));
+      const nativeDefinition=definition??{id:definitionId,name,basePoint:{x:0,y:0,z:0},entityIds:source.map(shape=>shape.id),attributeDefinitions:[]};
+      documentStoreRef.current={...documentStoreRef.current,parity:{...parity,blockDefinitions:{...parity.blockDefinitions,[definitionId]:nativeDefinition},blockInstances:{...parity.blockInstances,[instanceId]:{id:instanceId,definitionId,insertion:{x:insertion.x,y:insertion.y,z:0},scale:{x:scale,y:scale,z:1},rotation:rotation*Math.PI/180,attributes:{}}}}};
       publish([...shapesRef.current,...inserted]);
-      setStatus('Inserted block '+name+' ('+inserted.length+' entities).');
+      onSave(documentStoreRef.current);
+      setStatus('Inserted native block instance '+name+' ('+inserted.length+' display entities).');
       return true;
     }
     if (result.commandId === 'line') {
