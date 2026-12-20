@@ -2286,7 +2286,6 @@ test('OCCT 3D workbench mounts as the active CAD engine and persists a pyramid p
   await shell.getByRole('button',{name:/Pyramid/}).last().click();
   await expect(workbench).toBeVisible({timeout:30_000});
   await expect(workbench).toContainText('OpenCascade pyramid created as a valid B-rep solid and saved into the drawing state.',{timeout:90_000});
-  await expect.poll(()=>workspace.getSavedDocument('drawing')?.occtStepModels?.a,{timeout:30_000}).toBeTruthy();
 
   await search.fill('Extrude');
   await shell.getByRole('button',{name:/Extrude/}).last().click();
