@@ -202,6 +202,73 @@ export async function revolveOcctShape(shape:ShapeHandle,point:{x:number;y:numbe
   if(Math.hypot(direction.x,direction.y,direction.z)<=1e-12||angleRadians===0||Math.abs(angleRadians)>Math.PI*2)throw new Error('Revolution requires a non-zero axis and an angle no greater than one full turn.');
   return (await getOcctWorker()).kernel.revolve(shape,{point:{x:toKernelLength(point.x),y:toKernelLength(point.y),z:toKernelLength(point.z)},direction},angleRadians);
 }
+async function selectOcctSubShapes(shape:ShapeHandle,type:'edge'|'face',indices:number[]):Promise<{all:ShapeHandle[];selected:ShapeHandle[]}> {
+  const all=await getOcctSubShapes(shape,type);
+  const requested=indices.length?indices:[0];
+  if(!requested.every(index=>Number.isInteger(index)&&index>=0&&index<all.length)){
+    await Promise.all(all.map(item=>releaseOcctShape(item).catch(()=>undefined)));
+    throw new Error('Selected OCCT '+type+' indices are outside the current model topology.');
+  }
+  return {all,selected:requested.map(index=>all[index])};
+}
+export async function filletOcctShape(shape:ShapeHandle,edgeIndices:number[],radiusM:number):Promise<ShapeHandle> {
+  positiveFinite(radiusM,'Fillet radius');
+  const worker=await getOcctWorker(),{all,selected}=await selectOcctSubShapes(shape,'edge',edgeIndices);
+  try{return await worker.kernel.fillet(shape,selected,toKernelLength(radiusM));}
+  finally{await Promise.all(all.map(edge=>releaseOcctShape(edge).catch(()=>undefined)));}
+}
+export async function chamferOcctShape(shape:ShapeHandle,edgeIndices:number[],distanceM:number):Promise<ShapeHandle> {
+  positiveFinite(distanceM,'Chamfer distance');
+  const worker=await getOcctWorker(),{all,selected}=await selectOcctSubShapes(shape,'edge',edgeIndices);
+  try{return await worker.kernel.chamfer(shape,selected,toKernelLength(distanceM));}
+  finally{await Promise.all(all.map(edge=>releaseOcctShape(edge).catch(()=>undefined)));}
+}
+export async function shellOcctShape(shape:ShapeHandle,faceIndices:number[],thicknessM:number):Promise<ShapeHandle> {
+  positiveFinite(thicknessM,'Shell thickness');
+  const worker=await getOcctWorker(),{all,selected}=await selectOcctSubShapes(shape,'face',faceIndices);
+  try{return await worker.kernel.shell(shape,selected,toKernelLength(thicknessM),1e-6);}
+  finally{await Promise.all(all.map(face=>releaseOcctShape(face).catch(()=>undefined)));}
+}
+export async function offsetOcctShape(shape:ShapeHandle,distanceM:number):Promise<ShapeHandle> {
+  if(!Number.isFinite(distanceM)||Math.abs(distanceM)<=1e-9)throw new Error('Offset distance must be finite and non-zero.');
+  return (await getOcctWorker()).kernel.offset(shape,toKernelLength(distanceM),1e-6);
+}
+export async function thickenOcctShape(shape:ShapeHandle,thicknessM:number):Promise<ShapeHandle> {
+  positiveFinite(thicknessM,'Thicken distance');
+  return (await getOcctWorker()).kernel.thicken(shape,toKernelLength(thicknessM),1e-6);
+}
+export async function draftOcctShape(shape:ShapeHandle,faceIndices:number[],angleRad:number,direction:{x:number;y:number;z:number}):Promise<ShapeHandle> {
+  if(!Number.isFinite(angleRad)||Math.abs(angleRad)<=1e-9||![direction.x,direction.y,direction.z].every(Number.isFinite)||Math.hypot(direction.x,direction.y,direction.z)<=1e-9)throw new Error('Draft requires a finite non-zero angle and pull direction.');
+  const worker=await getOcctWorker(),{all,selected}=await selectOcctSubShapes(shape,'face',faceIndices);
+  try{return await worker.kernel.draft(shape,selected,angleRad,direction);}
+  finally{await Promise.all(all.map(face=>releaseOcctShape(face).catch(()=>undefined)));}
+}
+export async function linearPatternOcctShape(shape:ShapeHandle,direction:{x:number;y:number;z:number},spacingM:number,count:number):Promise<ShapeHandle> {
+  if(![direction.x,direction.y,direction.z,spacingM].every(Number.isFinite)||Math.hypot(direction.x,direction.y,direction.z)<=1e-9||spacingM<=0||!Number.isInteger(count)||count<2||count>1000)throw new Error('Linear pattern requires a direction, positive spacing and an integer count from 2 to 1000.');
+  return (await getOcctWorker()).kernel.linearPattern(shape,direction,toKernelLength(spacingM),count);
+}
+export async function circularPatternOcctShape(shape:ShapeHandle,center:{x:number;y:number;z:number},axis:{x:number;y:number;z:number},angleRad:number,count:number):Promise<ShapeHandle> {
+  if(![center.x,center.y,center.z,axis.x,axis.y,axis.z,angleRad].every(Number.isFinite)||Math.hypot(axis.x,axis.y,axis.z)<=1e-9||Math.abs(angleRad)<=1e-9||!Number.isInteger(count)||count<2||count>1000)throw new Error('Circular pattern requires a finite centre, axis, non-zero angle and an integer count from 2 to 1000.');
+  const scale=toKernelLength;
+  return (await getOcctWorker()).kernel.circularPattern(shape,{x:scale(center.x),y:scale(center.y),z:scale(center.z)},axis,angleRad,count);
+}
+async function firstOcctWire(shape:ShapeHandle,label:string):Promise<{all:ShapeHandle[];wire:ShapeHandle}> {
+  const worker=await getOcctWorker();
+  if(await worker.kernel.isWire(shape))return {all:[],wire:shape};
+  const all=await getOcctSubShapes(shape,'wire');
+  if(!all.length)throw new Error(label+' must contain at least one OCCT wire profile.');
+  return {all,wire:all[0]};
+}
+export async function loftOcctShapes(first:ShapeHandle,second:ShapeHandle,ruled=false):Promise<ShapeHandle> {
+  const [a,b]=await Promise.all([firstOcctWire(first,'Loft first profile'),firstOcctWire(second,'Loft second profile')]);
+  try{return await (await getOcctWorker()).kernel.loft([a.wire,b.wire],true,ruled);}
+  finally{await Promise.all([...a.all,...b.all].map(wire=>releaseOcctShape(wire).catch(()=>undefined)));}
+}
+export async function sweepOcctShapes(profile:ShapeHandle,spine:ShapeHandle):Promise<ShapeHandle> {
+  const [a,b]=await Promise.all([firstOcctWire(profile,'Sweep profile'),firstOcctWire(spine,'Sweep path')]);
+  try{return await (await getOcctWorker()).kernel.sweep(a.wire,b.wire);}
+  finally{await Promise.all([...a.all,...b.all].map(wire=>releaseOcctShape(wire).catch(()=>undefined)));}
+}
 export async function repairOcctShape(shape:ShapeHandle):Promise<ShapeHandle> {
   return (await getOcctWorker()).kernel.fixShape(shape);
 }
