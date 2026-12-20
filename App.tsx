@@ -448,7 +448,18 @@ function App() {
       );
       const document = response.data.document;
       if (kind === 'hydraulic') setHydraulicDoc(document);
-      if (kind === 'gis') setGisDoc(document);
+      if (kind === 'gis') {
+        setGisDoc(document);
+        const gisData = data as any;
+        const savedFeatures = gisData?.featureCollection?.features;
+        // A GIS-originated save becomes the next EPANET import payload. Do not
+        // loop when GIS is merely persisting a network that EPANET just updated.
+        if (!gisData?.synchronizedFromEpanet && Array.isArray(savedFeatures) && savedFeatures.length) {
+          setPendingGisFeatures(savedFeatures);
+          setPendingGisMetadata(gisData?.epanetMetadata || null);
+          setGisImportToken(value => value + 1);
+        }
+      }
       if (kind === 'boq') setBoqDoc(document);
       if (kind === 'report') setReportDoc(document);
       if (kind === 'calculations') setCalculationDoc(document);
