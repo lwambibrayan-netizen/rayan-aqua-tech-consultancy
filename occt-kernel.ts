@@ -139,18 +139,18 @@ export async function createOcctWaterNetworkShape(document:WaterCadDocument):Pro
         if(component.kind==='chamber'){
           const length=Math.max(0.1,component.properties.chamberLengthM??1),width=Math.max(0.1,component.properties.chamberWidthM??1),depth=Math.max(0.1,component.properties.chamberDepthM??1);
           const shape=await api.makeBox(toKernelLength(length),toKernelLength(width),toKernelLength(depth));
-          const placed=await api.translate(shape,x-toKernelLength(length)/2,y-toKernelLength(width)/2,z-toKernelLength(depth)/2);
-          await releaseOcctShape(shape);parts.push(placed);
+          try{parts.push(await api.translate(shape,x-toKernelLength(length)/2,y-toKernelLength(width)/2,z-toKernelLength(depth)/2));}
+          finally{await releaseOcctShape(shape).catch(()=>undefined);}
         }else if(component.kind==='tank'||component.kind==='reservoir'){
           const radius=Math.max(0.1,(component.properties.tankDiameterM??1)/2);
           const height=Math.max(0.2,(component.properties.tankMaxLevelM??2)-(component.properties.tankMinLevelM??0));
           const shape=await api.makeCylinder(toKernelLength(radius),toKernelLength(height));
-          const placed=await api.translate(shape,x,y,z);
-          await releaseOcctShape(shape);parts.push(placed);
+          try{parts.push(await api.translate(shape,x,y,z));}
+          finally{await releaseOcctShape(shape).catch(()=>undefined);}
         }else{
           const shape=await api.makeSphere(toKernelLength(Math.max(0.05,radiusOf(component)*1.4)));
-          const placed=await api.translate(shape,x,y,z);
-          await releaseOcctShape(shape);parts.push(placed);
+          try{parts.push(await api.translate(shape,x,y,z));}
+          finally{await releaseOcctShape(shape).catch(()=>undefined);}
         }
       }
     }
