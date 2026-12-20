@@ -84,6 +84,11 @@ describe('AquaCAD Workspace Shell V3 command bridge', () => {
     expect(workbench).toContain('checkInterference');
     expect(workbench).toContain('repairActiveShape');
     expect(workbench).toContain('exportAssemblyBom');
+    for (const operation of ['createOcctPlanarSurface','convertOcctShellToSolid','sewOcctShapes','alignOcctShapeToOrigin','copyOcctShape']) {
+      expect(workbench).toContain(operation);
+    }
+    expect(panel).toContain("operation.includes('planar surface')?'planar-surface'");
+    expect(panel).toContain("operation.includes('convert to solid')?'convert-solid'");
     for (const operation of ['filletOcctShape','chamferOcctShape','shellOcctShape','offsetOcctShape','thickenOcctShape','draftOcctShape','linearPatternOcctShape','circularPatternOcctShape','loftOcctShapes','sweepOcctShapes']) {
       expect(workbench).toContain(operation);
     }
