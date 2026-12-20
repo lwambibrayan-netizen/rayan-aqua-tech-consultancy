@@ -449,7 +449,7 @@ function resolveOcctBlockInterop(store:Occt2DDocumentStore|undefined,fallbackDef
   entityIds:store.document.entities.filter(entity=>(entity as unknown as {blockInstanceId?:string}).blockInstanceId===xref.id).map(entity=>entity.id),
   insertion:{x:xref.insertion.x,y:xref.insertion.y},rotationDeg:xref.rotationDeg,scaleX:xref.scale.x,scaleY:xref.scale.y,
   visible:xref.visible,locked:xref.locked,source:xref.source,status:xref.status,revision:xref.revision,
- }) as CadBlockInstance[]);
+ }) as CadBlockInstance);
  return{
   definitions:[...fallbackDefinitions.filter(item=>!definitions.some(incoming=>incoming.id===item.id)&&!xrefDefinitions.some(incoming=>incoming.id===item.id)),...definitions,...xrefDefinitions],
   instances:[...fallbackInstances.filter(item=>!instances.some(incoming=>incoming.id===item.id)&&!xrefInstances.some(incoming=>incoming.id===item.id)),...instances,...xrefInstances],
