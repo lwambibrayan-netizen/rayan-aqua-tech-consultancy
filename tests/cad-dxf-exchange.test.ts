@@ -597,4 +597,21 @@ print(stream.getvalue(), end='')
     expect(roundTrip.shapes[0].hatch).toEqual({pattern:'ANSI32',scale:2,angle:30});
   });
 
+
+  it('imports edge-based HATCH boundaries and retains their native source record',()=>{
+    const source=['0','SECTION','2','ENTITIES','0','HATCH','8','FILL','2','ANSI31','70','0','71','0','91','1','92','0','93','4',
+      '72','1','10','0','20','0','11','4','21','0',
+      '72','1','10','4','20','0','11','4','21','4',
+      '72','1','10','4','20','4','11','0','21','4',
+      '72','1','10','0','20','4','11','0','21','0',
+      '97','0','75','0','76','1','41','1','52','0','78','1','53','45','43','0','44','0','45','0','46','0.1','79','0','98','0','0','ENDSEC','0','EOF'].join('\n');
+    const imported=importDraftingDxf(source);
+    expect(imported.shapes).toHaveLength(1);
+    expect(imported.shapes[0].closed).toBe(true);
+    expect(imported.shapes[0].points).toHaveLength(5);
+    expect(imported.shapes[0].hatch).toEqual({pattern:'ANSI31',scale:1,angle:0});
+    expect(imported.shapes[0].nativeRecord?.type).toBe('HATCH');
+    expect(imported.warnings).toEqual([]);
+  });
+
 });
