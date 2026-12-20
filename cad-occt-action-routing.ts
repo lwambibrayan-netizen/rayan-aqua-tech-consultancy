@@ -4,7 +4,7 @@
  * command rather than falling back to the legacy shell/React drawing handlers.
  */
 export function resolveOcctCadCommand(action: string, label = ''): string | null {
-  const name = label.trim().toUpperCase().replace(/\\s+/g, ' ');
+  const name = label.trim().toUpperCase().replace(/\s+/g, ' ');
   const direct: Record<string,string> = {
     'draw-line':'LINE','draw-polyline':'PLINE','draw-polygon':'POL',
     'draw-spline':'SPL','draw-rectangle':'RECTANG','draw-circle':'CIRCLE',
