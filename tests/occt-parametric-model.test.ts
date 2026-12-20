@@ -56,6 +56,15 @@ describe('OCCT parametric model document',()=>{
     document=appendOcctFeature(document,{...feature('HOLE','hole',['BASE']),parameters:{diameterM:0.05,depthM:0}});
     expect(validateOcctParametricDocument(document)).toEqual([]);
   });
+  it('validates OCCT defeature, healing, reverse and edge-modifier nodes',()=>{
+    let document=createOcctParametricDocument();
+    document=appendOcctFeature(document,feature('BASE','box'));
+    document=appendOcctFeature(document,{...feature('DEFEATURE','defeature',['BASE']),parameters:{faceIndicesCsv:'0'}});
+    document=appendOcctFeature(document,{...feature('VARIABLE','variable-fillet',['DEFEATURE']),parameters:{edgeIndicesCsv:'0',startRadiusM:0.05,endRadiusM:0.1}});
+    document=appendOcctFeature(document,{...feature('CHAMFER','chamfer-angle',['VARIABLE']),parameters:{edgeIndicesCsv:'0',distanceM:0.05,angleDeg:45}});
+    document=appendOcctFeature(document,feature('HEAL','heal',['CHAMFER']));
+    expect(validateOcctParametricDocument(document)).toEqual([]);
+  });
   it('accepts section as a persistent OCCT feature operation',()=>{
     const base=appendOcctFeature(createOcctParametricDocument(),feature('BASE','box'));
     const section=appendOcctFeature(base,{
