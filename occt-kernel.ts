@@ -271,6 +271,8 @@ export async function rebuildOcctFeatureGraph(document:OcctParametricDocument):P
         case 'cone': result=await createOcctCone(number(feature,'bottomRadiusM'),number(feature,'topRadiusM',0),number(feature,'heightM'));break;
         case 'torus': result=await createOcctTorus(number(feature,'majorRadiusM'),number(feature,'minorRadiusM'));break;
         case 'ellipsoid': result=await createOcctEllipsoid(number(feature,'radiusXM'),number(feature,'radiusYM'),number(feature,'radiusZM'));break;
+        case 'pyramid': result=await createOcctPyramid(number(feature,'widthM'),number(feature,'depthM'),number(feature,'heightM'));break;
+        case 'wedge': result=await createOcctWedge(number(feature,'widthM'),number(feature,'depthM'),number(feature,'heightM'));break;
         case 'import-step': result=await importOcctStep(text(feature,'stepData'));break;
         case 'import-stl': {
           const encoded=text(feature,'stlData');
