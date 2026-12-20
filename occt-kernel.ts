@@ -503,6 +503,7 @@ export async function rebuildOcctFeatureGraph(document:OcctParametricDocument):P
         case 'sew': result=await sewOcctShapes([inputs[0],inputs[1]]);break;
         case 'align': result=await alignOcctShapeToOrigin(inputs[0]);break;
         case 'copy': result=await copyOcctShape(inputs[0]);break;
+        case 'hole': result=await holeOcctShape(inputs[0],number(feature,'diameterM'),number(feature,'depthM',0));break;
         default: throw new Error('Unsupported OCCT feature operation '+String(feature.operation)+'.');
       }
       const info=await inspectOcctShape(result);
