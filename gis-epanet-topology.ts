@@ -69,6 +69,26 @@ export function buildHydraulicGisTopology(
     for (let i = 1; i < local.length; i++) cumulative.push(cumulative[i - 1] + distance(local[i - 1], local[i]));
     return { feature, index, coordinates, local, cumulative, breaks: [] as Break[] };
   }).filter(row => row.local.length >= 2 && row.local.every((p: XY) => Number.isFinite(p.x) && Number.isFinite(p.y)));
+  // Explicit hydraulic point features (reservoirs, tanks and junctions) are
+  // connection targets even when they sit in the middle of a digitized pipe.
+  // Project each point onto nearby pipe segments and add a split at that station.
+  // nodeAt() then reuses the mapped point ID, creating a true shared EPANET node.
+  for (const row of projected) {
+    for (const point of existing) {
+      for (let segment = 0; segment < row.local.length - 1; segment++) {
+        const a = row.local[segment], b = row.local[segment + 1];
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const spanSquared = dx * dx + dy * dy;
+        if (spanSquared <= 1e-12) continue;
+        const t = Math.max(0, Math.min(1, ((point.local.x - a.x) * dx + (point.local.y - a.y) * dy) / spanSquared));
+        const projectedPoint = interpolate(a, b, t);
+        if (distance(point.local, projectedPoint) > snapToleranceMeters) continue;
+        const station = row.cumulative[segment] + distance(a, projectedPoint);
+        row.breaks.push({ distance: station, coordinate: fromLocal(projectedPoint, latitudeOrigin) });
+      }
+    }
+  }
+
   const intersections: XY[] = [];
   for (let i = 0; i < projected.length; i++) {
     for (let j = i + 1; j < projected.length; j++) {
