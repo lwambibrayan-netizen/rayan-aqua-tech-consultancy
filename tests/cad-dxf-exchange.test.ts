@@ -556,6 +556,8 @@ print(stream.getvalue(), end='')
     const imported = importDraftingDxf(external);
     expect(imported.shapes).toHaveLength(1);
     expect(imported.shapes[0].type).toBe('polyline');
+    expect(imported.nativeDocument.entities[0]).toMatchObject({type:'ELLIPSE',layer:'WATER_MAIN'});
+    expect(imported.nativeDocument.entities[0].pairs).toContainEqual(['41','0']);
     expect(imported.shapes[0].ellipse).toMatchObject({
       center: { x: 125, y: 250 }, majorRadius: 40, minorRadius: 20,
     });

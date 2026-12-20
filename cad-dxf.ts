@@ -1,9 +1,45 @@
 import { resolveAssociativeAngularDimension, measureAngularDimension, type DraftAnnotation, type DraftingDocument, type DraftLayer } from './cad-drafting';
 export type DxfEngineeringData = Record<string, string | number | boolean | null>;
-export type DxfShape = { id: string; type: 'line'|'polyline'|'rect'|'circle'; points: {x:number;y:number}[]; radius?: number; bulges?: number[]; ellipse?: { center:{x:number;y:number}; majorRadius:number; minorRadius:number; rotationRad:number }; layer: string; engineeringData?: DxfEngineeringData; blockDefinitionId?: string; blockInstanceId?: string; blockName?: string; sourceEntityId?: string };
-export type DxfImportResult = { shapes: DxfShape[]; annotations: DraftAnnotation[]; layerNames: string[]; layers: DraftLayer[]; warnings: string[]; metresPerDrawingUnit: number | null; documentMetadata?: DxfEngineeringData };
+export type DxfNativeRecord = Readonly<{ handle?: string; type: string; layer: string; pairs: readonly (readonly [string,string])[] }>;
+export type DxfNativeBlock = Readonly<{ name: string; basePoint: Readonly<{x:number;y:number}>; flags: number; path?: string; records: readonly DxfNativeRecord[] }>;
+export type DxfNativeDocument = Readonly<{ version: 1; entities: readonly DxfNativeRecord[]; blocks: readonly DxfNativeBlock[] }>;
+export type DxfShape = { id: string; type: 'line'|'polyline'|'rect'|'circle'; points: {x:number;y:number}[]; radius?: number; bulges?: number[]; ellipse?: { center:{x:number;y:number}; majorRadius:number; minorRadius:number; rotationRad:number }; layer: string; engineeringData?: DxfEngineeringData; blockDefinitionId?: string; blockInstanceId?: string; blockName?: string; sourceEntityId?: string; nativeRecord?: DxfNativeRecord; nativeFingerprint?: string };
+export type DxfImportResult = { shapes: DxfShape[]; annotations: DraftAnnotation[]; layerNames: string[]; layers: DraftLayer[]; warnings: string[]; metresPerDrawingUnit: number | null; documentMetadata?: DxfEngineeringData; nativeDocument: DxfNativeDocument };
 type Pair = [string,string];
+
+function readNativeRecords(pairs: Pair[]): DxfNativeDocument {
+  const recordsIn = (items: Pair[]): DxfNativeRecord[] => splitEntities(items).filter(item => item.type !== 'ENDSEC' && item.type !== 'ENDBLK' && item.type !== 'SEQEND').map(item => ({
+    type: item.type, handle: item.values.find(([code]) => code === '5')?.[1],
+    layer: item.values.find(([code]) => code === '8')?.[1] || '0',
+    pairs: item.values.map(pair => [pair[0], pair[1]] as const),
+  }));
+  const sectionRange = (name: string): Pair[] => {
+    const start = pairs.findIndex((pair,index) => pair[0] === '2' && pair[1] === name && pairs[index-1]?.[0] === '0' && pairs[index-1]?.[1] === 'SECTION');
+    if (start < 0) return [];
+    const end = pairs.findIndex((pair,index) => index > start && pair[0] === '0' && pair[1] === 'ENDSEC');
+    return end < 0 ? [] : pairs.slice(start + 1, end);
+  };
+  const entities = recordsIn(sectionRange('ENTITIES'));
+  const blockRows = sectionRange('BLOCKS'), blocks: DxfNativeBlock[] = [];
+  for (let i = 0; i < blockRows.length;) {
+    if (blockRows[i][0] !== '0' || blockRows[i][1] !== 'BLOCK') { i++; continue; }
+    const header: Pair[] = []; i++;
+    while (i < blockRows.length && blockRows[i][0] !== '0') header.push(blockRows[i++]);
+    const body: Pair[] = [];
+    while (i < blockRows.length && !(blockRows[i][0] === '0' && blockRows[i][1] === 'ENDBLK')) body.push(blockRows[i++]);
+    if (i < blockRows.length) i++;
+    const name = header.find(([code]) => code === '2')?.[1] || header.find(([code]) => code === '3')?.[1] || '';
+    if (!name || name.startsWith('*')) continue;
+    blocks.push({ name, basePoint: {x:Number(header.find(([code])=>code==='10')?.[1]||0),y:Number(header.find(([code])=>code==='20')?.[1]||0)},
+      flags:Number(header.find(([code])=>code==='70')?.[1]||0), ...(header.find(([code])=>code==='1')?.[1]?{path:header.find(([code])=>code==='1')?.[1]}:{}), records:recordsIn(body) });
+  }
+  return { version:1, entities, blocks };
+}
+
 const fmt = (n:number) => Number.isFinite(n) ? String(Number(n.toPrecision(12))) : '0';
+function dxfShapeFingerprint(shape: Pick<DxfShape,'type'|'points'|'radius'|'bulges'|'ellipse'|'layer'>): string {
+  return JSON.stringify({type:shape.type,points:shape.points,radius:shape.radius,bulges:shape.bulges,ellipse:shape.ellipse,layer:shape.layer});
+}
 const entity = (kind:string, values:(string|number)[], handle:string) => {
   const subclasses:Record<string,string>={LINE:'AcDbLine',CIRCLE:'AcDbCircle',LWPOLYLINE:'AcDbPolyline',TEXT:'AcDbText'};
   const layerIndex=values.findIndex(value=>String(value)==='8');
@@ -217,8 +253,17 @@ export function exportDraftingDxf(shapes:DxfShape[], drafting:DraftingDocument, 
     return pairs;
   };
   const annotationGraphic=(kind:string,values:(string|number)[])=>out.push(...emitEntity(kind,values),...xdataPairs({__cadAnnotationGraphic:true}));
+  const emitPreservedNative=(record:DxfNativeRecord,sourceId:string)=>{
+    const handle=(nextEntityHandle++).toString(16).toUpperCase();
+    out.push('0',record.type,'5',handle,'100','AcDbEntity','8',record.layer||'0');
+    for(const [code,value] of record.pairs){if(code==='5'||code==='8')continue;out.push(code,value);}
+    out.push(...xdataPairs({__cadSourceEntityId:sourceId,__cadNativeEntityPreserved:true}));
+  };
   for(const [shapeIndex,shape] of shapes.entries()){
     const layer=shape.layer||'0';
+    if(shape.nativeRecord && shape.nativeFingerprint===dxfShapeFingerprint(shape) && ['SPLINE','ELLIPSE','HATCH'].includes(shape.nativeRecord.type)){
+      emitPreservedNative(shape.nativeRecord,shape.id); continue;
+    }
     const appendEngineeringXData=()=>{
       const metadata={...(shape.engineeringData||{}),...(shape.blockDefinitionId?{__cadBlockDefinitionId:shape.blockDefinitionId}:{}),...(shape.blockInstanceId?{__cadBlockInstanceId:shape.blockInstanceId}:{}),...(shape.blockName?{__cadBlockName:shape.blockName}:{}),__cadSourceEntityId:shape.id,...(shapeIndex===0&&documentMetadata?{__cadDocumentMetadata:JSON.stringify(documentMetadata)}:{})};
       if(!Object.keys(metadata).length)return;
@@ -294,6 +339,7 @@ export function importDraftingDxf(source:string, metresPerDrawingUnit?:number, s
   if(!Number.isFinite(scaleDenominator)||scaleDenominator<=0) throw new Error('Drawing scale denominator must be positive.');
   const warnings:string[]=[];
   const rawPairs=pairsOf(source);
+  const nativeDocument=readNativeRecords(rawPairs);
   const unitHeader=rawPairs.findIndex(pair=>pair[0]==='9'&&pair[1]==='$INSUNITS');
   const declaredUnits=unitHeader>=0?Number(rawPairs.slice(unitHeader+1).find(pair=>pair[0]==='70')?.[1]):0;
   const metresByInsunits:Record<number,number>={1:0.0254,2:0.3048,3:1609.344,4:0.001,5:0.01,6:1,7:1000,8:1e-6,9:0.0000254,10:0.9144,11:1e-10,12:1e-9,13:1e-6,14:0.1,15:10,16:100,17:1e9};
@@ -373,7 +419,7 @@ export function importDraftingDxf(source:string, metresPerDrawingUnit?:number, s
     } else if(current.type==='SPLINE') {
       const readPoints=(xCode:string,yCode:string)=>{const points:{x:number;y:number}[]=[];let x:number|null=null;for(const [code,value] of v){if(code===xCode)x=Number(value);else if(code===yCode&&x!==null){points.push({x,y:Number(value)});x=null;}}return points;};
       const points=readPoints('11','21').length>=2?readPoints('11','21'):readPoints('10','20');
-      if(points.length>=2){shapes.push({id,type:'polyline',points:sampleCatmullRom(points),layer});warnings.push('Converted SPLINE '+id+' to an editable sampled polyline; exact NURBS control data is not preserved.');}
+      if(points.length>=2){shapes.push({id,type:'polyline',points:sampleCatmullRom(points),layer});warnings.push('SPLINE '+id+' is sampled for OCCT display; its original control points, knots and weights are retained for lossless DXF re-export unless edited.');}
       else warnings.push('Skipped SPLINE without at least two usable fit/control points.');
     } else if(current.type==='ELLIPSE') {
       const center={x:num('10'),y:num('20')},mx=num('11'),my=num('21'),ratio=num('40'),start=num('41'),end=num('42')||Math.PI*2;
@@ -389,7 +435,7 @@ export function importDraftingDxf(source:string, metresPerDrawingUnit?:number, s
         const count=vertexStart>=0?Number(v[vertexStart][1]):0;
         const points:{x:number;y:number}[]=[];let x:number|null=null;
         if(count>1)for(let i=vertexStart+1;i<v.length&&points.length<count;i++){const [code,value]=v[i];if(code==='10')x=Number(value);else if(code==='20'&&x!==null){points.push({x,y:Number(value)});x=null;}}
-        if(points.length>=2){if(Number(v.find((p,i)=>i>pathIndex&&p[0]==='73')?.[1]||0)===1)points.push({...points[0]});shapes.push({id,type:'polyline',points,layer});warnings.push('Converted HATCH '+id+' to its boundary polyline only; hatch pattern and fill are not preserved.');}
+        if(points.length>=2){if(Number(v.find((p,i)=>i>pathIndex&&p[0]==='73')?.[1]||0)===1)points.push({...points[0]});shapes.push({id,type:'polyline',points,layer});warnings.push('HATCH '+id+' boundary is shown as OCCT geometry; original pattern, fill and boundary data are retained for lossless DXF re-export unless edited.');}
         else warnings.push('Skipped HATCH without a readable closed polyline boundary.');
       } else warnings.push('Skipped HATCH without a supported polyline boundary path.');
     } else if(current.type==='SOLID'||current.type==='TRACE'||current.type==='3DFACE') {
@@ -407,7 +453,17 @@ export function importDraftingDxf(source:string, metresPerDrawingUnit?:number, s
     } else if(current.type==='POINT') {
       shapes.push({id,type:'circle',points:[{x:num('10'),y:num('20')}],radius:0.03,layer});
     } else warnings.push('Skipped unsupported DXF entity '+current.type+'.');
-    if(shapes.length>importedShapeCount){const importedShape=shapes[shapes.length-1];if(blockDefinitionId)importedShape.blockDefinitionId=blockDefinitionId;if(blockInstanceId)importedShape.blockInstanceId=blockInstanceId;if(blockName)importedShape.blockName=blockName;if(sourceEntityId)importedShape.sourceEntityId=sourceEntityId;}
+    if(shapes.length>importedShapeCount){
+      const importedShape=shapes[shapes.length-1];
+      if(blockDefinitionId)importedShape.blockDefinitionId=blockDefinitionId;
+      if(blockInstanceId)importedShape.blockInstanceId=blockInstanceId;
+      if(blockName)importedShape.blockName=blockName;
+      if(sourceEntityId)importedShape.sourceEntityId=sourceEntityId;
+      const nativeRecord=nativeDocument.entities.find(record=>record.type===current?.type&&record.handle===get('5')&&JSON.stringify(record.pairs)===JSON.stringify(v));
+      if(nativeRecord && ['SPLINE','ELLIPSE','HATCH'].includes(nativeRecord.type)){
+        importedShape.nativeRecord=nativeRecord; importedShape.nativeFingerprint=dxfShapeFingerprint(importedShape);
+      }
+    }
     current=null;
   };
   for(let i=start+1;i<pairs.length;i++){
@@ -427,5 +483,5 @@ export function importDraftingDxf(source:string, metresPerDrawingUnit?:number, s
     delete metadataShape.engineeringData?.__cadDocumentMetadata;
     if(metadataShape.engineeringData&&!Object.keys(metadataShape.engineeringData).length)delete metadataShape.engineeringData;
   }
-  return {shapes,annotations,layerNames:[...layers],layers:importedLayers,warnings,metresPerDrawingUnit:detectedMetresPerDrawingUnit,...(documentMetadata?{documentMetadata}:{})};
+  return {shapes,annotations,layerNames:[...layers],layers:importedLayers,warnings,metresPerDrawingUnit:detectedMetresPerDrawingUnit,nativeDocument,...(documentMetadata?{documentMetadata}:{})};
 }
