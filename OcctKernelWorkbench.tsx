@@ -8,6 +8,7 @@ import {
   filletOcctShape, chamferOcctShape, shellOcctShape, offsetOcctShape, thickenOcctShape, draftOcctShape,
   linearPatternOcctShape, circularPatternOcctShape, loftOcctShapes, sweepOcctShapes,
   createOcctPlanarSurface, convertOcctShellToSolid, sewOcctShapes, alignOcctShapeToOrigin, copyOcctShape, holeOcctShape,
+  defeatureOcctShape, reverseOcctShape, simplifyOcctShape, healOcctSolid, removeOcctDegenerateEdges, variableFilletOcctShape, chamferAngleOcctShape,
   tessellateOcctShape, createOcctWaterNetworkShape, renderOcctTechnicalDrawing, rebuildOcctFeatureGraph, type KernelShapeInfo,
 } from './occt-kernel';
 import type { WaterCadDocument } from './water-cad';
@@ -48,6 +49,9 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
   const [patternCount,setPatternCount]=useState(3);
   const [patternAngleDeg,setPatternAngleDeg]=useState(360);
   const [holeDiameterM,setHoleDiameterM]=useState(0.05);
+  const [variableFilletStartM,setVariableFilletStartM]=useState(0.05);
+  const [variableFilletEndM,setVariableFilletEndM]=useState(0.1);
+  const [chamferAngleDeg,setChamferAngleDeg]=useState(45);
   const activeFeature=parametricDocument.features.find(feature=>feature.id===selectedFeatureId)??parametricDocument.features.find(feature=>feature.id===parametricDocument.activeFeatureId)??null;
   const signature=(initialModels?.a??'')+'\u0000'+(initialModels?.b??'')+'\u0000'+(initialModels?.active??'a');
 
@@ -147,11 +151,15 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     if(name==='loft'||name==='sweep'||name==='sew') { await appendTwoInputFeature(name,{}); return; }
     if(name==='planar-surface'||name==='convert-solid'||name==='align'||name==='copy') { await appendDerivedFeature(name,{}); return; }
     if(name==='hole') { await appendDerivedFeature('hole',{diameterM:holeDiameterM,depthM:0}); return; }
+    if(name==='defeature') { await appendDerivedFeature('defeature',{faceIndicesCsv}); return; }
+    if(name==='reverse'||name==='simplify'||name==='heal'||name==='remove-degenerate-edges') { await appendDerivedFeature(name,{}); return; }
+    if(name==='variable-fillet') { await appendDerivedFeature('variable-fillet',{edgeIndicesCsv,startRadiusM:variableFilletStartM,endRadiusM:variableFilletEndM}); return; }
+    if(name==='chamfer-angle') { await appendDerivedFeature('chamfer-angle',{edgeIndicesCsv,distanceM:chamferDistanceM,angleDeg:chamferAngleDeg}); return; }
     if(name==='insert-component') { await addSelectedFeatureToAssembly(); return; }
     if(name==='bom') { exportAssemblyBom(); return; }
     await makePrimitive(name);
   }
-  async function appendDerivedFeature(operation:'extrude'|'revolve'|'translate'|'rotate'|'scale'|'mirror'|'section'|'fillet'|'chamfer'|'shell'|'offset'|'thicken'|'draft'|'linear-pattern'|'circular-pattern'|'planar-surface'|'convert-solid'|'align'|'copy'|'hole',parameters:Record<string,number|string|boolean>) {
+  async function appendDerivedFeature(operation:'extrude'|'revolve'|'translate'|'rotate'|'scale'|'mirror'|'section'|'fillet'|'chamfer'|'shell'|'offset'|'thicken'|'draft'|'linear-pattern'|'circular-pattern'|'planar-surface'|'convert-solid'|'align'|'copy'|'hole'|'defeature'|'reverse'|'simplify'|'heal'|'remove-degenerate-edges'|'variable-fillet'|'chamfer-angle',parameters:Record<string,number|string|boolean>) {
     const source=activeShape();
     if(!source)throw new Error('Create or import a valid OCCT solid before running '+operation.toUpperCase()+'.');
     const modelIds={...featureModelIdsRef.current};
@@ -639,6 +647,16 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
       <button className="secondary-button" disabled={busy||!shapeA||!shapeB} onClick={()=>void run(()=>executeCommand('sew'))}>Knit / Stitch A + B</button>
       <label style={{display:'grid',gap:3,fontSize:10}}>Hole diameter (m)<input aria-label="OCCT hole diameter" type="number" min="0.000001" step="any" value={holeDiameterM} onChange={event=>setHoleDiameterM(Number(event.target.value))} style={{width:110}}/></label>
       <button className="secondary-button" disabled={busy||!activeShape()||!Number.isFinite(holeDiameterM)||holeDiameterM<=0} onClick={()=>void run(()=>executeCommand('hole'))}>Hole Wizard · Through Z</button>
+      <button className="secondary-button" disabled={busy||!activeShape()} onClick={()=>void run(()=>executeCommand('defeature'))}>Delete / Defeature Faces</button>
+      <button className="secondary-button" disabled={busy||!activeShape()} onClick={()=>void run(()=>executeCommand('reverse'))}>Reverse Solid</button>
+      <button className="secondary-button" disabled={busy||!activeShape()} onClick={()=>void run(()=>executeCommand('simplify'))}>Simplify / Clean</button>
+      <button className="secondary-button" disabled={busy||!activeShape()} onClick={()=>void run(()=>executeCommand('heal'))}>Heal Solid</button>
+      <button className="secondary-button" disabled={busy||!activeShape()} onClick={()=>void run(()=>executeCommand('remove-degenerate-edges'))}>Remove Degenerate Edges</button>
+      <label style={{display:'grid',gap:3,fontSize:10}}>Variable fillet start (m)<input aria-label="Variable fillet start radius" type="number" min="0.000001" step="any" value={variableFilletStartM} onChange={event=>setVariableFilletStartM(Number(event.target.value))} style={{width:110}}/></label>
+      <label style={{display:'grid',gap:3,fontSize:10}}>Variable fillet end (m)<input aria-label="Variable fillet end radius" type="number" min="0.000001" step="any" value={variableFilletEndM} onChange={event=>setVariableFilletEndM(Number(event.target.value))} style={{width:110}}/></label>
+      <button className="secondary-button" disabled={busy||!activeShape()||!Number.isFinite(variableFilletStartM)||variableFilletStartM<=0||!Number.isFinite(variableFilletEndM)||variableFilletEndM<=0} onClick={()=>void run(()=>executeCommand('variable-fillet'))}>Variable Fillet</button>
+      <label style={{display:'grid',gap:3,fontSize:10}}>Chamfer angle (°)<input aria-label="Chamfer angle" type="number" min="0.001" max="89.999" step="any" value={chamferAngleDeg} onChange={event=>setChamferAngleDeg(Number(event.target.value))} style={{width:100}}/></label>
+      <button className="secondary-button" disabled={busy||!activeShape()||!Number.isFinite(chamferAngleDeg)||chamferAngleDeg<=0||chamferAngleDeg>=90} onClick={()=>void run(()=>executeCommand('chamfer-angle'))}>Chamfer by Angle</button>
       <button className="secondary-button" disabled={busy||!activeShape()||!info?.valid} onClick={()=>void downloadStep()}>Export STEP</button>
       <button className="secondary-button" disabled={busy||!activeShape()||!info?.valid} onClick={()=>void downloadStl()}>Export STL</button>
       <label className="secondary-button" style={{cursor:'pointer'}}>Import STL<input ref={stlFileRef} type="file" accept=".stl,model/stl,application/sla" hidden disabled={busy} onChange={event=>{void importStlFile(event.target.files?.[0]);event.currentTarget.value='';}}/></label>
