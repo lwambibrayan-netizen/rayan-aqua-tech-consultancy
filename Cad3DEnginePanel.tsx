@@ -2660,7 +2660,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
     // The production 2D engine is OCCT. Route drafting commands into its
     // viewport-owned command interpreter; the legacy React SVG handlers below
     // are not connected to the active OCCT document.
-    if (cadEngineMode === 'occt' && view === '2d' && !hostDocumentAction) {
+    if (view === '2d' && !hostDocumentAction) {
       const label = toolLabel.trim().toUpperCase().replace(/\s+/g, ' ');
       if (action === 'open-annotate' && label === 'ANNOTATION TOOLS') {
         setRibbonTab('Annotate');
