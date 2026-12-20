@@ -32,6 +32,10 @@ describe('OCCT AutoCAD-reference semantic document data', () => {
     expect(restored.parity?.layouts[0].viewports[0].locked).toBe(true);
     expect(restored.parity?.recovery[0].checksum).toBe('sha256:abc');
   });
+  it('rejects duplicate block attribute tags and malformed saved layer states', () => {
+    expect(()=>validateOcctCadParityData({...parity,blockDefinitions:{pump:{...parity.blockDefinitions.pump,attributeDefinitions:[{tag:'TAG'},{tag:'tag'}]}}})).toThrow(/block definition/);
+    expect(()=>validateOcctCadParityData({...parity,layerStates:{bad:{name:'bad',layers:{WATER:{visible:'yes' as unknown as boolean,frozen:false,locked:false}}}}})).toThrow(/layer state/);
+  });
   it('validates persistent recovery snapshots and rejects corrupted drawing payloads', () => {
     const valid={...parity,recoverySnapshots:[{savedAt:'2026-12-20T00:00:00.000Z',revision:4,documentJson:JSON.stringify({document:{schemaVersion:1,entities:[]}}),checksum:'fnv1a:12345678'}]};
     expect(()=>validateOcctCadParityData(valid)).not.toThrow();

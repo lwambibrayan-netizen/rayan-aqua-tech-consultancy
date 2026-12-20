@@ -174,11 +174,11 @@ export function validateOcctCadParityData(data: OcctCadParityData): void {
   for (const [id, block] of Object.entries(data.blockDefinitions)) {
     if (!id || block.id !== id || !block.name.trim() || !point3(block.basePoint) ||
       new Set(block.entityIds).size !== block.entityIds.length ||
-      block.attributeDefinitions.some(attribute => !attribute.tag.trim())) throw new Error('Invalid reusable block definition: ' + id);
+      block.attributeDefinitions.some(attribute => !attribute.tag.trim()) || new Set(block.attributeDefinitions.map(attribute=>attribute.tag.toUpperCase())).size!==block.attributeDefinitions.length) throw new Error('Invalid reusable block definition: ' + id);
   }
   for (const [id, instance] of Object.entries(data.blockInstances)) {
     if (!id || instance.id !== id || !data.blockDefinitions[instance.definitionId] ||
-      !point3(instance.insertion) || !point3(instance.scale) || !finite([instance.rotation]) ||
+      !point3(instance.insertion) || !point3(instance.scale) || !finite([instance.rotation]) || Object.entries(instance.attributes).some(([tag,value])=>!tag.trim()||typeof value!=='string') ||
       [instance.scale.x, instance.scale.y, instance.scale.z].some(value => value === 0)) throw new Error('Invalid block instance: ' + id);
   }
   for (const [id, dimension] of Object.entries(data.dimensions)) {
@@ -189,6 +189,9 @@ export function validateOcctCadParityData(data: OcctCadParityData): void {
   for (const [id, xref] of Object.entries(data.xrefs)) {
     if (!id || xref.id !== id || !xref.path.trim() || !point3(xref.insertion) || !point3(xref.scale) ||
       !finite([xref.rotation])) throw new Error('Invalid external reference: ' + id);
+  }
+  for (const [name, state] of Object.entries(data.layerStates)) {
+    if (!name || state.name !== name || !state.layers || Object.entries(state.layers).some(([layerName,layer]) => !layerName.trim() || typeof layer.visible!=='boolean' || typeof layer.frozen!=='boolean' || typeof layer.locked!=='boolean' || (layer.color!==undefined && typeof layer.color!=='string') || (layer.plot!==undefined && typeof layer.plot!=='boolean') || (layer.lineWeight!==undefined && (!Number.isFinite(layer.lineWeight)||layer.lineWeight<0)))) throw new Error('Invalid saved layer state: '+name);
   }
   for (const [name, coordinateSystem] of Object.entries(data.ucs)) {
     if (!name || coordinateSystem.name !== name || !point3(coordinateSystem.origin) ||
