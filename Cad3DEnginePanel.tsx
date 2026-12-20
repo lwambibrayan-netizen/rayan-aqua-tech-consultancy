@@ -3063,10 +3063,10 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
       }
       case 'open-view': {
         const operation = toolLabel.trim().toLowerCase();
-        const primitive = operation.match(/\\b(box|cube|cylinder|sphere|cone|torus|ellipsoid)\\b/);
+        const primitive = operation.match(/\b(box|cube|cylinder|sphere|cone|torus|ellipsoid|pyramid|wedge)\b/);
         if (primitive) {
           const name=primitive[1]==='cube'?'box':primitive[1];
-          if(['box','cylinder','sphere','cone','torus','ellipsoid'].includes(name)) {
+          if(['box','cylinder','sphere','cone','torus','ellipsoid','pyramid','wedge'].includes(name)) {
             setRibbonTab('3D Modeling'); setView('3d');
             setOcctCommandRequest({name,token:++occtCommandCounter.current});
             setMessage('Creating '+name+' with the OpenCascade B-rep kernel. The model will be saved into this project drawing state.');
