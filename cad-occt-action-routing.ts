@@ -17,6 +17,8 @@ export function resolveOcctCadCommand(action: string, label = ''): string | null
   if (action === 'draw-polyline' && name === 'MULTILINE') return 'MLINE';
   if (action === 'draw-rectangle' && name === 'SLOT') return 'SLOT';
   if (action === 'draw-rectangle' && name === 'RECTANGULAR VIEWPORT') return null;
+  if (action === 'draw-circle' && name.includes('TAN TAN RADIUS')) return 'CIRCLE-TTR';
+  if (action === 'draw-circle' && name.includes('TAN TAN TAN')) return 'CIRCLE-TTT';
   if (action === 'draw-circle' && /TAN|TANGENT/.test(name)) return null;
   if (action === 'draw-arc') {
     if (name.includes('START CENTER END')) return 'ARC-SCE';
