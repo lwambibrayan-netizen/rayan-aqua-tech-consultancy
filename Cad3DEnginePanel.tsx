@@ -992,7 +992,11 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
     v3FrameRef.current?.contentWindow?.postMessage({ type: 'AQUACAD_ENGINE_STATUS', message }, window.location.origin);
   }, [message]);
 
+  const initialDataIdentity=projectId+':'+String(initialData?.drawingId??initialData?.documentId??(initialData?'loaded':'pending'));
+  const lastLoadedInitialDataIdentityRef=useRef<string|null>(null);
   useEffect(() => {
+    if(lastLoadedInitialDataIdentityRef.current===initialDataIdentity)return;
+    lastLoadedInitialDataIdentityRef.current=initialDataIdentity;
     setHistory(createHistory<Shape[]>(initialData?.shapes || []));
     if(!linkedEpanetInp.trim()) {
       setWaterCad(initialData?.waterCad ? { ...initialData.waterCad, horizontalCrs: initialData.waterCad.horizontalCrs ?? 'LOCAL_METRIC', horizontalUnits: initialData.waterCad.horizontalUnits ?? 'm' } : { schemaVersion: 1, units: 'm', verticalDatum: 'Project datum - confirm before design', horizontalCrs: 'LOCAL_METRIC', horizontalUnits: 'm' as const, components: [] });
@@ -1026,7 +1030,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
     setDraft([]);
     setSelectedShapeId('');
     setSelectedShapeIds([]);
-  }, [initialData]);
+  }, [initialData,initialDataIdentity]);
 
   const counts = useMemo(() => ({
     routes: shapes.filter(shape => shape.type === 'line' || shape.type === 'polyline').length,
