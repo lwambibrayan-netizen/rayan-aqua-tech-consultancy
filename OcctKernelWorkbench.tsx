@@ -5,10 +5,7 @@ import type { Mesh, ShapeHandle } from 'occt-wasm';
 import {
   combineOcctShapes, createOcctBox, createOcctCylinder, createOcctSphere, createOcctCone, createOcctTorus, createOcctEllipsoid, createOcctPyramid, createOcctWedge, exportOcctStep, exportOcctStl,
   importOcctStep, importOcctStl, inspectOcctShape, releaseOcctShape, repairOcctShape,
-  filletOcctShape, chamferOcctShape, shellOcctShape, offsetOcctShape, thickenOcctShape, draftOcctShape,
-  linearPatternOcctShape, circularPatternOcctShape, loftOcctShapes, sweepOcctShapes,
-  createOcctPlanarSurface, convertOcctShellToSolid, sewOcctShapes, alignOcctShapeToOrigin, copyOcctShape, holeOcctShape,
-  defeatureOcctShape, reverseOcctShape, simplifyOcctShape, healOcctSolid, removeOcctDegenerateEdges, variableFilletOcctShape, chamferAngleOcctShape,
+
   tessellateOcctShape, createOcctWaterNetworkShape, renderOcctTechnicalDrawing, rebuildOcctFeatureGraph, type KernelShapeInfo,
 } from './occt-kernel';
 import type { WaterCadDocument } from './water-cad';
