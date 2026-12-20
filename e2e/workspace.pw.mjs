@@ -1315,10 +1315,6 @@ test('OCCT endpoint object snap locks canvas-picked geometry to the exact source
   await expect(canvas).toBeVisible();
   await expect(viewport).toContainText('OCCT kernel ready',{timeout:90_000});
 
-  const baselinePixels=await canvas.evaluate(element=>{
-    const ctx=element.getContext('2d');
-    return ctx?Array.from(ctx.getImageData(0,0,element.width,element.height).data):[];
-  });
   // First segment establishes a known endpoint at the second canvas click.
   await command.fill('LINE');await command.press('Enter');
   await canvas.click({position:{x:120,y:120}});
@@ -1555,6 +1551,11 @@ test('OCCT circles accept radius and diameter input and repaint visibly on the d
   const dynamic=shell.getByLabel('Dynamic coordinate or polar input');
   await expect(canvas).toBeVisible();
   await expect(viewport).toContainText('OCCT kernel ready',{timeout:90_000});
+
+  const baselinePixels=await canvas.evaluate(element=>{
+    const ctx=element.getContext('2d');
+    return ctx?Array.from(ctx.getImageData(0,0,element.width,element.height).data):[];
+  });
 
   // Radius workflow: centre then a numeric radius.
   await command.fill('CIRCLE');await command.press('Enter');
