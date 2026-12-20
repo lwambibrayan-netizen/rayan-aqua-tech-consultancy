@@ -664,7 +664,8 @@ test('engineer opens a project and switches between drafting and 3D workspaces',
   await workspace.selectOption('Drafting & Annotation');
   await shell.getByRole('tab', { name: 'Home' }).click();
   await expect(shell.getByRole('button', { name: 'Line' }).first()).toBeVisible();
-  await expect(shell.locator('#cv')).toBeVisible();
+  await expect(shell.locator('#cv')).toBeHidden();
+  await expect(page.getByLabel('Open CASCADE 2D model space')).toBeVisible();
 });
 
 test('Piping and Aqua workspaces expose water-network design and hydraulic tools', async ({ page }) => {
