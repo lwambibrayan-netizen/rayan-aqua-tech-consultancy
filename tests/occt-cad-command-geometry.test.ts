@@ -101,6 +101,17 @@ describe('OCCT staged command geometry executor', () => {
     expect(()=>build('arc-sca',{start,center,angleDeg:360})).toThrow(/less than 360/);
   });
 
+  it('builds centre-defined ellipses and elliptical arcs with analytic metadata',()=>{
+    const ellipse=build('ellipse-center',{center:{x:0,y:0},majorRadius:2,minorRadius:1,rotationDeg:0})[0];
+    expect(ellipse.type).toBe('polyline');expect(ellipse.points).toHaveLength(192);
+    expect(ellipse.ellipse).toMatchObject({majorRadius:2,minorRadius:1,rotationRad:0});
+    const arc=build('ellipse-arc',{axisStart:{x:-2,y:0},axisEnd:{x:2,y:0},otherAxis:1,startAngleDeg:0,endAngleDeg:90})[0];
+    expect(arc.points).toHaveLength(49);
+    expect(arc.points[0].x).toBeCloseTo(2,8);expect(arc.points.at(-1)?.x).toBeCloseTo(0,8);expect(arc.points.at(-1)?.y).toBeCloseTo(1,8);
+    expect(arc.closed).toBe(false);
+    expect(()=>build('ellipse-center',{center:{x:0,y:0},majorRadius:1,minorRadius:2,rotationDeg:0})).toThrow(/cannot exceed/);
+  });
+
   it('creates a visible point marker from one location', () => {
     const marker = build('point', { location: { x: 2, y: 3 } });
     expect(marker).toHaveLength(2);
