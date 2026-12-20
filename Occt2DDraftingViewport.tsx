@@ -808,7 +808,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
 
 
     if(definition?.id==='ucs'){
-      const action=(args[0]||'LIST').toUpperCase(),name=args.slice(1).join(' ').trim(),parity={...EMPTY_OCCT_CAD_PARITY_DATA,...(documentStoreRef.current.parity??{})},systems=parity.ucs;
+      const action=(args[0]||'LIST').toUpperCase(),name=args.slice(1).join(' ').trim(),parity=documentStoreRef.current.parity??EMPTY_OCCT_CAD_PARITY_DATA,systems=parity.ucs;
       const persist=(ucs:typeof systems,activeUcs:string)=>{documentStoreRef.current={...documentStoreRef.current,parity:{...parity,ucs,activeUcs}};onSave(documentStoreRef.current);};
       if(action==='LIST'){setStatus('UCS: WORLD'+(Object.keys(systems).length?' · '+Object.keys(systems).join(' · '):''));return;}
       if(action==='WORLD'){persist(systems,'WORLD');setStatus('World UCS activated.');render();return;}
@@ -833,7 +833,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     }
     if(definition?.id==='layerstate'){
       const action=(args[0]||'LIST').toUpperCase(),name=args.slice(1).join(' ').trim();
-      const parity={...EMPTY_OCCT_CAD_PARITY_DATA,...(documentStoreRef.current.parity??{})},states=parity.layerStates??{};
+      const parity=documentStoreRef.current.parity??EMPTY_OCCT_CAD_PARITY_DATA,states=parity.layerStates;
       if(action==='LIST'){setStatus(Object.keys(states).length?'Layer states: '+Object.keys(states).join(' · '):'No saved layer states. Use LAYERSTATE SAVE name.');return;}
       if(action==='SAVE'){
         if(!name){setStatus('LAYERSTATE SAVE requires a state name.');return;}
@@ -1081,7 +1081,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
             blocksRef.current['__XREF__'+xref.id]=sourceShapes;
             const transformed=sourceShapes.map(shape=>transformXrefShape(shape,xref));
             const nextServices=attachExternalReference({...services,xrefs:services.xrefs.filter(item=>item.id!==xref.id)},xref);
-            documentStoreRef.current={...documentStoreRef.current,services:nextServices,...(imported?{parity:{...EMPTY_OCCT_CAD_PARITY_DATA,...(documentStoreRef.current.parity??{}),nativeDxf:{...(documentStoreRef.current.parity?.nativeDxf??{}),[xref.id]:imported.nativeDocument}}}:{})};
+            documentStoreRef.current={...documentStoreRef.current,services:nextServices,...(imported?{parity:{...(documentStoreRef.current.parity??EMPTY_OCCT_CAD_PARITY_DATA),nativeDxf:{...(documentStoreRef.current.parity?.nativeDxf??{}),[xref.id]:imported.nativeDocument}}}:{})};
             persistBlocks();
             publish([...shapesRef.current.filter(shape=>!shape.id.startsWith(xref.id+':')),...transformed]);
             for(const layer of imported?.layers??[])if(!layersRef.current[layer.name])layersRef.current[layer.name]={...defaultLayerStyle(),color:layer.color,lineType:layer.lineType as LayerStyle['lineType'],lineWeightMm:layer.lineWeightMm,visible:layer.visible,locked:layer.locked,plot:layer.plot};
