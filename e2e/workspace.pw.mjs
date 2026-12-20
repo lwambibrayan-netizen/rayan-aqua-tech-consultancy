@@ -1315,6 +1315,10 @@ test('OCCT endpoint object snap locks canvas-picked geometry to the exact source
   await expect(canvas).toBeVisible();
   await expect(viewport).toContainText('OCCT kernel ready',{timeout:90_000});
 
+  const baselinePixels=await canvas.evaluate(element=>{
+    const ctx=element.getContext('2d');
+    return ctx?Array.from(ctx.getImageData(0,0,element.width,element.height).data):[];
+  });
   // First segment establishes a known endpoint at the second canvas click.
   await command.fill('LINE');await command.press('Enter');
   await canvas.click({position:{x:120,y:120}});
@@ -1590,10 +1594,6 @@ test('OCCT circles accept radius and diameter input and repaint visibly on the d
   // stroke RGB value. Sub-pixel line weights are anti-aliased by Chromium, so
   // a correctly painted CAD stroke may not contain any pixel with the exact
   // layer colour even though it is visibly present.
-  const baselinePixels=await canvas.evaluate(element=>{
-    const ctx=element.getContext('2d');
-    return ctx?Array.from(ctx.getImageData(0,0,element.width,element.height).data):[];
-  });
   await expect.poll(()=>canvas.evaluate((element,baseline)=>{
     const ctx=element.getContext('2d');
     if(!ctx||baseline.length!==element.width*element.height*4)return 0;
