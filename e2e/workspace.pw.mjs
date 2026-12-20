@@ -2271,3 +2271,26 @@ test('EPANET Send to AquaCAD transfers network geometry, hydraulic properties an
   expect(workspace.getSavedDocument('drawing').hydraulicResults.nodes.length).toBeGreaterThan(0);
   expect(workspace.getSavedDocument('hydraulic').inp).toContain('[PIPES]');
 });
+
+test('OCCT 3D workbench mounts as the active CAD engine and persists a pyramid plus extrusion feature',async({page})=>{
+  test.setTimeout(240_000);
+  const workspace=await prepareWorkspace(page);
+  await page.goto('/?cadEngine=occt');
+  await page.getByRole('button',{name:/Projects/}).first().click();
+  await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
+  await page.getByRole('button',{name:/CAD & 3D workspace/}).click();
+  const shell=page.frameLocator('iframe[title="AquaCAD Unified Workspace"]');
+  const command=shell.locator('#ci');
+  const workbench=page.locator('[data-aquacad-3d-viewport="true"]');
+  await command.fill('Pyramid');await command.press('Enter');
+  await expect(workbench).toBeVisible({timeout:30_000});
+  await expect(workbench).toContainText('OpenCascade pyramid created as a valid B-rep solid and saved into the drawing state.',{timeout:90_000});
+  await expect.poll(()=>workspace.getSavedDocument('drawing')?.occtStepModels?.a,{timeout:30_000}).toBeTruthy();
+
+  await command.fill('Extrude');await command.press('Enter');
+  await expect(workbench).toContainText('OpenCascade EXTRUDE completed as a persistent parametric feature.',{timeout:90_000});
+  await command.fill('QSAVE');await command.press('Enter');
+  await expect.poll(()=>workspace.getSavedDocument('drawing')?.occtStepModels?.parametricDocument?.features?.length??0,{timeout:30_000}).toBe(2);
+  const saved=workspace.getSavedDocument('drawing')?.occtStepModels;
+  expect(saved?.parametricDocument?.features.map(feature=>feature.operation)).toEqual(['pyramid','extrude']);
+});
