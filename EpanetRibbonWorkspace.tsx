@@ -142,8 +142,10 @@ export default function EpanetRibbonWorkspace(props:Props){
  /* Remove instructional copy and trailing engine notes from the strip below the drawing.
     Drawing guidance stays out of the canvas-to-ribbon transition; all commands remain in the ribbon. */
  .ra-epanet-workspace .ra-epanet-engine [data-epanet-region="drawing"]>small{display:none!important}
- .ra-epanet-workspace .ra-epanet-engine>section:not([data-epanet-region="design-review"])>p,
+ .ra-epanet-workspace .ra-epanet-engine>section:not([data-epanet-region="design-review"])>p:not([role="alert"]):not([role="status"]),
  .ra-epanet-workspace .ra-epanet-engine>section:not([data-epanet-region="design-review"])>[data-epanet-region="file-message"]{display:none!important}
+ .ra-epanet-workspace .ra-epanet-engine>section:not([data-epanet-region="design-review"])>p[role="alert"],
+ .ra-epanet-workspace .ra-epanet-engine>section:not([data-epanet-region="design-review"])>p[role="status"]{display:block!important}
  .ra-epanet-workspace .ra-epanet-engine [data-epanet-region="drawing"]{margin:0!important;padding:0!important;border:0!important;border-radius:0!important}
  .ra-epanet-workspace .ra-epanet-engine [data-epanet-region="drawing"]>svg{margin:0!important}
  /* Tight EPANET vertical stack: drawing ends immediately above command/model/status bars. */
