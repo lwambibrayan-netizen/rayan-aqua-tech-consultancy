@@ -523,7 +523,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       const copy=source.map(shape=>transformBlockShape(shape,base,{x:0,y:0},1,0));
       blocksRef.current[name]=copy;
       const parity=documentStoreRef.current.parity??EMPTY_OCCT_CAD_PARITY_DATA,existingDefinition=Object.values(parity.blockDefinitions).find(item=>item.name.toLowerCase()===name.toLowerCase()),definitionId=existingDefinition?.id??'block-definition-'+crypto.randomUUID();
-      const definition={id:definitionId,name,basePoint:{x:base.x,y:base.y,z:0},entityIds:copy.map(entity=>entity.id),attributeDefinitions:existingDefinition?.attributeDefinitions??[]};
+      const definition={id:definitionId,name,basePoint:{x:0,y:0,z:0},entityIds:copy.map(entity=>entity.id),attributeDefinitions:existingDefinition?.attributeDefinitions??[]};
       documentStoreRef.current={...documentStoreRef.current,blocks:Object.fromEntries(Object.entries(blocksRef.current).map(([blockName,entities])=>[blockName,entities.map(entity=>({...entity,points:[...entity.points]}))])),parity:{...parity,blockDefinitions:{...parity.blockDefinitions,[definitionId]:definition}}};
       targetWindow.parent.postMessage({type:'AQUACAD_BLOCK_CREATE',name},window.location.origin);
       setStatus('Block definition '+name+' created with '+copy.length+' editable entities.');

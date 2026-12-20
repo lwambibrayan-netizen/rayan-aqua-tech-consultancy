@@ -77,6 +77,8 @@ print(stream.getvalue(), end='')
     });
     const imported = importDraftingDxf(ezdxfRoundTrip(exported));
     expect(imported.shapes[0].sourceEntityId).toBe('VALVE-ENTITY-01');
+    expect(imported.nativeDocument.entities.some(record=>record.type==='INSERT')).toBe(true);
+    expect(imported.nativeDocument.blocks.some(block=>block.name==='GATE_VALVE')).toBe(true);
     expect(imported.shapes[0].blockDefinitionId).toBe('BLOCK-VALVE');
     expect(imported.shapes[0].blockInstanceId).toBe('INSTANCE-01');
     expect(imported.shapes[0].blockName).toBe('GATE_VALVE');

@@ -272,7 +272,7 @@ export function exportDraftingDxf(shapes:DxfShape[], drafting:DraftingDocument, 
   for(const block of validBlockDefinitions.values()){
     out.push('0','BLOCK','5',(nextEntityHandle++).toString(16).toUpperCase(),'100','AcDbEntity','8','0','100','AcDbBlockBegin','2',block.name,'70','0','10',fmt(block.basePoint.x/metresPerDrawingUnit),'20',fmt(block.basePoint.y/metresPerDrawingUnit),'30','0');
     for(const item of block.entities){
-      const points=(item.points??[]).map(point=>({x:(point.x-block.basePoint.x)/metresPerDrawingUnit,y:(point.y-block.basePoint.y)/metresPerDrawingUnit})),layer=item.layer||'0';
+      const points=(item.points??[]).map(point=>({x:point.x/metresPerDrawingUnit,y:point.y/metresPerDrawingUnit})),layer=item.layer||'0';
       if(item.type==='line'&&points.length>=2)out.push(...emitEntity('LINE',['8',layer,'10',fmt(points[0].x),'20',fmt(points[0].y),'11',fmt(points[1].x),'21',fmt(points[1].y)]));
       else if(item.type==='circle'&&points.length>=1)out.push(...emitEntity('CIRCLE',['8',layer,'10',fmt(points[0].x),'20',fmt(points[0].y),'40',fmt((item.radius??0)/metresPerDrawingUnit)]));
       else if((item.type==='polyline'||item.type==='rect')&&points.length>=2){const closed=item.type==='rect'||(points.length>2&&Math.hypot(points[0].x-points[points.length-1].x,points[0].y-points[points.length-1].y)<1e-9);out.push(...emitEntity('LWPOLYLINE',['8',layer,'90',String(points.length),'70',closed?'1':'0']));points.forEach((point,index)=>out.push('10',fmt(point.x),'20',fmt(point.y),...(item.bulges?.[index]?[ '42',fmt(item.bulges[index]) ]:[])));}
@@ -283,7 +283,7 @@ export function exportDraftingDxf(shapes:DxfShape[], drafting:DraftingDocument, 
   const emitBlockInsert=(instance:ExportBlockInstance)=>{
     const block=validBlockDefinitions.get(instance.definitionId);if(!block)return;
     const layer=shapes.find(shape=>shape.blockInstanceId===instance.id)?.layer||'0';
-    const metadata={__cadBlockDefinitionId:block.id,__cadBlockInstanceId:instance.id,__cadBlockName:block.name,__cadSourceEntityIds:JSON.stringify(instance.entityIds??[])};
+    const metadata={__cadBlockDefinitionId:block.id,__cadBlockInstanceId:instance.id,__cadBlockName:block.name,__cadSourceEntityIds:instance.entityIds??[]};
     const values=['8',layer,'2',block.name,'10',fmt(instance.insertion.x/metresPerDrawingUnit),'20',fmt(instance.insertion.y/metresPerDrawingUnit),'30','0','41',fmt(instance.scaleX??1),'42',fmt(instance.scaleY??1),'43','1','50',fmt(instance.rotationDeg??0)];
     out.push(...emitEntity('INSERT',values),...xdataPairs(metadata));
   };
