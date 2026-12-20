@@ -2303,27 +2303,15 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     if (event.key === 'Escape') { commandSessionRef.current = null; editSessionRef.current = null; selectionDragRef.current = null; toolRef.current='select'; setTool('select'); setStatus('Command cancelled.'); render(); }
   };
 
-  // The OCCT viewport is portalled into the V3 shell's same-origin iframe.
-  // Capture pointer input at the iframe document, not only on the OCCT canvas:
-  // the shell's own #cv can remain the event target when its canvas and the
-  // portalled viewport overlap. Document capture gives both surfaces one input
-  // route and prevents the shell's legacy forwarding handler from swallowing
-  // the click before the OCCT command session receives it.
+  // OCCT is the sole drawing surface inside the V3 workspace. The legacy
+  // shell canvas is disabled at shell bootstrap, so all drawing input is
+  // delivered directly to this canvas through one native event path.
   const nativeCanvasHandlersRef = useRef({ pointerDown, pointerMove, pointerUp, pointerCancel, wheel, keyDown });
   nativeCanvasHandlersRef.current = { pointerDown, pointerMove, pointerUp, pointerCancel, wheel, keyDown };
   useEffect(() => {
     const canvas=canvasRef.current;
-    const doc=targetWindow.document;
     if(!canvas) return;
-    const shellCanvas=doc.getElementById('cv');
-    const onDocumentPointer=(event:PointerEvent)=>{
-      const target=event.target;
-      if(target!==canvas&&target!==shellCanvas)return;
-      // Stop the shell canvas's capture/forward path so a physical click is
-      // consumed exactly once by the OCCT command/selection state machine.
-      event.preventDefault();
-      event.stopPropagation();
-      event.stopImmediatePropagation();
+    const onPointer=(event:PointerEvent)=>{
       const forwarded={
         clientX:event.clientX,clientY:event.clientY,button:event.button,
         pointerId:event.pointerId,currentTarget:canvas,
@@ -2335,32 +2323,26 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       else if(event.type==='pointerup')nativeCanvasHandlersRef.current.pointerUp(forwarded as unknown as ReactPointerEvent<HTMLCanvasElement>);
       else if(event.type==='pointercancel')nativeCanvasHandlersRef.current.pointerCancel();
     };
-    const onWheel=(event:WheelEvent)=>{
-      if(event.target!==canvas)return;
-      nativeCanvasHandlersRef.current.wheel(event as unknown as ReactWheelEvent<HTMLCanvasElement>);
-    };
-    const onKeyDown=(event:KeyboardEvent)=>{
-      if(event.target!==canvas)return;
-      nativeCanvasHandlersRef.current.keyDown(event as unknown as React.KeyboardEvent<HTMLCanvasElement>);
-    };
-    const onContextMenu=(event:MouseEvent)=>{if(event.target===canvas||event.target===shellCanvas)event.preventDefault();};
-    doc.addEventListener('pointerdown',onDocumentPointer,true);
-    doc.addEventListener('pointermove',onDocumentPointer,true);
-    doc.addEventListener('pointerup',onDocumentPointer,true);
-    doc.addEventListener('pointercancel',onDocumentPointer,true);
+    const onWheel=(event:WheelEvent)=>nativeCanvasHandlersRef.current.wheel(event as unknown as ReactWheelEvent<HTMLCanvasElement>);
+    const onKeyDown=(event:KeyboardEvent)=>nativeCanvasHandlersRef.current.keyDown(event as unknown as React.KeyboardEvent<HTMLCanvasElement>);
+    const onContextMenu=(event:MouseEvent)=>event.preventDefault();
+    canvas.addEventListener('pointerdown',onPointer);
+    canvas.addEventListener('pointermove',onPointer);
+    canvas.addEventListener('pointerup',onPointer);
+    canvas.addEventListener('pointercancel',onPointer);
     canvas.addEventListener('wheel',onWheel,{passive:false});
     canvas.addEventListener('keydown',onKeyDown);
-    doc.addEventListener('contextmenu',onContextMenu,true);
+    canvas.addEventListener('contextmenu',onContextMenu);
     return ()=>{
-      doc.removeEventListener('pointerdown',onDocumentPointer,true);
-      doc.removeEventListener('pointermove',onDocumentPointer,true);
-      doc.removeEventListener('pointerup',onDocumentPointer,true);
-      doc.removeEventListener('pointercancel',onDocumentPointer,true);
+      canvas.removeEventListener('pointerdown',onPointer);
+      canvas.removeEventListener('pointermove',onPointer);
+      canvas.removeEventListener('pointerup',onPointer);
+      canvas.removeEventListener('pointercancel',onPointer);
       canvas.removeEventListener('wheel',onWheel);
       canvas.removeEventListener('keydown',onKeyDown);
-      doc.removeEventListener('contextmenu',onContextMenu,true);
+      canvas.removeEventListener('contextmenu',onContextMenu);
     };
-  }, [targetWindow]);
+  }, []);
 
   const submitDynamicEntry = (submittedValue?:string) => {
     const raw = (submittedValue ?? dynamicEntry).trim();
