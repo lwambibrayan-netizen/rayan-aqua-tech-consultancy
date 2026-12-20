@@ -78,14 +78,21 @@ export function resolveOcctCadCommand(action: string, label = ''): string | null
     return modify[name] ?? null;
   }
   if (action === 'open-manage') {
-    if (['LAYER MANAGER','LAYER PROPERTIES','LAYERS PALETTE'].includes(name)) return 'LAYER';
+    if (['LAYER MANAGER','LAYER PROPERTIES','LAYERS PALETTE','MAKE CURRENT','MATCH LAYER','PREVIOUS LAYER','ISOLATE','UNISOLATE','FREEZE','OFF','LOCK','UNLOCK','MERGE','DELETE','WALK'].includes(name)) return 'LAYER';
+    if (name === 'LAYER STATES') return 'LAYERSTATE';
     if (name === 'MATCH PROPERTIES') return 'MATCHPROP';
-    if (name === 'LIST') return 'LIST';
+    if (name === 'EXTERNAL REFERENCES') return 'XREF';
+    if (name === 'RECOVER' || name === 'RECOVERY MANAGER') return 'RECOVERY';
+    if (name === 'UNITS') return 'UNITS';
+    if (name === 'LIST' || name === 'PROPERTIES') return 'LIST';
     return null;
   }
   if (action === 'open-insert') {
     if (name === 'CREATE BLOCK' || name === 'BLOCK DEFINITION') return 'BLOCK';
-    if (name.includes('INSERT')) return 'INSERT';
+    if (name === 'DEFINE ATTRIBUTES' || name === 'MANAGE ATTRIBUTES') return 'ATTDEF';
+    if (name === 'EDIT ATTRIBUTES' || name === 'SYNCHRONIZE ATTRIBUTES') return 'ATTEDIT';
+    if (name === 'ATTACH: XREF') return 'XREF';
+    if (name === 'INSERT' || name.startsWith('INSERT:')) return 'INSERT';
     return null;
   }
   if (action === 'open-output') {
