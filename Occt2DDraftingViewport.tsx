@@ -121,7 +121,7 @@ function applyDocumentConstraints(shapes:readonly Shape[],constraints:readonly C
 function cadRecoveryChecksum(value:string):string{let hash=2166136261;for(let i=0;i<value.length;i++){hash^=value.charCodeAt(i);hash=Math.imul(hash,16777619);}return 'fnv1a:'+((hash>>>0).toString(16).padStart(8,'0'));}
 function addCadRecoverySnapshot(store:Occt2DDocumentStore):Occt2DDocumentStore{
  const parity=store.parity??EMPTY_OCCT_CAD_PARITY_DATA,revision=Math.max(0,...(parity.recovery??[]).map(record=>record.revision))+1,savedAt=new Date().toISOString();
- const documentJson=JSON.stringify({document:store.document,blocks:store.blocks??{}}),checksum=cadRecoveryChecksum(documentJson);
+ const documentJson=JSON.stringify({document:store.document,blocks:store.blocks??{},services:store.services??null,parity:{...parity,nativeDxf:{},recovery:[],recoverySnapshots:[]}}),checksum=cadRecoveryChecksum(documentJson);
  const record={savedAt,revision,reason:'autosave' as const,checksum},snapshot={savedAt,revision,documentJson,checksum};
  return {...store,parity:{...parity,recovery:[...(parity.recovery??[]),record].slice(-20),recoverySnapshots:[...(parity.recoverySnapshots??[]),snapshot].slice(-20)}};
 }
@@ -841,8 +841,9 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         const snapshot=snapshots.find(item=>item.revision===revision);if(!snapshot){setStatus('RECOVERY RESTORE: revision not found.');return;}
         try{
           if(cadRecoveryChecksum(snapshot.documentJson)!==snapshot.checksum)throw new Error('Recovery checksum mismatch; snapshot may be corrupted.');
-          const parsed=JSON.parse(snapshot.documentJson) as {document:Occt2DDocumentStore['document'];blocks:NonNullable<Occt2DDocumentStore['blocks']>};
-          const restored=restoreOcct2DDocumentStore({...documentStoreRef.current,document:parsed.document,blocks:parsed.blocks,undoStack:[],redoStack:[]});
+          const parsed=JSON.parse(snapshot.documentJson) as {document:Occt2DDocumentStore['document'];blocks:NonNullable<Occt2DDocumentStore['blocks']>;services?:Occt2DDocumentStore['services'];parity?:Occt2DDocumentStore['parity']};
+          const currentParity=documentStoreRef.current.parity??EMPTY_OCCT_CAD_PARITY_DATA,restoredParity=parsed.parity?{...parsed.parity,nativeDxf:currentParity.nativeDxf??{},recovery:currentParity.recovery??[],recoverySnapshots:currentParity.recoverySnapshots??[]}:currentParity;
+          const restored=restoreOcct2DDocumentStore({...documentStoreRef.current,document:parsed.document,blocks:parsed.blocks,services:parsed.services??documentStoreRef.current.services,parity:restoredParity,undoStack:[],redoStack:[]});
           documentStoreRef.current=restored;const next=restored.document.entities.map(entity=>({...entity,points:[...entity.points]})) as Shape[];
           shapesRef.current=next;onShapesChange(next);onSave(restored);setSelectionVersion(value=>value+1);setStatus('Drawing recovery revision '+revision+' restored.');render();
         }catch(error){setStatus('RECOVERY RESTORE failed: '+(error instanceof Error?error.message:String(error)));}return;
