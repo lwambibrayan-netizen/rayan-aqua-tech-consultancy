@@ -31,6 +31,15 @@ describe('OCCT parametric model document',()=>{
     expect(validateOcctParametricDocument(imported)).toEqual([]);
     expect(imported.features[0]).toMatchObject({operation:'import-stl',inputs:[],parameters:{stlData:'c29saWQ='}});
   });
+  it('validates OCCT modifier, pattern and two-profile feature dependencies',()=>{
+    let document=createOcctParametricDocument();
+    document=appendOcctFeature(document,feature('A','box'));
+    document=appendOcctFeature(document,feature('B','box'));
+    document=appendOcctFeature(document,{...feature('LOFT','loft',['A','B']),parameters:{ruled:false}});
+    expect(validateOcctParametricDocument(document)).toEqual([]);
+    const missing={...document,features:[...document.features.slice(0,2),feature('SWEEP','sweep',['A'])],activeFeatureId:'SWEEP'};
+    expect(validateOcctParametricDocument(missing).map(issue=>issue.code)).toContain('FEATURE_INPUT_ARITY');
+  });
   it('accepts section as a persistent OCCT feature operation',()=>{
     const base=appendOcctFeature(createOcctParametricDocument(),feature('BASE','box'));
     const section=appendOcctFeature(base,{
