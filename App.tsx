@@ -442,6 +442,17 @@ function App() {
       return;
     }
     try {
+      if (kind === 'gis') {
+        const gisData = data as any;
+        const baseHydraulicVersion = gisData?.syncBaseHydraulicVersion;
+        if (!gisData?.synchronizedFromEpanet && Number.isInteger(baseHydraulicVersion)) {
+          const latest = await api.get('/api/projects/' + activeProject.id + '/docs/hydraulic');
+          const latestVersion = Number(latest.data.document?.version ?? 0);
+          if (latestVersion !== baseHydraulicVersion) {
+            throw new Error('The EPANET model changed after this GIS revision was opened. Reopen GIS to load the latest hydraulic model before saving, so newer hydraulic edits are not overwritten.');
+          }
+        }
+      }
       const response = await api.post(
         '/api/projects/' + activeProject.id + '/docs/' + kind,
         { data }
