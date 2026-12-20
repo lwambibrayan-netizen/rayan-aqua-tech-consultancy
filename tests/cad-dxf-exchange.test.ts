@@ -66,8 +66,8 @@ print(stream.getvalue(), end='')
 
   it('preserves editable block definitions, instance identity and source entity links in DXF XDATA', () => {
     const drawing = createDraftingDocument();
-    const blockDefinitions = [{ id:'BLOCK-VALVE', name:'GATE_VALVE', basePoint:{x:0,y:0}, entities:[{id:'DEF-LINE',type:'line',points:[{x:0,y:0},{x:1,y:0}],layer:'0'}], createdAt:'2026-12-06T00:00:00.000Z', updatedAt:'2026-12-06T00:00:00.000Z', revision:2 }];
-    const blockInstances = [{ id:'INSTANCE-01', definitionId:'BLOCK-VALVE', name:'GATE_VALVE', entityIds:['VALVE-ENTITY-01'], insertion:{x:10,y:20}, rotationDeg:90, scaleX:2, scaleY:2 }];
+    const blockDefinitions = [{ id:'BLOCK-VALVE', name:'GATE_VALVE', basePoint:{x:0,y:0}, entities:[{id:'DEF-LINE',type:'line',points:[{x:0,y:0},{x:1,y:0}],layer:'0'}], createdAt:'2026-12-06T00:00:00.000Z', updatedAt:'2026-12-06T00:00:00.000Z', revision:2, attributeDefinitions:[{tag:'DN',prompt:'Nominal diameter',defaultValue:'150',required:false}] }];
+    const blockInstances = [{ id:'INSTANCE-01', definitionId:'BLOCK-VALVE', name:'GATE_VALVE', entityIds:['VALVE-ENTITY-01'], insertion:{x:10,y:20}, rotationDeg:90, scaleX:2, scaleY:2, attributes:{DN:'200'} }];
     const exported = exportDraftingDxf([{
       id:'VALVE-ENTITY-01', type:'line', points:[{x:10,y:20},{x:10,y:22}], layer:'WATER_VALVES',
       blockDefinitionId:'BLOCK-VALVE', blockInstanceId:'INSTANCE-01', blockName:'GATE_VALVE',
