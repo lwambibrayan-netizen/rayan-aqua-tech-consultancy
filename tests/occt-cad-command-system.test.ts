@@ -32,7 +32,7 @@ describe('AquaCAD staged command interpreter', () => {
     expect(resolveAquaCadCommand('DO')).toMatchObject({id:'donut'});
     expect(resolveAquaCadCommand('CIRCLE-TTR')).toMatchObject({id:'circle-ttr'});
     expect(resolveAquaCadCommand('CIRCLE-TTT')).toMatchObject({id:'circle-ttt'});
-    for(const alias of ['ARC-SCE','ARC-SCA','ARC-SCL','ARC-CSE','ARC-CSA','ARC-CSL']) expect(resolveAquaCadCommand(alias)).toBeTruthy();
+    for(const alias of ['ARC-SCE','ARC-SCA','ARC-SCL','ARC-CSE','ARC-CSA','ARC-CSL','ARC-SEA','ARC-SER','ARC-SED']) expect(resolveAquaCadCommand(alias)).toBeTruthy();
     expect(resolveAquaCadCommand('not-a-command')).toBeNull();
   });
 
