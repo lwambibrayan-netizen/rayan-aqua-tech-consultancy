@@ -1972,7 +1972,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
     }
     setBusy(true);
     try {
-      if(!transactionShapes)setShapes(drawingShapes);
+      if(!occtDocumentStore&&!transactionShapes)setShapes(drawingShapes);
       const baseStore=occtDocumentStore??createOcct2DDocumentStore(drawingShapes as any),previousParity=occtDocumentStoreRef.current?.parity??EMPTY_OCCT_CAD_PARITY_DATA,currentParity=baseStore.parity??EMPTY_OCCT_CAD_PARITY_DATA;
       const persistedOcctDocumentStore:Occt2DDocumentStore={...baseStore,parity:{...previousParity,...currentParity,nativeDxf:{...(previousParity.nativeDxf??{}),...(currentParity.nativeDxf??{})}}};
       occtDocumentStoreRef.current=persistedOcctDocumentStore;
