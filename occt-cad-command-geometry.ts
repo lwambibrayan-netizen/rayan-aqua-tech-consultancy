@@ -134,6 +134,14 @@ export function buildAquaCadCommandGeometry(
         return make(id(),'line',[a,b],layer);
       });
     }
+    case 'donut': {
+      const center=point(values.center,'Donut centre'),inner=number(values.inner,'Donut inner diameter')/2,outer=number(values.outer,'Donut outer diameter')/2;
+      if(inner>=outer)throw new Error('DONUT outer diameter must be greater than its inner diameter.');
+      return [
+        make(id(),'circle',[center],layer,{radius:outer}),
+        make(id(),'circle',[center],layer,{radius:inner}),
+      ];
+    }
     case 'slot': {
       const start=point(values.start,'Slot first centre'),end=point(values.end,'Slot second centre'),width=number(values.width,'Slot width');
       const dx=end.x-start.x,dy=end.y-start.y,length=Math.hypot(dx,dy);
