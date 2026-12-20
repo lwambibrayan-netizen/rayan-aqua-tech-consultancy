@@ -21,6 +21,7 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
   const [shapeA,setShapeA]=useState<ShapeHandle|null>(null),[shapeB,setShapeB]=useState<ShapeHandle|null>(null);
   const [active,setActive]=useState<'a'|'b'>('a'),[mesh,setMesh]=useState<Mesh|null>(null),[waterMesh,setWaterMesh]=useState<Mesh|null>(null);
   const [info,setInfo]=useState<KernelShapeInfo|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState('OpenCascade B-rep kernel is ready to initialize on demand.');
+  const [waterNetworkStatus,setWaterNetworkStatus]=useState('No water network loaded into the OCCT 3D viewport.');
   const [technicalDrawingSvg,setTechnicalDrawingSvg]=useState(initialModels?.technicalDrawingSvg??'');
   const [parametricDocument,setParametricDocument]=useState<OcctParametricDocument>(initialModels?.parametricDocument??createOcctParametricDocument());
   const featureModelIdsRef=useRef<{a:string|null;b:string|null}>(initialModels?.featureModelIds??{a:null,b:null});
@@ -498,16 +499,18 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
   useEffect(()=>{
     let cancelled=false;
     setWaterMesh(null);
-    if(!waterCad?.components?.length)return;
+    if(!waterCad?.components?.length){setWaterNetworkStatus('No water network loaded into the OCCT 3D viewport.');return;}
+    setWaterNetworkStatus('Building the water network as OCCT B-rep geometry…');
     void (async()=>{
       let shape:ShapeHandle|null=null;
       try{
         shape=await createOcctWaterNetworkShape(waterCad);
-        if(cancelled||!shape)return;
+        if(cancelled)return;
+        if(!shape){setWaterNetworkStatus('The saved water network has no 3D geometry to display.');return;}
         const rendered=await tessellateOcctShape(shape,{linearDeflection:0.02,angularDeflection:0.15});
-        if(!cancelled)setWaterMesh(rendered);
+        if(!cancelled){setWaterMesh(rendered);setWaterNetworkStatus('OCCT water network loaded: '+waterCad.components.length+' engineering component(s).');}
       }catch(error){
-        if(!cancelled)setMessage(error instanceof Error?'OCCT water-network solid preview failed: '+error.message:'OCCT water-network solid preview failed.');
+        if(!cancelled)setWaterNetworkStatus(error instanceof Error?'OCCT water-network B-rep failed: '+error.message:'OCCT water-network B-rep failed.');
       }finally{
         if(shape)await releaseOcctShape(shape).catch(()=>undefined);
       }
@@ -570,6 +573,7 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
       <div><strong>OpenCascade solid kernel</strong><div className="muted" style={{fontSize:11}}>B-rep · WebAssembly worker · project metres · STEP AP214 (mm exchange)</div></div>
       <span style={{fontSize:11,padding:'4px 8px',borderRadius:20,background:info?.valid?'#e3f4ec':'#edf2f0',color:info?.valid?'#176b4d':'#53635f'}}>{info?(info.valid?'Shape valid':'Shape invalid'):'Kernel on demand'}</span>
     </div>
+    <div data-testid="occt-water-network-status" className="muted" style={{fontSize:11,marginTop:6}}>{waterNetworkStatus}</div>
     <div style={{display:'flex',gap:7,flexWrap:'wrap',margin:'12px 0'}}>
       <button className="secondary-button" disabled={busy} onClick={()=>void run(makeBox)}>Create 2 m box</button>
       <button className="secondary-button" disabled={busy} onClick={()=>void run(makeCylinder)}>Create cylinder</button>
