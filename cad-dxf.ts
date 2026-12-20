@@ -354,7 +354,8 @@ export function exportDraftingDxf(shapes:DxfShape[], drafting:DraftingDocument, 
     if(item.kind==='linear'||item.kind==='aligned'){
       const a=model(item.a),b=model(item.b),dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy),nx=-dy/(length||1),ny=dx/(length||1),offset=item.offsetM/metresPerDrawingUnit;
       const textAt=item.kind==='aligned'?{x:(a.x+b.x)/2+nx*offset,y:(a.y+b.y)/2+ny*offset}:Math.abs(dx)>=Math.abs(dy)?{x:(a.x+b.x)/2,y:a.y+offset}:{x:a.x+offset,y:(a.y+b.y)/2},angle=item.kind==='aligned'?Math.atan2(dy,dx)*180/Math.PI:0;
-      const values=['8',item.layer,'2',dimensionBlockNames.get(item.id)??'*D1','70',item.kind==='aligned'?'1':'0','10',fmt(textAt.x),'20',fmt(textAt.y),'13',fmt(a.x),'23',fmt(a.y),'14',fmt(b.x),'24',fmt(b.y),'50',fmt(angle),'1',item.textOverride||'<>','3','Standard'];
+      const measurement=item.kind==='aligned'?length:(Math.abs(dx)>=Math.abs(dy)?Math.abs(dx):Math.abs(dy));
+      const values=['8',item.layer,'2',dimensionBlockNames.get(item.id)??'*D1','70',item.kind==='aligned'?'1':'0','10',fmt(textAt.x),'20',fmt(textAt.y),'11',fmt(textAt.x),'21',fmt(textAt.y),'13',fmt(a.x),'23',fmt(a.y),'14',fmt(b.x),'24',fmt(b.y),'42',fmt(measurement),'50',fmt(angle),'1',item.textOverride||'<>','3','Standard','100',item.kind==='aligned'?'AcDbAlignedDimension':'AcDbRotatedDimension'];
       out.push(...emitEntity('DIMENSION',values),...xdataPairs({__cadAnnotationJson:JSON.stringify(item)}));
       continue;
     }
