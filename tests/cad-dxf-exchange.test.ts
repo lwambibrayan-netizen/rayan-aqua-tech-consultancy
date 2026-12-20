@@ -102,6 +102,7 @@ print(stream.getvalue(), end='')
     const exported = exportDraftingDxf(sourceShapes, drawing, 1, { cadDimensionStyleJson: JSON.stringify(drawing.dimensionStyle), cadSheetJson: JSON.stringify(drawing.sheet), cadDraftingStandard: drawing.standard });
     const imported = importDraftingDxf(ezdxfRoundTrip(exported));
     expect(imported.shapes).toHaveLength(2);
+    expect(exported).toContain('0\\nDIMENSION');
     expect(imported.annotations.map(item => item.kind)).toEqual(['aligned','radial','angular','text','leader']);
     expect(imported.annotations.map(({id,...item}) => item)).toEqual(annotations.map(({id,...item}) => item));
     expect(JSON.parse(String(imported.documentMetadata?.cadDimensionStyleJson))).toEqual(drawing.dimensionStyle);
@@ -112,6 +113,7 @@ print(stream.getvalue(), end='')
   it('exports an R2000 drawing that passes an independent ezdxf audit', () => {
     const drawing = createDraftingDocument();
     drawing.annotations.push({ id:'AUDIT-TEXT', kind:'text', layer:'LABELS', at:{x:1500,y:2500}, text:'PIPE DN150', heightMm:2.5, rotationDeg:0 });
+    drawing.annotations.push({id:'AUDIT-DIM',kind:'aligned',layer:'DIMENSIONS',a:{x:0,y:0},b:{x:10,y:0},offsetM:1,precision:2});
     const dxf = exportDraftingDxf([
       {id:'AUDIT-LINE',type:'line',points:[{x:0,y:0},{x:1500,y:2500}],layer:'WATER_PIPE'},
       {id:'AUDIT-CIRCLE',type:'circle',points:[{x:1500,y:2500}],radius:100,layer:'VALVES'},
@@ -142,6 +144,7 @@ print(json.dumps({
     expect(audit.counts.LINE).toBeGreaterThan(0);
     expect(audit.counts.CIRCLE).toBe(1);
     expect(audit.counts.LWPOLYLINE).toBe(1);
+    expect(audit.counts.DIMENSION).toBe(1);
     expect(audit.text).toContain('PIPE DN150');
     expect(audit.layers).toContain('WATER_PIPE');
     expect(audit.layers).toContain('VALVES');
