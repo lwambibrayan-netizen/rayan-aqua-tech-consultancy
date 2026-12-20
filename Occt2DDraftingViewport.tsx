@@ -11,6 +11,7 @@ import { buildAquaCadCommandGeometry } from './occt-cad-command-geometry';
 import { calculateDraftArea, calculateDraftLength, measureDraftPoints } from './occt-cad-inquiry';
 import { createRegularPolygon } from './occt-cad-primitives';
 import { commitOcct2DEntities, createOcct2DDocumentStore, redoOcct2DDocument, undoOcct2DDocument, restoreOcct2DDocumentStore, type Occt2DDocumentStore } from './occt-2d-document';
+import { EMPTY_OCCT_CAD_PARITY_DATA } from './occt-cad-parity-model';
 import { moveDraftEntities, copyDraftEntities, rotateDraftEntities, mirrorDraftEntities, scaleDraftEntities, rectangularArrayDraftEntities, polarArrayDraftEntities, pathArrayDraftEntities, stretchDraftEntities, joinDraftEntities, explodeDraftEntities, offsetDraftLine, trimDraftLine, extendDraftLine, extendDraftLineToBoundary, lengthenDraftLine, breakDraftLine, alignDraftEntities, divideDraftPath, measureDraftPath, matchDraftProperties, reverseDraftEntities, eraseDraftEntities, type DraftEntity } from './occt-cad-edit-operations';
 import { filletPolylineCorner, chamferPolylineCorner } from './cad-editing';
 import { cadLayerDashPattern, cadLayerOpacity, cadLayerStrokeWidth } from './occt-cad-layer-rendering';
@@ -1021,7 +1022,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
             blocksRef.current['__XREF__'+xref.id]=sourceShapes;
             const transformed=sourceShapes.map(shape=>transformXrefShape(shape,xref));
             const nextServices=attachExternalReference({...services,xrefs:services.xrefs.filter(item=>item.id!==xref.id)},xref);
-            documentStoreRef.current={...documentStoreRef.current,services:nextServices,...(imported?{parity:{...(documentStoreRef.current.parity??{}),nativeDxf:{...(documentStoreRef.current.parity?.nativeDxf??{}),[xref.id]:imported.nativeDocument}}}:{})};
+            documentStoreRef.current={...documentStoreRef.current,services:nextServices,...(imported?{parity:{...EMPTY_OCCT_CAD_PARITY_DATA,...(documentStoreRef.current.parity??{}),nativeDxf:{...(documentStoreRef.current.parity?.nativeDxf??{}),[xref.id]:imported.nativeDocument}}}:{})};
             persistBlocks();
             publish([...shapesRef.current.filter(shape=>!shape.id.startsWith(xref.id+':')),...transformed]);
             for(const layer of imported?.layers??[])if(!layersRef.current[layer.name])layersRef.current[layer.name]={...defaultLayerStyle(),color:layer.color,lineType:layer.lineType as LayerStyle['lineType'],lineWeightMm:layer.lineWeightMm,visible:layer.visible,locked:layer.locked,plot:layer.plot};
