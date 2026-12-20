@@ -56,6 +56,26 @@ export async function createOcctCylinder(radiusM:number,heightM:number):Promise<
   positiveFinite(radiusM,'Cylinder radius');positiveFinite(heightM,'Cylinder height');
   return (await getOcctWorker()).makeCylinder(toKernelLength(radiusM),toKernelLength(heightM));
 }
+/** Cut a cylindrical through-hole along the Z axis through the active solid's bounding-box centre. */
+export async function holeOcctShape(shape:ShapeHandle,diameterM:number,depthM=0):Promise<ShapeHandle> {
+  positiveFinite(diameterM,'Hole diameter');
+  if(!Number.isFinite(depthM)||depthM<0)throw new Error('Hole depth must be zero (through-all) or a positive finite value.');
+  const worker=await getOcctWorker(),bounds=await worker.kernel.getBoundingBox(shape);
+  const centerX=(bounds.xmin+bounds.xmax)/2,centerY=(bounds.ymin+bounds.ymax)/2;
+  const margin=Math.max(toKernelLength(diameterM),1);
+  const height=depthM>0?toKernelLength(depthM):(bounds.zmax-bounds.zmin)+2*margin;
+  const startZ=depthM>0?(bounds.zmin+bounds.zmax-height)/2:bounds.zmin-margin;
+  const cutter=await worker.kernel.makeCylinder(toKernelLength(diameterM/2),height);
+  let placed:ShapeHandle|null=null;
+  try{
+    placed=await worker.kernel.translate(cutter,centerX,centerY,startZ);
+    return await worker.kernel.cut(shape,placed);
+  }finally{
+    if(placed)await releaseOcctShape(placed).catch(()=>undefined);
+    await releaseOcctShape(cutter).catch(()=>undefined);
+  }
+}
+
 export async function combineOcctShapes(operation:'fuse'|'cut'|'common',a:ShapeHandle,b:ShapeHandle):Promise<ShapeHandle> {
   const worker=await getOcctWorker(),kernel=worker.kernel;
   if(operation==='cut'&&(await inspectOcctShape(a)).type.toLowerCase()==='compound') {
