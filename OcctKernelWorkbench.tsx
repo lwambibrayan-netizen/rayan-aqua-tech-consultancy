@@ -7,7 +7,7 @@ import {
   importOcctStep, importOcctStl, inspectOcctShape, releaseOcctShape, repairOcctShape,
   filletOcctShape, chamferOcctShape, shellOcctShape, offsetOcctShape, thickenOcctShape, draftOcctShape,
   linearPatternOcctShape, circularPatternOcctShape, loftOcctShapes, sweepOcctShapes,
-  createOcctPlanarSurface, convertOcctShellToSolid, sewOcctShapes, alignOcctShapeToOrigin, copyOcctShape,
+  createOcctPlanarSurface, convertOcctShellToSolid, sewOcctShapes, alignOcctShapeToOrigin, copyOcctShape, holeOcctShape,
   tessellateOcctShape, createOcctWaterNetworkShape, renderOcctTechnicalDrawing, rebuildOcctFeatureGraph, type KernelShapeInfo,
 } from './occt-kernel';
 import type { WaterCadDocument } from './water-cad';
@@ -47,6 +47,7 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
   const [patternSpacingM,setPatternSpacingM]=useState(1);
   const [patternCount,setPatternCount]=useState(3);
   const [patternAngleDeg,setPatternAngleDeg]=useState(360);
+  const [holeDiameterM,setHoleDiameterM]=useState(0.05);
   const activeFeature=parametricDocument.features.find(feature=>feature.id===selectedFeatureId)??parametricDocument.features.find(feature=>feature.id===parametricDocument.activeFeatureId)??null;
   const signature=(initialModels?.a??'')+'\u0000'+(initialModels?.b??'')+'\u0000'+(initialModels?.active??'a');
 
@@ -145,11 +146,12 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     if(name==='circular-pattern') { await appendDerivedFeature('circular-pattern',{centerXM:0,centerYM:0,centerZM:0,axisX:0,axisY:0,axisZ:1,angleRad:patternAngleDeg*Math.PI/180,count:patternCount}); return; }
     if(name==='loft'||name==='sweep'||name==='sew') { await appendTwoInputFeature(name,{}); return; }
     if(name==='planar-surface'||name==='convert-solid'||name==='align'||name==='copy') { await appendDerivedFeature(name,{}); return; }
+    if(name==='hole') { await appendDerivedFeature('hole',{diameterM:holeDiameterM,depthM:0}); return; }
     if(name==='insert-component') { await addSelectedFeatureToAssembly(); return; }
     if(name==='bom') { exportAssemblyBom(); return; }
     await makePrimitive(name);
   }
-  async function appendDerivedFeature(operation:'extrude'|'revolve'|'translate'|'rotate'|'scale'|'mirror'|'section'|'fillet'|'chamfer'|'shell'|'offset'|'thicken'|'draft'|'linear-pattern'|'circular-pattern'|'planar-surface'|'convert-solid'|'align'|'copy',parameters:Record<string,number|string|boolean>) {
+  async function appendDerivedFeature(operation:'extrude'|'revolve'|'translate'|'rotate'|'scale'|'mirror'|'section'|'fillet'|'chamfer'|'shell'|'offset'|'thicken'|'draft'|'linear-pattern'|'circular-pattern'|'planar-surface'|'convert-solid'|'align'|'copy'|'hole',parameters:Record<string,number|string|boolean>) {
     const source=activeShape();
     if(!source)throw new Error('Create or import a valid OCCT solid before running '+operation.toUpperCase()+'.');
     const modelIds={...featureModelIdsRef.current};
@@ -635,6 +637,8 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
       <button className="secondary-button" disabled={busy||!activeShape()} onClick={()=>void run(()=>executeCommand('align'))}>3D Align to Origin</button>
       <button className="secondary-button" disabled={busy||!activeShape()} onClick={()=>void run(()=>executeCommand('copy'))}>Copy Solid</button>
       <button className="secondary-button" disabled={busy||!shapeA||!shapeB} onClick={()=>void run(()=>executeCommand('sew'))}>Knit / Stitch A + B</button>
+      <label style={{display:'grid',gap:3,fontSize:10}}>Hole diameter (m)<input aria-label="OCCT hole diameter" type="number" min="0.000001" step="any" value={holeDiameterM} onChange={event=>setHoleDiameterM(Number(event.target.value))} style={{width:110}}/></label>
+      <button className="secondary-button" disabled={busy||!activeShape()||!Number.isFinite(holeDiameterM)||holeDiameterM<=0} onClick={()=>void run(()=>executeCommand('hole'))}>Hole Wizard · Through Z</button>
       <button className="secondary-button" disabled={busy||!activeShape()||!info?.valid} onClick={()=>void downloadStep()}>Export STEP</button>
       <button className="secondary-button" disabled={busy||!activeShape()||!info?.valid} onClick={()=>void downloadStl()}>Export STL</button>
       <label className="secondary-button" style={{cursor:'pointer'}}>Import STL<input ref={stlFileRef} type="file" accept=".stl,model/stl,application/sla" hidden disabled={busy} onChange={event=>{void importStlFile(event.target.files?.[0]);event.currentTarget.value='';}}/></label>
