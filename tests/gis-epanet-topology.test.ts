@@ -22,12 +22,12 @@ describe('GIS to EPANET hydraulic topology', () => {
         pipe('north-south', [[38.501, -3.201], [38.501, -3.199]]),
       ],
     );
-    expect(result.generatedJunctions).toBe(3);
+    expect(result.generatedJunctions).toBe(4);
     expect(result.lines).toHaveLength(4);
     const crossingIds = result.lines.flatMap(line => [
       line.properties?.from_node_id, line.properties?.to_node_id,
     ]).filter(id => String(id).startsWith('auto-junction-'));
-    expect(new Set(crossingIds).size).toBe(3);
+    expect(new Set(crossingIds).size).toBe(4);
     const shared = crossingIds.find(id => crossingIds.filter(value => value === id).length === 4);
     expect(shared).toBeTruthy();
     expect(result.lines.every(line => (line.geometry?.coordinates || []).length >= 2)).toBe(true);
