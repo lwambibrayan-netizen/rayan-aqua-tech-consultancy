@@ -21,12 +21,29 @@ function asWorkspaceUser(user: SupabaseUser | null): WorkspaceUser | null {
   };
 }
 
+function isInvalidRefreshToken(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const authError = error as { code?: unknown; message?: unknown };
+  const code = typeof authError.code === 'string' ? authError.code.toLowerCase() : '';
+  const message = typeof authError.message === 'string' ? authError.message.toLowerCase() : '';
+  return code === 'refresh_token_not_found'
+    || (message.includes('invalid refresh token') && message.includes('not found'));
+}
+
 export const auth = {
   async getUser(): Promise<WorkspaceUser | null> {
     if (!supabase) throw new Error('Authentication is not configured. Set the Supabase public URL and anon key.');
     const { data, error } = await supabase.auth.getUser();
-    if (error && error.name !== 'AuthSessionMissingError') throw error;
-    return asWorkspaceUser(data.user);
+    if (!error || error.name === 'AuthSessionMissingError') {
+      return asWorkspaceUser(data.user);
+    }
+    if (isInvalidRefreshToken(error)) {
+      // A revoked or rotated refresh token cannot restore this browser session.
+      // Clear only this browser's stale local session; do not revoke other sessions.
+      await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+      return null;
+    }
+    throw error;
   },
   async signInWithPassword(email: string, password: string): Promise<void> {
     if (!supabase) throw new Error('Authentication is not configured. Set the Supabase public URL and publishable key.');
