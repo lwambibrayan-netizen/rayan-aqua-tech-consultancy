@@ -38,6 +38,8 @@ describe('OCCT CAD action routing', () => {
     ['open-modify','Modify Tools'],
     ['open-insert','Write Block'],
     ['open-annotate','Table'],
+    ['open-annotate','Text Style'],
+    ['dimension','Quick Dimension'],
   ])('does not invent an OCCT command for %s / %s', (action,label) => {
     expect(resolveOcctCadCommand(action,label)).toBeNull();
   });
