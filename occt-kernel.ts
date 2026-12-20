@@ -535,6 +535,13 @@ export async function rebuildOcctFeatureGraph(document:OcctParametricDocument):P
         case 'align': result=await alignOcctShapeToOrigin(inputs[0]);break;
         case 'copy': result=await copyOcctShape(inputs[0]);break;
         case 'hole': result=await holeOcctShape(inputs[0],number(feature,'diameterM'),number(feature,'depthM',0));break;
+        case 'defeature': result=await defeatureOcctShape(inputs[0],indices(feature,'faceIndicesCsv'));break;
+        case 'reverse': result=await reverseOcctShape(inputs[0]);break;
+        case 'simplify': result=await simplifyOcctShape(inputs[0]);break;
+        case 'heal': result=await healOcctSolid(inputs[0]);break;
+        case 'remove-degenerate-edges': result=await removeOcctDegenerateEdges(inputs[0]);break;
+        case 'variable-fillet': result=await variableFilletOcctShape(inputs[0],indices(feature,'edgeIndicesCsv'),number(feature,'startRadiusM'),number(feature,'endRadiusM'));break;
+        case 'chamfer-angle': result=await chamferAngleOcctShape(inputs[0],indices(feature,'edgeIndicesCsv'),number(feature,'distanceM'),number(feature,'angleDeg'));break;
         default: throw new Error('Unsupported OCCT feature operation '+String(feature.operation)+'.');
       }
       const info=await inspectOcctShape(result);
