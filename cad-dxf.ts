@@ -3,7 +3,7 @@ export type DxfEngineeringData = Record<string, string | number | boolean | null
 export type DxfNativeRecord = Readonly<{ handle?: string; type: string; layer: string; pairs: readonly (readonly [string,string])[] }>;
 export type DxfNativeBlock = Readonly<{ name: string; basePoint: Readonly<{x:number;y:number}>; flags: number; path?: string; records: readonly DxfNativeRecord[] }>;
 export type DxfNativeDocument = Readonly<{ version: 1; entities: readonly DxfNativeRecord[]; blocks: readonly DxfNativeBlock[] }>;
-export type DxfShape = { id: string; type: 'line'|'polyline'|'rect'|'circle'; points: {x:number;y:number}[]; radius?: number; bulges?: number[]; ellipse?: { center:{x:number;y:number}; majorRadius:number; minorRadius:number; rotationRad:number }; layer: string; engineeringData?: DxfEngineeringData; blockDefinitionId?: string; blockInstanceId?: string; blockName?: string; sourceEntityId?: string; nativeRecord?: DxfNativeRecord; nativeFingerprint?: string };
+export type DxfShape = { id: string; type: 'line'|'polyline'|'rect'|'circle'; points: {x:number;y:number}[]; radius?: number; bulges?: number[]; ellipse?: { center:{x:number;y:number}; majorRadius:number; minorRadius:number; rotationRad:number }; layer: string; engineeringData?: DxfEngineeringData; blockDefinitionId?: string; blockInstanceId?: string; blockName?: string; sourceEntityId?: string; nativeRecord?: DxfNativeRecord; nativeFingerprint?: string; closed?: boolean; hatch?: {pattern:'ANSI31'|'ANSI32'|'ANSI33'|'SOLID';scale:number;angle:number} };
 export type DxfImportResult = { shapes: DxfShape[]; annotations: DraftAnnotation[]; layerNames: string[]; layers: DraftLayer[]; warnings: string[]; metresPerDrawingUnit: number | null; documentMetadata?: DxfEngineeringData; nativeDocument: DxfNativeDocument };
 type Pair = [string,string];
 
@@ -37,8 +37,8 @@ function readNativeRecords(pairs: Pair[]): DxfNativeDocument {
 }
 
 const fmt = (n:number) => Number.isFinite(n) ? String(Number(n.toPrecision(12))) : '0';
-function dxfShapeFingerprint(shape: Pick<DxfShape,'type'|'points'|'radius'|'bulges'|'ellipse'|'layer'>): string {
-  return JSON.stringify({type:shape.type,points:shape.points,radius:shape.radius,bulges:shape.bulges,ellipse:shape.ellipse,layer:shape.layer});
+function dxfShapeFingerprint(shape: Pick<DxfShape,'type'|'points'|'radius'|'bulges'|'ellipse'|'layer'|'closed'|'hatch'>): string {
+  return JSON.stringify({type:shape.type,points:shape.points,radius:shape.radius,bulges:shape.bulges,ellipse:shape.ellipse,layer:shape.layer,closed:shape.closed,hatch:shape.hatch});
 }
 const entity = (kind:string, values:(string|number)[], handle:string) => {
   const subclasses:Record<string,string>={LINE:'AcDbLine',CIRCLE:'AcDbCircle',LWPOLYLINE:'AcDbPolyline',TEXT:'AcDbText'};
@@ -333,6 +333,59 @@ export function exportDraftingDxf(shapes:DxfShape[], drafting:DraftingDocument, 
   out.push('0','ENDSEC','0','EOF');
   return out.join('\n');
 }
+
+function hatchEdgeBoundary(values: Pair[]): {points:{x:number;y:number}[];closed:boolean}[] {
+  const loops:{points:{x:number;y:number}[];closed:boolean}[]=[];
+  const starts=values.map((pair,index)=>pair[0]==='92'?index:-1).filter(index=>index>=0);
+  for(let loopIndex=0;loopIndex<starts.length;loopIndex++){
+    const from=starts[loopIndex],to=starts[loopIndex+1]??values.length,loop=values.slice(from,to);
+    const flags=Number(loop[0]?.[1]||0),edgeMarker=loop.findIndex((pair,index)=>index>0&&pair[0]==='72');
+    if(edgeMarker>=0&&loop[edgeMarker][1]==='0'){
+      const countIndex=loop.findIndex((pair,index)=>index>edgeMarker&&pair[0]==='93'),count=countIndex>=0?Number(loop[countIndex][1]):0;
+      const points:{x:number;y:number}[]=[];let x:number|null=null;const bulges:number[]=[];
+      for(let i=countIndex+1;i<loop.length&&points.length<count;i++){
+        const [code,value]=loop[i];
+        if(code==='10')x=Number(value);
+        else if(code==='20'&&x!==null){points.push({x,y:Number(value)});bulges.push(0);x=null;}
+        else if(code==='42'&&bulges.length)bulges[bulges.length-1]=Number(value);
+      }
+      if(points.length>=3){if(Math.hypot(points[0].x-points[points.length-1].x,points[0].y-points[points.length-1].y)>1e-9)points.push({...points[0]});loops.push({points,closed:true});}
+      continue;
+    }
+    const countIndex=loop.findIndex((pair,index)=>index>0&&pair[0]==='93'),count=countIndex>=0?Number(loop[countIndex][1]):0;
+    let cursor=countIndex+1;const points:{x:number;y:number}[]=[];
+    for(let edge=0;edge<count&&cursor<loop.length;edge++){
+      while(cursor<loop.length&&loop[cursor][0]!=='72')cursor++;
+      if(cursor>=loop.length)break;
+      const edgeType=Number(loop[cursor++][1]),edgeStart=cursor;
+      while(cursor<loop.length&&loop[cursor][0]!=='72'&&loop[cursor][0]!=='97'&&loop[cursor][0]!=='92')cursor++;
+      const data=loop.slice(edgeStart,cursor),get=(code:string)=>data.find(pair=>pair[0]===code)?.[1],num=(code:string)=>Number(get(code)||0);
+      const append=(point:{x:number;y:number})=>{const last=points[points.length-1];if(!last||Math.hypot(last.x-point.x,last.y-point.y)>1e-9)points.push(point);};
+      if(edgeType===1){append({x:num('10'),y:num('20')});append({x:num('11'),y:num('21')});}
+      else if(edgeType===2){
+        const cx=num('10'),cy=num('20'),radius=num('40'),start=num('50')*Math.PI/180,end=num('51')*Math.PI/180,ccw=num('73')!==0;
+        let sweep=ccw?end-start:start-end;if(sweep<=0)sweep+=Math.PI*2;
+        const steps=Math.max(8,Math.ceil(sweep/(Math.PI/24)));
+        for(let i=0;i<=steps;i++){const angle=start+(ccw?1:-1)*sweep*i/steps;append({x:cx+radius*Math.cos(angle),y:cy+radius*Math.sin(angle)});}
+      } else if(edgeType===3){
+        const cx=num('10'),cy=num('20'),mx=num('11'),my=num('21'),ratio=num('40'),start=num('50'),end=num('51'),ccw=num('73')!==0;
+        const major=Math.hypot(mx,my),rotation=Math.atan2(my,mx);let sweep=ccw?end-start:start-end;if(sweep<=0)sweep+=Math.PI*2;
+        const steps=Math.max(12,Math.ceil(sweep/(Math.PI/24)));
+        for(let i=0;i<=steps;i++){const angle=start+(ccw?1:-1)*sweep*i/steps;append({x:cx+major*Math.cos(angle)*Math.cos(rotation)-major*ratio*Math.sin(angle)*Math.sin(rotation),y:cy+major*Math.cos(angle)*Math.sin(rotation)+major*ratio*Math.sin(angle)*Math.cos(rotation)});}
+      } else if(edgeType===4){
+        const control:{x:number;y:number}[]=[];let x:number|null=null;
+        for(const [code,value] of data){if(code==='10')x=Number(value);else if(code==='20'&&x!==null){control.push({x,y:Number(value)});x=null;}}
+        const fit:{x:number;y:number}[]=[];x=null;
+        for(const [code,value] of data){if(code==='11')x=Number(value);else if(code==='21'&&x!==null){fit.push({x,y:Number(value)});x=null;}}
+        const sampled=sampleCatmullRom(fit.length>=2?fit:control,12);sampled.forEach(append);
+      }
+    }
+    if(points.length>=3){if(Math.hypot(points[0].x-points[points.length-1].x,points[0].y-points[points.length-1].y)>1e-9)points.push({...points[0]});loops.push({points,closed:true});}
+    void flags;
+  }
+  return loops;
+}
+
 export function importDraftingDxf(source:string, metresPerDrawingUnit?:number, scaleDenominator=100):DxfImportResult {
   if(source.startsWith('AutoCAD Binary DXF')||source.includes('\0')) throw new Error('Binary DXF is not supported. Export the drawing as ASCII DXF and import it again.');
   if(metresPerDrawingUnit!==undefined&&(!Number.isFinite(metresPerDrawingUnit)||metresPerDrawingUnit<=0)) throw new Error('Drawing calibration must be positive.');
@@ -427,17 +480,14 @@ export function importDraftingDxf(source:string, metresPerDrawingUnit?:number, s
       if(majorRadius>0&&minorRadius>0&&ratio<=1&&Number.isFinite(start)&&Number.isFinite(end)){let sweep=end-start;if(sweep<=0)sweep+=Math.PI*2;const count=Math.max(16,Math.ceil(Math.abs(sweep)/(Math.PI*2)*64));const points=Array.from({length:count+1},(_,i)=>{const t=start+sweep*i/count;return {x:center.x+majorRadius*Math.cos(t)*Math.cos(rotationRad)-minorRadius*Math.sin(t)*Math.sin(rotationRad),y:center.y+majorRadius*Math.cos(t)*Math.sin(rotationRad)+minorRadius*Math.sin(t)*Math.cos(rotationRad)};});const full=Math.abs(sweep-Math.PI*2)<1e-8;if(full)points[points.length-1]={...points[0]};shapes.push({id,type:'polyline',points,ellipse:full?{center,majorRadius,minorRadius,rotationRad}:undefined,layer});if(!full)warnings.push('Converted partial ELLIPSE '+id+' to a sampled polyline; exact elliptical-arc parameters are not preserved.');}
       else warnings.push('Skipped ELLIPSE with invalid major axis or ratio.');
     } else if(current.type==='HATCH') {
-      const pathIndex=v.findIndex(p=>p[0]==='92');
-      if(pathIndex>=0){
-        const polylinePath = v.findIndex((p,i)=>i>pathIndex&&p[0]==='72') >= 0 && Number(v[v.findIndex((p,i)=>i>pathIndex&&p[0]==='72')][1]) === 0;
-        if(!polylinePath){warnings.push('Skipped HATCH edge-based boundary; only polyline hatch boundaries are supported.');current=null;return;}
-        const vertexStart=v.findIndex((p,i)=>i>pathIndex&&p[0]==='93');
-        const count=vertexStart>=0?Number(v[vertexStart][1]):0;
-        const points:{x:number;y:number}[]=[];let x:number|null=null;
-        if(count>1)for(let i=vertexStart+1;i<v.length&&points.length<count;i++){const [code,value]=v[i];if(code==='10')x=Number(value);else if(code==='20'&&x!==null){points.push({x,y:Number(value)});x=null;}}
-        if(points.length>=2){if(Number(v.find((p,i)=>i>pathIndex&&p[0]==='73')?.[1]||0)===1)points.push({...points[0]});shapes.push({id,type:'polyline',points,layer});warnings.push('HATCH '+id+' boundary is shown as OCCT geometry; original pattern, fill and boundary data are retained for lossless DXF re-export unless edited.');}
-        else warnings.push('Skipped HATCH without a readable closed polyline boundary.');
-      } else warnings.push('Skipped HATCH without a supported polyline boundary path.');
+      const loops=hatchEdgeBoundary(v),boundary=loops[0];
+      if(boundary){
+        const rawPattern=(get('2')||'ANSI31').toUpperCase(),pattern=['ANSI31','ANSI32','ANSI33','SOLID'].includes(rawPattern)?rawPattern as 'ANSI31'|'ANSI32'|'ANSI33'|'SOLID':'ANSI31';
+        const hatch={pattern,scale:Math.max(0.001,Math.abs(num('41')||1)),angle:num('52')};
+        shapes.push({id,type:'polyline',points:boundary.points,closed:boundary.closed,layer,hatch});
+        if(loops.length>1)warnings.push('HATCH '+id+' contains multiple boundary loops; the first loop is shown in the OCCT canvas while all loops remain preserved in the native DXF record.');
+        warnings.push('HATCH '+id+' pattern, scale, angle and native boundary records are retained for DXF re-export unless edited.');
+      } else warnings.push('HATCH '+id+' has no supported display boundary; its original native record remains preserved for DXF re-export.');
     } else if(current.type==='SOLID'||current.type==='TRACE'||current.type==='3DFACE') {
       const coordinate=(xCode:string,yCode:string)=>{const x=Number(get(xCode)),y=Number(get(yCode));return Number.isFinite(x)&&Number.isFinite(y)?{x,y}:null;};
       const codes=current.type==='SOLID'||current.type==='TRACE'?['10','11','13','12']:['10','11','12','13'];
