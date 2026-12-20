@@ -2,6 +2,14 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Rayan aquaCAD — Workspace Shell</title>
+<script>
+  // Select the authoritative engine before any shell canvas handlers are
+  // registered. The V3 shell supplies controls; OCCT owns all model input.
+  if(new URLSearchParams(location.search).get('engine')==='occt'){
+    window.__AQUACAD_EXTERNAL_ENGINE__=true;
+    document.documentElement.classList.add('aquacad-occt-host');
+  }
+</script>
 
 
 <style>
@@ -132,7 +140,7 @@ main{position:relative;background:#171c22}
 .kv,.lr{padding:4px 2px;border-bottom:1px solid #303d4b}
 .bt2{padding:5px 10px;border-color:#435568;border-radius:4px;background:#2a3948}
 #vp{background-color:#171c22;background-image:linear-gradient(#ffffff06 1px,transparent 1px),linear-gradient(90deg,#ffffff06 1px,transparent 1px);background-size:24px 24px}
-#cv{cursor:crosshair}
+#cv{cursor:crosshair}html.aquacad-occt-host #cv{display:none!important}
 #vc{width:66px;height:66px;right:56px;top:22px;border-radius:7px;background:#263442;border-color:#536578;box-shadow:0 3px 12px #0005}
 #nav{right:8px;top:96px;border-color:#46596d;background:#202b37;box-shadow:0 3px 12px #0004}
 #nav button{width:32px;height:30px}
