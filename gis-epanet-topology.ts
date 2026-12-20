@@ -85,7 +85,12 @@ export function buildHydraulicGisTopology(
   }
 
   const outputPoints = [...pointFeatures];
-  const nodeAt = (coordinate: number[], label: string): string => {
+  const nodeAt = (coordinate: number[], label: string, preferredReference?: unknown): string => {
+    const preferred = String(preferredReference ?? '');
+    if (preferred) {
+      const referenced = existing.find(row => String(row.feature.id || '') === preferred || String(row.feature.properties?.epanetId || '') === preferred);
+      if (referenced) return String(referenced.feature.id || referenced.feature.properties?.epanetId || '');
+    }
     const local = toLocal(coordinate, latitudeOrigin);
     const nearest = existing.map(row => ({ row, d: distance(local, row.local) })).sort((a, b) => a.d - b.d)[0];
     if (nearest && nearest.d <= snapToleranceMeters) return String(nearest.row.feature.id || nearest.row.feature.properties?.epanetId || '');
@@ -134,8 +139,8 @@ export function buildHydraulicGisTopology(
     for (let i = 1; i < unique.length; i++) {
       const start = unique[i - 1], end = unique[i];
       if (end.distance - start.distance <= 0.75) continue;
-      const from = nodeAt(start.coordinate, 'GIS endpoint junction');
-      const to = nodeAt(end.coordinate, 'GIS intersection junction');
+      const from = nodeAt(start.coordinate, 'GIS endpoint junction', i === 1 ? row.feature.properties?.from_node_id : undefined);
+      const to = nodeAt(end.coordinate, 'GIS intersection junction', i === unique.length - 1 ? row.feature.properties?.to_node_id : undefined);
       if (from === to) continue;
       const route = [start.coordinate];
       for (let vertex = 1; vertex < row.cumulative.length - 1; vertex++) {
@@ -151,7 +156,7 @@ export function buildHydraulicGisTopology(
         type: 'LineString',
         geometry: { type: 'LineString', coordinates: route },
         coordinates: route,
-        properties: { ...(original.properties || {}), from_node_id: from, to_node_id: to, __sourceGisFeatureId: baseId, __topologySegment: part },
+        properties: { ...(original.properties || {}), ...(Number.isFinite(Number(original.properties?.length_m)) && Number(original.properties?.length_m) > 0 ? { length_m: Number(original.properties?.length_m) * (end.distance - start.distance) / total } : {}), from_node_id: from, to_node_id: to, __sourceGisFeatureId: baseId, __topologySegment: part },
       });
     }
   }
