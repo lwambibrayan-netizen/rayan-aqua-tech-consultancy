@@ -7,7 +7,7 @@ import { api } from './client';
 import { deleteLocalGisDraft, getLocalGisDraft, listLocalGisDrafts, saveLocalGisDraft } from './gis-local-store';
 import { GIS_DRAFT_MAX_BYTES, splitGisPayload } from './gis-cloud-storage';
 import { parseGisImportFile } from './gis-import';
-import { normalizeHydraulicGisCategory } from './gis-epanet-topology';
+import { buildHydraulicGisTopology, normalizeHydraulicGisCategory } from './gis-epanet-topology';
 import { Download, FileUp, Layers3, MapPin, MousePointer2, Pentagon, Route, Save, Trash2, Waves, Ruler, LocateFixed, Mountain, FolderOpen, Plus, Copy } from 'lucide-react';
 
 type GisServerStatus = {
@@ -607,11 +607,28 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
     } finally { setElevationBusy(false); }
   }
 
+
+  function rebuildHydraulicDrawingTopology(sourceFeatures: Feature[], announce = true): Feature[] {
+    const isHydraulicPoint = (feature: Feature) => feature.type === 'Point' && ['J','R','T'].includes(String(feature.properties?.hydraulicNodeType || (feature.category === 'Water source' || feature.category === 'Reservoir' ? 'R' : feature.category === 'Tank' ? 'T' : feature.category === 'Junction' ? 'J' : '')));
+    const isPipeline = (feature: Feature) => feature.type === 'LineString' && (feature.category === 'Pipeline' || feature.properties?.hydraulicLinkType === 'pipe');
+    const points = sourceFeatures.filter(isHydraulicPoint);
+    const lines = sourceFeatures.filter(isPipeline);
+    if (!points.length || !lines.length) { if (announce) setMessage('Topology unchanged: add or classify at least one hydraulic node and one pipeline.'); return sourceFeatures; }
+    const topology = buildHydraulicGisTopology(points.map(feature => ({ ...featureToGeoJSON(feature), id: feature.id, type: feature.type, category: feature.category, name: feature.name, coordinates: feature.coordinates })), lines.map(feature => ({ ...featureToGeoJSON(feature), id: feature.id, type: feature.type, category: feature.category, name: feature.name, coordinates: feature.coordinates })), 75);
+    const originalPoints = new Map(points.map(feature => [feature.id, feature]));
+    const topologyPoints: Feature[] = topology.points.map(point => { const id = String(point.id || ''); const original = originalPoints.get(id); const coordinates = point.geometry?.coordinates || point.coordinates; return original ? { ...original, coordinates } : { id, type: 'Point', name: String(point.name || 'Generated junction'), category: 'Junction', coordinates, properties: { ...(point.properties || {}), hydraulicNodeType: 'J', demand_lps: 0 } } as Feature; });
+    const topologyLines: Feature[] = topology.lines.map(line => { const id = String(line.id || crypto.randomUUID()); const sourceId = String(line.properties?.__sourceGisFeatureId || id); const original = lines.find(feature => feature.id === sourceId) || lines.find(feature => id.startsWith(feature.id + '-epanet-')); return { ...(original || {}), id, type: 'LineString', name: original?.name || String(line.name || 'Pipeline'), category: 'Pipeline', coordinates: line.geometry?.coordinates || line.coordinates, properties: { ...(original?.properties || {}), ...(line.properties || {}), hydraulicLinkType: 'pipe' } } as Feature; });
+    const hydraulicIds = new Set([...points.map(feature => feature.id), ...lines.map(feature => feature.id)]);
+    const result = [...sourceFeatures.filter(feature => !hydraulicIds.has(feature.id)), ...topologyPoints, ...topologyLines];
+    if (announce) setMessage('GIS hydraulic topology updated: ' + topologyPoints.length + ' node(s), ' + topologyLines.length + ' pipe segment(s); pipe properties preserved.');
+    return result;
+  }
+
   function addPoint(lat: number, lng: number) {
     const nodeType = category === 'Water source' || category === 'Reservoir' ? 'R' : category === 'Junction' ? 'J' : category === 'Tank' ? 'T' : '';
     const initialProperties: Record<string, unknown> = nodeType ? { hydraulicNodeType: nodeType, ...(nodeType === 'J' ? { demand_lps: 0 } : {}) } : {};
     const feature = { ...makeFeature(name.trim() || category, category, 'Point', [lng, lat]), properties: initialProperties };
-    setFeatures(rows => [...rows, feature]); setSelectedId(feature.id); setName(''); setMessage('Point added as ' + (nodeType === 'R' ? 'reservoir/source' : nodeType === 'J' ? 'junction' : nodeType === 'T' ? 'tank' : 'GIS point') + '. Looking up terrain elevation…');
+    setFeatures(rows => { const next = [...rows, feature]; return nodeType ? rebuildHydraulicDrawingTopology(next, false) : next; }); setSelectedId(feature.id); setName(''); setMessage('Point added as ' + (nodeType === 'R' ? 'reservoir/source' : nodeType === 'J' ? 'junction' : nodeType === 'T' ? 'tank' : 'GIS point') + '. Looking up terrain elevation…');
     void fetchTerrainElevations([{ lat, lng }]).then(([height]) => {
       setFeatures(rows => rows.map(row => row.id === feature.id ? { ...row, properties: { ...row.properties, elevation_m: height, elevation_source: 'Copernicus DEM GLO-90 via Open-Meteo Elevation API', elevation_resolution_m: 90, elevation_method: 'Digital elevation model estimate', elevation_status: 'DEM_ESTIMATE', elevation_fetched_at: new Date().toISOString() } } : row));
       setMessage('Terrain height for ' + feature.name + ': ' + height.toFixed(2) + ' m (Copernicus DEM GLO-90, ~90 m resolution). Verify with survey data for final design.');
@@ -621,7 +638,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
   function finishLine() {
     if (pendingLine.length < 2) { setMessage('A pipeline needs at least two vertices.'); return; }
     const feature = { ...makeFeature(name.trim() || 'Pipeline ' + (summary.lines + 1), 'Pipeline', 'LineString', pendingLine), properties: { hydraulicLinkType: 'pipe', diameter_mm: 160, roughness_c: 130, minor_loss_k: 0, design_defaults_used: true } };
-    setFeatures(rows => [...rows, feature]); setSelectedId(feature.id); setPendingLine([]); setName(''); setMessage('Pipeline line created.');
+    setFeatures(rows => rebuildHydraulicDrawingTopology([...rows, feature], false)); setSelectedId(feature.id); setPendingLine([]); setName(''); setMessage('Pipeline created. Connecting to nearby hydraulic nodes…');
   }
   function addPolygonPoint(lat: number, lng: number) { setPendingPolygon(rows => [...rows, [lng, lat]]); setMessage('Boundary vertices: ' + (pendingPolygon.length + 1) + '. Add at least three, then finish.'); }
   function finishPolygon() {
@@ -987,7 +1004,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
       <div className="gis-ribbon-tools">
       {gisRibbonTab==="Style"&&<div className="gis-ribbon-group"><div className="gis-ribbon-actions"><button type="button" onClick={()=>setGisRibbonPanel(gisRibbonPanel==="feature-layers"?"":"feature-layers")} aria-expanded={gisRibbonPanel==="feature-layers"}><b>▤</b>Feature layers</button><button type="button" onClick={()=>setGisRibbonPanel("layers")}><b>▥</b>Layer visibility</button></div><div className="gis-ribbon-caption">Feature management</div></div>}
       {gisRibbonTab==="Home"&&<>
-        <div className="gis-ribbon-group"><div className="gis-ribbon-actions">{[["⌖","Select","select"],["●","Point","point"],["╱","Pipeline","line"],["▱","Area","polygon"]].map(([ico,label,val])=><button key={val} type="button" onClick={()=>{setMode(val);setGisRibbonPanel("");}}><b>{ico}</b>{label}</button>)}<button type="button" onClick={finishLine} disabled={mode!=="line"||pendingLine.length<2}><b>✓</b>Finish pipe</button><button type="button" onClick={finishPolygon} disabled={mode!=="polygon"||pendingPolygon.length<3}><b>✓</b>Finish area</button></div><div className="gis-ribbon-caption">Draw / finish</div></div><div className="gis-ribbon-group"><div className="gis-ribbon-actions"><button type="button" onClick={()=>selectedId?removeSelected():setMessage("Select a map feature first, then delete it.")} disabled={!selectedId}><b>⌫</b>Delete</button><button type="button" onClick={undoFeatureChange}><b>↶</b>Undo</button><button type="button" onClick={()=>{setGisRibbonPanel("drafts");setDraftNameInput("GIS draft "+(drafts.length+1));}}><b>▣</b>Save As</button></div><div className="gis-ribbon-caption">Edit / save</div></div>
+        <div className="gis-ribbon-group"><div className="gis-ribbon-actions">{[["⌖","Select","select"],["●","Point","point"],["╱","Pipeline","line"],["▱","Area","polygon"]].map(([ico,label,val])=><button key={val} type="button" onClick={()=>{setMode(val);setGisRibbonPanel("");}}><b>{ico}</b>{label}</button>)}<button type="button" onClick={finishLine} disabled={mode!=="line"||pendingLine.length<2}><b>✓</b>Finish pipe</button><button type="button" onClick={finishPolygon} disabled={mode!=="polygon"||pendingPolygon.length<3}><b>✓</b>Finish area</button></div><div className="gis-ribbon-caption">Draw / finish</div></div><div className="gis-ribbon-group"><div className="gis-ribbon-actions"><button type="button" onClick={()=>setFeatures(rows=>rebuildHydraulicDrawingTopology(rows))} disabled={!features.some(f=>f.type==='LineString'&&(f.category==='Pipeline'||f.properties?.hydraulicLinkType==='pipe'))||!features.some(f=>f.type==='Point'&&['J','R','T'].includes(String(f.properties?.hydraulicNodeType||'')))}><b>⌁</b>Connect / rebuild network</button></div><div className="gis-ribbon-caption">Hydraulic topology</div></div><div className="gis-ribbon-group"><div className="gis-ribbon-actions"><button type="button" onClick={()=>selectedId?removeSelected():setMessage("Select a map feature first, then delete it.")} disabled={!selectedId}><b>⌫</b>Delete</button><button type="button" onClick={undoFeatureChange}><b>↶</b>Undo</button><button type="button" onClick={()=>{setGisRibbonPanel("drafts");setDraftNameInput("GIS draft "+(drafts.length+1));}}><b>▣</b>Save As</button></div><div className="gis-ribbon-caption">Edit / save</div></div>
         <div className="gis-ribbon-group"><div className="gis-ribbon-actions"><button onClick={()=>setGisRibbonPanel("drafts")}><b>▤</b>GIS drafts</button><button onClick={()=>setGisRibbonPanel("layers")}><b>▥</b>Layers</button><button onClick={()=>setGisRibbonPanel("contours")}><b>≋</b>Contours</button><button onClick={()=>setGisRibbonPanel("import")}><b>⇧</b>Import / Export</button></div><div className="gis-ribbon-caption">Project data</div></div>
       </>}
       {gisRibbonTab==="Terrain"&&<div className="gis-ribbon-group"><div className="gis-ribbon-actions"><button onClick={()=>setGisRibbonPanel("terrain")}><b>⛰</b>Elevation</button><button onClick={()=>setGisRibbonPanel("terrain")}><b>≋</b>Contours</button><button onClick={()=>setGisRibbonPanel("terrain")}><b>⌁</b>Pipeline ground profile</button><button onClick={()=>setGisRibbonPanel("terrain")}><b>⇄</b>Route alternatives</button></div><div className="gis-ribbon-caption">Terrain analysis</div></div>}
