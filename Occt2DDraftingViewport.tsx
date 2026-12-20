@@ -523,7 +523,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       const copy=source.map(shape=>transformBlockShape(shape,base,{x:0,y:0},1,0));
       blocksRef.current[name]=copy;
       const parity=documentStoreRef.current.parity??EMPTY_OCCT_CAD_PARITY_DATA,existingDefinition=Object.values(parity.blockDefinitions).find(item=>item.name.toLowerCase()===name.toLowerCase()),definitionId=existingDefinition?.id??'block-definition-'+crypto.randomUUID();
-      const definition={id:definitionId,name,basePoint:{x:0,y:0,z:0},entityIds:copy.map(entity=>entity.id),attributeDefinitions:existingDefinition?.attributeDefinitions??[]};
+      const now=new Date().toISOString(),definition={id:definitionId,name,basePoint:{x:0,y:0,z:0},entityIds:copy.map(entity=>entity.id),attributeDefinitions:existingDefinition?.attributeDefinitions??[],createdAt:existingDefinition?.createdAt??now,updatedAt:now,revision:(existingDefinition?.revision??0)+1};
       documentStoreRef.current={...documentStoreRef.current,blocks:Object.fromEntries(Object.entries(blocksRef.current).map(([blockName,entities])=>[blockName,entities.map(entity=>({...entity,points:[...entity.points]}))])),parity:{...parity,blockDefinitions:{...parity.blockDefinitions,[definitionId]:definition}}};
       targetWindow.parent.postMessage({type:'AQUACAD_BLOCK_CREATE',name},window.location.origin);
       setStatus('Block definition '+name+' created with '+copy.length+' editable entities.');
@@ -540,7 +540,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       const parity=documentStoreRef.current.parity??EMPTY_OCCT_CAD_PARITY_DATA,definition=Object.values(parity.blockDefinitions).find(item=>item.name.toLowerCase()===name.toLowerCase());
       const definitionId=definition?.id??'block-definition-'+name.toLowerCase().replace(/[^a-z0-9_-]/g,'-');
       const instanceId='block-instance-'+crypto.randomUUID(),inserted=source.map(shape=>({...transformBlockShape(shape,{x:0,y:0},insertion,scale,rotation),blockDefinitionId:definitionId,blockInstanceId:instanceId,blockName:name}));
-      const nativeDefinition=definition??{id:definitionId,name,basePoint:{x:0,y:0,z:0},entityIds:source.map(shape=>shape.id),attributeDefinitions:[]};
+      const now=new Date().toISOString(),nativeDefinition=definition??{id:definitionId,name,basePoint:{x:0,y:0,z:0},entityIds:source.map(shape=>shape.id),attributeDefinitions:[],createdAt:now,updatedAt:now,revision:1};
       documentStoreRef.current={...documentStoreRef.current,parity:{...parity,blockDefinitions:{...parity.blockDefinitions,[definitionId]:nativeDefinition},blockInstances:{...parity.blockInstances,[instanceId]:{id:instanceId,definitionId,insertion:{x:insertion.x,y:insertion.y,z:0},scale:{x:scale,y:scale,z:1},rotation:rotation*Math.PI/180,attributes:Object.fromEntries((nativeDefinition.attributeDefinitions??[]).map(attribute=>[attribute.tag,attribute.defaultValue??'']))}}}};
       publish([...shapesRef.current,...inserted]);
       onSave(documentStoreRef.current);
