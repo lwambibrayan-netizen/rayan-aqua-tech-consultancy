@@ -5,6 +5,8 @@ describe('OCCT CAD action routing', () => {
   it.each([
     ['draw-line','Line','LINE'],
     ['draw-circle','Circle','CIRCLE'],
+    ['draw-circle','Circle: Tan Tan Radius','CIRCLE-TTR'],
+    ['draw-circle','Circle: Tan Tan Tan','CIRCLE-TTT'],
     ['draw-polyline','Polyline','PLINE'],
     ['draw-polyline','Multiline','MLINE'],
     ['draw-rectangle','Slot','SLOT'],
