@@ -139,6 +139,48 @@ export async function createOcctEllipsoid(rxM:number,ryM:number,rzM:number):Prom
   positiveFinite(rxM,'Ellipsoid X radius');positiveFinite(ryM,'Ellipsoid Y radius');positiveFinite(rzM,'Ellipsoid Z radius');
   return (await getOcctWorker()).kernel.makeEllipsoid(toKernelLength(rxM),toKernelLength(ryM),toKernelLength(rzM));
 }
+/** Build a square pyramid from native OCCT faces, then sew and orient it as one solid. */
+export async function createOcctPyramid(widthM:number,depthM:number,heightM:number):Promise<ShapeHandle> {
+  positiveFinite(widthM,'Pyramid width');positiveFinite(depthM,'Pyramid depth');positiveFinite(heightM,'Pyramid height');
+  const kernel=await getOcctWorker(),api=kernel.kernel;
+  const x=toKernelLength(widthM),y=toKernelLength(depthM),z=toKernelLength(heightM);
+  const a={x:0,y:0,z:0},b={x,y:0,z:0},c={x,y,z:0},d={x:0,y,z:0},apex={x:x/2,y:y/2,z};
+  const edges:ShapeHandle[]=[],faces:ShapeHandle[]=[];
+  let baseWire:ShapeHandle|null=null,baseFace:ShapeHandle|null=null,solid:ShapeHandle|null=null;
+  try{
+    for(const [start,end] of [[a,d],[d,c],[c,b],[b,a]] as const)edges.push(await api.makeLineEdge(start,end));
+    baseWire=await api.makeWire(edges);
+    baseFace=await api.makeFace(baseWire);
+    faces.push(baseFace);
+    faces.push(await api.buildTriFace(a,b,apex));
+    faces.push(await api.buildTriFace(b,c,apex));
+    faces.push(await api.buildTriFace(c,d,apex));
+    faces.push(await api.buildTriFace(d,a,apex));
+    solid=await api.buildSolidFromFaces(faces,1e-6);
+    const info=await inspectOcctShape(solid);
+    if(!info.valid||info.solidCount!==1)throw new Error('OCCT could not sew the pyramid faces into one valid solid.');
+    return solid;
+  }catch(error){
+    if(solid)await releaseOcctShape(solid).catch(()=>undefined);
+    throw error;
+  }finally{
+    await Promise.all(faces.map(face=>releaseOcctShape(face).catch(()=>undefined)));
+    if(baseWire)await releaseOcctShape(baseWire).catch(()=>undefined);
+    await Promise.all(edges.map(edge=>releaseOcctShape(edge).catch(()=>undefined)));
+  }
+}
+/** Build a triangular-prism wedge with an exact planar profile and OCCT extrusion. */
+export async function createOcctWedge(widthM:number,depthM:number,heightM:number):Promise<ShapeHandle> {
+  positiveFinite(widthM,'Wedge width');positiveFinite(depthM,'Wedge depth');positiveFinite(heightM,'Wedge height');
+  const kernel=await getOcctWorker(),api=kernel.kernel;
+  const face=await api.buildTriFace({x:0,y:0,z:0},{x:toKernelLength(widthM),y:0,z:0},{x:0,y:0,z:toKernelLength(heightM)});
+  try{
+    const solid=await api.extrude(face,0,toKernelLength(depthM),0);
+    const info=await inspectOcctShape(solid);
+    if(!info.valid||info.solidCount!==1){await releaseOcctShape(solid);throw new Error('OCCT could not create a valid wedge solid.');}
+    return solid;
+  }finally{await releaseOcctShape(face).catch(()=>undefined);}
+}
 export async function splitOcctShape(shape:ShapeHandle,tools:ShapeHandle[]):Promise<ShapeHandle> {
   if(!tools.length)throw new Error('At least one splitting tool is required.');
   return (await getOcctWorker()).kernel.split(shape,tools);
