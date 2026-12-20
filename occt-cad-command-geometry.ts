@@ -122,6 +122,27 @@ export function buildAquaCadCommandGeometry(
       if(!Number.isFinite(width)||Math.abs(width)<=1e-9)throw new Error('Rectangle width must be a non-zero finite distance.');
       return [make(id(), 'rect', [corner, { x: corner.x + length, y: corner.y + width }], layer, { closed: true })];
     }
+    case 'multiline': {
+      const start=point(values.start,'Multiline start'),end=point(values.end,'Multiline end'),spacing=number(values.spacing,'Multiline spacing');
+      const count=Number(values.count),dx=end.x-start.x,dy=end.y-start.y,length=Math.hypot(dx,dy);
+      if(length<=1e-9)throw new Error('MLINE start and end points must be distinct.');
+      if(!Number.isInteger(count)||count<2||count>32)throw new Error('MLINE count must be an integer from 2 to 32.');
+      const nx=-dy/length,ny=dx/length;
+      return Array.from({length:count},(_,index)=>{
+        const offset=(index-(count-1)/2)*spacing;
+        const a={x:start.x+nx*offset,y:start.y+ny*offset},b={x:end.x+nx*offset,y:end.y+ny*offset};
+        return make(id(),'line',[a,b],layer);
+      });
+    }
+    case 'slot': {
+      const start=point(values.start,'Slot first centre'),end=point(values.end,'Slot second centre'),width=number(values.width,'Slot width');
+      const dx=end.x-start.x,dy=end.y-start.y,length=Math.hypot(dx,dy);
+      if(length<=1e-9)throw new Error('SLOT centre points must be distinct.');
+      const radius=width/2,nx=-dy/length,ny=dx/length;
+      const a={x:start.x+nx*radius,y:start.y+ny*radius},b={x:end.x+nx*radius,y:end.y+ny*radius};
+      const c={x:end.x-nx*radius,y:end.y-ny*radius},d={x:start.x-nx*radius,y:start.y-ny*radius};
+      return [make(id(),'polyline',[a,b,c,d],layer,{closed:true,bulges:[0,-1,0,-1]})];
+    }
     case 'revisioncloud': {
       const first=point(values.first,'Revision cloud first corner'),opposite=point(values.opposite,'Revision cloud opposite corner');
       const left=Math.min(first.x,opposite.x),right=Math.max(first.x,opposite.x),bottom=Math.min(first.y,opposite.y),top=Math.max(first.y,opposite.y);
