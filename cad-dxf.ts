@@ -41,7 +41,7 @@ function dxfShapeFingerprint(shape: Pick<DxfShape,'type'|'points'|'radius'|'bulg
   return JSON.stringify({type:shape.type,points:shape.points,radius:shape.radius,bulges:shape.bulges,ellipse:shape.ellipse,layer:shape.layer,closed:shape.closed,hatch:shape.hatch});
 }
 const entity = (kind:string, values:(string|number)[], handle:string) => {
-  const subclasses:Record<string,string>={LINE:'AcDbLine',CIRCLE:'AcDbCircle',LWPOLYLINE:'AcDbPolyline',TEXT:'AcDbText',DIMENSION:'AcDbDimension',HATCH:'AcDbHatch'};
+  const subclasses:Record<string,string>={LINE:'AcDbLine',CIRCLE:'AcDbCircle',LWPOLYLINE:'AcDbPolyline',TEXT:'AcDbText',DIMENSION:'AcDbDimension',HATCH:'AcDbHatch',ARC:'AcDbCircle'};
   const layerIndex=values.findIndex(value=>String(value)==='8');
   const output=['0',kind,'5',handle,'100','AcDbEntity'];
   if(layerIndex>=0){output.push(String(values[layerIndex]),String(values[layerIndex+1]));}
@@ -272,7 +272,7 @@ export function exportDraftingDxf(shapes:DxfShape[], drafting:DraftingDocument, 
   const validBlockDefinitions=new Map(blockDefinitions.filter(block=>block&&block.id&&block.name&&Array.isArray(block.entities)).map(block=>[block.id,block]));
   const validBlockInstances=blockInstances.filter(instance=>instance.visible!==false&&validBlockDefinitions.has(instance.definitionId)&&instance.insertion&&Number.isFinite(instance.insertion.x)&&Number.isFinite(instance.insertion.y));
   const nativeInstanceIds=new Set(validBlockInstances.map(instance=>instance.id));
-  const dimensionAnnotations=drafting.annotations.filter((item):item is Extract<DraftAnnotation,{kind:'linear'|'aligned'}>=>item.kind==='linear'||item.kind==='aligned');
+  const dimensionAnnotations=drafting.annotations.filter((item):item is Extract<DraftAnnotation,{kind:'linear'|'aligned'|'angular'|'radial'}>=>item.kind==='linear'||item.kind==='aligned'||item.kind==='angular'||item.kind==='radial');
   const dimensionBlockNames=new Map(dimensionAnnotations.map((item,index)=>[item.id,'*D'+(index+1)]));
   out.push('0','SECTION','2','BLOCKS');
   for(const block of validBlockDefinitions.values()){
@@ -285,19 +285,37 @@ export function exportDraftingDxf(shapes:DxfShape[], drafting:DraftingDocument, 
     }
     out.push('0','ENDBLK','5',(nextEntityHandle++).toString(16).toUpperCase(),'100','AcDbEntity','8','0','100','AcDbBlockEnd');
   }
+  const dimensionPaperScale=Number(drafting.sheet.scale.split(':')[1])||100,dimensionArrow=(drafting.dimensionStyle?.arrowSizeMm??2.5)*dimensionPaperScale/1000/metresPerDrawingUnit,dimensionTextHeight=(drafting.dimensionStyle?.textHeightMm??2.5)*dimensionPaperScale/1000/metresPerDrawingUnit;
   for(const item of dimensionAnnotations){
-    const name=dimensionBlockNames.get(item.id)!,a=model(item.a),b=model(item.b),dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy)||1,nx=-dy/length,ny=dx/length,offset=item.offsetM/metresPerDrawingUnit;
-    let p1:{x:number;y:number},p2:{x:number;y:number};
-    if(item.kind==='aligned'){p1={x:a.x+nx*offset,y:a.y+ny*offset};p2={x:b.x+nx*offset,y:b.y+ny*offset};}
-    else if(Math.abs(dx)>=Math.abs(dy)){p1={x:a.x,y:a.y+offset};p2={x:b.x,y:a.y+offset};}
-    else {p1={x:a.x+offset,y:a.y};p2={x:b.x+offset,y:b.y};}
-    const ux=(p2.x-p1.x)/Math.hypot(p2.x-p1.x,p2.y-p1.y),uy=(p2.y-p1.y)/Math.hypot(p2.x-p1.x,p2.y-p1.y),arrow=(drafting.dimensionStyle?.arrowSizeMm??2.5)*(Number(drafting.sheet.scale.split(':')[1])||100)/1000/metresPerDrawingUnit,wing=arrow*0.35;
+    const name=dimensionBlockNames.get(item.id)!;
     out.push('0','BLOCK','5',(nextEntityHandle++).toString(16).toUpperCase(),'100','AcDbEntity','8','0','100','AcDbBlockBegin','2',name,'70','1','10','0','20','0','30','0');
-    const blockLine=(s:{x:number;y:number},e:{x:number;y:number})=>out.push(...emitEntity('LINE',['8',item.layer,'10',fmt(s.x),'20',fmt(s.y),'11',fmt(e.x),'21',fmt(e.y)]));
-    blockLine(a,p1);blockLine(b,p2);blockLine(p1,p2);
-    for(const [point,sign] of [[p1,1],[p2,-1]] as Array<[{x:number;y:number},number]>){for(const side of [-1,1])blockLine(point,{x:point.x+ux*arrow*sign+nx*wing*side,y:point.y+uy*arrow*sign+ny*wing*side});}
-    const measured=item.kind==='aligned'?length:(Math.abs(dx)>=Math.abs(dy)?Math.abs(dx):Math.abs(dy)),label=item.textOverride||measured.toFixed(item.precision)+(drafting.dimensionStyle?.suffix??''),mid={x:(p1.x+p2.x)/2,y:(p1.y+p2.y)/2},height=(drafting.dimensionStyle?.textHeightMm??2.5)*(Number(drafting.sheet.scale.split(':')[1])||100)/1000/metresPerDrawingUnit;
-    out.push(...emitEntity('TEXT',['8',item.layer,'10',fmt(mid.x),'20',fmt(mid.y),'40',fmt(height),'1',label,'50',fmt(item.textRotationDeg??0)]));
+    const blockLine=(layer:string,a:{x:number;y:number},b:{x:number;y:number})=>out.push(...emitEntity('LINE',['8',layer,'10',fmt(a.x),'20',fmt(a.y),'11',fmt(b.x),'21',fmt(b.y)]));
+    const blockText=(layer:string,at:{x:number;y:number},label:string,rotation=0)=>out.push(...emitEntity('TEXT',['8',layer,'10',fmt(at.x),'20',fmt(at.y),'40',fmt(dimensionTextHeight),'1',label,'50',fmt(rotation)]));
+    if(item.kind==='linear'||item.kind==='aligned'){
+      const a=model(item.a),b=model(item.b),dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy)||1,nx=-dy/length,ny=dx/length,offset=item.offsetM/metresPerDrawingUnit;
+      let p1:{x:number;y:number},p2:{x:number;y:number};
+      if(item.kind==='aligned'){p1={x:a.x+nx*offset,y:a.y+ny*offset};p2={x:b.x+nx*offset,y:b.y+ny*offset};}
+      else if(Math.abs(dx)>=Math.abs(dy)){p1={x:a.x,y:a.y+offset};p2={x:b.x,y:a.y+offset};}
+      else {p1={x:a.x+offset,y:a.y};p2={x:a.x+offset,y:b.y};}
+      const segmentLength=Math.hypot(p2.x-p1.x,p2.y-p1.y)||1,ux=(p2.x-p1.x)/segmentLength,uy=(p2.y-p1.y)/segmentLength,wing=dimensionArrow*0.35;
+      blockLine(item.layer,a,p1);blockLine(item.layer,b,p2);blockLine(item.layer,p1,p2);
+      for(const [point,sign] of [[p1,1],[p2,-1]] as Array<[{x:number;y:number},number]>){for(const side of [-1,1])blockLine(item.layer,point,{x:point.x+ux*dimensionArrow*sign+nx*wing*side,y:point.y+uy*dimensionArrow*sign+ny*wing*side});}
+      const measured=item.kind==='aligned'?length:(Math.abs(dx)>=Math.abs(dy)?Math.abs(dx):Math.abs(dy)),label=item.textOverride||measured.toFixed(item.precision)+(drafting.dimensionStyle?.suffix??''),mid={x:(p1.x+p2.x)/2,y:(p1.y+p2.y)/2};
+      blockText(item.layer,mid,label,item.textRotationDeg??0);
+    }else if(item.kind==='angular'){
+      const vertex=model(item.vertex),rayA=model(item.rayA),rayB=model(item.rayB),start=Math.atan2(rayA.y-vertex.y,rayA.x-vertex.x),sweep=measureAngularDimension(item),end=start+sweep,radius=Math.max(dimensionArrow*3,Math.abs(item.offsetM/metresPerDrawingUnit)),midAngle=start+sweep/2;
+      const startPoint={x:vertex.x+radius*Math.cos(start),y:vertex.y+radius*Math.sin(start)},endPoint={x:vertex.x+radius*Math.cos(end),y:vertex.y+radius*Math.sin(end)},textAt={x:vertex.x+radius*Math.cos(midAngle),y:vertex.y+radius*Math.sin(midAngle)};
+      blockLine(item.layer,vertex,startPoint);blockLine(item.layer,vertex,endPoint);
+      out.push(...emitEntity('ARC',['8',item.layer,'10',fmt(vertex.x),'20',fmt(vertex.y),'40',fmt(radius),'50',fmt(start*180/Math.PI),'51',fmt(end*180/Math.PI),'100','AcDbArc']));
+      for(const [point,angle] of [[startPoint,start+Math.PI/2],[endPoint,end-Math.PI/2]] as Array<[{x:number;y:number},number]>){for(const side of [-1,1])blockLine(item.layer,point,{x:point.x+dimensionArrow*Math.cos(angle+side*0.45),y:point.y+dimensionArrow*Math.sin(angle+side*0.45)});}
+      const degrees=sweep*180/Math.PI;blockText(item.layer,textAt,degrees.toFixed(item.precision)+'°',midAngle*180/Math.PI);
+    }else{
+      const center=model(item.center),radius=item.radiusM/metresPerDrawingUnit,angle=item.leaderAngleRad,dir={x:Math.cos(angle),y:Math.sin(angle)},start=item.dimensionType==='diameter'?{x:center.x-radius*dir.x,y:center.y-radius*dir.y}:center,end={x:center.x+radius*dir.x,y:center.y+radius*dir.y},textAt={x:end.x+dimensionArrow*1.8*dir.x,y:end.y+dimensionArrow*1.8*dir.y};
+      blockLine(item.layer,start,end);
+      for(const side of [-1,1])blockLine(item.layer,end,{x:end.x-dimensionArrow*dir.x+dimensionArrow*0.35*(-dir.y)*side,y:end.y-dimensionArrow*dir.y+dimensionArrow*0.35*dir.x*side});
+      const value=item.dimensionType==='diameter'?radius*2:radius,label=(item.dimensionType==='diameter'?'Ø ':'R ')+value.toFixed(item.precision)+(drafting.dimensionStyle?.suffix??'');
+      blockText(item.layer,textAt,label,angle*180/Math.PI);
+    }
     out.push('0','ENDBLK','5',(nextEntityHandle++).toString(16).toUpperCase(),'100','AcDbEntity','8','0','100','AcDbBlockEnd');
   }
   out.push('0','ENDSEC','0','SECTION','2','ENTITIES');
@@ -364,11 +382,19 @@ export function exportDraftingDxf(shapes:DxfShape[], drafting:DraftingDocument, 
   for(const item of drafting.annotations){
     if(item.kind==='linear'||item.kind==='aligned'){
       const a=model(item.a),b=model(item.b),dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy),nx=-dy/(length||1),ny=dx/(length||1),offset=item.offsetM/metresPerDrawingUnit;
-      const textAt=item.kind==='aligned'?{x:(a.x+b.x)/2+nx*offset,y:(a.y+b.y)/2+ny*offset}:Math.abs(dx)>=Math.abs(dy)?{x:(a.x+b.x)/2,y:a.y+offset}:{x:a.x+offset,y:(a.y+b.y)/2},angle=item.kind==='aligned'?Math.atan2(dy,dx)*180/Math.PI:0;
-      const measurement=item.kind==='aligned'?length:(Math.abs(dx)>=Math.abs(dy)?Math.abs(dx):Math.abs(dy));
+      const textAt=item.kind==='aligned'?{x:(a.x+b.x)/2+nx*offset,y:(a.y+b.y)/2+ny*offset}:Math.abs(dx)>=Math.abs(dy)?{x:(a.x+b.x)/2,y:a.y+offset}:{x:a.x+offset,y:(a.y+b.y)/2},angle=item.kind==='aligned'?Math.atan2(dy,dx)*180/Math.PI:0,measurement=item.kind==='aligned'?length:(Math.abs(dx)>=Math.abs(dy)?Math.abs(dx):Math.abs(dy));
       const values=['8',item.layer,'2',dimensionBlockNames.get(item.id)??'*D1','70',item.kind==='aligned'?'1':'0','10',fmt(textAt.x),'20',fmt(textAt.y),'11',fmt(textAt.x),'21',fmt(textAt.y),'13',fmt(a.x),'23',fmt(a.y),'14',fmt(b.x),'24',fmt(b.y),'42',fmt(measurement),'50',fmt(angle),'1',item.textOverride||'<>','3','Standard','100',item.kind==='aligned'?'AcDbAlignedDimension':'AcDbRotatedDimension'];
-      out.push(...emitEntity('DIMENSION',values),...xdataPairs({__cadAnnotationJson:JSON.stringify(item)}));
-      continue;
+      out.push(...emitEntity('DIMENSION',values),...xdataPairs({__cadAnnotationJson:JSON.stringify(item)}));continue;
+    }
+    if(item.kind==='angular'){
+      const vertex=model(item.vertex),rayA=model(item.rayA),rayB=model(item.rayB),start=Math.atan2(rayA.y-vertex.y,rayA.x-vertex.x),degrees=measureAngularDimension(item)*180/Math.PI,textAt={x:vertex.x+Math.max(dimensionArrow*3,Math.abs(item.offsetM/metresPerDrawingUnit))*Math.cos(start+degrees*Math.PI/360),y:vertex.y+Math.max(dimensionArrow*3,Math.abs(item.offsetM/metresPerDrawingUnit))*Math.sin(start+degrees*Math.PI/360)};
+      const values=['8',item.layer,'2',dimensionBlockNames.get(item.id)??'*D1','70','2','10',fmt(textAt.x),'20',fmt(textAt.y),'11',fmt(textAt.x),'21',fmt(textAt.y),'13',fmt(rayA.x),'23',fmt(rayA.y),'14',fmt(rayB.x),'24',fmt(rayB.y),'15',fmt(vertex.x),'25',fmt(vertex.y),'42',fmt(degrees),'1','<>','3','Standard','100','AcDb2LineAngularDimension'];
+      out.push(...emitEntity('DIMENSION',values),...xdataPairs({__cadAnnotationJson:JSON.stringify(item)}));continue;
+    }
+    if(item.kind==='radial'){
+      const center=model(item.center),radius=item.radiusM/metresPerDrawingUnit,angle=item.leaderAngleRad,dir={x:Math.cos(angle),y:Math.sin(angle)},end={x:center.x+radius*dir.x,y:center.y+radius*dir.y},textAt={x:end.x+dimensionArrow*1.8*dir.x,y:end.y+dimensionArrow*1.8*dir.y},diameter=item.dimensionType==='diameter',measurement=diameter?radius*2:radius;
+      const values=['8',item.layer,'2',dimensionBlockNames.get(item.id)??'*D1','70',diameter?'3':'4','10',fmt(textAt.x),'20',fmt(textAt.y),'11',fmt(textAt.x),'21',fmt(textAt.y),'15',fmt(center.x),'25',fmt(center.y),'40',fmt(radius),'42',fmt(measurement),'1','<>','3','Standard','100',diameter?'AcDbDiametricDimension':'AcDbRadialDimension'];
+      out.push(...emitEntity('DIMENSION',values),...xdataPairs({__cadAnnotationJson:JSON.stringify(item)}));continue;
     }
     if(item.kind==='text') textEntity(model(item.at),item.text,item.heightMm*(Number(drafting.sheet.scale.split(':')[1])||100)/1000/metresPerDrawingUnit,item.layer,item.rotationDeg,item);
     else if(item.kind==='leader'){
@@ -573,7 +599,7 @@ export function importDraftingDxf(source:string, metresPerDrawingUnit?:number, s
       else warnings.push('Skipped '+current.type+' without three distinct valid vertices.');
     } else if(current.type==='DIMENSION') {
       if(annotationJson){
-        try{const parsed=JSON.parse(annotationJson) as DraftAnnotation;if(parsed&&typeof parsed==='object'&&['linear','aligned'].includes(parsed.kind)&&typeof parsed.layer==='string')annotations.push({...parsed,id,layer} as DraftAnnotation);else warnings.push('Ignored invalid native dimension metadata on '+id+'.');}
+        try{const parsed=JSON.parse(annotationJson) as DraftAnnotation;if(parsed&&typeof parsed==='object'&&['linear','aligned','angular','radial'].includes(parsed.kind)&&typeof parsed.layer==='string')annotations.push({...parsed,id:parsed.id||id,layer} as DraftAnnotation);else warnings.push('Ignored invalid native dimension metadata on '+id+'.');}
         catch{warnings.push('Ignored malformed native dimension metadata on '+id+'.');}
       }else{
         const a={x:num('13')*effectiveMetresPerDrawingUnit,y:num('23')*effectiveMetresPerDrawingUnit};
