@@ -430,7 +430,7 @@ export function importDraftingDxf(source:string, metresPerDrawingUnit?:number, s
       if(blockName)importedShape.blockName=blockName;
       if(sourceEntityId)importedShape.sourceEntityId=sourceEntityId;
       const originalHandle=get('5');
-      const nativeRecord=nativeDocument.entities.find(record=>record.type===current?.type&&record.handle===originalHandle);
+      const nativeRecord=nativeDocument.entities.find(record=>record.type===current?.type&&record.handle===originalHandle&&JSON.stringify(record.pairs)===JSON.stringify(v));
       if(nativeRecord && ['SPLINE','ELLIPSE','HATCH'].includes(nativeRecord.type)){
         importedShape.nativeRecord=nativeRecord;
         importedShape.nativeFingerprint=dxfShapeFingerprint(importedShape);
