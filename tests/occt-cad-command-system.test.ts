@@ -80,6 +80,11 @@ describe('AquaCAD staged command interpreter', () => {
       ['ARC-CSE',['0,0','1,0','0,1'],'arc-cse'],
       ['ARC-CSA',['0,0','1,0','90'],'arc-csa'],
       ['ARC-CSL',['0,0','1,0','1.57079632679'],'arc-csl'],
+      ['ARC-SEA',['1,0','0,1','90'],'arc-sea'],
+      ['ARC-SER',['1,0','0,1','1','0,0'],'arc-ser'],
+      ['ARC-SED',['1,0','0,1','1,1'],'arc-sed'],
+      ['CIRCLE-TTR',['-5,0','5,0','0,-5','0,5','1','1,1'],'circle-ttr'],
+      ['CIRCLE-TTT',['0,-5','0,5','-5,0','5,0','0,4','4,0','1,1'],'circle-ttt'],
     ] as const;
     for(const [alias,values,commandId] of scenarios){
       let session=beginAquaCadCommand(alias);
