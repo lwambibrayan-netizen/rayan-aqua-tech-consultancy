@@ -380,7 +380,8 @@ print(stream.getvalue(), end='')
     expect(imported.shapes[0].points[1].x).toBeCloseTo(110);
     expect(imported.shapes[0].points[1].y).toBeCloseTo(202);
     expect(imported.shapes[0].layer).toBe('BLOCKS_LAYER');
-    expect(imported.warnings).toEqual([]);
+    expect(imported.warnings).toHaveLength(1);
+    expect(imported.warnings[0]).toMatch(/HATCH .* pattern, scale, angle and native boundary records are retained/);
   });
 
   it('detects cyclic nested BLOCK references instead of recursing indefinitely', () => {
@@ -599,7 +600,7 @@ print(stream.getvalue(), end='')
 
 
   it('imports edge-based HATCH boundaries and retains their native source record',()=>{
-    const source=['0','SECTION','2','ENTITIES','0','HATCH','8','FILL','2','ANSI31','70','0','71','0','91','1','92','0','93','4',
+    const source=['0','SECTION','2','HEADER','9','$INSUNITS','70','6','0','ENDSEC','0','SECTION','2','ENTITIES','0','HATCH','8','FILL','2','ANSI31','70','0','71','0','91','1','92','0','93','4',
       '72','1','10','0','20','0','11','4','21','0',
       '72','1','10','4','20','0','11','4','21','4',
       '72','1','10','4','20','4','11','0','21','4',
