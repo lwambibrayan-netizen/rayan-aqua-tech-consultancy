@@ -156,10 +156,11 @@ export async function createOcctPyramid(widthM:number,depthM:number,heightM:numb
     faces.push(await api.buildTriFace(b,c,apex));
     faces.push(await api.buildTriFace(c,d,apex));
     faces.push(await api.buildTriFace(d,a,apex));
-    solid=await api.buildSolidFromFaces(faces,1e-6);
-    const info=await inspectOcctShape(solid);
+    const createdSolid=await api.buildSolidFromFaces(faces,1e-6);
+    solid=createdSolid;
+    const info=await inspectOcctShape(createdSolid);
     if(!info.valid||info.solidCount!==1)throw new Error('OCCT could not sew the pyramid faces into one valid solid.');
-    return solid;
+    return createdSolid;
   }catch(error){
     if(solid)await releaseOcctShape(solid).catch(()=>undefined);
     throw error;
