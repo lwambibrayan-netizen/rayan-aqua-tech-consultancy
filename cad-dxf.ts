@@ -1,8 +1,50 @@
 import { resolveAssociativeAngularDimension, measureAngularDimension, type DraftAnnotation, type DraftingDocument, type DraftLayer } from './cad-drafting';
 export type DxfEngineeringData = Record<string, string | number | boolean | null>;
 export type DxfShape = { id: string; type: 'line'|'polyline'|'rect'|'circle'; points: {x:number;y:number}[]; radius?: number; bulges?: number[]; ellipse?: { center:{x:number;y:number}; majorRadius:number; minorRadius:number; rotationRad:number }; layer: string; engineeringData?: DxfEngineeringData; blockDefinitionId?: string; blockInstanceId?: string; blockName?: string; sourceEntityId?: string };
-export type DxfImportResult = { shapes: DxfShape[]; annotations: DraftAnnotation[]; layerNames: string[]; layers: DraftLayer[]; warnings: string[]; metresPerDrawingUnit: number | null; documentMetadata?: DxfEngineeringData };
+export type DxfImportResult = { shapes: DxfShape[]; annotations: DraftAnnotation[]; layerNames: string[]; layers: DraftLayer[]; warnings: string[]; metresPerDrawingUnit: number | null; documentMetadata?: DxfEngineeringData; nativeDocument: DxfNativeDocument };
 type Pair = [string,string];
+
+export type DxfNativeRecord = Readonly<{ handle?: string; type: string; layer: string; pairs: readonly (readonly [string,string])[] }>;
+export type DxfNativeBlock = Readonly<{ name: string; basePoint: Readonly<{x:number;y:number}>; flags: number; path?: string; records: readonly DxfNativeRecord[] }>;
+export type DxfNativeDocument = Readonly<{ version: 1; entities: readonly DxfNativeRecord[]; blocks: readonly DxfNativeBlock[] }>;
+
+function readNativeRecords(pairs: Pair[]): DxfNativeDocument {
+  const recordsIn = (items: Pair[]): DxfNativeRecord[] => splitEntities(items).filter(item => item.type !== 'ENDSEC' && item.type !== 'ENDBLK' && item.type !== 'SEQEND').map(item => ({
+    type: item.type,
+    handle: item.values.find(([code]) => code === '5')?.[1],
+    layer: item.values.find(([code]) => code === '8')?.[1] || '0',
+    pairs: item.values.map(pair => [pair[0], pair[1]] as const),
+  }));
+  const sectionRange = (name: string): Pair[] => {
+    const start = pairs.findIndex((pair,index) => pair[0] === '2' && pair[1] === name && pairs[index-1]?.[0] === '0' && pairs[index-1]?.[1] === 'SECTION');
+    if (start < 0) return [];
+    const end = pairs.findIndex((pair,index) => index > start && pair[0] === '0' && pair[1] === 'ENDSEC');
+    return end < 0 ? [] : pairs.slice(start + 1, end);
+  };
+  const entities = recordsIn(sectionRange('ENTITIES'));
+  const blockRows = sectionRange('BLOCKS');
+  const blocks: DxfNativeBlock[] = [];
+  for (let i = 0; i < blockRows.length;) {
+    if (blockRows[i][0] !== '0' || blockRows[i][1] !== 'BLOCK') { i++; continue; }
+    const header: Pair[] = [];
+    i++;
+    while (i < blockRows.length && blockRows[i][0] !== '0') header.push(blockRows[i++]);
+    const body: Pair[] = [];
+    while (i < blockRows.length && !(blockRows[i][0] === '0' && blockRows[i][1] === 'ENDBLK')) body.push(blockRows[i++]);
+    if (i < blockRows.length) i++;
+    const name = header.find(([code]) => code === '2')?.[1] || header.find(([code]) => code === '3')?.[1] || '';
+    if (!name || name.startsWith('*')) continue;
+    blocks.push({
+      name,
+      basePoint: { x: Number(header.find(([code]) => code === '10')?.[1] || 0), y: Number(header.find(([code]) => code === '20')?.[1] || 0) },
+      flags: Number(header.find(([code]) => code === '70')?.[1] || 0),
+      ...(header.find(([code]) => code === '1')?.[1] ? { path: header.find(([code]) => code === '1')?.[1] } : {}),
+      records: recordsIn(body),
+    });
+  }
+  return { version: 1, entities, blocks };
+}
+
 const fmt = (n:number) => Number.isFinite(n) ? String(Number(n.toPrecision(12))) : '0';
 const entity = (kind:string, values:(string|number)[], handle:string) => {
   const subclasses:Record<string,string>={LINE:'AcDbLine',CIRCLE:'AcDbCircle',LWPOLYLINE:'AcDbPolyline',TEXT:'AcDbText'};
@@ -294,6 +336,7 @@ export function importDraftingDxf(source:string, metresPerDrawingUnit?:number, s
   if(!Number.isFinite(scaleDenominator)||scaleDenominator<=0) throw new Error('Drawing scale denominator must be positive.');
   const warnings:string[]=[];
   const rawPairs=pairsOf(source);
+  const nativeDocument=readNativeRecords(rawPairs);
   const unitHeader=rawPairs.findIndex(pair=>pair[0]==='9'&&pair[1]==='$INSUNITS');
   const declaredUnits=unitHeader>=0?Number(rawPairs.slice(unitHeader+1).find(pair=>pair[0]==='70')?.[1]):0;
   const metresByInsunits:Record<number,number>={1:0.0254,2:0.3048,3:1609.344,4:0.001,5:0.01,6:1,7:1000,8:1e-6,9:0.0000254,10:0.9144,11:1e-10,12:1e-9,13:1e-6,14:0.1,15:10,16:100,17:1e9};
@@ -427,5 +470,5 @@ export function importDraftingDxf(source:string, metresPerDrawingUnit?:number, s
     delete metadataShape.engineeringData?.__cadDocumentMetadata;
     if(metadataShape.engineeringData&&!Object.keys(metadataShape.engineeringData).length)delete metadataShape.engineeringData;
   }
-  return {shapes,annotations,layerNames:[...layers],layers:importedLayers,warnings,metresPerDrawingUnit:detectedMetresPerDrawingUnit,...(documentMetadata?{documentMetadata}:{})};
+  return {shapes,annotations,layerNames:[...layers],layers:importedLayers,warnings,metresPerDrawingUnit:detectedMetresPerDrawingUnit,nativeDocument,...(documentMetadata?{documentMetadata}:{})};
 }
