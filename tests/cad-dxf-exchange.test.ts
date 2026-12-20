@@ -615,4 +615,22 @@ print(stream.getvalue(), end='')
     expect(imported.warnings[0]).toMatch(/HATCH .* pattern, scale, angle and native boundary records are retained/);
   });
 
+
+  it('round-trips unchanged SPLINE records exactly and falls back only after geometry edits',()=>{
+    const source=['0','SECTION','2','HEADER','9','$INSUNITS','70','6','0','ENDSEC','0','SECTION','2','ENTITIES',
+      '0','SPLINE','8','CURVES','70','8','71','2','72','6','73','3','74','0',
+      '40','0','40','0','40','0','40','1','40','1','40','1',
+      '10','0','20','0','10','1','20','2','10','2','20','0','0','ENDSEC','0','EOF'].join('\n');
+    const imported=importDraftingDxf(source);
+    expect(imported.shapes).toHaveLength(1);
+    expect(imported.shapes[0].nativeRecord?.type).toBe('SPLINE');
+    const unchanged=exportDraftingDxf(imported.shapes,createDraftingDocument(),1);
+    expect(unchanged).toContain('0\nSPLINE');
+    expect(unchanged).not.toContain('0\nLWPOLYLINE');
+    const edited=imported.shapes.map(shape=>({...shape,points:shape.points.map(point=>({x:point.x*2,y:point.y*2}))}));
+    const editedExport=exportDraftingDxf(edited,createDraftingDocument(),1);
+    expect(editedExport).not.toContain('0\nSPLINE');
+    expect(editedExport).toContain('0\nLWPOLYLINE');
+  });
+
 });
