@@ -1,4 +1,5 @@
 import { EMPTY_CAD_DOCUMENT_SERVICES, validateCadDocumentServices, type CadDocumentServices } from './occt-cad-document-services';
+import { EMPTY_OCCT_CAD_PARITY_DATA, cloneOcctCadParityData, validateOcctCadParityData, type OcctCadParityData, type CadNativeDxfRecord } from './occt-cad-parity-model';
 /**
  * Serializable 2D drawing document and transaction history for AquaCAD.
  *
@@ -14,6 +15,10 @@ export type OcctDocumentEntity = Readonly<{
   radius?: number;
   bulges?: readonly number[];
   ellipse?: Readonly<{center:OcctDocumentPoint;majorRadius:number;minorRadius:number;rotationRad:number}>;
+  hatch?: Readonly<{pattern:'ANSI31'|'ANSI32'|'ANSI33'|'SOLID';scale:number;angle:number}>;
+  nativeRecord?: CadNativeDxfRecord;
+  nativeFingerprint?: string;
+  blockDefinitionId?: string; blockInstanceId?: string; blockName?: string;
   layer: string;
   closed?: boolean;
   annotation?: Readonly<{kind:'text'|'dimension'|'leader';text:string;height:number;rotation?:number}>;
@@ -29,6 +34,7 @@ export type Occt2DDocumentStore = Readonly<{
   redoStack: readonly (readonly OcctDocumentEntity[])[];
   blocks?: Readonly<Record<string, readonly OcctDocumentEntity[]>>;
   services?: CadDocumentServices;
+  parity?: OcctCadParityData;
 }>;
 
 function copyEntities(entities: readonly OcctDocumentEntity[]): OcctDocumentEntity[] {
@@ -37,6 +43,8 @@ function copyEntities(entities: readonly OcctDocumentEntity[]): OcctDocumentEnti
     points: entity.points.map(point => ({ x: point.x, y: point.y })),
     ...(entity.bulges ? { bulges: [...entity.bulges] } : {}),
     ...(entity.ellipse ? { ellipse: { ...entity.ellipse, center: { ...entity.ellipse.center } } } : {}),
+    ...(entity.hatch ? { hatch: { ...entity.hatch } } : {}),
+    ...(entity.nativeRecord ? { nativeRecord: { ...entity.nativeRecord, pairs: entity.nativeRecord.pairs.map(pair=>[pair[0],pair[1]] as const) } } : {}),
   }));
 }
 
@@ -69,6 +77,9 @@ export function validateOcct2DEntities(entities: readonly OcctDocumentEntity[]):
     if (entity.annotation && (!entity.annotation.text.trim() || !Number.isFinite(entity.annotation.height) || entity.annotation.height <= 0 || (entity.annotation.rotation !== undefined && !Number.isFinite(entity.annotation.rotation)))) throw new Error('Annotation text, height and rotation must be valid.');
     if (entity.bulges?.some(value => !Number.isFinite(value))) throw new Error('Polyline bulge values must be finite.');
     if (entity.type === 'polyline' && entity.bulges && entity.bulges.length !== (entity.closed ? entity.points.length : entity.points.length - 1)) throw new Error('Polyline bulges must contain one value per segment.');
+    if (entity.hatch && (!['ANSI31','ANSI32','ANSI33','SOLID'].includes(entity.hatch.pattern) || !Number.isFinite(entity.hatch.scale) || entity.hatch.scale<=0 || !Number.isFinite(entity.hatch.angle))) throw new Error('Hatch pattern, scale and angle must be valid.');
+    if (entity.nativeRecord && (!entity.nativeRecord.type.trim() || !entity.nativeRecord.layer.trim() || !Array.isArray(entity.nativeRecord.pairs) || entity.nativeRecord.pairs.some(pair=>pair.length!==2||typeof pair[0]!=='string'||typeof pair[1]!=='string'))) throw new Error('Preserved native DXF record is invalid.');
+    if (entity.nativeFingerprint!==undefined && typeof entity.nativeFingerprint!=='string') throw new Error('Native DXF fingerprint must be text.');
     if (entity.ellipse && (![entity.ellipse.center.x,entity.ellipse.center.y,entity.ellipse.majorRadius,entity.ellipse.minorRadius,entity.ellipse.rotationRad].every(Number.isFinite) || entity.ellipse.majorRadius<=0 || entity.ellipse.minorRadius<=0 || entity.ellipse.minorRadius>entity.ellipse.majorRadius)) throw new Error('Ellipse metadata must contain a finite centre, positive ordered radii and finite rotation.');
   }
 }
@@ -80,7 +91,7 @@ export function createOcct2DDocument(entities: readonly OcctDocumentEntity[] = [
 
 export function createOcct2DDocumentStore(entities: readonly OcctDocumentEntity[] = []): Occt2DDocumentStore {
   const document = createOcct2DDocument(entities);
-  return { document, undoStack: [], redoStack: [], blocks: {}, services: EMPTY_CAD_DOCUMENT_SERVICES };
+  return { document, undoStack: [], redoStack: [], blocks: {}, services: EMPTY_CAD_DOCUMENT_SERVICES, parity: EMPTY_OCCT_CAD_PARITY_DATA };
 }
 
 /** Commit one atomic edit. A single command is one undo step. */
@@ -96,6 +107,7 @@ export function commitOcct2DEntities(
     redoStack: [],
     blocks: store.blocks ? Object.fromEntries(Object.entries(store.blocks).map(([name, entities]) => [name, copyEntities(entities)])) : {},
     services: store.services ?? EMPTY_CAD_DOCUMENT_SERVICES,
+    parity: cloneOcctCadParityData(store.parity ?? EMPTY_OCCT_CAD_PARITY_DATA),
   };
 }
 
@@ -108,6 +120,7 @@ export function undoOcct2DDocument(store: Occt2DDocumentStore): Occt2DDocumentSt
     redoStack: [...store.redoStack, copyEntities(store.document.entities)],
     ...(store.blocks ? { blocks: Object.fromEntries(Object.entries(store.blocks).map(([name, entities]) => [name, copyEntities(entities)])) } : {}),
     services: store.services ?? EMPTY_CAD_DOCUMENT_SERVICES,
+    parity: cloneOcctCadParityData(store.parity ?? EMPTY_OCCT_CAD_PARITY_DATA),
   };
 }
 
@@ -120,6 +133,7 @@ export function redoOcct2DDocument(store: Occt2DDocumentStore): Occt2DDocumentSt
     redoStack: store.redoStack.slice(0, -1),
     ...(store.blocks ? { blocks: Object.fromEntries(Object.entries(store.blocks).map(([name, entities]) => [name, copyEntities(entities)])) } : {}),
     services: store.services ?? EMPTY_CAD_DOCUMENT_SERVICES,
+    parity: cloneOcctCadParityData(store.parity ?? EMPTY_OCCT_CAD_PARITY_DATA),
   };
 }
 
@@ -138,6 +152,8 @@ export function restoreOcct2DDocumentStore(value: unknown, fallbackEntities: rea
   redoStack.forEach(snapshot => validateOcct2DEntities(snapshot));
   const services = candidate.services ?? EMPTY_CAD_DOCUMENT_SERVICES;
   validateCadDocumentServices(services);
+  const parity = candidate.parity ?? EMPTY_OCCT_CAD_PARITY_DATA;
+  validateOcctCadParityData(parity);
   const blocks = candidate.blocks ?? {};
   if (!blocks || typeof blocks !== 'object' || Array.isArray(blocks)) throw new Error('Saved OCCT block definitions are invalid.');
   for (const [name, entities] of Object.entries(blocks)) {
@@ -150,5 +166,6 @@ export function restoreOcct2DDocumentStore(value: unknown, fallbackEntities: rea
     redoStack: redoStack.map(snapshot => copyEntities(snapshot)),
     blocks: Object.fromEntries(Object.entries(blocks).map(([name, entities]) => [name, copyEntities(entities)])),
     services,
+    parity: cloneOcctCadParityData(parity),
   };
 }

@@ -1552,6 +1552,11 @@ test('OCCT circles accept radius and diameter input and repaint visibly on the d
   await expect(canvas).toBeVisible();
   await expect(viewport).toContainText('OCCT kernel ready',{timeout:90_000});
 
+  const baselinePixels=await canvas.evaluate(element=>{
+    const ctx=element.getContext('2d');
+    return ctx?Array.from(ctx.getImageData(0,0,element.width,element.height).data):[];
+  });
+
   // Radius workflow: centre then a numeric radius.
   await command.fill('CIRCLE');await command.press('Enter');
   await expect(viewport).toContainText('Specify centre point');
@@ -1586,18 +1591,21 @@ test('OCCT circles accept radius and diameter input and repaint visibly on the d
   expect(circles).toHaveLength(3);
   expect(circles.map(circle=>circle.radius).sort((a,b)=>a-b)).toEqual([1.5,2,3]);
 
-  // Verify the OCCT canvas has painted the active-layer circle stroke colour,
-  // not merely stored the geometry in the project document.
-  await expect.poll(()=>canvas.evaluate(element=>{
+  // Compare against the empty-canvas baseline instead of requiring an exact
+  // stroke RGB value. Sub-pixel line weights are anti-aliased by Chromium, so
+  // a correctly painted CAD stroke may not contain any pixel with the exact
+  // layer colour even though it is visibly present.
+  await expect.poll(()=>canvas.evaluate((element,baseline)=>{
     const ctx=element.getContext('2d');
-    if(!ctx)return 0;
+    if(!ctx||baseline.length!==element.width*element.height*4)return 0;
     const pixels=ctx.getImageData(0,0,element.width,element.height).data;
-    let count=0;
+    let changed=0;
     for(let i=0;i<pixels.length;i+=4){
-      if(pixels[i]===21&&pixels[i+1]===44&&pixels[i+2]===58&&pixels[i+3]>0)count++;
+      const delta=Math.abs(pixels[i]-baseline[i])+Math.abs(pixels[i+1]-baseline[i+1])+Math.abs(pixels[i+2]-baseline[i+2]);
+      if(delta>45&&pixels[i+3]>0)changed++;
     }
-    return count;
-  })).toBeGreaterThan(20);
+    return changed;
+  },baselinePixels)).toBeGreaterThan(20);
 });
 
 

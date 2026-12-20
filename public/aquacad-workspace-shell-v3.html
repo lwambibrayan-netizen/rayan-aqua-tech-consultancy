@@ -618,7 +618,7 @@ if(window.__AQUACAD_EXTERNAL_ENGINE__){
    D.nid=D.E.Model.length+1;D.cur=data.currentLayer||'0';
    if(Array.isArray(data.layers)&&data.layers.length)D.LY=data.layers.map(layer=>({n:layer.name,c:layer.color||'#4aa3e0',on:layer.visible===false?0:1,lk:layer.locked?1:0}));
    if(data.settings&&typeof data.settings==='object'){Object.keys(data.settings).forEach(key=>{if(key in T)T[key]=data.settings[key]?1:0});bar();}
-   SEL.clear();(data.selectedIds||[]).forEach(id=>{const index=source.findIndex(shape=>shape.id===id);if(index>=0)SEL.add(index+1);});
+   if(Array.isArray(data.selectedIds)){SEL.clear();data.selectedIds.forEach(id=>{const index=source.findIndex(shape=>shape.id===id);if(index>=0)SEL.add(index+1);});}
    draw();selChanged();
   }
   if(data.type==='AQUACAD_PALETTE_OPEN'){openPal(String(data.name||'Properties'));return;}

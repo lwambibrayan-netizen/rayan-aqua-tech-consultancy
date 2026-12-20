@@ -45,12 +45,18 @@ function sampleCadPolyline(entity:Extract<CadPlotEntity,{type:'polyline'}>):CadP
 function visibleEntity(entity:CadPlotEntity,layers:CadPlotLayerMap):boolean{
  const style=layers[entity.layer];return style?.visible!==false&&style?.plot!==false;
 }
-function entityColor(entity:CadPlotEntity,layers:CadPlotLayerMap,settings:CadPlotSettings):string{
- return settings.monochrome?'#000000':(layers[entity.layer]?.color||'#152c3a');
+function entityColor(layout:CadPaperLayout,entity:CadPlotEntity,layers:CadPlotLayerMap,settings:CadPlotSettings):string{
+ const source=layers[entity.layer]?.color||'#152c3a',table=(layout.plotStyleTable||'').toLowerCase();
+ if(settings.monochrome||table==='monochrome.ctb')return '#000000';
+ if(table==='grayscale.ctb'||table==='screening-50.ctb'){
+  const match=source.match(/[0-9a-f]{2}/gi)||['15','2c','3a'],gray=Math.round((parseInt(match[0],16)*0.2126+parseInt(match[1],16)*0.7152+parseInt(match[2],16)*0.0722)*(table==='screening-50.ctb'?0.5:1));
+  const channel=gray.toString(16).padStart(2,'0');return '#'+channel+channel+channel;
+ }
+ return source;
 }
 function svgEntity(entity:CadPlotEntity,layout:CadPaperLayout,v:CadPaperLayout['viewports'][number],layers:CadPlotLayerMap,settings:CadPlotSettings):string{
  const modelPoints=entity.type==='polyline'?sampleCadPolyline(entity):entity.points;
- const pts=modelPoints.map(p=>paperPoint(layout,v,p)),color=entityColor(entity,layers,settings);
+ const pts=modelPoints.map(p=>paperPoint(layout,v,p)),color=entityColor(layout,entity,layers,settings);
  const weight=settings.lineweights?(layers[entity.layer]?.lineWeightMm??0.18):0.18,lineType=layers[entity.layer]?.lineType??'CONTINUOUS',dash:Record<string,string>={DASHED:'3 1.5',CENTER:'6 1.5 1 1.5',HIDDEN:'1.5 1.5',PHANTOM:'6 1.5 1 1.5 1 1.5'},opacity=Math.max(0,Math.min(1,1-(layers[entity.layer]?.transparency??0)/100));
  const common=`fill="none" stroke="${color}" stroke-opacity="${fmt(opacity)}" stroke-width="${fmt(weight)}"${dash[lineType]?` stroke-dasharray="${dash[lineType]}"`:''} vector-effect="none"`;
  let hatchFill='';
@@ -159,7 +165,7 @@ export function renderCadLayoutPdf(layout:CadPaperLayout,entities:readonly CadPl
    if(!visibleEntity(entity,layers))continue;
    const plotPoints=entity.type==='polyline'?sampleCadPolyline(entity):entity.points;
    const p=plotPoints.map(point=>paperPoint(layout,v,point));
-   const color=settings.monochrome?'0 0 0':((layers[entity.layer]?.color??'#152c3a').match(/[0-9a-f]{2}/gi)||['15','2c','3a']).slice(0,3).map(x=>fmt(parseInt(x,16)/255)).join(' ');
+   const color=entityColor(layout,entity,layers,settings).match(/[0-9a-f]{2}/gi)!.slice(0,3).map(x=>fmt(parseInt(x,16)/255)).join(' ');
    const lw=settings.lineweights?(layers[entity.layer]?.lineWeightMm??0.18):0.18;
    ops.push(...pdfHatchOperations(entity,layout,v,pageH,color,lw));
    const dash:Record<string,number[]>={DASHED:[3,1.5],CENTER:[6,1.5,1,1.5],HIDDEN:[1.5,1.5],PHANTOM:[6,1.5,1,1.5,1,1.5]},dashValues=dash[layers[entity.layer]?.lineType??'CONTINUOUS']??[];

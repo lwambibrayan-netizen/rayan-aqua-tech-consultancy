@@ -12,7 +12,7 @@ export type CadTitleBlock = Readonly<{title:string;project:string;drawnBy:string
 export type CadPaperLayout = Readonly<{
   id:string; name:string; sheet:'A4'|'A3'|'A2'|'A1'|'A0'|'LETTER'|'LEGAL';
   orientation:'portrait'|'landscape'; widthMm:number; heightMm:number;
-  marginMm:number; viewports:readonly CadLayoutViewport[]; titleBlock?:CadTitleBlock;
+  marginMm:number; viewports:readonly CadLayoutViewport[]; titleBlock?:CadTitleBlock; plotStyleTable?:'color.ctb'|'monochrome.ctb'|'grayscale.ctb'|'screening-50.ctb';
 }>;
 export type CadPlotSettings = Readonly<{
   layoutId:string; device:'PDF'|'SVG'; paperUnits:'mm'; scale:'1:1';

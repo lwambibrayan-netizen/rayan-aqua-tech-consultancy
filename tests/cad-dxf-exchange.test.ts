@@ -66,8 +66,8 @@ print(stream.getvalue(), end='')
 
   it('preserves editable block definitions, instance identity and source entity links in DXF XDATA', () => {
     const drawing = createDraftingDocument();
-    const blockDefinitions = [{ id:'BLOCK-VALVE', name:'GATE_VALVE', basePoint:{x:0,y:0}, entities:[{id:'DEF-LINE',type:'line',points:[{x:0,y:0},{x:1,y:0}],layer:'0'}], createdAt:'2026-12-06T00:00:00.000Z', updatedAt:'2026-12-06T00:00:00.000Z', revision:2 }];
-    const blockInstances = [{ id:'INSTANCE-01', definitionId:'BLOCK-VALVE', name:'GATE_VALVE', entityIds:['VALVE-ENTITY-01'], insertion:{x:10,y:20}, rotationDeg:90, scaleX:2, scaleY:2 }];
+    const blockDefinitions = [{ id:'BLOCK-VALVE', name:'GATE_VALVE', basePoint:{x:0,y:0}, entities:[{id:'DEF-LINE',type:'line',points:[{x:0,y:0},{x:1,y:0}],layer:'0'}], createdAt:'2026-12-06T00:00:00.000Z', updatedAt:'2026-12-06T00:00:00.000Z', revision:2, attributeDefinitions:[{tag:'DN',prompt:'Nominal diameter',defaultValue:'150',required:false}] }];
+    const blockInstances = [{ id:'INSTANCE-01', definitionId:'BLOCK-VALVE', name:'GATE_VALVE', entityIds:['VALVE-ENTITY-01'], insertion:{x:10,y:20}, rotationDeg:90, scaleX:2, scaleY:2, attributes:{DN:'200'} }];
     const exported = exportDraftingDxf([{
       id:'VALVE-ENTITY-01', type:'line', points:[{x:10,y:20},{x:10,y:22}], layer:'WATER_VALVES',
       blockDefinitionId:'BLOCK-VALVE', blockInstanceId:'INSTANCE-01', blockName:'GATE_VALVE',
@@ -77,6 +77,8 @@ print(stream.getvalue(), end='')
     });
     const imported = importDraftingDxf(ezdxfRoundTrip(exported));
     expect(imported.shapes[0].sourceEntityId).toBe('VALVE-ENTITY-01');
+    expect(imported.nativeDocument.entities.some(record=>record.type==='INSERT')).toBe(true);
+    expect(imported.nativeDocument.blocks.some(block=>block.name==='GATE_VALVE')).toBe(true);
     expect(imported.shapes[0].blockDefinitionId).toBe('BLOCK-VALVE');
     expect(imported.shapes[0].blockInstanceId).toBe('INSTANCE-01');
     expect(imported.shapes[0].blockName).toBe('GATE_VALVE');
@@ -102,6 +104,8 @@ print(stream.getvalue(), end='')
     const exported = exportDraftingDxf(sourceShapes, drawing, 1, { cadDimensionStyleJson: JSON.stringify(drawing.dimensionStyle), cadSheetJson: JSON.stringify(drawing.sheet), cadDraftingStandard: drawing.standard });
     const imported = importDraftingDxf(ezdxfRoundTrip(exported));
     expect(imported.shapes).toHaveLength(2);
+    expect(exported).toContain('0\nDIMENSION');
+    expect((exported.match(/0\nDIMENSION/g)??[]).length).toBe(3);
     expect(imported.annotations.map(item => item.kind)).toEqual(['aligned','radial','angular','text','leader']);
     expect(imported.annotations.map(({id,...item}) => item)).toEqual(annotations.map(({id,...item}) => item));
     expect(JSON.parse(String(imported.documentMetadata?.cadDimensionStyleJson))).toEqual(drawing.dimensionStyle);
@@ -112,6 +116,7 @@ print(stream.getvalue(), end='')
   it('exports an R2000 drawing that passes an independent ezdxf audit', () => {
     const drawing = createDraftingDocument();
     drawing.annotations.push({ id:'AUDIT-TEXT', kind:'text', layer:'LABELS', at:{x:1500,y:2500}, text:'PIPE DN150', heightMm:2.5, rotationDeg:0 });
+    drawing.annotations.push({id:'AUDIT-DIM',kind:'aligned',layer:'DIMENSIONS',a:{x:0,y:0},b:{x:10,y:0},offsetM:1,precision:2});
     const dxf = exportDraftingDxf([
       {id:'AUDIT-LINE',type:'line',points:[{x:0,y:0},{x:1500,y:2500}],layer:'WATER_PIPE'},
       {id:'AUDIT-CIRCLE',type:'circle',points:[{x:1500,y:2500}],radius:100,layer:'VALVES'},
@@ -142,6 +147,7 @@ print(json.dumps({
     expect(audit.counts.LINE).toBeGreaterThan(0);
     expect(audit.counts.CIRCLE).toBe(1);
     expect(audit.counts.LWPOLYLINE).toBe(1);
+    expect(audit.counts.DIMENSION).toBe(1);
     expect(audit.text).toContain('PIPE DN150');
     expect(audit.layers).toContain('WATER_PIPE');
     expect(audit.layers).toContain('VALVES');
@@ -556,6 +562,8 @@ print(stream.getvalue(), end='')
     const imported = importDraftingDxf(external);
     expect(imported.shapes).toHaveLength(1);
     expect(imported.shapes[0].type).toBe('polyline');
+    expect(imported.nativeDocument.entities[0]).toMatchObject({type:'ELLIPSE',layer:'WATER_MAIN'});
+    expect(imported.nativeDocument.entities[0].pairs).toContainEqual(['41','0']);
     expect(imported.shapes[0].ellipse).toMatchObject({
       center: { x: 125, y: 250 }, majorRadius: 40, minorRadius: 20,
     });
@@ -574,6 +582,56 @@ print(stream.getvalue(), end='')
     expect(imported.shapes).toHaveLength(1);
     expect(imported.shapes[0].ellipse).toBeUndefined();
     expect(imported.warnings.some(warning => warning.toLowerCase().includes('partial ellipse'))).toBe(true);
+  });
+
+
+  it('exports edited hatch pattern and scale as a native HATCH entity',()=>{
+    const source=['0','SECTION','2','ENTITIES','0','HATCH','8','FILL','2','ANSI31','70','0','71','0','91','1','92','2','72','0','73','1','93','3',
+      '10','0','20','0','10','4','20','0','10','4','20','4','97','0','75','0','76','1','98','0','0','ENDSEC','0','EOF'].join('\n');
+    const imported=importDraftingDxf(source),edited=imported.shapes.map(shape=>({...shape,hatch:{pattern:'ANSI32' as const,scale:2,angle:30}}));
+    const exported=exportDraftingDxf(edited,createDraftingDocument(),1),audited=ezdxfRoundTrip(exported);
+    expect(audited).toContain('0\nHATCH');
+    expect(exported).toContain('0\nHATCH');
+    expect(exported).toContain('2\nANSI32');
+    expect(exported).toContain('41\n2');
+    const roundTrip=importDraftingDxf(exported);
+    expect(roundTrip.shapes[0].hatch).toEqual({pattern:'ANSI32',scale:2,angle:30});
+  });
+
+
+  it('imports edge-based HATCH boundaries and retains their native source record',()=>{
+    const source=['0','SECTION','2','HEADER','9','$INSUNITS','70','6','0','ENDSEC','0','SECTION','2','ENTITIES','0','HATCH','8','FILL','2','ANSI31','70','0','71','0','91','1','92','0','93','4',
+      '72','1','10','0','20','0','11','4','21','0',
+      '72','1','10','4','20','0','11','4','21','4',
+      '72','1','10','4','20','4','11','0','21','4',
+      '72','1','10','0','20','4','11','0','21','0',
+      '97','0','75','0','76','1','41','1','52','0','78','1','53','45','43','0','44','0','45','0','46','0.1','79','0','98','0','0','ENDSEC','0','EOF'].join('\n');
+    const imported=importDraftingDxf(source);
+    expect(imported.shapes).toHaveLength(1);
+    expect(imported.shapes[0].closed).toBe(true);
+    expect(imported.shapes[0].points).toHaveLength(5);
+    expect(imported.shapes[0].hatch).toEqual({pattern:'ANSI31',scale:1,angle:0});
+    expect(imported.shapes[0].nativeRecord?.type).toBe('HATCH');
+    expect(imported.warnings).toHaveLength(1);
+    expect(imported.warnings[0]).toMatch(/HATCH .* pattern, scale, angle and native boundary records are retained/);
+  });
+
+
+  it('round-trips unchanged SPLINE records exactly and falls back only after geometry edits',()=>{
+    const source=['0','SECTION','2','HEADER','9','$INSUNITS','70','6','0','ENDSEC','0','SECTION','2','ENTITIES',
+      '0','SPLINE','8','CURVES','70','8','71','2','72','6','73','3','74','0',
+      '40','0','40','0','40','0','40','1','40','1','40','1',
+      '10','0','20','0','10','1','20','2','10','2','20','0','0','ENDSEC','0','EOF'].join('\n');
+    const imported=importDraftingDxf(source);
+    expect(imported.shapes).toHaveLength(1);
+    expect(imported.shapes[0].nativeRecord?.type).toBe('SPLINE');
+    const unchanged=exportDraftingDxf(imported.shapes,createDraftingDocument(),1);
+    expect(unchanged).toContain('0\nSPLINE');
+    expect(unchanged).not.toContain('0\nLWPOLYLINE');
+    const edited=imported.shapes.map(shape=>({...shape,points:shape.points.map(point=>({x:point.x*2,y:point.y*2}))}));
+    const editedExport=exportDraftingDxf(edited,createDraftingDocument(),1);
+    expect(editedExport).not.toContain('0\nSPLINE');
+    expect(editedExport).toContain('0\nLWPOLYLINE');
   });
 
 });

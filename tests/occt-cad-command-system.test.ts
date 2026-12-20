@@ -21,6 +21,11 @@ describe('AquaCAD staged command interpreter', () => {
     expect(resolveAquaCadCommand('ARRAYPATH')).toMatchObject({id:'patharray'});
     expect(resolveAquaCadCommand('H')).toMatchObject({id:'hatch'});
     expect(resolveAquaCadCommand('UNHATCH')).toMatchObject({id:'unhatch'});
+    expect(resolveAquaCadCommand('UCS')).toMatchObject({id:'ucs'});
+    expect(resolveAquaCadCommand('LAYERSTATE')).toMatchObject({id:'layerstate'});
+    expect(resolveAquaCadCommand('RECOVERY')).toMatchObject({id:'recovery'});
+    expect(resolveAquaCadCommand('ATTDEF')).toMatchObject({id:'attdef'});
+    expect(resolveAquaCadCommand('ATTEDIT')).toMatchObject({id:'attedit'});
     expect(resolveAquaCadCommand('not-a-command')).toBeNull();
   });
 
