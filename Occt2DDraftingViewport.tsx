@@ -2304,56 +2304,63 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
   };
 
   // The OCCT viewport is portalled into the V3 shell's same-origin iframe.
-  // Attach native listeners to that iframe document's canvas so input is not
-  // dependent on React's parent-document event delegation.
+  // Capture pointer input at the iframe document, not only on the OCCT canvas:
+  // the shell's own #cv can remain the event target when its canvas and the
+  // portalled viewport overlap. Document capture gives both surfaces one input
+  // route and prevents the shell's legacy forwarding handler from swallowing
+  // the click before the OCCT command session receives it.
   const nativeCanvasHandlersRef = useRef({ pointerDown, pointerMove, pointerUp, pointerCancel, wheel, keyDown });
   nativeCanvasHandlersRef.current = { pointerDown, pointerMove, pointerUp, pointerCancel, wheel, keyDown };
   useEffect(() => {
     const canvas=canvasRef.current;
+    const doc=targetWindow.document;
     if(!canvas) return;
-    // Pointer Events already generate compatibility mouse events. Register
-    // exactly one input family so a slow OCCT commit can never turn the same
-    // physical click into a second command/selection click.
-    const supportsPointerEvents='PointerEvent' in targetWindow;
-    const onPointerDown=(event:PointerEvent)=>nativeCanvasHandlersRef.current.pointerDown(event as unknown as ReactPointerEvent<HTMLCanvasElement>);
-    const onPointerMove=(event:PointerEvent)=>nativeCanvasHandlersRef.current.pointerMove(event as unknown as React.PointerEvent<HTMLCanvasElement>);
-    const onPointerUp=(event:PointerEvent)=>nativeCanvasHandlersRef.current.pointerUp(event as unknown as ReactPointerEvent<HTMLCanvasElement>);
-    const onPointerCancel=()=>nativeCanvasHandlersRef.current.pointerCancel();
-    const onMouseDown=(event:MouseEvent)=>nativeCanvasHandlersRef.current.pointerDown(event as unknown as ReactPointerEvent<HTMLCanvasElement>);
-    const onMouseMove=(event:MouseEvent)=>nativeCanvasHandlersRef.current.pointerMove(event as unknown as React.PointerEvent<HTMLCanvasElement>);
-    const onMouseUp=(event:MouseEvent)=>nativeCanvasHandlersRef.current.pointerUp(event as unknown as ReactPointerEvent<HTMLCanvasElement>);
-    const onWheel=(event:WheelEvent)=>nativeCanvasHandlersRef.current.wheel(event as unknown as ReactWheelEvent<HTMLCanvasElement>);
-    const onKeyDown=(event:KeyboardEvent)=>nativeCanvasHandlersRef.current.keyDown(event as unknown as React.KeyboardEvent<HTMLCanvasElement>);
-    const onContextMenu=(event:MouseEvent)=>event.preventDefault();
-    if(supportsPointerEvents){
-      canvas.addEventListener('pointerdown',onPointerDown);
-      canvas.addEventListener('pointermove',onPointerMove);
-      canvas.addEventListener('pointerup',onPointerUp);
-      canvas.addEventListener('pointercancel',onPointerCancel);
-    }else{
-      canvas.addEventListener('mousedown',onMouseDown);
-      canvas.addEventListener('mousemove',onMouseMove);
-      canvas.addEventListener('mouseup',onMouseUp);
-    }
+    const shellCanvas=doc.getElementById('cv');
+    const onDocumentPointer=(event:PointerEvent)=>{
+      const target=event.target;
+      if(target!==canvas&&target!==shellCanvas)return;
+      // Stop the shell canvas's capture/forward path so a physical click is
+      // consumed exactly once by the OCCT command/selection state machine.
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+      const forwarded={
+        clientX:event.clientX,clientY:event.clientY,button:event.button,
+        pointerId:event.pointerId,currentTarget:canvas,
+        shiftKey:event.shiftKey,ctrlKey:event.ctrlKey,altKey:event.altKey,metaKey:event.metaKey,
+        preventDefault:()=>event.preventDefault(),stopPropagation:()=>event.stopPropagation(),
+      };
+      if(event.type==='pointerdown')nativeCanvasHandlersRef.current.pointerDown(forwarded as unknown as ReactPointerEvent<HTMLCanvasElement>);
+      else if(event.type==='pointermove')nativeCanvasHandlersRef.current.pointerMove(forwarded as unknown as React.PointerEvent<HTMLCanvasElement>);
+      else if(event.type==='pointerup')nativeCanvasHandlersRef.current.pointerUp(forwarded as unknown as ReactPointerEvent<HTMLCanvasElement>);
+      else if(event.type==='pointercancel')nativeCanvasHandlersRef.current.pointerCancel();
+    };
+    const onWheel=(event:WheelEvent)=>{
+      if(event.target!==canvas)return;
+      nativeCanvasHandlersRef.current.wheel(event as unknown as ReactWheelEvent<HTMLCanvasElement>);
+    };
+    const onKeyDown=(event:KeyboardEvent)=>{
+      if(event.target!==canvas)return;
+      nativeCanvasHandlersRef.current.keyDown(event as unknown as React.KeyboardEvent<HTMLCanvasElement>);
+    };
+    const onContextMenu=(event:MouseEvent)=>{if(event.target===canvas||event.target===shellCanvas)event.preventDefault();};
+    doc.addEventListener('pointerdown',onDocumentPointer,true);
+    doc.addEventListener('pointermove',onDocumentPointer,true);
+    doc.addEventListener('pointerup',onDocumentPointer,true);
+    doc.addEventListener('pointercancel',onDocumentPointer,true);
     canvas.addEventListener('wheel',onWheel,{passive:false});
     canvas.addEventListener('keydown',onKeyDown);
-    canvas.addEventListener('contextmenu',onContextMenu);
+    doc.addEventListener('contextmenu',onContextMenu,true);
     return ()=>{
-      if(supportsPointerEvents){
-        canvas.removeEventListener('pointerdown',onPointerDown);
-        canvas.removeEventListener('pointermove',onPointerMove);
-        canvas.removeEventListener('pointerup',onPointerUp);
-        canvas.removeEventListener('pointercancel',onPointerCancel);
-      }else{
-        canvas.removeEventListener('mousedown',onMouseDown);
-        canvas.removeEventListener('mousemove',onMouseMove);
-        canvas.removeEventListener('mouseup',onMouseUp);
-      }
+      doc.removeEventListener('pointerdown',onDocumentPointer,true);
+      doc.removeEventListener('pointermove',onDocumentPointer,true);
+      doc.removeEventListener('pointerup',onDocumentPointer,true);
+      doc.removeEventListener('pointercancel',onDocumentPointer,true);
       canvas.removeEventListener('wheel',onWheel);
       canvas.removeEventListener('keydown',onKeyDown);
-      canvas.removeEventListener('contextmenu',onContextMenu);
+      doc.removeEventListener('contextmenu',onContextMenu,true);
     };
-  }, []);
+  }, [targetWindow]);
 
   const submitDynamicEntry = (submittedValue?:string) => {
     const raw = (submittedValue ?? dynamicEntry).trim();
