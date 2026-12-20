@@ -416,7 +416,7 @@ function snapPt(s,sh){let p=W2(s.x,s.y);MK='';if(T.OSNAP){let bd=10/TR.s,b=null;
  if(T.SNAP){const g=gridStep();p={x:Math.round(p.x/g)*g,y:Math.round(p.y/g)*g}}if((T.ORTHO||sh)&&ST.pts.length){const a=ST.pts[ST.pts.length-1];Math.abs(p.x-a.x)>Math.abs(p.y-a.y)?p.y=a.y:p.x=a.x}return p}
 function coText(){const c=$('co');if(!c)return;if(coordMode==2){c.textContent='';return}const f=n=>n.toFixed(units=='Decimal'?3:2);let t=`${f(M.x)}, ${f(M.y)}, 0`;if(coordMode==1&&ST.pts.length){const a=ST.pts[ST.pts.length-1];t=`${f(Math.hypot(M.x-a.x,M.y-a.y))}<${((Math.atan2(M.y-a.y,M.x-a.x)*180/Math.PI+360)%360).toFixed(1)}°`}c.textContent=t}
 // Model-space input belongs exclusively to the OCCT viewport canvas.
-function reportViewportRect(){const r=cv.getBoundingClientRect();window.parent.postMessage({type:'AQUACAD_VIEWPORT_RECT',left:r.left,top:r.top,width:r.width,height:r.height},location.origin)}
+function reportViewportRect(){const r=$('vp').getBoundingClientRect();window.parent.postMessage({type:'AQUACAD_VIEWPORT_RECT',left:r.left,top:r.top,width:r.width,height:r.height},location.origin)}
 new ResizeObserver(()=>{draw();reportViewportRect()}).observe($('vp'));
 window.addEventListener('resize',reportViewportRect);
 setTimeout(reportViewportRect,0);
