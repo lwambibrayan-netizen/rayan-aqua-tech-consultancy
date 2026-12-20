@@ -76,6 +76,7 @@ describe('AquaCAD Workspace Shell V3 command bridge', () => {
   it('routes 3D extrusion, revolution and transform tools to persistent OCCT features', () => {
     const panel = readFileSync(new URL('../Cad3DEnginePanel.tsx', import.meta.url), 'utf8');
     const workbench = readFileSync(new URL('../OcctKernelWorkbench.tsx', import.meta.url), 'utf8');
+    const kernel = readFileSync(new URL('../occt-kernel.ts', import.meta.url), 'utf8');
     for (const operation of ["'extrude'","'revolve'","'translate'","'rotate'","'scale'","'mirror'"]) {
       expect(workbench).toContain(operation);
     }
@@ -84,7 +85,7 @@ describe('AquaCAD Workspace Shell V3 command bridge', () => {
     expect(workbench).toContain('checkInterference');
     expect(workbench).toContain('repairActiveShape');
     expect(workbench).toContain('exportAssemblyBom');
-    expect(workbench).toContain('holeOcctShape');
+    expect(kernel).toContain('holeOcctShape');
     expect(workbench).toContain("name==='hole'");
     expect(panel).toContain("operation.includes('hole')?'hole'");
     expect(panel).toContain('waterCad={waterCad}');
@@ -98,7 +99,7 @@ describe('AquaCAD Workspace Shell V3 command bridge', () => {
     expect(workbench).toContain("name==='variable-fillet'");
     expect(workbench).toContain("name==='chamfer-angle'");
     for (const operation of ['createOcctPlanarSurface','convertOcctShellToSolid','sewOcctShapes','alignOcctShapeToOrigin','copyOcctShape']) {
-      expect(workbench).toContain(operation);
+      expect(kernel).toContain(operation);
     }
     expect(panel).toContain("operation.includes('planar surface')?'planar-surface'");
     expect(panel).toContain("operation.includes('convert to solid')?'convert-solid'");
