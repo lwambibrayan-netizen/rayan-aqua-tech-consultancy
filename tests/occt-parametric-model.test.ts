@@ -38,7 +38,7 @@ describe('OCCT parametric model document',()=>{
     document=appendOcctFeature(document,{...feature('LOFT','loft',['A','B']),parameters:{ruled:false}});
     expect(validateOcctParametricDocument(document)).toEqual([]);
     const missing={...document,features:[...document.features.slice(0,2),feature('SWEEP','sweep',['A'])],activeFeatureId:'SWEEP'};
-    expect(validateOcctParametricDocument(missing).map(issue=>issue.code)).toContain('FEATURE_INPUT_ARITY');
+    expect(validateOcctParametricDocument(missing).map(issue=>issue.code)).toContain('FEATURE_INPUTS');
   });
   it('accepts section as a persistent OCCT feature operation',()=>{
     const base=appendOcctFeature(createOcctParametricDocument(),feature('BASE','box'));
