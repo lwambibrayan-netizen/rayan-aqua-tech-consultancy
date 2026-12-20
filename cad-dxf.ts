@@ -41,7 +41,7 @@ function dxfShapeFingerprint(shape: Pick<DxfShape,'type'|'points'|'radius'|'bulg
   return JSON.stringify({type:shape.type,points:shape.points,radius:shape.radius,bulges:shape.bulges,ellipse:shape.ellipse,layer:shape.layer,closed:shape.closed,hatch:shape.hatch});
 }
 const entity = (kind:string, values:(string|number)[], handle:string) => {
-  const subclasses:Record<string,string>={LINE:'AcDbLine',CIRCLE:'AcDbCircle',LWPOLYLINE:'AcDbPolyline',TEXT:'AcDbText'};
+  const subclasses:Record<string,string>={LINE:'AcDbLine',CIRCLE:'AcDbCircle',LWPOLYLINE:'AcDbPolyline',TEXT:'AcDbText',DIMENSION:'AcDbDimension'};
   const layerIndex=values.findIndex(value=>String(value)==='8');
   const output=['0',kind,'5',handle,'100','AcDbEntity'];
   if(layerIndex>=0){output.push(String(values[layerIndex]),String(values[layerIndex+1]));}
@@ -293,7 +293,14 @@ export function exportDraftingDxf(shapes:DxfShape[], drafting:DraftingDocument, 
   }
   const model = (p:{x:number;y:number})=>({x:p.x/metresPerDrawingUnit,y:p.y/metresPerDrawingUnit});
   const textEntity=(at:{x:number;y:number},text:string,height:number,layer:string,rotation=0,annotation?:DraftAnnotation)=>out.push(...emitEntity('TEXT',['8',layer,'10',fmt(at.x),'20',fmt(at.y),'40',fmt(height),'1',text.replace(/\n/g,' '),'50',fmt(rotation)]),...(annotation?xdataPairs({__cadAnnotationJson:JSON.stringify(annotation)}):[]));
+  let dimensionBlockIndex=1;
   for(const item of drafting.annotations){
+    if(item.kind==='linear'||item.kind==='aligned'){
+      const a=model(item.a),b=model(item.b),dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy),nx=-dy/(length||1),ny=dx/(length||1),offset=item.offsetM/metresPerDrawingUnit;
+      const textAt={x:(a.x+b.x)/2+nx*offset,y:(a.y+b.y)/2+ny*offset},angle=item.kind==='aligned'?Math.atan2(dy,dx)*180/Math.PI:0;
+      const values=['8',item.layer,'2','*D'+dimensionBlockIndex++,'70',item.kind==='aligned'?'1':'0','10',fmt(textAt.x),'20',fmt(textAt.y),'13',fmt(a.x),'23',fmt(a.y),'14',fmt(b.x),'24',fmt(b.y),'50',fmt(angle),'1',item.textOverride||'<>','3','Standard'];
+      out.push(...emitEntity('DIMENSION',values),...xdataPairs({__cadAnnotationGraphic:true}));
+    }
     if(item.kind==='text') textEntity(model(item.at),item.text,item.heightMm*(Number(drafting.sheet.scale.split(':')[1])||100)/1000/metresPerDrawingUnit,item.layer,item.rotationDeg,item);
     else if(item.kind==='leader'){
       const pts=item.points.map(model); annotationGraphic('LWPOLYLINE',['8',item.layer,'90',pts.length,'70','0',...pts.flatMap(p=>['10',fmt(p.x),'20',fmt(p.y)])]);
@@ -496,10 +503,12 @@ export function importDraftingDxf(source:string, metresPerDrawingUnit?:number, s
       if(unique.length>=3){unique.push({...unique[0]});shapes.push({id,type:'polyline',points:unique,layer});if(v.some(([code,value])=>['30','31','32','33'].includes(code)&&Math.abs(Number(value))>1e-9))warnings.push('Converted '+current.type+' '+id+' to a 2D boundary; elevation/Z values were not retained.');}
       else warnings.push('Skipped '+current.type+' without three distinct valid vertices.');
     } else if(current.type==='DIMENSION') {
-      const a={x:num('13')*effectiveMetresPerDrawingUnit,y:num('23')*effectiveMetresPerDrawingUnit};
-      const b={x:num('14')*effectiveMetresPerDrawingUnit,y:num('24')*effectiveMetresPerDrawingUnit};
-      if(Math.hypot(b.x-a.x,b.y-a.y)>1e-9) { const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),nx=-dy/len,ny=dx/len,locX=num('10')*effectiveMetresPerDrawingUnit,locY=num('20')*effectiveMetresPerDrawingUnit; const offsetM=(locX-a.x)*nx+(locY-a.y)*ny; annotations.push({id,kind:(num('70')&1)?'aligned':'linear',layer,a,b,offsetM,precision:3,textOverride:get('1')&&get('1')!=='<>'?get('1'):undefined}); }
-      else warnings.push('Skipped DIMENSION with missing definition points.');
+      if(!annotationGraphic){
+        const a={x:num('13')*effectiveMetresPerDrawingUnit,y:num('23')*effectiveMetresPerDrawingUnit};
+        const b={x:num('14')*effectiveMetresPerDrawingUnit,y:num('24')*effectiveMetresPerDrawingUnit};
+        if(Math.hypot(b.x-a.x,b.y-a.y)>1e-9) { const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),nx=-dy/len,ny=dx/len,locX=num('10')*effectiveMetresPerDrawingUnit,locY=num('20')*effectiveMetresPerDrawingUnit; const offsetM=(locX-a.x)*nx+(locY-a.y)*ny; annotations.push({id,kind:(num('70')&1)?'aligned':'linear',layer,a,b,offsetM,precision:3,textOverride:get('1')&&get('1')!=='<>'?get('1'):undefined}); }
+        else warnings.push('Skipped DIMENSION with missing definition points.');
+      }
     } else if(current.type==='POINT') {
       shapes.push({id,type:'circle',points:[{x:num('10'),y:num('20')}],radius:0.03,layer});
     } else warnings.push('Skipped unsupported DXF entity '+current.type+'.');
