@@ -483,7 +483,15 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     const animate=()=>{frame=requestAnimationFrame(animate);controls.update();renderer.render(scene,camera);};animate();
     const resize=()=>{if(!host.clientWidth||!host.clientHeight)return;camera.aspect=host.clientWidth/host.clientHeight;camera.updateProjectionMatrix();renderer.setSize(host.clientWidth,host.clientHeight);};
     const observer=new ResizeObserver(resize);observer.observe(host);
-    return ()=>{cancelAnimationFrame(frame);observer.disconnect();controls.dispose();renderer.dispose();host.removeChild(renderer.domElement);sceneRef.current=null;cameraRef.current=null;controlsRef.current=null;};
+    return ()=>{
+      cancelAnimationFrame(frame);observer.disconnect();controls.dispose();renderer.dispose();
+      for(const rendered of [activeMeshRef.current,waterMeshRef.current]){
+        if(rendered){scene.remove(rendered);rendered.geometry.dispose();if(Array.isArray(rendered.material))rendered.material.forEach(material=>material.dispose());else rendered.material.dispose();}
+      }
+      activeMeshRef.current=null;waterMeshRef.current=null;
+      if(renderer.domElement.parentNode===host)host.removeChild(renderer.domElement);
+      sceneRef.current=null;cameraRef.current=null;controlsRef.current=null;
+    };
   },[]);
   useEffect(()=>{
     const scene=sceneRef.current;if(!scene)return;
