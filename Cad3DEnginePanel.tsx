@@ -927,41 +927,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         onExitWorkspace?.();
         return;
       }
-      if (data.type === 'AQUACAD_POINTER') {
-        // In OCCT mode, route the V3 shell's normalized pointer stream to the
-        // actual OCCT viewport canvas. No alternate drawing engine receives this input.
-        if (cadEngineMode === 'occt') {
-          const occtHost=v3FrameRef.current?.contentWindow as (Window & {__AQUACAD_OCCT_POINTER__?: (phase:string,x:number,y:number,button?:number,deltaY?:number,modifiers?:{shiftKey?:boolean;ctrlKey?:boolean;altKey?:boolean;metaKey?:boolean})=>void}) | null;
-          if(occtHost?.__AQUACAD_OCCT_POINTER__){
-            occtHost.__AQUACAD_OCCT_POINTER__(String(data.phase||''),Number(data.x)||0,Number(data.y)||0,Number(data.button)||0,Number(data.deltaY)||0,{shiftKey:Boolean(data.shiftKey),ctrlKey:Boolean(data.ctrlKey),altKey:Boolean(data.altKey),metaKey:Boolean(data.metaKey)});
-            return;
-          }
-          const occtCanvas = v3FrameRef.current?.contentWindow?.document.querySelector<HTMLCanvasElement>('[data-aquacad-occt-viewport="true"] canvas[aria-label="Open CASCADE 2D model space"]');
-          if (occtCanvas) {
-            const rect = occtCanvas.getBoundingClientRect();
-            const clientX = rect.left + Math.max(0, Math.min(1, Number(data.x) || 0)) * rect.width;
-            const clientY = rect.top + Math.max(0, Math.min(1, Number(data.y) || 0)) * rect.height;
-            const init = { bubbles: true, cancelable: true, clientX, clientY, button: Number(data.button) || 0, pointerId: Number(data.pointerId) || 1, pointerType: 'mouse' };
-            if (String(data.phase).startsWith('pointer')) occtCanvas.dispatchEvent(new PointerEvent(String(data.phase), init));
-            else if (data.phase === 'click') occtCanvas.dispatchEvent(new MouseEvent('click', init));
-            else if (data.phase === 'wheel') occtCanvas.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, clientX, clientY, deltaY: Number(data.deltaY) || 0 }));
-          }
-          return;
-        }
-        const svg = svgRef.current;
-        if (!svg) return;
-        const rect = svg.getBoundingClientRect();
-        const clientX = rect.left + Math.max(0, Math.min(1, Number(data.x) || 0)) * rect.width;
-        const clientY = rect.top + Math.max(0, Math.min(1, Number(data.y) || 0)) * rect.height;
-        const pointerInit = { bubbles: true, cancelable: true, clientX, clientY, button: Number(data.button) || 0, pointerId: Number(data.pointerId) || 1, pointerType: 'mouse' };
-        if (String(data.phase).startsWith('pointer')) {
-          svg.dispatchEvent(new PointerEvent(String(data.phase), pointerInit));
-        } else if (data.phase === 'click') {
-          svg.dispatchEvent(new MouseEvent('click', pointerInit));
-        } else if (data.phase === 'wheel') {
-          svg.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, clientX, clientY, deltaY: Number(data.deltaY) || 0 }));
-        }
-      }
+
     };
     window.addEventListener('message', onShellMessage);
     return () => window.removeEventListener('message', onShellMessage);
