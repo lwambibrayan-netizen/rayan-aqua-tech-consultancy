@@ -122,6 +122,24 @@ export function buildAquaCadCommandGeometry(
       if(!Number.isFinite(width)||Math.abs(width)<=1e-9)throw new Error('Rectangle width must be a non-zero finite distance.');
       return [make(id(), 'rect', [corner, { x: corner.x + length, y: corner.y + width }], layer, { closed: true })];
     }
+    case 'revisioncloud': {
+      const first=point(values.first,'Revision cloud first corner'),opposite=point(values.opposite,'Revision cloud opposite corner');
+      const left=Math.min(first.x,opposite.x),right=Math.max(first.x,opposite.x),bottom=Math.min(first.y,opposite.y),top=Math.max(first.y,opposite.y);
+      const width=right-left,height=top-bottom;
+      if(width<=1e-9||height<=1e-9)throw new Error('REVISION CLOUD requires a rectangle with non-zero width and height.');
+      const targetArcDiameter=Math.min(width,height)/5;
+      const segmentsFor=(length:number)=>Math.max(2,Math.min(200,Math.round(length/targetArcDiameter)));
+      const corners:[DraftPoint,DraftPoint,DraftPoint,DraftPoint]=[{x:left,y:bottom},{x:right,y:bottom},{x:right,y:top},{x:left,y:top}];
+      const vertices:DraftPoint[]=[];
+      for(let side=0;side<4;side++){
+        const start=corners[side],end=corners[(side+1)%4],count=segmentsFor(Math.hypot(end.x-start.x,end.y-start.y));
+        for(let index=0;index<count;index++){
+          const ratio=index/count;
+          vertices.push({x:start.x+(end.x-start.x)*ratio,y:start.y+(end.y-start.y)*ratio});
+        }
+      }
+      return [make(id(),'polyline',vertices,layer,{closed:true,bulges:vertices.map(()=>1)})];
+    }
     case 'arc': {
       const a = point(values.start, 'Arc start'), b = point(values.through, 'Arc through'), c = point(values.end, 'Arc end');
       const arc = circumcircle(a, b, c);
