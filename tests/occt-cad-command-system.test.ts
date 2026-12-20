@@ -30,6 +30,7 @@ describe('AquaCAD staged command interpreter', () => {
     expect(resolveAquaCadCommand('MLINE')).toMatchObject({id:'multiline'});
     expect(resolveAquaCadCommand('SLOT')).toMatchObject({id:'slot'});
     expect(resolveAquaCadCommand('DO')).toMatchObject({id:'donut'});
+    for(const alias of ['ARC-SCE','ARC-SCA','ARC-SCL','ARC-CSE','ARC-CSA','ARC-CSL']) expect(resolveAquaCadCommand(alias)).toBeTruthy();
     expect(resolveAquaCadCommand('not-a-command')).toBeNull();
   });
 
