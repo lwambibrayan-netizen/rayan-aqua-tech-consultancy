@@ -350,6 +350,30 @@ export function buildAquaCadCommandGeometry(
       });
       return [make(id(), 'polyline', vertices, layer, { closed: true,ellipse })];
     }
+    case 'ellipse-center': {
+      const center=point(values.center,'Ellipse centre'),major=number(values.majorRadius,'Ellipse major radius'),minor=number(values.minorRadius,'Ellipse minor radius'),rotation=finiteNumber(values.rotationDeg,'Ellipse rotation')*Math.PI/180;
+      if(minor>major)throw new Error('Ellipse minor radius cannot exceed its major radius.');
+      const ellipse={center,majorRadius:major,minorRadius:minor,rotationRad:rotation};
+      const vertices=Array.from({length:192},(_,index)=>{
+        const t=index*2*Math.PI/192,x=major*Math.cos(t),y=minor*Math.sin(t);
+        return {x:center.x+x*Math.cos(rotation)-y*Math.sin(rotation),y:center.y+x*Math.sin(rotation)+y*Math.cos(rotation)};
+      });
+      return [make(id(),'polyline',vertices,layer,{closed:true,ellipse})];
+    }
+    case 'ellipse-arc': {
+      const a=point(values.axisStart,'Ellipse major-axis start'),b=point(values.axisEnd,'Ellipse major-axis end'),minor=number(values.otherAxis,'Ellipse minor radius');
+      const major=Math.hypot(b.x-a.x,b.y-a.y)/2,center={x:(a.x+b.x)/2,y:(a.y+b.y)/2},rotation=Math.atan2(b.y-a.y,b.x-a.x);
+      if(major<=0||minor>major)throw new Error('Ellipse minor radius must be positive and no greater than its major radius.');
+      const start=finiteNumber(values.startAngleDeg,'Ellipse arc start angle')*Math.PI/180,end=finiteNumber(values.endAngleDeg,'Ellipse arc end angle')*Math.PI/180,sweep=end-start;
+      if(Math.abs(sweep)<=1e-9||Math.abs(sweep)>=Math.PI*2-1e-9)throw new Error('Elliptical arc sweep must be non-zero and less than 360 degrees.');
+      const count=Math.max(8,Math.ceil(Math.abs(sweep)/(Math.PI*2)*192));
+      const vertices=Array.from({length:count+1},(_,index)=>{
+        const t=start+sweep*index/count,x=major*Math.cos(t),y=minor*Math.sin(t);
+        return {x:center.x+x*Math.cos(rotation)-y*Math.sin(rotation),y:center.y+x*Math.sin(rotation)+y*Math.cos(rotation)};
+      });
+      const ellipse={center,majorRadius:major,minorRadius:minor,rotationRad:rotation};
+      return [make(id(),'polyline',vertices,layer,{closed:false,ellipse})];
+    }
     case 'spline': {
       const vertices = [point(values.start, 'Spline start'), ...points(values.fit, 'Spline fit points')];
       return [make(id(), 'polyline', splineSamples(vertices, values.closed === true), layer, { closed: values.closed === true })];
