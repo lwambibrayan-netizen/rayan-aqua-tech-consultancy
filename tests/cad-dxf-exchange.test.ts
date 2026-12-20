@@ -380,8 +380,7 @@ print(stream.getvalue(), end='')
     expect(imported.shapes[0].points[1].x).toBeCloseTo(110);
     expect(imported.shapes[0].points[1].y).toBeCloseTo(202);
     expect(imported.shapes[0].layer).toBe('BLOCKS_LAYER');
-    expect(imported.warnings).toHaveLength(1);
-    expect(imported.warnings[0]).toMatch(/HATCH .* pattern, scale, angle and native boundary records are retained/);
+    expect(imported.warnings).toEqual([]);
   });
 
   it('detects cyclic nested BLOCK references instead of recursing indefinitely', () => {
