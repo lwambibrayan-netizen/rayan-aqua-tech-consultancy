@@ -22,6 +22,17 @@ describe('OCCT staged command geometry executor', () => {
     expect(spline.points[spline.points.length - 1]).toEqual({ x: 2, y: 0 });
   });
 
+  it('creates spaced multiline entities and a closed analytic slot outline',()=>{
+    const lines=build('multiline',{start:{x:0,y:0},end:{x:10,y:0},spacing:0.5,count:3});
+    expect(lines).toHaveLength(3);
+    expect(lines.map(item=>item.points[0].y)).toEqual([-0.5,0,0.5]);
+    const slot=build('slot',{start:{x:0,y:0},end:{x:10,y:0},width:2})[0];
+    expect(slot.type).toBe('polyline');
+    expect(slot.closed).toBe(true);
+    expect(slot.bulges).toEqual([0,-1,0,-1]);
+    expect(slot.points).toHaveLength(4);
+  });
+
   it('creates revision clouds as editable closed OCCT polylines with scalloped bulges',()=>{
     const cloud=build('revisioncloud',{first:{x:0,y:0},opposite:{x:20,y:10}})[0];
     expect(cloud.type).toBe('polyline');
