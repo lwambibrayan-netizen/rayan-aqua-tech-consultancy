@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildHydraulicGisTopology } from '../gis-epanet-topology';
+import { buildHydraulicGisTopology, normalizeHydraulicGisCategory } from '../gis-epanet-topology';
 
 const point = (id: string, coordinate: number[], kind: 'J' | 'R' = 'J') => ({
   id, type: 'Point', category: kind === 'R' ? 'Water source' : 'Junction',
@@ -14,6 +14,12 @@ const pipe = (id: string, coordinates: number[][], properties: Record<string, un
 });
 
 describe('GIS to EPANET hydraulic topology', () => {
+  it('normalizes spaced and underscored hydraulic categories consistently', () => {
+    expect(normalizeHydraulicGisCategory('Water source')).toBe('watersource');
+    expect(normalizeHydraulicGisCategory('Water_Source')).toBe('watersource');
+    expect(normalizeHydraulicGisCategory('Pipeline')).toBe('pipeline');
+  });
+
   it('creates a shared junction and splits both pipes at a true crossing', () => {
     const result = buildHydraulicGisTopology(
       [point('source', [38.5, -3.2], 'R')],
