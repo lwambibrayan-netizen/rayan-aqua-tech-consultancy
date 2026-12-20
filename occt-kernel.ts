@@ -230,6 +230,14 @@ export async function rebuildOcctFeatureGraph(document:OcctParametricDocument):P
         case 'torus': result=await createOcctTorus(number(feature,'majorRadiusM'),number(feature,'minorRadiusM'));break;
         case 'ellipsoid': result=await createOcctEllipsoid(number(feature,'radiusXM'),number(feature,'radiusYM'),number(feature,'radiusZM'));break;
         case 'import-step': result=await importOcctStep(text(feature,'stepData'));break;
+        case 'import-stl': {
+          const encoded=text(feature,'stlData');
+          const binary=typeof atob==='function'?atob(encoded):'';
+          if(!binary)throw new Error('STL feature data is empty or cannot be decoded.');
+          const bytes=new Uint8Array(binary.length);
+          for(let index=0;index<binary.length;index++)bytes[index]=binary.charCodeAt(index);
+          result=await importOcctStl(bytes);break;
+        }
         case 'fuse': case 'cut': case 'common':
           result=await combineOcctShapes(feature.operation,inputs[0],inputs[1]);break;
         case 'compound': result=await makeOcctCompound(inputs);break;
