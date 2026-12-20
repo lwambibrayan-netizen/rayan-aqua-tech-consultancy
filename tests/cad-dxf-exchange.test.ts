@@ -105,6 +105,7 @@ print(stream.getvalue(), end='')
     const imported = importDraftingDxf(ezdxfRoundTrip(exported));
     expect(imported.shapes).toHaveLength(2);
     expect(exported).toContain('0\nDIMENSION');
+    expect((exported.match(/0\\nDIMENSION/g)??[]).length).toBe(3);
     expect(imported.annotations.map(item => item.kind)).toEqual(['aligned','radial','angular','text','leader']);
     expect(imported.annotations.map(({id,...item}) => item)).toEqual(annotations.map(({id,...item}) => item));
     expect(JSON.parse(String(imported.documentMetadata?.cadDimensionStyleJson))).toEqual(drawing.dimensionStyle);
