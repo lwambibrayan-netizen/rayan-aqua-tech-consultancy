@@ -3,7 +3,7 @@
  */
 export type OcctFeatureOperation =
   | 'box' | 'cylinder' | 'sphere' | 'cone' | 'torus' | 'ellipsoid'
-  | 'import-step' | 'fuse' | 'cut' | 'common' | 'compound' | 'extrude' | 'revolve'
+  | 'import-step' | 'import-stl' | 'fuse' | 'cut' | 'common' | 'compound' | 'extrude' | 'revolve'
   | 'translate' | 'rotate' | 'scale' | 'mirror';
 export type OcctFeature = Readonly<{
   id: string; name: string; operation: OcctFeatureOperation; inputs: string[];
@@ -25,7 +25,7 @@ export type OcctParametricDocument = Readonly<{
 }>;
 export type OcctModelIssue = Readonly<{code:string;message:string;entityId?:string}>;
 const finite=(value:unknown):value is number=>typeof value==='number'&&Number.isFinite(value);
-const requiredInputs:Record<OcctFeatureOperation,number>={box:0,cylinder:0,sphere:0,cone:0,torus:0,ellipsoid:0,'import-step':0,fuse:2,cut:2,common:2,compound:-1,extrude:1,revolve:1,translate:1,rotate:1,scale:1,mirror:1};
+const requiredInputs:Record<OcctFeatureOperation,number>={box:0,cylinder:0,sphere:0,cone:0,torus:0,ellipsoid:0,'import-step':0,'import-stl':0,fuse:2,cut:2,common:2,compound:-1,extrude:1,revolve:1,translate:1,rotate:1,scale:1,mirror:1};
 export function createOcctParametricDocument():OcctParametricDocument {
   return {schemaVersion:1,revision:0,features:[],constraints:[],assembly:[],activeFeatureId:null};
 }
