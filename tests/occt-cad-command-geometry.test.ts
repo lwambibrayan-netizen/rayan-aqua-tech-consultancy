@@ -30,6 +30,25 @@ describe('OCCT staged command geometry executor', () => {
     expect(()=>build('donut',{center:{x:0,y:0},inner:8,outer:4})).toThrow(/outer diameter/);
   });
 
+  it('constructs tangent circles to two and three selected lines',()=>{
+    const ttr=build('circle-ttr',{
+      line1Start:{x:-5,y:0},line1End:{x:5,y:0},
+      line2Start:{x:0,y:-5},line2End:{x:0,y:5},
+      radius:1,sidePoint:{x:1,y:1},
+    })[0];
+    expect(ttr.type).toBe('circle');expect(ttr.radius).toBe(1);
+    expect(ttr.points[0].x).toBeCloseTo(1,8);expect(ttr.points[0].y).toBeCloseTo(1,8);
+    const ttt=build('circle-ttt',{
+      line1Start:{x:0,y:-5},line1End:{x:0,y:5},
+      line2Start:{x:-5,y:0},line2End:{x:5,y:0},
+      line3Start:{x:0,y:4},line3End:{x:4,y:0},
+      sidePoint:{x:1,y:1},
+    })[0];
+    expect(ttt.type).toBe('circle');
+    expect(ttt.points[0].x).toBeCloseTo(ttt.points[0].y,6);
+    expect(ttt.radius).toBeGreaterThan(0);
+  });
+
   it('creates spaced multiline entities and a closed analytic slot outline',()=>{
     const lines=build('multiline',{start:{x:0,y:0},end:{x:10,y:0},spacing:0.5,count:3});
     expect(lines).toHaveLength(3);
