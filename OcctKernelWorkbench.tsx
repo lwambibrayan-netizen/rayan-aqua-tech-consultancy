@@ -5,6 +5,8 @@ import type { Mesh, ShapeHandle } from 'occt-wasm';
 import {
   combineOcctShapes, createOcctBox, createOcctCylinder, createOcctSphere, createOcctCone, createOcctTorus, createOcctEllipsoid, createOcctPyramid, createOcctWedge, exportOcctStep, exportOcctStl,
   importOcctStep, importOcctStl, inspectOcctShape, releaseOcctShape, repairOcctShape,
+  filletOcctShape, chamferOcctShape, shellOcctShape, offsetOcctShape, thickenOcctShape, draftOcctShape,
+  linearPatternOcctShape, circularPatternOcctShape, loftOcctShapes, sweepOcctShapes,
   tessellateOcctShape, renderOcctTechnicalDrawing, rebuildOcctFeatureGraph, type KernelShapeInfo,
 } from './occt-kernel';
 import { addOcctAssemblyComponent, addOcctModelConstraint, appendOcctFeature, createOcctParametricDocument, resolveOcctAssemblyTransforms, solveOcctParameterConstraints, updateOcctFeature, type OcctFeature, type OcctFeatureOperation, type OcctParametricDocument } from './occt-parametric-model';
@@ -31,6 +33,17 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
   const [transformDistance,setTransformDistance]=useState(1);
   const [transformAngleDeg,setTransformAngleDeg]=useState(90);
   const [scaleFactor,setScaleFactor]=useState(1.5);
+  const [edgeIndicesCsv,setEdgeIndicesCsv]=useState('0');
+  const [faceIndicesCsv,setFaceIndicesCsv]=useState('0');
+  const [filletRadiusM,setFilletRadiusM]=useState(0.1);
+  const [chamferDistanceM,setChamferDistanceM]=useState(0.1);
+  const [shellThicknessM,setShellThicknessM]=useState(0.1);
+  const [offsetDistanceM,setOffsetDistanceM]=useState(0.1);
+  const [thickenThicknessM,setThickenThicknessM]=useState(0.1);
+  const [draftAngleDeg,setDraftAngleDeg]=useState(5);
+  const [patternSpacingM,setPatternSpacingM]=useState(1);
+  const [patternCount,setPatternCount]=useState(3);
+  const [patternAngleDeg,setPatternAngleDeg]=useState(360);
   const activeFeature=parametricDocument.features.find(feature=>feature.id===selectedFeatureId)??parametricDocument.features.find(feature=>feature.id===parametricDocument.activeFeatureId)??null;
   const signature=(initialModels?.a??'')+'\u0000'+(initialModels?.b??'')+'\u0000'+(initialModels?.active??'a');
 
@@ -119,11 +132,20 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     if(name==='interfere') { await checkInterference(); return; }
     if(name==='repair') { await repairActiveShape(); return; }
     if(name==='flatshot') { await generateTechnicalDrawing(); return; }
+    if(name==='fillet') { await appendDerivedFeature('fillet',{edgeIndicesCsv,radiusM:filletRadiusM}); return; }
+    if(name==='chamfer') { await appendDerivedFeature('chamfer',{edgeIndicesCsv,distanceM:chamferDistanceM}); return; }
+    if(name==='shell') { await appendDerivedFeature('shell',{faceIndicesCsv,thicknessM:shellThicknessM}); return; }
+    if(name==='offset') { await appendDerivedFeature('offset',{distanceM:offsetDistanceM}); return; }
+    if(name==='thicken') { await appendDerivedFeature('thicken',{thicknessM:thickenThicknessM}); return; }
+    if(name==='draft') { await appendDerivedFeature('draft',{faceIndicesCsv,angleRad:draftAngleDeg*Math.PI/180,directionX:0,directionY:0,directionZ:1}); return; }
+    if(name==='linear-pattern') { await appendDerivedFeature('linear-pattern',{directionX:1,directionY:0,directionZ:0,spacingM:patternSpacingM,count:patternCount}); return; }
+    if(name==='circular-pattern') { await appendDerivedFeature('circular-pattern',{centerXM:0,centerYM:0,centerZM:0,axisX:0,axisY:0,axisZ:1,angleRad:patternAngleDeg*Math.PI/180,count:patternCount}); return; }
+    if(name==='loft'||name==='sweep') { await appendTwoInputFeature(name,{}); return; }
     if(name==='insert-component') { await addSelectedFeatureToAssembly(); return; }
     if(name==='bom') { exportAssemblyBom(); return; }
     await makePrimitive(name);
   }
-  async function appendDerivedFeature(operation:'extrude'|'revolve'|'translate'|'rotate'|'scale'|'mirror'|'section',parameters:Record<string,number>) {
+  async function appendDerivedFeature(operation:'extrude'|'revolve'|'translate'|'rotate'|'scale'|'mirror'|'section'|'fillet'|'chamfer'|'shell'|'offset'|'thicken'|'draft'|'linear-pattern'|'circular-pattern',parameters:Record<string,number|string|boolean>) {
     const source=activeShape();
     if(!source)throw new Error('Create or import a valid OCCT solid before running '+operation.toUpperCase()+'.');
     const modelIds={...featureModelIdsRef.current};
@@ -139,9 +161,29 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     nextDocument=appendOcctFeature(nextDocument,feature);
     modelIds[active]=feature.id;
     featureModelIdsRef.current=modelIds;
-    setParametricDocument(nextDocument);setSelectedFeatureId(feature.id);setFeatureEditDraft(parameters);
+    setParametricDocument(nextDocument);setSelectedFeatureId(feature.id);setFeatureEditDraft({});
     await applyFeatureEdits(nextDocument);
     setMessage('OpenCascade '+operation.toUpperCase()+' completed as a persistent parametric feature.');
+  }
+
+  async function appendTwoInputFeature(operation:'loft'|'sweep',parameters:Record<string,number|string|boolean>) {
+    if(!shapeA||!shapeB)throw new Error(operation.toUpperCase()+' requires two loaded OCCT profiles: A and B.');
+    const modelIds={...featureModelIdsRef.current};
+    let nextDocument=parametricDocument;
+    if(!modelIds.a||!nextDocument.features.some(feature=>feature.id===modelIds.a)){
+      const imported=makeFeature('import-step',{stepData:await exportOcctStep(shapeA)});
+      nextDocument=appendOcctFeature(nextDocument,imported);modelIds.a=imported.id;
+    }
+    if(!modelIds.b||!nextDocument.features.some(feature=>feature.id===modelIds.b)){
+      const imported=makeFeature('import-step',{stepData:await exportOcctStep(shapeB)});
+      nextDocument=appendOcctFeature(nextDocument,imported);modelIds.b=imported.id;
+    }
+    const feature=makeFeature(operation,parameters,[modelIds.a,modelIds.b]);
+    nextDocument=appendOcctFeature(nextDocument,feature);
+    featureModelIdsRef.current={a:feature.id,b:null};
+    setParametricDocument(nextDocument);setSelectedFeatureId(feature.id);setFeatureEditDraft({});
+    await applyFeatureEdits(nextDocument);
+    setMessage('OpenCascade '+operation.toUpperCase()+' completed and saved as a two-input parametric feature.');
   }
 
   async function checkInterference() {
