@@ -43,6 +43,8 @@ function copyEntities(entities: readonly OcctDocumentEntity[]): OcctDocumentEnti
     points: entity.points.map(point => ({ x: point.x, y: point.y })),
     ...(entity.bulges ? { bulges: [...entity.bulges] } : {}),
     ...(entity.ellipse ? { ellipse: { ...entity.ellipse, center: { ...entity.ellipse.center } } } : {}),
+    ...(entity.hatch ? { hatch: { ...entity.hatch } } : {}),
+    ...(entity.nativeRecord ? { nativeRecord: { ...entity.nativeRecord, pairs: entity.nativeRecord.pairs.map(pair=>[pair[0],pair[1]] as const) } } : {}),
   }));
 }
 
