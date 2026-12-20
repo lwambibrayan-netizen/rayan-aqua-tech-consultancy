@@ -18,7 +18,16 @@ export function resolveOcctCadCommand(action: string, label = ''): string | null
   if (action === 'draw-rectangle' && name === 'SLOT') return 'SLOT';
   if (action === 'draw-rectangle' && name === 'RECTANGULAR VIEWPORT') return null;
   if (action === 'draw-circle' && /TAN|TANGENT/.test(name)) return null;
-  if (action === 'draw-arc' && name !== 'ARC' && !name.includes('3-POINT')) return null;
+  if (action === 'draw-arc') {
+    if (name.includes('START CENTER END')) return 'ARC-SCE';
+    if (name.includes('START CENTER ANGLE')) return 'ARC-SCA';
+    if (name.includes('START CENTER LENGTH')) return 'ARC-SCL';
+    if (name.includes('CENTER START END')) return 'ARC-CSE';
+    if (name.includes('CENTER START ANGLE')) return 'ARC-CSA';
+    if (name.includes('CENTER START LENGTH')) return 'ARC-CSL';
+    if (name === 'ARC' || name.includes('3-POINT')) return 'ARC';
+    return null;
+  }
   if (action === 'draw-ellipse' && name !== 'ELLIPSE' && !name.includes('AXIS')) return null;
   if (action === 'draw-spline' && name.includes('CONTROL VERTICES')) return null;
   if (action === 'text') {
