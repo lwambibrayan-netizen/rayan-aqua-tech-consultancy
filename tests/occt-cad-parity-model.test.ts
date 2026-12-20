@@ -32,6 +32,11 @@ describe('OCCT AutoCAD-reference semantic document data', () => {
     expect(restored.parity?.layouts[0].viewports[0].locked).toBe(true);
     expect(restored.parity?.recovery[0].checksum).toBe('sha256:abc');
   });
+  it('validates persistent recovery snapshots and rejects corrupted drawing payloads', () => {
+    const valid={...parity,recoverySnapshots:[{savedAt:'2026-12-20T00:00:00.000Z',revision:4,documentJson:JSON.stringify({document:{schemaVersion:1,entities:[]}}),checksum:'fnv1a:12345678'}]};
+    expect(()=>validateOcctCadParityData(valid)).not.toThrow();
+    expect(()=>validateOcctCadParityData({...parity,recoverySnapshots:[{savedAt:'now',revision:1,documentJson:'not-json',checksum:'x'}]})).toThrow(/recovery snapshot/);
+  });
   it('rejects invalid spline weights, dangling block definitions and invalid viewport scales', () => {
     expect(() => validateOcctCadParityData({ ...parity, splines:{bad:{...parity.splines.route,weights:[1,0,1]}} })).toThrow(/NURBS/);
     expect(() => validateOcctCadParityData({ ...parity, blockInstances:{bad:{...parity.blockInstances.pump1,id:'bad',definitionId:'missing'}} })).toThrow(/block instance/);

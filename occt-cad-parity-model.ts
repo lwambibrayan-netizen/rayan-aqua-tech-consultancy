@@ -108,6 +108,7 @@ export type CadLayout = Readonly<{
   lineWeights: boolean;
   viewports: readonly CadLayoutViewport[];
 }>;
+export type CadRecoverySnapshot = Readonly<{ savedAt: string; revision: number; documentJson: string; checksum: string }>;
 export type CadRecoveryRecord = Readonly<{
   savedAt: string;
   revision: number;
@@ -131,6 +132,7 @@ export type OcctCadParityData = Readonly<{
   layerStates: Readonly<Record<string, CadLayerState>>;
   layouts: readonly CadLayout[];
   recovery: readonly CadRecoveryRecord[];
+  recoverySnapshots?: readonly CadRecoverySnapshot[];
   nativeDxf?: Readonly<Record<string, CadNativeDxfDocument>>;
 }>;
 const finite = (values: readonly number[]) => values.every(Number.isFinite);
@@ -138,7 +140,7 @@ const point2 = (p: CadPoint2) => finite([p.x, p.y]);
 const point3 = (p: CadPoint3) => finite([p.x, p.y, p.z]);
 export const EMPTY_OCCT_CAD_PARITY_DATA: OcctCadParityData = Object.freeze({
   version: 1, splines: {}, ellipses: {}, hatches: {}, blockDefinitions: {}, blockInstances: {},
-  dimensions: {}, xrefs: {}, ucs: {}, activeUcs: 'WORLD', layerStates: {}, layouts: [], recovery: [], nativeDxf: {},
+  dimensions: {}, xrefs: {}, ucs: {}, activeUcs: 'WORLD', layerStates: {}, layouts: [], recovery: [], recoverySnapshots: [], nativeDxf: {},
 });
 export function validateOcctCadParityData(data: OcctCadParityData): void {
   if (!data || data.version !== 1) throw new Error('Unsupported OCCT CAD parity data version.');
@@ -219,6 +221,11 @@ export function validateOcctCadParityData(data: OcctCadParityData): void {
       if (!block.name.trim() || !point2(block.basePoint) || !Number.isFinite(block.flags)) throw new Error('Invalid preserved DXF block in ' + sourceId);
       block.records.forEach(validateRecord);
     }
+  }
+  for (const snapshot of data.recoverySnapshots ?? []) {
+    if (!snapshot.savedAt || !Number.isInteger(snapshot.revision) || snapshot.revision < 0 || !snapshot.checksum || !snapshot.documentJson) throw new Error('Invalid CAD recovery snapshot.');
+    try { const parsed=JSON.parse(snapshot.documentJson); if(!parsed || !parsed.document || parsed.document.schemaVersion!==1 || !Array.isArray(parsed.document.entities)) throw new Error('invalid'); }
+    catch { throw new Error('CAD recovery snapshot contains invalid drawing data.'); }
   }
   for (const record of data.recovery) {
     if (!Number.isFinite(record.revision) || record.revision < 0 || !record.savedAt || !record.checksum) throw new Error('Invalid CAD recovery record.');

@@ -117,6 +117,15 @@ function applyDocumentConstraints(shapes:readonly Shape[],constraints:readonly C
  return shapes.map(shape=>{const radius=radiusLookup.get(shape.id+':0');return {...shape,points:shape.points.map((point,index)=>lookup.get(shape.id+':'+index)??point),...(shape.type==='circle'&&radius!==undefined?{radius}:{})};});
 }
 
+
+function cadRecoveryChecksum(value:string):string{let hash=2166136261;for(let i=0;i<value.length;i++){hash^=value.charCodeAt(i);hash=Math.imul(hash,16777619);}return 'fnv1a:'+((hash>>>0).toString(16).padStart(8,'0'));}
+function addCadRecoverySnapshot(store:Occt2DDocumentStore):Occt2DDocumentStore{
+ const parity=store.parity??EMPTY_OCCT_CAD_PARITY_DATA,revision=Math.max(0,...(parity.recovery??[]).map(record=>record.revision))+1,savedAt=new Date().toISOString();
+ const documentJson=JSON.stringify({document:store.document,blocks:store.blocks??{}}),checksum=cadRecoveryChecksum(documentJson);
+ const record={savedAt,revision,reason:'autosave' as const,checksum},snapshot={savedAt,revision,documentJson,checksum};
+ return {...store,parity:{...parity,recovery:[...(parity.recovery??[]),record].slice(-20),recoverySnapshots:[...(parity.recoverySnapshots??[]),snapshot].slice(-20)}};
+}
+
 function ucsToWorld(point:Occt2DPoint,ucs?:{origin:{x:number;y:number;z:number};xAxis:{x:number;y:number;z:number};yAxis:{x:number;y:number;z:number}}):Occt2DPoint{
  if(!ucs)return point;return{x:ucs.origin.x+ucs.xAxis.x*point.x+ucs.yAxis.x*point.y,y:ucs.origin.y+ucs.xAxis.y*point.x+ucs.yAxis.y*point.y};
 }
@@ -242,14 +251,15 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     let constrained=next;
     try { constrained=applyDocumentConstraints(next,documentStoreRef.current.services?.constraints??[]); }
     catch(error){setStatus('Geometry change rejected by parametric constraints: '+(error instanceof Error?error.message:String(error)));return;}
-    documentStoreRef.current = commitOcct2DEntities(documentStoreRef.current, constrained);
+    documentStoreRef.current = addCadRecoverySnapshot(commitOcct2DEntities(documentStoreRef.current, constrained));
+    onSave(documentStoreRef.current);
     shapesRef.current = constrained;
     onShapesChange(constrained.filter(shape => !shape.id.startsWith('water-')));
     // The canvas renderer is driven by selectionVersion. Publishing geometry
     // must invalidate that render immediately or new circles/lines can remain
     // in the document model without being painted until an unrelated UI event.
     setSelectionVersion(version => version + 1);
-  }, [onShapesChange]);
+  }, [onSave, onShapesChange]);
 
   const advanceDrawingCommand = useCallback((raw: string, inputUnits:'display'|'model'='display') => {
     const session = aquaSessionRef.current;
@@ -807,6 +817,25 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
 
 
 
+    if(definition?.id==='recovery'){
+      const action=(args[0]||'LIST').toUpperCase(),revision=Number(args[1]),parity=documentStoreRef.current.parity??EMPTY_OCCT_CAD_PARITY_DATA,snapshots=parity.recoverySnapshots??[];
+      if(action==='LIST'){setStatus(snapshots.length?'Recovery versions: '+snapshots.map(item=>item.revision+' ('+new Date(item.savedAt).toLocaleString()+')').join(' · '):'No automatic recovery versions are available.');return;}
+      if(action==='RESTORE'){
+        const snapshot=snapshots.find(item=>item.revision===revision);if(!snapshot){setStatus('RECOVERY RESTORE: revision not found.');return;}
+        try{
+          if(cadRecoveryChecksum(snapshot.documentJson)!==snapshot.checksum)throw new Error('Recovery checksum mismatch; snapshot may be corrupted.');
+          const parsed=JSON.parse(snapshot.documentJson) as {document:Occt2DDocumentStore['document'];blocks:NonNullable<Occt2DDocumentStore['blocks']>};
+          const restored=restoreOcct2DDocumentStore({...documentStoreRef.current,document:parsed.document,blocks:parsed.blocks,undoStack:[],redoStack:[]});
+          documentStoreRef.current=restored;const next=restored.document.entities.map(entity=>({...entity,points:[...entity.points]})) as Shape[];
+          shapesRef.current=next;onShapesChange(next);onSave(restored);setSelectionVersion(value=>value+1);setStatus('Drawing recovery revision '+revision+' restored.');render();
+        }catch(error){setStatus('RECOVERY RESTORE failed: '+(error instanceof Error?error.message:String(error)));}return;
+      }
+      if(action==='CLEAR'){
+        documentStoreRef.current={...documentStoreRef.current,parity:{...parity,recovery:[],recoverySnapshots:[]}};
+        onSave(documentStoreRef.current);setStatus('Drawing recovery history cleared.');return;
+      }
+      setStatus('RECOVERY actions: LIST, RESTORE revision, CLEAR.');return;
+    }
     if(definition?.id==='ucs'){
       const action=(args[0]||'LIST').toUpperCase(),name=args.slice(1).join(' ').trim(),parity=documentStoreRef.current.parity??EMPTY_OCCT_CAD_PARITY_DATA,systems=parity.ucs;
       const persist=(ucs:typeof systems,activeUcs:string)=>{documentStoreRef.current={...documentStoreRef.current,parity:{...parity,ucs,activeUcs}};onSave(documentStoreRef.current);};
