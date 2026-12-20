@@ -44,3 +44,13 @@ The release candidate is not complete until all applicable checks pass:
 - No production promotion until the user reviews the complete results and explicitly approves release.
 
 A passing general CI run is not sufficient evidence for a specific workflow unless that workflow is directly covered by a test or browser acceptance record.
+
+## Unified tool-execution contract
+
+- V3 ribbon, palette and command-search actions enter the same Cad3DEnginePanel dispatcher.
+- In 2D, drawing, selection, modification, dimension, annotation, layer, block and express-edit actions are sent to the OCCT viewport command interpreter.
+- Typed command-line input is sent to that same OCCT interpreter.
+- Project/document operations (save, import/export, water-network modelling, hydraulic analysis, plotting and B-rep workbench actions) remain services owned by the CAD engine panel; they do not create a second 2D drawing engine.
+- An unmapped or unsupported drawing command fails closed with an explicit status message. It must never fall back to the legacy React SVG drawing handlers.
+- Circle construction variants dispatch the OCCT CIRCLE command and then the selected 2-point, 3-point or diameter option.
+- Routing unit tests cover core drawing, modification, dimension, layer, block and express-edit mappings, plus unsupported-command behavior.
