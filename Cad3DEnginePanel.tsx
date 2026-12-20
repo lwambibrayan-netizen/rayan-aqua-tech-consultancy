@@ -997,6 +997,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
   useEffect(() => {
     if(lastLoadedInitialDataIdentityRef.current===initialDataIdentity)return;
     lastLoadedInitialDataIdentityRef.current=initialDataIdentity;
+    occtDocumentStoreRef.current=initialData?.occtDocumentStore;lastSyncedSelectionRef.current=null;
     setHistory(createHistory<Shape[]>(initialData?.shapes || []));
     if(!linkedEpanetInp.trim()) {
       setWaterCad(initialData?.waterCad ? { ...initialData.waterCad, horizontalCrs: initialData.waterCad.horizontalCrs ?? 'LOCAL_METRIC', horizontalUnits: initialData.waterCad.horizontalUnits ?? 'm' } : { schemaVersion: 1, units: 'm', verticalDatum: 'Project datum - confirm before design', horizontalCrs: 'LOCAL_METRIC', horizontalUnits: 'm' as const, components: [] });
