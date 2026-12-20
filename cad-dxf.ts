@@ -153,7 +153,7 @@ function expandBlockInserts(pairs: Pair[], warnings: string[]): Pair[] {
     const output:Pair[]=[];
     for(const [childIndex,child] of block.entities.entries()){
       const get=(code:string)=>child.values.find(p=>p[0]===code)?.[1];
-      const sourceIds=Array.isArray(inheritedMetadata.__cadSourceEntityIds)?inheritedMetadata.__cadSourceEntityIds as string[]:[];
+      let sourceIds:string[]=[];try{const raw=inheritedMetadata.__cadSourceEntityIds;sourceIds=Array.isArray(raw)?raw as string[]:typeof raw==='string'?JSON.parse(raw) as string[]:[];}catch{sourceIds=[];}
       const childMetadata={...inheritedMetadata,__cadSourceEntityId:sourceIds[childIndex]??get('5')??(name+'-'+childIndex)};
       delete childMetadata.__cadSourceEntityIds;
       const childLayer=get('8')||'0',resolvedLayer=childLayer==='0'?inheritedLayer:childLayer;
@@ -283,7 +283,7 @@ export function exportDraftingDxf(shapes:DxfShape[], drafting:DraftingDocument, 
   const emitBlockInsert=(instance:ExportBlockInstance)=>{
     const block=validBlockDefinitions.get(instance.definitionId);if(!block)return;
     const layer=shapes.find(shape=>shape.blockInstanceId===instance.id)?.layer||'0';
-    const metadata={__cadBlockDefinitionId:block.id,__cadBlockInstanceId:instance.id,__cadBlockName:block.name,__cadSourceEntityIds:instance.entityIds??[]};
+    const metadata={__cadBlockDefinitionId:block.id,__cadBlockInstanceId:instance.id,__cadBlockName:block.name,__cadSourceEntityIds:JSON.stringify(instance.entityIds??[]),...(validBlockInstances[0]?.id===instance.id&&documentMetadata?{__cadDocumentMetadata:JSON.stringify(documentMetadata)}:{})};
     const values=['8',layer,'2',block.name,'10',fmt(instance.insertion.x/metresPerDrawingUnit),'20',fmt(instance.insertion.y/metresPerDrawingUnit),'30','0','41',fmt(instance.scaleX??1),'42',fmt(instance.scaleY??1),'43','1','50',fmt(instance.rotationDeg??0)];
     out.push(...emitEntity('INSERT',values),...xdataPairs(metadata));
   };
