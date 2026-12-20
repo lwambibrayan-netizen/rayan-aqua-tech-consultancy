@@ -912,7 +912,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         if (view !== '2d') return;
         const id = String(data.id || '');
         const label = String(data.label || '');
-        const definition = resolveCadTool(id, label);
+        const definition = ALL_CAD_TOOL_REGISTRY.find(tool => tool.id === id) || findCadTool(label);
         if (!definition) {
           setMessage('CAD command "' + (label || id || 'unknown') + '" is not registered; no drawing operation was executed.');
           return;
@@ -2650,10 +2650,9 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
   });
 
   function executeCadAction(action: CadToolAction, toolLabel = '') {
-    // These two project-level operations belong to the host document, not the
-    // OCCT viewport command interpreter. Keep them on the parent document path
-    // so block definitions persist in the project and volume inquiry opens the
-    // B-rep workbench instead of being misinterpreted as a linear dimension.
+    // These are document/workbench services rather than 2D drafting commands:
+    // volume inquiry opens the OCCT B-rep workbench, point inquiry reads the
+    // active document, and tables are stored with the project drawing.
     const normalizedToolLabel = toolLabel.trim().toUpperCase().replace(/\s+/g, ' ');
     const hostDocumentAction =
       (action === 'dimension' && ['MEASURE: VOLUME', 'ID POINT', 'MEASURE: POINT'].includes(normalizedToolLabel)) ||
