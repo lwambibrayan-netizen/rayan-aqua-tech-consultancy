@@ -26,6 +26,11 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
   const [constraintParameter,setConstraintParameter]=useState('');
   const [constraintValue,setConstraintValue]=useState(1);
   const [assemblyParentId,setAssemblyParentId]=useState('');
+  const [extrusionDistance,setExtrusionDistance]=useState(1);
+  const [revolutionAngleDeg,setRevolutionAngleDeg]=useState(360);
+  const [transformDistance,setTransformDistance]=useState(1);
+  const [transformAngleDeg,setTransformAngleDeg]=useState(90);
+  const [scaleFactor,setScaleFactor]=useState(1.5);
   const activeFeature=parametricDocument.features.find(feature=>feature.id===selectedFeatureId)??parametricDocument.features.find(feature=>feature.id===parametricDocument.activeFeatureId)??null;
   const signature=(initialModels?.a??'')+'\u0000'+(initialModels?.b??'')+'\u0000'+(initialModels?.active??'a');
 
@@ -102,8 +107,35 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     if(name==='export-stl') { await downloadStl(); return; }
     if(name==='import-stl') { stlFileRef.current?.click(); setMessage('Select an STL mesh to import, validate and store in the OCCT feature history. STL units are interpreted as millimetres.'); return; }
     if(name==='fuse'||name==='cut'||name==='common') { await booleanOperation(name); return; }
+    if(name==='extrude') { await appendDerivedFeature('extrude',{vectorXM:0,vectorYM:0,vectorZM:extrusionDistance}); return; }
+    if(name==='revolve') { await appendDerivedFeature('revolve',{pointXM:0,pointYM:0,pointZM:0,axisXM:0,axisYM:0,axisZM:1,angleRad:revolutionAngleDeg*Math.PI/180}); return; }
+    if(name==='translate') { await appendDerivedFeature('translate',{txM:transformDistance,tyM:0,tzM:0}); return; }
+    if(name==='rotate') { await appendDerivedFeature('rotate',{rxRad:0,ryRad:0,rzRad:transformAngleDeg*Math.PI/180}); return; }
+    if(name==='scale') { await appendDerivedFeature('scale',{factor:scaleFactor,centerXM:0,centerYM:0,centerZM:0}); return; }
+    if(name==='mirror') { await appendDerivedFeature('mirror',{pointXM:0,pointYM:0,pointZM:0,normalXM:1,normalYM:0,normalZM:0}); return; }
     await makePrimitive(name);
   }
+  async function appendDerivedFeature(operation:'extrude'|'revolve'|'translate'|'rotate'|'scale'|'mirror',parameters:Record<string,number>) {
+    const source=activeShape();
+    if(!source)throw new Error('Create or import a valid OCCT solid before running '+operation.toUpperCase()+'.');
+    const modelIds={...featureModelIdsRef.current};
+    let nextDocument=parametricDocument;
+    let sourceId=modelIds[active];
+    if(!sourceId||!nextDocument.features.some(feature=>feature.id===sourceId)){
+      const imported=makeFeature('import-step',{stepData:await exportOcctStep(source)});
+      nextDocument=appendOcctFeature(nextDocument,imported);
+      sourceId=imported.id;
+      modelIds[active]=sourceId;
+    }
+    const feature=makeFeature(operation,parameters,[sourceId]);
+    nextDocument=appendOcctFeature(nextDocument,feature);
+    modelIds[active]=feature.id;
+    featureModelIdsRef.current=modelIds;
+    setParametricDocument(nextDocument);setSelectedFeatureId(feature.id);setFeatureEditDraft(parameters);
+    await applyFeatureEdits(nextDocument);
+    setMessage('OpenCascade '+operation.toUpperCase()+' completed as a persistent parametric feature.');
+  }
+
   async function makeCylinder() {
     const shape=await createOcctCylinder(0.65,2.5);
     try{
@@ -254,7 +286,7 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     setMessage('Added '+component.name+' to the OCCT assembly. Component identity and placement are stored in the project feature document. Valid OpenCascade '+assemblyInfo.type+' · '+assemblyInfo.solidCount+' solid(s) · '+assemblyInfo.faceCount+' face(s).'+(updatedDrawingSvg?' The associative four-view drawing was regenerated.':''));
   }
   async function applyFeatureEdits(documentOverride?:OcctParametricDocument) {
-    const targetFeatureId=selectedFeatureId??activeFeature?.id;
+    const targetFeatureId=documentOverride?.activeFeatureId??selectedFeatureId??activeFeature?.id;
     if(!documentOverride&&!targetFeatureId)throw new Error('Select a feature from the model history first.');
     const nextDocument=documentOverride??solveOcctParameterConstraints(updateOcctFeature(parametricDocument,targetFeatureId!,{parameters:featureEditDraft}));
     const rebuilt=await rebuildOcctFeatureGraph(nextDocument);
@@ -414,6 +446,17 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
       <button className="secondary-button" disabled={busy||!shapeA||!shapeB} onClick={()=>void run(()=>booleanOperation('fuse'))}>Fuse</button>
       <button className="secondary-button" disabled={busy||!shapeA||!shapeB} onClick={()=>void run(()=>booleanOperation('cut'))}>Cut</button>
       <button className="secondary-button" disabled={busy||!shapeA||!shapeB} onClick={()=>void run(()=>booleanOperation('common'))}>Common</button>
+      <label style={{display:'grid',gap:3,fontSize:10}}>Extrude distance (m)<input aria-label="Extrude distance" type="number" min="0.000001" step="any" value={extrusionDistance} onChange={event=>setExtrusionDistance(Number(event.target.value))} style={{width:112}}/></label>
+      <button className="secondary-button" disabled={busy||!activeShape()||!Number.isFinite(extrusionDistance)||extrusionDistance<=0} onClick={()=>void run(()=>executeCommand('extrude'))}>Extrude</button>
+      <label style={{display:'grid',gap:3,fontSize:10}}>Revolve angle (°)<input aria-label="Revolve angle" type="number" min="0.001" max="360" step="any" value={revolutionAngleDeg} onChange={event=>setRevolutionAngleDeg(Number(event.target.value))} style={{width:112}}/></label>
+      <button className="secondary-button" disabled={busy||!activeShape()||!Number.isFinite(revolutionAngleDeg)||revolutionAngleDeg<=0||revolutionAngleDeg>360} onClick={()=>void run(()=>executeCommand('revolve'))}>Revolve</button>
+      <label style={{display:'grid',gap:3,fontSize:10}}>Transform distance (m)<input aria-label="Transform distance" type="number" step="any" value={transformDistance} onChange={event=>setTransformDistance(Number(event.target.value))} style={{width:112}}/></label>
+      <button className="secondary-button" disabled={busy||!activeShape()||!Number.isFinite(transformDistance)} onClick={()=>void run(()=>executeCommand('translate'))}>3D Move X</button>
+      <label style={{display:'grid',gap:3,fontSize:10}}>Rotation (°)<input aria-label="3D rotation angle" type="number" step="any" value={transformAngleDeg} onChange={event=>setTransformAngleDeg(Number(event.target.value))} style={{width:100}}/></label>
+      <button className="secondary-button" disabled={busy||!activeShape()||!Number.isFinite(transformAngleDeg)} onClick={()=>void run(()=>executeCommand('rotate'))}>3D Rotate Z</button>
+      <label style={{display:'grid',gap:3,fontSize:10}}>Scale factor<input aria-label="3D scale factor" type="number" min="0.000001" step="any" value={scaleFactor} onChange={event=>setScaleFactor(Number(event.target.value))} style={{width:100}}/></label>
+      <button className="secondary-button" disabled={busy||!activeShape()||!Number.isFinite(scaleFactor)||scaleFactor<=0} onClick={()=>void run(()=>executeCommand('scale'))}>3D Scale</button>
+      <button className="secondary-button" disabled={busy||!activeShape()} onClick={()=>void run(()=>executeCommand('mirror'))}>3D Mirror X</button>
       <button className="secondary-button" disabled={busy||!activeShape()||!info?.valid} onClick={()=>void downloadStep()}>Export STEP</button>
       <button className="secondary-button" disabled={busy||!activeShape()||!info?.valid} onClick={()=>void downloadStl()}>Export STL</button>
       <label className="secondary-button" style={{cursor:'pointer'}}>Import STL<input ref={stlFileRef} type="file" accept=".stl,model/stl,application/sla" hidden disabled={busy} onChange={event=>{void importStlFile(event.target.files?.[0]);event.currentTarget.value='';}}/></label>
