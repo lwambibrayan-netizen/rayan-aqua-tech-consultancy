@@ -3041,7 +3041,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
           </div>
         </div>}
         {view === '3d' && engineViewport.width > 0 && <div className="aquacad-3d-engine-viewport" data-aquacad-3d-viewport="true" ref={hostRef} style={{ position: 'absolute', left: engineViewport.left, top: engineViewport.top, width: engineViewport.width, height: Math.max(0, engineViewport.height - 90), zIndex: 4, pointerEvents: 'auto', overflow: 'auto', borderRadius: 4, background: '#edf3f1' }}>
-          <OcctKernelWorkbench initialModels={occtStepModels} onModelsChange={setOcctStepModels} commandRequest={occtCommandRequest} waterCad={waterCad}/>
+          <OcctKernelWorkbench initialModels={occtStepModels} onModelsChange={setOcctStepModels} commandRequest={occtCommandRequest} onCommandHandled={token=>setOcctCommandRequest(current=>current?.token===token?null:current)} waterCad={waterCad}/>
         </div>}
       </div>
     </>
