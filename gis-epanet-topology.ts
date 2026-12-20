@@ -3,7 +3,7 @@ export type HydraulicGisFeature = {
   type?: string;
   category?: string;
   name?: string;
-  geometry?: { type: string; coordinates: number[][] };
+  geometry?: { type: string; coordinates: any };
   coordinates?: number[][];
   properties?: Record<string, any>;
 };
