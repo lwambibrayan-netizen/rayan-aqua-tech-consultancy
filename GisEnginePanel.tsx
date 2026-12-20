@@ -563,8 +563,11 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
   }
 
   useEffect(() => {
+    // Wait until the saved GIS draft has loaded before merging EPANET edits;
+    // otherwise an empty initial feature list can overwrite unrelated layers.
+    if (!draftsLoaded) return;
     if (hydraulicNetwork?.geo?.nodes && Object.keys(hydraulicNetwork.geo.nodes).length) syncFromEpanet(true);
-  }, [hydraulicNetwork]);
+  }, [hydraulicNetwork, draftsLoaded]);
 
   async function sendToEpanet() {
     const collection = { type: 'FeatureCollection', features: features.map(featureToGeoJSON) };
