@@ -29,7 +29,7 @@ function readNativeRecords(pairs: Pair[]): DxfNativeDocument {
     while (i < blockRows.length && !(blockRows[i][0] === '0' && blockRows[i][1] === 'ENDBLK')) body.push(blockRows[i++]);
     if (i < blockRows.length) i++;
     const name = header.find(([code]) => code === '2')?.[1] || header.find(([code]) => code === '3')?.[1] || '';
-    if (!name || name.startsWith('*')) continue;
+    if (!name || ['*MODEL_SPACE','*PAPER_SPACE','*PAPER_SPACE0'].includes(name.toUpperCase())) continue;
     blocks.push({ name, basePoint: {x:Number(header.find(([code])=>code==='10')?.[1]||0),y:Number(header.find(([code])=>code==='20')?.[1]||0)},
       flags:Number(header.find(([code])=>code==='70')?.[1]||0), ...(header.find(([code])=>code==='1')?.[1]?{path:header.find(([code])=>code==='1')?.[1]}:{}), records:recordsIn(body) });
   }
@@ -268,6 +268,8 @@ export function exportDraftingDxf(shapes:DxfShape[], drafting:DraftingDocument, 
   const validBlockDefinitions=new Map(blockDefinitions.filter(block=>block&&block.id&&block.name&&Array.isArray(block.entities)).map(block=>[block.id,block]));
   const validBlockInstances=blockInstances.filter(instance=>validBlockDefinitions.has(instance.definitionId)&&instance.insertion&&Number.isFinite(instance.insertion.x)&&Number.isFinite(instance.insertion.y));
   const nativeInstanceIds=new Set(validBlockInstances.map(instance=>instance.id));
+  const dimensionAnnotations=drafting.annotations.filter((item):item is Extract<DraftAnnotation,{kind:'linear'|'aligned'}>=>item.kind==='linear'||item.kind==='aligned');
+  const dimensionBlockNames=new Map(dimensionAnnotations.map((item,index)=>[item.id,'*D'+(index+1)]));
   out.push('0','SECTION','2','BLOCKS');
   for(const block of validBlockDefinitions.values()){
     out.push('0','BLOCK','5',(nextEntityHandle++).toString(16).toUpperCase(),'100','AcDbEntity','8','0','100','AcDbBlockBegin','2',block.name,'70','0','10',fmt(block.basePoint.x/metresPerDrawingUnit),'20',fmt(block.basePoint.y/metresPerDrawingUnit),'30','0');
@@ -277,6 +279,21 @@ export function exportDraftingDxf(shapes:DxfShape[], drafting:DraftingDocument, 
       else if(item.type==='circle'&&points.length>=1)out.push(...emitEntity('CIRCLE',['8',layer,'10',fmt(points[0].x),'20',fmt(points[0].y),'40',fmt((item.radius??0)/metresPerDrawingUnit)]));
       else if((item.type==='polyline'||item.type==='rect')&&points.length>=2){const closed=item.type==='rect'||(points.length>2&&Math.hypot(points[0].x-points[points.length-1].x,points[0].y-points[points.length-1].y)<1e-9);out.push(...emitEntity('LWPOLYLINE',['8',layer,'90',String(points.length),'70',closed?'1':'0']));points.forEach((point,index)=>out.push('10',fmt(point.x),'20',fmt(point.y),...(item.bulges?.[index]?[ '42',fmt(item.bulges[index]) ]:[])));}
     }
+    out.push('0','ENDBLK','5',(nextEntityHandle++).toString(16).toUpperCase(),'100','AcDbEntity','8','0','100','AcDbBlockEnd');
+  }
+  for(const item of dimensionAnnotations){
+    const name=dimensionBlockNames.get(item.id)!,a=model(item.a),b=model(item.b),dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy)||1,nx=-dy/length,ny=dx/length,offset=item.offsetM/metresPerDrawingUnit;
+    let p1:{x:number;y:number},p2:{x:number;y:number};
+    if(item.kind==='aligned'){p1={x:a.x+nx*offset,y:a.y+ny*offset};p2={x:b.x+nx*offset,y:b.y+ny*offset};}
+    else if(Math.abs(dx)>=Math.abs(dy)){p1={x:a.x,y:a.y+offset};p2={x:b.x,y:a.y+offset};}
+    else {p1={x:a.x+offset,y:a.y};p2={x:b.x+offset,y:b.y};}
+    const ux=(p2.x-p1.x)/Math.hypot(p2.x-p1.x,p2.y-p1.y),uy=(p2.y-p1.y)/Math.hypot(p2.x-p1.x,p2.y-p1.y),arrow=(drafting.dimensionStyle?.arrowSizeMm??2.5)*(Number(drafting.sheet.scale.split(':')[1])||100)/1000/metresPerDrawingUnit,wing=arrow*0.35;
+    out.push('0','BLOCK','5',(nextEntityHandle++).toString(16).toUpperCase(),'100','AcDbEntity','8','0','100','AcDbBlockBegin','2',name,'70','1','10','0','20','0','30','0');
+    const blockLine=(s:{x:number;y:number},e:{x:number;y:number})=>out.push(...emitEntity('LINE',['8',item.layer,'10',fmt(s.x),'20',fmt(s.y),'11',fmt(e.x),'21',fmt(e.y)]));
+    blockLine(a,p1);blockLine(b,p2);blockLine(p1,p2);
+    for(const [point,sign] of [[p1,1],[p2,-1]] as Array<[{x:number;y:number},number]>){for(const side of [-1,1])blockLine(point,{x:point.x+ux*arrow*sign+nx*wing*side,y:point.y+uy*arrow*sign+ny*wing*side});}
+    const measured=item.kind==='aligned'?length:(Math.abs(dx)>=Math.abs(dy)?Math.abs(dx):Math.abs(dy)),label=item.textOverride||measured.toFixed(item.precision)+(drafting.dimensionStyle?.suffix??''),mid={x:(p1.x+p2.x)/2,y:(p1.y+p2.y)/2},height=(drafting.dimensionStyle?.textHeightMm??2.5)*(Number(drafting.sheet.scale.split(':')[1])||100)/1000/metresPerDrawingUnit;
+    out.push(...emitEntity('TEXT',['8',item.layer,'10',fmt(mid.x),'20',fmt(mid.y),'40',fmt(height),'1',label,'50',fmt(item.textRotationDeg??0)]));
     out.push('0','ENDBLK','5',(nextEntityHandle++).toString(16).toUpperCase(),'100','AcDbEntity','8','0','100','AcDbBlockEnd');
   }
   out.push('0','ENDSEC','0','SECTION','2','ENTITIES');
@@ -334,9 +351,10 @@ export function exportDraftingDxf(shapes:DxfShape[], drafting:DraftingDocument, 
   for(const item of drafting.annotations){
     if(item.kind==='linear'||item.kind==='aligned'){
       const a=model(item.a),b=model(item.b),dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy),nx=-dy/(length||1),ny=dx/(length||1),offset=item.offsetM/metresPerDrawingUnit;
-      const textAt={x:(a.x+b.x)/2+nx*offset,y:(a.y+b.y)/2+ny*offset},angle=item.kind==='aligned'?Math.atan2(dy,dx)*180/Math.PI:0;
-      const values=['8',item.layer,'2','*D'+dimensionBlockIndex++,'70',item.kind==='aligned'?'1':'0','10',fmt(textAt.x),'20',fmt(textAt.y),'13',fmt(a.x),'23',fmt(a.y),'14',fmt(b.x),'24',fmt(b.y),'50',fmt(angle),'1',item.textOverride||'<>','3','Standard'];
-      out.push(...emitEntity('DIMENSION',values),...xdataPairs({__cadAnnotationGraphic:true}));
+      const textAt=item.kind==='aligned'?{x:(a.x+b.x)/2+nx*offset,y:(a.y+b.y)/2+ny*offset}:Math.abs(dx)>=Math.abs(dy)?{x:(a.x+b.x)/2,y:a.y+offset}:{x:a.x+offset,y:(a.y+b.y)/2},angle=item.kind==='aligned'?Math.atan2(dy,dx)*180/Math.PI:0;
+      const values=['8',item.layer,'2',dimensionBlockNames.get(item.id)??'*D1','70',item.kind==='aligned'?'1':'0','10',fmt(textAt.x),'20',fmt(textAt.y),'13',fmt(a.x),'23',fmt(a.y),'14',fmt(b.x),'24',fmt(b.y),'50',fmt(angle),'1',item.textOverride||'<>','3','Standard'];
+      out.push(...emitEntity('DIMENSION',values),...xdataPairs({__cadAnnotationJson:JSON.stringify(item)}));
+      continue;
     }
     if(item.kind==='text') textEntity(model(item.at),item.text,item.heightMm*(Number(drafting.sheet.scale.split(':')[1])||100)/1000/metresPerDrawingUnit,item.layer,item.rotationDeg,item);
     else if(item.kind==='leader'){
@@ -540,7 +558,10 @@ export function importDraftingDxf(source:string, metresPerDrawingUnit?:number, s
       if(unique.length>=3){unique.push({...unique[0]});shapes.push({id,type:'polyline',points:unique,layer});if(v.some(([code,value])=>['30','31','32','33'].includes(code)&&Math.abs(Number(value))>1e-9))warnings.push('Converted '+current.type+' '+id+' to a 2D boundary; elevation/Z values were not retained.');}
       else warnings.push('Skipped '+current.type+' without three distinct valid vertices.');
     } else if(current.type==='DIMENSION') {
-      if(!annotationGraphic){
+      if(annotationJson){
+        try{const parsed=JSON.parse(annotationJson) as DraftAnnotation;if(parsed&&typeof parsed==='object'&&['linear','aligned'].includes(parsed.kind)&&typeof parsed.layer==='string')annotations.push({...parsed,id,layer} as DraftAnnotation);else warnings.push('Ignored invalid native dimension metadata on '+id+'.');}
+        catch{warnings.push('Ignored malformed native dimension metadata on '+id+'.');}
+      }else{
         const a={x:num('13')*effectiveMetresPerDrawingUnit,y:num('23')*effectiveMetresPerDrawingUnit};
         const b={x:num('14')*effectiveMetresPerDrawingUnit,y:num('24')*effectiveMetresPerDrawingUnit};
         if(Math.hypot(b.x-a.x,b.y-a.y)>1e-9) { const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),nx=-dy/len,ny=dx/len,locX=num('10')*effectiveMetresPerDrawingUnit,locY=num('20')*effectiveMetresPerDrawingUnit; const offsetM=(locX-a.x)*nx+(locY-a.y)*ny; annotations.push({id,kind:(num('70')&1)?'aligned':'linear',layer,a,b,offsetM,precision:3,textOverride:get('1')&&get('1')!=='<>'?get('1'):undefined}); }
