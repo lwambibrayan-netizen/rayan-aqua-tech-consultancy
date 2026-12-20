@@ -27,6 +27,9 @@ export function resolveOcctCadCommand(action: string, label = ''): string | null
     if (name.includes('CENTER START END')) return 'ARC-CSE';
     if (name.includes('CENTER START ANGLE')) return 'ARC-CSA';
     if (name.includes('CENTER START LENGTH')) return 'ARC-CSL';
+    if (name.includes('START END ANGLE')) return 'ARC-SEA';
+    if (name.includes('START END RADIUS')) return 'ARC-SER';
+    if (name.includes('START END DIRECTION')) return 'ARC-SED';
     if (name === 'ARC' || name.includes('3-POINT')) return 'ARC';
     return null;
   }
