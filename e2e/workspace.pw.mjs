@@ -80,12 +80,13 @@ async function openV3CadWorkspace(page, initialDrawing = null) {
     await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
   }
 
-  const frame = page.locator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const frame = page.locator('iframe[title="AquaCAD Unified Workspace"]');
   await expect(frame).toBeVisible({ timeout: 30_000 });
-  const shell = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const shell = page.frameLocator('iframe[title="AquaCAD Unified Workspace"]');
   await expect(shell.locator('#tabs')).toBeVisible();
   await expect(shell.locator('#rib')).toBeVisible();
-  await expect(shell.locator('#vp canvas#cv')).toBeVisible();
+  await expect(shell.locator('#vp canvas#cv')).toBeHidden();
+  await expect(shell.locator('#vp [data-aquacad-occt-viewport="true"] canvas[aria-label="Open CASCADE 2D model space"]')).toBeVisible();
   await expect(shell.locator('#cl')).toBeVisible();
   return { workspace, shell, frame };
 }
@@ -110,9 +111,9 @@ test('OCCT remains the only active 2D engine when legacy engine overrides are re
   await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
   await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
 
-  const shellFrame = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const shellFrame = page.frameLocator('iframe[title="AquaCAD Unified Workspace"]');
   const viewport = shellFrame.locator('#vp [data-aquacad-occt-viewport="true"]');
-  await expect(page.locator('iframe[title="AquaCAD Workspace Shell V3"]')).toBeVisible();
+  await expect(page.locator('iframe[title="AquaCAD Unified Workspace"]')).toBeVisible();
   await expect(shellFrame.locator('#tabs')).toBeVisible();
   await expect(shellFrame.locator('#rib')).toBeVisible();
   await expect(shellFrame.locator('#cl')).toBeVisible();
@@ -123,10 +124,11 @@ test('OCCT remains the only active 2D engine when legacy engine overrides are re
 
 test('master AquaCAD V3 shell replaces legacy chrome and exposes connected OCCT workspace tools', async ({ page }) => {
   await openV3CadWorkspace(page);
-  const shell = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const shell = page.frameLocator('iframe[title="AquaCAD Unified Workspace"]');
   await expect(page.locator('.aquacad-shell')).toHaveCount(0);
   await expect(shell.locator('#tabs')).toBeVisible();
-  await expect(shell.locator('#vp canvas#cv')).toBeVisible();
+  await expect(shell.locator('#vp canvas#cv')).toBeHidden();
+  await expect(shell.locator('#vp [data-aquacad-occt-viewport="true"] canvas[aria-label="Open CASCADE 2D model space"]')).toBeVisible();
   await expect(shell.locator('#ci')).toBeVisible();
   await expect(shell.locator('#bt')).toBeVisible();
   for (const tab of ['Home', 'Insert', 'Annotate', 'Parametric', 'View', 'Manage', 'Output', 'Collaborate', 'Express Tools']) {
@@ -145,7 +147,7 @@ test('AquaCAD V3 routes 2D commands into the Open CASCADE viewport and saves the
   await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
   await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
 
-  const shellFrame = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const shellFrame = page.frameLocator('iframe[title="AquaCAD Unified Workspace"]');
   const viewport = shellFrame.locator('#vp [data-aquacad-occt-viewport="true"]');
   await expect(viewport).toBeVisible();
   const canvas = viewport.locator('canvas[aria-label="Open CASCADE 2D model space"]');
@@ -251,7 +253,7 @@ test('OCCT PLOT exports the current model as a paper-space SVG download', async 
   await page.getByRole('button', { name: /Projects/ }).first().click();
   await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
   await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
-  const shellFrame = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const shellFrame = page.frameLocator('iframe[title="AquaCAD Unified Workspace"]');
   const viewport = shellFrame.locator('#vp [data-aquacad-occt-viewport="true"]');
   const canvas = viewport.locator('canvas[aria-label="Open CASCADE 2D model space"]');
   const commandLine = shellFrame.locator('#ci');
@@ -521,7 +523,7 @@ test('AquaCAD V3 drawing canvas supports dynamic input, tracking and window/cros
   await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
   await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
 
-  const shell = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const shell = page.frameLocator('iframe[title="AquaCAD Unified Workspace"]');
   const viewport = shell.locator('#vp [data-aquacad-occt-viewport="true"]');
   const canvas = viewport.locator('canvas[aria-label="Open CASCADE 2D model space"]');
   const command = shell.locator('#ci');
@@ -635,7 +637,7 @@ test('AquaCAD V3 drawing canvas supports dynamic input, tracking and window/cros
 
 test('engineer opens a project and switches between drafting and 3D workspaces', async ({ page }) => {
   await openV3CadWorkspace(page);
-  const shell = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const shell = page.frameLocator('iframe[title="AquaCAD Unified Workspace"]');
   const workspace = shell.getByLabel('Workspace');
   await expect(workspace).toHaveValue('Drafting & Annotation');
   await workspace.selectOption('3D Modeling');
@@ -652,7 +654,7 @@ test('engineer opens a project and switches between drafting and 3D workspaces',
 
 test('Piping and Aqua workspaces expose water-network design and hydraulic tools', async ({ page }) => {
   await openV3CadWorkspace(page);
-  const shell = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const shell = page.frameLocator('iframe[title="AquaCAD Unified Workspace"]');
   await shell.getByLabel('Workspace').selectOption('Piping & Aqua');
   await shell.getByRole('tab', { name: 'Piping' }).click();
   for (const tool of ['Auto-Route', 'Build Network', 'Run Hydraulics', 'Results', 'Sizing', 'Fire Flow', 'Pump', 'Hydraulic Valve', 'Tank']) {
@@ -780,7 +782,7 @@ test('PyQGIS DEM-to-CAD endpoint is registered and requires authentication', asy
 
 test('Piping workspace exposes network connectivity and clash-validation commands', async ({ page }) => {
   await openV3CadWorkspace(page);
-  const shell = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const shell = page.frameLocator('iframe[title="AquaCAD Unified Workspace"]');
   await shell.getByLabel('Workspace').selectOption('Piping & Aqua');
   await shell.getByRole('tab', { name: 'Piping' }).click();
   await expect(shell.getByRole('button', { name: 'Build Network' })).toBeVisible();
@@ -791,7 +793,7 @@ test('Piping workspace exposes network connectivity and clash-validation command
 
 test('P&ID, piping and Aqua tabs expose engineering drawing and deliverable commands', async ({ page }) => {
   await openV3CadWorkspace(page);
-  const shell = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const shell = page.frameLocator('iframe[title="AquaCAD Unified Workspace"]');
   await shell.getByLabel('Workspace').selectOption('Piping & Aqua');
   await shell.getByRole('tab', { name: 'P&ID' }).click();
   for (const tool of ['PID Line', 'Equipment Symbol', 'Valve Symbol', 'Instrument Bubble', 'Consistency Check', 'Line List', 'Equipment List']) {
@@ -913,8 +915,9 @@ test('project BOQ reconciles to saved hydraulic network and survives project reo
 test('mobile engineer can open the OCCT AquaCAD shell and reach core drawing controls without page overflow', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openV3CadWorkspace(page);
-  const shell = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
-  await expect(shell.locator('#vp canvas#cv')).toBeVisible();
+  const shell = page.frameLocator('iframe[title="AquaCAD Unified Workspace"]');
+  await expect(shell.locator('#vp canvas#cv')).toBeHidden();
+  await expect(shell.locator('#vp [data-aquacad-occt-viewport="true"] canvas[aria-label="Open CASCADE 2D model space"]')).toBeVisible();
   await expect(shell.locator('#ci')).toBeVisible();
   await expect(shell.getByRole('tab', { name: 'Home' })).toBeVisible();
   const dimensions = await shell.locator('body').evaluate(el => ({
@@ -929,7 +932,7 @@ test('mobile engineer can open the OCCT AquaCAD shell and reach core drawing con
 
 test('advanced CAD command groups expose block, standards, inquiry, exchange and water workflows', async ({ page }) => {
   await openV3CadWorkspace(page);
-  const shell = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const shell = page.frameLocator('iframe[title="AquaCAD Unified Workspace"]');
   await shell.getByRole('tab', { name: 'Insert' }).click();
   for (const tool of ['Create Block', 'Edit Block', 'Define Attributes', 'Write Block', 'Attach', 'PDF Import', 'SVG Import', 'STEP Import', 'IGES Import', 'DXF Import']) {
     await expect(shell.getByRole('button', { name: tool }).first()).toBeVisible();
@@ -945,7 +948,7 @@ test('advanced CAD command groups expose block, standards, inquiry, exchange and
 
 test('Measure inquiry exposes the volume measurement command in the OCCT shell', async ({ page }) => {
   await openV3CadWorkspace(page);
-  const shell = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const shell = page.frameLocator('iframe[title="AquaCAD Unified Workspace"]');
   await shell.getByRole('tab', { name: 'Home' }).click();
   await expect(shell.getByRole('button', { name: 'Measure' }).first()).toBeVisible();
   await shell.getByRole('button', { name: 'Measure options' }).click();
@@ -955,7 +958,7 @@ test('Measure inquiry exposes the volume measurement command in the OCCT shell',
 
 test('Aqua auto-route, clash validation and spool-output commands are available in the Piping workspace', async ({ page }) => {
   await openV3CadWorkspace(page);
-  const shell = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const shell = page.frameLocator('iframe[title="AquaCAD Unified Workspace"]');
   await shell.getByLabel('Workspace').selectOption('Piping & Aqua');
   await shell.getByRole('tab', { name: 'Piping' }).click();
   await expect(shell.getByRole('button', { name: 'Auto-Route' })).toBeVisible();
@@ -972,7 +975,7 @@ test('AquaCAD unified command interpreter executes MOVE and preserves undo/redo 
   await page.getByRole('button',{name:/Projects/}).first().click();
   await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
   await page.getByRole('button',{name:/CAD & 3D workspace/}).click();
-  const shell=page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const shell=page.frameLocator('iframe[title="AquaCAD Unified Workspace"]');
   const viewport=shell.locator('#vp [data-aquacad-occt-viewport="true"]');
   const canvas=viewport.locator('canvas[aria-label="Open CASCADE 2D model space"]');
   const command=shell.locator('#ci');
@@ -1007,7 +1010,7 @@ test('AquaCAD unified command interpreter executes MOVE and preserves undo/redo 
   await page.getByRole('button',{name:/Projects/}).first().click();
   await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
   await page.getByRole('button',{name:/CAD & 3D workspace/}).click();
-  const reopenedShell=page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const reopenedShell=page.frameLocator('iframe[title="AquaCAD Unified Workspace"]');
   const reopenedViewport=reopenedShell.locator('#vp [data-aquacad-occt-viewport="true"]');
   await expect(reopenedViewport).toContainText('OCCT kernel ready',{timeout:90_000});
   await expect(reopenedViewport).toContainText('1 entities');
@@ -1021,7 +1024,7 @@ test('AquaCAD modify command workflows execute copy, rotate, mirror, scale and a
   await page.getByRole('button',{name:/Projects/}).first().click();
   await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
   await page.getByRole('button',{name:/CAD & 3D workspace/}).click();
-  const shell=page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const shell=page.frameLocator('iframe[title="AquaCAD Unified Workspace"]');
   const viewport=shell.locator('#vp [data-aquacad-occt-viewport="true"]');
   const canvas=viewport.locator('canvas[aria-label="Open CASCADE 2D model space"]');
   const command=shell.locator('#ci');
@@ -1092,7 +1095,7 @@ test('OCCT staged drawing and annotation commands create editable document entit
   await page.getByRole('button',{name:/Projects/}).first().click();
   await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
   await page.getByRole('button',{name:/CAD & 3D workspace/}).click();
-  const shell=page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const shell=page.frameLocator('iframe[title="AquaCAD Unified Workspace"]');
   const viewport=shell.locator('#vp [data-aquacad-occt-viewport="true"]');
   const canvas=viewport.locator('canvas[aria-label="Open CASCADE 2D model space"]');
   const command=shell.locator('#ci');
@@ -1172,7 +1175,7 @@ test('AquaCAD fillet and chamfer commands modify the selected polyline corner',a
   await page.getByRole('button',{name:/Projects/}).first().click();
   await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
   await page.getByRole('button',{name:/CAD & 3D workspace/}).click();
-  const shell=page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const shell=page.frameLocator('iframe[title="AquaCAD Unified Workspace"]');
   const viewport=shell.locator('#vp [data-aquacad-occt-viewport="true"]');
   const canvas=viewport.locator('canvas[aria-label="Open CASCADE 2D model space"]');
   const command=shell.locator('#ci');
@@ -1228,7 +1231,7 @@ test('AquaCAD join, explode and erase commands update selected drawing entities'
   await page.getByRole('button',{name:/Projects/}).first().click();
   await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
   await page.getByRole('button',{name:/CAD & 3D workspace/}).click();
-  const shell=page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const shell=page.frameLocator('iframe[title="AquaCAD Unified Workspace"]');
   const viewport=shell.locator('#vp [data-aquacad-occt-viewport="true"]');
   const canvas=viewport.locator('canvas[aria-label="Open CASCADE 2D model space"]');
   const command=shell.locator('#ci');
@@ -1293,7 +1296,7 @@ test('AquaCAD OFFSET supports straight lines and bulged polyline curves through 
   await page.getByRole('button',{name:/Projects/}).first().click();
   await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
   await page.getByRole('button',{name:/CAD & 3D workspace/}).click();
-  const shell=page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const shell=page.frameLocator('iframe[title="AquaCAD Unified Workspace"]');
   const viewport=shell.locator('#vp [data-aquacad-occt-viewport="true"]');
   const canvas=viewport.locator('canvas[aria-label="Open CASCADE 2D model space"]');
   const command=shell.locator('#ci');
@@ -1353,7 +1356,7 @@ test('OCCT endpoint object snap locks canvas-picked geometry to the exact source
   await page.getByRole('button',{name:/Projects/}).first().click();
   await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
   await page.getByRole('button',{name:/CAD & 3D workspace/}).click();
-  const shell=page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const shell=page.frameLocator('iframe[title="AquaCAD Unified Workspace"]');
   const viewport=shell.locator('#vp [data-aquacad-occt-viewport="true"]');
   const canvas=viewport.locator('canvas[aria-label="Open CASCADE 2D model space"]');
   const command=shell.locator('#ci');
@@ -1397,7 +1400,7 @@ test('OCCT MOVE and COPY preserve source geometry and apply exact base-to-target
   await page.getByRole('button',{name:/Projects/}).first().click();
   await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
   await page.getByRole('button',{name:/CAD & 3D workspace/}).click();
-  const shell=page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const shell=page.frameLocator('iframe[title="AquaCAD Unified Workspace"]');
   const viewport=shell.locator('#vp [data-aquacad-occt-viewport="true"]');
   const canvas=viewport.locator('canvas[aria-label="Open CASCADE 2D model space"]');
   const command=shell.locator('#ci');
@@ -1479,7 +1482,7 @@ test('OCCT TRIM removes the clicked segment and EXTEND reaches the selected boun
   await page.getByRole('button',{name:/Projects/}).first().click();
   await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
   await page.getByRole('button',{name:/CAD & 3D workspace/}).click();
-  const shell=page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const shell=page.frameLocator('iframe[title="AquaCAD Unified Workspace"]');
   const viewport=shell.locator('#vp [data-aquacad-occt-viewport="true"]');
   const canvas=viewport.locator('canvas[aria-label="Open CASCADE 2D model space"]');
   const command=shell.locator('#ci');
@@ -1590,7 +1593,7 @@ test('OCCT circles accept radius and diameter input and repaint visibly on the d
   await page.getByRole('button',{name:/Projects/}).first().click();
   await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
   await page.getByRole('button',{name:/CAD & 3D workspace/}).click();
-  const shell=page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const shell=page.frameLocator('iframe[title="AquaCAD Unified Workspace"]');
   const viewport=shell.locator('#vp [data-aquacad-occt-viewport="true"]');
   const canvas=viewport.locator('canvas[aria-label="Open CASCADE 2D model space"]');
   const command=shell.locator('#ci');
@@ -1663,7 +1666,7 @@ test('OCCT CIRCLE supports AutoCAD 2-point and 3-point construction methods', as
   await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
   await page.getByRole('button', { name: /CAD & 3D workspace/ }).click();
 
-  const shell = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const shell = page.frameLocator('iframe[title="AquaCAD Unified Workspace"]');
   const viewport = shell.locator('#vp [data-aquacad-occt-viewport="true"]');
   const command = shell.locator('#ci');
   const dynamic = shell.getByLabel('Dynamic coordinate or polar input');
@@ -1708,7 +1711,7 @@ test('OCCT staged commands accept mouse-picked text height and rotation angle', 
   await page.getByRole('button',{name:/Projects/}).first().click();
   await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
   await page.getByRole('button',{name:/CAD & 3D workspace/}).click();
-  const shell=page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const shell=page.frameLocator('iframe[title="AquaCAD Unified Workspace"]');
   const viewport=shell.locator('#vp [data-aquacad-occt-viewport="true"]');
   const canvas=viewport.locator('canvas[aria-label="Open CASCADE 2D model space"]');
   const command=shell.locator('#ci');
@@ -1785,7 +1788,7 @@ test('OCCT hatch patterns and direct grip edits persist in the drawing',async({p
   await page.getByRole('button',{name:/Projects/}).first().click();
   await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
   await page.getByRole('button',{name:/CAD & 3D workspace/}).click();
-  const shell=page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const shell=page.frameLocator('iframe[title="AquaCAD Unified Workspace"]');
   const viewport=shell.locator('#vp [data-aquacad-occt-viewport="true"]');
   const canvas=viewport.locator('canvas[aria-label="Open CASCADE 2D model space"]');
   const command=shell.locator('#ci');
@@ -1841,7 +1844,7 @@ test('OCCT paper-space layouts, parametric constraints and advanced edit command
   await page.getByRole('button',{name:/Projects/}).first().click();
   await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
   await page.getByRole('button',{name:/CAD & 3D workspace/}).click();
-  const shell=page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const shell=page.frameLocator('iframe[title="AquaCAD Unified Workspace"]');
   const viewport=shell.locator('#vp [data-aquacad-occt-viewport="true"]');
   const canvas=viewport.locator('canvas[aria-label="Open CASCADE 2D model space"]');
   const command=shell.locator('#ci');
@@ -1918,7 +1921,7 @@ test('OCCT XREF attaches, renders, hides, reloads, locks and detaches an externa
   await page.getByRole('button',{name:/Projects/}).first().click();
   await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
   await page.getByRole('button',{name:/CAD & 3D workspace/}).click();
-  const shell=page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const shell=page.frameLocator('iframe[title="AquaCAD Unified Workspace"]');
   const viewport=shell.locator('#vp [data-aquacad-occt-viewport="true"]');
   const canvas=viewport.locator('canvas[aria-label="Open CASCADE 2D model space"]');
   const command=shell.locator('#ci');
@@ -1969,7 +1972,7 @@ test('OCCT LENGTHEN DIVIDE BREAK and ALIGN execute through the shared command in
   await page.getByRole('button',{name:/Projects/}).first().click();
   await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
   await page.getByRole('button',{name:/CAD & 3D workspace/}).click();
-  const shell=page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const shell=page.frameLocator('iframe[title="AquaCAD Unified Workspace"]');
   const viewport=shell.locator('#vp [data-aquacad-occt-viewport="true"]');
   const canvas=viewport.locator('canvas[aria-label="Open CASCADE 2D model space"]');
   const command=shell.locator('#ci');
@@ -2042,7 +2045,7 @@ test('OCCT PLOT PDF honours fit-to-page and monochrome plot settings',async({pag
   await page.getByRole('button',{name:/Projects/}).first().click();
   await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
   await page.getByRole('button',{name:/CAD & 3D workspace/}).click();
-  const shell=page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const shell=page.frameLocator('iframe[title="AquaCAD Unified Workspace"]');
   const viewport=shell.locator('#vp [data-aquacad-occt-viewport="true"]');
   const canvas=viewport.locator('canvas[aria-label="Open CASCADE 2D model space"]');
   const command=shell.locator('#ci');
@@ -2068,7 +2071,7 @@ test('OCCT precision modes are available from the shared command line',async({pa
   await page.getByRole('button',{name:/Projects/}).first().click();
   await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
   await page.getByRole('button',{name:/CAD & 3D workspace/}).click();
-  const shell=page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const shell=page.frameLocator('iframe[title="AquaCAD Unified Workspace"]');
   const viewport=shell.locator('#vp [data-aquacad-occt-viewport="true"]');
   const command=shell.locator('#ci');
   const dynamic=shell.getByLabel('Dynamic coordinate or polar input');
@@ -2104,7 +2107,7 @@ test('OCCT drawing units convert typed coordinates into metre-based model geomet
   await page.getByRole('button',{name:/Projects/}).first().click();
   await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
   await page.getByRole('button',{name:/CAD & 3D workspace/}).click();
-  const shell=page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const shell=page.frameLocator('iframe[title="AquaCAD Unified Workspace"]');
   const viewport=shell.locator('#vp [data-aquacad-occt-viewport="true"]');
   const command=shell.locator('#ci');
   const dynamic=shell.getByLabel('Dynamic coordinate or polar input');
@@ -2131,7 +2134,7 @@ test('OCCT REVERSE and MATCHPROP execute through the unified selection workflow'
   await page.getByRole('button',{name:/Projects/}).first().click();
   await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
   await page.getByRole('button',{name:/CAD & 3D workspace/}).click();
-  const shell=page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const shell=page.frameLocator('iframe[title="AquaCAD Unified Workspace"]');
   const viewport=shell.locator('#vp [data-aquacad-occt-viewport="true"]');
   const canvas=viewport.locator('canvas[aria-label="Open CASCADE 2D model space"]');
   const command=shell.locator('#ci'),dynamic=shell.getByLabel('Dynamic coordinate or polar input');
@@ -2172,7 +2175,7 @@ test('OCCT XREF imports SVG vector underlays into the external-reference lifecyc
   await page.getByRole('button',{name:/Projects/}).first().click();
   await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
   await page.getByRole('button',{name:/CAD & 3D workspace/}).click();
-  const shell=page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const shell=page.frameLocator('iframe[title="AquaCAD Unified Workspace"]');
   const viewport=shell.locator('#vp [data-aquacad-occt-viewport="true"]');
   const canvas=viewport.locator('canvas[aria-label="Open CASCADE 2D model space"]');
   const command=shell.locator('#ci');
@@ -2231,7 +2234,7 @@ test('EPANET Send to AquaCAD transfers network geometry, hydraulic properties an
   await epanet.getByRole('button', { name: 'Send to AquaCAD' }).click();
 
   await expect(page.locator('.aquacad-standalone-workspace')).toBeVisible({ timeout: 30_000 });
-  const shell = page.frameLocator('iframe[title="AquaCAD Workspace Shell V3"]');
+  const shell = page.frameLocator('iframe[title="AquaCAD Unified Workspace"]');
   const viewport = shell.locator('#vp [data-aquacad-occt-viewport="true"]');
   // The status strip is a sibling of .aquacad-shell in the iframe document,
   // so scope the confirmation to the iframe rather than the shell root.
