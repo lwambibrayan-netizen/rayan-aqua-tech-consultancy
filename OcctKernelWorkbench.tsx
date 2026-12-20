@@ -7,6 +7,7 @@ import {
   importOcctStep, importOcctStl, inspectOcctShape, releaseOcctShape, repairOcctShape,
   filletOcctShape, chamferOcctShape, shellOcctShape, offsetOcctShape, thickenOcctShape, draftOcctShape,
   linearPatternOcctShape, circularPatternOcctShape, loftOcctShapes, sweepOcctShapes,
+  createOcctPlanarSurface, convertOcctShellToSolid, sewOcctShapes, alignOcctShapeToOrigin, copyOcctShape,
   tessellateOcctShape, createOcctWaterNetworkShape, renderOcctTechnicalDrawing, rebuildOcctFeatureGraph, type KernelShapeInfo,
 } from './occt-kernel';
 import type { WaterCadDocument } from './water-cad';
@@ -142,12 +143,13 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     if(name==='draft') { await appendDerivedFeature('draft',{faceIndicesCsv,angleRad:draftAngleDeg*Math.PI/180,directionX:0,directionY:0,directionZ:1}); return; }
     if(name==='linear-pattern') { await appendDerivedFeature('linear-pattern',{directionX:1,directionY:0,directionZ:0,spacingM:patternSpacingM,count:patternCount}); return; }
     if(name==='circular-pattern') { await appendDerivedFeature('circular-pattern',{centerXM:0,centerYM:0,centerZM:0,axisX:0,axisY:0,axisZ:1,angleRad:patternAngleDeg*Math.PI/180,count:patternCount}); return; }
-    if(name==='loft'||name==='sweep') { await appendTwoInputFeature(name,{}); return; }
+    if(name==='loft'||name==='sweep'||name==='sew') { await appendTwoInputFeature(name,{}); return; }
+    if(name==='planar-surface'||name==='convert-solid'||name==='align'||name==='copy') { await appendDerivedFeature(name,{}); return; }
     if(name==='insert-component') { await addSelectedFeatureToAssembly(); return; }
     if(name==='bom') { exportAssemblyBom(); return; }
     await makePrimitive(name);
   }
-  async function appendDerivedFeature(operation:'extrude'|'revolve'|'translate'|'rotate'|'scale'|'mirror'|'section'|'fillet'|'chamfer'|'shell'|'offset'|'thicken'|'draft'|'linear-pattern'|'circular-pattern',parameters:Record<string,number|string|boolean>) {
+  async function appendDerivedFeature(operation:'extrude'|'revolve'|'translate'|'rotate'|'scale'|'mirror'|'section'|'fillet'|'chamfer'|'shell'|'offset'|'thicken'|'draft'|'linear-pattern'|'circular-pattern'|'planar-surface'|'convert-solid'|'align'|'copy',parameters:Record<string,number|string|boolean>) {
     const source=activeShape();
     if(!source)throw new Error('Create or import a valid OCCT solid before running '+operation.toUpperCase()+'.');
     const modelIds={...featureModelIdsRef.current};
@@ -168,7 +170,7 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     setMessage('OpenCascade '+operation.toUpperCase()+' completed as a persistent parametric feature.');
   }
 
-  async function appendTwoInputFeature(operation:'loft'|'sweep',parameters:Record<string,number|string|boolean>) {
+  async function appendTwoInputFeature(operation:'loft'|'sweep'|'sew',parameters:Record<string,number|string|boolean>) {
     if(!shapeA||!shapeB)throw new Error(operation.toUpperCase()+' requires two loaded OCCT profiles: A and B.');
     const modelIds={...featureModelIdsRef.current};
     let nextDocument=parametricDocument;
@@ -628,6 +630,11 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
       <button className="secondary-button" disabled={busy||!activeShape()||!Number.isFinite(patternAngleDeg)||patternAngleDeg<=0||patternAngleDeg>360||!Number.isInteger(patternCount)||patternCount<2} onClick={()=>void run(()=>executeCommand('circular-pattern'))}>Circular pattern</button>
       <button className="secondary-button" disabled={busy||!shapeA||!shapeB} onClick={()=>void run(()=>executeCommand('loft'))}>Loft A → B</button>
       <button className="secondary-button" disabled={busy||!shapeA||!shapeB} onClick={()=>void run(()=>executeCommand('sweep'))}>Sweep A along B</button>
+      <button className="secondary-button" disabled={busy||!activeShape()} onClick={()=>void run(()=>executeCommand('planar-surface'))}>Planar Surface</button>
+      <button className="secondary-button" disabled={busy||!activeShape()} onClick={()=>void run(()=>executeCommand('convert-solid'))}>Convert to Solid</button>
+      <button className="secondary-button" disabled={busy||!activeShape()} onClick={()=>void run(()=>executeCommand('align'))}>3D Align to Origin</button>
+      <button className="secondary-button" disabled={busy||!activeShape()} onClick={()=>void run(()=>executeCommand('copy'))}>Copy Solid</button>
+      <button className="secondary-button" disabled={busy||!shapeA||!shapeB} onClick={()=>void run(()=>executeCommand('sew'))}>Knit / Stitch A + B</button>
       <button className="secondary-button" disabled={busy||!activeShape()||!info?.valid} onClick={()=>void downloadStep()}>Export STEP</button>
       <button className="secondary-button" disabled={busy||!activeShape()||!info?.valid} onClick={()=>void downloadStl()}>Export STL</button>
       <label className="secondary-button" style={{cursor:'pointer'}}>Import STL<input ref={stlFileRef} type="file" accept=".stl,model/stl,application/sla" hidden disabled={busy} onChange={event=>{void importStlFile(event.target.files?.[0]);event.currentTarget.value='';}}/></label>
