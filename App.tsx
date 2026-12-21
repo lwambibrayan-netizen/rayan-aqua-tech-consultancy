@@ -419,7 +419,6 @@ function App() {
     const requestId = ++documentLoadRef.current;
     setHydraulicDoc(null);
     setGisDoc(null);
-    setIrrigationDoc(null);
     setBoqDoc(null);
     setReportDoc(null);
     setCalculationDoc(null);
@@ -506,7 +505,6 @@ function App() {
     setPendingEpanetTransfer(null);
     setHydraulicDoc(null);
     setGisDoc(null);
-    setIrrigationDoc(null);
     setBoqDoc(null);
     setReportDoc(null);
     setCalculationDoc(null);
@@ -569,7 +567,6 @@ function App() {
     setSection('Overview');
     setHydraulicDoc(null);
     setGisDoc(null);
-    setIrrigationDoc(null);
     setBoqDoc(null);
     setReportDoc(null);
     setCalculationDoc(null);
