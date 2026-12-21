@@ -165,7 +165,7 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
       if (path[2] === 'members' && path[3] && path.length === 4) {
         if (accessRole !== 'owner') return fail('Only the project owner can manage team members.', 403);
         const memberId = path[3];
-        if (method === 'PATCH') {
+        if (method === 'PUT') {
           const input = await bodyOf(request);
           const patch: Json = { updated_at: new Date().toISOString() };
           if (input.role === 'editor' || input.role === 'viewer') patch.role = input.role;
