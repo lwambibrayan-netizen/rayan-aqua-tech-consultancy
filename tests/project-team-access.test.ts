@@ -35,11 +35,16 @@ describe('project team access controls', () => {
     expect(api()).toContain('View-only members cannot run GIS processing jobs.');
   });
 
-  it('supports disabled access, re-enabling and membership deletion without deleting the user account', () => {
+  it('removes unused Auth accounts only after their last project membership and owned project are gone', () => {
     const source = api();
     expect(source).toContain("input.status === 'disabled'");
     expect(source).toContain("input.status === 'active'");
     expect(source).toContain("admin.from('project_members').delete()");
+    expect(source).toContain("admin.auth.admin.deleteUser(target.user_id)");
+    expect(source).toContain(".eq('user_id', target.user_id)");
+    expect(source).toContain("authAccountDeleted");
+    expect(panel()).toContain("their Supabase account will also be permanently deleted");
+    expect(panel()).toContain("r.data.authAccountDeleted");
     expect(panel()).toContain("member.status==='disabled'?'active':'disabled'");
   });
 
