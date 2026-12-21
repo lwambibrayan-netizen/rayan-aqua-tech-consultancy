@@ -28,7 +28,6 @@ export function calculateIrrigation(input:IrrigationInputs):IrrigationResults {
  const q=positive(input.flowLps)/1000, diameter=positive(input.pipeDiameterMm)/1000, length=positive(input.pipeLengthM);
  const velocity=diameter>0?4*q/(Math.PI*diameter*diameter):0;
  const reynolds=diameter>0?velocity*diameter/1e-6:0;
- const frictionFactor=reynolds>0?(reynolds<2300?64/reynolds:0.25/Math.pow(Math.log10(5.74/Math.pow(reynolds,0.9)+0.27/Math.max(1e-9,positive(input.pipeDiameterMm)/Math.max(1,positive(input.pipeDiameterMm)*1000))),2)):0;
  // Swamee–Jain uses an assumed commercial-plastic absolute roughness of 0.0015 mm.
  const relativeRoughness=diameter>0?0.0000015/diameter:0;
  const sj=reynolds>0.0001?0.25/Math.pow(Math.log10(relativeRoughness/3.7+5.74/Math.pow(reynolds,0.9)),2):0;
