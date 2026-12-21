@@ -23,7 +23,7 @@ const allowedLayers = new Set(['junctions', 'water_sources', 'reservoirs', 'tank
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 const fail = (message: string, status = 400) => json({ error: message }, status);
 const record = (value: unknown): Json => value && typeof value === 'object' && !Array.isArray(value) ? value as Json : {};
-const projectView = (p: any) => ({ id: p.id, title: String(p.title ?? p.name ?? 'Untitled project'), location: String(p.location ?? ''), projectType: String(p.project_type ?? p.projectType ?? 'Water supply'), client: String(p.client ?? p.client_name ?? ''), status: allowedStatuses.has(p.status) ? p.status : 'Planning', description: String(p.description ?? ''), createdAt: p.created_at ?? null, updatedAt: p.updated_at ?? p.created_at ?? null });
+const projectView = (p: any, accessRole: 'owner' | 'editor' | 'viewer' = 'owner') => ({ id: p.id, accessRole, title: String(p.title ?? p.name ?? 'Untitled project'), location: String(p.location ?? ''), projectType: String(p.project_type ?? p.projectType ?? 'Water supply'), client: String(p.client ?? p.client_name ?? ''), status: allowedStatuses.has(p.status) ? p.status : 'Planning', description: String(p.description ?? ''), createdAt: p.created_at ?? null, updatedAt: p.updated_at ?? p.created_at ?? null });
 const draftView = (d: any) => ({ ...d.data, id: d.id, draftId: d.id, ownerUserId: d.user_id, projectId: d.project_id, kind: 'gis-draft', name: d.name, version: d.version, createdAt: d.created_at, updatedAt: d.updated_at, data: d.data });
 
 function supabaseFor(token: string, request: Request): SupabaseClient {
@@ -108,7 +108,8 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
     if (path[0] === 'projects' && path.length === 1 && method === 'GET') {
       const { data, error } = await supabase.from('projects').select('*').order('updated_at', { ascending: false, nullsFirst: false }).limit(100);
       if (error) throw error;
-      return json({ projects: (data ?? []).map(projectView) });
+      const visibleProjects = await Promise.all((data ?? []).map(async (project: any) => projectView(project, (await projectRole(project.id)) ?? 'viewer')));
+      return json({ projects: visibleProjects });
     }
     if (path[0] === 'projects' && path.length === 1 && method === 'POST') {
       const input = await bodyOf(request); const title = String(input.title ?? '').trim();
@@ -195,7 +196,7 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
         if (input.status !== undefined) { if (!allowedStatuses.has(input.status)) return fail('Invalid project status.'); patch.status = input.status; }
         const { data, error } = await supabase.from('projects').update(patch).eq('id', projectId).select('*').single();
         if (error) throw error;
-        return json({ project: projectView(data) });
+        return json({ project: projectView(data, accessRole) });
       }
       if (path.length === 2 && method === 'DELETE') {
         if (accessRole !== 'owner') return fail('Only the project owner can delete this project.', 403);
