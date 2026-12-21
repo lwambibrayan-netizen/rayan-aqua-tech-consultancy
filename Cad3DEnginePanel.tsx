@@ -932,9 +932,12 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         return;
       }
       if (data.type === 'AQUACAD_INPUT') {
-        const value=String(data.value||'').trim();
+        const value=String(data.value||'').trim(),typed=value.split(/\\s+/)[0].toUpperCase();
         if(value&&view==='2d')v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_OCCT_COMMAND',text:value},window.location.origin);
-        else if(value)setMessage('Typed 2D CAD commands require Top / 2D view. Use the 3D tools for solid-model operations.');
+        else if(value&&['QSAVE','SAVE'].includes(typed))executeCadAction('save','Save');
+        else if(value&&['UNDO','REDO'].includes(typed))executeCadAction(typed.toLowerCase() as CadToolAction,typed);
+        else if(value&&['BOX','CYLINDER','SPHERE','CONE','TORUS','PYRAMID','WEDGE','EXTRUDE','REVOLVE','UNION','SUBTRACT','INTERSECT','FILLET','CHAMFER','SHELL','OFFSET','THICKEN','DRAFT','LOFT','SWEEP','SECTION','LINEAR-PATTERN','CIRCULAR-PATTERN','PLANAR-SURFACE','CONVERT-SOLID','ALIGN','COPY','SEW','HOLE','DEFEATURE','REVERSE','SIMPLIFY','HEAL','REMOVE-DEGENERATE-EDGES','VARIABLE-FILLET','CHAMFER-ANGLE','COPY-FACES','INSERT-COMPONENT','BOM'].includes(typed))setOcctCommandRequest({name:typed.toLowerCase(),token:++occtCommandCounter.current});
+        else if(value){const tool=findCadTool(value);if(tool)executeCadAction(tool.action,tool.label);else setMessage('Command "'+typed+'" is not registered in the active CAD command set.');}
         return;
       }
       if (data.type === 'AQUACAD_EXIT') {
