@@ -587,6 +587,8 @@ export async function rebuildOcctFeatureGraph(document:OcctParametricDocument):P
         case 'copy': result=await copyOcctShape(inputs[0]);break;
         case 'copy-faces': result=await copyOcctFaces(inputs[0],indices(feature,'faceIndicesCsv'));break;
         case 'patch': result=await patchOcctSurface(inputs[0],indices(feature,'edgeIndicesCsv'));break;
+        case 'helix': result=await createOcctHelixWire(number(feature,'pitchM'),number(feature,'heightM'),number(feature,'radiusM'),feature.parameters.leftHanded===true);break;
+        case 'thread': result=await threadOcctCylinder(inputs[0],number(feature,'pitchM'),number(feature,'depthM'),feature.parameters.leftHanded===true);break;
         case 'hole': result=await holeOcctShape(inputs[0],number(feature,'diameterM'),number(feature,'depthM',0));break;
         case 'defeature': result=await defeatureOcctShape(inputs[0],indices(feature,'faceIndicesCsv'));break;
         case 'reverse': result=await reverseOcctShape(inputs[0]);break;
