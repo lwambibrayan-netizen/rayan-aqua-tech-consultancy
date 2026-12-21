@@ -1251,6 +1251,7 @@ function App() {
                     initialData={boqDoc?.data}
                     hydraulicNetwork={hydraulicDoc?.data?.network}
                     gisFeatures={gisDoc?.data?.featureCollection?.features ?? []}
+                    irrigationData={calculationDoc?.data?.irrigation}
                     onSave={data => saveDocument('boq', data)}
                   />
                  </Suspense>
