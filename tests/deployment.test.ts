@@ -12,6 +12,16 @@ describe('deployment and data-boundary configuration', () => {
     expect(config.buildCommand).toBe('npm run build');
     expect(config.outputDirectory).toBe('dist');
   });
+  it('passes the public Supabase project identity to authenticated API routes and validates it against the access-token issuer', () => {
+    const client = readFileSync(resolve(process.cwd(), 'client.ts'), 'utf8');
+    const api = readFileSync(resolve(process.cwd(), 'api/[...path].ts'), 'utf8');
+    expect(client).toContain("apikey: anonKey!");
+    expect(client).toContain("'x-supabase-url': url!");
+    expect(api).toContain("request.headers.get('x-supabase-url')");
+    expect(api).toContain("request.headers.get('apikey')");
+    expect(api).toContain("tokenIssuer !== `${configuredOrigin}/auth/v1`");
+    expect(api).toContain('supabaseFor(token, request)');
+  });
   it('enables RLS and owner predicates for every project data table', () => {
     const schema = readFileSync(resolve(process.cwd(), 'supabase/schema.sql'), 'utf8');
     for (const table of ['projects', 'project_documents', 'gis_drafts']) {
