@@ -3019,10 +3019,34 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         <iframe ref={v3FrameRef} title="AquaCAD Unified Workspace" src="/aquacad-workspace-shell-v3.html?engine=occt" style={{ width: '100%', height: '100%', display: 'block', border: 0 }} onLoad={() => {
           const frame = v3FrameRef.current;
           const doc = frame?.contentDocument;
-          if (doc) {
-            setShellViewportElement(doc.getElementById('vp'));
-          }
-          frame?.contentWindow?.postMessage({ type: 'AQUACAD_ENGINE_STATUS', message: message || 'Project CAD engine connected.' }, window.location.origin);
+          if (doc) setShellViewportElement(doc.getElementById('vp'));
+          const target = frame?.contentWindow;
+          if (!target) return;
+          // Do not rely solely on the shell's READY postMessage: an iframe can
+          // finish loading before the host listener is attached. Re-send the
+          // authoritative project snapshot from onLoad so the viewport never
+          // remains an empty shell after a missed handshake.
+          const waterShapes = (waterCad.components || []).map(component => ({
+            id: 'water-' + component.id,
+            type: 'polyline',
+            points: (component.geometry || []).map(point => ({ x: point.x, y: point.y })),
+            layer: 'Water Network',
+          }));
+          target.postMessage({ type: 'AQUACAD_OCCT_MODE' }, window.location.origin);
+          target.postMessage({
+            type: 'AQUACAD_ENGINE_SYNC',
+            shapes: [...shapes, ...waterShapes],
+            selectedIds: selectedWaterId ? [...selectedShapeIds, 'water-' + selectedWaterId] : selectedShapeIds,
+            currentLayer: layer,
+            projectName: projectName || 'Project Drawing',
+            projectId,
+            commandCount: ALL_CAD_TOOL_REGISTRY.length,
+            cadCommands: AQUACAD_COMMANDS.map(({id,label,aliases,description})=>({id,label,aliases,description})),
+            blocks: ENGINEERING_BLOCK_LIBRARY.map(block=>({name:block.name,category:block.category,description:block.description})),
+            settings: { OSNAP: snapEnabled, GRID: gridVisible, SNAP: gridSnapEnabled, ORTHO: orthoEnabled, POLAR: polarEnabled, ISO: isometricEnabled, ANNO: annotationsVisible, LWT: showLineweights },
+            layers: [...drafting.layers.map(item => ({ name: item.name, color: item.color, visible: item.visible, locked: item.locked })), { name: 'Water Network', color: '#38a6a0', visible: true, locked: false }],
+          }, window.location.origin);
+          target.postMessage({ type: 'AQUACAD_ENGINE_STATUS', message: message || 'Project CAD engine connected.' }, window.location.origin);
         }} />
         
         {cadEngineMode === 'occt' && shellViewportElement && createPortal(
