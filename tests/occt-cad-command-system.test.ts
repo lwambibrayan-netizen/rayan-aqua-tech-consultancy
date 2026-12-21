@@ -75,6 +75,19 @@ describe('AquaCAD staged command interpreter', () => {
     expect(advanceAquaCadCommand(step.session,'2')).toMatchObject({status:'complete',commandId:'slot'});
   });
 
+  it('completes the default three-point ARC prompt sequence',()=>{
+    let session=beginAquaCadCommand('ARC');
+    let result=advanceAquaCadCommand(session,'1,0');
+    expect(result.status).toBe('prompt');
+    if(result.status!=='prompt')throw new Error('Expected ARC through-point prompt.');
+    result=advanceAquaCadCommand(result.session,'0,1');
+    expect(result.status).toBe('prompt');
+    if(result.status!=='prompt')throw new Error('Expected ARC end-point prompt.');
+    expect(advanceAquaCadCommand(result.session,'-1,0')).toMatchObject({
+      status:'complete',commandId:'arc',values:{start:{x:1,y:0},through:{x:0,y:1},end:{x:-1,y:0}},
+    });
+  });
+
   it('stages all supported arc construction variants through the OCCT command interpreter',()=>{
     const scenarios=[
       ['ARC-SCE',['1,0','0,0','0,1'],'arc-sce'],
