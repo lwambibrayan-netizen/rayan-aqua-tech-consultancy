@@ -34,6 +34,7 @@ describe('AquaCAD staged command interpreter', () => {
     expect(resolveAquaCadCommand('CIRCLE-TTT')).toMatchObject({id:'circle-ttt'});
     expect(resolveAquaCadCommand('ELLIPSE-CENTER')).toMatchObject({id:'ellipse-center'});
     expect(resolveAquaCadCommand('ELLIPSE-ARC')).toMatchObject({id:'ellipse-arc'});
+    expect(resolveAquaCadCommand('SPL-CV')).toMatchObject({id:'spline-cv'});
     for(const alias of ['ARC-SCE','ARC-SCA','ARC-SCL','ARC-CSE','ARC-CSA','ARC-CSL','ARC-SEA','ARC-SER','ARC-SED']) expect(resolveAquaCadCommand(alias)).toBeTruthy();
     expect(resolveAquaCadCommand('not-a-command')).toBeNull();
   });
