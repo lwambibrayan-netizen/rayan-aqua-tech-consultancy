@@ -2133,3 +2133,5 @@ button:disabled {
 .irrigation-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;color:var(--muted);font-size:12px}
 @media(max-width:760px){.irrigation-header{align-items:flex-start;flex-direction:column}.irrigation-form-grid,.irrigation-metric-grid,.irrigation-output-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.irrigation-zone-list>div{align-items:flex-start;flex-direction:column}.irrigation-zone-list span{flex:auto}.irrigation-footer{align-items:flex-start;flex-direction:column}}
 @media(max-width:480px){.irrigation-form-grid,.irrigation-metric-grid,.irrigation-output-grid{grid-template-columns:1fr}.irrigation-section{padding:15px}.irrigation-header{padding:16px}}
+
+.irrigation-map{height:340px;overflow:hidden;border:1px solid var(--line);border-radius:12px}
