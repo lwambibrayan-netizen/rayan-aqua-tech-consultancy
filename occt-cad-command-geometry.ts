@@ -142,6 +142,28 @@ function circleTangentToThreeLines(id:string,lines:NormalizedLine[],side:DraftPo
   candidates.sort((a,b)=>Math.hypot(a.center.x-side.x,a.center.y-side.y)-Math.hypot(b.center.x-side.x,b.center.y-side.y));
   return make(id,'circle',[candidates[0].center],layer,{radius:candidates[0].radius});
 }
+function controlSplineSamples(input:DraftPoint[],closed:boolean):DraftPoint[] {
+  if(input.length<2)throw new Error('A control-vertex spline requires at least two control vertices.');
+  const basis=(p0:DraftPoint,p1:DraftPoint,p2:DraftPoint,p3:DraftPoint,t:number):DraftPoint=>{
+    const t2=t*t,t3=t2*t,b0=(1-3*t+3*t2-t3)/6,b1=(4-6*t2+3*t3)/6,b2=(1+3*t+3*t2-3*t3)/6,b3=t3/6;
+    return {x:p0.x*b0+p1.x*b1+p2.x*b2+p3.x*b3,y:p0.y*b0+p1.y*b1+p2.y*b2+p3.y*b3};
+  };
+  const output:DraftPoint[]=[],steps=12;
+  if(closed){
+    if(input.length<3)throw new Error('A closed control-vertex spline requires at least three vertices.');
+    for(let i=0;i<input.length;i++){
+      const p0=input[(i-1+input.length)%input.length],p1=input[i],p2=input[(i+1)%input.length],p3=input[(i+2)%input.length];
+      for(let step=0;step<steps;step++)output.push(basis(p0,p1,p2,p3,step/steps));
+    }
+    return output;
+  }
+  const first=input[0],last=input[input.length-1],padded=[first,first,first,...input.slice(1,-1),last,last,last];
+  for(let index=0;index<padded.length-3;index++){
+    for(let step=0;step<steps;step++)output.push(basis(padded[index],padded[index+1],padded[index+2],padded[index+3],step/steps));
+  }
+  output.push({...last});
+  return output;
+}
 function splineSamples(input: DraftPoint[], closed: boolean): DraftPoint[] {
   if (input.length < (closed ? 3 : 2)) throw new Error('A spline needs at least two fit points (three when closed).');
   const result: DraftPoint[] = [];
@@ -377,6 +399,10 @@ export function buildAquaCadCommandGeometry(
     case 'spline': {
       const vertices = [point(values.start, 'Spline start'), ...points(values.fit, 'Spline fit points')];
       return [make(id(), 'polyline', splineSamples(vertices, values.closed === true), layer, { closed: values.closed === true })];
+    }
+    case 'spline-cv': {
+      const vertices=[point(values.start,'Spline first control vertex'),...points(values.controlPoints,'Spline control vertices')];
+      return [make(id(),'polyline',controlSplineSamples(vertices,values.closed===true),layer,{closed:values.closed===true})];
     }
     case 'text': {
       const location=point(values.location,'Text insertion point'),height=number(values.height,'Text height');
