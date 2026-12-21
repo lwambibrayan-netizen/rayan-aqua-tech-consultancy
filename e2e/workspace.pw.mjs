@@ -2355,13 +2355,17 @@ test('AquaIrrigation calculates, displays shared GIS geometry and saves without 
   await expect(irrigation).toContainText('EPANET: Connected');
   await expect(irrigation).toContainText('CAD: Connected');
 
-  // Assert against the current approved workspace navigation and map canvas.
-  await irrigation.getByRole('button', { name: 'Crop Water' }).click();
-  await expect(irrigation).toContainText('Crop ET (ETc)');
-  await irrigation.getByRole('button', { name: 'Hydraulics' }).click();
-  await expect(irrigation).toContainText('Total dynamic head');
-  await irrigation.getByRole('button', { name: 'Reports' }).click();
+  // The field map belongs to the Irrigation Design tab; module navigation
+  // is scoped to its labelled nav because the ribbon has a second Hydraulics action.
+  const modules = irrigation.getByRole('navigation', { name: 'Irrigation modules' });
   await expect(irrigation.locator('.irrigation-map-canvas')).toBeVisible();
+  await modules.getByRole('button', { name: 'Crop Water' }).click();
+  await expect(irrigation).toContainText('Crop ET (ETc)');
+  await modules.getByRole('button', { name: 'Hydraulics' }).click();
+  await expect(irrigation).toContainText('Total dynamic head');
+  await modules.getByRole('button', { name: 'Reports' }).click();
+  await expect(irrigation).toContainText('Calculation register & project exchange');
+  await expect(irrigation).toContainText('1 saved geometry features available for field alignment');
 
   await irrigation.getByRole('button', { name: /Save irrigation design/ }).first().click();
   await expect.poll(() => workspace.getSavedDocument('calculations')?.irrigation?.engine).toBe('RayanAqua Irrigation Engine');
