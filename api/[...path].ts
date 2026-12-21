@@ -123,13 +123,13 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
       const accessRole = await projectRole(projectId);
       if (!accessRole) return fail('Project not found.', 404);
       if (path[2] === 'members' && path.length === 3) {
-        if (accessRole !== 'owner') return fail('Only the project owner can manage team members.', 403);
         if (method === 'GET') {
           const { data, error } = await supabase.from('project_members').select('id,invited_email,user_id,role,status,created_at').eq('project_id', projectId).order('created_at', { ascending: true });
           if (error) throw error;
-          return json({ members: data ?? [], limit: 5, occupied: (data ?? []).length + 1 });
+          return json({ members: data ?? [], limit: 5, occupied: (data ?? []).length + 1, canManage: accessRole === 'owner' });
         }
         if (method === 'POST') {
+          if (accessRole !== 'owner') return fail('Only the project owner can invite team members.', 403);
           const input = await bodyOf(request);
           const email = String(input.email ?? '').trim().toLowerCase();
           const role = input.role === 'editor' ? 'editor' : input.role === 'viewer' ? 'viewer' : '';
