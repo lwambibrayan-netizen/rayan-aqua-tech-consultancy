@@ -34,6 +34,8 @@ type Props = {
   initialDocumentStore?: Occt2DDocumentStore;
   onShapesChange: (shapes: Shape[]) => void;
   onSave: (documentStore: Occt2DDocumentStore) => void;
+  /** Lets host-owned engineering tools consume the same OCCT world-space click. Return true when handled. */
+  onCanvasPoint?: (point: Occt2DPoint) => boolean;
 };
 
 type LayerStyle={visible:boolean;locked:boolean;color:string;lineType:'CONTINUOUS'|'DASHED'|'CENTER'|'HIDDEN'|'PHANTOM';lineWeightMm:number;transparency:number;plot:boolean;frozen:boolean};
@@ -190,7 +192,7 @@ function transformXrefShape(shape:Shape,xref:CadXref):Shape{
 }
 
 
-export default function Occt2DDraftingViewport({ targetWindow, initialShapes, initialDocumentStore, onShapesChange, onSave }: Props) {
+export default function Occt2DDraftingViewport({ targetWindow, initialShapes, initialDocumentStore, onShapesChange, onSave, onCanvasPoint }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const shapesRef = useRef<Shape[]>(initialShapes);
   const pathsRef = useRef<Occt2DPoint[][]>([]);
@@ -2588,6 +2590,10 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     const canvasPoint = pointerCanvasPoint(event);
     let point = screenToWorld(canvasPoint.x, canvasPoint.y);
     cursorWorldRef.current = point; setCursorReadout(point);
+    // The OCCT canvas is the sole model-space pointer surface. Forward the
+    // resolved world point to host-owned water-network placement before the
+    // drawing interpreter or selection path can consume it.
+    if (onCanvasPoint?.(point)) { render(); return; }
     const drawingSession = aquaSessionRef.current;
     const stepDefinition = drawingSession?.command.steps[drawingSession.stepIndex];
     // Selection stages must use the normal pick/window-selection path. Once
