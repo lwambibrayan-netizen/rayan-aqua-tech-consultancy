@@ -932,6 +932,10 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         const commandLabel = label || definition.label;
         const occtCommand = resolveOcctCadCommand(definition.action, commandLabel);
         if (occtCommand && isOcct2DCommandAction(definition.action, commandLabel)) {
+          // A 2D ribbon pick must activate model space before forwarding the
+          // command; otherwise a stale 3D view state sends it to the legacy
+          // React drawing fallback while the OCCT canvas remains idle.
+          if (view !== '2d') setView('2d');
           const frame = v3FrameRef.current?.contentWindow;
           if (!frame) {
             setMessage('AquaCAD OCCT viewport is not ready; command was not started.');
