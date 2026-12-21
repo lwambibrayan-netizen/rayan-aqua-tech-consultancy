@@ -101,6 +101,7 @@ describe('AquaCAD Workspace Shell V3 command bridge', () => {
     expect(workbench).toContain("name==='helix'");
     expect(workbench).toContain("name==='thread'");
     expect(panel).toContain("operation.includes('helix')?'helix'");
+    expect(panel).toContain("'HELIX','THREAD'].includes(typed)");
     expect(kernel).toContain('fillSurface(selected');
     expect(workbench).toContain("name==='patch'");
     expect(panel).toContain("operation.includes('patch')?'patch'");
