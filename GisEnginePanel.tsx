@@ -577,11 +577,14 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
     try {
       const data = draftData();
       const metadata = data.epanetMetadata;
-      const savePromise = onSave({ ...data, featureCollection: collection });
-      onSendToEpanet(collection.features, metadata);
-      await savePromise;
+      // Persist the exact feature collection before asking the parent workspace
+      // to open/convert it in EPANET. Dispatching both concurrently allowed the
+      // EPANET pane to read the previous saved draft during a slow cloud write.
+      await onSave({ ...data, featureCollection: collection });
+      await Promise.resolve(onSendToEpanet(collection.features, metadata));
+      setMessage('GIS draft saved. The saved feature collection has been sent to EPANET.');
     } catch (error) {
-      setMessage('EPANET opened, but the GIS backup save failed: '+(error instanceof Error ? error.message : 'unknown save error')+'.');
+      setMessage('GIS draft save or EPANET transfer failed: '+(error instanceof Error ? error.message : 'unknown error')+'. The saved GIS draft remains available for retry.');
     } finally { setDraftBusy(false); }
   }
 
