@@ -3080,6 +3080,22 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
             initialDocumentStore={occtDocumentStoreRef.current??initialData?.occtDocumentStore}
             onShapesChange={setShapes}
             onSave={handleOcctSave}
+            onCanvasPoint={(point) => {
+              if (!activeWaterTool) return false;
+              if (activeWaterTool === 'pipe') {
+                const last = waterDraft[waterDraft.length - 1];
+                if (last && Math.hypot(point.x - last.x, point.y - last.y) < 0.01) {
+                  setMessage('Route vertex is too close to the previous point. Choose a distinct point.');
+                  return true;
+                }
+                const next = [...waterDraft, { x: point.x, y: point.y }];
+                setWaterDraft(next);
+                setMessage(next.length === 1 ? 'Pipe route started. Click additional route vertices, then choose Finish pipe route.' : next.length + ' route points set. Continue drawing or finish the route.');
+                return true;
+              }
+              commitWaterPlacement(activeWaterTool, [{ x: point.x, y: point.y }]);
+              return true;
+            }}
           />,
           shellViewportElement
         )}
