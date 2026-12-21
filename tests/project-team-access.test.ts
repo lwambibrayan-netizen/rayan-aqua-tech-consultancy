@@ -9,7 +9,7 @@ describe('project team access controls', () => {
 
   it('caps each project at five people including its owner, including pending and disabled seats', () => {
     const sql = migration();
-    expect(sql).toContain('project_members_limit_before_insert');
+    expect(sql).toContain('project_member_limit_before_insert');
     expect(sql).toContain('v_count >= 4');
     expect(sql).toContain("status text not null default 'invited'");
     expect(api()).toContain('count ?? 0) >= 4');
