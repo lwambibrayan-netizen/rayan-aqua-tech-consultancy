@@ -160,6 +160,11 @@ describe('OCCT parametric model document',()=>{
     const world=resolveOcctAssemblyTransforms(document).get('CHILD')!;
     expect(world.tx).toBeCloseTo(2);
     expect(world.tz).toBeCloseTo(-1);
+    const matedChild:OcctAssemblyComponent={...child,transform:{tx:0,ty:0,tz:0,rx:0,ry:0,rz:0},fixed:true};
+    const matedDocument={...document,assembly:[parent,matedChild]};
+    const matedWorld=resolveOcctAssemblyTransforms(matedDocument).get('CHILD')!;
+    expect(matedChild.fixed).toBe(true);
+    expect(matedWorld).toEqual(resolveOcctAssemblyTransforms(matedDocument).get('PARENT'));
     const cyclic={...document,assembly:[{...parent,parentId:'CHILD'},child]};
     expect(validateOcctParametricDocument(cyclic).map(issue=>issue.code)).toContain('ASSEMBLY_CYCLE');
   });
