@@ -2351,16 +2351,17 @@ test('AquaIrrigation calculates, displays shared GIS geometry and saves without 
 
   const irrigation = page.locator('.irrigation-workspace');
   await expect(irrigation).toBeVisible();
-  await expect(irrigation).toContainText('GIS features: 1');
-  await expect(irrigation).toContainText('EPANET model: Linked');
-  await expect(irrigation).toContainText('CAD drawing: Linked');
+  await expect(irrigation).toContainText('GIS layers: 1');
+  await expect(irrigation).toContainText('EPANET: Connected');
+  await expect(irrigation).toContainText('CAD: Connected');
 
-  await irrigation.getByRole('button', { name: 'Water balance' }).click();
+  // Assert against the current approved workspace navigation and map canvas.
+  await irrigation.getByRole('button', { name: 'Crop Water' }).click();
   await expect(irrigation).toContainText('Crop ET (ETc)');
   await irrigation.getByRole('button', { name: 'Hydraulics' }).click();
   await expect(irrigation).toContainText('Total dynamic head');
-  await irrigation.getByRole('button', { name: 'Outputs' }).click();
-  await expect(irrigation.locator('.irrigation-map')).toBeVisible();
+  await irrigation.getByRole('button', { name: 'Reports' }).click();
+  await expect(irrigation.locator('.irrigation-map-canvas')).toBeVisible();
 
   await irrigation.getByRole('button', { name: /Save irrigation design/ }).first().click();
   await expect.poll(() => workspace.getSavedDocument('calculations')?.irrigation?.engine).toBe('RayanAqua Irrigation Engine');
