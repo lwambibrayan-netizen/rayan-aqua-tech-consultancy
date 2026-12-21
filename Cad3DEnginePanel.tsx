@@ -926,10 +926,29 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
           setMessage((label || definition.label) + ' is a 2D drafting tool. Switch to Top / 2D view to run it through the OCCT drawing engine.');
           return;
         }
-        // All ribbon, palette, search and shortcut commands enter the same
-        // engine dispatcher. 2D drafting goes to the OCCT viewport; 3D and
-        // project/document operations stay in the OCCT-backed CAD workbenches.
-        executeCadAction(definition.action, label || definition.label);
+        // Resolve the shell command at this boundary and dispatch 2D drawing
+        // commands directly to the active OCCT interpreter. This avoids routing
+        // a ribbon pick through the legacy React drawing-mode fallback.
+        const commandLabel = label || definition.label;
+        const occtCommand = resolveOcctCadCommand(definition.action, commandLabel);
+        if (occtCommand && isOcct2DCommandAction(definition.action, commandLabel)) {
+          const frame = v3FrameRef.current?.contentWindow;
+          if (!frame) {
+            setMessage('AquaCAD OCCT viewport is not ready; command was not started.');
+            return;
+          }
+          frame.postMessage({ type: 'AQUACAD_OCCT_COMMAND', text: occtCommand }, window.location.origin);
+          if (definition.action === 'draw-circle') {
+            const normalizedLabel = commandLabel.trim().toUpperCase().replace(/\\s+/g, ' ');
+            const circleOption = normalizedLabel.includes('2-POINT') ? '2P'
+              : normalizedLabel.includes('3-POINT') ? '3P'
+              : normalizedLabel.includes('CENTER DIAMETER') ? 'D' : '';
+            if (circleOption) frame.postMessage({ type: 'AQUACAD_OCCT_COMMAND', text: circleOption }, window.location.origin);
+          }
+          setMessage('OCCT ' + occtCommand + ' command sent to the active drawing.');
+          return;
+        }
+        executeCadAction(definition.action, commandLabel);
         return;
       }
       if (data.type === 'AQUACAD_INPUT') {
