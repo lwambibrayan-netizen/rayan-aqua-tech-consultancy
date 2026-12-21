@@ -95,6 +95,10 @@ describe('AquaCAD Workspace Shell V3 command bridge', () => {
     expect(panel).toContain("operation.includes('copy faces')?'copy-faces'");
     expect(workbench).toContain("name==='copy-faces'");
     expect(kernel).toContain('copyOcctFaces');
+    expect(kernel).toContain('patchOcctSurface');
+    expect(kernel).toContain('fillSurface(selected');
+    expect(workbench).toContain("name==='patch'");
+    expect(panel).toContain("operation.includes('patch')?'patch'");
     expect(workbench).toContain('createOcctWaterNetworkShape');
     expect(workbench).toContain('occt-water-network-status');
     expect(kernel).toContain('createOcctWaterNetworkShape');
