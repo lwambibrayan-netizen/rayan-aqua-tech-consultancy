@@ -155,6 +155,7 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     if(name==='patch') { await appendDerivedFeature('patch',{edgeIndicesCsv}); return; }
     if(name==='helix') { await appendRootFeature('helix',{pitchM:helixPitchM,heightM:helixHeightM,radiusM:helixRadiusM,leftHanded:threadLeftHanded}); return; }
     if(name==='thread') { await appendDerivedFeature('thread',{pitchM:helixPitchM,depthM:threadDepthM,leftHanded:threadLeftHanded}); return; }
+    if(name==='mate') { await addSelectedFeatureToAssembly(true); return; }
     if(name==='hole') { await appendDerivedFeature('hole',{diameterM:holeDiameterM,depthM:0}); return; }
     if(name==='copy-faces') { await appendDerivedFeature('copy-faces',{faceIndicesCsv}); return; }
     if(name==='defeature') { await appendDerivedFeature('defeature',{faceIndicesCsv}); return; }
@@ -362,13 +363,14 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     setMessage('Exported the OCCT assembly bill of materials with '+parametricDocument.assembly.length+' component row(s).');
   }
 
-  async function addSelectedFeatureToAssembly() {
+  async function addSelectedFeatureToAssembly(mate=false) {
     if(!selectedFeatureId||!parametricDocument.features.some(feature=>feature.id===selectedFeatureId))throw new Error('Select an existing feature to add to the assembly.');
     const sourceFeature=parametricDocument.features.find(feature=>feature.id===selectedFeatureId)!;
     const index=parametricDocument.assembly.length;
     if(assemblyParentId&&!parametricDocument.assembly.some(item=>item.id===assemblyParentId))throw new Error('Selected assembly parent no longer exists.');
-    const transform={tx:assemblyParentId?2:index*2,ty:0,tz:0,rx:0,ry:0,rz:0};
-    const componentDraft={id:'OCCT-ASSEMBLY-'+Date.now(),name:sourceFeature.name+' instance '+(index+1),featureId:selectedFeatureId,parentId:assemblyParentId||undefined,transform,visible:true,fixed:false};
+    if(mate&&!assemblyParentId)throw new Error('Choose an existing assembly parent before creating a fixed mate.');
+    const transform={tx:mate?0:assemblyParentId?2:index*2,ty:0,tz:0,rx:0,ry:0,rz:0};
+    const componentDraft={id:'OCCT-ASSEMBLY-'+Date.now(),name:sourceFeature.name+' instance '+(index+1),featureId:selectedFeatureId,parentId:assemblyParentId||undefined,transform,visible:true,fixed:mate};
     let nextDocument=addOcctAssemblyComponent(parametricDocument,componentDraft);
     const worldTransform=resolveOcctAssemblyTransforms(nextDocument).get(componentDraft.id)!;
     // Do not send an identity placement through OCCT's general transform builder:
@@ -412,7 +414,7 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     setParametricDocument(nextDocument);setSelectedFeatureId(assemblyOutput.id);setFeatureEditDraft({});
     featureModelIdsRef.current={a:assemblyOutput.id,b:null};
     await persistModels(assemblyShape,null,'a',nextDocument,updatedDrawingSvg);
-    setMessage('Added '+component.name+' to the OCCT assembly. Component identity and placement are stored in the project feature document. Valid OpenCascade '+assemblyInfo.type+' · '+assemblyInfo.solidCount+' solid(s) · '+assemblyInfo.faceCount+' face(s).'+(updatedDrawingSvg?' The associative four-view drawing was regenerated.':''));
+    setMessage((mate?'Created a fixed OCCT assembly mate for ':'Added ')+component.name+(mate?' to ':' to the')+' OCCT assembly. Component identity and placement are stored in the project feature document. Valid OpenCascade '+assemblyInfo.type+' · '+assemblyInfo.solidCount+' solid(s) · '+assemblyInfo.faceCount+' face(s).'+(updatedDrawingSvg?' The associative four-view drawing was regenerated.':''));
   }
   async function applyFeatureEdits(documentOverride?:OcctParametricDocument) {
     const targetFeatureId=documentOverride?.activeFeatureId??selectedFeatureId??activeFeature?.id;
@@ -713,6 +715,7 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
         <button className="secondary-button" disabled={busy||!(selectedFeatureId??activeFeature?.id)||!constraintParameter||!Number.isFinite(constraintValue)||constraintValue<0} onClick={()=>void run(addDrivingDimensionConstraint)}>Add driving dimension</button>
         <label style={{display:'grid',gap:3,fontSize:10}}>Assembly parent<select aria-label="Assembly parent" value={assemblyParentId} onChange={event=>setAssemblyParentId(event.target.value)} style={{minWidth:140}}><option value="">Root component</option>{parametricDocument.assembly.map(component=><option key={component.id} value={component.id}>{component.name}</option>)}</select></label>
         <button className="secondary-button" disabled={busy||!selectedFeatureId} onClick={()=>void run(addSelectedFeatureToAssembly)}>Add selected feature to assembly ({parametricDocument.assembly.length})</button>
+        <button className="secondary-button" disabled={busy||!selectedFeatureId||!assemblyParentId} onClick={()=>void run(()=>addSelectedFeatureToAssembly(true))}>Mate selected feature to parent</button>
         <button className="secondary-button" disabled={busy||!parametricDocument.assembly.length} onClick={()=>exportAssemblyBom()}>Export assembly BOM</button>
       </div>}
     </div>
