@@ -2347,7 +2347,6 @@ test('AquaIrrigation calculates, displays shared GIS geometry and saves without 
   await page.goto('/');
   await page.getByRole('button', { name: /Projects/ }).first().click();
   await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
-  await page.getByRole('button', { name: /Open project workspace/ }).click();
   await page.getByRole('button', { name: /AquaIrrigation design workspace/ }).click();
 
   const irrigation = page.locator('.irrigation-workspace');
