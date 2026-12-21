@@ -35,9 +35,9 @@ export default function ProjectTeamPanel({ projectId, projectTitle }: Props) {
     finally{setBusy(false);}
   }
   async function remove(member:Member){
-    if(!window.confirm('Remove '+member.invited_email+' from this project? Their project membership will be deleted, but their account will remain.'))return;
+    if(!window.confirm('Remove '+member.invited_email+' from this project? If they have no other projects or memberships, their Supabase account will also be permanently deleted.'))return;
     setBusy(true);setError('');setNotice('');
-    try{await api.delete('/api/projects/'+projectId+'/members/'+member.id);setMembers(rows=>rows.filter(x=>x.id!==member.id));setNotice('Project access removed and seat released.');}
+    try{const r=await api.delete('/api/projects/'+projectId+'/members/'+member.id);setMembers(rows=>rows.filter(x=>x.id!==member.id));setNotice(r.data.authAccountDeleted?'Project access removed and unused Supabase account permanently deleted.':r.data.accountRetainedReason?'Project access removed. Supabase account retained: '+r.data.accountRetainedReason:'Project access removed and seat released.');}
     catch(e){setError(e instanceof Error?e.message:'Member could not be removed.');}
     finally{setBusy(false);}
   }
