@@ -97,7 +97,7 @@ test('AquaCAD unified workspace sends ribbon drawing picks directly to the sole 
   const canvas = viewport.locator('canvas[aria-label="Open CASCADE 2D model space"]');
   await expect(shell.locator('#vp canvas#cv')).toBeHidden();
   await expect(canvas).toBeVisible();
-  await shell.getByRole('button', { name: 'Circle' }).first().click();
+  await shell.locator('[data-id="aq.draw.circle"] button').click();
   await expect(viewport).toContainText('Specify centre point', { timeout: 10_000 });
   await canvas.click({ position: { x: 150, y: 130 } });
   await expect(viewport).toContainText('Specify radius', { timeout: 10_000 });
