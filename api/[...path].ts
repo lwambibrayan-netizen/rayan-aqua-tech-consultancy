@@ -237,6 +237,7 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
           return json({ drafts });
         }
         if (method === 'POST') {
+          if (accessRole === 'viewer') return fail('View-only members cannot create GIS drafts.', 403);
           const input = await bodyOf(request); const name = String(input.name ?? '').trim().slice(0, 100);
           if (!name) return fail('GIS draft name is required.');
           if (input.chunked === true) {
@@ -301,6 +302,7 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
       if (path[2] === 'gis-drafts' && path[3] && path.length === 4) {
         const draftId = path[3];
         if (method === 'PUT') {
+          if (accessRole === 'viewer') return fail('View-only members cannot edit GIS drafts.', 403);
           const input = await bodyOf(request); if (input.data === undefined) return fail('GIS draft data is required.');
           if (JSON.stringify(input.data).length > 900000) return fail('GIS draft exceeds the 900 KB storage limit.', 413);
           const patch: Json = { data: input.data, updated_at: new Date().toISOString() };
@@ -317,6 +319,7 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
           return json({ draft: draftView(data) });
         }
         if (method === 'DELETE') {
+          if (accessRole === 'viewer') return fail('View-only members cannot delete GIS drafts.', 403);
           const { data, error } = await supabase.from('gis_drafts').delete().eq('id', draftId).eq('project_id', projectId).select('id').maybeSingle();
           if (error) throw error;
           if (!data) return fail('GIS draft not found.', 404);
@@ -364,7 +367,8 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
       const input = await bodyOf(request);
       const projectId = String(input.projectId ?? '').trim();
       const gisAccess = projectId ? await projectRole(projectId) : null;
-      if (!gisAccess) return fail('Project not found.', 404);\n      if (gisAccess === 'viewer') return fail('View-only members cannot import GIS data.', 403);
+      if (!gisAccess) return fail('Project not found.', 404);
+      if (gisAccess === 'viewer') return fail('View-only members cannot import GIS data.', 403);
       const fileName = String(input.fileName ?? '');
       const fileBase64 = String(input.fileBase64 ?? '');
       const uploadId = String(input.uploadId ?? '');
