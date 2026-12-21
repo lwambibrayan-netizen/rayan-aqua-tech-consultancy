@@ -362,7 +362,8 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
       if (!service || !key) return fail('PyQGIS GIS import service is not configured.', 503);
       const input = await bodyOf(request);
       const projectId = String(input.projectId ?? '').trim();
-      const gisAccess = projectId ? await projectRole(projectId) : null;\n      if (!gisAccess) return fail('Project not found.', 404);\n      if (gisAccess === 'viewer') return fail('View-only members cannot import GIS data.', 403);
+      const gisAccess = projectId ? await projectRole(projectId) : null;
+      if (!gisAccess) return fail('Project not found.', 404);\n      if (gisAccess === 'viewer') return fail('View-only members cannot import GIS data.', 403);
       const fileName = String(input.fileName ?? '');
       const fileBase64 = String(input.fileBase64 ?? '');
       const uploadId = String(input.uploadId ?? '');
@@ -380,7 +381,8 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
       if (!service || !key) return fail('PyQGIS GIS export service is not configured.', 503);
       const input = await bodyOf(request);
       const projectId = String(input.projectId ?? '').trim();
-      if (!projectId || !(await projectOwned(projectId))) return fail('Project not found.', 404);
+      const gisAccess = projectId ? await projectRole(projectId) : null;
+      if (!gisAccess) return fail('Project not found.', 404);
       if (!Array.isArray(input.features) || input.features.length > 10000) return fail('Select up to 10,000 GIS features to export.');
       try {
         const result = await upstreamJson(new URL('/gis/export', service), { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` }, body: JSON.stringify({ format: input.format, features: input.features, userId, projectId }) });
@@ -392,7 +394,8 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
       if (!service || !key) return fail('PyQGIS coordinate transformation service is not configured.', 503);
       const input = await bodyOf(request);
       const projectId = String(input.projectId ?? '').trim();
-      if (!projectId || !(await projectOwned(projectId))) return fail('Project not found.', 404);
+      const gisAccess = projectId ? await projectRole(projectId) : null;
+      if (!gisAccess) return fail('Project not found.', 404);
       const sourceCrs = String(input.sourceCrs ?? '').trim(); const targetCrs = String(input.targetCrs ?? 'EPSG:4326').trim();
       if (!sourceCrs || !targetCrs || !Array.isArray(input.features)) return fail('Source CRS, target CRS and feature coordinates are required.');
       try {
