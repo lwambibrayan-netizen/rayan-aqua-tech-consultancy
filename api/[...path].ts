@@ -20,7 +20,7 @@ const allowedLayers = new Set(['junctions', 'water_sources', 'reservoirs', 'tank
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 const fail = (message: string, status = 400) => json({ error: message }, status);
 const record = (value: unknown): Json => value && typeof value === 'object' && !Array.isArray(value) ? value as Json : {};
-const projectView = (p: any) => ({ id: p.id, title: p.title, location: p.location, projectType: p.project_type, client: p.client, status: p.status, description: p.description, createdAt: p.created_at, updatedAt: p.updated_at });
+const projectView = (p: any) => ({ id: p.id, title: String(p.title ?? p.name ?? 'Untitled project'), location: String(p.location ?? ''), projectType: String(p.project_type ?? p.projectType ?? 'Water supply'), client: String(p.client ?? p.client_name ?? ''), status: allowedStatuses.has(p.status) ? p.status : 'Planning', description: String(p.description ?? ''), createdAt: p.created_at ?? null, updatedAt: p.updated_at ?? p.created_at ?? null });
 const draftView = (d: any) => ({ ...d.data, id: d.id, draftId: d.id, ownerUserId: d.user_id, projectId: d.project_id, kind: 'gis-draft', name: d.name, version: d.version, createdAt: d.created_at, updatedAt: d.updated_at, data: d.data });
 
 function supabaseFor(token: string): SupabaseClient {
@@ -65,13 +65,13 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
     if (authError || !authData.user) return fail('Authentication required.', 401);
     const userId = authData.user.id;
     const projectOwned = async (id: string) => {
-      const { data, error } = await supabase.from('projects').select('id').eq('id', id).maybeSingle();
+      const { data, error } = await supabase.from('projects').select('id').eq('id', id).eq('user_id', userId).maybeSingle();
       if (error) throw error;
       return Boolean(data);
     };
 
     if (path[0] === 'projects' && path.length === 1 && method === 'GET') {
-      const { data, error } = await supabase.from('projects').select('*').order('updated_at', { ascending: false }).limit(100);
+      const { data, error } = await supabase.from('projects').select('*').eq('user_id', userId).order('updated_at', { ascending: false, nullsFirst: false }).limit(100);
       if (error) throw error;
       return json({ projects: (data ?? []).map(projectView) });
     }
