@@ -3,6 +3,8 @@
  * interpreter. A null result is deliberate: callers must report an unsupported
  * command rather than falling back to the legacy shell/React drawing handlers.
  */
+import { resolveAquaCadCommand } from './occt-cad-command-system';
+
 export function resolveOcctCadCommand(action: string, label = ''): string | null {
   const name = label.trim().toUpperCase().replace(/\s+/g, ' ');
   const direct: Record<string,string> = {
@@ -125,5 +127,24 @@ export function resolveOcctCadCommand(action: string, label = ''): string | null
     return output[name] ?? null;
   }
   if (action === 'draw-revision-cloud') return null;
+  // Exact command-catalog resolution is the final route for ribbon variants.
+  // Action/category guards prevent cross-panel misrouting. No fuzzy search is used.
+  const exact = resolveAquaCadCommand(name);
+  if (exact) {
+    const allowed: Record<string, readonly string[]> = {
+      'draw-line':['draw'], 'draw-polyline':['draw'], 'draw-polygon':['draw'],
+      'draw-spline':['draw'], 'draw-rectangle':['draw'], 'draw-circle':['draw'],
+      'draw-ellipse':['draw'], 'draw-arc':['draw'], 'draw-revision-cloud':['draw'],
+      'dimension':['annotate','query'], 'text':['annotate'], 'leader':['annotate'],
+      'open-annotate':['annotate'], 'open-modify':['modify','select','draw'],
+      'open-manage':['layer','document','view','query'],
+      'open-insert':['block','document'], 'open-output':['modify','annotate','document','query'],
+      'select':['select'], 'erase':['modify'], 'undo':['document'],
+      'redo':['document'], 'pan':['view'], 'zoom-extents':['view'],
+      'toggle-osnap':['view'], 'toggle-grid':['view'], 'toggle-ortho':['view'],
+      'toggle-polar':['view'],
+    };
+    if (allowed[action]?.includes(exact.category)) return exact.id.toUpperCase();
+  }
   return direct[action] ?? null;
 }

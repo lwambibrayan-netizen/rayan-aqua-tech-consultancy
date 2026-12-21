@@ -65,6 +65,38 @@ describe('OCCT CAD action routing', () => {
   });
 
   it.each([
+    ['draw-line','Point','POINT'],
+    ['draw-polyline','Donut','DONUT'],
+    ['open-modify','Lengthen','LENGTHEN'],
+    ['open-modify','Divide','DIVIDE'],
+    ['open-modify','Break','BREAK'],
+    ['open-modify','Explode','EXPLODE'],
+    ['open-modify','Join','JOIN'],
+    ['open-modify','Reverse','REVERSE'],
+    ['open-modify','Align','ALIGN'],
+    ['open-modify','Hatch','HATCH'],
+    ['open-modify','Remove Hatch','UNHATCH'],
+    ['open-annotate','Text','TEXT'],
+    ['open-annotate','Leader','LEADER'],
+    ['open-annotate','Linear Dimension','DIMLINEAR'],
+    ['open-annotate','Aligned Dimension','DIMALIGNED'],
+    ['open-manage','User Coordinate System','UCS'],
+    ['open-manage','Layer States','LAYERSTATE'],
+    ['open-manage','Geometric Constraints','CONSTRAINT'],
+    ['open-manage','Paper Space Layouts','LAYOUT'],
+    ['open-manage','External References','XREF'],
+    ['open-manage','Drawing Recovery','RECOVERY'],
+    ['open-insert','Attribute Definition','ATTDEF'],
+    ['open-insert','Edit Block Attributes','ATTEDIT'],
+    ['open-insert','Block','BLOCK'],
+    ['open-insert','Insert','INSERT'],
+    ['dimension','Area','AREA'],
+    ['dimension','List Properties','LIST'],
+  ])('routes exact registered command %s / %s to %s', (action,label,expected) => {
+    expect(resolveOcctCadCommand(action,label)).toBe(expected);
+  });
+
+  it.each([
 
     ['open-modify','Modify Tools'],
     ['open-insert','Write Block'],
