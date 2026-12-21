@@ -82,7 +82,7 @@ async function request<T = any>(method: string, path: string, body?: unknown): P
   if (!session?.access_token) throw new Error('Your sign-in session has expired. Please sign in again.');
   const response = await fetch(path, {
     method,
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}`, apikey: anonKey!, 'x-supabase-url': url! },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   const payload = await response.json().catch(() => ({}));
@@ -93,7 +93,7 @@ async function downloadFile(path: string): Promise<{ blob: Blob; filename: strin
   if (!supabase) throw new Error('Backend is not configured. Set the Supabase public URL and anon key.');
   const { data: { session } } = await supabase.auth.getSession();
   if (!session?.access_token) throw new Error('Your sign-in session has expired. Please sign in again.');
-  const response = await fetch(path, { headers: { Authorization: `Bearer ${session.access_token}` } });
+  const response = await fetch(path, { headers: { Authorization: `Bearer ${session.access_token}`, apikey: anonKey!, 'x-supabase-url': url! } });
   if (!response.ok) {
     const payload = await response.json().catch(() => ({}));
     throw new Error(typeof payload.error === 'string' ? payload.error : `Download failed (${response.status}).`);
