@@ -2232,3 +2232,23 @@ button:disabled {
 @media(max-width:480px){.irrigation-brand small{display:none}.irrigation-save-state{gap:6px}.irrigation-save-state>span{font-size:9px}.irrigation-save-state .primary-button{padding:8px;font-size:10px}.irrigation-module-tabs button{padding:9px 11px;font-size:10px}.irrigation-ribbon{padding:8px}.irrigation-methods button{min-width:58px;font-size:9px}.irrigation-ribbon-actions{padding-left:8px}.irrigation-ribbon-actions button{min-width:58px;font-size:9px}.irrigation-results-card{grid-template-columns:1fr}.irrigation-map-panel{grid-template-rows:auto 300px auto}.irrigation-map-heading{align-items:flex-start;flex-direction:column}.irrigation-zones-heading{align-items:flex-start;flex-direction:column}.irrigation-detail-view{padding:14px}.irrigation-detail-inputs,.irrigation-detail-metrics{grid-template-columns:1fr}.irrigation-report-actions>*{width:100%}}
 
 .cap-pending { color: #9a7842; font-weight: 700; }
+
+/* Project team & access */
+.project-team-panel .team-member-row { display:flex; align-items:center; gap:12px; padding:14px 0; border-bottom:1px solid var(--line, #e7ece9); }
+.project-team-panel .team-member-row:last-child { border-bottom:0; }
+.team-member-icon { width:38px; height:38px; border-radius:12px; display:grid; place-items:center; background:#e9f4ef; color:#287c69; flex:0 0 auto; }
+.team-member-main { display:flex; flex:1; min-width:0; flex-direction:column; gap:4px; }
+.team-member-main strong { overflow-wrap:anywhere; }
+.team-member-main small,.team-permission-note li { color:var(--muted, #78817d); line-height:1.5; }
+.team-member-row select { max-width:145px; min-width:110px; }
+.team-role { font-size:12px; font-weight:650; padding:6px 10px; border-radius:999px; background:#eef2f0; color:#53615b; white-space:nowrap; }
+.team-role.owner { background:#e7f4ee; color:#24765f; }
+.team-invite-form { display:grid; gap:16px; }
+.team-invite-form .field { display:grid; gap:7px; font-weight:600; }
+.team-invite-form input,.team-invite-form select { width:100%; min-height:44px; border:1px solid var(--line, #dfe7e2); border-radius:10px; padding:10px 12px; background:var(--surface, #fff); color:inherit; }
+.team-permission-note ul { margin:10px 0 0; padding-left:20px; display:grid; gap:7px; }
+@media(max-width:600px) {
+  .project-team-panel .team-member-row { flex-wrap:wrap; }
+  .team-member-main { flex-basis:calc(100% - 54px); }
+  .team-member-row select { flex:1; max-width:none; }
+}
