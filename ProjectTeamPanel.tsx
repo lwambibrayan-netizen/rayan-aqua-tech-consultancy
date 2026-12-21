@@ -7,6 +7,7 @@ type Props = { projectId:string; projectTitle:string };
 
 export default function ProjectTeamPanel({ projectId, projectTitle }: Props) {
   const [members,setMembers]=useState<Member[]>([]);
+  const [canManage,setCanManage]=useState(false);
   const [email,setEmail]=useState('');
   const [role,setRole]=useState<'viewer'|'editor'>('viewer');
   const [busy,setBusy]=useState(false);
@@ -16,7 +17,7 @@ export default function ProjectTeamPanel({ projectId, projectTitle }: Props) {
   const occupied=members.length+1;
   async function refresh(){
     setLoading(true);setError('');
-    try{const r=await api.get('/api/projects/'+projectId+'/members');setMembers(r.data.members??[]);}
+    try{const r=await api.get('/api/projects/'+projectId+'/members');setMembers(r.data.members??[]);setCanManage(Boolean(r.data.canManage));}
     catch(e){setError(e instanceof Error?e.message:'Could not load project members.');}
     finally{setLoading(false);}
   }
@@ -49,18 +50,18 @@ export default function ProjectTeamPanel({ projectId, projectTitle }: Props) {
       {loading?<div className="empty-state">Loading team…</div>:members.length===0?<div className="empty-state">No invited members yet. Invite up to four collaborators.</div>:members.map(member=><div className="team-member-row" key={member.id}>
         <div className="team-member-icon">{member.role==='viewer'?<Eye size={18}/>:<Pencil size={18}/>}</div>
         <div className="team-member-main"><strong>{member.invited_email}</strong><small>{member.status==='invited'?'Invitation pending':member.status==='disabled'?'Access disabled':'Access enabled'}</small></div>
-        <select aria-label={'Permission for '+member.invited_email} value={member.role} disabled={busy||member.status==='disabled'} onChange={e=>void change(member,{role:e.target.value as 'viewer'|'editor'})}><option value="viewer">View only</option><option value="editor">Editor</option></select>
-        <button className="icon-button" title={member.status==='disabled'?'Enable access':'Disable access'} aria-label={member.status==='disabled'?'Enable access':'Disable access'} disabled={busy} onClick={()=>void change(member,{status:member.status==='disabled'?'active':'disabled'})}>{member.status==='disabled'?<UserCheck size={17}/>:<UserX size={17}/>}</button>
-        <button className="icon-button danger" title="Remove member" aria-label={'Remove '+member.invited_email} disabled={busy} onClick={()=>void remove(member)}><Trash2 size={17}/></button>
+        {canManage?<select aria-label={'Permission for '+member.invited_email} value={member.role} disabled={busy||member.status==='disabled'} onChange={e=>void change(member,{role:e.target.value as 'viewer'|'editor'})}><option value="viewer">View only</option><option value="editor">Editor</option></select>:<span className="team-role">{member.role==='viewer'?'View only':'Editor'}</span>}
+        {canManage&&<button className="icon-button" title={member.status==='disabled'?'Enable access':'Disable access'} aria-label={member.status==='disabled'?'Enable access':'Disable access'} disabled={busy} onClick={()=>void change(member,{status:member.status==='disabled'?'active':'disabled'})}>{member.status==='disabled'?<UserCheck size={17}/>:<UserX size={17}/>}</button>}
+        {canManage&&<button className="icon-button danger" title="Remove member" aria-label={'Remove '+member.invited_email} disabled={busy} onClick={()=>void remove(member)}><Trash2 size={17}/></button>}
       </div>)}
     </div>
-    <form className="panel team-invite-form" onSubmit={invite}>
+    {canManage&&<form className="panel team-invite-form" onSubmit={invite}>
       <div className="panel-heading"><div><h2>Invite a collaborator</h2><p>They receive an email invitation to sign in or create their own account.</p></div><UserPlus size={21}/></div>
       <label className="field"><span>Email address</span><input type="email" required maxLength={254} value={email} onChange={e=>setEmail(e.target.value)} placeholder="engineer@example.com"/></label>
       <label className="field"><span>Permission</span><select value={role} onChange={e=>setRole(e.target.value as 'viewer'|'editor')}><option value="viewer">View only — can inspect, cannot change project data</option><option value="editor">Editor — can edit engineering work and save changes</option></select></label>
       <button className="primary-button" type="submit" disabled={busy||occupied>=5||!email.trim()}><UserPlus size={16}/>{busy?'Please wait…':'Send invitation'}</button>
       {occupied>=5&&<p className="field-hint">Project is at capacity. Remove a membership to invite another person.</p>}
-    </form>
+    </form>}
     <div className="panel team-permission-note"><h3>Permission safeguards</h3><ul><li>View-only members cannot save or change project engineering data.</li><li>Editors can work in CAD, GIS, EPANET, irrigation and BOQ.</li><li>Only the owner can manage members, project settings or delete the project.</li><li>Disabling access preserves the membership; deleting it releases the seat.</li></ul></div>
   </div>;
 }
