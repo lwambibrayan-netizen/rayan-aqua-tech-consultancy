@@ -204,7 +204,6 @@ export function buildAquaCadCommandGeometry(
       const start=point(values.start,'Ray start'),through=point(values.through,'Ray direction point');
       const dx=through.x-start.x,dy=through.y-start.y,length=Math.hypot(dx,dy);
       if(length<=1e-9)throw new Error('RAY start and direction points must be distinct.');
-      const extent=Math.max(10000,length*1000);
       return [make(id(),'line',[start,through],layer,{construction:true,ray:true})];
     }
     case 'multiline': {
