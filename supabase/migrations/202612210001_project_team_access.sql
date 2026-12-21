@@ -32,6 +32,12 @@ drop trigger if exists project_member_limit_before_insert on public.project_memb
 create trigger project_member_limit_before_insert
 before insert on public.project_members
 for each row execute function public.enforce_project_member_limit();
+grant select on public.project_members to authenticated;
+grant all on public.project_members to service_role;
+grant execute on function public.project_access_role(uuid) to authenticated;
+grant execute on function public.project_is_owner(uuid) to authenticated;
+grant execute on function public.project_can_edit(uuid) to authenticated;
+
 
 
 create or replace function public.project_access_role(p_project_id uuid)
