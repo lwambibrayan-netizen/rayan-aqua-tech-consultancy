@@ -104,6 +104,9 @@ for update to authenticated using (project_id is not null and public.project_can
 with check (project_id is not null and public.project_can_edit(project_id));
 create policy "editors delete calculations" on public.calculations
 for delete to authenticated using (project_id is not null and public.project_can_edit(project_id));
+create policy "users manage standalone calculations" on public.calculations
+for all to authenticated using (project_id is null and user_id = (select auth.uid()))
+with check (project_id is null and user_id = (select auth.uid()));
 
 -- Large GIS draft uploads must be usable by any editor on the project,
 -- not only by the engineer who originally created the draft.
