@@ -53,9 +53,9 @@ create policy "project members can read projects" on public.projects
 for select to authenticated using (public.project_access_role(id) is not null);
 create policy "owners create projects" on public.projects
 for insert to authenticated with check (user_id = (select auth.uid()));
-create policy "owners update projects" on public.projects
-for update to authenticated using (public.project_is_owner(id))
-with check (public.project_is_owner(id));
+create policy "editors update projects" on public.projects
+for update to authenticated using (public.project_can_edit(id))
+with check (public.project_can_edit(id));
 create policy "owners delete projects" on public.projects
 for delete to authenticated using (public.project_is_owner(id));
 
