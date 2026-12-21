@@ -96,6 +96,11 @@ describe('AquaCAD Workspace Shell V3 command bridge', () => {
     expect(workbench).toContain("name==='copy-faces'");
     expect(kernel).toContain('copyOcctFaces');
     expect(kernel).toContain('patchOcctSurface');
+    expect(kernel).toContain('makeHelixWireHanded');
+    expect(kernel).toContain('threadGroove');
+    expect(workbench).toContain("name==='helix'");
+    expect(workbench).toContain("name==='thread'");
+    expect(panel).toContain("operation.includes('helix')?'helix'");
     expect(kernel).toContain('fillSurface(selected');
     expect(workbench).toContain("name==='patch'");
     expect(panel).toContain("operation.includes('patch')?'patch'");
