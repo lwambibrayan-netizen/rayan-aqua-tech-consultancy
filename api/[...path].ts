@@ -14,7 +14,7 @@ type VercelNodeResponse = {
   end(body?: string): void;
 };
 type Json = Record<string, any>;
-const allowedKinds = new Set(['hydraulic', 'boq', 'report', 'drawing', 'gis', 'calculations', 'irrigation']);
+const allowedKinds = new Set(['hydraulic', 'boq', 'report', 'drawing', 'gis', 'calculations']);
 const allowedStatuses = new Set(['Planning', 'In progress', 'On hold', 'Completed']);
 const allowedLayers = new Set(['junctions', 'water_sources', 'reservoirs', 'tanks', 'pipelines', 'pumps', 'valves', 'project_boundary']);
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
