@@ -2100,3 +2100,36 @@ button:disabled {
 .aquacad-ribbon-content{max-height:220px;overflow:auto}
 .aquacad-ribbon-extra{max-height:120px;overflow:auto;border-top:1px solid #d3d9e2}
 .aquacad-ribbon-extra>.panel{padding:8px!important;background:#fff!important;border:0!important;box-shadow:none!important}
+
+/* AquaIrrigation engineering workspace */
+.irrigation-workspace{display:grid;gap:16px;color:var(--ink)}
+.irrigation-header{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:22px;background:#fff;border:1px solid var(--line);border-radius:16px}
+.irrigation-header h2{margin:6px 0;font-size:24px}.irrigation-header p{margin:0;color:var(--muted)}
+.irrigation-header-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.irrigation-link-strip{display:flex;gap:10px;flex-wrap:wrap;padding:12px 16px;background:#eaf4f0;border:1px solid #d3e7df;border-radius:12px;color:#285a52}
+.irrigation-link-strip span{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700}
+.irrigation-tabs{display:flex;gap:6px;overflow-x:auto;padding:4px 0;border-bottom:1px solid var(--line)}
+.irrigation-tabs button{border:0;background:transparent;color:var(--muted);padding:11px 14px;white-space:nowrap;border-bottom:2px solid transparent}
+.irrigation-tabs button.active{color:var(--teal-dark);border-bottom-color:var(--teal);font-weight:800}
+.irrigation-section{padding:22px;background:#fff;border:1px solid var(--line);border-radius:16px;display:grid;gap:18px}
+.irrigation-section-heading{display:flex;align-items:center;justify-content:space-between;color:var(--teal)}
+.irrigation-section-heading h3{margin:5px 0 0;color:var(--ink);font-size:20px}
+.irrigation-form-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.irrigation-field{display:grid;gap:7px;font-size:13px;font-weight:700;color:var(--ink)}
+.irrigation-field>div{display:flex;align-items:center;border:1px solid var(--line);border-radius:9px;background:#fbfcfb;overflow:hidden}
+.irrigation-field input,.irrigation-field select{width:100%;min-width:0;border:1px solid var(--line);border-radius:9px;padding:11px;background:#fbfcfb;color:var(--ink)}
+.irrigation-field>div input{border:0;border-radius:0;background:transparent}
+.irrigation-field small{padding:0 10px;color:var(--muted);white-space:nowrap}
+.irrigation-help{margin:0;color:var(--muted);font-size:12px;line-height:1.6}
+.irrigation-metric-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.irrigation-metric{display:grid;gap:4px;padding:15px;border:1px solid var(--line);border-radius:12px;background:#f9fbfa}
+.irrigation-metric span{font-size:12px;color:var(--muted)}.irrigation-metric strong{font-size:23px;color:var(--navy)}.irrigation-metric small{font-size:11px;color:var(--muted)}
+.irrigation-equations,.irrigation-output-grid>div{padding:14px;background:#f3f8f5;border-radius:10px;color:#34534b;font-size:13px}
+.irrigation-equations p{margin:5px 0}
+.irrigation-zone-add{display:flex;gap:10px}.irrigation-zone-add input{flex:1;min-width:0;border:1px solid var(--line);border-radius:9px;padding:10px}
+.irrigation-zone-list{display:grid;gap:8px}.irrigation-zone-list>div{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);border-radius:10px}.irrigation-zone-list span{flex:1;color:var(--muted);font-size:12px}.irrigation-zone-list button{border:0;background:transparent;color:var(--red)}
+.irrigation-output-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.irrigation-output-grid p{font-size:12px;line-height:1.6}
+.irrigation-warning{display:flex;gap:10px;padding:14px;border:1px solid #ead9b3;background:#fff9ed;color:#76521a;border-radius:12px}.irrigation-warning p{margin:6px 0;font-size:12px}
+.irrigation-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;color:var(--muted);font-size:12px}
+@media(max-width:760px){.irrigation-header{align-items:flex-start;flex-direction:column}.irrigation-form-grid,.irrigation-metric-grid,.irrigation-output-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.irrigation-zone-list>div{align-items:flex-start;flex-direction:column}.irrigation-zone-list span{flex:auto}.irrigation-footer{align-items:flex-start;flex-direction:column}}
+@media(max-width:480px){.irrigation-form-grid,.irrigation-metric-grid,.irrigation-output-grid{grid-template-columns:1fr}.irrigation-section{padding:15px}.irrigation-header{padding:16px}}
