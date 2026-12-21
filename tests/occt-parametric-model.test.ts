@@ -56,6 +56,12 @@ describe('OCCT parametric model document',()=>{
     document=appendOcctFeature(document,{...feature('HOLE','hole',['BASE']),parameters:{diameterM:0.05,depthM:0}});
     expect(validateOcctParametricDocument(document)).toEqual([]);
   });
+  it('validates face-copy as a persistent one-input OCCT feature',()=>{
+    let document=createOcctParametricDocument();
+    document=appendOcctFeature(document,feature('BASE','box'));
+    document=appendOcctFeature(document,{...feature('FACES','copy-faces',['BASE']),parameters:{faceIndicesCsv:'0,1'}});
+    expect(validateOcctParametricDocument(document)).toEqual([]);
+  });
   it('validates OCCT defeature, healing, reverse and edge-modifier nodes',()=>{
     let document=createOcctParametricDocument();
     document=appendOcctFeature(document,feature('BASE','box'));
