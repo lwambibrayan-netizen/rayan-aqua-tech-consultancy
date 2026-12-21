@@ -1,5 +1,8 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { exceedsProjectDocumentLimit } from '../project-document-storage.ts';
+const PROJECT_DOCUMENT_MAX_BYTES = 900_000;
+function exceedsProjectDocumentLimit(data: unknown): boolean {
+  return new TextEncoder().encode(JSON.stringify(data)).byteLength > PROJECT_DOCUMENT_MAX_BYTES;
+}
 
 type VercelRequest = Request;
 type VercelNodeRequest = {
