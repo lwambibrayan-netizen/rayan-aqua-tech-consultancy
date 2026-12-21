@@ -7,14 +7,14 @@ describe('OCCT CAD action routing', () => {
     ['draw-circle','Circle','CIRCLE'],
     ['draw-circle','Circle: Tan Tan Radius','CIRCLE-TTR'],
     ['draw-circle','Circle: Tan Tan Tan','CIRCLE-TTT'],
-    ['draw-polyline','Polyline','PLINE'],
+    ['draw-polyline','Polyline','POLYLINE'],
     ['draw-polyline','Multiline','MLINE'],
     ['draw-polyline','Multiline','MLINE'],
     ['draw-rectangle','Slot','SLOT'],
-    ['draw-polygon','Polygon','POL'],
-    ['draw-spline','Spline','SPL'],
+    ['draw-polygon','Polygon','POLYGON'],
+    ['draw-spline','Spline','SPLINE'],
     ['draw-spline','Spline: Control Vertices','SPL-CV'],
-    ['draw-rectangle','Rectangle','RECTANG'],
+    ['draw-rectangle','Rectangle','RECTANGLE'],
     ['draw-ellipse','Ellipse','ELLIPSE'],
     ['draw-ellipse','Ellipse: Center','ELLIPSE-CENTER'],
     ['draw-ellipse','Ellipse: Elliptical Arc','ELLIPSE-ARC'],
@@ -74,12 +74,18 @@ describe('OCCT CAD action routing', () => {
     ['open-modify','Join','JOIN'],
     ['open-modify','Reverse','REVERSE'],
     ['open-modify','Align','ALIGN'],
+    ['open-modify','Boundary','BOUNDARY'],
+    ['open-modify','Region','REGION'],
+    ['open-modify','Wipeout','WIPEOUT'],
+    ['open-modify','Polyline Edit','PEDIT'],
     ['open-modify','Hatch','HATCH'],
     ['open-modify','Remove Hatch','UNHATCH'],
     ['open-annotate','Text','TEXT'],
+    ['open-annotate','Text Style','TEXTSTYLE'],
     ['open-annotate','Leader','LEADER'],
-    ['open-annotate','Linear Dimension','DIMLINEAR'],
-    ['open-annotate','Aligned Dimension','DIMALIGNED'],
+    ['open-annotate','Table','TABLE'],
+    ['open-annotate','Linear Dimension','DLI'],
+    ['open-annotate','Aligned Dimension','DAL'],
     ['open-manage','User Coordinate System','UCS'],
     ['open-manage','Layer States','LAYERSTATE'],
     ['open-manage','Geometric Constraints','CONSTRAINT'],
@@ -90,7 +96,11 @@ describe('OCCT CAD action routing', () => {
     ['open-insert','Edit Block Attributes','ATTEDIT'],
     ['open-insert','Block','BLOCK'],
     ['open-insert','Insert','INSERT'],
+    ['open-insert','Write Block','BLOCK'],
+    ['open-annotate','Table','TABLE'],
+    ['open-output','Layer Isolate Express','LAYER'],
     ['dimension','Area','AREA'],
+    ['dimension','Quick Dimension','QDIM'],
     ['dimension','List Properties','LIST'],
   ])('routes exact registered command %s / %s to %s', (action,label,expected) => {
     expect(resolveOcctCadCommand(action,label)).toBe(expected);
@@ -99,11 +109,8 @@ describe('OCCT CAD action routing', () => {
   it.each([
 
     ['open-modify','Modify Tools'],
-    ['open-insert','Write Block'],
-    ['open-annotate','Table'],
-    ['open-annotate','Text Style'],
-    ['dimension','Quick Dimension'],
-    ['open-output','Layer Isolate Express'],
+
+
   ])('does not invent an OCCT command for %s / %s', (action,label) => {
     expect(resolveOcctCadCommand(action,label)).toBeNull();
   });

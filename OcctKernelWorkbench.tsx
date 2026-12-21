@@ -8,6 +8,7 @@ import {
 
   tessellateOcctShape, createOcctWaterNetworkShape, renderOcctTechnicalDrawing, rebuildOcctFeatureGraph, type KernelShapeInfo,
 } from './occt-kernel';
+import { createOcctSheetMetalBaseFlange, createOcctSheetMetalEdgeFlange, createOcctSheetMetalFlatPattern, calculateSheetMetalBendAllowance } from './occt-sheet-metal';
 import type { WaterCadDocument } from './water-cad';
 import { addOcctAssemblyComponent, addOcctModelConstraint, appendOcctFeature, createOcctParametricDocument, resolveOcctAssemblyTransforms, solveOcctParameterConstraints, updateOcctFeature, type OcctFeature, type OcctFeatureOperation, type OcctParametricDocument } from './occt-parametric-model';
 
@@ -54,6 +55,13 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
   const [helixRadiusM,setHelixRadiusM]=useState(0.5);
   const [threadDepthM,setThreadDepthM]=useState(0.05);
   const [threadLeftHanded,setThreadLeftHanded]=useState(false);
+  const [meshCrease,setMeshCrease]=useState(false);
+  const [sheetLengthM,setSheetLengthM]=useState(1.2);
+  const [sheetWidthM,setSheetWidthM]=useState(0.6);
+  const [sheetThicknessM,setSheetThicknessM]=useState(0.002);
+  const [sheetInsideRadiusM,setSheetInsideRadiusM]=useState(0.002);
+  const [sheetFlangeHeightM,setSheetFlangeHeightM]=useState(0.08);
+  const [sheetKFactor,setSheetKFactor]=useState(0.42);
   const activeFeature=parametricDocument.features.find(feature=>feature.id===selectedFeatureId)??parametricDocument.features.find(feature=>feature.id===parametricDocument.activeFeatureId)??null;
   const signature=(initialModels?.a??'')+'\u0000'+(initialModels?.b??'')+'\u0000'+(initialModels?.active??'a');
 
@@ -64,8 +72,8 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     lastRestoredRef.current=(stepA??'')+'\u0000'+(stepB??'')+'\u0000'+nextActive;
     onModelsChange?.(next);
   }
-  async function showShape(shape:ShapeHandle):Promise<KernelShapeInfo> {
-    const [nextInfo,nextMesh]=await Promise.all([inspectOcctShape(shape),tessellateOcctShape(shape,{linearDeflection:0.002,angularDeflection:0.08})]);
+  async function showShape(shape:ShapeHandle,linearDeflection=0.002,angularDeflection=0.08):Promise<KernelShapeInfo> {
+    const [nextInfo,nextMesh]=await Promise.all([inspectOcctShape(shape),tessellateOcctShape(shape,{linearDeflection,angularDeflection})]);
     setInfo(nextInfo);setMesh(nextMesh);
     setMessage(nextInfo.valid?'Valid OpenCascade '+nextInfo.type+' · '+nextInfo.solidCount+' solid(s) · '+nextInfo.faceCount+' face(s).':'OpenCascade reports an invalid shape; review before export.');
     return nextInfo;
@@ -92,6 +100,21 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     camera.up.set(0,name==='top'||name==='bottom'?0:1,name==='top'?-1:name==='bottom'?1:0);
     camera.lookAt(target);camera.near=Math.max(0.001,extent/10000);camera.far=Math.max(10000,extent*20);camera.updateProjectionMatrix();
     controls.target.copy(target);controls.update();setMessage('OCCT standard '+name.toUpperCase()+' view applied to the active B-rep model.');
+  }
+  function zoomModelExtents() {
+    const camera=cameraRef.current,controls=controlsRef.current,positions=mesh?.positions;
+    if(!camera||!controls)throw new Error('The OCCT 3D viewport is not ready.');
+    if(!positions||positions.length<3)throw new Error('ZOOM EXTENTS requires a valid tessellated OCCT model.');
+    let minX=Infinity,minY=Infinity,minZ=Infinity,maxX=-Infinity,maxY=-Infinity,maxZ=-Infinity;
+    for(let i=0;i<positions.length;i+=3){minX=Math.min(minX,positions[i]);maxX=Math.max(maxX,positions[i]);minY=Math.min(minY,positions[i+1]);maxY=Math.max(maxY,positions[i+1]);minZ=Math.min(minZ,positions[i+2]);maxZ=Math.max(maxZ,positions[i+2]);}
+    const target=new THREE.Vector3((minX+maxX)/2,(minY+maxY)/2,(minZ+maxZ)/2);
+    const extent=Math.max(maxX-minX,maxY-minY,maxZ-minZ,0.01);
+    const direction=camera.position.clone().sub(controls.target).normalize();
+    if(direction.lengthSq()<1e-8)direction.set(1,1,1).normalize();
+    const distance=extent/(2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2)))*1.25;
+    camera.position.copy(target).addScaledVector(direction,distance);
+    camera.near=Math.max(0.0001,extent/10000);camera.far=Math.max(1000,extent*30);camera.updateProjectionMatrix();
+    controls.target.copy(target);controls.update();setMessage('OCCT Zoom Extents fitted the complete active model without changing its current view direction.');
   }
   function makeFeature(operation:OcctFeatureOperation,parameters:Record<string,number|string|boolean>,inputs:string[]=[]):OcctFeature {
     const now=new Date().toISOString();
@@ -142,7 +165,145 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     setShapeA(shape);setActive('a');
     setMessage('OpenCascade '+name+' created as a valid B-rep solid and saved into the drawing state.');
   }
+  function currentSheetMetalSpec() {
+    return {lengthM:sheetLengthM,widthM:sheetWidthM,thicknessM:sheetThicknessM,insideRadiusM:sheetInsideRadiusM,flangeHeightM:sheetFlangeHeightM,kFactor:sheetKFactor};
+  }
+  async function persistGeneratedSheetMetal(shape:ShapeHandle,label:string,spec:ReturnType<typeof currentSheetMetalSpec>,drawingSvg=technicalDrawingSvg) {
+    const inspected=await showShape(shape);
+    if(!inspected.valid||inspected.solidCount<1)throw new Error('OpenCascade rejected the generated sheet-metal solid; the previous model was retained.');
+    const feature=makeFeature('import-step',{stepData:await exportOcctStep(shape),sheetMetalOperation:label,...spec});
+    const nextDocument=appendOcctFeature(parametricDocument,feature);
+    featureModelIdsRef.current={a:feature.id,b:null};
+    setParametricDocument(nextDocument);setSelectedFeatureId(feature.id);setFeatureEditDraft({});
+    await persistModels(shape,null,'a',nextDocument,drawingSvg);
+    if(shapeA)await releaseOcctShape(shapeA);if(shapeB)await releaseOcctShape(shapeB);
+    setShapeA(shape);setShapeB(null);setActive('a');
+  }
+  async function createBaseFlange() {
+    const spec=currentSheetMetalSpec();
+    const shape=await createOcctSheetMetalBaseFlange(spec);
+    try{await persistGeneratedSheetMetal(shape,'BASE FLANGE',spec);}
+    catch(error){await releaseOcctShape(shape).catch(()=>undefined);throw error;}
+    setMessage('OpenCascade sheet-metal base flange created as a valid B-rep. Bend allowance: '+calculateSheetMetalBendAllowance(spec.thicknessM,spec.insideRadiusM,90,spec.kFactor).toFixed(5)+' m.');
+  }
+  async function createEdgeFlange() {
+    const source=activeShape();if(!source)throw new Error('Load or create a plate before adding an edge flange.');
+    const spec=currentSheetMetalSpec(),shape=await createOcctSheetMetalEdgeFlange(source,spec);
+    try{await persistGeneratedSheetMetal(shape,'EDGE FLANGE',spec);}
+    catch(error){await releaseOcctShape(shape).catch(()=>undefined);throw error;}
+    setMessage('OpenCascade edge flange and quarter-radius bend created and saved as a B-rep feature.');
+  }
+  async function unfoldSheetMetal() {
+    const spec=currentSheetMetalSpec(),shape=await createOcctSheetMetalFlatPattern(spec);
+    try{
+      const drawing=await renderOcctTechnicalDrawing(shape);
+      await persistGeneratedSheetMetal(shape,'FLAT PATTERN',spec,drawing);
+      const allowance=calculateSheetMetalBendAllowance(spec.thicknessM,spec.insideRadiusM,90,spec.kFactor);
+      setMessage('Flat pattern generated from the sheet-metal bend allowance. BA '+allowance.toFixed(5)+' m; flat length '+(spec.lengthM-(spec.insideRadiusM+spec.thicknessM)+spec.flangeHeightM+allowance).toFixed(5)+' m.');
+    }catch(error){await releaseOcctShape(shape).catch(()=>undefined);throw error;}
+  }
+  async function convertMeshToBrep() {
+    const source=activeShape();if(!source)throw new Error('Import or create a model before converting its mesh.');
+    const bytes=await exportOcctStl(source),converted=await importOcctStl(bytes);
+    try{
+      const inspected=await showShape(converted);
+      if(!inspected.valid||inspected.solidCount<1)throw new Error('STL mesh conversion did not produce a valid OCCT solid.');
+      const feature=makeFeature('import-step',{stepData:await exportOcctStep(converted),convertedFromMesh:true});
+      const nextDocument=appendOcctFeature(parametricDocument,feature);
+      featureModelIdsRef.current={a:feature.id,b:null};setParametricDocument(nextDocument);setSelectedFeatureId(feature.id);
+      await persistModels(converted,null,'a',nextDocument,technicalDrawingSvg);
+      if(shapeA)await releaseOcctShape(shapeA);if(shapeB)await releaseOcctShape(shapeB);
+      setShapeA(converted);setShapeB(null);setActive('a');
+      setMessage('Mesh tessellation converted through STL into a validated faceted OpenCascade B-rep solid.');
+    }catch(error){await releaseOcctShape(converted).catch(()=>undefined);throw error;}
+  }
+
+  async function setAssemblyExploded(explode:boolean) {
+    if(!parametricDocument.assembly.length)throw new Error('Insert at least one component into the OCCT assembly first.');
+    if(explode&&parametricDocument.assembly.length<2)throw new Error('Exploded view requires at least two assembly components.');
+    const original=explode
+      ? Object.fromEntries(parametricDocument.assembly.map(component=>[component.id,{...component.transform}]))
+      : (parametricDocument.assemblyRestTransforms??Object.fromEntries(parametricDocument.assembly.map(component=>[component.id,{...component.transform}])));
+    const base=explode?parametricDocument.assembly:parametricDocument.assembly.map(component=>({...component,transform:original[component.id]??component.transform}));
+    const world=resolveOcctAssemblyTransforms({...parametricDocument,assembly:base});
+    const roots=base.filter(component=>!component.parentId);
+    const center=roots.reduce((acc,component)=>{const t=world.get(component.id)??component.transform;acc.x+=t.tx;acc.y+=t.ty;acc.z+=t.tz;return acc;},{x:0,y:0,z:0});
+    if(roots.length){center.x/=roots.length;center.y/=roots.length;center.z/=roots.length;}
+    const moved=base.map((component,index)=>{
+      if(!explode||component.parentId)return component;
+      const t=world.get(component.id)??component.transform;
+      let dx=t.tx-center.x,dy=t.ty-center.y,dz=t.tz-center.z;
+      let magnitude=Math.hypot(dx,dy,dz);
+      if(magnitude<1e-8){dx=index%3===0?1:0;dy=index%3===1?1:0;dz=index%3===2?1:0;magnitude=1;}
+      const distance=explode?0.5:0;
+      return {...component,transform:{...component.transform,tx:component.transform.tx+dx/magnitude*distance,ty:component.transform.ty+dy/magnitude*distance,tz:component.transform.tz+dz/magnitude*distance}};
+    });
+    let nextDocument:OcctParametricDocument={...parametricDocument,revision:parametricDocument.revision+1,assembly:moved,assemblyExploded:explode,assemblyRestTransforms:explode?original:undefined};
+    const resolved=resolveOcctAssemblyTransforms(nextDocument);
+    const placedComponents:typeof moved=[];
+    for(const component of moved){
+      const transform=resolved.get(component.id);
+      if(!transform)throw new Error('Assembly transform could not be resolved for '+component.name+'.');
+      const rotation=makeFeature('rotate',{rxRad:transform.rx,ryRad:transform.ry,rzRad:transform.rz},[component.featureId]);
+      nextDocument=appendOcctFeature(nextDocument,rotation);
+      const translation=makeFeature('translate',{txM:transform.tx,tyM:transform.ty,tzM:transform.tz},[rotation.id]);
+      nextDocument=appendOcctFeature(nextDocument,translation);
+      placedComponents.push({...component,instanceFeatureId:translation.id});
+    }
+    nextDocument={...nextDocument,revision:nextDocument.revision+1,assembly:placedComponents};
+    const compound=makeFeature('compound',{},placedComponents.map(component=>component.instanceFeatureId!));
+    nextDocument=appendOcctFeature(nextDocument,compound);
+    const rebuilt=await rebuildOcctFeatureGraph(nextDocument),assemblyShape=rebuilt.get(compound.id);
+    if(!assemblyShape){await Promise.all([...rebuilt.values()].map(shape=>releaseOcctShape(shape)));throw new Error('OpenCascade did not rebuild the exploded assembly compound.');}
+    let drawing=technicalDrawingSvg;
+    try{
+      const checked=await showShape(assemblyShape);
+      if(!checked.valid||checked.solidCount<1)throw new Error('Exploded assembly failed OCCT solid validation.');
+      if(drawing)drawing=await renderOcctTechnicalDrawing(assemblyShape,{width:340,height:250,padding:18,deflectionMm:0.8});
+    }catch(error){await Promise.all([...rebuilt.values()].map(shape=>releaseOcctShape(shape)));throw error;}
+    await Promise.all([...rebuilt.values()].filter(shape=>shape!==assemblyShape).map(shape=>releaseOcctShape(shape)));
+    if(shapeA)await releaseOcctShape(shapeA);if(shapeB)await releaseOcctShape(shapeB);
+    featureModelIdsRef.current={a:compound.id,b:null};setShapeA(assemblyShape);setShapeB(null);setActive('a');
+    setParametricDocument(nextDocument);setSelectedFeatureId(compound.id);
+    await persistModels(assemblyShape,null,'a',nextDocument,drawing);
+    setMessage(explode?'OCCT exploded assembly view generated with persistent component transforms.':'OCCT assembly components returned to their saved, un-exploded positions.');
+  }
+  function exportAssemblyMotionStudy() {
+    if(!parametricDocument.assembly.length)throw new Error('Insert assembly components before generating a motion study.');
+    const components=parametricDocument.assembly,transforms=resolveOcctAssemblyTransforms(parametricDocument);
+    const movable=components.filter(component=>!component.fixed);
+    if(!movable.length)throw new Error('Motion Study requires at least one non-fixed component; fixed mates remain stationary.');
+    const roots=components.filter(component=>!component.parentId);
+    const center=roots.reduce((acc,component)=>{const t=transforms.get(component.id)??component.transform;acc.x+=t.tx;acc.y+=t.ty;acc.z+=t.tz;return acc;},{x:0,y:0,z:0});
+    if(roots.length){center.x/=roots.length;center.y/=roots.length;center.z/=roots.length;}
+    const rows=[['time_s','component_id','component_name','x_m','y_m','z_m','rx_rad','ry_rad','rz_rad']];
+    for(let frame=0;frame<=20;frame++){
+      const time=frame*0.25,progress=time<=2.5?time/2.5:(5-time)/2.5,eased=Math.max(0,Math.min(1,progress));
+      for(const component of components){
+        const t=transforms.get(component.id)??component.transform;
+        let dx=t.tx-center.x,dy=t.ty-center.y,dz=t.tz-center.z,length=Math.hypot(dx,dy,dz);
+        if(length<1e-8){dx=component.id.charCodeAt(component.id.length-1)%3===0?1:0;dy=component.id.charCodeAt(component.id.length-1)%3===1?1:0;dz=component.id.charCodeAt(component.id.length-1)%3===2?1:0;length=1;}
+        const distance=component.fixed?0:eased*0.5;
+        rows.push([time.toFixed(2),component.id,component.name,(t.tx+dx/length*distance).toFixed(6),(t.ty+dy/length*distance).toFixed(6),(t.tz+dz/length*distance).toFixed(6),t.rx.toFixed(6),t.ry.toFixed(6),t.rz.toFixed(6)]);
+      }
+    }
+    const csv=rows.map(row=>row.map(value=>'"'+String(value).replace(/"/g,'""')+'"').join(',')).join(String.fromCharCode(10));
+    const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+    const anchor=document.createElement('a');anchor.href=url;anchor.download='rayanaqua-occt-assembly-motion-study.csv';anchor.click();URL.revokeObjectURL(url);
+    setMessage('Exported a 5-second OCCT assembly motion-study trajectory with 21 sampled frames and fixed components held stationary.');
+  }
+
   async function executeCommand(name:string) {
+    if(name==='zoom-extents'){zoomModelExtents();return;}
+    if(name==='smooth-mesh'){const source=activeShape();if(!source)throw new Error('Load a model before smoothing its tessellation.');await showShape(source,0.001,0.035);setMessage('OCCT mesh tessellation smoothed with a finer angular deflection.');return;}
+    if(name==='refine-mesh'){const source=activeShape();if(!source)throw new Error('Load a model before refining its mesh.');await showShape(source,0.0005,0.02);setMessage('OCCT mesh refined at 0.5 mm project deflection and 0.02 rad angular deflection.');return;}
+    if(name==='crease'){setMeshCrease(value=>!value);setMessage('Mesh crease display toggled; the B-rep geometry is unchanged.');return;}
+    if(name==='convert-mesh'){await convertMeshToBrep();return;}
+    if(name==='explode-view'){await setAssemblyExploded(!parametricDocument.assemblyExploded);return;}
+    if(name==='motion-study'){exportAssemblyMotionStudy();return;}
+    if(name==='base-flange'){await createBaseFlange();return;}
+    if(name==='edge-flange'||name==='sheet-metal-bend'){await createEdgeFlange();return;}
+    if(name==='unfold'||name==='flat-pattern'){await unfoldSheetMetal();return;}
     if(['view-top','view-bottom','view-front','view-back','view-left','view-right','view-isometric'].includes(name)){setStandardView(name.slice(5) as 'top'|'bottom'|'front'|'back'|'left'|'right'|'isometric');return;}
     if(name==='export-step') { await downloadStep(); return; }
     if(name==='import-step') { stepFileRef.current?.click(); setMessage('Select a STEP file to import and validate as an OpenCascade B-rep solid.'); return; }
@@ -554,9 +715,9 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     geometry.setAttribute('position',new THREE.BufferAttribute(mesh.positions,3));
     geometry.setAttribute('normal',new THREE.BufferAttribute(mesh.normals,3));
     geometry.setIndex(new THREE.BufferAttribute(mesh.indices,1));geometry.computeBoundingSphere();
-    const material=new THREE.MeshStandardMaterial({color:'#238b82',metalness:0.12,roughness:0.55,side:THREE.DoubleSide});
+    const material=new THREE.MeshStandardMaterial({color:'#238b82',metalness:0.12,roughness:0.55,side:THREE.DoubleSide,flatShading:meshCrease});
     const rendered=new THREE.Mesh(geometry,material);scene.add(rendered);activeMeshRef.current=rendered;
-  },[mesh]);
+  },[mesh,meshCrease]);
   useEffect(()=>{
     let cancelled=false;
     setWaterMesh(null);
@@ -707,6 +868,19 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
       <button className="secondary-button" disabled={busy||!activeShape()||!Number.isFinite(variableFilletStartM)||variableFilletStartM<=0||!Number.isFinite(variableFilletEndM)||variableFilletEndM<=0} onClick={()=>void run(()=>executeCommand('variable-fillet'))}>Variable Fillet</button>
       <label style={{display:'grid',gap:3,fontSize:10}}>Chamfer angle (°)<input aria-label="Chamfer angle" type="number" min="0.001" max="89.999" step="any" value={chamferAngleDeg} onChange={event=>setChamferAngleDeg(Number(event.target.value))} style={{width:100}}/></label>
       <button className="secondary-button" disabled={busy||!activeShape()||!Number.isFinite(chamferAngleDeg)||chamferAngleDeg<=0||chamferAngleDeg>=90} onClick={()=>void run(()=>executeCommand('chamfer-angle'))}>Chamfer by Angle</button>
+      <label style={{display:'grid',gap:3,fontSize:10}}>Sheet length (m)<input aria-label="Sheet length" type="number" min="0.001" step="any" value={sheetLengthM} onChange={event=>setSheetLengthM(Number(event.target.value))} style={{width:100}}/></label>
+      <label style={{display:'grid',gap:3,fontSize:10}}>Sheet width (m)<input aria-label="Sheet width" type="number" min="0.001" step="any" value={sheetWidthM} onChange={event=>setSheetWidthM(Number(event.target.value))} style={{width:100}}/></label>
+      <label style={{display:'grid',gap:3,fontSize:10}}>Thickness (m)<input aria-label="Sheet thickness" type="number" min="0.0001" step="any" value={sheetThicknessM} onChange={event=>setSheetThicknessM(Number(event.target.value))} style={{width:100}}/></label>
+      <label style={{display:'grid',gap:3,fontSize:10}}>Inside radius (m)<input aria-label="Sheet inside radius" type="number" min="0.0001" step="any" value={sheetInsideRadiusM} onChange={event=>setSheetInsideRadiusM(Number(event.target.value))} style={{width:100}}/></label>
+      <label style={{display:'grid',gap:3,fontSize:10}}>Flange height (m)<input aria-label="Sheet flange height" type="number" min="0.001" step="any" value={sheetFlangeHeightM} onChange={event=>setSheetFlangeHeightM(Number(event.target.value))} style={{width:100}}/></label>
+      <label style={{display:'grid',gap:3,fontSize:10}}>K-factor<input aria-label="Sheet K factor" type="number" min="0" max="1" step="0.01" value={sheetKFactor} onChange={event=>setSheetKFactor(Number(event.target.value))} style={{width:90}}/></label>
+      <button className="secondary-button" disabled={busy||![sheetLengthM,sheetWidthM,sheetThicknessM,sheetInsideRadiusM,sheetFlangeHeightM,sheetKFactor].every(Number.isFinite)} onClick={()=>void run(createBaseFlange)}>Base Flange · OCCT</button>
+      <button className="secondary-button" disabled={busy||!activeShape()} onClick={()=>void run(createEdgeFlange)}>Edge Flange / Bend · OCCT</button>
+      <button className="secondary-button" disabled={busy} onClick={()=>void run(unfoldSheetMetal)}>Unfold / Flat Pattern</button>
+      <button className="secondary-button" disabled={busy||!activeShape()} onClick={()=>void run(()=>executeCommand('smooth-mesh'))}>Smooth Mesh</button>
+      <button className="secondary-button" disabled={busy||!activeShape()} onClick={()=>void run(()=>executeCommand('refine-mesh'))}>Refine Mesh</button>
+      <button className="secondary-button" disabled={busy||!activeShape()} onClick={()=>void run(()=>executeCommand('crease'))}>{meshCrease?'Disable Crease':'Crease'}</button>
+      <button className="secondary-button" disabled={busy||!activeShape()} onClick={()=>void run(()=>executeCommand('convert-mesh'))}>Convert Mesh to B-rep</button>
       <button className="secondary-button" disabled={busy||!activeShape()||!info?.valid} onClick={()=>void downloadStep()}>Export STEP</button>
       <button className="secondary-button" disabled={busy||!activeShape()||!info?.valid} onClick={()=>void downloadStl()}>Export STL</button>
       <label className="secondary-button" style={{cursor:'pointer'}}>Import STL<input ref={stlFileRef} type="file" accept=".stl,model/stl,application/sla" hidden disabled={busy} onChange={event=>{void importStlFile(event.target.files?.[0]);event.currentTarget.value='';}}/></label>
@@ -733,6 +907,8 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
         <label style={{display:'grid',gap:3,fontSize:10}}>Assembly parent<select aria-label="Assembly parent" value={assemblyParentId} onChange={event=>setAssemblyParentId(event.target.value)} style={{minWidth:140}}><option value="">Root component</option>{parametricDocument.assembly.map(component=><option key={component.id} value={component.id}>{component.name}</option>)}</select></label>
         <button className="secondary-button" disabled={busy||!selectedFeatureId} onClick={()=>void run(addSelectedFeatureToAssembly)}>Add selected feature to assembly ({parametricDocument.assembly.length})</button>
         <button className="secondary-button" disabled={busy||!selectedFeatureId||!assemblyParentId} onClick={()=>void run(()=>addSelectedFeatureToAssembly(true))}>Mate selected feature to parent</button>
+      <button className="secondary-button" disabled={busy||parametricDocument.assembly.length<2} onClick={()=>void run(()=>setAssemblyExploded(!parametricDocument.assemblyExploded))}>{parametricDocument.assemblyExploded?'Reassemble':'Explode View'}</button>
+      <button className="secondary-button" disabled={busy||!parametricDocument.assembly.some(component=>!component.fixed)} onClick={exportAssemblyMotionStudy}>Motion Study CSV</button>
         <button className="secondary-button" disabled={busy||!parametricDocument.assembly.length} onClick={()=>exportAssemblyBom()}>Export assembly BOM</button>
       </div>}
     </div>

@@ -27,6 +27,7 @@ export type OcctAssemblyComponent = Readonly<{
 export type OcctParametricDocument = Readonly<{
   schemaVersion:1; revision:number; features:OcctFeature[]; constraints:OcctModelConstraint[];
   assembly:OcctAssemblyComponent[]; activeFeatureId:string|null;
+  assemblyExploded?:boolean; assemblyRestTransforms?:Record<string,OcctAssemblyTransform>;
 }>;
 export type OcctModelIssue = Readonly<{code:string;message:string;entityId?:string}>;
 const finite=(value:unknown):value is number=>typeof value==='number'&&Number.isFinite(value);

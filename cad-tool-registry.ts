@@ -6257,7 +6257,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "View",
     "group": "Sheet Metal",
-    "action": "water-bend",
+    "action": "open-view",
     "keywords": [
       "sm",
       "bend",

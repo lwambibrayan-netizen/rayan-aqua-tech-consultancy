@@ -940,6 +940,18 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         else if(value){const tool=findCadTool(value);if(tool)executeCadAction(tool.action,tool.label);else setMessage('Command "'+typed+'" is not registered in the active CAD command set.');}
         return;
       }
+      if (data.type === 'AQUACAD_IMPORT_REQUEST') {
+        const format=String(data.format||'DXF').toUpperCase();
+        if(format==='STEP'||format==='STL'){
+          setWorkspace('3D Modeling');setRibbonTab('3D Tools');setView('3d');
+          setOcctCommandRequest({name:format.toLowerCase()==='step'?'import-step':'import-stl',token:++occtCommandCounter.current});
+        }else if(format==='SVG')svgFileRef.current?.click();
+        else if(format==='PDF')pdfFileRef.current?.click();
+        else if(format==='IGES')igesFileRef.current?.click();
+        else if(format==='DXF')fileRef.current?.click();
+        else setMessage(format+' import is not available in this drawing workspace; no substitute file was loaded.');
+        return;
+      }
       if (data.type === 'AQUACAD_EXIT') {
         onExitWorkspace?.();
         return;
@@ -2575,7 +2587,11 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         else if(operation.includes('image')){
           const sheetSvg=exportSheetSvg(false,drafting.sheet,true) as string,url=URL.createObjectURL(new Blob([sheetSvg],{type:'image/svg+xml'})),image=new Image();
           image.onload=()=>{const dimensions=sheetDimensionsMm(drafting.sheet),canvas=document.createElement('canvas');canvas.width=2400;canvas.height=Math.round(2400*dimensions.heightMm/dimensions.widthMm);const context=canvas.getContext('2d');if(!context){URL.revokeObjectURL(url);setMessage('Image export failed: canvas context unavailable.');return;}context.fillStyle='#ffffff';context.fillRect(0,0,canvas.width,canvas.height);context.drawImage(image,0,0,canvas.width,canvas.height);canvas.toBlob(blob=>{URL.revokeObjectURL(url);if(!blob){setMessage('Image export failed to encode PNG.');return;}const pngUrl=URL.createObjectURL(blob),anchor=document.createElement('a');anchor.href=pngUrl;anchor.download='rayanaqua-drawing.png';anchor.click();URL.revokeObjectURL(pngUrl);setMessage('Exported the current drawing sheet as a 2400-pixel-wide PNG image.');},'image/png');};image.onerror=()=>{URL.revokeObjectURL(url);setMessage('Image export failed to render the SVG sheet.');};image.src=url;
-        } else if(operation.includes('iges')){try{const entities=[...shapes,...waterCad.components.filter(c=>c.geometry.length>1).map(c=>({id:'water-'+c.id,type:'polyline' as const,points:c.geometry.map(p=>({x:p.x,y:p.y})),layer:'WATER_NETWORK'}))];downloadWaterFile('rayanaqua-drawing.igs',exportIgesWireframe(entities),'application/iges');setMessage('Exported planar IGES wireframe geometry. 3D solids, surfaces, elevations and unit metadata are not represented by this lightweight exporter.');}catch(error){setMessage(error instanceof Error?error.message:'IGES export failed.');}}
+        } else if(operation.includes('publish')||operation.includes('batch plot')||operation.includes('sheet set publish')){setView('2d');v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_OCCT_COMMAND',text:'PUBLISH'},window.location.origin);setMessage('Publishing the active OCCT paper layout through the PDF plot pipeline.');}
+        else if(operation.includes('plot style')||operation.includes('plotter manager')){setView('2d');v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_OCCT_COMMAND',text:'PLOT'},window.location.origin);setMessage('Opening the OCCT plot settings workflow.');}
+        else if(operation.includes('imprint')){setView('2d');v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_OCCT_COMMAND',text:'IMPRINT'},window.location.origin);setMessage('Imprinting selected 2D OCCT entities at their shared intersections.');}
+        else if(operation.includes('3d print')){setWorkspace('3D Modeling');setRibbonTab('3D Tools');setView('3d');setOcctCommandRequest({name:'export-stl',token:++occtCommandCounter.current});}
+        else if(operation.includes('iges')){try{const entities=[...shapes,...waterCad.components.filter(c=>c.geometry.length>1).map(c=>({id:'water-'+c.id,type:'polyline' as const,points:c.geometry.map(p=>({x:p.x,y:p.y})),layer:'WATER_NETWORK'}))];downloadWaterFile('rayanaqua-drawing.igs',exportIgesWireframe(entities),'application/iges');setMessage('Exported planar IGES wireframe geometry. 3D solids, surfaces, elevations and unit metadata are not represented by this lightweight exporter.');}catch(error){setMessage(error instanceof Error?error.message:'IGES export failed.');}}
         else if(operation.includes('dxf'))downloadDxf();
         else if(operation.includes('step')){setWorkspace('3D Modeling');setRibbonTab('3D Tools');setView('3d');setOcctCommandRequest({name:'export-step',token:++occtCommandCounter.current});}
          else if(operation.includes('stl')){setWorkspace('3D Modeling');setRibbonTab('3D Tools');setView('3d');setOcctCommandRequest({name:'export-stl',token:++occtCommandCounter.current});}
@@ -2595,8 +2611,8 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         catch (error) { setMessage(error instanceof Error ? error.message : 'Isometric export failed.'); }
         break;
       case 'export-boq': downloadWaterBoq(); break;
-      case 'clash-check': if(view==='3d'){setRibbonTab('3D Modeling');setOcctCommandRequest({name:'interfere',token:++occtCommandCounter.current});setMessage('Checking the two loaded OCCT B-rep operands for common volume.');}else{setRibbonTab('Aqua');runPipeClashCheck();} break;
-      case 'drawing-audit': setRibbonTab('Manage'); runEngineeringAudit(); break;
+      case 'clash-check': if(view==='3d'){setRibbonTab('3D Modeling');setOcctCommandRequest({name:'interfere',token:++occtCommandCounter.current});setMessage('Checking the two loaded OCCT B-rep operands for common volume.');}else{setRibbonTab('Analyze');setOcctCommandRequest({name:'clash',token:++occtCommandCounter.current});setMessage('Running 2D clash detection inside the OCCT drawing engine.');} break;
+      case 'drawing-audit': setRibbonTab('Manage'); setView('2d'); setOcctCommandRequest({name:'audit',token:++occtCommandCounter.current}); setMessage('Running the OCCT drawing audit against geometry, layers, annotations and constraints.'); break;
       case 'open-modify': {
         setRibbonTab('Home');
         const operation = toolLabel.trim().toUpperCase();
@@ -2855,6 +2871,17 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
       }
       case 'open-view': {
         const operation = toolLabel.trim().toLowerCase();
+        const native3DCommand:Record<string,string>={
+          'smooth mesh':'smooth-mesh','refine mesh':'refine-mesh','crease':'crease','convert mesh':'convert-mesh',
+          'base flange':'base-flange','edge flange':'edge-flange','bend':'sheet-metal-bend','unfold':'unfold','flat pattern':'flat-pattern',
+          'insert component':'insert-component','mate':'mate','explode view':'explode-view','motion study':'motion-study','bom':'bom',
+        };
+        if(native3DCommand[operation]){
+          setRibbonTab('3D Modeling');setView('3d');
+          setOcctCommandRequest({name:native3DCommand[operation],token:++occtCommandCounter.current});
+          setMessage('Running '+toolLabel+' through the active OpenCascade workbench.');
+          return;
+        }
         const standardView = operation.match(/^(top|bottom|front|back|left|right|isometric)(?: view)?$/);
         if(standardView){
           setRibbonTab('3D Modeling');setView('3d');
@@ -2863,8 +2890,8 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         }
         if(operation==='zoom extents'||operation==='zoom all'){
           setRibbonTab('3D Modeling');setView('3d');
-          setOcctCommandRequest({name:'view-isometric',token:++occtCommandCounter.current});
-          setMessage('Fitted the active OCCT model in an isometric view.');
+          setOcctCommandRequest({name:'zoom-extents',token:++occtCommandCounter.current});
+          setMessage('Fitted the active OCCT model while preserving the current camera direction.');
           return;
         }
         const primitive = operation.match(/\b(box|cube|cylinder|sphere|cone|torus|ellipsoid|pyramid|wedge)\b/);

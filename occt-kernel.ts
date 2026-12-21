@@ -10,7 +10,7 @@ import type { WaterCadDocument, WaterCadComponent, WaterPoint } from './water-ca
 
 /** OCCT uses millimetres internally; the AquaCAD project model uses metres. */
 export const OCCT_INTERNAL_UNITS_PER_METRE = 1000;
-const toKernelLength=(metres:number)=>metres*OCCT_INTERNAL_UNITS_PER_METRE;
+export const toKernelLength=(metres:number)=>metres*OCCT_INTERNAL_UNITS_PER_METRE;
 const toProjectLength=(millimetres:number)=>millimetres/OCCT_INTERNAL_UNITS_PER_METRE;
 
 export type KernelShapeInfo = Readonly<{

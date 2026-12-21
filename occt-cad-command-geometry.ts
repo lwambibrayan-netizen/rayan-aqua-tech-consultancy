@@ -269,18 +269,6 @@ export function buildAquaCadCommandGeometry(
       if(!Number.isFinite(width)||Math.abs(width)<=1e-9)throw new Error('Rectangle width must be a non-zero finite distance.');
       return [make(id(), 'rect', [corner, { x: corner.x + length, y: corner.y + width }], layer, { closed: true })];
     }
-    case 'multiline': {
-      const start=point(values.start,'Multiline start'),end=point(values.end,'Multiline end'),spacing=number(values.spacing,'Multiline spacing');
-      const count=Number(values.count),dx=end.x-start.x,dy=end.y-start.y,length=Math.hypot(dx,dy);
-      if(length<=1e-9)throw new Error('MLINE start and end points must be distinct.');
-      if(!Number.isInteger(count)||count<2||count>32)throw new Error('MLINE count must be an integer from 2 to 32.');
-      const nx=-dy/length,ny=dx/length;
-      return Array.from({length:count},(_,index)=>{
-        const offset=(index-(count-1)/2)*spacing;
-        const a={x:start.x+nx*offset,y:start.y+ny*offset},b={x:end.x+nx*offset,y:end.y+ny*offset};
-        return make(id(),'line',[a,b],layer);
-      });
-    }
     case 'donut': {
       const center=point(values.center,'Donut centre'),inner=number(values.inner,'Donut inner diameter')/2,outer=number(values.outer,'Donut outer diameter')/2;
       if(inner>=outer)throw new Error('DONUT outer diameter must be greater than its inner diameter.');
