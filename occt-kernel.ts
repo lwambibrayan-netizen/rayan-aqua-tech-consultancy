@@ -125,6 +125,16 @@ export async function inspectOcctShape(shape:ShapeHandle):Promise<KernelShapeInf
 export async function copyOcctShape(shape:ShapeHandle):Promise<ShapeHandle> {
   return (await getOcctWorker()).kernel.copy(shape);
 }
+export async function copyOcctFaces(shape:ShapeHandle,faceIndices:number[]):Promise<ShapeHandle> {
+  const worker=await getOcctWorker(),{all,selected}=await selectOcctSubShapes(shape,'face',faceIndices),copies:ShapeHandle[]=[];
+  try{
+    for(const face of selected)copies.push(await worker.kernel.copy(face));
+    if(!copies.length)throw new Error('Copy Faces requires at least one selected face.');
+    return await worker.kernel.makeCompound(copies);
+  }finally{
+    await Promise.all([...all,...copies].map(item=>releaseOcctShape(item).catch(()=>undefined)));
+  }
+}
 export async function alignOcctShapeToOrigin(shape:ShapeHandle):Promise<ShapeHandle> {
   const worker=await getOcctWorker(),bounds=await worker.kernel.getBoundingBox(shape);
   const center={x:(bounds.xmin+bounds.xmax)/2,y:(bounds.ymin+bounds.ymax)/2,z:(bounds.zmin+bounds.zmax)/2};
