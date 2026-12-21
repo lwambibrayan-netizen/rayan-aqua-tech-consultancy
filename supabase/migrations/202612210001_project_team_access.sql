@@ -36,6 +36,7 @@ grant select on public.project_members to authenticated;
 grant all on public.project_members to service_role;
 grant execute on function public.project_access_role(uuid) to authenticated;
 grant execute on function public.project_is_owner(uuid) to authenticated;
+grant execute on function public.project_owner_user_id(uuid) to authenticated;
 grant execute on function public.project_can_edit(uuid) to authenticated;
 
 
@@ -52,9 +53,14 @@ as $$
 $$;
 create or replace function public.project_is_owner(p_project_id uuid)
 returns boolean language sql stable security definer set search_path = public, auth
-as $$
+as $
   select exists (select 1 from public.projects p where p.id = p_project_id and p.user_id = auth.uid());
-$$;
+$;
+create or replace function public.project_owner_user_id(p_project_id uuid)
+returns uuid language sql stable security definer set search_path = public, auth
+as $
+  select p.user_id from public.projects p where p.id = p_project_id;
+$;
 create or replace function public.project_can_edit(p_project_id uuid)
 returns boolean language sql stable security definer set search_path = public, auth
 as $$
@@ -80,7 +86,7 @@ create policy "owners create projects" on public.projects
 for insert to authenticated with check (user_id = (select auth.uid()));
 create policy "editors update projects" on public.projects
 for update to authenticated using (public.project_can_edit(id))
-with check (public.project_can_edit(id));
+with check (public.project_can_edit(id) and user_id = public.project_owner_user_id(id));
 create policy "owners delete projects" on public.projects
 for delete to authenticated using (public.project_is_owner(id));
 
