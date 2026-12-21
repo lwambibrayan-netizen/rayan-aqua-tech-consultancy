@@ -19,7 +19,7 @@ export function calculateIrrigation(input:IrrigationInputs):IrrigationResults {
  const efficiency=Math.min(100,Math.max(1,positive(input.applicationEfficiencyPct)))/100;
  const depletion=Math.min(100,Math.max(0,positive(input.allowableDepletionPct)))/100;
  const etc=eto*kc, daily=Math.max(0,etc-positive(input.effectiveRainMmDay));
- const netDepth=positive(input.availableWaterMmPerM)*positive(input.rootDepthM)*1000*depletion;
+ const netDepth=positive(input.availableWaterMmPerM)*positive(input.rootDepthM)*depletion;
  const interval=daily>0?netDepth/daily:Infinity;
  const grossDepth=netDepth/efficiency;
  const grossVolume=daily*area*10/efficiency;
