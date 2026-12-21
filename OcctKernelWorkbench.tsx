@@ -77,6 +77,22 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     finally{setBusy(false);}
   }
   function activeShape():ShapeHandle|null{return active==='a'?shapeA:shapeB;}
+
+  function setStandardView(name:'top'|'bottom'|'front'|'back'|'left'|'right'|'isometric') {
+    const camera=cameraRef.current,controls=controlsRef.current;
+    if(!camera||!controls)throw new Error('The OCCT 3D viewport is not ready.');
+    const positions=mesh?.positions;
+    let minX=Infinity,minY=Infinity,minZ=Infinity,maxX=-Infinity,maxY=-Infinity,maxZ=-Infinity;
+    if(positions&&positions.length>=3){for(let i=0;i<positions.length;i+=3){minX=Math.min(minX,positions[i]);maxX=Math.max(maxX,positions[i]);minY=Math.min(minY,positions[i+1]);maxY=Math.max(maxY,positions[i+1]);minZ=Math.min(minZ,positions[i+2]);maxZ=Math.max(maxZ,positions[i+2]);}}
+    const target=positions&&positions.length>=3?new THREE.Vector3((minX+maxX)/2,(minY+maxY)/2,(minZ+maxZ)/2):controls.target.clone();
+    const extent=positions&&positions.length>=3?Math.max(maxX-minX,maxY-minY,maxZ-minZ,0.25):2;
+    const distance=extent/Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*0.72;
+    const directions:Record<typeof name,THREE.Vector3>={top:new THREE.Vector3(0,1,0),bottom:new THREE.Vector3(0,-1,0),front:new THREE.Vector3(0,0,1),back:new THREE.Vector3(0,0,-1),left:new THREE.Vector3(-1,0,0),right:new THREE.Vector3(1,0,0),isometric:new THREE.Vector3(1,1,1).normalize()};
+    camera.position.copy(target).addScaledVector(directions[name],distance);
+    camera.up.set(0,name==='top'||name==='bottom'?0:1,name==='top'?-1:name==='bottom'?1:0);
+    camera.lookAt(target);camera.near=Math.max(0.001,extent/10000);camera.far=Math.max(10000,extent*20);camera.updateProjectionMatrix();
+    controls.target.copy(target);controls.update();setMessage('OCCT standard '+name.toUpperCase()+' view applied to the active B-rep model.');
+  }
   function makeFeature(operation:OcctFeatureOperation,parameters:Record<string,number|string|boolean>,inputs:string[]=[]):OcctFeature {
     const now=new Date().toISOString();
     return {id:'OCCT-FEATURE-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),name:operation.replace(/-/g,' ').toUpperCase(),operation,inputs,parameters,createdAt:now,updatedAt:now};
@@ -127,6 +143,7 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     setMessage('OpenCascade '+name+' created as a valid B-rep solid and saved into the drawing state.');
   }
   async function executeCommand(name:string) {
+    if(['view-top','view-bottom','view-front','view-back','view-left','view-right','view-isometric'].includes(name)){setStandardView(name.slice(5) as 'top'|'bottom'|'front'|'back'|'left'|'right'|'isometric');return;}
     if(name==='export-step') { await downloadStep(); return; }
     if(name==='import-step') { stepFileRef.current?.click(); setMessage('Select a STEP file to import and validate as an OpenCascade B-rep solid.'); return; }
     if(name==='export-stl') { await downloadStl(); return; }
