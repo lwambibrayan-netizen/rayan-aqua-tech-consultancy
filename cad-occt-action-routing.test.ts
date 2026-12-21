@@ -15,7 +15,7 @@ describe('OCCT CAD action routing', () => {
     ['draw-spline','Spline','SPL'],
     ['draw-spline','Spline: Control Vertices','SPL-CV'],
     ['draw-rectangle','Rectangle','RECTANG'],
-    ['draw-ellipse','Ellipse','EL'],
+    ['draw-ellipse','Ellipse','ELLIPSE'],
     ['draw-ellipse','Ellipse: Center','ELLIPSE-CENTER'],
     ['draw-ellipse','Ellipse: Elliptical Arc','ELLIPSE-ARC'],
     ['draw-arc','Arc','ARC'],
