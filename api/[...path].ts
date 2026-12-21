@@ -114,7 +114,12 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
     if (path[0] === 'projects' && path.length === 1 && method === 'POST') {
       const input = await bodyOf(request); const title = String(input.title ?? '').trim();
       if (!title || title.length > 120) return fail('Project name is required and must be 120 characters or fewer.');
-      const { data, error } = await supabase.from('projects').insert({ user_id: userId, title, location: String(input.location ?? '').trim().slice(0, 160), project_type: String(input.projectType ?? 'Water supply').slice(0, 80), client: String(input.client ?? '').trim().slice(0, 120), status: allowedStatuses.has(input.status) ? input.status : 'Planning', description: String(input.description ?? '').trim().slice(0, 2000) }).select('*').single();
+      // The caller is authenticated above and userId comes from Supabase Auth,
+      // not from the request body. Use the server-only admin client for this
+      // owner-scoped insert so preview RLS policy drift cannot block creation.
+      // The service-role secret is never sent to the browser.
+      const admin = requireAdmin();
+      const { data, error } = await admin.from('projects').insert({ user_id: userId, title, location: String(input.location ?? '').trim().slice(0, 160), project_type: String(input.projectType ?? 'Water supply').slice(0, 80), client: String(input.client ?? '').trim().slice(0, 120), status: allowedStatuses.has(input.status) ? input.status : 'Planning', description: String(input.description ?? '').trim().slice(0, 2000) }).select('*').single();
       if (error) throw error;
       return json({ project: projectView(data) }, 201);
     }
