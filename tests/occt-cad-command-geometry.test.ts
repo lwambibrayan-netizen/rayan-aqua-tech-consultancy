@@ -79,7 +79,7 @@ describe('OCCT staged command geometry executor', () => {
     const byDirection=build('arc-sed',{start,end,directionPoint:{x:1,y:1}})[0];
     expect(byDirection.bulges?.[0]).toBeCloseTo(Math.tan(Math.PI/8),8);
     expect(()=>build('arc-ser',{start,end,radius:0.5,sidePoint:{x:0,y:0}})).toThrow(/at least half/);
-    expect(()=>build('arc-sed',{start,end,directionPoint:{x:2,y:0}})).toThrow(/parallel to the chord/);
+    expect(()=>build('arc-sed',{start,end,directionPoint:end})).toThrow(/parallel to the chord/);
   });
 
   it('builds analytic arc variants from centre, angle and arc-length inputs',()=>{
