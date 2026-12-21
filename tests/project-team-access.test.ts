@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+describe('project team access controls', () => {
+  const api = () => readFileSync(resolve(process.cwd(), 'api/[...path].ts'), 'utf8');
+  const migration = () => readFileSync(resolve(process.cwd(), 'supabase/migrations/202612210001_project_team_access.sql'), 'utf8');
+  const panel = () => readFileSync(resolve(process.cwd(), 'ProjectTeamPanel.tsx'), 'utf8');
+
+  it('caps each project at five people including its owner, including pending and disabled seats', () => {
+    const sql = migration();
+    expect(sql).toContain('project_members_limit_before_insert');
+    expect(sql).toContain('v_count >= 4');
+    expect(sql).toContain("status text not null default 'invited'");
+    expect(api()).toContain('count ?? 0) >= 4');
+  });
+
+  it('requires a verified owner and a server-only service role for invitations and membership administration', () => {
+    const source = api();
+    expect(source).toContain("accessRole !== 'owner'");
+    expect(source).toContain('SUPABASE_SERVICE_ROLE_KEY');
+    expect(source).toContain('inviteUserByEmail');
+    expect(source).toContain('Only the project owner can manage team members.');
+    expect(source).not.toContain('password: input.password');
+  });
+
+  it('enforces viewer and editor permissions in the database, not only in the interface', () => {
+    const sql = migration();
+    expect(sql).toContain('public.project_can_edit(project_id)');
+    expect(sql).toContain('project members read documents');
+    expect(sql).toContain('editors update documents');
+    expect(sql).toContain('editors insert GIS drafts');
+    expect(sql).toContain('editors update projects');
+    expect(api()).toContain('View-only members cannot modify project documents.');
+    expect(api()).toContain('View-only members cannot run GIS processing jobs.');
+  });
+
+  it('supports disabled access, re-enabling and membership deletion without deleting the user account', () => {
+    const source = api();
+    expect(source).toContain("input.status === 'disabled'");
+    expect(source).toContain("input.status === 'active'");
+    expect(source).toContain("admin.from('project_members').delete()");
+    expect(panel()).toContain("member.status==='disabled'?'active':'disabled'");
+  });
+
+  it('keeps project invitations and membership changes on the project team screen', () => {
+    const app = readFileSync(resolve(process.cwd(), 'App.tsx'), 'utf8');
+    expect(app).toContain("section === 'Team & access'");
+    expect(app).toContain('ProjectTeamPanel');
+    expect(panel()).toContain('View only');
+    expect(panel()).toContain('Editor');
+    expect(panel()).toContain('Maximum five people');
+  });
+});
