@@ -458,9 +458,12 @@ function App() {
           }
         }
       }
-      const documentData = kind === 'calculations'
-        ? { ...(calculationDoc?.data ?? {}), ...(data as any) }
-        : data;
+      let documentData: unknown = data;
+      if (kind === 'calculations') {
+        const latest = await api.get('/api/projects/' + activeProject.id + '/docs/calculations');
+        const latestData = latest.data.document?.data ?? calculationDoc?.data ?? {};
+        documentData = { ...latestData, ...(data as any) };
+      }
       const response = await api.post(
         '/api/projects/' + activeProject.id + '/docs/' + kind,
         { data: documentData }
