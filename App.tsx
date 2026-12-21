@@ -61,6 +61,7 @@ type Project = {
   description: string;
   createdAt: string;
   updatedAt: string;
+  accessRole?: 'owner' | 'editor' | 'viewer';
 };
 type Section =
   | 'Overview'
@@ -1040,6 +1041,8 @@ function App() {
               </div>
               {activeProject ? <>
                 <div className="active-project-strip"><span><FolderKanban size={17} /> {activeProject.title} · {activeProject.location || 'Location not set'}</span><span className="status-pill">{activeProject.status}</span></div>
+                {activeProject.accessRole === 'viewer' && <div className="alert info" role="status"><Eye size={16}/> View-only access: you can inspect and export project information, but changes cannot be saved.</div>}
+                {activeProject.accessRole === 'editor' && <div className="alert info" role="status"><Pencil size={16}/> Editor access: you can edit engineering work and save project changes.</div>}
                 <div className="tools-grid project-launch-grid">
                   <ToolCard icon={<Sprout size={23} />} title="AquaIrrigation design workspace" text="Open the dedicated irrigation engineering workspace for crop water demand, irrigation hydraulics, field zones and scheduling." status={calculationDoc?.data?.irrigation ? 'Saved irrigation design · v' + calculationDoc.version : 'Open irrigation workspace'} onClick={() => openSection('Irrigation workspace')} />
                   <ToolCard icon={<MapPinned size={21} />} title="Saved GIS draft" text={gisDoc ? 'Open and continue editing this project’s saved geographic network.' : 'Open GIS to create and save this project’s first network draft.'} status={gisDoc ? 'Saved version ' + gisDoc.version : 'GIS draft needed'} onClick={() => openSection('GIS workspace')} />
