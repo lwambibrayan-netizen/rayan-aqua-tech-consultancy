@@ -19,7 +19,7 @@ create unique index if not exists project_members_project_email_lower_uidx
 
 create or replace function public.enforce_project_member_limit()
 returns trigger language plpgsql security definer set search_path = ''
-as $
+as $$
 declare v_count integer;
 begin
   perform pg_advisory_xact_lock(hashtextextended(new.project_id::text, 0));
@@ -27,7 +27,7 @@ begin
   if v_count >= 4 then raise exception 'A project can have no more than five people including its owner.'; end if;
   return new;
 end;
-$;
+$$;
 drop trigger if exists project_member_limit_before_insert on public.project_members;
 create trigger project_member_limit_before_insert
 before insert on public.project_members
@@ -53,14 +53,14 @@ as $$
 $$;
 create or replace function public.project_is_owner(p_project_id uuid)
 returns boolean language sql stable security definer set search_path = public, auth
-as $
+as $$
   select exists (select 1 from public.projects p where p.id = p_project_id and p.user_id = auth.uid());
-$;
+$$;
 create or replace function public.project_owner_user_id(p_project_id uuid)
 returns uuid language sql stable security definer set search_path = public, auth
-as $
+as $$
   select p.user_id from public.projects p where p.id = p_project_id;
-$;
+$$;
 create or replace function public.project_can_edit(p_project_id uuid)
 returns boolean language sql stable security definer set search_path = public, auth
 as $$
