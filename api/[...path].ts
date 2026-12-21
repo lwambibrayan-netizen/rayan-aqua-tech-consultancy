@@ -156,7 +156,7 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
           if (!invitedUser?.id) return fail('Supabase did not return an invited account.', 502);
           const { data: member, error } = await admin.from('project_members').insert({
             project_id: projectId, invited_email: email, user_id: invitedUser.id,
-            role, status: 'invited', invited_by: userId
+            role, status: inviteError ? 'active' : 'invited', invited_by: userId
           }).select('id,invited_email,user_id,role,status,created_at').single();
           if (error) throw error;
           return json({ member, limit: 5, invitationSent: !inviteError }, 201);
@@ -263,12 +263,13 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
         if (!draft || draft.data?.__gisStorage !== 'chunked-v1' || draft.data?.revisionId !== revisionId) return fail('GIS draft revision not found.', 404);
         const { data: chunks, error: chunkError } = await supabase.from('gis_draft_chunks')
           .select('chunk_index, payload').eq('draft_id', draftId).eq('revision_id', revisionId)
-          .eq('project_id', projectId).eq('user_id', userId)
+          .eq('project_id', projectId)
           .order('chunk_index', { ascending: true }).range(offset, offset + limit - 1);
         if (chunkError) throw chunkError;
         return json({ chunks: chunks ?? [], chunkCount: draft.data.chunkCount, totalBytes: draft.data.totalBytes, revisionId });
       }
       if (path[2] === 'gis-drafts' && path[3] && path.length === 5 && path[4] === 'chunks' && method === 'PUT') {
+        if (accessRole === 'viewer') return fail('View-only members cannot upload GIS draft chunks.', 403);
         const draftId = path[3];
         const input = await bodyOf(request);
         const revisionId = String(input.revisionId || '');
@@ -283,6 +284,7 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
         return json({ accepted: true, chunkIndex, chunkCount });
       }
       if (path[2] === 'gis-drafts' && path[3] && path.length === 5 && path[4] === 'complete' && method === 'POST') {
+        if (accessRole === 'viewer') return fail('View-only members cannot complete GIS draft uploads.', 403);
         const draftId = path[3];
         const input = await bodyOf(request);
         const revisionId = String(input.revisionId || '');
@@ -338,6 +340,7 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
         } catch (error) { return fail(error instanceof Error ? error.message : 'Terrain output retrieval failed.', 502); }
       }
       if (path[2] === 'gis-terrain' && path.length === 4 && path[3] !== 'status' && method === 'POST') {
+        if (accessRole === 'viewer') return fail('View-only members cannot run GIS processing jobs.', 403);
         const service = process.env.PYQGIS_API_URL; const key = process.env.PYQGIS_API_KEY;
         if (!service || !key) return fail('PyQGIS terrain service is not configured. Configure PYQGIS_API_URL and PYQGIS_API_KEY.', 503);
         const operation = path[3]; if (!['profile', 'compare', 'least-cost', 'contours', 'slope', 'analyze', 'grid'].includes(operation)) return fail('Unknown terrain operation.', 404);
