@@ -569,6 +569,7 @@ export async function rebuildOcctFeatureGraph(document:OcctParametricDocument):P
         case 'align': result=await alignOcctShapeToOrigin(inputs[0]);break;
         case 'copy': result=await copyOcctShape(inputs[0]);break;
         case 'copy-faces': result=await copyOcctFaces(inputs[0],indices(feature,'faceIndicesCsv'));break;
+        case 'patch': result=await patchOcctSurface(inputs[0],indices(feature,'edgeIndicesCsv'));break;
         case 'hole': result=await holeOcctShape(inputs[0],number(feature,'diameterM'),number(feature,'depthM',0));break;
         case 'defeature': result=await defeatureOcctShape(inputs[0],indices(feature,'faceIndicesCsv'));break;
         case 'reverse': result=await reverseOcctShape(inputs[0]);break;
