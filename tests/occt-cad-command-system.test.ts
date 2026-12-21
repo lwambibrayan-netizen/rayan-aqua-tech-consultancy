@@ -89,6 +89,7 @@ describe('AquaCAD staged command interpreter', () => {
       ['CIRCLE-TTR',['-5,0','5,0','0,-5','0,5','1','1,1'],'circle-ttr'],
       ['CIRCLE-TTT',['0,-5','0,5','-5,0','5,0','0,4','4,0','1,1'],'circle-ttt'],
       ['SPL-CV',['0,0','1,1','2,0','FINISH'],'spline-cv'],
+      ['MLINE',['0,0','10,0','0.5','3'],'multiline'],
     ] as const;
     for(const [alias,values,commandId] of scenarios){
       let session=beginAquaCadCommand(alias);
