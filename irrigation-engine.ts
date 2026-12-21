@@ -55,7 +55,7 @@ export function calculateIrrigation(input:IrrigationInputs):IrrigationResults {
  emitterDischargeLph:positive(input.emitterK)*Math.pow(positive(input.operatingPressureBar),Math.max(0,input.emitterExponent)),
  distributionUniformityPct:Math.min(100,positive(input.distributionUniformityPct)),warnings};
 }
-export function irrigationCsv(inputs:IrrigationInputs,results:IrrigationResults,projectName:string):string {
+export function irrigationCsv(inputs:IrrigationInputs,results:IrrigationResults,projectName:string,zoneCount=0):string {
  const rows=[['Project',projectName],['Parameter','Value','Unit'],['Field area',inputs.areaHa,'ha'],['ETo',inputs.etoMmDay,'mm/day'],['Crop coefficient',inputs.cropCoefficient,'-'],['ETc',results.etcMmDay,'mm/day'],['Net daily requirement',results.netDailyRequirementMm,'mm/day'],['Gross daily volume',results.grossDailyVolumeM3,'m3/day'],['Irrigation interval',Number.isFinite(results.irrigationIntervalDays)?results.irrigationIntervalDays:'continuous','days'],['Runtime',results.runtimeHours,'h/day'],['Pipe velocity',results.velocityMs,'m/s'],['Friction headloss',results.frictionHeadlossM,'m'],['Total dynamic head',results.totalDynamicHeadM,'m'],['Pump shaft power',results.shaftPowerKw,'kW'],['Distribution uniformity target',inputs.distributionUniformityPct,'%']];
  return rows.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
 }
