@@ -629,6 +629,45 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       } catch (error) { setStatus(error instanceof Error ? error.message : String(error)); }
       return true;
     }
+    if (result.commandId === 'area') {
+      const ids = Array.isArray(result.values.selection) ? result.values.selection as readonly string[] : [];
+      if (!ids.length) { setStatus('AREA: select at least one closed boundary.'); return true; }
+      const selected = shapesRef.current.filter(shape => ids.includes(shape.id));
+      let total = 0;
+      const details: string[] = [];
+      for (const shape of selected) {
+        let area = 0;
+        if (shape.type === 'circle' && Number.isFinite(shape.radius)) area = Math.PI * (shape.radius as number) ** 2;
+        else if (shape.type === 'rect' && shape.points.length >= 2) area = Math.abs((shape.points[1].x - shape.points[0].x) * (shape.points[1].y - shape.points[0].y));
+        else if (shape.type === 'polyline' && shape.closed && shape.points.length >= 3) {
+          for (let i = 0; i < shape.points.length; i++) {
+            const a = shape.points[i], b = shape.points[(i + 1) % shape.points.length];
+            area += a.x * b.y - b.x * a.y;
+          }
+          area = Math.abs(area) / 2;
+        } else {
+          setStatus('AREA: ' + shape.id + ' is not a supported closed boundary. Select a circle, rectangle or closed polyline.');
+          return true;
+        }
+        total += area;
+        details.push(shape.id + ': ' + area.toFixed(4));
+      }
+      setStatus('AREA total: ' + total.toFixed(4) + ' drawing-units² (' + details.join('; ') + ').');
+      return true;
+    }
+    if (result.commandId === 'list') {
+      const ids = Array.isArray(result.values.selection) ? result.values.selection as readonly string[] : [];
+      if (!ids.length) { setStatus('LIST: select one or more drawing entities.'); return true; }
+      const selected = shapesRef.current.filter(shape => ids.includes(shape.id));
+      if (!selected.length) { setStatus('LIST: no selected entities were found in the active OCCT document.'); return true; }
+      const summary = selected.map(shape => {
+        const coordinates = shape.points.map(point => '(' + point.x.toFixed(3) + ',' + point.y.toFixed(3) + ')').join(' → ');
+        const radius = shape.type === 'circle' ? ' · radius ' + Number(shape.radius ?? 0).toFixed(3) : '';
+        return shape.id + ' · ' + shape.type.toUpperCase() + ' · layer ' + shape.layer + radius + ' · ' + coordinates;
+      });
+      setStatus('LIST ' + selected.length + ' object(s): ' + summary.join(' | '));
+      return true;
+    }
     if(result.commandId==='hatch'||result.commandId==='unhatch'){
       const ids=Array.isArray(result.values.selection)?result.values.selection as readonly string[]:[];
       if(!ids.length){setStatus(result.commandId.toUpperCase()+': select at least one boundary.');return true;}
