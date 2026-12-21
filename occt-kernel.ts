@@ -153,6 +153,23 @@ export async function patchOcctSurface(shape:ShapeHandle,edgeIndices:number[]):P
   try{return await worker.kernel.fillSurface(selected,{degree:3,pointsOnCurve:20,iterations:3,tolerance3d:1e-5,maxDegree:8,maxSegments:12});}
   finally{await Promise.all(all.map(edge=>releaseOcctShape(edge).catch(()=>undefined)));}
 }
+export async function createOcctHelixWire(pitchM:number,heightM:number,radiusM:number,leftHanded=false):Promise<ShapeHandle> {
+  positiveFinite(pitchM,'Helix pitch');positiveFinite(heightM,'Helix height');positiveFinite(radiusM,'Helix radius');
+  if(pitchM>=heightM)throw new Error('Helix pitch must be smaller than its height.');
+  return (await getOcctWorker()).kernel.makeHelixWireHanded({x:0,y:0,z:0},{x:0,y:0,z:1},toKernelLength(pitchM),toKernelLength(heightM),toKernelLength(radiusM),leftHanded);
+}
+export async function threadOcctCylinder(shape:ShapeHandle,pitchM:number,depthM:number,leftHanded=false):Promise<ShapeHandle> {
+  positiveFinite(pitchM,'Thread pitch');positiveFinite(depthM,'Thread depth');
+  const worker=await getOcctWorker(),bounds=await worker.kernel.getBoundingBox(shape),spanX=bounds.xmax-bounds.xmin,spanY=bounds.ymax-bounds.ymin,spanZ=bounds.zmax-bounds.zmin;
+  if(spanZ<=0||Math.abs(spanX-spanY)>Math.max(spanX,spanY)*0.08)throw new Error('Thread requires a cylindrical OCCT solid with a circular cross-section and a non-zero axial length.');
+  const coverRadius=Math.min(spanX,spanY)/2,pitch=toKernelLength(pitchM),depth=toKernelLength(depthM),rootRadius=coverRadius-depth;
+  if(rootRadius<=0)throw new Error('Thread depth must be smaller than the cylinder radius.');
+  if(pitch>=spanZ)throw new Error('Thread pitch must be smaller than the cylinder length.');
+  const origin={x:(bounds.xmin+bounds.xmax)/2,y:(bounds.ymin+bounds.ymax)/2,z:leftHanded?bounds.zmax:bounds.zmin},axis={x:0,y:0,z:leftHanded?-1:1};
+  const groove=await worker.kernel.threadGroove(origin,axis,{pitch,length:spanZ,coverRadius,rootRadius,coverHalfWidth:pitch/16,rootHalfWidth:pitch*5/16});
+  try{return await worker.kernel.cut(shape,groove);}
+  finally{await releaseOcctShape(groove).catch(()=>undefined);}
+}
 export async function createOcctPlanarSurface(shape:ShapeHandle):Promise<ShapeHandle> {
   const worker=await getOcctWorker(),{all,wire}=await firstOcctWireForFace(shape);
   try{return await worker.kernel.makeFace(wire);}
