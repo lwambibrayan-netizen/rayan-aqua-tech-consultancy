@@ -151,9 +151,11 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
           if (countError) throw countError;
           if ((count ?? 0) >= 4) return fail('This project has reached its five-person limit, including the owner. Delete a membership to free a seat.', 409);
           let invitedUser: any = null;
+          const appUrl = process.env.APP_URL || process.env.VITE_APP_URL;
+          const inviteRedirect = appUrl ? new URL('/?auth=invite', appUrl).toString() : undefined;
           const { data: invited, error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
             data: { invited_to_project: projectId, project_role: role },
-            redirectTo: process.env.APP_URL || process.env.VITE_APP_URL
+            ...(inviteRedirect ? { redirectTo: inviteRedirect } : {})
           });
           if (inviteError) {
             const { data: users, error: usersError } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
