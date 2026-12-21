@@ -17,6 +17,7 @@ type Props = {
   initialData?: any;
   hydraulicNetwork?: any;
   gisFeatures?: any[];
+  irrigationData?: any;
   onSave: (data: unknown) => Promise<void>;
 };
 const money = (value: number) => new Intl.NumberFormat('en-KE', {
@@ -38,7 +39,7 @@ function lineLengthMetres(coordinates: number[][]): number {
   }
   return total;
 }
-function deriveItems(network: any, gisFeatures: any[]): { items: Item[]; notes: string[]; origin: string } {
+function deriveItems(network: any, gisFeatures: any[], irrigationData?: any): { items: Item[]; notes: string[]; origin: string } {
   const items: Item[] = [];
   const notes: string[] = [];
   const nodes = Array.isArray(network?.nodes) ? network.nodes : [];
@@ -161,10 +162,23 @@ function deriveItems(network: any, gisFeatures: any[]): { items: Item[]; notes: 
     review: group.diameter === 'Not specified' || group.material === 'Not specified',
   }));
   if (gisLines.length) notes.push('Fittings cannot be reliably inferred from GIS line endpoints alone. Import or save a connected EPANET network to generate a topology-based fitting schedule.');
-  return { items, notes, origin: gisLines.length ? 'GIS pipeline geometry (no EPANET network saved)' : 'No saved hydraulic or pipeline geometry' };
+  if (irrigationData?.inputs && irrigationData?.results) {
+    const inputs = irrigationData.inputs;
+    const irrigationSection = 'Aqua Irrigation';
+    const addIrrigation = (code: string, description: string, unit: string, quantity: number, source: string, review = true) => {
+      if (!Number.isFinite(quantity) || quantity <= 0) return;
+      items.push({ id: id(), section: irrigationSection, code, description, unit, quantity, rate: 0, source, review });
+    };
+    addIrrigation('IRR-AREA', 'Designed irrigated area', 'ha', safeNumber(inputs.areaHa), 'Saved Aqua Irrigation design input');
+    addIrrigation('IRR-MAIN', 'Irrigation mainline pipe (configured length)', 'm', safeNumber(inputs.pipeLengthM), 'Saved Aqua Irrigation pipe-length input');
+    addIrrigation('IRR-ZONE', 'Irrigation distribution zones', 'No.', Array.isArray(irrigationData.zones) ? irrigationData.zones.length : 0, 'Saved Aqua Irrigation zone register');
+    addIrrigation('IRR-PUMP', `Irrigation pump duty point — ${safeNumber(inputs.flowLps)} L/s at ${safeNumber(inputs.staticHeadM)} m static head`, 'Set', 1, 'One configured duty point; pump selection and total dynamic head require engineering review');
+    notes.push('Aqua Irrigation quantities are included from the saved irrigation design. Pump duty is a preliminary configured point, not a selected pump; verify total dynamic head, pipe network breakdown, fittings, filtration, emitters and supplier rates before procurement.');
+  }
+  return { items, notes, origin: irrigationData?.inputs ? 'EPANET / GIS / Aqua Irrigation' : (gisLines.length ? 'GIS pipeline geometry (no EPANET network saved)' : 'No saved hydraulic or pipeline geometry') };
 }
 
-export default function BoqEnginePanel({ projectTitle, initialData, hydraulicNetwork, gisFeatures = [], onSave }: Props) {
+export default function BoqEnginePanel({ projectTitle, initialData, hydraulicNetwork, gisFeatures = [], irrigationData, onSave }: Props) {
   const [items, setItems] = useState<Item[]>(Array.isArray(initialData?.items) ? initialData.items : []);
   const [notes, setNotes] = useState<string[]>(Array.isArray(initialData?.notes) ? initialData.notes : []);
   const [contingencyPct, setContingencyPct] = useState(safeNumber(initialData?.contingencyPct));
@@ -183,7 +197,7 @@ export default function BoqEnginePanel({ projectTitle, initialData, hydraulicNet
   const total = subtotal + contingency;
 
   function generate() {
-    const result = deriveItems(hydraulicNetwork, gisFeatures);
+    const result = deriveItems(hydraulicNetwork, gisFeatures, irrigationData);
     setItems(result.items);
     setNotes(result.notes);
     setMessage('Generated ' + result.items.length + ' quantity line(s) from ' + result.origin + '. Enter verified local rates before treating this as a cost estimate.');
