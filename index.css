@@ -2140,3 +2140,11 @@ button:disabled {
 @media(max-width:480px){.irrigation-form-grid,.irrigation-metric-grid,.irrigation-output-grid{grid-template-columns:1fr}.irrigation-section{padding:15px}.irrigation-header{padding:16px}}
 
 .irrigation-map{height:340px;overflow:hidden;border:1px solid var(--line);border-radius:12px}
+
+/* Keep the dedicated irrigation workspace entry prominent on the project landing screen. */
+.irrigation-launch-feature{margin:0 0 14px}
+.irrigation-launch-feature .tool-card{border:1px solid #9acfc0;background:linear-gradient(110deg,#edf8f3,#fff);box-shadow:0 5px 18px rgba(22,123,120,.07);min-height:104px}
+.irrigation-launch-feature .tool-card:hover{border-color:#167b78;background:#e8f5ef}
+.irrigation-launch-feature .tool-icon{background:#ccebdd;color:#167b78}
+.irrigation-launch-feature .tool-copy h3{color:#125f58}
+.irrigation-launch-feature .tool-status{background:#dff1eb;color:#167b78}
