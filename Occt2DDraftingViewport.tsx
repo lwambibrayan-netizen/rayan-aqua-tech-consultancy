@@ -284,6 +284,16 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     onSave(documentStoreRef.current);
     shapesRef.current = constrained;
     onShapesChange(constrained.filter(shape => !shape.id.startsWith('water-')));
+    // Remove deleted/replaced entity IDs from the live selection set. Keeping
+    // stale IDs after JOIN/EXPLODE/ERASE made later commands act on objects
+    // that no longer existed and left the host shell showing an obsolete count.
+    const liveIds = new Set(constrained.map(shape => shape.id));
+    const retainedSelection = [...selectedIdsRef.current].filter(id => liveIds.has(id));
+    if (retainedSelection.length !== selectedIdsRef.current.size) {
+      selectedIdsRef.current = new Set(retainedSelection);
+      targetWindow.parent.postMessage({ type: 'AQUACAD_SELECTION_SYNC', selectedIds: retainedSelection }, window.location.origin);
+      setSelectionVersion(version => version + 1);
+    }
     // The canvas renderer is driven by selectionVersion. Publishing geometry
     // must invalidate that render immediately or new circles/lines can remain
     // in the document model without being painted until an unrelated UI event.
