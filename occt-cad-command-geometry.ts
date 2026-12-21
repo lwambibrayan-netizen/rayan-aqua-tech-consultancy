@@ -84,7 +84,7 @@ function arcFromStartEndAngle(id:string,start:DraftPoint,end:DraftPoint,angleDeg
   const dx=end.x-start.x,dy=end.y-start.y,chord=Math.hypot(dx,dy),angle=Math.abs(angleDeg)*Math.PI/180;
   if(chord<=1e-9||!Number.isFinite(angleDeg)||angle<=1e-9||angle>=Math.PI*2-1e-9)throw new Error('Arc chord and included angle must be non-zero; angle must be less than 360 degrees.');
   const sine=Math.sin(angle/2);if(Math.abs(sine)<=1e-9)throw new Error('The requested arc angle does not define a finite radius.');
-  const radius=chord/(2*sine),offset=chord/(2*Math.tan(angle/2));
+  const offset=chord/(2*Math.tan(angle/2));
   const midpoint={x:(start.x+end.x)/2,y:(start.y+end.y)/2},normal={x:-dy/chord,y:dx/chord};
   const centers=[{x:midpoint.x+normal.x*offset,y:midpoint.y+normal.y*offset},{x:midpoint.x-normal.x*offset,y:midpoint.y-normal.y*offset}];
   const desired=Math.sign(angleDeg||1)*angle;
