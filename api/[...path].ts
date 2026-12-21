@@ -135,6 +135,7 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
           const email = String(input.email ?? '').trim().toLowerCase();
           const role = input.role === 'editor' ? 'editor' : input.role === 'viewer' ? 'viewer' : '';
           if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return fail('Enter a valid invitation email address.');
+          if (email === String(authData.user.email || '').toLowerCase()) return fail('The project owner already has full access.');
           if (!role) return fail('Choose either View only or Editor access.');
           if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return fail('Invitation email service is not configured on this preview environment. No invitation was sent.', 503);
           const admin = requireAdmin();
