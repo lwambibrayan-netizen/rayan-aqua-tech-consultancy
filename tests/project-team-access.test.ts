@@ -52,6 +52,24 @@ describe('project team access controls', () => {
     expect(panel()).toContain('Maximum five people');
   });
 
+  it('routes invite links to a dedicated password setup screen and opens the invited project after acceptance', () => {
+    const source = api();
+    const app = readFileSync(resolve(process.cwd(), 'App.tsx'), 'utf8');
+    const client = readFileSync(resolve(process.cwd(), 'client.ts'), 'utf8');
+    const landing = readFileSync(resolve(process.cwd(), 'LandingPage.tsx'), 'utf8');
+    expect(source).toContain("new URL('/?auth=invite', appUrl)");
+    expect(source).toContain('redirectTo: inviteRedirect');
+    expect(app).toContain("query.get('auth') === 'invite'");
+    expect(app).toContain("fragment.get('type') === 'invite'");
+    expect(app).toContain('await auth.setPassword(authPassword)');
+    expect(app).toContain('loadProjects(current.invitedProjectId)');
+    expect(app).toContain('Keep the user on the password setup screen');
+    expect(client).toContain('supabase.auth.updateUser({ password })');
+    expect(client).toContain('metadata.invited_to_project');
+    expect(landing).toContain('Accept invitation & open project');
+    expect(landing).toContain('Create password');
+  });
+
   it('exposes Team & Access in workspace navigation and registers both member API routes with Vercel', () => {
     const app = readFileSync(resolve(process.cwd(), 'App.tsx'), 'utf8');
     const vercel = readFileSync(resolve(process.cwd(), 'vercel.json'), 'utf8');
