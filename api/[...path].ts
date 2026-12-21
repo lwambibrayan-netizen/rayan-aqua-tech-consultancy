@@ -362,7 +362,7 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
       if (!service || !key) return fail('PyQGIS GIS import service is not configured.', 503);
       const input = await bodyOf(request);
       const projectId = String(input.projectId ?? '').trim();
-      if (!projectId || !(await projectOwned(projectId))) return fail('Project not found.', 404);
+      const gisAccess = projectId ? await projectRole(projectId) : null;\n      if (!gisAccess) return fail('Project not found.', 404);\n      if (gisAccess === 'viewer') return fail('View-only members cannot import GIS data.', 403);
       const fileName = String(input.fileName ?? '');
       const fileBase64 = String(input.fileBase64 ?? '');
       const uploadId = String(input.uploadId ?? '');
