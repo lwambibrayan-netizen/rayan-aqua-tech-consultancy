@@ -2301,4 +2301,15 @@ test('OCCT 3D workbench mounts as the active CAD engine and persists a pyramid p
   await expect.poll(()=>workspace.getSavedDocument('drawing')?.occtStepModels?.parametricDocument?.features?.length??0,{timeout:30_000}).toBe(2);
   const saved=workspace.getSavedDocument('drawing')?.occtStepModels;
   expect(saved?.parametricDocument?.features.map(feature=>feature.operation)).toEqual(['pyramid','extrude']);
+
+  await command.fill('CYLINDER');await command.press('Enter');
+  await expect(workbench).toContainText('OpenCascade cylinder created as a valid B-rep solid and saved into the drawing state.',{timeout:90_000});
+  await command.fill('THREAD');await command.press('Enter');
+  await expect(workbench).toContainText('OpenCascade THREAD completed as a persistent parametric feature.',{timeout:90_000});
+  await command.fill('HELIX');await command.press('Enter');
+  await expect(workbench).toContainText('OpenCascade helix wire created and saved as a persistent parametric feature.',{timeout:90_000});
+  await command.fill('QSAVE');await command.press('Enter');
+  await expect.poll(()=>workspace.getSavedDocument('drawing')?.occtStepModels?.parametricDocument?.features?.length??0,{timeout:30_000}).toBe(5);
+  const finalSaved=workspace.getSavedDocument('drawing')?.occtStepModels;
+  expect(finalSaved?.parametricDocument?.features.map(feature=>feature.operation)).toEqual(['pyramid','extrude','cylinder','thread','helix']);
 });
