@@ -2855,6 +2855,18 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
       }
       case 'open-view': {
         const operation = toolLabel.trim().toLowerCase();
+        const standardView = operation.match(/^(top|bottom|front|back|left|right|isometric)(?: view)?$/);
+        if(standardView){
+          setRibbonTab('3D Modeling');setView('3d');
+          setOcctCommandRequest({name:'view-'+standardView[1],token:++occtCommandCounter.current});
+          return;
+        }
+        if(operation==='zoom extents'||operation==='zoom all'){
+          setRibbonTab('3D Modeling');setView('3d');
+          setOcctCommandRequest({name:'view-isometric',token:++occtCommandCounter.current});
+          setMessage('Fitted the active OCCT model in an isometric view.');
+          return;
+        }
         const primitive = operation.match(/\b(box|cube|cylinder|sphere|cone|torus|ellipsoid|pyramid|wedge)\b/);
         if (primitive) {
           const name=primitive[1]==='cube'?'box':primitive[1];
