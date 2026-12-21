@@ -97,6 +97,7 @@ const money = (value: number) =>
 function App() {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  const [capabilityStatus, setCapabilityStatus] = useState({ epanet: 'Checking…', qgis: 'Checking…' });
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
@@ -198,6 +199,31 @@ function App() {
       setLoading(false);
     }
   }
+
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    setCapabilityStatus({ epanet: 'Checking…', qgis: 'Checking…' });
+    import('epanet-js').then(async ({ Workspace }) => {
+      const workspace = new Workspace();
+      await workspace.loadModule();
+      if (active) setCapabilityStatus(current => ({ ...current, epanet: 'Available · WASM loaded' }));
+    }).catch(() => {
+      if (active) setCapabilityStatus(current => ({ ...current, epanet: 'Unavailable · engine failed to load' }));
+    });
+    api.get('/api/gis/status').then(({ data }) => {
+      if (!active) return;
+      const status = data?.connected && data?.projectReady
+        ? 'Available · QGIS layers responding'
+        : data?.connected
+          ? 'Connected · project layers need attention'
+          : 'Unavailable · QGIS service not responding';
+      setCapabilityStatus(current => ({ ...current, qgis: status }));
+    }).catch(() => {
+      if (active) setCapabilityStatus(current => ({ ...current, qgis: 'Unavailable · status check failed' }));
+    });
+    return () => { active = false; };
+  }, [user?.userId]);
 
   useEffect(() => {
     let alive = true;
@@ -882,11 +908,11 @@ function App() {
                     status="Available"
                   />
                   <CapabilityLine
-                    label="EPANET / WNTR solver"
-                    status="Not connected"
+                    label="EPANET WASM hydraulic solver"
+                    status={capabilityStatus.epanet}
                   />
                   <CapabilityLine label="Interactive GIS mapping and GeoJSON" status="Available" />
-                  <CapabilityLine label="Native QGIS / PostGIS processing" status="Not connected" />
+                  <CapabilityLine label="QGIS Server / spatial services" status={capabilityStatus.qgis} />
                 </div>
               </div>
             </>
@@ -1504,7 +1530,7 @@ function CapabilityLine({ label, status }: { label: string; status: string }) {
   return (
     <div className="capability-line">
       <span>{label}</span>
-      <span className={status === 'Available' ? 'cap-yes' : 'cap-no'}>
+      <span className={status.startsWith('Available') ? 'cap-yes' : status.startsWith('Checking') || status.startsWith('Connected') ? 'cap-pending' : 'cap-no'}>
         {status}
       </span>
     </div>
