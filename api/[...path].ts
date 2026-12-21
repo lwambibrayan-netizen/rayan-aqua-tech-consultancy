@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { exceedsProjectDocumentLimit } from '../project-document-storage';
+import { exceedsProjectDocumentLimit } from '../project-document-storage.ts';
 
 type VercelRequest = Request;
 type VercelNodeRequest = {
