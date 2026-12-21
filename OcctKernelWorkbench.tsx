@@ -168,15 +168,15 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
   async function appendRootFeature(operation:'helix',parameters:Record<string,number|string|boolean>) {
     const feature=makeFeature(operation,parameters),nextDocument=appendOcctFeature(parametricDocument,feature),rebuilt=await rebuildOcctFeatureGraph(nextDocument),shape=rebuilt.get(feature.id);
     if(!shape){await Promise.all([...rebuilt.values()].map(item=>releaseOcctShape(item)));throw new Error('OCCT did not create the '+operation+' feature.');}
+    featureModelIdsRef.current={a:feature.id,b:null};
     try{
       const inspected=await showShape(shape);
       if(!inspected.valid)throw new Error('OCCT rejected the '+operation+' feature.');
-      if(technicalDrawingSvg)await renderOcctTechnicalDrawing(shape,{width:340,height:250,padding:18});
       await persistModels(shape,null,'a',nextDocument);
     }catch(error){await Promise.all([...rebuilt.values()].map(item=>releaseOcctShape(item)));throw error;}
     await Promise.all([...rebuilt.values()].filter(item=>item!==shape).map(item=>releaseOcctShape(item)));
     if(shapeA)await releaseOcctShape(shapeA);if(shapeB)await releaseOcctShape(shapeB);
-    setShapeA(shape);setShapeB(null);setActive('a');setParametricDocument(nextDocument);setSelectedFeatureId(feature.id);setFeatureEditDraft(parameters);featureModelIdsRef.current={a:feature.id,b:null};
+    setShapeA(shape);setShapeB(null);setActive('a');setParametricDocument(nextDocument);setSelectedFeatureId(feature.id);setFeatureEditDraft(parameters);
     setMessage('OpenCascade helix wire created and saved as a persistent parametric feature.');
   }
 
