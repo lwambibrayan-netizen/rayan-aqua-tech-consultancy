@@ -112,6 +112,15 @@ describe('OCCT staged command geometry executor', () => {
     expect(()=>build('ellipse-center',{center:{x:0,y:0},majorRadius:1,minorRadius:2,rotationDeg:0})).toThrow(/cannot exceed/);
   });
 
+  it('builds cubic control-vertex splines separately from fit-point splines',()=>{
+    const points=[{x:0,y:0},{x:1,y:1},{x:2,y:0},{x:3,y:1}];
+    const open=build('spline-cv',{start:points[0],controlPoints:points.slice(1),closed:false})[0];
+    expect(open.type).toBe('polyline');expect(open.points.length).toBeGreaterThan(20);
+    expect(open.points[0]).toEqual(points[0]);expect(open.points.at(-1)).toEqual(points.at(-1));
+    const closed=build('spline-cv',{start:points[0],controlPoints:points.slice(1,3),closed:true})[0];
+    expect(closed.closed).toBe(true);expect(closed.points.length).toBe(36);
+  });
+
   it('creates a visible point marker from one location', () => {
     const marker = build('point', { location: { x: 2, y: 3 } });
     expect(marker).toHaveLength(2);
