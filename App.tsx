@@ -7,6 +7,7 @@ const Cad3DEnginePanel = lazy(() => import('./Cad3DEnginePanel'));
 const BoqEnginePanel = lazy(() => import('./BoqEnginePanel'));
 const ReportGenerator = lazy(() => import('./ReportGenerator'));
 const IrrigationEnginePanel = lazy(() => import('./IrrigationEnginePanel'));
+const ProjectTeamPanel = lazy(() => import('./ProjectTeamPanel'));
 
 function EngineeringModuleLoading({ label }: { label: string }) {
   return <div className="panel" role="status" aria-live="polite">Loading {label}…</div>;
@@ -65,6 +66,7 @@ type Section =
   | 'Overview'
   | 'Projects'
   | 'Project workspace'
+  | 'Team & access'
   | 'Hydraulic design'
   | 'GIS workspace'
   | 'Irrigation workspace'
@@ -1046,9 +1048,20 @@ function App() {
                   <ToolCard icon={<Gauge size={21} />} title="Hydraulic design calculator" text="Calculate preliminary pipe velocity, headloss and hydraulic gradient." status="Available" onClick={() => openSection('Hydraulic design')} />
                   <ToolCard icon={<Calculator size={21} />} title="Demand & tank calculators" text="Estimate project water demand and preliminary storage capacity." status="Available" onClick={() => openSection('Engineering tools')} />
                   <ToolCard icon={<ClipboardList size={21} />} title="Bill of quantities" text="Prepare and save project quantities and cost schedules." status="Available" onClick={() => openSection('BOQ')} />
+                  <ToolCard icon={<ShieldCheck size={21} />} title="Project team & access" text="Invite up to four collaborators, assign view-only or editor permissions, and manage access." status="Manage project members" onClick={() => openSection('Team & access')} />
                   <ToolCard icon={<FileText size={21} />} title="Reports" text="Keep design basis, assumptions, calculations and recommendations." status="Available" onClick={() => openSection('Reports')} />
                 </div>
               </> : <ChooseProject projects={projects} onChoose={openProject} />}
+            </div>
+          )}
+
+          {section === 'Team & access' && (
+            <div className="module-layout">
+              {!activeProject ? <ChooseProject projects={projects} onChoose={openProject} /> : (
+                <Suspense fallback={<EngineeringModuleLoading label="project team management" />}>
+                  <ProjectTeamPanel projectId={activeProject.id} projectTitle={activeProject.title} />
+                </Suspense>
+              )}
             </div>
           )}
 
