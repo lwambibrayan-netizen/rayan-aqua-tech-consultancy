@@ -74,6 +74,17 @@ describe('OCCT staged command geometry executor', () => {
     expect(cloud.bulges?.every(value=>value===1)).toBe(true);
   });
 
+  it('creates a persistent three-point ARC polyline whose bulge passes through the picked middle point',()=>{
+    const start={x:1,y:0},through={x:0,y:1},end={x:-1,y:0};
+    const arc=build('arc',{start,through,end})[0];
+    expect(arc).toMatchObject({type:'polyline',points:[start,end]});
+    expect(arc.bulges).toHaveLength(1);
+    expect(arc.bulges?.[0]).toBeCloseTo(1,8);
+    const major=build('arc',{start:{x:1,y:0},through:{x:0,y:-1},end:{x:-1,y:0}})[0];
+    expect(major.bulges?.[0]).toBeCloseTo(-1,8);
+    expect(()=>build('arc',{start,through:{x:2,y:0},end:{x:3,y:0}})).toThrow(/collinear/);
+  });
+
   it('builds arcs from endpoints with included angle, radius or tangent direction',()=>{
     const start={x:1,y:0},end={x:0,y:1};
     const byAngle=build('arc-sea',{start,end,angleDeg:90})[0];
