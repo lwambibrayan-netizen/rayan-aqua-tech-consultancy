@@ -556,7 +556,7 @@ test('AquaCAD V3 drawing canvas supports dynamic input, tracking and window/cros
   await command.fill('LINE');
   await command.press('Enter');
   const dynamicInput = shell.getByLabel('Dynamic coordinate or polar input');
-  await dynamicInput.fill('1,1');
+  await dynamicInput.fill('20,20');
   await dynamicInput.press('Enter');
   await dynamicInput.fill('@1<0');
   await dynamicInput.press('Enter');
