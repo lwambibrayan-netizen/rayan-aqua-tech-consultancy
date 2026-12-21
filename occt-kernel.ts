@@ -166,7 +166,7 @@ export async function threadOcctCylinder(shape:ShapeHandle,pitchM:number,depthM:
   if(rootRadius<=0)throw new Error('Thread depth must be smaller than the cylinder radius.');
   if(pitch>=spanZ)throw new Error('Thread pitch must be smaller than the cylinder length.');
   const origin={x:(bounds.xmin+bounds.xmax)/2,y:(bounds.ymin+bounds.ymax)/2,z:leftHanded?bounds.zmax:bounds.zmin},axis={x:0,y:0,z:leftHanded?-1:1};
-  const groove=await worker.kernel.threadGroove(origin,axis,{pitch,length:spanZ,coverRadius,rootRadius,coverHalfWidth:pitch/16,rootHalfWidth:pitch*5/16});
+  const groove=await worker.kernel.threadGroove(origin,axis,{pitch,length:spanZ,coverRadius,rootRadius,coverHalfWidth:pitch*5/16,rootHalfWidth:pitch/16});
   try{return await worker.kernel.cut(shape,groove);}
   finally{await releaseOcctShape(groove).catch(()=>undefined);}
 }
