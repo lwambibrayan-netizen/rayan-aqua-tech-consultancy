@@ -59,7 +59,9 @@ export function resolveOcctCadCommand(action: string, label = ''): string | null
     if (name.includes('START END ANGLE')) return 'ARC-SEA';
     if (name.includes('START END RADIUS')) return 'ARC-SER';
     if (name.includes('START END DIRECTION')) return 'ARC-SED';
-    if (name === 'ARC' || name.includes('3-POINT')) return 'ARC';
+    // Ribbon labels vary between "3-Point Arc", "3 Point Arc" and "Arc: 3 Point".
+    // All are the same three-point OCCT command, not unsupported variants.
+    if (name === 'ARC' || /3[\\s-]*POINTS?/.test(name) || name === '3P') return 'ARC';
     return null;
   }
   if (action === 'draw-ellipse') {
