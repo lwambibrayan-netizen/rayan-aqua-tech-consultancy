@@ -121,6 +121,14 @@ describe('OCCT staged command geometry executor', () => {
     expect(closed.closed).toBe(true);expect(closed.points.length).toBe(36);
   });
 
+  it('creates multiple parallel multiline entities with symmetric spacing',()=>{
+    const entities=build('multiline',{start:{x:0,y:0},end:{x:10,y:0},spacing:0.5,count:3});
+    expect(entities).toHaveLength(3);
+    expect(entities.map(entity=>entity.points[0].y)).toEqual([-0.5,0,0.5]);
+    expect(entities.every(entity=>entity.type==='line')).toBe(true);
+    expect(()=>build('multiline',{start:{x:0,y:0},end:{x:0,y:0},spacing:1,count:2})).toThrow(/distinct/);
+  });
+
   it('creates a visible point marker from one location', () => {
     const marker = build('point', { location: { x: 2, y: 3 } });
     expect(marker).toHaveLength(2);
