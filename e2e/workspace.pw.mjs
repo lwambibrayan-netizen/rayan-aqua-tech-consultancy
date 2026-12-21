@@ -844,8 +844,16 @@ test('project GIS drafts are saved separately and restored after project reopen'
   const draftPanel = gis.locator('.gis-ribbon-popup');
   await expect(draftPanel.getByText('Saved GIS drafts')).toBeVisible();
   await draftPanel.getByLabel('GIS draft name').fill('Voi Mainline Survey Draft');
+  const gisDocumentSaved = page.waitForResponse(response =>
+    response.url().endsWith('/docs/gis') &&
+    response.request().method() === 'POST' &&
+    response.status() === 200
+  );
   await draftPanel.getByRole('button', { name: /New blank draft/ }).click();
   await expect(draftPanel.getByRole('button', { name: 'Open Voi Mainline Survey Draft', exact: true })).toBeVisible();
+  // The draft list updates before the secondary project GIS document write finishes.
+  // Wait for that write before asserting its persisted FeatureCollection.
+  await gisDocumentSaved;
   expect(workspace.getSavedDocument('gis')?.featureCollection?.type).toBe('FeatureCollection');
 
   await page.reload();
