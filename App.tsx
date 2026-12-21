@@ -443,7 +443,7 @@ function App() {
   }, [openedId, user?.userId]);
 
   async function saveDocument(
-    kind: 'hydraulic' | 'boq' | 'report' | 'gis' | 'calculations' | 'drawing',
+    kind: 'hydraulic' | 'boq' | 'report' | 'gis' | 'calculations' | 'drawing' | 'irrigation',
     data: unknown
   ) {
     if (!activeProject) {
