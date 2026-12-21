@@ -119,7 +119,8 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
   }
   function makeFeature(operation:OcctFeatureOperation,parameters:Record<string,number|string|boolean>,inputs:string[]=[]):OcctFeature {
     const now=new Date().toISOString();
-    return {id:'OCCT-FEATURE-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),name:operation.replace(/-/g,' ').toUpperCase(),operation,inputs,parameters,createdAt:now,updatedAt:now};
+    const name=operation.split(/[-\\s]+/).filter(Boolean).map(part=>part.charAt(0).toUpperCase()+part.slice(1)).join(' ');
+    return {id:'OCCT-FEATURE-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),name,operation,inputs,parameters,createdAt:now,updatedAt:now};
   }
 
   async function makeBox() {
