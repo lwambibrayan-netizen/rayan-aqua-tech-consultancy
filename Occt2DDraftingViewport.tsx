@@ -652,17 +652,9 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       let total = 0;
       const details: string[] = [];
       for (const shape of selected) {
-        let area = 0;
-        if (shape.type === 'circle' && Number.isFinite(shape.radius)) area = Math.PI * (shape.radius as number) ** 2;
-        else if (shape.type === 'rect' && shape.points.length >= 2) area = Math.abs((shape.points[1].x - shape.points[0].x) * (shape.points[1].y - shape.points[0].y));
-        else if (shape.type === 'polyline' && shape.closed && shape.points.length >= 3) {
-          for (let i = 0; i < shape.points.length; i++) {
-            const a = shape.points[i], b = shape.points[(i + 1) % shape.points.length];
-            area += a.x * b.y - b.x * a.y;
-          }
-          area = Math.abs(area) / 2;
-        } else {
-          setStatus('AREA: ' + shape.id + ' is not a supported closed boundary. Select a circle, rectangle or closed polyline.');
+        const area = calculateDraftArea(shape);
+        if (area === null) {
+          setStatus('AREA: ' + shape.id + ' is not a supported closed boundary. Select a circle, ellipse, rectangle or closed polyline.');
           return true;
         }
         total += area;
