@@ -186,7 +186,7 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
         }
       }
       if (path.length === 2 && method === 'PUT') {
-        if (accessRole !== 'owner') return fail('Only the project owner can change project settings.', 403);
+        if (accessRole === 'viewer') return fail('View-only members cannot change project settings.', 403);
         const input = await bodyOf(request); const patch: Json = { updated_at: new Date().toISOString() };
         for (const [source, target, max] of [['title', 'title', 120], ['location', 'location', 160], ['projectType', 'project_type', 80], ['client', 'client', 120], ['description', 'description', 2000]] as const) {
           if (typeof input[source] === 'string') { const value = input[source].trim(); if (source === 'title' && !value) return fail('Project name is required.'); patch[target] = value.slice(0, max); }
