@@ -57,9 +57,9 @@ as $$
 $$;
 create or replace function public.project_can_edit(p_project_id uuid)
 returns boolean language sql stable security definer set search_path = public, auth
-as $
+as $$
   select coalesce(public.project_access_role(p_project_id) in ('owner','editor'), false);
-$;
+$$;
 
 grant execute on function public.project_access_role(uuid) to authenticated;
 grant execute on function public.project_is_owner(uuid) to authenticated;
