@@ -189,10 +189,43 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
         }
         if (method === 'DELETE') {
           const admin = requireAdmin();
-          const { data, error } = await admin.from('project_members').delete().eq('id', memberId).eq('project_id', projectId).select('id').maybeSingle();
-          if (error) throw error;
-          if (!data) return fail('Project member not found.', 404);
-          return json({ deleted: true, memberId });
+          // Read the linked Auth user before removing this project's membership.
+          const { data: target, error: targetError } = await admin.from('project_members')
+            .select('id,user_id,invited_email').eq('id', memberId).eq('project_id', projectId).maybeSingle();
+          if (targetError) throw targetError;
+          if (!target) return fail('Project member not found.', 404);
+
+          const { error: membershipDeleteError } = await admin.from('project_members')
+            .delete().eq('id', memberId).eq('project_id', projectId);
+          if (membershipDeleteError) throw membershipDeleteError;
+
+          let authAccountDeleted = false;
+          let accountRetainedReason: string | null = null;
+          if (target.user_id) {
+            // Never remove an account that still owns projects or belongs to another project.
+            const [{ count: otherMemberships, error: membershipsError }, { count: ownedProjects, error: projectsError }] = await Promise.all([
+              admin.from('project_members').select('id', { count: 'exact', head: true }).eq('user_id', target.user_id),
+              admin.from('projects').select('id', { count: 'exact', head: true }).eq('user_id', target.user_id)
+            ]);
+            if (membershipsError) throw membershipsError;
+            if (projectsError) throw projectsError;
+
+            if ((otherMemberships ?? 0) === 0 && (ownedProjects ?? 0) === 0) {
+              const { error: authDeleteError } = await admin.auth.admin.deleteUser(target.user_id);
+              if (authDeleteError) {
+                // Membership removal has succeeded; retain the Auth account if Supabase
+                // cannot delete it (for example, because it still owns Storage objects).
+                accountRetainedReason = authDeleteError.message;
+              } else authAccountDeleted = true;
+            } else {
+              accountRetainedReason = (ownedProjects ?? 0) > 0
+                ? 'The account still owns another project.'
+                : 'The account is still a member of another project.';
+            }
+          } else {
+            accountRetainedReason = 'No linked Supabase Auth user was found; only the pending invitation record was removed.';
+          }
+          return json({ deleted: true, memberId, authAccountDeleted, accountRetainedReason });
         }
       }
       if (path.length === 2 && method === 'PUT') {
