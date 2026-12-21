@@ -91,12 +91,24 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
       const { data: owned, error: ownerError } = await supabase.from('projects').select('id').eq('id', id).eq('user_id', userId).maybeSingle();
       if (ownerError) throw ownerError;
       if (owned) return 'owner';
-      const { data: member, error } = await supabase.from('project_members').select('role,status').eq('project_id', id).eq('user_id', userId).maybeSingle();
+      const { data: member, error } = await supabase.from('project_members').select('id,role,status').eq('project_id', id).eq('user_id', userId).maybeSingle();
       if (error) {
         if (error.code === '42P01' || error.code === 'PGRST205') return null;
         throw error;
       }
-      return member && member.status !== 'disabled' ? member.role : null;
+      if (!member || member.status === 'disabled') return null;
+      // A pending invitation becomes active only after this exact invited user
+      // has authenticated and made an application request (dashboard access).
+      // Use the server-only admin client because members cannot update their
+      // own access-control status through the browser-facing Supabase client.
+      if (member.status === 'invited') {
+        const admin = requireAdmin();
+        const { error: activationError } = await admin.from('project_members')
+          .update({ status: 'active', updated_at: new Date().toISOString() })
+          .eq('id', member.id).eq('user_id', userId).eq('status', 'invited');
+        if (activationError) throw activationError;
+      }
+      return member.role;
     };
     const requireAdmin = () => {
       const adminKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
