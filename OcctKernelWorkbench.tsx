@@ -49,6 +49,11 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
   const [variableFilletStartM,setVariableFilletStartM]=useState(0.05);
   const [variableFilletEndM,setVariableFilletEndM]=useState(0.1);
   const [chamferAngleDeg,setChamferAngleDeg]=useState(45);
+  const [helixPitchM,setHelixPitchM]=useState(0.2);
+  const [helixHeightM,setHelixHeightM]=useState(2);
+  const [helixRadiusM,setHelixRadiusM]=useState(0.5);
+  const [threadDepthM,setThreadDepthM]=useState(0.05);
+  const [threadLeftHanded,setThreadLeftHanded]=useState(false);
   const activeFeature=parametricDocument.features.find(feature=>feature.id===selectedFeatureId)??parametricDocument.features.find(feature=>feature.id===parametricDocument.activeFeatureId)??null;
   const signature=(initialModels?.a??'')+'\u0000'+(initialModels?.b??'')+'\u0000'+(initialModels?.active??'a');
 
@@ -148,6 +153,8 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     if(name==='loft'||name==='sweep'||name==='sew') { await appendTwoInputFeature(name,{}); return; }
     if(name==='planar-surface'||name==='convert-solid'||name==='align'||name==='copy') { await appendDerivedFeature(name,{}); return; }
     if(name==='patch') { await appendDerivedFeature('patch',{edgeIndicesCsv}); return; }
+    if(name==='helix') { await appendRootFeature('helix',{pitchM:helixPitchM,heightM:helixHeightM,radiusM:helixRadiusM,leftHanded:threadLeftHanded}); return; }
+    if(name==='thread') { await appendDerivedFeature('thread',{pitchM:helixPitchM,depthM:threadDepthM,leftHanded:threadLeftHanded}); return; }
     if(name==='hole') { await appendDerivedFeature('hole',{diameterM:holeDiameterM,depthM:0}); return; }
     if(name==='copy-faces') { await appendDerivedFeature('copy-faces',{faceIndicesCsv}); return; }
     if(name==='defeature') { await appendDerivedFeature('defeature',{faceIndicesCsv}); return; }
@@ -158,7 +165,22 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     if(name==='bom') { exportAssemblyBom(); return; }
     await makePrimitive(name);
   }
-  async function appendDerivedFeature(operation:'extrude'|'revolve'|'translate'|'rotate'|'scale'|'mirror'|'section'|'fillet'|'chamfer'|'shell'|'offset'|'thicken'|'draft'|'linear-pattern'|'circular-pattern'|'planar-surface'|'convert-solid'|'align'|'copy'|'hole'|'defeature'|'reverse'|'simplify'|'heal'|'remove-degenerate-edges'|'variable-fillet'|'chamfer-angle'|'copy-faces'|'patch',parameters:Record<string,number|string|boolean>) {
+  async function appendRootFeature(operation:'helix',parameters:Record<string,number|string|boolean>) {
+    const feature=makeFeature(operation,parameters),nextDocument=appendOcctFeature(parametricDocument,feature),rebuilt=await rebuildOcctFeatureGraph(nextDocument),shape=rebuilt.get(feature.id);
+    if(!shape){await Promise.all([...rebuilt.values()].map(item=>releaseOcctShape(item)));throw new Error('OCCT did not create the '+operation+' feature.');}
+    try{
+      const inspected=await showShape(shape);
+      if(!inspected.valid)throw new Error('OCCT rejected the '+operation+' feature.');
+      if(technicalDrawingSvg)await renderOcctTechnicalDrawing(shape,{width:340,height:250,padding:18});
+      await persistModels(shape,null,'a',nextDocument);
+    }catch(error){await Promise.all([...rebuilt.values()].map(item=>releaseOcctShape(item)));throw error;}
+    await Promise.all([...rebuilt.values()].filter(item=>item!==shape).map(item=>releaseOcctShape(item)));
+    if(shapeA)await releaseOcctShape(shapeA);if(shapeB)await releaseOcctShape(shapeB);
+    setShapeA(shape);setShapeB(null);setActive('a');setParametricDocument(nextDocument);setSelectedFeatureId(feature.id);setFeatureEditDraft(parameters);featureModelIdsRef.current={a:feature.id,b:null};
+    setMessage('OpenCascade helix wire created and saved as a persistent parametric feature.');
+  }
+
+  async function appendDerivedFeature(operation:'extrude'|'revolve'|'translate'|'rotate'|'scale'|'mirror'|'section'|'fillet'|'chamfer'|'shell'|'offset'|'thicken'|'draft'|'linear-pattern'|'circular-pattern'|'planar-surface'|'convert-solid'|'align'|'copy'|'hole'|'defeature'|'reverse'|'simplify'|'heal'|'remove-degenerate-edges'|'variable-fillet'|'chamfer-angle'|'copy-faces'|'patch'|'thread',parameters:Record<string,number|string|boolean>) {
     const source=activeShape();
     if(!source)throw new Error('Create or import a valid OCCT solid before running '+operation.toUpperCase()+'.');
     const modelIds={...featureModelIdsRef.current};
@@ -641,6 +663,13 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
       <button className="secondary-button" disabled={busy||!shapeA||!shapeB} onClick={()=>void run(()=>executeCommand('sweep'))}>Sweep A along B</button>
       <button className="secondary-button" disabled={busy||!activeShape()} onClick={()=>void run(()=>executeCommand('planar-surface'))}>Planar Surface</button>
       <button className="secondary-button" disabled={busy||!activeShape()} onClick={()=>void run(()=>executeCommand('patch'))}>Patch Surface</button>
+      <label style={{display:'grid',gap:3,fontSize:10}}>Helix pitch (m)<input aria-label="OCCT helix pitch" type="number" min="0.000001" step="any" value={helixPitchM} onChange={event=>setHelixPitchM(Number(event.target.value))} style={{width:110}}/></label>
+      <label style={{display:'grid',gap:3,fontSize:10}}>Helix height (m)<input aria-label="OCCT helix height" type="number" min="0.000001" step="any" value={helixHeightM} onChange={event=>setHelixHeightM(Number(event.target.value))} style={{width:110}}/></label>
+      <label style={{display:'grid',gap:3,fontSize:10}}>Helix radius (m)<input aria-label="OCCT helix radius" type="number" min="0.000001" step="any" value={helixRadiusM} onChange={event=>setHelixRadiusM(Number(event.target.value))} style={{width:110}}/></label>
+      <button className="secondary-button" disabled={busy||helixPitchM<=0||helixHeightM<=helixPitchM||helixRadiusM<=0} onClick={()=>void run(()=>executeCommand('helix'))}>Create Helix</button>
+      <label style={{display:'grid',gap:3,fontSize:10}}>Thread depth (m)<input aria-label="OCCT thread depth" type="number" min="0.000001" step="any" value={threadDepthM} onChange={event=>setThreadDepthM(Number(event.target.value))} style={{width:110}}/></label>
+      <label style={{display:'flex',gap:5,alignItems:'center',fontSize:10}}><input aria-label="Left handed thread" type="checkbox" checked={threadLeftHanded} onChange={event=>setThreadLeftHanded(event.target.checked)}/>Left-handed</label>
+      <button className="secondary-button" disabled={busy||!activeShape()||helixPitchM<=0||threadDepthM<=0} onClick={()=>void run(()=>executeCommand('thread'))}>Cut External Thread</button>
       <button className="secondary-button" disabled={busy||!activeShape()} onClick={()=>void run(()=>executeCommand('convert-solid'))}>Convert to Solid</button>
       <button className="secondary-button" disabled={busy||!activeShape()} onClick={()=>void run(()=>executeCommand('align'))}>3D Align to Origin</button>
       <button className="secondary-button" disabled={busy||!activeShape()} onClick={()=>void run(()=>executeCommand('copy'))}>Copy Solid</button>
