@@ -34,12 +34,6 @@ before insert on public.project_members
 for each row execute function public.enforce_project_member_limit();
 grant select on public.project_members to authenticated;
 grant all on public.project_members to service_role;
-grant execute on function public.project_access_role(uuid) to authenticated;
-grant execute on function public.project_is_owner(uuid) to authenticated;
-grant execute on function public.project_owner_user_id(uuid) to authenticated;
-grant execute on function public.project_can_edit(uuid) to authenticated;
-
-
 
 create or replace function public.project_access_role(p_project_id uuid)
 returns text language sql stable security definer set search_path = public, auth
@@ -63,9 +57,14 @@ as $$
 $$;
 create or replace function public.project_can_edit(p_project_id uuid)
 returns boolean language sql stable security definer set search_path = public, auth
-as $$
+as $
   select coalesce(public.project_access_role(p_project_id) in ('owner','editor'), false);
-$$;
+$;
+
+grant execute on function public.project_access_role(uuid) to authenticated;
+grant execute on function public.project_is_owner(uuid) to authenticated;
+grant execute on function public.project_owner_user_id(uuid) to authenticated;
+grant execute on function public.project_can_edit(uuid) to authenticated;
 
 alter table public.project_members enable row level security;
 drop policy if exists "project members visible to owner or member" on public.project_members;
