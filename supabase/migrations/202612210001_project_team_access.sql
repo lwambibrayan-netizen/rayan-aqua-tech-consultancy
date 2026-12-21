@@ -14,6 +14,25 @@ create table if not exists public.project_members (
 );
 create index if not exists project_members_user_project_idx on public.project_members(user_id, project_id);
 create index if not exists project_members_project_status_idx on public.project_members(project_id, status);
+create unique index if not exists project_members_project_email_lower_uidx
+  on public.project_members(project_id, lower(invited_email));
+
+create or replace function public.enforce_project_member_limit()
+returns trigger language plpgsql security definer set search_path = ''
+as $
+declare v_count integer;
+begin
+  perform pg_advisory_xact_lock(hashtextextended(new.project_id::text, 0));
+  select count(*) into v_count from public.project_members where project_id = new.project_id;
+  if v_count >= 4 then raise exception 'A project can have no more than five people including its owner.'; end if;
+  return new;
+end;
+$;
+drop trigger if exists project_member_limit_before_insert on public.project_members;
+create trigger project_member_limit_before_insert
+before insert on public.project_members
+for each row execute function public.enforce_project_member_limit();
+
 
 create or replace function public.project_access_role(p_project_id uuid)
 returns text language sql stable security definer set search_path = public, auth
