@@ -31,6 +31,8 @@ import {
   Compass,
   FileText,
   FolderKanban,
+  Eye,
+  Pencil,
   Gauge,
   Layers3,
   LogOut,
