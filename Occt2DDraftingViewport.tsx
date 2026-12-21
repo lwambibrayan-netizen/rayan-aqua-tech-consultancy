@@ -1443,8 +1443,20 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     }
     if (command === 'QSAVE' || command === 'SAVE') { onSave(documentStoreRef.current); setStatus('Project save requested with OCCT document and edit history.'); return; }
     if (command === 'NEW') {
-      publish(shapesRef.current.filter(shape => shape.id.startsWith('water-')));
-      setStatus('New drawing started; linked water-network geometry retained.'); return;
+      const retained = shapesRef.current.filter(shape => shape.id.startsWith('water-'));
+      selectedIdsRef.current.clear();
+      aquaSessionRef.current = null;
+      commandSessionRef.current = null;
+      editSessionRef.current = null;
+      selectionDragRef.current = null;
+      panModeRef.current = false;
+      toolRef.current = 'select';
+      setTool('select');
+      setDynamicEntry('');
+      publish(retained);
+      targetWindow.parent.postMessage({ type: 'AQUACAD_SELECTION_SYNC', selectedIds: [] }, window.location.origin);
+      setStatus('New drawing started; linked water-network geometry and document settings retained.');
+      return;
     }
     if (command === 'ERASE' || command === 'DELETE') {
       publish(shapesRef.current.filter(shape => shape.id.startsWith('water-')));
