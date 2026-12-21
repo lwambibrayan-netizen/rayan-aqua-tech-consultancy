@@ -122,21 +122,37 @@ with check (public.project_can_edit(project_id));
 create policy "editors delete GIS chunks" on public.gis_draft_chunks
 for delete to authenticated using (public.project_can_edit(project_id));
 
--- Calculations follow the same project membership rules.
-drop policy if exists "engineers manage own calculations" on public.calculations;
-drop policy if exists "users manage own calculations" on public.calculations;
-create policy "project members read calculations" on public.calculations
-for select to authenticated using (project_id is not null and public.project_access_role(project_id) is not null);
-create policy "editors insert calculations" on public.calculations
-for insert to authenticated with check (project_id is not null and public.project_can_edit(project_id) and user_id = (select auth.uid()));
-create policy "editors update calculations" on public.calculations
-for update to authenticated using (project_id is not null and public.project_can_edit(project_id))
-with check (project_id is not null and public.project_can_edit(project_id));
-create policy "editors delete calculations" on public.calculations
-for delete to authenticated using (project_id is not null and public.project_can_edit(project_id));
-create policy "users manage standalone calculations" on public.calculations
-for all to authenticated using (project_id is null and user_id = (select auth.uid()))
-with check (project_id is null and user_id = (select auth.uid()));
+-- Some deployments store calculations in project_documents rather than a
+-- dedicated calculations table. Apply these policies only where that optional
+-- legacy table exists with the expected ownership columns.
+do $$
+begin
+  if to_regclass('public.calculations') is not null
+     and exists (
+       select 1 from information_schema.columns
+       where table_schema = 'public' and table_name = 'calculations' and column_name = 'project_id'
+     )
+     and exists (
+       select 1 from information_schema.columns
+       where table_schema = 'public' and table_name = 'calculations' and column_name = 'user_id'
+     ) then
+    execute 'drop policy if exists "engineers manage own calculations" on public.calculations';
+    execute 'drop policy if exists "users manage own calculations" on public.calculations';
+    execute 'create policy "project members read calculations" on public.calculations
+      for select to authenticated using (project_id is not null and public.project_access_role(project_id) is not null)';
+    execute 'create policy "editors insert calculations" on public.calculations
+      for insert to authenticated with check (project_id is not null and public.project_can_edit(project_id) and user_id = (select auth.uid()))';
+    execute 'create policy "editors update calculations" on public.calculations
+      for update to authenticated using (project_id is not null and public.project_can_edit(project_id))
+      with check (project_id is not null and public.project_can_edit(project_id))';
+    execute 'create policy "editors delete calculations" on public.calculations
+      for delete to authenticated using (project_id is not null and public.project_can_edit(project_id))';
+    execute 'create policy "users manage standalone calculations" on public.calculations
+      for all to authenticated using (project_id is null and user_id = (select auth.uid()))
+      with check (project_id is null and user_id = (select auth.uid()))';
+  end if;
+end;
+$$;
 
 -- Large GIS draft uploads must be usable by any editor on the project,
 -- not only by the engineer who originally created the draft.
