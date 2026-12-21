@@ -91,6 +91,7 @@ describe('AquaCAD Workspace Shell V3 command bridge', () => {
     expect(panel).toContain('waterCad={waterCad}');
     expect(panel).toContain('onCommandHandled={token=>');
     expect(panel).toContain("['QSAVE','SAVE'].includes(typed)");
+    expect(panel).toContain('cadEngineMode, view, occtStepModels, shapes');
     expect(panel).toContain("operation.includes('copy faces')?'copy-faces'");
     expect(workbench).toContain("name==='copy-faces'");
     expect(kernel).toContain('copyOcctFaces');
