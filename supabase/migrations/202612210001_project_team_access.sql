@@ -41,7 +41,7 @@ drop policy if exists "project members visible to owner or member" on public.pro
 drop policy if exists "project owners manage members" on public.project_members;
 create policy "project members visible to owner or member" on public.project_members
 for select to authenticated using (
-  public.project_is_owner(project_id) or user_id = (select auth.uid())
+  public.project_is_owner(project_id) or public.project_access_role(project_id) is not null
 );
 create policy "project owners manage members" on public.project_members
 for all to authenticated using (public.project_is_owner(project_id))
