@@ -39,7 +39,7 @@ export function resolveOcctCadCommand(action: string, label = ''): string | null
     if (name === 'ELLIPSE' || name.includes('AXIS')) return 'ELLIPSE';
     return null;
   }
-  if (action === 'draw-spline' && name.includes('CONTROL VERTICES')) return null;
+  if (action === 'draw-spline' && name.includes('CONTROL VERTICES')) return 'SPL-CV';
   if (action === 'text') {
     if (name === 'TEXT' || name === 'SINGLE-LINE TEXT') return 'TEXT';
     return null;
