@@ -39,7 +39,7 @@ describe('project team access controls', () => {
     const source = api();
     expect(source).toContain("input.status === 'disabled'");
     expect(source).toContain("input.status === 'active'");
-    expect(source).toContain("admin.from('project_members').delete()");
+    expect(source).toMatch(/admin\\.from\\('project_members'\\)\\s*\\.delete\\(\\)/);
     expect(source).toContain("admin.auth.admin.deleteUser(target.user_id)");
     expect(source).toContain(".eq('user_id', target.user_id)");
     expect(source).toContain("authAccountDeleted");
