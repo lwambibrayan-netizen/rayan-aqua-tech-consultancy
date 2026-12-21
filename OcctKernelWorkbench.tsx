@@ -9,6 +9,7 @@ import {
   tessellateOcctShape, createOcctWaterNetworkShape, renderOcctTechnicalDrawing, rebuildOcctFeatureGraph, type KernelShapeInfo,
 } from './occt-kernel';
 import { createOcctSheetMetalBaseFlange, createOcctSheetMetalEdgeFlange, createOcctSheetMetalFlatPattern, calculateSheetMetalBendAllowance } from './occt-sheet-metal';
+import { resolveOcct3DCommand } from './occt-3d-command-routing';
 import type { WaterCadDocument } from './water-cad';
 import { addOcctAssemblyComponent, addOcctModelConstraint, appendOcctFeature, createOcctParametricDocument, resolveOcctAssemblyTransforms, solveOcctParameterConstraints, updateOcctFeature, type OcctFeature, type OcctFeatureOperation, type OcctParametricDocument } from './occt-parametric-model';
 
@@ -294,6 +295,7 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
   }
 
   async function executeCommand(name:string) {
+    name=resolveOcct3DCommand(name)??name;
     if(name==='zoom-extents'){zoomModelExtents();return;}
     if(name==='smooth-mesh'){const source=activeShape();if(!source)throw new Error('Load a model before smoothing its tessellation.');await showShape(source,0.001,0.035);setMessage('OCCT mesh tessellation smoothed with a finer angular deflection.');return;}
     if(name==='refine-mesh'){const source=activeShape();if(!source)throw new Error('Load a model before refining its mesh.');await showShape(source,0.0005,0.02);setMessage('OCCT mesh refined at 0.5 mm project deflection and 0.02 rad angular deflection.');return;}

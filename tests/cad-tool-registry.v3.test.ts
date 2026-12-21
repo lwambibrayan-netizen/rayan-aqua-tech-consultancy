@@ -107,9 +107,9 @@ describe('AquaCAD Workspace Shell V3 command bridge', () => {
     expect(workbench).toContain("name==='thread'");
     expect(workbench).toContain("addSelectedFeatureToAssembly(true)");
     expect(panel).toContain("operation.includes('mate')?'mate'");
-    expect(panel).toContain("'MATE'].includes(typed)");
+    expect(panel).toContain('resolveOcct3DCommand(typed)');
     expect(panel).toContain("operation.includes('helix')?'helix'");
-    expect(panel).toContain("'HELIX','THREAD','MATE'].includes(typed)");
+    expect(workbench).toContain('name=resolveOcct3DCommand(name)??name');
     expect(kernel).toContain('fillSurface(selected');
     expect(workbench).toContain("name==='patch'");
     expect(panel).toContain("operation.includes('patch')?'patch'");

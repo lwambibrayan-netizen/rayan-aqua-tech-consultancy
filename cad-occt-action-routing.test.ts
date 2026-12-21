@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { resolveOcctCadCommand } from './cad-occt-action-routing';
+import { isOcct2DCommandAction, OCCT_2D_COMMAND_ACTIONS, resolveOcctCadCommand } from './cad-occt-action-routing';
+import { ALL_CAD_TOOL_REGISTRY } from './cad-tool-registry';
+import { resolveAquaCadCommand } from './occt-cad-command-system';
 
 describe('OCCT CAD action routing', () => {
+  it('sends every registered 2D drafting/editing tool to the OCCT command interpreter', () => {
+    expect(OCCT_2D_COMMAND_ACTIONS.length).toBeGreaterThanOrEqual(30);
+    const unresolved=ALL_CAD_TOOL_REGISTRY
+      .filter(tool=>isOcct2DCommandAction(tool.action,tool.label))
+      .filter(tool=>{const command=resolveOcctCadCommand(tool.action,tool.label);return !command||!resolveAquaCadCommand(command);})
+      .map(tool=>tool.action+' / '+tool.label);
+    expect(unresolved).toEqual([]);
+  });
+
   it.each([
     ['draw-line','Line','LINE'],
     ['draw-circle','Circle','CIRCLE'],

@@ -13,6 +13,11 @@ describe('OCCT staged command geometry executor', () => {
     expect(result[1]).toMatchObject({ type: 'line', points: [{ x: 4, y: 0 }, { x: 4, y: 3 }] });
   });
 
+  it('creates a directed OCCT ray from its start and direction points', () => {
+    const ray=build('ray',{start:{x:2,y:3},through:{x:3,y:3}})[0];
+    expect(ray).toMatchObject({type:'line',construction:true,ray:true,points:[{x:2,y:3},{x:3,y:3}]});
+  });
+
   it('creates closed and open polylines from staged fit points', () => {
     expect(build('polyline', { start: { x: 0, y: 0 }, vertex: [{ x: 1, y: 0 }, { x: 1, y: 1 }], closed: true })[0].closed).toBe(true);
     const spline = build('spline', { start: { x: 0, y: 0 }, fit: [{ x: 1, y: 2 }, { x: 2, y: 0 }] })[0];

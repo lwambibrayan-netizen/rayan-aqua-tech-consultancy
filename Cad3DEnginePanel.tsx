@@ -38,7 +38,8 @@ import WaterEngineeringDesignPanel from './WaterEngineeringDesignPanel';
 import { ALL_CAD_TOOL_REGISTRY, findCadTool, searchCadTools, type CadToolAction } from './cad-tool-registry';
 import { parseCadPointInput } from './cad-command-input';
 import { AQUACAD_COMMANDS } from './occt-cad-command-system';
-import { resolveOcctCadCommand } from './cad-occt-action-routing';
+import { isOcct2DCommandAction, resolveOcctCadCommand } from './cad-occt-action-routing';
+import { resolveOcct3DCommand } from './occt-3d-command-routing';
 import { importIgesWireframe, exportIgesWireframe } from './cad-iges';
 import { importSvgWireframe } from './cad-svg';
 import { createBlockDefinition, updateBlockDefinitionFromInstance, instantiateBlock, saveLayerState, restoreLayerState, translateLayerEntities, deleteLayerWithMigration, walkLayer, createCadTable, updateCadTableCell, identifyCadPoint, blendPolylineVertex, generateSpoolTakeoff, createOrthogonalRoute, clipLineOutsideBoundary, type CadBlockDefinition, type CadBlockInstance, type CadLayerState, type CadTable } from './cad-advanced-operations';
@@ -936,7 +937,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         if(value&&view==='2d')v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_OCCT_COMMAND',text:value},window.location.origin);
         else if(value&&['QSAVE','SAVE'].includes(typed))executeCadAction('save','Save');
         else if(value&&['UNDO','REDO'].includes(typed))executeCadAction(typed.toLowerCase() as CadToolAction,typed);
-        else if(value&&['BOX','CYLINDER','SPHERE','CONE','TORUS','PYRAMID','WEDGE','EXTRUDE','REVOLVE','UNION','SUBTRACT','INTERSECT','FILLET','CHAMFER','SHELL','OFFSET','THICKEN','DRAFT','LOFT','SWEEP','SECTION','LINEAR-PATTERN','CIRCULAR-PATTERN','PLANAR-SURFACE','CONVERT-SOLID','ALIGN','COPY','SEW','HOLE','DEFEATURE','REVERSE','SIMPLIFY','HEAL','REMOVE-DEGENERATE-EDGES','VARIABLE-FILLET','CHAMFER-ANGLE','COPY-FACES','INSERT-COMPONENT','BOM','HELIX','THREAD','MATE'].includes(typed))setOcctCommandRequest({name:typed.toLowerCase(),token:++occtCommandCounter.current});
+        else if(value&&resolveOcct3DCommand(typed))setOcctCommandRequest({name:resolveOcct3DCommand(typed)!,token:++occtCommandCounter.current});
         else if(value){const tool=findCadTool(value);if(tool)executeCadAction(tool.action,tool.label);else setMessage('Command "'+typed+'" is not registered in the active CAD command set.');}
         return;
       }
@@ -2467,18 +2468,9 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
   });
 
   function executeCadAction(action: CadToolAction, toolLabel = '') {
-    // These are document/workbench services rather than 2D drafting commands:
-    // volume inquiry opens the OCCT B-rep workbench, point inquiry reads the
-    // active document, and tables are stored with the project drawing.
-    const normalizedToolLabel = toolLabel.trim().toUpperCase().replace(/\s+/g, ' ');
-    const hostDocumentAction =
-      (action === 'dimension' && ['MEASURE: VOLUME', 'ID POINT', 'MEASURE: POINT'].includes(normalizedToolLabel)) ||
-      (action === 'open-annotate' && ['TABLE', 'TABLE STYLE'].includes(normalizedToolLabel)) ||
-      (action === 'open-output' && ['PLOT', 'PAGE SETUP MANAGER', 'PREVIEW', 'EXPORT', 'PUBLISH', 'ETRANSMIT', 'ARCHIVE', 'SHARE', 'COMPARE DRAWINGS', 'COMMENTS', 'VERSION HISTORY', 'EXPRESS COMMAND SEARCH'].includes(normalizedToolLabel));
-    // The production 2D engine is OCCT. Route drafting commands into its
-    // viewport-owned command interpreter; the legacy React SVG handlers below
-    // are not connected to the active OCCT document.
-    if (view === '2d' && !hostDocumentAction) {
+    // The OCCT viewport owns every model-space and drawing-document command.
+    // Host shell handlers are reserved for navigation and explicit document lifecycle.
+    if (view === '2d' && isOcct2DCommandAction(action, toolLabel)) {
       const label = toolLabel.trim().toUpperCase().replace(/\s+/g, ' ');
       if (action === 'open-annotate' && label === 'ANNOTATION TOOLS') {
         setRibbonTab('Annotate');
@@ -2491,14 +2483,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         return;
       }
       const command = resolveOcctCadCommand(action, toolLabel);
-      const routedActions = new Set<CadToolAction>([
-        'draw-line','draw-polyline','draw-polygon','draw-spline','draw-revision-cloud',
-        'draw-rectangle','draw-circle','draw-ellipse','draw-arc','select','erase',
-        'undo','redo','pan','zoom-extents','toggle-osnap','toggle-grid',
-        'toggle-ortho','toggle-polar','dimension','text','leader','open-modify',
-        'open-manage','open-insert','open-annotate','open-output',
-      ]);
-      if (routedActions.has(action)) {
+      if (isOcct2DCommandAction(action, toolLabel)) {
         if (!command) {
           setMessage((toolLabel || action) + ' is not currently supported by the active OCCT command engine; no legacy drawing operation was run.');
           return;

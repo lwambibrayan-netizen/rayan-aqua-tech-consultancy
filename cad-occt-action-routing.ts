@@ -5,6 +5,29 @@
  */
 import { resolveAquaCadCommand } from './occt-cad-command-system';
 
+/** One OCCT execution boundary for all model-space, annotation, edit, inquiry,
+ * layout and drawing-output tools. UI navigation and document lifecycle remain
+ * shell services; no registered geometry command may fall back to React drawing. */
+export const OCCT_2D_COMMAND_ACTIONS = Object.freeze([
+  'draw-line','draw-polyline','draw-polygon','draw-spline','draw-revision-cloud',
+  'draw-rectangle','draw-circle','draw-ellipse','draw-arc','select','erase','undo','redo',
+  'pan','zoom-extents','toggle-osnap','toggle-grid','toggle-ortho','toggle-polar',
+  'dimension','text','leader','open-dxf','export-dxf','drawing-audit','clash-check',
+  'open-modify','open-manage','open-insert','open-annotate','open-output',
+] as const);
+
+const OCCT_2D_HOST_UI_LABELS = new Set([
+  'MODIFY TOOLS','ANNOTATION TOOLS','PLUGIN MANAGER','LOAD PLUGIN','RUN SCRIPT',
+  'GET MORE PLUGINS','FEATURED PLUGIN LIST','ZOOM: WINDOW','ZOOM: PREVIOUS',
+  'ZOOM: REALTIME','ZOOM: OBJECT','SPELL CHECK TEXT','CLOSE TEXT EDITOR','ARC-ALIGNED TEXT',
+]);
+
+export function isOcct2DCommandAction(action: string, label = ''): boolean {
+  if (!(OCCT_2D_COMMAND_ACTIONS as readonly string[]).includes(action)) return false;
+  const normalized=label.trim().toUpperCase().replace(/\s+/g,' ');
+  return !OCCT_2D_HOST_UI_LABELS.has(normalized);
+}
+
 export function resolveOcctCadCommand(action: string, label = ''): string | null {
   const name = label.trim().toUpperCase().replace(/\s+/g, ' ');
   const direct: Record<string,string> = {
@@ -15,14 +38,18 @@ export function resolveOcctCadCommand(action: string, label = ''): string | null
     'toggle-osnap':'OSNAP','toggle-grid':'GRID','toggle-ortho':'ORTHO',
   };
   if (action === 'draw-revision-cloud') return 'REVCLOUD';
-  if (action === 'draw-line' && ['RAY','CONSTRUCTION LINE'].includes(name)) return null;
+  if (action === 'drawing-audit') return 'AUDIT';
+  if (action === 'clash-check') return 'CLASH';
+  if (action === 'draw-line' && name === 'CONSTRUCTION LINE') return 'XLINE';
+  if (action === 'draw-line' && name === 'RAY') return 'RAY';
   if (action === 'draw-polyline' && name === 'MULTILINE') return 'MLINE';
   if (action === 'draw-rectangle' && name === 'SLOT') return 'SLOT';
-  if (action === 'draw-rectangle' && name === 'RECTANGULAR VIEWPORT') return null;
+  if (action === 'draw-rectangle' && name === 'RECTANGULAR VIEWPORT') return 'MVIEW';
   if (action === 'draw-circle' && name.includes('TAN TAN RADIUS')) return 'CIRCLE-TTR';
   if (action === 'draw-circle' && name.includes('TAN TAN TAN')) return 'CIRCLE-TTT';
   if (action === 'draw-circle' && /TAN|TANGENT/.test(name)) return null;
   if (action === 'draw-arc') {
+    if (name === 'ARC: CONTINUE') return 'ARC';
     if (name.includes('START CENTER END')) return 'ARC-SCE';
     if (name.includes('START CENTER ANGLE')) return 'ARC-SCA';
     if (name.includes('START CENTER LENGTH')) return 'ARC-SCL';
@@ -43,21 +70,33 @@ export function resolveOcctCadCommand(action: string, label = ''): string | null
   }
   if (action === 'draw-spline' && name.includes('CONTROL VERTICES')) return 'SPL-CV';
   if (action === 'text') {
-    if (name === 'TEXT' || name === 'SINGLE-LINE TEXT') return 'TEXT';
-    return null;
+    const commands:Record<string,string>={
+      'TEXT':'TEXT','SINGLE-LINE TEXT':'TEXT','TEXT STYLE':'TEXTSTYLE','SCALE TEXT':'SCALE',
+      'JUSTIFY TEXT':'JUSTIFY','BATCH TEXT EDIT':'MTEXT','TEXT MASK':'WIPEOUT',
+      'EXPLODE TEXT':'EXPLODE','TEXT STYLE EDIT':'TEXTSTYLE','ANNOTATIVE TEXT':'MTEXT',
+      'TEXT HEIGHT':'MTEXT','TEXT COLOR':'MTEXT','IMPORT TEXT':'IMPORT','UNDO TEXT':'UNDO','REDO TEXT':'REDO',
+    };
+    return commands[name]??null;
   }
   if (action === 'leader') {
-    if (name === 'LEADER' || name === 'MULTILEADER' || name === 'ADD LEADER') return 'LEADER';
-    return null;
+    const commands:Record<string,string>={'LEADER':'LEADER','MULTILEADER':'LEADER','ADD LEADER':'LEADER',
+      'MULTILEADER STYLE':'MLEADERSTYLE','LEADER STYLE':'MLEADERSTYLE','REMOVE LEADER':'ERASE',
+      'ALIGN LEADERS':'ALIGN','COLLECT LEADERS':'LEADER'};
+    return commands[name]??null;
   }
   if (action === 'toggle-polar') {
-    if (name === 'POLAR TRACKING') return 'POLAR';
+    if (['POLAR TRACKING','POLAR PARAMETER','POLAR STRETCH ACTION'].includes(name)) return 'POLAR';
     if (name === 'POLAR ARRAY') return 'POLARARRAY';
     return null;
   }
   if (action === 'zoom-extents') {
     if (name === 'ZOOM' || name === 'ZOOM: EXTENTS' || name === 'ZOOM EXTENTS' || name === 'ZOOM: ALL' || name === 'ZOOM ALL') return 'ZE';
     return null;
+  }
+  if (action === 'open-annotate') {
+    const commands:Record<string,string>={'LINEAR':'DLI','BASELINE':'DIMBASELINE','CONTINUE':'DIMCONTINUE',
+      'TEXT STYLE':'TEXTSTYLE','TABLE':'TABLE','TABLE STYLE':'TABLESTYLE'};
+    if(commands[name])return commands[name];
   }
   if (action === 'dimension') {
     const name = label.trim().toUpperCase();

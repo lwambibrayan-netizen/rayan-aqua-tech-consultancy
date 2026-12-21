@@ -5,7 +5,7 @@ export type DraftEntity = Readonly<{
   radius?:number; bulges?:readonly number[]; ellipse?:Readonly<{center:DraftPoint;majorRadius:number;minorRadius:number;rotationRad:number}>; layer:string; closed?:boolean;
   annotation?: Readonly<{kind:'text'|'dimension'|'leader';text:string;height:number;rotation?:number;associativeRefs?:readonly [string,string];associativeIndices?:readonly [number,number];associationOffset?:DraftPoint;textOverride?:boolean}>;
   hatch?:Readonly<{pattern:'ANSI31'|'ANSI32'|'ANSI33'|'SOLID';scale:number;angle:number}>;
-  region?:boolean;wipeout?:boolean;controlPoints?:readonly DraftPoint[];widthMm?:number;groupId?:string;construction?:boolean;
+  region?:boolean;wipeout?:boolean;controlPoints?:readonly DraftPoint[];widthMm?:number;groupId?:string;construction?:boolean;ray?:boolean;
 }>;
 const clone=(e:DraftEntity):DraftEntity=>({...e,points:e.points.map(p=>({...p})),...(e.bulges?{bulges:[...e.bulges]}:{}),...(e.ellipse?{ellipse:{...e.ellipse,center:{...e.ellipse.center}}}:{}),...(e.controlPoints?{controlPoints:e.controlPoints.map(p=>({...p}))}:{})});
 
