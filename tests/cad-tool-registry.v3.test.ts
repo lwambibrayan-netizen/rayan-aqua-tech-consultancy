@@ -90,6 +90,10 @@ describe('AquaCAD Workspace Shell V3 command bridge', () => {
     expect(panel).toContain("operation.includes('hole')?'hole'");
     expect(panel).toContain('waterCad={waterCad}');
     expect(panel).toContain('onCommandHandled={token=>');
+    expect(panel).toContain("['QSAVE','SAVE'].includes(typed)");
+    expect(panel).toContain("operation.includes('copy faces')?'copy-faces'");
+    expect(workbench).toContain("name==='copy-faces'");
+    expect(kernel).toContain('copyOcctFaces');
     expect(workbench).toContain('createOcctWaterNetworkShape');
     expect(workbench).toContain('occt-water-network-status');
     expect(kernel).toContain('createOcctWaterNetworkShape');
