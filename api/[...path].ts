@@ -26,11 +26,31 @@ const record = (value: unknown): Json => value && typeof value === 'object' && !
 const projectView = (p: any) => ({ id: p.id, title: String(p.title ?? p.name ?? 'Untitled project'), location: String(p.location ?? ''), projectType: String(p.project_type ?? p.projectType ?? 'Water supply'), client: String(p.client ?? p.client_name ?? ''), status: allowedStatuses.has(p.status) ? p.status : 'Planning', description: String(p.description ?? ''), createdAt: p.created_at ?? null, updatedAt: p.updated_at ?? p.created_at ?? null });
 const draftView = (d: any) => ({ ...d.data, id: d.id, draftId: d.id, ownerUserId: d.user_id, projectId: d.project_id, kind: 'gis-draft', name: d.name, version: d.version, createdAt: d.created_at, updatedAt: d.updated_at, data: d.data });
 
-function supabaseFor(token: string): SupabaseClient {
-  const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_ANON_KEY;
-  if (!url || !key) throw new Error('Server configuration is incomplete: SUPABASE_URL and SUPABASE_ANON_KEY are required.');
-  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false }, global: { headers: { Authorization: `Bearer ${token}` } } });
+function supabaseFor(token: string, request: Request): SupabaseClient {
+  // Server variables are preferred. If they are absent, accept the public
+  // Supabase URL and anon key already used by the authenticated browser client.
+  // The URL must match the issuer embedded in the signed access token.
+  const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || request.headers.get('x-supabase-url') || '';
+  const key = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || request.headers.get('apikey') || '';
+  if (!url || !key) throw new Error('Supabase API configuration is unavailable. The public Supabase URL and anon key must be configured.');
+  let configuredOrigin: string;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'https:' || parsed.username || parsed.password) throw new Error('Invalid Supabase URL.');
+    configuredOrigin = parsed.origin;
+  } catch {
+    throw new Error('Supabase API configuration contains an invalid URL.');
+  }
+  let tokenIssuer = '';
+  try {
+    const payload = token.split('.')[1];
+    if (!payload) throw new Error('Invalid access token.');
+    tokenIssuer = String(JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(payload.length / 4) * 4, '='))).iss || '');
+  } catch {
+    throw new Error('The Supabase access token is invalid.');
+  }
+  if (tokenIssuer !== `${configuredOrigin}/auth/v1`) throw new Error('The Supabase URL does not match the signed-in account.');
+  return createClient(configuredOrigin, key, { auth: { persistSession: false, autoRefreshToken: false }, global: { headers: { Authorization: `Bearer ${token}` } } });
 }
 async function bodyOf(request: Request): Promise<Json> {
   try { return record(await request.json()); } catch { return {}; }
@@ -63,7 +83,7 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
 
     const token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
     if (!token) return fail('Authentication required.', 401);
-    const supabase = supabaseFor(token);
+    const supabase = supabaseFor(token, request);
     const { data: authData, error: authError } = await supabase.auth.getUser(token);
     if (authError || !authData.user) return fail('Authentication required.', 401);
     const userId = authData.user.id;
