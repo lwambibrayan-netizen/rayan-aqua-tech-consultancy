@@ -100,6 +100,9 @@ describe('AquaCAD Workspace Shell V3 command bridge', () => {
     expect(kernel).toContain('threadGroove');
     expect(workbench).toContain("name==='helix'");
     expect(workbench).toContain("name==='thread'");
+    expect(workbench).toContain("addSelectedFeatureToAssembly(true)");
+    expect(panel).toContain("operation.includes('mate')?'mate'");
+    expect(panel).toContain("'MATE'].includes(typed)");
     expect(panel).toContain("operation.includes('helix')?'helix'");
     expect(panel).toContain("'HELIX','THREAD'].includes(typed)");
     expect(kernel).toContain('fillSurface(selected');
