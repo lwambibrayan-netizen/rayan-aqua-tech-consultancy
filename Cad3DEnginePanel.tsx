@@ -2879,8 +2879,9 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
           setRibbonTab('3D Modeling'); setView('3d');
           setMessage((toolLabel || '3D modelling') + ' opened in the OCCT-backed 3D workspace. Choose an available operation there.');
         } else {
-          setRibbonTab('View');
-          setMessage((toolLabel || 'View') + ' controls opened.');
+          setRibbonTab('3D Modeling');
+          setView('3d');
+          setMessage((toolLabel || 'View command') + ' has no native OCCT view handler yet. No legacy canvas or substitute operation was invoked.');
         }
         break;
       }
@@ -2901,7 +2902,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
           setMessage('Preparing the active engineering sheet for print / Save as PDF.');
           exportSheetSvg(true);
         } else {
-          setMessage((toolLabel||'Drawing output')+' tools opened. Choose a configured sheet, export format or engineering report in Output.');
+          setMessage((toolLabel||'Drawing output')+' has no native OCCT export handler yet. No placeholder file or legacy export was generated.');
         }
         break;
       }
@@ -2935,7 +2936,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
           setMessage('Insert workspace active. Choose an engineering object from the block library, then click the drawing to place it.');
           break;
         }
-        setMessage((toolLabel||'Insert')+' opened in the Insert workspace. Use the available project block library, drawing sheets, GIS draft and terrain import controls.');
+        setMessage((toolLabel||'Insert command')+' has no exact native OCCT insertion handler. No unrelated insert action was substituted.');
         break;
       }
     }
