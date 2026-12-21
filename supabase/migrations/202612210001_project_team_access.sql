@@ -97,9 +97,13 @@ drop policy if exists "engineers manage own calculations" on public.calculations
 drop policy if exists "users manage own calculations" on public.calculations;
 create policy "project members read calculations" on public.calculations
 for select to authenticated using (project_id is not null and public.project_access_role(project_id) is not null);
-create policy "editors write calculations" on public.calculations
-for all to authenticated using (project_id is not null and public.project_can_edit(project_id))
-with check (project_id is not null and public.project_can_edit(project_id) and user_id = (select auth.uid()));
+create policy "editors insert calculations" on public.calculations
+for insert to authenticated with check (project_id is not null and public.project_can_edit(project_id) and user_id = (select auth.uid()));
+create policy "editors update calculations" on public.calculations
+for update to authenticated using (project_id is not null and public.project_can_edit(project_id))
+with check (project_id is not null and public.project_can_edit(project_id));
+create policy "editors delete calculations" on public.calculations
+for delete to authenticated using (project_id is not null and public.project_can_edit(project_id));
 
 -- Large GIS draft uploads must be usable by any editor on the project,
 -- not only by the engineer who originally created the draft.
