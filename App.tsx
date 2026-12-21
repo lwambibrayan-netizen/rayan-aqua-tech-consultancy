@@ -439,7 +439,7 @@ function App() {
   }, [openedId, user?.userId]);
 
   async function saveDocument(
-    kind: 'hydraulic' | 'boq' | 'report' | 'gis' | 'calculations' | 'drawing' | 'irrigation',
+    kind: 'hydraulic' | 'boq' | 'report' | 'gis' | 'calculations' | 'drawing',
     data: unknown
   ) {
     if (!activeProject) {
@@ -479,7 +479,6 @@ function App() {
           setGisImportToken(value => value + 1);
         }
       }
-      if (kind === 'irrigation') setIrrigationDoc(document);
       if (kind === 'boq') setBoqDoc(document);
       if (kind === 'report') setReportDoc(document);
       if (kind === 'calculations') setCalculationDoc(document);
@@ -1015,7 +1014,7 @@ function App() {
             <div className="module-layout">
               <div className="page-intro"><div><span className="eyebrow muted">CROP WATER · IRRIGATION HYDRAULICS · FIELD SCHEDULING</span><h1>AquaIrrigation</h1><p>Integrated irrigation design for this project, using its GIS, CAD and EPANET records as linked engineering inputs.</p></div></div>
               {!activeProject ? <ChooseProject projects={projects} onChoose={openProject} /> : <>
-                <div className="active-project-strip"><span><Sprout size={17}/> {activeProject.title}</span><span className="status-pill">{irrigationDoc ? 'Saved version ' + irrigationDoc.version : 'New irrigation design'}</span></div>
+                <div className="active-project-strip"><span><Sprout size={17}/> {activeProject.title}</span><span className="status-pill">{calculationDoc?.data?.irrigation ? 'Saved with project calculations · v' + calculationDoc.version : 'New irrigation design'}</span></div>
                 <Suspense fallback={<EngineeringModuleLoading label="AquaIrrigation engineering engine" />}>
                   <IrrigationEnginePanel projectId={activeProject.id} projectTitle={activeProject.title} initialData={calculationDoc?.data?.irrigation} gisFeatures={gisDoc?.data?.featureCollection?.features ?? []} hydraulicNetwork={hydraulicDoc?.data?.network} drawingData={drawingDoc?.data} onSave={data => saveDocument('calculations', { irrigation: data })} />
                 </Suspense>
