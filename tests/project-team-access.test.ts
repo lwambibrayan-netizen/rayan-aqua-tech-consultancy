@@ -51,4 +51,16 @@ describe('project team access controls', () => {
     expect(panel()).toContain('Editor');
     expect(panel()).toContain('Maximum five people');
   });
+
+  it('exposes Team & Access in workspace navigation and registers both member API routes with Vercel', () => {
+    const app = readFileSync(resolve(process.cwd(), 'App.tsx'), 'utf8');
+    const vercel = readFileSync(resolve(process.cwd(), 'vercel.json'), 'utf8');
+    const collectionRoute = readFileSync(resolve(process.cwd(), 'api/projects/[projectId]/members.ts'), 'utf8');
+    const memberRoute = readFileSync(resolve(process.cwd(), 'api/projects/[projectId]/members/[memberId].ts'), 'utf8');
+    expect(app).toContain("{ name: 'Team & access' as Section, icon: ShieldCheck }");
+    expect(vercel).toContain('api/projects/[projectId]/members.ts');
+    expect(vercel).toContain('api/projects/[projectId]/members/[memberId].ts');
+    expect(collectionRoute).toContain("../../[...path].js");
+    expect(memberRoute).toContain("../../../[...path].js");
+  });
 });

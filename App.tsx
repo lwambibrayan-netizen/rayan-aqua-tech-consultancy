@@ -83,6 +83,7 @@ const nav = [
   { name: 'Overview' as Section, icon: BarChart3 },
   { name: 'Projects' as Section, icon: FolderKanban },
   { name: 'Project workspace' as Section, icon: Layers3 },
+  { name: 'Team & access' as Section, icon: ShieldCheck },
   { name: 'Hydraulic design' as Section, icon: Waves },
   { name: 'GIS workspace' as Section, icon: MapPinned },
   { name: 'Irrigation workspace' as Section, icon: Sprout },
@@ -1062,7 +1063,7 @@ function App() {
 
           {section === 'Team & access' && (
             <div className="module-layout">
-              {!activeProject ? <ChooseProject projects={projects} onChoose={openProject} /> : (
+              {!activeProject ? <ChooseProject projects={projects} onChoose={projectId => { openProject(projectId); setSection('Team & access'); }} /> : (
                 <Suspense fallback={<EngineeringModuleLoading label="project team management" />}>
                   <ProjectTeamPanel projectId={activeProject.id} projectTitle={activeProject.title} />
                 </Suspense>
