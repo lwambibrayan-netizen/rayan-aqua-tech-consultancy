@@ -2313,12 +2313,12 @@ test('OCCT 3D workbench mounts as the active CAD engine and persists a pyramid p
   const finalSaved=workspace.getSavedDocument('drawing')?.occtStepModels;
   expect(finalSaved?.parametricDocument?.features.map(feature=>feature.operation)).toEqual(['pyramid','extrude','cylinder','thread','helix']);
 
-  await workbench.getByRole('button',{name:/cylinder/i}).first().click();
+  await workbench.getByRole('button',{name:/cylinder/i}).last().click();
   await workbench.getByRole('button',{name:/add selected feature to assembly/i}).click();
   const parentSelect=workbench.getByLabel('Assembly parent');
   const parentLabel=(await parentSelect.locator('option').nth(1).textContent())?.trim()||'';
   await parentSelect.selectOption({label:parentLabel});
-  await workbench.getByRole('button',{name:'Pyramid',exact:true}).click();
+  await workbench.getByRole('button',{name:'Pyramid',exact:true}).last().click();
   await workbench.getByRole('button',{name:'Mate selected feature to parent'}).click();
   await expect(workbench).toContainText('Created a fixed OCCT assembly mate',{timeout:90_000});
   await command.fill('QSAVE');await command.press('Enter');
