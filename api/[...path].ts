@@ -120,7 +120,8 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
 
     if (path[0] === 'projects' && path[1]) {
       const projectId = path[1];
-      const accessRole = await projectRole(projectId);\n      if (!accessRole) return fail('Project not found.', 404);
+      const accessRole = await projectRole(projectId);
+      if (!accessRole) return fail('Project not found.', 404);
       if (path[2] === 'members' && path.length === 3) {
         if (accessRole !== 'owner') return fail('Only the project owner can manage team members.', 403);
         if (method === 'GET') {
@@ -184,7 +185,8 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
           return json({ deleted: true, memberId });
         }
       }
-      if (path.length === 2 && method === 'PUT') {\n        if (accessRole !== 'owner') return fail('Only the project owner can change project settings.', 403);
+      if (path.length === 2 && method === 'PUT') {
+        if (accessRole !== 'owner') return fail('Only the project owner can change project settings.', 403);
         const input = await bodyOf(request); const patch: Json = { updated_at: new Date().toISOString() };
         for (const [source, target, max] of [['title', 'title', 120], ['location', 'location', 160], ['projectType', 'project_type', 80], ['client', 'client', 120], ['description', 'description', 2000]] as const) {
           if (typeof input[source] === 'string') { const value = input[source].trim(); if (source === 'title' && !value) return fail('Project name is required.'); patch[target] = value.slice(0, max); }
@@ -194,7 +196,8 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
         if (error) throw error;
         return json({ project: projectView(data) });
       }
-      if (path.length === 2 && method === 'DELETE') {\n        if (accessRole !== 'owner') return fail('Only the project owner can delete this project.', 403);
+      if (path.length === 2 && method === 'DELETE') {
+        if (accessRole !== 'owner') return fail('Only the project owner can delete this project.', 403);
         const { error } = await supabase.from('projects').delete().eq('id', projectId);
         if (error) throw error;
         return json({ deleted: true, id: projectId });
@@ -206,7 +209,8 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
           if (error) throw error;
           return json({ document: data ? { data: data.data, version: data.version, updatedAt: data.updated_at } : null });
         }
-        if (method === 'PUT' || method === 'POST') {\n          if (accessRole === 'viewer') return fail('View-only members cannot modify project documents.', 403);
+        if (method === 'PUT' || method === 'POST') {
+          if (accessRole === 'viewer') return fail('View-only members cannot modify project documents.', 403);
           const input = await bodyOf(request); if (input.data === undefined) return fail('Document data is required.');
           if (exceedsProjectDocumentLimit(input.data)) return fail('This document exceeds the 900 KB storage limit.', 413);
           const { data: current, error: readError } = await supabase.from('project_documents').select('version').eq('project_id', projectId).eq('kind', kind).maybeSingle();
