@@ -52,7 +52,7 @@ import {
   X,
 } from 'lucide-react';
 
-type User = { userId: string; name?: string; email?: string; picture?: string };
+type User = { userId: string; name?: string; email?: string; picture?: string; invitedProjectId?: string };
 type Project = {
   id: string;
   title: string;
@@ -185,18 +185,23 @@ function App() {
     0
   );
 
-  async function loadProjects() {
+  async function loadProjects(preferredProjectId?: string) {
     setLoading(true);
     setErrorMessage('');
     try {
       const response = await api.get('/api/projects');
       const rows = (response.data.projects ?? []) as Project[];
       setProjects(rows);
+      const preferred = preferredProjectId ? rows.find(p => p.id === preferredProjectId) : undefined;
       setActiveId(current =>
-        current && rows.some(p => p.id === current)
+        preferred?.id ?? (current && rows.some(p => p.id === current)
           ? current
-          : (rows[0]?.id ?? '')
+          : (rows[0]?.id ?? ''))
       );
+      if (preferred) {
+        setOpenedId(preferred.id);
+        setSection('Project workspace');
+      }
     } catch (error) {
       setErrorMessage(
         error instanceof Error ? error.message : 'Could not load your projects.'
@@ -239,7 +244,12 @@ function App() {
         if (!alive) return;
         setUser(current);
         setAuthReady(true);
-        if (current) await loadProjects();
+        if (current) {
+          if (authMode === 'invite') setAuthEmail(current.email ?? '');
+          await loadProjects(authMode === 'invite' ? current.invitedProjectId : undefined);
+        } else if (authMode === 'invite') {
+          setErrorMessage('This invitation link could not be verified. It may have expired or already been used. Ask the project owner to send a new invitation.');
+        }
       })
       .catch(() => {
         if (alive) {
@@ -260,7 +270,15 @@ function App() {
     setErrorMessage('');
     setNotice('');
     try {
-      if (authMode === 'signup') {
+      if (authMode === 'invite') {
+        await auth.setPassword(authPassword);
+        const current = await auth.getUser();
+        if (!current) throw new Error('Your invitation was accepted, but the sign-in session could not be restored. Please sign in with the password you just created.');
+        setUser(current);
+        await loadProjects(current.invitedProjectId);
+        window.history.replaceState({}, document.title, window.location.pathname);
+        setNotice('Invitation accepted. Your password is set and you are signed in.');
+      } else if (authMode === 'signup') {
         const confirmationRequired = await auth.signUpWithPassword(authEmail.trim(), authPassword);
         if (confirmationRequired) {
           setNotice('Account created. Check your email to confirm your address before signing in.');
