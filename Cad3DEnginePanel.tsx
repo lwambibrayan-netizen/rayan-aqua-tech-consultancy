@@ -939,7 +939,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
           }
           frame.postMessage({ type: 'AQUACAD_OCCT_COMMAND', text: occtCommand }, window.location.origin);
           if (definition.action === 'draw-circle') {
-            const normalizedLabel = commandLabel.trim().toUpperCase().replace(/\\s+/g, ' ');
+            const normalizedLabel = commandLabel.trim().toUpperCase().replace(/\s+/g, ' ');
             const circleOption = normalizedLabel.includes('2-POINT') ? '2P'
               : normalizedLabel.includes('3-POINT') ? '3P'
               : normalizedLabel.includes('CENTER DIAMETER') ? 'D' : '';
