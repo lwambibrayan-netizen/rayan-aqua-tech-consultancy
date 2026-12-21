@@ -7,6 +7,8 @@ declare module 'occt-wasm/worker' {
     thicken(shape: ShapeHandle, thickness: number, tolerance: number): Promise<ShapeHandle>;
     sewAndSolidify(shapes: ShapeHandle[], tolerance?: number): Promise<ShapeHandle>;
     fillSurface(boundary: ShapeHandle[], options?: {degree?:number;pointsOnCurve?:number;iterations?:number;anisotropy?:boolean;tolerance2d?:number;tolerance3d?:number;toleranceAngular?:number;toleranceCurvature?:number;maxDegree?:number;maxSegments?:number;points?:{x:number;y:number;z:number}[];guides?:ShapeHandle[];initSurface?:ShapeHandle}): Promise<ShapeHandle>;
+    makeHelixWireHanded(origin:Vec3,axis:Vec3,pitch:number,height:number,radius:number,leftHanded?:boolean):Promise<ShapeHandle>;
+    threadGroove(origin:Vec3,axis:Vec3,groove:{pitch:number;length:number;coverRadius:number;rootRadius:number;coverHalfWidth:number;rootHalfWidth:number;phase?:number}):Promise<ShapeHandle>;
     defeature(shape: ShapeHandle, faces: ShapeHandle[], tolerance: number): Promise<ShapeHandle>;
     reverseShape(shape: ShapeHandle): Promise<ShapeHandle>;
     simplify(shape: ShapeHandle): Promise<ShapeHandle>;
