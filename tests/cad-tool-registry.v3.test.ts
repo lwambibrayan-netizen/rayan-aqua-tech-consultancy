@@ -50,6 +50,11 @@ describe('AquaCAD Workspace Shell V3 command bridge', () => {
     expect(resolveCadTool('aq.draw.revision-cloud', 'Revision Cloud')?.action).toBe('draw-revision-cloud');
   });
 
+  it('never fuzzy-routes an unknown shell label to an unrelated CAD operation', () => {
+    expect(resolveCadTool('aq.unknown.tool', 'Circle-ish Unknown Tool')).toBeUndefined();
+    expect(resolveCadTool('aq.unknown.tool', 'Array Layout View')).toBeUndefined();
+  });
+
   it('exposes V3 commands through command lookup and search', () => {
     expect(findCadTool('aq.draw.circle.center.diameter')?.label).toBe('Circle: Center Diameter');
     expect(searchCadTools('Circle: Center Diameter', 3).some(tool => tool.id === 'aq.draw.circle.center.diameter')).toBe(true);
