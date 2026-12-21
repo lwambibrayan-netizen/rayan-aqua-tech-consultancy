@@ -1325,6 +1325,16 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     }
     if (definition?.id === 'select') { panModeRef.current=false; aquaSessionRef.current=null;commandSessionRef.current=null;editSessionRef.current=null;toolRef.current='select';setTool('select');setStatus('SELECT: click an object or drag a window/crossing selection.');return; }
     if (definition?.id === 'pan') { panModeRef.current=true; toolRef.current='select';setTool('select');setStatus('PAN active: drag with the left mouse button or touch. Press Escape to exit.');return; }
+    if (definition?.id === 'zoomextents') {
+      const canvas = canvasRef.current;
+      if (!canvas) { setStatus('ZOOM EXTENTS: drawing viewport is unavailable.'); return; }
+      const visible = shapesRef.current.filter(shape => !shape.id.startsWith('water-') && layersRef.current[shape.layer]?.visible !== false && !layersRef.current[shape.layer]?.frozen);
+      if (!visible.length) { setStatus('ZOOM EXTENTS: no visible CAD entities to fit.'); return; }
+      viewRef.current = fitViewToShapes(visible as CanvasShape[], canvas.clientWidth || 800, canvas.clientHeight || 600);
+      render();
+      setStatus('ZOOM EXTENTS: fitted ' + visible.length + ' visible CAD entities to model space.');
+      return;
+    }
     if (editCommand === 'JOIN' || editCommand === 'EXPLODE' || editCommand === 'J' || editCommand === 'X') {
       if (lockedSelected.length) { setStatus('Cannot modify entities on locked layer(s): '+[...new Set(lockedSelected.map(shape=>shape.layer))].join(', ')); return; }
       if (editCommand === 'JOIN' || editCommand === 'J') {
