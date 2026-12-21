@@ -2327,3 +2327,44 @@ test('OCCT 3D workbench mounts as the active CAD engine and persists a pyramid p
   expect(mated?.[1]?.fixed).toBe(true);
   expect(mated?.[1]?.parentId).toBe(mated?.[0]?.id);
 });
+
+test('AquaIrrigation calculates, displays shared GIS geometry and saves without overwriting other project calculations', async ({ page }) => {
+  test.setTimeout(120_000);
+  const existingCalculations = {
+    demand: { population: 1200, perCapita: 80, netDailyLpd: 96000 },
+    tank: { requiredCapacityM3: 240, diameter: 12 },
+  };
+  const polygon = {
+    type: 'Feature', properties: { layer: 'irrigation-field', name: 'Field A' },
+    geometry: { type: 'Polygon', coordinates: [[[37.0,-1.0],[37.01,-1.0],[37.01,-1.01],[37.0,-1.01],[37.0,-1.0]]] }
+  };
+  const workspace = await prepareWorkspace(page, null, {
+    calculations: existingCalculations,
+    gis: { featureCollection: { type: 'FeatureCollection', features: [polygon] } },
+    hydraulic: { network: { nodes: [{ id: 'J1' }] } },
+    drawing: { shapes: [{ id: 'CAD-1', type: 'line' }] }
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: /Projects/ }).first().click();
+  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
+  await page.getByRole('button', { name: /Open project workspace/ }).click();
+  await page.getByRole('button', { name: /AquaIrrigation design workspace/ }).click();
+
+  const irrigation = page.locator('.irrigation-workspace');
+  await expect(irrigation).toBeVisible();
+  await expect(irrigation).toContainText('GIS features: 1');
+  await expect(irrigation).toContainText('EPANET model: Linked');
+  await expect(irrigation).toContainText('CAD drawing: Linked');
+
+  await irrigation.getByRole('button', { name: 'Water balance' }).click();
+  await expect(irrigation).toContainText('Crop ET (ETc)');
+  await irrigation.getByRole('button', { name: 'Hydraulics' }).click();
+  await expect(irrigation).toContainText('Total dynamic head');
+  await irrigation.getByRole('button', { name: 'Outputs' }).click();
+  await expect(irrigation.locator('.irrigation-map')).toBeVisible();
+
+  await irrigation.getByRole('button', { name: /Save irrigation design/ }).first().click();
+  await expect.poll(() => workspace.getSavedDocument('calculations')?.irrigation?.engine).toBe('RayanAqua Irrigation Engine');
+  expect(workspace.getSavedDocument('calculations').demand).toEqual(existingCalculations.demand);
+  expect(workspace.getSavedDocument('calculations').tank).toEqual(existingCalculations.tank);
+});
