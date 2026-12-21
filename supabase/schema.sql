@@ -21,7 +21,7 @@ create table if not exists public.project_documents (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   project_id uuid not null references public.projects(id) on delete cascade,
-  kind text not null check (kind in ('hydraulic','boq','report','drawing','gis','calculations','irrigation')),
+  kind text not null check (kind in ('hydraulic','boq','report','drawing','gis','calculations')),
   data jsonb not null,
   version integer not null default 1 check (version > 0),
   updated_at timestamptz not null default now(),
