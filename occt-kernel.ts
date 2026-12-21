@@ -147,6 +147,12 @@ async function firstOcctWireForFace(shape:ShapeHandle):Promise<{all:ShapeHandle[
   if(!all.length)throw new Error('Planar Surface requires a closed OCCT wire boundary.');
   return {all,wire:all[0]};
 }
+export async function patchOcctSurface(shape:ShapeHandle,edgeIndices:number[]):Promise<ShapeHandle> {
+  const worker=await getOcctWorker(),{all,selected}=await selectOcctSubShapes(shape,'edge',edgeIndices);
+  if(selected.length<3){await Promise.all(all.map(edge=>releaseOcctShape(edge).catch(()=>undefined)));throw new Error('Patch requires at least three selected boundary edges.');}
+  try{return await worker.kernel.fillSurface(selected,{degree:3,pointsOnCurve:20,iterations:3,tolerance3d:1e-5,maxDegree:8,maxSegments:12});}
+  finally{await Promise.all(all.map(edge=>releaseOcctShape(edge).catch(()=>undefined)));}
+}
 export async function createOcctPlanarSurface(shape:ShapeHandle):Promise<ShapeHandle> {
   const worker=await getOcctWorker(),{all,wire}=await firstOcctWireForFace(shape);
   try{return await worker.kernel.makeFace(wire);}
