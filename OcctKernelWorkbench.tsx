@@ -147,6 +147,7 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     if(name==='circular-pattern') { await appendDerivedFeature('circular-pattern',{centerXM:0,centerYM:0,centerZM:0,axisX:0,axisY:0,axisZ:1,angleRad:patternAngleDeg*Math.PI/180,count:patternCount}); return; }
     if(name==='loft'||name==='sweep'||name==='sew') { await appendTwoInputFeature(name,{}); return; }
     if(name==='planar-surface'||name==='convert-solid'||name==='align'||name==='copy') { await appendDerivedFeature(name,{}); return; }
+    if(name==='patch') { await appendDerivedFeature('patch',{edgeIndicesCsv}); return; }
     if(name==='hole') { await appendDerivedFeature('hole',{diameterM:holeDiameterM,depthM:0}); return; }
     if(name==='copy-faces') { await appendDerivedFeature('copy-faces',{faceIndicesCsv}); return; }
     if(name==='defeature') { await appendDerivedFeature('defeature',{faceIndicesCsv}); return; }
@@ -157,7 +158,7 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     if(name==='bom') { exportAssemblyBom(); return; }
     await makePrimitive(name);
   }
-  async function appendDerivedFeature(operation:'extrude'|'revolve'|'translate'|'rotate'|'scale'|'mirror'|'section'|'fillet'|'chamfer'|'shell'|'offset'|'thicken'|'draft'|'linear-pattern'|'circular-pattern'|'planar-surface'|'convert-solid'|'align'|'copy'|'hole'|'defeature'|'reverse'|'simplify'|'heal'|'remove-degenerate-edges'|'variable-fillet'|'chamfer-angle'|'copy-faces',parameters:Record<string,number|string|boolean>) {
+  async function appendDerivedFeature(operation:'extrude'|'revolve'|'translate'|'rotate'|'scale'|'mirror'|'section'|'fillet'|'chamfer'|'shell'|'offset'|'thicken'|'draft'|'linear-pattern'|'circular-pattern'|'planar-surface'|'convert-solid'|'align'|'copy'|'hole'|'defeature'|'reverse'|'simplify'|'heal'|'remove-degenerate-edges'|'variable-fillet'|'chamfer-angle'|'copy-faces'|'patch',parameters:Record<string,number|string|boolean>) {
     const source=activeShape();
     if(!source)throw new Error('Create or import a valid OCCT solid before running '+operation.toUpperCase()+'.');
     const modelIds={...featureModelIdsRef.current};
@@ -639,6 +640,7 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
       <button className="secondary-button" disabled={busy||!shapeA||!shapeB} onClick={()=>void run(()=>executeCommand('loft'))}>Loft A → B</button>
       <button className="secondary-button" disabled={busy||!shapeA||!shapeB} onClick={()=>void run(()=>executeCommand('sweep'))}>Sweep A along B</button>
       <button className="secondary-button" disabled={busy||!activeShape()} onClick={()=>void run(()=>executeCommand('planar-surface'))}>Planar Surface</button>
+      <button className="secondary-button" disabled={busy||!activeShape()} onClick={()=>void run(()=>executeCommand('patch'))}>Patch Surface</button>
       <button className="secondary-button" disabled={busy||!activeShape()} onClick={()=>void run(()=>executeCommand('convert-solid'))}>Convert to Solid</button>
       <button className="secondary-button" disabled={busy||!activeShape()} onClick={()=>void run(()=>executeCommand('align'))}>3D Align to Origin</button>
       <button className="secondary-button" disabled={busy||!activeShape()} onClick={()=>void run(()=>executeCommand('copy'))}>Copy Solid</button>
