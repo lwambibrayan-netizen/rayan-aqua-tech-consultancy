@@ -246,11 +246,14 @@ function App() {
       .getUser()
       .then(async current => {
         if (!alive) return;
-        setUser(current);
         setAuthReady(true);
-        if (current) {
-          if (authMode === 'invite') setAuthEmail(current.email ?? '');
-          await loadProjects(authMode === 'invite' ? current.invitedProjectId : undefined);
+        if (current && authMode === 'invite') {
+          // Supabase verifies the invite link and establishes a temporary session.
+          // Keep the user on the password setup screen until they choose a password.
+          setAuthEmail(current.email ?? '');
+        } else if (current) {
+          setUser(current);
+          await loadProjects();
         } else if (authMode === 'invite') {
           setErrorMessage('This invitation link could not be verified. It may have expired or already been used. Ask the project owner to send a new invitation.');
         }
