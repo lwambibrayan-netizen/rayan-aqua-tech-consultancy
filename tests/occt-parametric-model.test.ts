@@ -56,6 +56,13 @@ describe('OCCT parametric model document',()=>{
     document=appendOcctFeature(document,{...feature('HOLE','hole',['BASE']),parameters:{diameterM:0.05,depthM:0}});
     expect(validateOcctParametricDocument(document)).toEqual([]);
   });
+  it('validates root helix wires and dependent cylindrical thread features',()=>{
+    let document=createOcctParametricDocument();
+    document=appendOcctFeature(document,{...feature('HELIX','helix'),parameters:{pitchM:0.2,heightM:2,radiusM:0.5,leftHanded:false}});
+    document=appendOcctFeature(document,feature('CYLINDER','cylinder'));
+    document=appendOcctFeature(document,{...feature('THREAD','thread',['CYLINDER']),parameters:{pitchM:0.2,depthM:0.05,leftHanded:false}});
+    expect(validateOcctParametricDocument(document)).toEqual([]);
+  });
   it('validates an N-sided patch feature with selected boundary edges',()=>{
     let document=createOcctParametricDocument();
     document=appendOcctFeature(document,feature('BOUNDARY','box'));
