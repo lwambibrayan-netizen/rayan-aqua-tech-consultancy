@@ -2830,7 +2830,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
           else try{const migrated=deleteLayerWithMigration(drafting.layers,shapes,source,target);setDrafting(current=>({...current,layers:migrated.layers,annotations:current.annotations.map(item=>item.layer===source?{...item,layer:target}:item)}));setShapes(migrated.entities as Shape[]);if(layer===source)setLayer(target);setMessage('Deleted '+source+' after migrating drawing entities and annotations to '+target+'.');}catch(error){setMessage(error instanceof Error?error.message:'Layer migration failed.');}
         } else {
           setRibbonTab('Manage');
-          setMessage((toolLabel||'Layer and drawing management')+' controls opened. Select a layer or use the Manage panel to apply the operation.');
+          setMessage((toolLabel||'Layer management')+' has no exact OCCT document operation registered. No unrelated layer action was substituted.');
         }
         break;
       }
@@ -2850,7 +2850,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
           const component=waterCad.components.find(item=>item.id===selectedWaterId);
           if(!component)setMessage('Port Definition: select a water-network component first.');
           else{const diameter=Number(component.properties.nominalDiameterMm)||undefined;const ports=component.geometry.length>1?[{id:component.id+'-in',point:component.geometry[0],role:'inlet' as const,diameterMm:diameter},{id:component.id+'-out',point:component.geometry[component.geometry.length-1],role:'outlet' as const,diameterMm:diameter}]:[{id:component.id+'-node',point:component.geometry[0],role:'node' as const,diameterMm:diameter}];setWaterCad(current=>({...current,components:current.components.map(item=>item.id===component.id?{...item,customPorts:ports}:item)}));setMessage('Defined '+ports.length+' explicit connection port(s) on '+component.properties.tag+'. Port coordinates persist with the water model.');}
-        } else setMessage('Project specification editor opened. Use the pipe/component catalogue editor to add sourced entries; unverified manufacturer data is not marked verified automatically.');
+        } else setMessage((toolLabel||'Water-network command')+' has no dedicated engineering operation registered. No placeholder editor was opened.');
         break;
       }
       case 'open-view': {
@@ -2877,7 +2877,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
           setMessage('Running '+toolLabel+' with the OpenCascade B-rep feature engine.');
         } else if (/orbit|sweep|loft|solid|surface|mesh|slice|separate|shell|fillet|chamfer|hole|thread|rib|draft|pattern|mirror feature|direct edit|3d/.test(operation)) {
           setRibbonTab('3D Modeling'); setView('3d');
-          setMessage((toolLabel || '3D modelling') + ' opened in the OCCT-backed 3D workspace. Choose an available operation there.');
+          setMessage((toolLabel || '3D modelling command') + ' has no executable OCCT feature handler. No substitute operation was run.');
         } else {
           setRibbonTab('3D Modeling');
           setView('3d');
