@@ -177,7 +177,7 @@ export default function OcctKernelWorkbench({initialModels,onModelsChange,comman
     }catch(error){featureModelIdsRef.current=previousModelIds;await Promise.all([...rebuilt.values()].map(item=>releaseOcctShape(item)));throw error;}
     await Promise.all([...rebuilt.values()].filter(item=>item!==shape).map(item=>releaseOcctShape(item)));
     if(shapeA)await releaseOcctShape(shapeA);if(shapeB)await releaseOcctShape(shapeB);
-    setShapeA(shape);setShapeB(null);setActive('a');setParametricDocument(nextDocument);setSelectedFeatureId(feature.id);setFeatureEditDraft(parameters);
+    setShapeA(shape);setShapeB(null);setActive('a');setParametricDocument(nextDocument);setSelectedFeatureId(feature.id);setFeatureEditDraft(Object.fromEntries(Object.entries(parameters).filter(([,value])=>typeof value==='number')) as Record<string,number>);
     setMessage('OpenCascade helix wire created and saved as a persistent parametric feature.');
   }
 
