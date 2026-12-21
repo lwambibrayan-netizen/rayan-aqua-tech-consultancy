@@ -341,6 +341,22 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       setStatus(result.message);
       return true;
     }
+    if (result.commandId === 'deselect') {
+      selectedIdsRef.current.clear();
+      selectionDragRef.current = null;
+      setSelectionVersion(value => value + 1);
+      targetWindow.parent.postMessage({ type: 'AQUACAD_SELECTION_SYNC', selectedIds: [] }, window.location.origin);
+      setStatus('Selection cleared.');
+      return true;
+    }
+    if (result.commandId === 'select') {
+      const ids = Array.isArray(result.values.selection) ? result.values.selection as readonly string[] : [];
+      ids.forEach(id => { if (shapesRef.current.some(shape => shape.id === id)) selectedIdsRef.current.add(id); });
+      setSelectionVersion(value => value + 1);
+      targetWindow.parent.postMessage({ type: 'AQUACAD_SELECTION_SYNC', selectedIds: [...selectedIdsRef.current] }, window.location.origin);
+      setStatus('Selected ' + ids.filter(id => shapesRef.current.some(shape => shape.id === id)).length + ' object(s).');
+      return true;
+    }
     if(result.commandId==='copy'&&result.values._finishMultiple===true){
       setStatus('COPY multiple placement finished.');
       return true;
