@@ -200,6 +200,18 @@ export function buildAquaCadCommandGeometry(
       const vertices = [start, ...ends];
       return vertices.slice(1).map((end, index) => make(id(), 'line', [vertices[index], end], layer));
     }
+    case 'multiline': {
+      const start=point(values.start,'Multiline start'),end=point(values.end,'Multiline end'),spacing=number(values.spacing,'Multiline spacing'),count=finiteNumber(values.count,'Multiline line count');
+      const dx=end.x-start.x,dy=end.y-start.y,length=Math.hypot(dx,dy);
+      if(length<=1e-9)throw new Error('Multiline start and end points must be distinct.');
+      if(!Number.isInteger(count)||count<2||count>100)throw new Error('Multiline requires an integer count from 2 to 100.');
+      const normal={x:-dy/length,y:dx/length};
+      return Array.from({length:count},(_,index)=>{
+        const offset=(index-(count-1)/2)*spacing;
+        const a={x:start.x+normal.x*offset,y:start.y+normal.y*offset},b={x:end.x+normal.x*offset,y:end.y+normal.y*offset};
+        return make(id(),'line',[a,b],layer);
+      });
+    }
     case 'polyline': {
       const vertices = [point(values.start, 'Polyline start'), ...points(values.vertex, 'Polyline vertices')];
       if (vertices.length < 2) throw new Error('PLINE needs at least two vertices.');
