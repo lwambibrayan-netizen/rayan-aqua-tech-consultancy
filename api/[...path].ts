@@ -87,14 +87,26 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
     const { data: authData, error: authError } = await supabase.auth.getUser(token);
     if (authError || !authData.user) return fail('Authentication required.', 401);
     const userId = authData.user.id;
-    const projectOwned = async (id: string) => {
-      const { data, error } = await supabase.from('projects').select('id').eq('id', id).eq('user_id', userId).maybeSingle();
-      if (error) throw error;
-      return Boolean(data);
+    const projectRole = async (id: string): Promise<'owner' | 'editor' | 'viewer' | null> => {
+      const { data: owned, error: ownerError } = await supabase.from('projects').select('id').eq('id', id).eq('user_id', userId).maybeSingle();
+      if (ownerError) throw ownerError;
+      if (owned) return 'owner';
+      const { data: member, error } = await supabase.from('project_members').select('role,status').eq('project_id', id).eq('user_id', userId).maybeSingle();
+      if (error) {
+        if (error.code === '42P01' || error.code === 'PGRST205') return null;
+        throw error;
+      }
+      return member && member.status !== 'disabled' ? member.role : null;
+    };
+    const requireAdmin = () => {
+      const adminKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+      const adminUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+      if (!adminKey || !adminUrl) throw new Error('Project invitations are not configured on this preview environment. Add the preview-only Supabase service role secret.');
+      return createClient(adminUrl, adminKey, { auth: { persistSession: false, autoRefreshToken: false } });
     };
 
     if (path[0] === 'projects' && path.length === 1 && method === 'GET') {
-      const { data, error } = await supabase.from('projects').select('*').eq('user_id', userId).order('updated_at', { ascending: false, nullsFirst: false }).limit(100);
+      const { data, error } = await supabase.from('projects').select('*').order('updated_at', { ascending: false, nullsFirst: false }).limit(100);
       if (error) throw error;
       return json({ projects: (data ?? []).map(projectView) });
     }
@@ -108,8 +120,71 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
 
     if (path[0] === 'projects' && path[1]) {
       const projectId = path[1];
-      if (!(await projectOwned(projectId))) return fail('Project not found.', 404);
-      if (path.length === 2 && method === 'PUT') {
+      const accessRole = await projectRole(projectId);\n      if (!accessRole) return fail('Project not found.', 404);
+      if (path[2] === 'members' && path.length === 3) {
+        if (accessRole !== 'owner') return fail('Only the project owner can manage team members.', 403);
+        if (method === 'GET') {
+          const { data, error } = await supabase.from('project_members').select('id,invited_email,user_id,role,status,created_at').eq('project_id', projectId).order('created_at', { ascending: true });
+          if (error) throw error;
+          return json({ members: data ?? [], limit: 5, occupied: (data ?? []).length + 1 });
+        }
+        if (method === 'POST') {
+          const input = await bodyOf(request);
+          const email = String(input.email ?? '').trim().toLowerCase();
+          const role = input.role === 'editor' ? 'editor' : input.role === 'viewer' ? 'viewer' : '';
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return fail('Enter a valid invitation email address.');
+          if (!role) return fail('Choose either View only or Editor access.');
+          const admin = requireAdmin();
+          const { data: existing, error: existingError } = await admin.from('project_members').select('id,status').eq('project_id', projectId).eq('invited_email', email).maybeSingle();
+          if (existingError) throw existingError;
+          if (existing) return fail(existing.status === 'disabled' ? 'This email already has a disabled membership. Enable it or delete it first.' : 'This email is already on the project team.', 409);
+          const { count, error: countError } = await admin.from('project_members').select('id', { count: 'exact', head: true }).eq('project_id', projectId);
+          if (countError) throw countError;
+          if ((count ?? 0) >= 4) return fail('This project has reached its five-person limit, including the owner. Delete a membership to free a seat.', 409);
+          let invitedUser: any = null;
+          const { data: invited, error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
+            data: { invited_to_project: projectId, project_role: role },
+            redirectTo: process.env.APP_URL || process.env.VITE_APP_URL
+          });
+          if (inviteError) {
+            const { data: users, error: usersError } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+            if (usersError) throw inviteError;
+            invitedUser = users.users.find((u: any) => String(u.email || '').toLowerCase() === email) ?? null;
+            if (!invitedUser) throw inviteError;
+          } else invitedUser = invited.user;
+          if (!invitedUser?.id) return fail('Supabase did not return an invited account.', 502);
+          const { data: member, error } = await admin.from('project_members').insert({
+            project_id: projectId, invited_email: email, user_id: invitedUser.id,
+            role, status: 'invited', invited_by: userId
+          }).select('id,invited_email,user_id,role,status,created_at').single();
+          if (error) throw error;
+          return json({ member, limit: 5, invitationSent: !inviteError }, 201);
+        }
+      }
+      if (path[2] === 'members' && path[3] && path.length === 4) {
+        if (accessRole !== 'owner') return fail('Only the project owner can manage team members.', 403);
+        const memberId = path[3];
+        if (method === 'PATCH') {
+          const input = await bodyOf(request);
+          const patch: Json = { updated_at: new Date().toISOString() };
+          if (input.role === 'editor' || input.role === 'viewer') patch.role = input.role;
+          if (input.status === 'active' || input.status === 'disabled') patch.status = input.status;
+          if (Object.keys(patch).length === 1) return fail('No valid membership change was supplied.');
+          const admin = requireAdmin();
+          const { data, error } = await admin.from('project_members').update(patch).eq('id', memberId).eq('project_id', projectId).select('id,invited_email,user_id,role,status,created_at').maybeSingle();
+          if (error) throw error;
+          if (!data) return fail('Project member not found.', 404);
+          return json({ member: data });
+        }
+        if (method === 'DELETE') {
+          const admin = requireAdmin();
+          const { data, error } = await admin.from('project_members').delete().eq('id', memberId).eq('project_id', projectId).select('id').maybeSingle();
+          if (error) throw error;
+          if (!data) return fail('Project member not found.', 404);
+          return json({ deleted: true, memberId });
+        }
+      }
+      if (path.length === 2 && method === 'PUT') {\n        if (accessRole !== 'owner') return fail('Only the project owner can change project settings.', 403);
         const input = await bodyOf(request); const patch: Json = { updated_at: new Date().toISOString() };
         for (const [source, target, max] of [['title', 'title', 120], ['location', 'location', 160], ['projectType', 'project_type', 80], ['client', 'client', 120], ['description', 'description', 2000]] as const) {
           if (typeof input[source] === 'string') { const value = input[source].trim(); if (source === 'title' && !value) return fail('Project name is required.'); patch[target] = value.slice(0, max); }
@@ -119,7 +194,7 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
         if (error) throw error;
         return json({ project: projectView(data) });
       }
-      if (path.length === 2 && method === 'DELETE') {
+      if (path.length === 2 && method === 'DELETE') {\n        if (accessRole !== 'owner') return fail('Only the project owner can delete this project.', 403);
         const { error } = await supabase.from('projects').delete().eq('id', projectId);
         if (error) throw error;
         return json({ deleted: true, id: projectId });
@@ -131,7 +206,7 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
           if (error) throw error;
           return json({ document: data ? { data: data.data, version: data.version, updatedAt: data.updated_at } : null });
         }
-        if (method === 'PUT' || method === 'POST') {
+        if (method === 'PUT' || method === 'POST') {\n          if (accessRole === 'viewer') return fail('View-only members cannot modify project documents.', 403);
           const input = await bodyOf(request); if (input.data === undefined) return fail('Document data is required.');
           if (exceedsProjectDocumentLimit(input.data)) return fail('This document exceeds the 900 KB storage limit.', 413);
           const { data: current, error: readError } = await supabase.from('project_documents').select('version').eq('project_id', projectId).eq('kind', kind).maybeSingle();
