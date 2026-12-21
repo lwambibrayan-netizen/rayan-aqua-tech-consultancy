@@ -6,6 +6,7 @@ const GisEnginePanel = lazy(() => import('./GisEnginePanel'));
 const Cad3DEnginePanel = lazy(() => import('./Cad3DEnginePanel'));
 const BoqEnginePanel = lazy(() => import('./BoqEnginePanel'));
 const ReportGenerator = lazy(() => import('./ReportGenerator'));
+const IrrigationEnginePanel = lazy(() => import('./IrrigationEnginePanel'));
 
 function EngineeringModuleLoading({ label }: { label: string }) {
   return <div className="panel" role="status" aria-live="polite">Loading {label}…</div>;
@@ -42,6 +43,7 @@ import {
   Search,
   Settings2,
   ShieldCheck,
+  Sprout,
   Trash2,
   Waves,
   X,
@@ -65,6 +67,7 @@ type Section =
   | 'Project workspace'
   | 'Hydraulic design'
   | 'GIS workspace'
+  | 'Irrigation workspace'
   | 'CAD & 3D workspace'
   | 'BOQ'
   | 'Reports'
@@ -77,6 +80,7 @@ const nav = [
   { name: 'Project workspace' as Section, icon: Layers3 },
   { name: 'Hydraulic design' as Section, icon: Waves },
   { name: 'GIS workspace' as Section, icon: MapPinned },
+  { name: 'Irrigation workspace' as Section, icon: Sprout },
   { name: 'CAD & 3D workspace' as Section, icon: Box },
   { name: 'BOQ' as Section, icon: ClipboardList },
   { name: 'Reports' as Section, icon: FileText },
@@ -118,6 +122,7 @@ function App() {
   const [docLoading, setDocLoading] = useState(false);
   const [hydraulicDoc, setHydraulicDoc] = useState<Doc>(null);
   const [gisDoc, setGisDoc] = useState<Doc>(null);
+  const [irrigationDoc, setIrrigationDoc] = useState<Doc>(null);
   const [boqDoc, setBoqDoc] = useState<Doc>(null);
   const [reportDoc, setReportDoc] = useState<Doc>(null);
   const [calculationDoc, setCalculationDoc] = useState<Doc>(null);
@@ -276,6 +281,7 @@ function App() {
     setSection('Overview');
     setHydraulicDoc(null);
     setGisDoc(null);
+    setIrrigationDoc(null);
     setBoqDoc(null);
     setReportDoc(null);
     setCalculationDoc(null);
@@ -366,7 +372,7 @@ function App() {
   }
 
   async function loadDocument(
-    kind: 'hydraulic' | 'boq' | 'report' | 'gis' | 'calculations' | 'drawing',
+    kind: 'hydraulic' | 'boq' | 'report' | 'gis' | 'calculations' | 'drawing' | 'irrigation',
     projectId: string,
     requestId: number
   ) {
@@ -387,6 +393,7 @@ function App() {
         }
       }
       if (kind === 'gis') setGisDoc(document);
+      if (kind === 'irrigation') setIrrigationDoc(document);
       if (kind === 'boq') {
         setBoqDoc(document);
         setBoqItems(document?.data?.items ?? []);
@@ -415,12 +422,14 @@ function App() {
     const requestId = ++documentLoadRef.current;
     setHydraulicDoc(null);
     setGisDoc(null);
+    setIrrigationDoc(null);
     setBoqDoc(null);
     setReportDoc(null);
     setCalculationDoc(null);
     setDrawingDoc(null);
     loadDocument('hydraulic', openedId, requestId);
     loadDocument('gis', openedId, requestId);
+    loadDocument('irrigation', openedId, requestId);
     loadDocument('boq', openedId, requestId);
     loadDocument('report', openedId, requestId);
     loadDocument('calculations', openedId, requestId);
@@ -471,6 +480,7 @@ function App() {
           setGisImportToken(value => value + 1);
         }
       }
+      if (kind === 'irrigation') setIrrigationDoc(document);
       if (kind === 'boq') setBoqDoc(document);
       if (kind === 'report') setReportDoc(document);
       if (kind === 'calculations') setCalculationDoc(document);
@@ -495,6 +505,7 @@ function App() {
     setPendingEpanetTransfer(null);
     setHydraulicDoc(null);
     setGisDoc(null);
+    setIrrigationDoc(null);
     setBoqDoc(null);
     setReportDoc(null);
     setCalculationDoc(null);
@@ -557,6 +568,7 @@ function App() {
     setSection('Overview');
     setHydraulicDoc(null);
     setGisDoc(null);
+    setIrrigationDoc(null);
     setBoqDoc(null);
     setReportDoc(null);
     setCalculationDoc(null);
@@ -990,12 +1002,25 @@ function App() {
                   <ToolCard icon={<MapPinned size={21} />} title="Saved GIS draft" text={gisDoc ? 'Open and continue editing this project’s saved geographic network.' : 'Open GIS to create and save this project’s first network draft.'} status={gisDoc ? 'Saved version ' + gisDoc.version : 'GIS draft needed'} onClick={() => openSection('GIS workspace')} />
                   <ToolCard icon={<Waves size={21} />} title="Linked EPANET network editor" text="Open the saved GIS network in EPANET, edit hydraulic components, simulate and synchronize changes back to GIS." status={hydraulicDoc ? 'Hydraulic model saved' : gisDoc ? 'Ready to import GIS' : 'Save GIS draft first'} onClick={openLinkedEpanet} />
                   <ToolCard icon={<Box size={21} />} title="CAD & 3D engineering workspace" text="Draft 2D engineering drawings, exchange DXF files, bring in GIS geometry and inspect a conceptual 3D model." status={drawingDoc ? 'Saved version ' + drawingDoc.version : 'New drawing'} onClick={() => openSection('CAD & 3D workspace')} />
+                  <ToolCard icon={<Sprout size={21} />} title="AquaIrrigation design workspace" text="Design drip, sprinkler and surface irrigation systems; calculate crop water demand, soil-water scheduling, pipe losses and pump duty." status={irrigationDoc ? 'Saved version ' + irrigationDoc.version : 'New irrigation design'} onClick={() => openSection('Irrigation workspace')} />
                   <ToolCard icon={<Gauge size={21} />} title="Hydraulic design calculator" text="Calculate preliminary pipe velocity, headloss and hydraulic gradient." status="Available" onClick={() => openSection('Hydraulic design')} />
                   <ToolCard icon={<Calculator size={21} />} title="Demand & tank calculators" text="Estimate project water demand and preliminary storage capacity." status="Available" onClick={() => openSection('Engineering tools')} />
                   <ToolCard icon={<ClipboardList size={21} />} title="Bill of quantities" text="Prepare and save project quantities and cost schedules." status="Available" onClick={() => openSection('BOQ')} />
                   <ToolCard icon={<FileText size={21} />} title="Reports" text="Keep design basis, assumptions, calculations and recommendations." status="Available" onClick={() => openSection('Reports')} />
                 </div>
               </> : <ChooseProject projects={projects} onChoose={openProject} />}
+            </div>
+          )}
+
+          {section === 'Irrigation workspace' && (
+            <div className="module-layout">
+              <div className="page-intro"><div><span className="eyebrow muted">CROP WATER · IRRIGATION HYDRAULICS · FIELD SCHEDULING</span><h1>AquaIrrigation</h1><p>Integrated irrigation design for this project, using its GIS, CAD and EPANET records as linked engineering inputs.</p></div></div>
+              {!activeProject ? <ChooseProject projects={projects} onChoose={openProject} /> : <>
+                <div className="active-project-strip"><span><Sprout size={17}/> {activeProject.title}</span><span className="status-pill">{irrigationDoc ? 'Saved version ' + irrigationDoc.version : 'New irrigation design'}</span></div>
+                <Suspense fallback={<EngineeringModuleLoading label="AquaIrrigation engineering engine" />}>
+                  <IrrigationEnginePanel projectId={activeProject.id} projectTitle={activeProject.title} initialData={irrigationDoc?.data} gisFeatures={gisDoc?.data?.featureCollection?.features ?? []} hydraulicNetwork={hydraulicDoc?.data?.network} drawingData={drawingDoc?.data} onSave={data => saveDocument('irrigation', data)} />
+                </Suspense>
+              </>}
             </div>
           )}
 
