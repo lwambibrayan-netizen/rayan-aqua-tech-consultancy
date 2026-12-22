@@ -47,9 +47,61 @@ fn gis_runtime_health(app: AppHandle) -> Result<String, String> {
     Ok(stdout)
 }
 
+
+#[tauri::command]
+fn save_offline_grant(grant: String) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        let entry = keyring::Entry::new("com.rayanaqua.desktop", "offline-grant")
+            .map_err(|error| error.to_string())?;
+        entry.set_password(&grant).map_err(|error| error.to_string())?;
+        return Ok(());
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = grant;
+        Err("Secure offline grants are currently supported only on Windows.".to_string())
+    }
+}
+
+#[tauri::command]
+fn read_offline_grant() -> Result<Option<String>, String> {
+    #[cfg(target_os = "windows")]
+    {
+        let entry = keyring::Entry::new("com.rayanaqua.desktop", "offline-grant")
+            .map_err(|error| error.to_string())?;
+        return match entry.get_password() {
+            Ok(value) => Ok(Some(value)),
+            Err(keyring::Error::NoEntry) => Ok(None),
+            Err(error) => Err(error.to_string()),
+        };
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        Err("Secure offline grants are currently supported only on Windows.".to_string())
+    }
+}
+
+#[tauri::command]
+fn clear_offline_grant() -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        let entry = keyring::Entry::new("com.rayanaqua.desktop", "offline-grant")
+            .map_err(|error| error.to_string())?;
+        return match entry.delete_credential() {
+            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+            Err(error) => Err(error.to_string()),
+        };
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        Err("Secure offline grants are currently supported only on Windows.".to_string())
+    }
+}
+
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![gis_runtime_health])
+        .invoke_handler(tauri::generate_handler![gis_runtime_health, save_offline_grant, read_offline_grant, clear_offline_grant])
         .run(tauri::generate_context!())
         .expect("RayanAqua desktop runtime failed to start");
 }
