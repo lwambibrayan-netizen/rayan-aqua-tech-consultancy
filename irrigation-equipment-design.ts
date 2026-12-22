@@ -115,3 +115,37 @@ export function designMechanizedIrrigation(input:MechanizedIrrigationInput):Mech
   grossDepthMm:gross,netDepthMm:input.targetNetDepthMm,operatingHoursForTarget:hours,
   infiltrationExceedanceMmHour:exceedance,warnings};
 }
+
+export type OpenChannelDesignInput={
+ requiredFlowM3s:number;bottomWidthM:number;waterDepthM:number;sideSlopeHorizontalToVertical:number;
+ bedSlopeFraction:number;manningN:number;freeboardM:number;maximumVelocityMs:number;
+};
+export type OpenChannelDesignResult={
+ flowCapacityM3s:number;requiredFlowM3s:number;capacityPass:boolean;velocityMs:number;
+ hydraulicRadiusM:number;froudeNumber:number;topWidthM:number;freeboardM:number;
+ velocityPass:boolean;warnings:string[];
+};
+/** Trapezoidal open-channel capacity check using Manning's equation (SI units). */
+export function designOpenChannel(input:OpenChannelDesignInput):OpenChannelDesignResult{
+ requirePositive({requiredFlowM3s:input.requiredFlowM3s,bottomWidthM:input.bottomWidthM,waterDepthM:input.waterDepthM,
+  bedSlopeFraction:input.bedSlopeFraction,manningN:input.manningN,freeboardM:input.freeboardM,maximumVelocityMs:input.maximumVelocityMs});
+ if(!finite(input.sideSlopeHorizontalToVertical)||input.sideSlopeHorizontalToVertical<0)throw new RangeError('Side slope must be finite and non-negative.');
+ if(input.bedSlopeFraction>=1)throw new RangeError('Bed slope must be less than one as a dimensionless ratio.');
+ const z=input.sideSlopeHorizontalToVertical,b=input.bottomWidthM,y=input.waterDepthM;
+ const area=y*(b+z*y),topWidth=b+2*z*y;
+ const wettedPerimeter=b+2*y*Math.sqrt(1+z*z);
+ const hydraulicRadius=area/wettedPerimeter;
+ const capacity=(1/input.manningN)*area*Math.pow(hydraulicRadius,2/3)*Math.sqrt(input.bedSlopeFraction);
+ const velocity=capacity/area;
+ const hydraulicDepth=area/topWidth;
+ const froude=velocity/Math.sqrt(9.80665*hydraulicDepth);
+ const capacityPass=capacity>=input.requiredFlowM3s;
+ const velocityPass=velocity<=input.maximumVelocityMs;
+ const warnings:string[]=[];
+ if(!capacityPass)warnings.push('Calculated canal capacity is below the required design flow.');
+ if(!velocityPass)warnings.push('Calculated mean canal velocity exceeds the entered project maximum; assess erosion, lining and energy dissipation.');
+ if(froude>=1)warnings.push('Flow is supercritical at the calculated section; assess transitions, drops and energy dissipation.');
+ warnings.push('Confirm Manning roughness, lining condition, sediment transport, freeboard criteria, bends, transitions, seepage and flood routing with project standards.');
+ return {flowCapacityM3s:capacity,requiredFlowM3s:input.requiredFlowM3s,capacityPass,velocityMs:velocity,
+  hydraulicRadiusM:hydraulicRadius,froudeNumber:froude,topWidthM:topWidth,freeboardM:input.freeboardM,velocityPass,warnings};
+}
