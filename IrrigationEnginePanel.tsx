@@ -68,7 +68,7 @@ export default function IrrigationEnginePanel({projectId,projectTitle,initialDat
  function buildCurrentHydraulicExchange():HydraulicDemandExchange{
   if(!zones.length)throw new Error('Add at least one irrigation zone before creating EPANET demands.');
   if(!hydraulicPeak.trim())throw new Error('Enter a project peak factor before creating EPANET demands.');
-  if(!hydraulicHours.trim()&&!valveSchedule)throw new Error('Enter a common operating window or build a valve schedule with per-zone runtimes before creating EPANET demands.');
+  if(!hydraulicHours.trim()&&!(advancedWorkflowResult&&valveSchedule))throw new Error('Enter a common operating window or build a valve schedule with per-zone runtimes before creating EPANET demands.');
   let totalArea=inputs.areaHa,totalVolume=result.grossDailyVolumeM3,sourceBasis='quick-design daily estimate';
   if(advancedWorkflowResult){
    if(!selectedScheduleEvent)throw new Error('The advanced irrigation schedule contains no refill event. Extend the daily climate series or review the soil-water starting condition; no EPANET irrigation demand has been generated.');
