@@ -105,6 +105,16 @@ const money = (value: number) =>
   }).format(Number.isFinite(value) ? value : 0);
 
 function App() {
+  const isDesktopShell = '__TAURI_INTERNALS__' in window;
+
+  useEffect(() => {
+    if (isDesktopShell) {
+      document.title = 'RayanAqua Tool — Water Engineering Workspace';
+      const description = document.querySelector('meta[name="description"]');
+      description?.setAttribute('content', 'RayanAqua Tool is an integrated desktop workspace for water engineering design, hydraulic modelling, CAD, GIS, terrain analysis and irrigation planning.');
+    }
+  }, [isDesktopShell]);
+
   useEffect(() => {
     if ('__TAURI_INTERNALS__' in window && window.__TAURI__?.core?.invoke) {
       void window.__TAURI__.core.invoke('mark_update_healthy').catch(() => undefined);
@@ -827,11 +837,11 @@ function App() {
             <Waves size={22} />
           </span>
           <span>
-            RayanAqua<span className="brand-light"> / TECH</span>
+            {isDesktopShell ? <>RayanAqua <span className="brand-light">TOOL</span></> : <>RayanAqua<span className="brand-light"> / TECH</span></>}
           </span>
         </div>
         <div className="workspace-label">
-          ENGINEERING OFFICE <span className="live-dot" />
+          {isDesktopShell ? 'DESKTOP ENGINEERING TOOL' : 'ENGINEERING OFFICE'} <span className="live-dot" />
         </div>
         <div className="side-nav">
           <span className="nav-caption">WORKSPACE</span>
