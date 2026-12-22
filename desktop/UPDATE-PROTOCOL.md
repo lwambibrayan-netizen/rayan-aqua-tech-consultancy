@@ -21,11 +21,12 @@ A release manifest must include product ID, channel, semantic version, minimum s
 9. Preserve user project files and local database outside the application install directory.
 
 ## Current implementation status
-- The desktop checks a channel-specific JSON manifest when online and shows an in-app update notice when a newer Windows x64 package is available.
-- The native updater downloads the GitHub release ZIP, enforces the declared size, streams SHA-256 verification, rejects unsafe ZIP paths, validates the expected executable/runtime/installer files, and launches the per-user installer.
+- The desktop checks a channel-specific signed JSON envelope when online. The envelope carries a base64 payload and Ed25519 signature; the native Rust process verifies it against the public key embedded at build time before the UI can display an update.
+- The native updater verifies the same Ed25519 signature again, checks every download parameter against the signed payload, downloads the official GitHub release ZIP, enforces the declared size, streams SHA-256 verification, rejects unsafe ZIP paths, validates the expected executable/runtime/installer files, and launches the per-user installer.
+- Release signing uses `desktop/release/sign-manifest.mjs`; the private key remains outside source control. The public key and key ID are injected at desktop build time from repository Actions variables. If those values are not configured, the app cannot verify manifests and updates remain disabled.
 - The installer waits for the running app to exit, stages the new application files, retains the previous application directory, preserves local project/GIS data, and relaunches the updated app.
 - The build workflow embeds the app version and preview/stable channel in package metadata. The current manifest is deliberately marked `available: false`; no release has been published.
-- The update package is currently checksum-verified over HTTPS but is not yet publisher-signed. A compromised release account or manifest source could replace both the package and checksum. Authenticode/Tauri updater signing remains a release-hardening requirement.
+- The sample preview and stable manifests are disabled placeholders and contain no valid signature. No update can be installed until a release signing keypair is provisioned, the public key/key ID are embedded in a new desktop build, and a payload is signed with the private key. Windows Authenticode code signing remains a separate release-hardening requirement.
 - Automatic schema migration and automatic health-check rollback are not yet connected. Keep the previous application folder and user-data backups until those controls are implemented and verified.
 
 No release should be called stable until the update path, signing, migration, rollback and clean-machine tests pass.
