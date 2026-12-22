@@ -19,6 +19,11 @@ describe('integrated AquaIrrigation workflow',()=>{
   expect(result.waterQuality?.withinProjectCriteria).toBe(true);
   expect(result.waterQuality?.filtrationCapacityPass).toBe(true);
  });
+ it('requires traceable climate and soil sampling provenance',()=>{
+  expect(()=>calculateIrrigationWorkflow({...base,climateEvidence:{...base.climateEvidence,station:''}})).toThrow(/Climate evidence requires/);
+  expect(()=>calculateIrrigationWorkflow({...base,soilEvidence:{...base.soilEvidence,sampleDate:'2026-02-30'}})).toThrow(/real calendar date/);
+  expect(()=>calculateIrrigationWorkflow({...base,soilEvidence:{...base.soilEvidence,sampleDepthM:0}})).toThrow(/sample depth/);
+ });
  it('connects crop ET to the daily soil-water simulation with traceable provenance',()=>{
   const r=calculateIrrigationWorkflow(base);
   expect(r.cropEt).toHaveLength(2);expect(r.soilWater).toHaveLength(2);
