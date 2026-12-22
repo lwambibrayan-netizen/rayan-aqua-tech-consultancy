@@ -14,6 +14,7 @@ function EngineeringModuleLoading({ label }: { label: string }) {
 }
 import { api, auth, syncPendingLocalChanges } from './client';
 import LocalDataPanel from './desktop/LocalDataPanel';
+import DesktopUpdateNotice from './desktop/DesktopUpdateNotice';
 import LandingPage from './LandingPage';
 import { mergeIrrigationCadPipe } from './irrigation-cad-bridge';
 import {
@@ -885,6 +886,7 @@ function App() {
           </div>
         </header>
 
+        <DesktopUpdateNotice />
         <div className="page-content">
           {errorMessage && (
             <div className="alert error">
