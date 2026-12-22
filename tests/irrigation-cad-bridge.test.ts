@@ -11,7 +11,8 @@ describe('AquaIrrigation CAD pipe bridge',()=>{
  it('replaces the same irrigation pipe tag without deleting unrelated CAD components',()=>{
   const pipe=buildIrrigationCadPipe({id:'IR-M01',description:'Main',material:'HDPE',nominalDiameterMm:110,pressureClass:'PN16',start:{x:0,y:0},end:{x:10,y:0}});
   const revised=buildIrrigationCadPipe({id:'IR-M01',description:'Revised main',material:'HDPE',nominalDiameterMm:160,pressureClass:'PN16',start:{x:0,y:0},end:{x:20,y:0}});
-  const other={id:'domestic-1',kind:'pipe' as const,geometry:[{x:0,y:0},{x:5,y:0}],properties:{service:'DOMESTIC'}};
+  const domesticBase=buildIrrigationCadPipe({id:'DOM-01',description:'Domestic main',material:'HDPE',nominalDiameterMm:110,pressureClass:'PN16',start:{x:0,y:0},end:{x:5,y:0}});
+  const other={...domesticBase,id:'domestic-1',properties:{...domesticBase.properties,service:'DOMESTIC' as const}};
   const merged=mergeIrrigationCadPipe([pipe,other],revised);
   expect(merged).toHaveLength(2);expect(merged.find(x=>x.properties.tag==='IR-M01')?.properties.nominalDiameterMm).toBe(160);
   expect(merged.some(x=>x.id==='domestic-1')).toBe(true);
