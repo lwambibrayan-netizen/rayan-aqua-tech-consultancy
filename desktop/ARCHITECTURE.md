@@ -98,3 +98,7 @@ Promotion requires testing the exact artifact that will be published. Production
 
 ### Windows conda-forge QGIS runtime layout
 The Windows QGIS prefix is the conda environment's `Library` directory, with Python bindings under `Library/python` and plugins under `Library/python/plugins`. The runtime explicitly sets `QGIS_PREFIX_PATH`, `PYTHONPATH`, `GDAL_DATA`, `GDAL_DRIVER_PATH`, `GEOTIFF_CSV`, `PROJ_LIB/PROJ_DATA`, `QT_PLUGIN_PATH` and the DLL search path. Do not use `Library/apps/qgis` as the conda-forge prefix.
+
+
+## Offline engineering maps
+A shared coordinate-labelled Leaflet grid layer is used by AquaGIS and AquaIrrigation whenever the device reports no network connection. Imported project geometry remains visible over the grid. Satellite/street imagery is not represented as available offline; users can use locally imported GeoTIFF imagery or terrain rasters instead.
