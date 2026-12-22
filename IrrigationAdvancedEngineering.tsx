@@ -28,6 +28,7 @@ export default function IrrigationAdvancedEngineering({onSave}:{onSave?:(data:an
  const [emittersPerPlant,setEmittersPerPlant]=useState('');const [plantSpacing,setPlantSpacing]=useState('');const [lateralLength,setLateralLength]=useState('');const [lateralFlow,setLateralFlow]=useState('');const [targetEu,setTargetEu]=useState('90');
  const [sprinklerFlow,setSprinklerFlow]=useState('');const [sprinklerSpacing,setSprinklerSpacing]=useState('');const [lateralSpacing,setLateralSpacing]=useState('');const [infiltration,setInfiltration]=useState('');const [setHours,setSetHours]=useState('');
  const [pumpFlow,setPumpFlow]=useState('');const [pumpTdh,setPumpTdh]=useState('');const [pumpEff,setPumpEff]=useState('');const [motorEff,setMotorEff]=useState('');const [pumpHours,setPumpHours]=useState('');const [tariff,setTariff]=useState('');
+ const [storageCapacity,setStorageCapacity]=useState('');const [initialStorage,setInitialStorage]=useState('');const [minimumStorage,setMinimumStorage]=useState('0');
  const canRun=useMemo(()=>Boolean(cropName.trim()&&region.trim()&&source.trim()&&version.trim()&&kcStart!==''&&kcEnd!==''&&(imported.length>0||(tmin!==''&&tmax!==''&&rh!==''&&wind!==''&&solar!==''&&ra!==''&&elevation!==''))),[cropName,region,source,version,kcStart,kcEnd,tmin,tmax,rh,wind,solar,ra,elevation,imported.length]);
  function downloadReport(){
   if(!result)return;
@@ -58,6 +59,11 @@ export default function IrrigationAdvancedEngineering({onSave}:{onSave?:(data:an
     climate:imported.length?imported.map(r=>r.climate):[{date,tminC:number(tmin),tmaxC:number(tmax),relativeHumidityMeanPct:number(rh),windSpeed2mMs:number(wind),solarRadiationMjM2Day:number(solar),extraterrestrialRadiationMjM2Day:number(ra),elevationM:number(elevation)}],
     rainfallRunoffIrrigation:imported.length?imported.map(r=>r.water):[{day:date,rainfallMm:number(rain),runoffMm:number(runoff),irrigationGrossMm:number(irrigation)}],
     ...(pumpFlow!==''&&pumpTdh!==''&&pumpEff!==''&&motorEff!==''&&pumpHours!==''?{pumping:{flowM3h:number(pumpFlow),totalDynamicHeadM:number(pumpTdh),pumpEfficiencyPct:number(pumpEff),motorEfficiencyPct:number(motorEff),operatingHoursPerDay:number(pumpHours),...(tariff===''?{}:{energyTariffPerKwh:number(tariff)})}}:{})};
+   if(imported.some(r=>r.source)){
+    if(!imported.every(r=>r.source)&&imported.some(r=>r.source))throw new Error('Source data must be supplied for every imported day.');
+    if(storageCapacity===''||initialStorage==='')throw new Error('Enter usable storage capacity and initial storage for source reliability simulation.');
+    input.source={days:imported.map(r=>r.source!),storage:{usableCapacityM3:number(storageCapacity),initialStorageM3:number(initialStorage),minimumOperatingStorageM3:number(minimumStorage)}};
+   }
    setResult(calculateIrrigationWorkflow(input));
   }catch(e){setError(e instanceof Error?e.message:'The integrated calculation could not be completed.');}
  }
@@ -105,6 +111,9 @@ export default function IrrigationAdvancedEngineering({onSave}:{onSave?:(data:an
    {field('Lateral spacing',lateralSpacing,setLateralSpacing,'m')}{field('Soil infiltration rate',infiltration,setInfiltration,'mm/h')}
    {field('Operating hours per set',setHours,setSetHours,'h')}
   </div>}
+  <div className="irrigation-detail-heading"><ShieldCheck/><div><span>WATER SOURCE & STORAGE</span><h3>Daily supply reliability (CSV source columns required)</h3></div></div>
+  <div className="irrigation-detail-inputs">{field('Usable storage capacity',storageCapacity,setStorageCapacity,'m³')}{field('Initial storage',initialStorage,setInitialStorage,'m³')}{field('Minimum operating storage',minimumStorage,setMinimumStorage,'m³')}</div>
+  <p className="irrigation-caution">For source simulation, include all four optional CSV columns: availableSupplyM3, environmentalReserveM3, irrigationDemandM3 and otherCommittedDemandM3. The model will not infer sustainable borehole or river yield.</p>
   <div className="irrigation-detail-heading"><Activity/><div><span>PUMP & ENERGY</span><h3>Operating duty and energy estimate (optional)</h3></div></div>
   <div className="irrigation-detail-inputs">
    {field('Pump flow',pumpFlow,setPumpFlow,'m³/h')}{field('Total dynamic head',pumpTdh,setPumpTdh,'m')}
@@ -123,6 +132,7 @@ export default function IrrigationAdvancedEngineering({onSave}:{onSave?:(data:an
   {error&&<div className="irrigation-warning" role="alert"><TriangleAlert size={17}/>{error}</div>}
   {result&&<><div className="irrigation-detail-heading"><Activity/><div><span>CALCULATED DAILY RESULTS</span><h3>{result.cropEt[0].date}</h3></div></div>
    <div className="irrigation-detail-metrics">
+    {result.source&&<><div className="irrigation-result-row"><span>Source reliability</span><strong>{result.source.irrigationReliabilityPct.toFixed(1)}</strong><small>%</small></div><div className="irrigation-result-row"><span>Unmet irrigation demand</span><strong>{result.source.totalDeficitM3.toFixed(2)}</strong><small>m³</small></div></>}
     {result.pumping&&<><div className="irrigation-result-row"><span>Electrical pump input</span><strong>{result.pumping.electricalInputKw.toFixed(2)}</strong><small>kW</small></div><div className="irrigation-result-row"><span>Daily energy</span><strong>{result.pumping.dailyEnergyKwh.toFixed(2)}</strong><small>kWh/day</small></div></>}
     <div className="irrigation-result-row"><span>Reference ETo (first day)</span><strong>{result.cropEt[0].etoMmDay.toFixed(2)}</strong><small>mm/day</small></div>
     <div className="irrigation-result-row"><span>Crop coefficient</span><strong>{result.cropEt[0].kc.toFixed(3)}</strong><small>Kc</small></div>
