@@ -17,11 +17,15 @@ describe('AquaIrrigation to AquaEPANET demand exchange',()=>{
   const r=buildHydraulicDemandExchange([{zoneId:'z1',zoneName:'Block 1',dailyVolumeM3:10,operatingHoursPerDay:5}],{});
   expect(r.demands).toHaveLength(0);expect(r.unmappedZoneIds).toEqual(['z1']);
  });
- it('adds an irrigation demand category without deleting other demand categories',()=>{
+ it('adds irrigation as an additive category while preserving the EPANET junction base demand',()=>{
   const exchange=buildHydraulicDemandExchange([{zoneId:'z1',zoneName:'Block 1',dailyVolumeM3:36,operatingHoursPerDay:10}],{z1:'J1'});
   const net={nodes:[{id:'J1',demand:2,demandCategories:[{baseDemandLps:2,category:'Domestic'}]}]};
   const result=applyHydraulicDemandExchange(net,exchange);
-  expect(result.nodes[0].demandCategories).toHaveLength(2);expect(result.nodes[0].demand).toBeCloseTo(3);
+  expect(result.nodes[0].demandCategories).toHaveLength(2);
+  expect(result.nodes[0].demand).toBeCloseTo(2);
+  expect(result.nodes[0].demandCategories?.find(x=>x.category==='Domestic')?.baseDemandLps).toBeCloseTo(2);
+  expect(result.nodes[0].demandCategories?.find(x=>x.category==='AquaIrrigation')?.baseDemandLps).toBeCloseTo(1);
+  expect(result.nodes[0].demand+result.nodes[0].demandCategories!.reduce((sum,x)=>sum+x.baseDemandLps,0)).toBeCloseTo(5);
   expect(net.nodes[0].demandCategories).toHaveLength(1);
  });
  it('flags zone demand flows above the entered design-flow capacity and blocks application',()=>{
@@ -38,7 +42,8 @@ describe('AquaIrrigation to AquaEPANET demand exchange',()=>{
   const result=applyHydraulicDemandExchange(network,exchange);
   expect(result.nodes[0].demandCategories?.filter(x=>x.category==='AquaIrrigation')).toHaveLength(1);
   expect(result.nodes[0].demandCategories?.find(x=>x.category==='AquaIrrigation')?.baseDemandLps).toBeCloseTo(3);
-  expect(result.nodes[0].demand).toBeCloseTo(5);
+  expect(result.nodes[0].demand).toBeCloseTo(2);
+  expect(result.nodes[0].demand+result.nodes[0].demandCategories!.reduce((sum,x)=>sum+x.baseDemandLps,0)).toBeCloseTo(5);
  });
  it('replaces the previous AquaIrrigation category on repeat application without duplicating it',()=>{
   const exchange=buildHydraulicDemandExchange([{zoneId:'z1',zoneName:'Block 1',dailyVolumeM3:36,operatingHoursPerDay:10}],{z1:'J1'});
@@ -46,6 +51,7 @@ describe('AquaIrrigation to AquaEPANET demand exchange',()=>{
   const result=applyHydraulicDemandExchange(network,exchange);
   expect(result.nodes[0].demandCategories).toHaveLength(2);
   expect(result.nodes[0].demand).toBeCloseTo(3);
+  expect(result.nodes[0].demandCategories?.find(x=>x.category==='AquaIrrigation')?.baseDemandLps).toBeCloseTo(1);
  });
  it('rejects invalid hours, peak factors, duplicate zones and missing target junctions',()=>{
   expect(()=>buildHydraulicDemandExchange([{zoneId:'z',zoneName:'Z',dailyVolumeM3:1,operatingHoursPerDay:0}],{z:'J1'})).toThrow(/operating hours/);

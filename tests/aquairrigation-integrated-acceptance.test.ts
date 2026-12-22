@@ -53,7 +53,8 @@ describe('AquaIrrigation integrated engineering acceptance',()=>{
   const zoneDemands=buildScheduledZoneDemands([{zoneId:'BLOCK-01',zoneName:'Irrigation block 1',areaHa:2}],{date:event.date,grossVolumeM3:event.grossVolumeM3},2,8);
   const exchange=buildHydraulicDemandExchange(zoneDemands,{ 'BLOCK-01':'J-01' },1.5);
   const network=applyHydraulicDemandExchange({nodes:[{id:'J-01',demand:1,demandCategories:[{baseDemandLps:1,category:'Domestic'}]}]},exchange);
-  expect(network.nodes[0].demand).toBeGreaterThan(1);
+  expect(network.nodes[0].demand).toBe(1);
   expect(network.nodes[0].demandCategories?.some(x=>x.category==='AquaIrrigation')).toBe(true);
+  expect(network.nodes[0].demandCategories?.find(x=>x.category==='AquaIrrigation')?.baseDemandLps).toBeGreaterThan(0);
  });
 });

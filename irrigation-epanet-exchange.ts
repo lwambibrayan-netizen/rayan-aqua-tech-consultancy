@@ -51,15 +51,12 @@ export function applyHydraulicDemandExchange<T extends {nodes:Array<{id:string;d
   if(!Number.isFinite(node.demand)||node.demand<0)throw new Error('EPANET node '+nodeId+' has an invalid existing base demand.');
   const existing=node.demandCategories||[];
   if(existing.some(x=>!Number.isFinite(x.baseDemandLps)||x.baseDemandLps<0))throw new Error('EPANET node '+nodeId+' has an invalid demand category.');
-  const previousIrrigationTotal=existing.filter(x=>x.category==='AquaIrrigation').reduce((sum,x)=>sum+x.baseDemandLps,0);
+  // EPANET [JUNCTIONS] demand is the base demand. [DEMANDS] entries are
+  // additive categories, so keep the base value untouched and replace only
+  // the AquaIrrigation category to make repeat application idempotent.
   const categories=existing.filter(x=>x.category!=='AquaIrrigation').map(x=>({...x}));
-  const categoryTotal=categories.reduce((sum,x)=>sum+x.baseDemandLps,0);
-  const baseDemandExcludingPreviousIrrigation=Math.max(0,node.demand-previousIrrigationTotal);
-  const unclassifiedBase=Math.max(0,baseDemandExcludingPreviousIrrigation-categoryTotal);
-  if(unclassifiedBase>1e-9)categories.push({baseDemandLps:unclassifiedBase,category:'Existing / unclassified'});
   categories.push({baseDemandLps:irrigationFlow,category:'AquaIrrigation'});
   node.demandCategories=categories;
-  node.demand=categories.reduce((sum,x)=>sum+x.baseDemandLps,0);
  }
  if(missing.length)throw new Error('Mapped EPANET junction(s) not found: '+missing.join(', '));
  return copy;
