@@ -249,7 +249,7 @@ export type LocalWorkspaceBackup = {
   userId: string;
   createdAt: string;
   records: StoredRecord[];
-  pendingMutations: OutboxEntry[];
+  pendingMutations: PendingLocalMutation[];
   checksum: string;
 };
 
@@ -261,7 +261,7 @@ async function sha256(value: string): Promise<string> {
 export async function createLocalWorkspaceBackup(userId: string): Promise<string> {
   const [allRecords, allMutations] = await Promise.all([
     withStore<StoredRecord[]>(RECORDS, 'readonly', store => store.getAll()),
-    withStore<OutboxEntry[]>(OUTBOX, 'readonly', store => store.getAll()),
+    withStore<PendingLocalMutation[]>(OUTBOX, 'readonly', store => store.getAll()),
   ]);
   const payload = {
     format: 'rayanaqua-local-workspace-backup' as const,
@@ -302,7 +302,7 @@ export async function restoreLocalWorkspaceBackup(
 
   const [currentRecords, currentMutations] = await Promise.all([
     withStore<StoredRecord[]>(RECORDS, 'readonly', store => store.getAll()),
-    withStore<OutboxEntry[]>(OUTBOX, 'readonly', store => store.getAll()),
+    withStore<PendingLocalMutation[]>(OUTBOX, 'readonly', store => store.getAll()),
   ]);
   const prefix = `${expectedUserId}:`;
   const existingKeys = new Set(currentRecords.filter(record => record.key.startsWith(prefix)).map(record => record.key));
