@@ -15,6 +15,7 @@ import {assessIrrigationWaterQuality,type IrrigationWaterQualitySample,type Irri
 export type IrrigationEvidenceStatus='verified'|'provisional'|'user-measured';
 export type IrrigationClimateEvidence={source:string;station:string;datasetVersion:string;status:IrrigationEvidenceStatus};
 export type IrrigationSoilEvidence={source:string;sampleDate:string;sampleDepthM:number;status:IrrigationEvidenceStatus};
+export type IrrigationSourceEvidence={sourceName:string;assessmentReference:string;assessmentDate:string;status:IrrigationEvidenceStatus};
 export type IrrigationWorkflowInput={
  crop:CropProfile;
  climateEvidence:IrrigationClimateEvidence;
@@ -35,6 +36,7 @@ export type IrrigationWorkflowInput={
   | {method:'furrow';input:FurrowIrrigationInput}
   | {method:'other';designBasis:string};
  source?:{days:SourceDay[];storage:StorageConfig};
+ sourceEvidence?:IrrigationSourceEvidence;
  pumping?:PumpEnergyInput;
  waterQuality?:{sample:IrrigationWaterQualitySample;criteria:IrrigationWaterQualityCriteria;filtration:IrrigationFiltrationInput};
 };
@@ -52,7 +54,8 @@ export type IrrigationWorkflowResult={
   soilSource:string;soilSampleDate:string;soilSampleDepthM:number;soilStatus:IrrigationEvidenceStatus;
   fieldAreaHa:number;fieldAreaBasis:string;targetRefillFraction:number;equipmentBasis:string;
   terrainRouteName?:string;terrainDemSource?:string;terrainResolutionM?:number;terrainCrs?:string;
-  terrainStartElevationM?:number;terrainEndElevationM?:number;terrainRouteLengthM?:number};
+  terrainStartElevationM?:number;terrainEndElevationM?:number;terrainRouteLengthM?:number;
+  sourceName?:string;sourceAssessmentReference?:string;sourceAssessmentDate?:string;sourceStatus?:IrrigationEvidenceStatus};
 };
 function parseDateOnly(value:string,label:string):number {
  if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new Error(label+' must use YYYY-MM-DD format.');
@@ -77,6 +80,9 @@ function validateContinuousDailySeries(input:IrrigationWorkflowInput):void {
   previous=climateDate;
  }
  if(input.source){
+  if(!input.sourceEvidence||!input.sourceEvidence.sourceName.trim()||!input.sourceEvidence.assessmentReference.trim()||!['verified','provisional','user-measured'].includes(input.sourceEvidence.status))
+   throw new Error('Source reliability requires a named water source, assessment reference and evidence status.');
+  parseDateOnly(input.sourceEvidence.assessmentDate,'Water-source assessment date');
   if(input.source.days.length!==input.climate.length)
    throw new Error('Daily source-allocation records must cover exactly the same dates as the climate and soil-water series.');
   input.source.days.forEach((day,i)=>{
@@ -152,5 +158,6 @@ export function calculateIrrigationWorkflow(input:IrrigationWorkflowInput):Irrig
    soilSource:input.soilEvidence.source,soilSampleDate:input.soilEvidence.sampleDate,
    soilSampleDepthM:input.soilEvidence.sampleDepthM,soilStatus:input.soilEvidence.status,
    fieldAreaHa:input.fieldAreaHa,fieldAreaBasis:input.fieldAreaBasis,targetRefillFraction:input.targetRefillFraction,equipmentBasis:input.equipment.method,
-   ...(input.terrainEvidence?{terrainRouteName:input.terrainEvidence.routeName,terrainDemSource:input.terrainEvidence.demSource,terrainResolutionM:input.terrainEvidence.resolutionM,terrainCrs:input.terrainEvidence.crs,terrainStartElevationM:input.terrainEvidence.startElevationM,terrainEndElevationM:input.terrainEvidence.endElevationM,terrainRouteLengthM:input.terrainEvidence.routeLengthM}:{})}};
+   ...(input.terrainEvidence?{terrainRouteName:input.terrainEvidence.routeName,terrainDemSource:input.terrainEvidence.demSource,terrainResolutionM:input.terrainEvidence.resolutionM,terrainCrs:input.terrainEvidence.crs,terrainStartElevationM:input.terrainEvidence.startElevationM,terrainEndElevationM:input.terrainEvidence.endElevationM,terrainRouteLengthM:input.terrainEvidence.routeLengthM}:{}),
+   ...(input.sourceEvidence?{sourceName:input.sourceEvidence.sourceName,sourceAssessmentReference:input.sourceEvidence.assessmentReference,sourceAssessmentDate:input.sourceEvidence.assessmentDate,sourceStatus:input.sourceEvidence.status}:{})}};
 }
