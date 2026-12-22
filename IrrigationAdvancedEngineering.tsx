@@ -12,7 +12,7 @@ const initial:Omit<IrrigationWorkflowInput,'crop'|'climate'|'rainfallRunoffIrrig
  equipment:{method:'other',designBasis:'User-supplied method; detailed equipment schedule pending.'},
 };
 const number=(v:string)=>v===''?0:Number(v);
-export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,initialData}:{onSave?:(data:any)=>Promise<void>;onSaveBoq?:(data:any)=>Promise<void>;initialData?:any}) {
+export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,initialData,initialBoq}:{onSave?:(data:any)=>Promise<void>;onSaveBoq?:(data:any)=>Promise<void>;initialData?:any;initialBoq?:any}) {
  const [cropName,setCropName]=useState('');const [region,setRegion]=useState('');const [source,setSource]=useState('');
  const [version,setVersion]=useState('');const [kcStart,setKcStart]=useState('');const [kcEnd,setKcEnd]=useState('');
  const [plantingDate,setPlantingDate]=useState(initial.plantingDate);
@@ -32,7 +32,7 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,initialD
  const [storageCapacity,setStorageCapacity]=useState('');const [initialStorage,setInitialStorage]=useState('');const [minimumStorage,setMinimumStorage]=useState('0');
  const [boqCurrency,setBoqCurrency]=useState('KES');const [boqPipeId,setBoqPipeId]=useState('MAIN-01');const [boqPipeDesc,setBoqPipeDesc]=useState('Irrigation mainline');const [boqMaterial,setBoqMaterial]=useState('HDPE PE100');const [boqDiameter,setBoqDiameter]=useState('110');const [boqLength,setBoqLength]=useState('');const [boqRate,setBoqRate]=useState('');
  const [trenchWidth,setTrenchWidth]=useState('0.6');const [trenchDepth,setTrenchDepth]=useState('1');const [bedding,setBedding]=useState('0.15');const [boqResult,setBoqResult]=useState<IrrigationBoqResult|null>(null);
- useEffect(()=>{const saved=initialData;if(!saved)return;
+ useEffect(()=>{const saved=initialData;if(saved){
   if(saved.result)setResult(saved.result);if(saved.input)setLastInput(saved.input);if(saved.boq)setBoqResult(saved.boq);
   const input=saved.input;if(input){
    setPlantingDate(input.plantingDate);setCropName(input.crop.name);setRegion(input.crop.region);
@@ -47,7 +47,8 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,initialD
    if(input.pumping){setPumpFlow(String(input.pumping.flowM3h));setPumpTdh(String(input.pumping.totalDynamicHeadM));setPumpEff(String(input.pumping.pumpEfficiencyPct));setMotorEff(String(input.pumping.motorEfficiencyPct));setPumpHours(String(input.pumping.operatingHoursPerDay));}
    if(input.source){setStorageCapacity(String(input.source.storage.usableCapacityM3));setInitialStorage(String(input.source.storage.initialStorageM3));setMinimumStorage(String(input.source.storage.minimumOperatingStorageM3??0));}
   }
- },[initialData]);
+  }if(initialBoq?.result)setBoqResult(initialBoq.result);
+ },[initialData,initialBoq]);
  const canRun=useMemo(()=>{
   const common=Boolean(cropName.trim()&&region.trim()&&source.trim()&&version.trim()&&kcStart!==''&&kcEnd!=='');
   const climateReady=imported.length>0||(tmin!==''&&tmax!==''&&rh!==''&&wind!==''&&solar!==''&&ra!==''&&elevation!=='');
