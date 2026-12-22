@@ -312,16 +312,25 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
           if (accessRole === 'viewer') return fail('View-only members cannot create GIS drafts.', 403);
           const input = await bodyOf(request); const name = String(input.name ?? '').trim().slice(0, 100);
           if (!name) return fail('GIS draft name is required.');
+          const clientDraftId = typeof input.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.id)
+            ? input.id
+            : null;
+          if (clientDraftId) {
+            const { data: existing, error: existingError } = await supabase.from('gis_drafts')
+              .select('*').eq('id', clientDraftId).eq('project_id', projectId).eq('user_id', userId).maybeSingle();
+            if (existingError) throw existingError;
+            if (existing) return json({ draft: draftView(existing), chunked: existing.data?.__gisStoragePending === true });
+          }
           if (input.chunked === true) {
             const chunkCount = Number(input.chunkCount), totalBytes = Number(input.totalBytes);
             if (!/^[0-9a-f-]{36}$/i.test(String(input.revisionId || '')) || !Number.isInteger(chunkCount) || chunkCount < 1 || chunkCount > 500 || !Number.isInteger(totalBytes) || totalBytes < 1 || totalBytes > 52428800) return fail('Large GIS draft upload manifest is invalid.');
-            const { data, error } = await supabase.from('gis_drafts').insert({ user_id: userId, project_id: projectId, name, data: { __gisStoragePending: true } }).select('*').single();
+            const { data, error } = await supabase.from('gis_drafts').insert({ ...(clientDraftId ? { id: clientDraftId } : {}), user_id: userId, project_id: projectId, name, data: { __gisStoragePending: true } }).select('*').single();
             if (error) throw error;
             return json({ draft: draftView(data), chunked: true }, 201);
           }
           if (input.data === undefined) return fail('GIS draft data is required.');
           if (JSON.stringify(input.data).length > 900000) return fail('GIS draft exceeds the 900 KB storage limit. Use the chunked draft upload.', 413);
-          const { data, error } = await supabase.from('gis_drafts').insert({ user_id: userId, project_id: projectId, name, data: input.data }).select('*').single();
+          const { data, error } = await supabase.from('gis_drafts').insert({ ...(clientDraftId ? { id: clientDraftId } : {}), user_id: userId, project_id: projectId, name, data: input.data }).select('*').single();
           if (error) throw error;
           return json({ draft: draftView(data) }, 201);
         }
