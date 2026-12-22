@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {designDripLateral,designSprinklerSet,designMechanizedIrrigation,designOpenChannel,designFurrowIrrigation} from '../irrigation-equipment-design';
+import {designDripLateral,designSprinklerSet,designMechanizedIrrigation,designOpenChannel,designFurrowIrrigation,designSubsurfaceDrip,designMicroSprinklerSet} from '../irrigation-equipment-design';
 describe('drip and sprinkler equipment design checks',()=>{
  it('calculates pressure-dependent emitter flow and flags uniformity shortfall',()=>{
   const r=designDripLateral({emitterCoefficientLphBarX:2.3,pressureExponent:.5,minimumEmitterPressureBar:0.8,
@@ -29,6 +29,12 @@ describe('drip and sprinkler equipment design checks',()=>{
   const r=designFurrowIrrigation({furrowLengthM:100,furrowSpacingM:.75,wettedWidthM:.5,inflowLps:1,advanceTimeMin:20,cutoffTimeMin:90,kostiakovCoefficientMmMinA:2,kostiakovExponent:.5,basicInfiltrationMmMin:0,targetNetDepthMm:25});
   expect(r.meanOpportunityTimeMin).toBe(80);expect(r.infiltrationDepthMm).toBeGreaterThan(0);
   expect(r.applicationEfficiencyPct).toBeGreaterThan(0);expect(r.appliedVolumeM3).toBeCloseTo(5.4);
+ });
+ it('checks subsurface drip flushing velocity and micro-sprinkler package inputs',()=>{
+  const subsurface=designSubsurfaceDrip({emitterCoefficientLphBarX:2,pressureExponent:.5,minimumEmitterPressureBar:1,maximumEmitterPressureBar:1.5,emittersPerPlant:2,plantSpacingM:1,lateralLengthM:50,lateralFlowLps:1,targetEmissionUniformityPct:85,installationDepthM:.25,flushVelocityMs:.2,minimumFlushVelocityMs:.3});
+  expect(subsurface.method).toBe('subsurface-drip');expect(subsurface.flushVelocityPass).toBe(false);
+  const micro=designMicroSprinklerSet({sprinklerFlowM3h:1,sprinklerSpacingAlongM:12,lateralSpacingM:12,applicationEfficiencyPct:85,soilInfiltrationRateMmHour:10,operatingHoursPerSet:2});
+  expect(micro.method).toBe('micro-sprinkler');expect(micro.grossApplicationRateMmHour).toBeGreaterThan(0);
  });
  it('rejects invalid pressure, exponent, spacing and efficiency inputs',()=>{
   expect(()=>designDripLateral({emitterCoefficientLphBarX:1,pressureExponent:1.5,minimumEmitterPressureBar:1,
