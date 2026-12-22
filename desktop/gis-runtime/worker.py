@@ -16,24 +16,31 @@ from pathlib import Path
 
 def configure_qgis_environment() -> Path:
     runtime = Path(__file__).resolve().parent
-    qgis_prefix = runtime / "Library" / "apps" / "qgis"
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    os.environ.setdefault("QGIS_PREFIX_PATH", str(qgis_prefix))
-    os.environ.setdefault("PROJ_LIB", str(runtime / "Library" / "share" / "proj"))
-    os.environ.setdefault("GDAL_DATA", str(runtime / "Library" / "share" / "gdal"))
-    os.environ.setdefault("QT_PLUGIN_PATH", str(runtime / "Library" / "plugins"))
+    library = runtime / "Library"
+    os.environ["QT_QPA_PLATFORM"] = "offscreen"
+    os.environ["QGIS_PREFIX_PATH"] = str(library)
+    os.environ["PROJ_LIB"] = str(library / "share" / "proj")
+    os.environ["PROJ_DATA"] = str(library / "share" / "proj")
+    os.environ["GDAL_DATA"] = str(library / "share" / "gdal")
+    os.environ["GDAL_DRIVER_PATH"] = str(library / "lib" / "gdalplugins")
+    os.environ["GEOTIFF_CSV"] = str(library / "share" / "epsg_csv")
+    qt_paths = [library / "qtplugins", library / "plugins"]
+    os.environ["QT_PLUGIN_PATH"] = os.pathsep.join(str(path) for path in qt_paths)
+    python_paths = [library / "python", library / "python" / "plugins"]
+    os.environ["PYTHONPATH"] = os.pathsep.join(str(path) for path in python_paths)
     os.environ["PATH"] = os.pathsep.join([
-        str(runtime), str(runtime / "Scripts"), str(runtime / "Library" / "bin"),
-        str(qgis_prefix / "bin"), os.environ.get("PATH", ""),
+        str(runtime), str(runtime / "Scripts"), str(library / "bin"),
+        os.environ.get("PATH", ""),
     ])
-    for folder in (runtime, runtime / "Library" / "bin", qgis_prefix / "bin", runtime / "Library" / "plugins"):
+    for folder in (runtime, library / "bin", library / "qtplugins", library / "plugins"):
         if folder.is_dir() and hasattr(os, "add_dll_directory"):
             try:
                 _DLL_HANDLES.append(os.add_dll_directory(str(folder)))
             except OSError:
                 pass
-    if str(qgis_prefix / "python") not in sys.path:
-        sys.path.extend([str(qgis_prefix / "python"), str(qgis_prefix / "python" / "plugins")])
+    for folder in python_paths:
+        if folder.is_dir() and str(folder) not in sys.path:
+            sys.path.append(str(folder))
     return runtime
 
 _DLL_HANDLES = []
