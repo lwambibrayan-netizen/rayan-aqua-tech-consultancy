@@ -43,11 +43,25 @@ export function extractIrrigationPipeRuns(components:WaterCadComponent[]):{pipeR
  for(const component of components){
   if(component.kind!=='pipe'||component.properties?.service!=='IRRIGATION')continue;
   const p=component.properties;
-  if(!p.tag?.trim()||!p.description?.trim()||!p.material||!Number.isFinite(p.nominalDiameterMm)||!(p.nominalDiameterMm!>0)||!Number.isFinite(p.hydraulicLengthM)||!(p.hydraulicLengthM!>0)){
-   warnings.push('AquaCAD irrigation pipe '+component.id+' is missing a tag, description, material, nominal diameter or hydraulic length; it was not added to the BOQ.');
+  if(!p.tag?.trim()||!p.description?.trim()||!p.material||!Number.isFinite(p.nominalDiameterMm)||!(p.nominalDiameterMm!>0)){
+   warnings.push('AquaCAD irrigation pipe '+component.id+' is missing a tag, description, material or nominal diameter; it was not added to the BOQ.');
    continue;
   }
-  pipeRuns.push({id:p.tag,description:p.description,material:p.material,nominalDiameterMm:p.nominalDiameterMm!,lengthM:p.hydraulicLengthM!});
+  let length=Number.isFinite(p.hydraulicLengthM)&&p.hydraulicLengthM!>0?p.hydraulicLengthM!:0;
+  if(length===0&&Array.isArray(component.geometry)&&component.geometry.length>=2){
+   let geometricLength=0,valid=true,hasCompleteZ=true;
+   for(let i=1;i<component.geometry.length;i++){
+    const a=component.geometry[i-1],b=component.geometry[i];
+    if(!Number.isFinite(a.x)||!Number.isFinite(a.y)||!Number.isFinite(b.x)||!Number.isFinite(b.y)){valid=false;break;}
+    const dz=a.z!==undefined&&b.z!==undefined?b.z-a.z:0;
+    if((a.z===undefined)!==(b.z===undefined))hasCompleteZ=false;
+    geometricLength+=Math.hypot(b.x-a.x,b.y-a.y,dz);
+   }
+   if(valid)length=geometricLength;
+   if(valid&&!hasCompleteZ)warnings.push('AquaCAD irrigation pipe '+p.tag+' has incomplete elevations; its BOQ length uses plan geometry for segments without paired Z values.');
+  }
+  if(!(length>0)){warnings.push('AquaCAD irrigation pipe '+component.id+' has no usable hydraulic or geometric length; it was not added to the BOQ.');continue;}
+  pipeRuns.push({id:p.tag,description:p.description,material:p.material,nominalDiameterMm:p.nominalDiameterMm!,lengthM:length});
  }
  return {pipeRuns,warnings};
 }
