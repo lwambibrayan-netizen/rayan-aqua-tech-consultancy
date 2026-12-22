@@ -7,7 +7,7 @@
 import {calculateDailyCropEvapotranspiration,type DailyClimateInput} from './irrigation-climate-engine';
 import type {CropProfile} from './irrigation-crop-library';
 import {simulateDailySoilWaterBalance,type SoilWaterBalanceConfig,type DailyWaterBalanceInput} from './irrigation-soil-water-balance';
-import {designDripLateral,designSprinklerSet,designMechanizedIrrigation,designOpenChannel,type DripDesignInput,type SprinklerDesignInput,type MechanizedIrrigationInput,type OpenChannelDesignInput} from './irrigation-equipment-design';
+import {designDripLateral,designSprinklerSet,designMechanizedIrrigation,designOpenChannel,designFurrowIrrigation,type DripDesignInput,type SprinklerDesignInput,type MechanizedIrrigationInput,type OpenChannelDesignInput,type FurrowIrrigationInput} from './irrigation-equipment-design';
 import {simulateSourceAndStorage,type SourceDay,type StorageConfig,calculatePumpingEnergy,type PumpEnergyInput} from './irrigation-source-energy';
 import {buildIrrigationSchedule} from './irrigation-scheduling';
 import {assessIrrigationWaterQuality,type IrrigationWaterQualitySample,type IrrigationWaterQualityCriteria,type IrrigationFiltrationInput} from './irrigation-water-quality';
@@ -30,6 +30,7 @@ export type IrrigationWorkflowInput={
   | {method:'sprinkler';input:SprinklerDesignInput}
   | {method:'mechanized';input:MechanizedIrrigationInput}
   | {method:'open-channel';input:OpenChannelDesignInput}
+  | {method:'furrow';input:FurrowIrrigationInput}
   | {method:'other';designBasis:string};
  source?:{days:SourceDay[];storage:StorageConfig};
  pumping?:PumpEnergyInput;
@@ -39,7 +40,7 @@ export type IrrigationWorkflowResult={
  cropEt:Array<{date:string;dayAfterPlanting:number;etoMmDay:number;kc:number;etcMmDay:number;kcStageFrom:string;kcStageTo:string;qualityFlags:string[]}>;
  soilWater:ReturnType<typeof simulateDailySoilWaterBalance>;
  schedule:ReturnType<typeof buildIrrigationSchedule>;
- equipment:ReturnType<typeof designDripLateral>|ReturnType<typeof designSprinklerSet>|ReturnType<typeof designMechanizedIrrigation>|ReturnType<typeof designOpenChannel>|{method:'other';designBasis:string};
+ equipment:ReturnType<typeof designDripLateral>|ReturnType<typeof designSprinklerSet>|ReturnType<typeof designMechanizedIrrigation>|ReturnType<typeof designOpenChannel>|ReturnType<typeof designFurrowIrrigation>|{method:'other';designBasis:string};
  source?:ReturnType<typeof simulateSourceAndStorage>;
  pumping?:ReturnType<typeof calculatePumpingEnergy>;
  waterQuality?:ReturnType<typeof assessIrrigationWaterQuality>;
@@ -110,7 +111,9 @@ export function calculateIrrigationWorkflow(input:IrrigationWorkflowInput):Irrig
     ?designMechanizedIrrigation(input.equipment.input)
     :input.equipment.method==='open-channel'
      ?designOpenChannel(input.equipment.input)
-     :{method:'other' as const,designBasis:input.equipment.designBasis};
+     :input.equipment.method==='furrow'
+      ?designFurrowIrrigation(input.equipment.input)
+      :{method:'other' as const,designBasis:input.equipment.designBasis};
  if(input.equipment.method==='other'&&!input.equipment.designBasis.trim())
   throw new Error('Describe the design basis for the selected irrigation method.');
  const source=input.source?simulateSourceAndStorage(input.source.days,input.source.storage):undefined;
