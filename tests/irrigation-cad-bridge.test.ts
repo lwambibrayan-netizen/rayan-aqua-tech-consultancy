@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {buildIrrigationCadPipe} from '../irrigation-cad-bridge';
+import {buildIrrigationCadPipe,mergeIrrigationCadPipe} from '../irrigation-cad-bridge';
 describe('AquaIrrigation CAD pipe bridge',()=>{
  it('creates a water-CAD pipe using explicitly supplied project coordinates',()=>{
   const p=buildIrrigationCadPipe({id:'IR-M01',description:'Irrigation main',material:'HDPE',nominalDiameterMm:110,pressureClass:'PN16',start:{x:0,y:0,z:10},end:{x:30,y:40,z:9},designFlowM3h:12});
@@ -7,6 +7,14 @@ describe('AquaIrrigation CAD pipe bridge',()=>{
  });
  it('rejects a partial 3D centreline when only one endpoint has elevation',()=>{
   expect(()=>buildIrrigationCadPipe({id:'P2',description:'Elevated pipe',material:'HDPE',nominalDiameterMm:90,pressureClass:'PN10',start:{x:0,y:0,z:2},end:{x:10,y:0}})).toThrow(/Both pipe endpoints/);
+ });
+ it('replaces the same irrigation pipe tag without deleting unrelated CAD components',()=>{
+  const pipe=buildIrrigationCadPipe({id:'IR-M01',description:'Main',material:'HDPE',nominalDiameterMm:110,pressureClass:'PN16',start:{x:0,y:0},end:{x:10,y:0}});
+  const revised=buildIrrigationCadPipe({id:'IR-M01',description:'Revised main',material:'HDPE',nominalDiameterMm:160,pressureClass:'PN16',start:{x:0,y:0},end:{x:20,y:0}});
+  const other={id:'domestic-1',kind:'pipe' as const,geometry:[{x:0,y:0},{x:5,y:0}],properties:{service:'DOMESTIC'}};
+  const merged=mergeIrrigationCadPipe([pipe,other],revised);
+  expect(merged).toHaveLength(2);expect(merged.find(x=>x.properties.tag==='IR-M01')?.properties.nominalDiameterMm).toBe(160);
+  expect(merged.some(x=>x.id==='domestic-1')).toBe(true);
  });
  it('rejects missing or zero-length surveyed geometry and invalid design data',()=>{
   const base={id:'P1',description:'Pipe',material:'HDPE' as const,nominalDiameterMm:90,pressureClass:'PN10',start:{x:1,y:1},end:{x:1,y:1}};
