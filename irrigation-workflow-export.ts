@@ -20,9 +20,9 @@ export function irrigationWorkflowCsv(result:IrrigationWorkflowResult,projectNam
    soil.rainfallInfiltrationMm,soil.netIrrigationMm,soil.deepPercolationMm,
    soil.cropStressCoefficient,soil.actualEtMm,soil.depletionEndMm,soil.waterBalanceResidualMm]);
  });
- rows.push([],['Irrigation trigger schedule'],['Trigger date','Depletion before irrigation (mm)','Readily available water (mm)','Net refill (mm)','Gross application (mm)','Gross volume (m3/ha)']);
+ rows.push([],['Irrigation trigger schedule'],['Trigger date','Depletion before irrigation (mm)','Readily available water (mm)','Net refill (mm)','Gross application (mm)','Gross volume (m3)']);
  result.schedule.events.forEach(event=>rows.push([event.date,event.depletionBeforeIrrigationMm,event.readilyAvailableWaterMm,event.netRefillDepthMm,event.grossApplicationDepthMm,event.grossVolumeM3]));
- rows.push(['Total scheduled gross volume (m3/ha)',result.schedule.totalGrossVolumeM3],['Total scheduled net depth (mm)',result.schedule.totalNetDepthMm]);
+ rows.push(['Total scheduled gross volume (m3)',result.schedule.totalGrossVolumeM3],['Total scheduled net depth (mm)',result.schedule.totalNetDepthMm]);
  rows.push([],['Design checks']);
  result.designChecks.forEach(check=>rows.push([check]));
  if(result.source){
