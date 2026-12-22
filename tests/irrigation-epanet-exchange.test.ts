@@ -24,6 +24,11 @@ describe('AquaIrrigation to AquaEPANET demand exchange',()=>{
   expect(result.nodes[0].demandCategories).toHaveLength(2);expect(result.nodes[0].demand).toBeCloseTo(3);
   expect(net.nodes[0].demandCategories).toHaveLength(1);
  });
+ it('flags zone demand flows above the entered design-flow capacity and blocks application',()=>{
+  const exchange=buildHydraulicDemandExchange([{zoneId:'z1',zoneName:'Block 1',dailyVolumeM3:36,operatingHoursPerDay:10,designFlowLps:.5}],{z1:'J1'});
+  expect(exchange.demands[0].flowCapacityPass).toBe(false);
+  expect(()=>applyHydraulicDemandExchange({nodes:[{id:'J1',demand:0}]},exchange)).toThrow(/design-flow capacity/);
+ });
  it('aggregates multiple irrigation zones mapped to the same junction instead of overwriting earlier zones',()=>{
   const exchange=buildHydraulicDemandExchange([
    {zoneId:'z1',zoneName:'North block',dailyVolumeM3:36,operatingHoursPerDay:10},
