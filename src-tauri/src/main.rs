@@ -103,11 +103,11 @@ async fn ensure_gis_worker(app: &AppHandle, state: &AppState) -> Result<(u16, St
     drop(guard);
 
     let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(2))
+        .timeout(Duration::from_secs(1))
         .build()
         .map_err(|error| error.to_string())?;
     let health_url = format!("http://127.0.0.1:{port}/health");
-    for _ in 0..40 {
+    for _ in 0..60 {
         let alive = {
             let mut guard = state.gis_worker.lock().map_err(|_| "The local GIS worker state is unavailable.".to_string())?;
             if let Some(worker) = guard.as_mut() {
@@ -128,9 +128,9 @@ async fn ensure_gis_worker(app: &AppHandle, state: &AppState) -> Result<(u16, St
                 return Ok((port, api_key));
             }
         }
-        std::thread::sleep(Duration::from_millis(250));
+        std::thread::sleep(Duration::from_millis(500));
     }
-    Err("The local PyQGIS worker did not become ready within 10 seconds.".to_string())
+    Err("The local PyQGIS worker did not become ready within 30 seconds.".to_string())
 }
 
 #[tauri::command]
