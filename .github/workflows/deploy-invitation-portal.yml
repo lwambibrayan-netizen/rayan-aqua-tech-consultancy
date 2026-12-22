@@ -1,0 +1,35 @@
+name: Deploy RayanAqua invitation portal
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-preview:
+    name: Deploy invitation portal to Cloudflare Pages preview
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build invitation portal
+        working-directory: desktop/invitation-portal
+        env:
+          SUPABASE_URL: ${{ vars.RAYANAQUA_PREVIEW_SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.RAYANAQUA_PREVIEW_SUPABASE_PUBLISHABLE_KEY }}
+          API_BASE_URL: ${{ vars.RAYANAQUA_PREVIEW_API_BASE_URL }}
+          DESKTOP_DOWNLOAD_URL: ${{ vars.RAYANAQUA_DESKTOP_DOWNLOAD_URL }}
+        run: npm run build
+
+      - name: Deploy preview branch
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4 pages deploy desktop/invitation-portal/dist --project-name=rayanaqua-invitations --branch=preview
