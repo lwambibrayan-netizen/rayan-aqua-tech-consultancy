@@ -1,7 +1,55 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use std::path::PathBuf;
+use std::process::Command;
+use tauri::{AppHandle, Manager};
+
+#[tauri::command]
+fn gis_runtime_health(app: AppHandle) -> Result<String, String> {
+    let resource_dir = app.path().resource_dir().map_err(|error| error.to_string())?;
+    let executable_dir = std::env::current_exe()
+        .ok()
+        .and_then(|path| path.parent().map(PathBuf::from));
+
+    let mut roots = vec![
+        resource_dir.join("gis-runtime"),
+        resource_dir.join("resources").join("gis-runtime"),
+    ];
+    if let Some(dir) = executable_dir {
+        roots.push(dir.join("gis-runtime"));
+    }
+
+    let candidate = roots.into_iter().find_map(|root| {
+        let python = root.join("python.exe");
+        let worker = root.join("worker.py");
+        if python.is_file() && worker.is_file() {
+            Some((root, python, worker))
+        } else {
+            None
+        }
+    });
+
+    let Some((_root, python, worker)) = candidate else {
+        return Ok(r#"{"available":false,"error":"The packaged PyQGIS runtime has not been installed."}"#.to_string());
+    };
+
+    let output = Command::new(python)
+        .arg(worker)
+        .arg("--health-check")
+        .output()
+        .map_err(|error| format!("Could not start the local PyQGIS worker: {error}"))?;
+
+    let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    if stdout.is_empty() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(format!("The PyQGIS worker returned no health report: {stderr}"));
+    }
+    Ok(stdout)
+}
+
 fn main() {
     tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![gis_runtime_health])
         .run(tauri::generate_context!())
         .expect("RayanAqua desktop runtime failed to start");
 }
