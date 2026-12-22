@@ -5,7 +5,7 @@ import 'leaflet/dist/leaflet.css';
 import {calculateIrrigation,irrigationCsv,type IrrigationInputs} from './irrigation-engine';
 import IrrigationAdvancedEngineering from './IrrigationAdvancedEngineering';
 import {measureWgs84FieldFeatures} from './irrigation-gis-spatial';
-import {buildHydraulicDemandExchange,buildScheduledZoneDemands,applyHydraulicDemandExchange,type HydraulicDemandExchange} from './irrigation-epanet-exchange';
+import {buildHydraulicDemandExchange,buildScheduledZoneDemands,applyHydraulicDemandExchange,type HydraulicDemandExchange,type IrrigationZoneDemand} from './irrigation-epanet-exchange';
 import type {WaterCadComponent} from './water-cad';
 import {buildIrrigationValveSchedule,type IrrigationValveScheduleResult} from './irrigation-valve-schedule';
 
@@ -82,7 +82,7 @@ export default function IrrigationEnginePanel({projectId,projectTitle,initialDat
   const zoneArea=zones.reduce((sum,z)=>sum+Number(z.areaHa||0),0);
   if(zoneArea>totalArea+Math.max(.001,totalArea*.001))
    throw new Error('The sum of mapped irrigation-zone areas exceeds the active field area. Correct the zone register or field boundary before exporting demands.');
-  let demand;
+  let demand:IrrigationZoneDemand[];
   if(advancedWorkflowResult&&valveSchedule){
    if(valveSchedule.eventDate!==selectedScheduleEvent.date)throw new Error('The saved valve schedule belongs to a different refill event. Rebuild it for the selected event.');
    if(!valveSchedule.windowPass||valveSchedule.pumpCapacityPass===false)throw new Error('Valve schedule failed its operating-window or pump-capacity check; correct the schedule before EPANET export.');
