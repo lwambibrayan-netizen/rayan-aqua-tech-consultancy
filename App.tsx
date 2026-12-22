@@ -13,6 +13,7 @@ function EngineeringModuleLoading({ label }: { label: string }) {
   return <div className="panel" role="status" aria-live="polite">Loading {label}…</div>;
 }
 import { api, auth } from './client';
+import LocalDataPanel from './desktop/LocalDataPanel';
 import LandingPage from './LandingPage';
 import { mergeIrrigationCadPipe } from './irrigation-cad-bridge';
 import {
@@ -1138,6 +1139,7 @@ function App() {
                   <ProjectTeamPanel projectId={activeProject.id} projectTitle={activeProject.title} />
                 </Suspense>
               )}
+              {user && <LocalDataPanel userId={user.userId} />}
             </div>
           )}
 
