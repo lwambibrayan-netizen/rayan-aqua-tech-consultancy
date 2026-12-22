@@ -73,3 +73,18 @@ Promotion requires testing the exact artifact that will be published. Production
 5. Local project storage, backup/restore and migrations.
 6. Signed in-app updater with preview/stable channels and rollback.
 7. Clean-machine offline acceptance suite and user-approved release.
+
+
+## Local engineering services now wired in the desktop branch
+- The existing PyQGIS service in `app.py` is being made portable across Linux staging and Windows desktop. Windows paths use the packaged conda runtime; Linux keeps the existing staging paths.
+- Tauri starts the PyQGIS service as a loopback-only child process, assigns a random per-process API key, and proxies permitted requests through native commands. The worker is not exposed on the LAN.
+- GIS import, export and CRS transformation are routed to the local worker. Terrain status, grid, least-cost route, profile, comparison, contour, slope, analysis and saved-output listing/downloads are routed locally as well.
+- Imported vector/raster source files are persisted under the user's local RayanAqua GIS data folder. Terrain analysis prefers a local GeoTIFF DEM; if no local DEM covers the analysis area, it asks for a local DEM rather than silently depending on a remote service.
+- Previously fetched QGIS WFS feature responses are cached by account, project and layer for offline reuse. Live WMS/WFS refresh still requires a network connection.
+- The GIS map switches to a coordinate-labelled engineering grid when the network is offline. It does not claim to provide offline satellite imagery or street tiles.
+- The Windows build workflow creates a conda-forge QGIS runtime, runs a native import/health check, and packages the executable and runtime together. The portable package includes per-user install, uninstall and GIS-data backup scripts.
+
+## Local data boundaries
+- IndexedDB records and pending mutations are exported through the workspace JSON backup, with SHA-256 integrity checking.
+- Large GIS datasets and PyQGIS processing outputs live under `%LOCALAPPDATA%\\RayanAqua\\GIS\\processing`; use `backup-local-data.ps1` to copy these files. The application install/uninstall scripts do not delete this data directory.
+- The Windows offline identity is a Windows Credential Manager-protected identity snapshot with a seven-day offline grace period. It is not a cryptographically signed authorization grant; cached roles are rechecked by the server when queued mutations sync.
