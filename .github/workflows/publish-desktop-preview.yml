@@ -115,7 +115,8 @@ jobs:
           if ($metadata.productId -ne "com.rayanaqua.desktop" -or
               $metadata.version -ne $env:VERSION -or
               $metadata.channel -ne "preview" -or
-              $metadata.commitSha -ne $env:EXPECTED_COMMIT) {
+              $metadata.commitSha -ne $env:EXPECTED_COMMIT -or
+              $metadata.previewBackendConfigured -ne $true) {
             throw "The package product, version, channel or exact commit does not match the selected successful build."
           }
           $publicKeyBytes = [Convert]::FromBase64String($env:UPDATE_PUBLIC_KEY)
