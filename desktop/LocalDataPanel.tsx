@@ -7,6 +7,7 @@ export default function LocalDataPanel({ userId }: { userId: string }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
   async function exportBackup() {
     setBusy(true);
@@ -42,6 +43,7 @@ export default function LocalDataPanel({ userId }: { userId: string }) {
     } finally {
       setBusy(false);
       if (fileRef.current) fileRef.current.value = '';
+      setSelectedFile(null);
     }
   }
 
@@ -60,17 +62,18 @@ export default function LocalDataPanel({ userId }: { userId: string }) {
           <Download size={16} /> Export backup
         </button>
         <button type="button" className="secondary-button" onClick={() => fileRef.current?.click()} disabled={busy}>
-          <FileUp size={16} /> Restore / merge backup
+          <FileUp size={16} /> Choose backup file
+        </button>
+        <button type="button" className="secondary-button" onClick={() => void importBackup(selectedFile ?? undefined, 'merge')} disabled={busy || !selectedFile}>
+          Restore / merge
         </button>
         <button type="button" className="secondary-button" onClick={() => {
-          const file = fileRef.current?.files?.[0];
-          if (!file) { setError('Choose a backup file first using Restore / merge backup.'); return; }
-          if (window.confirm('Replace this account’s local workspace records with the selected backup? Export a backup first.')) void importBackup(file, 'replace');
-        }} disabled={busy}>
+          if (selectedFile && window.confirm('Replace this account’s local workspace records with the selected backup? Export a backup first.')) void importBackup(selectedFile, 'replace');
+        }} disabled={busy || !selectedFile}>
           Replace local data
         </button>
       </div>
-      <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={event => void importBackup(event.target.files?.[0], 'merge')} />
+      <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={event => { setSelectedFile(event.target.files?.[0] ?? null); setMessage(''); setError(''); }} />
       <div className="notice-panel">
         <ShieldCheck size={18} />
         <div><strong>Data safety</strong><p>Keep a copy of backups outside the application folder. This backup is a recovery file, not cloud synchronisation. Pending offline changes still need a safe sync workflow before they can be uploaded to the team workspace.</p></div>
