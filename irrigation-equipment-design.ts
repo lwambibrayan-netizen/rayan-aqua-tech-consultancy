@@ -167,7 +167,7 @@ export function designFurrowIrrigation(input:FurrowIrrigationInput):FurrowIrriga
  requirePositive({furrowLengthM:input.furrowLengthM,furrowSpacingM:input.furrowSpacingM,wettedWidthM:input.wettedWidthM,
   inflowLps:input.inflowLps,advanceTimeMin:input.advanceTimeMin,cutoffTimeMin:input.cutoffTimeMin,
   kostiakovCoefficientMmMinA:input.kostiakovCoefficientMmMinA,kostiakovExponent:input.kostiakovExponent,
-  basicInfiltrationMmMin:input.basicInfiltrationMmMin,targetNetDepthMm:input.targetNetDepthMm});
+  basicInfiltrationMmMin:input.basicInfiltrationMmMin,targetNetDepthMm:input.targetNetDepthMm},['basicInfiltrationMmMin']);
  if(input.kostiakovExponent>1)throw new RangeError('Kostiakov exponent must not exceed one.');
  if(input.cutoffTimeMin<input.advanceTimeMin)throw new RangeError('Cutoff time cannot precede advance time.');
  const opportunity=input.cutoffTimeMin-input.advanceTimeMin/2;
@@ -175,7 +175,9 @@ export function designFurrowIrrigation(input:FurrowIrrigationInput):FurrowIrriga
  const infiltration=input.kostiakovCoefficientMmMinA*Math.pow(opportunity,input.kostiakovExponent)+input.basicInfiltrationMmMin*opportunity;
  const fieldArea=input.furrowLengthM*input.furrowSpacingM;
  const applied=input.inflowLps/1000*input.cutoffTimeMin*60;
- const infiltrated=infiltration/1000*input.wettedWidthM*input.furrowLengthM;
+ const infiltrationCapacity=infiltration/1000*input.wettedWidthM*input.furrowLengthM;
+ const infiltrated=Math.min(infiltrationCapacity,applied);
+ const actualInfiltrationDepth=infiltrated/(input.wettedWidthM*input.furrowLengthM)*1000;
  const netDepth=infiltrated/fieldArea*1000;
  const grossDepth=applied/fieldArea*1000;
  const efficiency=applied>0?Math.min(100,infiltrated/applied*100):0;
@@ -186,7 +188,7 @@ export function designFurrowIrrigation(input:FurrowIrrigationInput):FurrowIrriga
  if(netDepth<input.targetNetDepthMm)warnings.push('Estimated infiltrated depth is below the target net depth.');
  if(runoff>0)warnings.push('The simplified volume balance indicates potential tailwater/runoff; assess reuse or runoff control.');
  warnings.push('Mean opportunity-time approximation only. Calibrate Kostiakov-Lewis parameters from field advance/recession tests; verify furrow shape, infiltration variability, slope, inflow control and tailwater.');
- return {meanOpportunityTimeMin:opportunity,infiltrationDepthMm:infiltration,grossApplicationDepthMm:grossDepth,
+ return {meanOpportunityTimeMin:opportunity,infiltrationDepthMm:actualInfiltrationDepth,grossApplicationDepthMm:grossDepth,
   netInfiltrationDepthMm:netDepth,applicationEfficiencyPct:efficiency,appliedVolumeM3:applied,
   infiltratedVolumeM3:infiltrated,runoffVolumeM3:runoff,deepPercolationDepthMm:Math.max(0,netDepth-input.targetNetDepthMm),
   targetDepthMet:netDepth>=input.targetNetDepthMm,warnings};
