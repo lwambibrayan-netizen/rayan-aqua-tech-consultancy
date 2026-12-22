@@ -16,6 +16,12 @@ describe('AquaIrrigation CAD pipe bridge',()=>{
   expect(merged).toHaveLength(2);expect(merged.find(x=>x.properties.tag==='IR-M01')?.properties.nominalDiameterMm).toBe(160);
   expect(merged.some(x=>x.id==='domestic-1')).toBe(true);
  });
+ it('measures a BOQ length from CAD polyline geometry when hydraulic length is absent',()=>{
+  const pipe=buildIrrigationCadPipe({id:'IR-04',description:'Measured polyline',material:'HDPE',nominalDiameterMm:90,pressureClass:'PN10',start:{x:0,y:0},end:{x:30,y:40}});
+  const withoutHydraulicLength={...pipe,properties:{...pipe.properties,hydraulicLengthM:undefined}};
+  const result=extractIrrigationPipeRuns([withoutHydraulicLength]);
+  expect(result.pipeRuns[0].lengthM).toBeCloseTo(50);
+ });
  it('does not overwrite an unrelated CAD entity when an irrigation ID collides',()=>{
   const irrigation=buildIrrigationCadPipe({id:'IR-03',description:'Irrigation',material:'HDPE',nominalDiameterMm:90,pressureClass:'PN10',start:{x:0,y:0},end:{x:5,y:0}});
   const unrelated={...irrigation,properties:{...irrigation.properties,service:'DOMESTIC'}};
