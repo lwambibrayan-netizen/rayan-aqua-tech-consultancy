@@ -72,6 +72,7 @@ export default function DesktopUpdateNotice() {
         size: release.size,
         version: release.version,
         channel: release.channel,
+        commitSha: release.commitSha,
       });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'The update could not be installed.');
