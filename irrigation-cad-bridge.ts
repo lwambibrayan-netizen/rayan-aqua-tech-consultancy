@@ -37,31 +37,43 @@ export function mergeIrrigationCadPipe(components:WaterCadComponent[],next:Water
 }
 
 /** Build BOQ pipe runs from saved AquaCAD irrigation components without inventing missing dimensions. */
-export function extractIrrigationPipeRuns(components:WaterCadComponent[]):{pipeRuns:IrrigationPipeRun[];warnings:string[]}{
+export function extractIrrigationPipeRuns(components:WaterCadComponent[]):{pipeRuns:IrrigationPipeRun[];fittings:Array<{description:string;quantity:number;unit:string}>;equipment:Array<{description:string;quantity:number;unit:string}>;warnings:string[]}{
  if(!Array.isArray(components))throw new Error('AquaCAD components must be supplied as an array.');
- const pipeRuns:IrrigationPipeRun[]=[],warnings:string[]=[];
+ const pipeRuns:IrrigationPipeRun[]=[],fittings:Array<{description:string;quantity:number;unit:string}>=[],equipment:Array<{description:string;quantity:number;unit:string}>=[],warnings:string[]=[];
  for(const component of components){
-  if(component.kind!=='pipe'||component.properties?.service!=='IRRIGATION')continue;
+  if(component.properties?.service!=='IRRIGATION')continue;
   const p=component.properties;
-  if(!p.tag?.trim()||!p.description?.trim()||!p.material||!Number.isFinite(p.nominalDiameterMm)||!(p.nominalDiameterMm!>0)){
-   warnings.push('AquaCAD irrigation pipe '+component.id+' is missing a tag, description, material or nominal diameter; it was not added to the BOQ.');
+  if(!p.tag?.trim()||!p.description?.trim()){
+   warnings.push('AquaCAD irrigation component '+component.id+' is missing a tag or description; it was not added to the BOQ.');
    continue;
   }
-  let length=Number.isFinite(p.hydraulicLengthM)&&p.hydraulicLengthM!>0?p.hydraulicLengthM!:0;
-  if(length===0&&Array.isArray(component.geometry)&&component.geometry.length>=2){
-   let geometricLength=0,valid=true,hasCompleteZ=true;
-   for(let i=1;i<component.geometry.length;i++){
-    const a=component.geometry[i-1],b=component.geometry[i];
-    if(!Number.isFinite(a.x)||!Number.isFinite(a.y)||!Number.isFinite(b.x)||!Number.isFinite(b.y)){valid=false;break;}
-    const dz=a.z!==undefined&&b.z!==undefined?b.z-a.z:0;
-    if((a.z===undefined)!==(b.z===undefined))hasCompleteZ=false;
-    geometricLength+=Math.hypot(b.x-a.x,b.y-a.y,dz);
+  if(component.kind==='pipe'){
+   if(!p.material||!Number.isFinite(p.nominalDiameterMm)||!(p.nominalDiameterMm!>0)){
+    warnings.push('AquaCAD irrigation pipe '+component.id+' is missing material or nominal diameter; it was not added to the BOQ.');
+    continue;
    }
-   if(valid)length=geometricLength;
-   if(valid&&!hasCompleteZ)warnings.push('AquaCAD irrigation pipe '+p.tag+' has incomplete elevations; its BOQ length uses plan geometry for segments without paired Z values.');
+   let length=Number.isFinite(p.hydraulicLengthM)&&p.hydraulicLengthM!>0?p.hydraulicLengthM!:0;
+   if(length===0&&Array.isArray(component.geometry)&&component.geometry.length>=2){
+    let geometricLength=0,valid=true,hasCompleteZ=true;
+    for(let i=1;i<component.geometry.length;i++){
+     const a=component.geometry[i-1],b=component.geometry[i];
+     if(!Number.isFinite(a.x)||!Number.isFinite(a.y)||!Number.isFinite(b.x)||!Number.isFinite(b.y)){valid=false;break;}
+     const dz=a.z!==undefined&&b.z!==undefined?b.z-a.z:0;
+     if((a.z===undefined)!==(b.z===undefined))hasCompleteZ=false;
+     geometricLength+=Math.hypot(b.x-a.x,b.y-a.y,dz);
+    }
+    if(valid)length=geometricLength;
+    if(valid&&!hasCompleteZ)warnings.push('AquaCAD irrigation pipe '+p.tag+' has incomplete elevations; its BOQ length uses plan geometry for segments without paired Z values.');
+   }
+   if(!(length>0)){warnings.push('AquaCAD irrigation pipe '+component.id+' has no usable hydraulic or geometric length; it was not added to the BOQ.');continue;}
+   pipeRuns.push({id:p.tag,description:p.description,material:p.material,nominalDiameterMm:p.nominalDiameterMm!,lengthM:length});
+  }else if(['bend','tee','reducer','valve','air-valve','washout','hydrant','meter','chamber'].includes(component.kind)){
+   const detail=component.kind==='valve'&&p.valveType?' '+p.valveType:p.nominalDiameterMm?' '+p.nominalDiameterMm+' mm':'';
+   fittings.push({description:p.tag+' — '+p.description+' ('+component.kind+detail+')',quantity:1,unit:'No.'});
+  }else if(['pump','tank','reservoir','source'].includes(component.kind)){
+   const detail=component.kind==='pump'&&p.pumpDutyFlowM3h!==undefined?' · '+p.pumpDutyFlowM3h+' m³/h @ '+(p.pumpDutyHeadM??'')+' m':component.kind==='tank'&&p.tankCapacityM3!==undefined?' · '+p.tankCapacityM3+' m³':'';
+   equipment.push({description:p.tag+' — '+p.description+' ('+component.kind+detail+')',quantity:1,unit:'No.'});
   }
-  if(!(length>0)){warnings.push('AquaCAD irrigation pipe '+component.id+' has no usable hydraulic or geometric length; it was not added to the BOQ.');continue;}
-  pipeRuns.push({id:p.tag,description:p.description,material:p.material,nominalDiameterMm:p.nominalDiameterMm!,lengthM:length});
  }
- return {pipeRuns,warnings};
+ return {pipeRuns,fittings,equipment,warnings};
 }
