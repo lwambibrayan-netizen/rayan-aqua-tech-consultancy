@@ -138,6 +138,7 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
    };
    const pumpValues=[pumpFlow,pumpTdh,pumpEff,motorEff,pumpHours];
    if(pumpValues.some(v=>v!=='')&&!pumpValues.every(v=>v!==''))throw new Error('Complete pump flow, total dynamic head, pump efficiency, motor efficiency and operating hours together, or leave the pump section blank.');
+   if(tariff!==''&&pumpValues.every(v=>v===''))throw new Error('Enter a complete pump duty before supplying an energy tariff.');
    if(pumpValues.every(v=>v!==''))input.pumping={flowM3h:number(pumpFlow),totalDynamicHeadM:number(pumpTdh),pumpEfficiencyPct:number(pumpEff),motorEfficiencyPct:number(motorEff),operatingHoursPerDay:number(pumpHours),...(tariff===''?{}:{energyTariffPerKwh:number(tariff)})};
    const qualityValues=[wqSampleDate,wqSource,wqLab,wqReport,wqPh,wqEc,wqTss,wqIron,wqManganese,wqBicarbonate,wqHardness,wqPhMin,wqPhMax,wqEcMax,wqTssMax,wqIronMax,wqManganeseMax,wqBicarbonateMax,wqHardnessMax,filterFlow,filterLoading,filterArea,emitterPassage,filterRating,filterRatio];
    if(qualityValues.some(v=>v.trim()!=='')){
