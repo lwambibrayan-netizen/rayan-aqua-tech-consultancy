@@ -122,7 +122,7 @@ form.addEventListener('submit', async event => {
     let membershipNotice = '';
     if (invitedProjectId && config.apiBaseUrl) {
       try {
-        const membershipResponse = await fetch(`${config.apiBaseUrl.replace(/\/$/, '')}/api/projects/${encodeURIComponent(invitedProjectId)}`, {
+        const membershipResponse = await fetch(`${config.apiBaseUrl.replace(/\/$/, '')}/api/projects/${encodeURIComponent(invitedProjectId)}/members`, {
           headers: {
             apikey: config.supabasePublishableKey,
             Authorization: `Bearer ${accessToken}`,
