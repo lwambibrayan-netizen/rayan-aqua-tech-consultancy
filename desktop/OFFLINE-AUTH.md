@@ -4,8 +4,8 @@
 - Users accept invitations and set their password online through the existing Supabase Auth flow.
 - Passwords and Supabase refresh tokens are never copied into the desktop's offline identity record. The Supabase session itself is stored separately in Windows Credential Manager through the desktop auth-storage adapter; the desktop does not persist auth tokens in WebView2 localStorage.
 - After a successful online user validation, the Windows desktop stores a minimal identity snapshot in Windows Credential Manager (Windows user-scoped protected storage).
-- The snapshot contains the Supabase user UUID, display details, a generated device identifier, the last online validation time and an offline expiry.
-- Offline access is limited to seven days from the last successful online validation. A successful online validation refreshes that window.
+- The snapshot contains the Supabase user UUID, display details, a generated device identifier, the last online validation time and an optional offline expiry (`null` means no time-based expiry).
+- Offline access has no time-based expiry by default, matching the offline-first requirement. A future policy may add a configurable expiry only with explicit product approval.
 - Local project permissions come from the last successfully cached project list. The server remains authoritative: every synchronised mutation is checked again against current membership and role policies.
 - Team invitations, membership changes, account deletion and other privileged cloud actions require a live connection.
 - No service-role key, invitation secret or password is included in the installer.
@@ -14,7 +14,7 @@
 1. User accepts an invitation or signs in online and establishes their account.
 2. Supabase validates the account; the desktop stores a minimal device-local identity snapshot in Windows Credential Manager.
 3. Project lists, project documents and GIS drafts are cached in the local workspace, scoped by Supabase user UUID.
-4. On a network failure, the desktop may restore the cached identity for up to seven days and use locally cached project roles for local work.
+4. On a network failure, the desktop may restore the cached identity indefinitely and use locally cached project roles for local work. A disconnected device cannot receive account revocation or permission changes until it reconnects.
 5. Offline changes are written locally and queued in order.
 6. When a live Supabase session returns, queued changes are replayed in order. The server rechecks project access; rejected changes remain queued for recovery/export.
 7. If the offline window expires, the user must reconnect and authenticate again.
