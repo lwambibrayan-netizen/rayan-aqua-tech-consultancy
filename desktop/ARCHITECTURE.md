@@ -88,3 +88,9 @@ Promotion requires testing the exact artifact that will be published. Production
 - IndexedDB records and pending mutations are exported through the workspace JSON backup, with SHA-256 integrity checking.
 - Large GIS datasets and PyQGIS processing outputs live under `%LOCALAPPDATA%\\RayanAqua\\GIS\\processing`; use `backup-local-data.ps1` to copy these files. The application install/uninstall scripts do not delete this data directory.
 - The Windows offline identity is a Windows Credential Manager-protected identity snapshot with a seven-day offline grace period. It is not a cryptographically signed authorization grant; cached roles are rechecked by the server when queued mutations sync.
+
+
+## Invitation activation portal
+- A static Cloudflare Pages portal source now exists at `desktop/invitation-portal`. It verifies Supabase invitation token hashes, lets invitees set a password, and then presents the Windows download link.
+- The portal build uses only public Supabase URL/publishable-key configuration. It never contains a service-role key. The short-lived invite access token is held in tab-scoped session storage and cleared after password activation.
+- Cloudflare Pages deployment, its final public URL, the preview-only `INVITATION_PORTAL_URL` setting, Supabase preview redirect allowlisting, and the invitation email template change to `{{ .TokenHash }}` are still pending. The existing invite redirect is not changed until the portal is live.
