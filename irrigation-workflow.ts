@@ -11,6 +11,7 @@ import {designDripLateral,designSprinklerSet,designSubsurfaceDrip,designMicroSpr
 import {simulateSourceAndStorage,type SourceDay,type StorageConfig,calculatePumpingEnergy,type PumpEnergyInput} from './irrigation-source-energy';
 import {buildIrrigationSchedule} from './irrigation-scheduling';
 import {assessIrrigationWaterQuality,type IrrigationWaterQualitySample,type IrrigationWaterQualityCriteria,type IrrigationFiltrationInput} from './irrigation-water-quality';
+import {designSolarPumpSystem,type SolarPumpDesignInput,type SolarPumpDesignResult} from './irrigation-solar-energy';
 
 export type IrrigationEvidenceStatus='verified'|'provisional'|'user-measured';
 export type IrrigationClimateEvidence={source:string;station:string;datasetVersion:string;status:IrrigationEvidenceStatus};
@@ -124,7 +125,7 @@ export function calculateIrrigationWorkflow(input:IrrigationWorkflowInput):Irrig
  const daily=input.rainfallRunoffIrrigation.map((d,i)=>({...d,etcMm:cropEt[i].etcMmDay}));
  const soilWater=simulateDailySoilWaterBalance(input.soil,daily);
  const waterQuality=input.waterQuality?assessIrrigationWaterQuality(input.waterQuality.sample,input.waterQuality.criteria,input.waterQuality.filtration):undefined;
- const schedule=buildIrrigationSchedule({days:cropEt.map((row,i)=>({date:row.date,etcMm:row.etcMm,rainfallMm:input.rainfallRunoffIrrigation[i].rainfallMm,runoffMm:input.rainfallRunoffIrrigation[i].runoffMm})),fieldCapacityPct:input.soil.fieldCapacityPct,wiltingPointPct:input.soil.wiltingPointPct,rootDepthM:input.soil.rootDepthM,allowableDepletionFraction:input.soil.allowableDepletionFraction,applicationEfficiencyFraction:input.soil.applicationEfficiencyFraction,initialDepletionMm:input.soil.initialDepletionMm,fieldAreaHa:input.fieldAreaHa,targetRefillFraction:input.targetRefillFraction,leachingRequirementFraction:waterQuality?.leachingRequirementFraction});
+ const schedule=buildIrrigationSchedule({days:cropEt.map((row,i)=>({date:row.date,etcMm:row.etcMmDay,rainfallMm:input.rainfallRunoffIrrigation[i].rainfallMm,runoffMm:input.rainfallRunoffIrrigation[i].runoffMm})),fieldCapacityPct:input.soil.fieldCapacityPct,wiltingPointPct:input.soil.wiltingPointPct,rootDepthM:input.soil.rootDepthM,allowableDepletionFraction:input.soil.allowableDepletionFraction,applicationEfficiencyFraction:input.soil.applicationEfficiencyFraction,initialDepletionMm:input.soil.initialDepletionMm,fieldAreaHa:input.fieldAreaHa,targetRefillFraction:input.targetRefillFraction,leachingRequirementFraction:waterQuality?.leachingRequirementFraction});
  const equipment=input.equipment.method==='drip'
   ?designDripLateral(input.equipment.input)
   :input.equipment.method==='subsurface-drip'
