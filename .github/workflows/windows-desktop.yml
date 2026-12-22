@@ -106,12 +106,17 @@ jobs:
         shell: pwsh
         run: |
           $runtime = Resolve-Path "src-tauri/resources/gis-runtime"
-          $env:QGIS_PREFIX_PATH = Join-Path $runtime "Library/apps/qgis"
-          $env:GDAL_DATA = Join-Path $runtime "Library/share/gdal"
-          $env:PROJ_LIB = Join-Path $runtime "Library/share/proj"
-          $env:QT_PLUGIN_PATH = Join-Path $runtime "Library/plugins"
+          $library = Join-Path $runtime "Library"
+          $env:QGIS_PREFIX_PATH = $library
+          $env:GDAL_DATA = Join-Path $library "share/gdal"
+          $env:PROJ_LIB = Join-Path $library "share/proj"
+          $env:PROJ_DATA = Join-Path $library "share/proj"
+          $env:GDAL_DRIVER_PATH = Join-Path $library "lib/gdalplugins"
+          $env:GEOTIFF_CSV = Join-Path $library "share/epsg_csv"
+          $env:QT_PLUGIN_PATH = "$(Join-Path $library 'qtplugins');$(Join-Path $library 'plugins')"
+          $env:PYTHONPATH = "$(Join-Path $library 'python');$(Join-Path $library 'python/plugins')"
           $env:QT_QPA_PLATFORM = "offscreen"
-          $env:PATH = "$runtime;$(Join-Path $runtime 'Scripts');$(Join-Path $runtime 'Library/bin');$(Join-Path $runtime 'Library/apps/qgis/bin');$env:PATH"
+          $env:PATH = "$runtime;$(Join-Path $runtime 'Scripts');$(Join-Path $library 'bin');$env:PATH"
           & (Join-Path $runtime "python.exe") (Join-Path $runtime "worker.py") --health-check
           if ($LASTEXITCODE -ne 0) { throw "Cached PyQGIS runtime failed its health check." }
 
