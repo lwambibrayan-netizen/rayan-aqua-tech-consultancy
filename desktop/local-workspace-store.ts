@@ -148,11 +148,38 @@ export async function handleLocalWorkspaceRequest<T>(
       return { data: { drafts } as T };
     }
     if (suffix === 'gis-drafts' && method === 'POST') {
-      const drafts = await readLocalRecord<unknown[]>(keyFor(userId, `gis-drafts:${projectId}`, 'all')) ?? [];
-      const next = [...drafts, body];
+      const input = (body ?? {}) as { id?: string; name?: string; data?: unknown };
+      const draftId = input.id ?? crypto.randomUUID();
+      const timestamp = now();
+      const draft = {
+        ...(input.data && typeof input.data === 'object' ? input.data as Record<string, unknown> : {}),
+        id: draftId, draftId, ownerUserId: userId, projectId, kind: 'gis-draft',
+        name: String(input.name ?? 'Untitled GIS draft'), version: 1,
+        createdAt: timestamp, updatedAt: timestamp, data: input.data,
+      };
+      const drafts = await readLocalRecord<any[]>(keyFor(userId, `gis-drafts:${projectId}`, 'all')) ?? [];
+      const next = [draft, ...drafts.filter(item => item.draftId !== draftId)];
       await writeLocalRecord(keyFor(userId, `gis-drafts:${projectId}`, 'all'), next);
+      await queueLocalMutation({ userId, method, path, body: { ...input, id: draftId } });
+      return { data: { draft, drafts: next } as T };
+    }
+    const draftMatch = suffix.match(/^gis-drafts\\/([^/]+)$/);
+    if (draftMatch && method === 'DELETE') {
+      const draftId = decodeURIComponent(draftMatch[1]);
+      const drafts = await readLocalRecord<any[]>(keyFor(userId, `gis-drafts:${projectId}`, 'all')) ?? [];
+      await writeLocalRecord(keyFor(userId, `gis-drafts:${projectId}`, 'all'), drafts.filter(item => item.draftId !== draftId && item.id !== draftId));
+      await queueLocalMutation({ userId, method, path });
+      return { data: { deleted: true, draftId } as T };
+    }
+    if (draftMatch && method === 'PUT') {
+      const draftId = decodeURIComponent(draftMatch[1]);
+      const drafts = await readLocalRecord<any[]>(keyFor(userId, `gis-drafts:${projectId}`, 'all')) ?? [];
+      const updated = drafts.map(item => item.draftId === draftId || item.id === draftId
+        ? { ...item, ...(body as object), data: (body as { data?: unknown }).data ?? item.data, version: (item.version ?? 0) + 1, updatedAt: now() }
+        : item);
+      await writeLocalRecord(keyFor(userId, `gis-drafts:${projectId}`, 'all'), updated);
       await queueLocalMutation({ userId, method, path, body });
-      return { data: { drafts: next } as T };
+      return { data: { draft: updated.find(item => item.draftId === draftId || item.id === draftId) } as T };
     }
   }
 
