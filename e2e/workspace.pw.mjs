@@ -2532,3 +2532,69 @@ test('M8 acceptance reporting distinguishes incomplete evidence and saves a trac
   await expect(report).toContainText('Engineering sign-off remains required.');
   await expect.poll(() => workspace.getSavedDocument('hydraulic')?.network?.acceptanceReport?.status, { timeout: 30_000 }).toBe('PASS');
 });
+
+
+test('offline desktop workspace creates, saves, reopens and restores projects, hydraulic documents and GIS drafts per account', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto('/');
+  const result = await page.evaluate(async () => {
+    const store = await import('/desktop/local-workspace-store.ts');
+    const userA = 'offline-e2e-user-a';
+    const userB = 'offline-e2e-user-b';
+
+    const created = await store.handleLocalWorkspaceRequest(userA, 'POST', '/api/projects', {
+      title: 'Offline water supply project', location: 'Voi', projectType: 'Water supply'
+    });
+    const projectId = created.data.project.id;
+    await store.handleLocalWorkspaceRequest(userA, 'POST', '/api/projects/' + projectId + '/docs/hydraulic', {
+      data: { network: { nodes: [{ id: 'J1' }, { id: 'J2' }], links: [{ id: 'P1' }] }, revision: 'original' }
+    });
+    await store.handleLocalWorkspaceRequest(userA, 'POST', '/api/projects/' + projectId + '/gis-drafts', {
+      name: 'Offline route survey', data: { features: [{ id: 'GIS-1', type: 'Point', properties: { diameterMm: 110 } }] }
+    });
+
+    const backup = await store.createLocalWorkspaceBackup(userA);
+    const backupData = JSON.parse(backup);
+    await store.handleLocalWorkspaceRequest(userA, 'POST', '/api/projects/' + projectId + '/docs/hydraulic', {
+      data: { network: { nodes: [{ id: 'J1' }], links: [] }, revision: 'changed-after-backup' }
+    });
+
+    let wrongAccountRestoreError = '';
+    try { await store.restoreLocalWorkspaceBackup(backup, userB, 'replace'); }
+    catch (error) { wrongAccountRestoreError = error instanceof Error ? error.message : String(error); }
+
+    const beforeRestoreForB = await store.handleLocalWorkspaceRequest(userB, 'GET', '/api/projects');
+    await store.restoreLocalWorkspaceBackup(backup, userA, 'replace');
+    const projects = await store.handleLocalWorkspaceRequest(userA, 'GET', '/api/projects');
+    const hydraulic = await store.handleLocalWorkspaceRequest(userA, 'GET', '/api/projects/' + projectId + '/docs/hydraulic');
+    const drafts = await store.handleLocalWorkspaceRequest(userA, 'GET', '/api/projects/' + projectId + '/gis-drafts');
+    const pending = await store.listPendingLocalMutations(userA);
+
+    return {
+      projectId,
+      projectCount: projects.data.projects.length,
+      projectTitle: projects.data.projects[0]?.title,
+      hydraulicRevision: hydraulic.data.document?.data?.revision,
+      hydraulicNodeCount: hydraulic.data.document?.data?.network?.nodes?.length,
+      draftName: drafts.data.drafts[0]?.name,
+      draftFeatureId: drafts.data.drafts[0]?.data?.features?.[0]?.id,
+      backupRecordCount: backupData.records.length,
+      backupMutationCount: backupData.pendingMutations.length,
+      pendingMutationCount: pending.length,
+      otherAccountProjectCount: beforeRestoreForB.data.projects.length,
+      wrongAccountRestoreError
+    };
+  });
+
+  expect(result.projectCount).toBe(1);
+  expect(result.projectTitle).toBe('Offline water supply project');
+  expect(result.hydraulicRevision).toBe('original');
+  expect(result.hydraulicNodeCount).toBe(2);
+  expect(result.draftName).toBe('Offline route survey');
+  expect(result.draftFeatureId).toBe('GIS-1');
+  expect(result.backupRecordCount).toBe(3);
+  expect(result.backupMutationCount).toBe(3);
+  expect(result.pendingMutationCount).toBe(3);
+  expect(result.otherAccountProjectCount).toBe(0);
+  expect(result.wrongAccountRestoreError).toMatch(/different account/);
+});
