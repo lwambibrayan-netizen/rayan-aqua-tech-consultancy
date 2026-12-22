@@ -15,3 +15,6 @@ A preview release is a deliberate, manual operation. The workflow publishes only
 ## Stable release gate
 
 The current workflows publish preview releases only. A stable desktop release must not be created until production API/backend compatibility, Supabase Auth redirects, migrations, RLS, invitations, environment scopes, signing-key policy and the exact tested artifact have been compared and explicitly approved. The production website, production Supabase configuration and production desktop channel remain untouched.
+
+
+A preview update must also demonstrate the 120-second startup-health acknowledgement and automatic rollback path, plus the manual rollback fallback, before its manifest is marked available.
