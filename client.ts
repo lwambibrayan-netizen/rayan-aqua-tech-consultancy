@@ -1,4 +1,4 @@
-import { cacheCloudWorkspaceResponse, handleLocalWorkspaceRequest } from './desktop/local-workspace-store';
+import { cacheCloudWorkspaceResponse, handleLocalWorkspaceRequest, listPendingLocalMutations, removePendingLocalMutation } from './desktop/local-workspace-store';
 import { createClient, type User as SupabaseUser } from '@supabase/supabase-js';
 
 declare global {
@@ -125,6 +125,46 @@ async function request<T = any>(method: string, path: string, body?: unknown): P
     return handleLocalWorkspaceRequest<T>(session.user.id, method, path, body);
   }
 }
+
+export async function syncPendingLocalChanges(): Promise<{ synced: number; pending: number; error?: string }> {
+  const isDesktop = typeof window !== 'undefined'
+    && (window.location.protocol === 'tauri:' || '__TAURI_INTERNALS__' in window);
+  if (!isDesktop || !supabase) return { synced: 0, pending: 0 };
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session?.access_token) return { synced: 0, pending: 0 };
+  const pending = await listPendingLocalMutations(session.user.id);
+  let synced = 0;
+  let lastError: string | undefined;
+  for (const mutation of pending) {
+    if (mutation.id === undefined) continue;
+    try {
+      const response = await fetch(mutation.path, {
+        method: mutation.method,
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${session.access_token}`,
+          apikey: anonKey!,
+          'x-supabase-url': url!,
+          'x-rayanaqua-mutation-id': String(mutation.id),
+        },
+        ...(mutation.body === undefined ? {} : { body: JSON.stringify(mutation.body) }),
+      });
+      if (!response.ok && !(mutation.method === 'DELETE' && response.status === 404)) {
+        const payload = await response.json().catch(() => ({}));
+        lastError = typeof payload.error === 'string' ? payload.error : `Sync stopped at HTTP ${response.status}.`;
+        break;
+      }
+      await removePendingLocalMutation(mutation.id);
+      synced += 1;
+    } catch (error) {
+      lastError = error instanceof Error ? error.message : 'The connection was lost during synchronisation.';
+      break;
+    }
+  }
+  const remaining = await listPendingLocalMutations(session.user.id);
+  return { synced, pending: remaining.length, ...(lastError ? { error: lastError } : {}) };
+}
+
 async function downloadFile(path: string): Promise<{ blob: Blob; filename: string }> {
   if (!supabase) throw new Error('Backend is not configured. Set the Supabase public URL and anon key.');
   const { data: { session } } = await supabase.auth.getSession();
