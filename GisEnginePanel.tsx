@@ -64,6 +64,15 @@ function RefitMap({ features, rasterLayers = [] }: { features: Feature[]; raster
   }, [features, rasterLayers, map]);
   return null;
 }
+function compactTerrainResults(results:any):any{
+ if(!results)return null;
+ return {operation:results.operation,generatedAt:results.generatedAt,dem:results.dem,
+  routes:Array.isArray(results.routes)?results.routes.map((route:any)=>({id:route.id,name:route.name,profile_result:{
+   length_m:route.profile_result?.length_m,minimum_elevation_m:route.profile_result?.minimum_elevation_m,
+   maximum_elevation_m:route.profile_result?.maximum_elevation_m,total_ascent_m:route.profile_result?.total_ascent_m,
+   total_descent_m:route.profile_result?.total_descent_m,maximum_uphill_grade_percent:route.profile_result?.maximum_uphill_grade_percent,
+   profile:Array.isArray(route.profile_result?.profile)?route.profile_result.profile.map((point:any)=>({chainage_m:point.chainage_m,elevation_m:point.elevation_m})):[]}})):[]};
+}
 function makeFeature(name: string, category: string, type: Feature['type'], coordinates: any): Feature {
   return { id: crypto.randomUUID(), name, category, type, coordinates };
 }
@@ -807,7 +816,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
     setMessage('Exported GIS features and attributes as KMZ in WGS 84.');
   }
   function draftData() {
-    return { format: 'GeoJSON', crs: 'OGC:CRS84 (longitude, latitude)', featureCollection: { type: 'FeatureCollection', features: features.map(featureToGeoJSON) }, rasterLayers, terrainResults, epanetMetadata: draftMetadata || (hydraulicNetwork ? { settings: hydraulicNetwork.settings, inpExtras: hydraulicNetwork.inpExtras } : undefined), syncBaseHydraulicVersion: hydraulicVersion, savedAt: new Date().toISOString() };
+    return { format: 'GeoJSON', crs: 'OGC:CRS84 (longitude, latitude)', featureCollection: { type: 'FeatureCollection', features: features.map(featureToGeoJSON) }, rasterLayers, terrainResults:compactTerrainResults(terrainResults), epanetMetadata: draftMetadata || (hydraulicNetwork ? { settings: hydraulicNetwork.settings, inpExtras: hydraulicNetwork.inpExtras } : undefined), syncBaseHydraulicVersion: hydraulicVersion, savedAt: new Date().toISOString() };
   }
   async function loadCloudDraftData(draft: any) {
     if (draft.localOnly || draft.localBackup || draft.storageMode !== 'chunked') return draft.data;
