@@ -14,6 +14,7 @@ const config = {
   supabaseUrl: process.env.SUPABASE_URL || '',
   supabasePublishableKey: process.env.SUPABASE_PUBLISHABLE_KEY || '',
   desktopDownloadUrl: process.env.DESKTOP_DOWNLOAD_URL || '',
+  apiBaseUrl: process.env.API_BASE_URL || '',
 };
 await writeFile(path.join(output, 'config.js'), `window.RAYANAQUA_PORTAL_CONFIG = ${JSON.stringify(config)};\n`, 'utf8');
 
