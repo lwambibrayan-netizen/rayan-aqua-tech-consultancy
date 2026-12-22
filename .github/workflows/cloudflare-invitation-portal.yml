@@ -67,11 +67,11 @@ jobs:
       - name: Set up Wrangler and ensure Pages project exists
         if: steps.cloudflare-config.outputs.ready == 'true'
         uses: cloudflare/wrangler-action@v3
+        continue-on-error: true
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: pages project create rayanaqua-invitations --production-branch preview
-          continue-on-error: true
 
       - name: Publish invitation portal to Cloudflare Pages
         if: steps.cloudflare-config.outputs.ready == 'true'
