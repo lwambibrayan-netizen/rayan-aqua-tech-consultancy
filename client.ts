@@ -13,6 +13,8 @@ declare global {
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\\/$/, '') ?? '';
+const resolveApiUrl = (path: string) => /^https?:\\/\\//i.test(path) ? path : apiBaseUrl + path;
 
 export const supabase = url && anonKey
   ? createClient(url, anonKey, {
@@ -221,7 +223,7 @@ async function request<T = any>(method: string, path: string, body?: unknown): P
   }
   const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}`, apikey: anonKey!, 'x-supabase-url': url! };
   try {
-    const response = await fetch(path, {
+    const response = await fetch(resolveApiUrl(path), {
       method,
       headers,
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -256,7 +258,7 @@ export async function syncPendingLocalChanges(): Promise<{ synced: number; pendi
   for (const mutation of pending) {
     if (mutation.id === undefined) continue;
     try {
-      const response = await fetch(mutation.path, {
+      const response = await fetch(resolveApiUrl(mutation.path), {
         method: mutation.method,
         headers: {
           'Content-Type': 'application/json',
@@ -287,7 +289,7 @@ async function downloadFile(path: string): Promise<{ blob: Blob; filename: strin
   if (!supabase) throw new Error('Backend is not configured. Set the Supabase public URL and anon key.');
   const { data: { session } } = await supabase.auth.getSession();
   if (!session?.access_token) throw new Error('Your sign-in session has expired. Please sign in again.');
-  const response = await fetch(path, { headers: { Authorization: `Bearer ${session.access_token}`, apikey: anonKey!, 'x-supabase-url': url! } });
+  const response = await fetch(resolveApiUrl(path), { headers: { Authorization: `Bearer ${session.access_token}`, apikey: anonKey!, 'x-supabase-url': url! } });
   if (!response.ok) {
     const payload = await response.json().catch(() => ({}));
     throw new Error(typeof payload.error === 'string' ? payload.error : `Download failed (${response.status}).`);
