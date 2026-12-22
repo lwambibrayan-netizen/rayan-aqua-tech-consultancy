@@ -1,5 +1,9 @@
 name: RayanAqua Windows Desktop Build
 
+concurrency:
+  group: rayanaqua-windows-desktop-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   workflow_dispatch:
     inputs:
