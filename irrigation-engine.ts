@@ -23,7 +23,10 @@ export function calculateIrrigation(input:IrrigationInputs):IrrigationResults {
  const interval=daily>0?netDepth/daily:Infinity;
  const grossDepth=netDepth/efficiency;
  const grossVolume=daily*area*10/efficiency;
- const applicationRate=area>0?positive(input.flowLps)*3.6/area:0;
+ // 1 L/s spread over 1 ha is 0.36 mm/h (3.6 m³/h ÷ 10,000 m²).
+ // The previous 3.6/area conversion overstated application rate tenfold and
+ // understated irrigation runtime by the same factor.
+ const applicationRate=area>0?positive(input.flowLps)*0.36/area:0;
  const runtime=applicationRate>0?grossDepth/applicationRate:0;
  const q=positive(input.flowLps)/1000, diameter=positive(input.pipeDiameterMm)/1000, length=positive(input.pipeLengthM);
  const velocity=diameter>0?4*q/(Math.PI*diameter*diameter):0;
