@@ -14,6 +14,11 @@ describe('irrigation water-quality and filtration screening',()=>{
   expect(result.withinProjectCriteria).toBe(false);expect(result.exceedances.length).toBe(2);
   expect(result.filtrationCapacityPass).toBe(false);expect(result.filtrationRatingPass).toBe(false);
  });
+ it('calculates FAO-29 leaching requirement from measured ECw and supplied crop ECe',()=>{
+  const result=assessIrrigationWaterQuality(sample,{...criteria,cropSoilSalinityThresholdDsM:2},filtration);
+  expect(result.leachingRequirementFraction).toBeCloseTo(1/9);
+  expect(()=>assessIrrigationWaterQuality(sample,{...criteria,cropSoilSalinityThresholdDsM:.2},filtration)).toThrow(/not valid/);
+ });
  it('rejects missing traceability, impossible criteria and invalid filter inputs',()=>{
   expect(()=>assessIrrigationWaterQuality({...sample,reportReference:''},criteria,filtration)).toThrow(/traceability/);
   expect(()=>assessIrrigationWaterQuality(sample,{...criteria,pHMinimum:9},filtration)).toThrow(/pH minimum/);
