@@ -79,6 +79,9 @@ jobs:
       - name: Run existing application tests
         run: npm test
 
+      - name: Build Cloudflare invitation portal
+        run: npm --prefix desktop/invitation-portal run build
+
       - name: Set up micromamba for the bundled GIS runtime
         uses: mamba-org/setup-micromamba@v2
         with:
