@@ -18,6 +18,7 @@ export type IrrigationFiltrationInput={
  emitterPassageMicron:number;filterRatingMicron:number;maximumFilterToPassageRatio:number;
 };
 export type IrrigationWaterQualityResult={
+ sample:IrrigationWaterQualitySample;criteria:IrrigationWaterQualityCriteria;filtration:IrrigationFiltrationInput;
  sampleDate:string;sourceDescription:string;laboratory:string;reportReference:string;
  exceedances:string[];withinProjectCriteria:boolean;
  requiredFilterAreaM2:number;providedFilterAreaM2:number;filtrationCapacityPass:boolean;
@@ -62,7 +63,7 @@ export function assessIrrigationWaterQuality(
  if(!filtrationCapacityPass)warnings.push('Provided filter area is below the calculated area required at the user-supplied filtration loading rate.');
  if(!filtrationRatingPass)warnings.push('Filter rating is coarser than the user-defined emitter-passage ratio permits.');
  warnings.push('Filter area is a preliminary hydraulic sizing check only. Confirm media type, vessel geometry, backwash flow, pressure loss, redundancy, solids loading and manufacturer data.');
- return {sampleDate:sample.sampleDate,sourceDescription:sample.sourceDescription,laboratory:sample.laboratory,
+ return {sample:{...sample},criteria:{...criteria},filtration:{...filtration},sampleDate:sample.sampleDate,sourceDescription:sample.sourceDescription,laboratory:sample.laboratory,
   reportReference:sample.reportReference,exceedances,withinProjectCriteria:exceedances.length===0,
   requiredFilterAreaM2,providedFilterAreaM2,filtrationCapacityPass,filterToPassageRatio,filtrationRatingPass,warnings};
 }
