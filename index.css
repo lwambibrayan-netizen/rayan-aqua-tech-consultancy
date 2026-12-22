@@ -2295,3 +2295,23 @@ button:disabled {
  .irrigation-map-heading .irrigation-report-actions{margin-left:0;width:100%}
  .irrigation-map-heading .irrigation-report-actions button{flex:1}
 }
+
+
+.desktop-update-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 14px 28px 0;
+  padding: 14px 16px;
+  border: 1px solid rgba(52, 132, 110, 0.28);
+  border-radius: 12px;
+  background: rgba(20, 94, 78, 0.08);
+}
+.desktop-update-copy { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.desktop-update-copy strong { color: var(--text-primary, #17324a); font-size: 13px; }
+.desktop-update-copy span { color: var(--text-secondary, #526779); font-size: 12px; line-height: 1.45; }
+.desktop-update-copy small { color: var(--text-muted, #748596); font-size: 11px; }
+@media (max-width: 720px) {
+  .desktop-update-notice { margin: 12px 14px 0; align-items: flex-start; flex-direction: column; }
+}
