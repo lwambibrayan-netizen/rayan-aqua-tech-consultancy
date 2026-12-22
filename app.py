@@ -4,17 +4,23 @@ from urllib.parse import urlparse,parse_qs
 os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
 os.environ.setdefault("GDAL_DISABLE_READDIR_ON_OPEN","EMPTY_DIR")
 if os.name == "nt":
- QGIS_PREFIX=os.environ.get("QGIS_PREFIX_PATH",os.path.join(sys.prefix,"Library","apps","qgis"))
- os.environ.setdefault("GDAL_DATA",os.path.join(sys.prefix,"Library","share","gdal"))
- os.environ.setdefault("PROJ_LIB",os.path.join(sys.prefix,"Library","share","proj"))
- os.environ.setdefault("QT_PLUGIN_PATH",os.path.join(sys.prefix,"Library","plugins"))
+ LIBRARY=os.path.join(sys.prefix,"Library")
+ QGIS_PREFIX=os.environ.get("QGIS_PREFIX_PATH",LIBRARY)
+ os.environ["GDAL_DATA"]=os.path.join(LIBRARY,"share","gdal")
+ os.environ["PROJ_LIB"]=os.path.join(LIBRARY,"share","proj")
+ os.environ["PROJ_DATA"]=os.path.join(LIBRARY,"share","proj")
+ os.environ["GDAL_DRIVER_PATH"]=os.path.join(LIBRARY,"lib","gdalplugins")
+ os.environ["GEOTIFF_CSV"]=os.path.join(LIBRARY,"share","epsg_csv")
+ os.environ["QT_PLUGIN_PATH"]=os.pathsep.join([os.path.join(LIBRARY,"qtplugins"),os.path.join(LIBRARY,"plugins")])
+ PYTHON_PATHS=[os.path.join(LIBRARY,"python"),os.path.join(LIBRARY,"python","plugins")]
+ os.environ["PYTHONPATH"]=os.pathsep.join(PYTHON_PATHS)
  DLL_HANDLES=[]
- for dll_dir in (sys.prefix,os.path.join(sys.prefix,"Library","bin"),os.path.join(QGIS_PREFIX,"bin"),os.path.join(sys.prefix,"Library","plugins")):
+ for dll_dir in (sys.prefix,os.path.join(LIBRARY,"bin"),os.path.join(LIBRARY,"qtplugins"),os.path.join(LIBRARY,"plugins")):
   if os.path.isdir(dll_dir):
    try: DLL_HANDLES.append(os.add_dll_directory(dll_dir))
    except (AttributeError,OSError): pass
- os.environ["PATH"]=os.pathsep.join([sys.prefix,os.path.join(sys.prefix,"Scripts"),os.path.join(sys.prefix,"Library","bin"),os.path.join(QGIS_PREFIX,"bin"),os.environ.get("PATH","")])
- sys.path.extend([os.path.join(QGIS_PREFIX,"python"),os.path.join(QGIS_PREFIX,"python","plugins")])
+ os.environ["PATH"]=os.pathsep.join([sys.prefix,os.path.join(sys.prefix,"Scripts"),os.path.join(LIBRARY,"bin"),os.environ.get("PATH","")])
+ sys.path.extend([path for path in PYTHON_PATHS if os.path.isdir(path)])
 else:
  QGIS_PREFIX=os.environ.get("QGIS_PREFIX_PATH","/usr")
  sys.path.extend(["/usr/share/qgis/python","/usr/share/qgis/python/plugins"])
