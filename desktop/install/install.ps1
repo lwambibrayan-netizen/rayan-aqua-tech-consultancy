@@ -9,7 +9,7 @@ $stagingRoot = "$installRoot.staging"
 $previousRoot = "$installRoot.previous"
 $shortcutPath = Join-Path ([Environment]::GetFolderPath("Desktop")) "RayanAqua.lnk"
 
-if (-not (Test-Path $sourceExe) -or -not (Test-Path (Join-Path $sourceRuntime "python.exe")) -or -not (Test-Path (Join-Path $sourceRuntime "app.py"))) {
+if (-not (Test-Path $sourceExe) -or -not (Test-Path (Join-Path $sourceRuntime "python.exe")) -or -not (Test-Path (Join-Path $sourceRuntime "app.py")) -or -not (Test-Path (Join-Path $sourceRuntime "worker.py"))) {
   throw "The complete RayanAqua offline package is incomplete. Keep the executable and gis-runtime folder together."
 }
 
