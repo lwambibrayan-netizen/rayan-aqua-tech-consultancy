@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {designDripLateral,designSprinklerSet} from '../irrigation-equipment-design';
+import {designDripLateral,designSprinklerSet,designMechanizedIrrigation} from '../irrigation-equipment-design';
 describe('drip and sprinkler equipment design checks',()=>{
  it('calculates pressure-dependent emitter flow and flags uniformity shortfall',()=>{
   const r=designDripLateral({emitterCoefficientLphBarX:2.3,pressureExponent:.5,minimumEmitterPressureBar:0.8,
@@ -12,6 +12,13 @@ describe('drip and sprinkler equipment design checks',()=>{
    applicationEfficiencyPct:75,soilInfiltrationRateMmHour:8,operatingHoursPerSet:4});
   expect(r.grossApplicationRateMmHour).toBeCloseTo(5.5555556);
   expect(r.netDepthPerSetMm).toBeCloseTo(16.6666667);
+ });
+ it('calculates centre-pivot and linear-move application rates and operating time',()=>{
+  const r=designMechanizedIrrigation({method:'centre-pivot',designFlowM3h:120,irrigatedAreaHa:40,travelSpeedMPerHour:100,wettedWidthM:30,targetNetDepthMm:8,applicationEfficiencyPct:85,soilInfiltrationRateMmHour:12});
+  expect(r.averageApplicationRateMmHour).toBeCloseTo(.3);
+  expect(r.instantaneousApplicationRateMmHour).toBeCloseTo(40);
+  expect(r.operatingHoursForTarget).toBeGreaterThan(0);
+  expect(r.infiltrationExceedanceMmHour).toBeGreaterThan(0);
  });
  it('rejects invalid pressure, exponent, spacing and efficiency inputs',()=>{
   expect(()=>designDripLateral({emitterCoefficientLphBarX:1,pressureExponent:1.5,minimumEmitterPressureBar:1,
