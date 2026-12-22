@@ -287,7 +287,7 @@ async function request<T = any>(method: string, path: string, body?: unknown): P
   }
 }
 
-export async function syncPendingLocalChanges(): Promise<{ synced: number; pending: number; error?: string }> {
+async function performPendingLocalSync(): Promise<{ synced: number; pending: number; error?: string }> {
   const isDesktop = typeof window !== 'undefined'
     && (window.location.protocol === 'tauri:' || '__TAURI_INTERNALS__' in window);
   if (!isDesktop || !supabase) return { synced: 0, pending: 0 };
@@ -324,6 +324,14 @@ export async function syncPendingLocalChanges(): Promise<{ synced: number; pendi
   }
   const remaining = await listPendingLocalMutations(session.user.id);
   return { synced, pending: remaining.length, ...(lastError ? { error: lastError } : {}) };
+}
+
+let pendingLocalSync: Promise<{ synced: number; pending: number; error?: string }> | null = null;
+
+export function syncPendingLocalChanges(): Promise<{ synced: number; pending: number; error?: string }> {
+  if (pendingLocalSync) return pendingLocalSync;
+  pendingLocalSync = performPendingLocalSync().finally(() => { pendingLocalSync = null; });
+  return pendingLocalSync;
 }
 
 async function downloadFile(path: string): Promise<{ blob: Blob; filename: string }> {
