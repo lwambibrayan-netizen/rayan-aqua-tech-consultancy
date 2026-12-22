@@ -63,7 +63,7 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
  const [boqCurrency,setBoqCurrency]=useState('KES');const [boqPipeId,setBoqPipeId]=useState('');const [boqPipeDesc,setBoqPipeDesc]=useState('');const [boqMaterial,setBoqMaterial]=useState('');const [boqDiameter,setBoqDiameter]=useState('');const [boqLength,setBoqLength]=useState('');const [boqRate,setBoqRate]=useState('');
  const [trenchWidth,setTrenchWidth]=useState('');const [trenchDepth,setTrenchDepth]=useState('');const [bedding,setBedding]=useState('');const [backfillFactor,setBackfillFactor]=useState('');const [boqResult,setBoqResult]=useState<IrrigationBoqResult|null>(null);const [boqInput,setBoqInput]=useState<any>(null);
  const cadPipeRuns=useMemo(()=>extractIrrigationPipeRuns(drawingData?.waterCad?.components??[]),[drawingData]);
- const canCalculateBoq=Boolean([trenchWidth,trenchDepth,bedding,backfillFactor].every(v=>v.trim()!=='')&&(cadPipeRuns.pipeRuns.length>0||[boqPipeId,boqPipeDesc,boqMaterial,boqDiameter,boqLength].every(v=>v.trim()!=='')));
+ const canCalculateBoq=Boolean([trenchWidth,trenchDepth,bedding,backfillFactor].every(v=>v.trim()!=='')&&(cadPipeRuns.pipeRuns.length+cadPipeRuns.fittings.length+cadPipeRuns.equipment.length>0||[boqPipeId,boqPipeDesc,boqMaterial,boqDiameter,boqLength].every(v=>v.trim()!=='')));
  const [cadPressureClass,setCadPressureClass]=useState('');const [cadStartX,setCadStartX]=useState('');const [cadStartY,setCadStartY]=useState('');const [cadEndX,setCadEndX]=useState('');const [cadEndY,setCadEndY]=useState('');const [cadStartZ,setCadStartZ]=useState('');const [cadEndZ,setCadEndZ]=useState('');const [cadFlow,setCadFlow]=useState('');const [cadPressure,setCadPressure]=useState('');const [cadBusy,setCadBusy]=useState(false);
  useEffect(()=>{const saved=initialData;if(saved){
   if(saved.result)setResult(saved.result);if(saved.input)setLastInput(saved.input);if(saved.boq)setBoqResult(saved.boq);
@@ -145,7 +145,7 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
  }
  function calculateBoq(){
   setError('');
-  try{const pipeRuns=cadPipeRuns.pipeRuns.length?cadPipeRuns.pipeRuns:[{id:boqPipeId,description:boqPipeDesc,material:boqMaterial,nominalDiameterMm:number(boqDiameter),lengthM:number(boqLength),...(boqRate===''?{}:{unitRate:number(boqRate)})}];const input={currency:boqCurrency,pipeRuns,trenchWidthM:number(trenchWidth),trenchDepthM:number(trenchDepth),beddingThicknessM:number(bedding),backfillBulkingFactor:number(backfillFactor),fittings:[],equipment:[]};const calculated=calculateIrrigationBoq(input);setBoqInput(input);setBoqResult(calculated);}
+  try{const pipeRuns=cadPipeRuns.pipeRuns.length?cadPipeRuns.pipeRuns:(boqLength.trim()? [{id:boqPipeId,description:boqPipeDesc,material:boqMaterial,nominalDiameterMm:number(boqDiameter),lengthM:number(boqLength),...(boqRate===''?{}:{unitRate:number(boqRate)})}]:[]);const input={currency:boqCurrency,pipeRuns,trenchWidthM:number(trenchWidth),trenchDepthM:number(trenchDepth),beddingThicknessM:number(bedding),backfillBulkingFactor:number(backfillFactor),fittings:cadPipeRuns.fittings,equipment:cadPipeRuns.equipment};const calculated=calculateIrrigationBoq(input);setBoqInput(input);setBoqResult(calculated);}
   catch(e){setBoqInput(null);setBoqResult(null);setError(e instanceof Error?e.message:'BOQ calculation failed.');}
  }
  function run(){
@@ -281,7 +281,7 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
   <p className="irrigation-caution">For source simulation, include all four optional CSV columns: availableSupplyM3, environmentalReserveM3, irrigationDemandM3 and otherCommittedDemandM3. The model will not infer sustainable borehole or river yield.</p>
   <button className="secondary-button" onClick={downloadSourceTemplate}>Download climate + source-allocation CSV template</button>
   <div className="irrigation-detail-heading"><FileText/><div><span>CAD / CONSTRUCTION OUTPUT</span><h3>Irrigation pipework and civil quantity take-off</h3></div></div>
-  <p className="irrigation-caution">AquaCAD irrigation pipes linked to this project: {cadPipeRuns.pipeRuns.length}. When valid irrigation pipe components exist, the BOQ uses their saved tags, materials, diameters and 3D hydraulic lengths. Manual pipe input is used only when no valid CAD pipe is available.</p>
+  <p className="irrigation-caution">AquaCAD irrigation components linked to this project: {cadPipeRuns.pipeRuns.length} pipes, {cadPipeRuns.fittings.length} fittings/valves and {cadPipeRuns.equipment.length} pumps/storage items. The BOQ uses saved CAD tags and metadata; manual pipe input is used only when no valid CAD pipe is available.</p>
   {cadPipeRuns.warnings.map((warning,i)=><p className="irrigation-caution" key={i}>{warning}</p>)}
   <p className="irrigation-caution">CAD transfer requires surveyed or deliberately designed project-local metre coordinates. A route length alone is not converted into invented geometry.</p>
   <div className="irrigation-detail-inputs">
