@@ -38,9 +38,11 @@ const finite = (value: number) => Number.isFinite(value);
 
 export function validateCropProfile(profile: CropProfile): CropProfileIssue[] {
   const issues: CropProfileIssue[] = [];
-  if (!profile.id.trim()) issues.push({ field: 'id', message: 'A stable crop profile ID is required.' });
-  if (!profile.name.trim()) issues.push({ field: 'name', message: 'A crop name is required.' });
-  if (!profile.region.trim()) issues.push({ field: 'region', message: 'A region or agroecological scope is required.' });
+  if (!profile || typeof profile !== 'object') return [{ field: 'profile', message: 'A crop profile object is required.' }];
+  if (typeof profile.id !== 'string' || !profile.id.trim()) issues.push({ field: 'id', message: 'A stable crop profile ID is required.' });
+  if (typeof profile.name !== 'string' || !profile.name.trim()) issues.push({ field: 'name', message: 'A crop name is required.' });
+  if (typeof profile.region !== 'string' || !profile.region.trim()) issues.push({ field: 'region', message: 'A region or agroecological scope is required.' });
+  if (!Array.isArray(profile.stages)) return [...issues, { field: 'stages', message: 'Crop Kc stages must be supplied as an array.' }];
   if (profile.stages.length < 2) issues.push({ field: 'stages', message: 'At least two Kc stages are required for interpolation.' });
 
   let previousDay = -Infinity;
@@ -53,13 +55,14 @@ export function validateCropProfile(profile: CropProfile): CropProfileIssue[] {
     if (!finite(stage.kc) || stage.kc < 0 || stage.kc > 4) {
       issues.push({ field: `stages[${index}].kc`, message: 'Kc must be finite and between 0 and 4; verify unusual values against the source.' });
     }
-    if (!stage.label.trim()) issues.push({ field: `stages[${index}].label`, message: 'Every stage needs a descriptive label.' });
+    if (typeof stage.label !== 'string' || !stage.label.trim()) issues.push({ field: `stages[${index}].label`, message: 'Every stage needs a descriptive label.' });
     if (finite(stage.day)) previousDay = stage.day;
   });
 
-  if (!profile.provenance.source.trim()) issues.push({ field: 'provenance.source', message: 'A source is required; do not use an unattributed default.' });
-  if (!profile.provenance.sourceVersion.trim()) issues.push({ field: 'provenance.sourceVersion', message: 'Record the source edition, dataset version or revision.' });
-  if (!profile.provenance.retrievedAt.trim() || !finite(Date.parse(profile.provenance.retrievedAt))) {
+  if (!profile.provenance || typeof profile.provenance !== 'object') return [...issues, { field: 'provenance', message: 'Source provenance is mandatory.' }];
+  if (typeof profile.provenance.source !== 'string' || !profile.provenance.source.trim()) issues.push({ field: 'provenance.source', message: 'A source is required; do not use an unattributed default.' });
+  if (typeof profile.provenance.sourceVersion !== 'string' || !profile.provenance.sourceVersion.trim()) issues.push({ field: 'provenance.sourceVersion', message: 'Record the source edition, dataset version or revision.' });
+  if (typeof profile.provenance.retrievedAt !== 'string' || !profile.provenance.retrievedAt.trim() || !finite(Date.parse(profile.provenance.retrievedAt))) {
     issues.push({ field: 'provenance.retrievedAt', message: 'A valid retrieval date is required.' });
   }
   if (profile.provenance.publishedDate && !finite(Date.parse(profile.provenance.publishedDate))) {
