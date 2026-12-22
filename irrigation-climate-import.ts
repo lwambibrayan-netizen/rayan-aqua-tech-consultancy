@@ -5,9 +5,11 @@
  */
 import type {DailyClimateInput} from './irrigation-climate-engine';
 import type {DailyWaterBalanceInput} from './irrigation-soil-water-balance';
-export type ImportedDailyRecord={climate:DailyClimateInput;water:DailyWaterBalanceInput};
+import type {SourceDay} from './irrigation-source-energy';
+export type ImportedDailyRecord={climate:DailyClimateInput;water:DailyWaterBalanceInput;source?:SourceDay};
 export type ClimateImportResult={records:ImportedDailyRecord[];warnings:string[];headers:string[]};
 const required=['date','tminC','tmaxC','relativeHumidityMeanPct','windSpeed2mMs','solarRadiationMjM2Day','extraterrestrialRadiationMjM2Day','elevationM','rainfallMm','runoffMm','irrigationGrossMm'];
+const sourceColumns=['availableSupplyM3','environmentalReserveM3','irrigationDemandM3','otherCommittedDemandM3'];
 function parseCsvLine(line:string):string[]{
  const cells:string[]=[];let current='';let quoted=false;
  for(let i=0;i<line.length;i++){const ch=line[i];
@@ -41,7 +43,13 @@ export function parseIrrigationClimateCsv(csv:string):ClimateImportResult {
    elevationM:number('elevationM')};
   const water:DailyWaterBalanceInput={day:date,etcMm:0,rainfallMm:number('rainfallMm'),
    runoffMm:number('runoffMm'),irrigationGrossMm:number('irrigationGrossMm')};
-  return {climate,water};
+  const suppliedSourceColumns=sourceColumns.filter(h=>headers.includes(h));
+  if(suppliedSourceColumns.length!==0&&suppliedSourceColumns.length!==sourceColumns.length)
+   throw new Error('Source reliability data requires all optional columns: '+sourceColumns.join(', '));
+  const source=suppliedSourceColumns.length?{day:date,availableSupplyM3:number('availableSupplyM3'),
+   environmentalReserveM3:number('environmentalReserveM3'),irrigationDemandM3:number('irrigationDemandM3'),
+   otherCommittedDemandM3:number('otherCommittedDemandM3')}:undefined;
+  return {climate,water,...(source?{source}:{})};
  });
  for(let i=1;i<records.length;i++){
   const previous=records[i-1].climate.date,current=records[i].climate.date;
