@@ -223,7 +223,7 @@ async function request<T = any>(method: string, path: string, body?: unknown): P
     return { data: { configured: health.available, connected: health.available, projectReady: health.available, local: true, wmsLayers: [], wfsLayers: [], message: health.available ? 'Local PyQGIS processing engine is ready.' : (health.error ?? 'Local PyQGIS runtime is unavailable.'), ...health } as T };
   }
   const offlineIdentity = isDesktop ? await readOfflineIdentity() : null;
-  const terrainMatch = path.match(/^\\/api\\/projects\\/([^/]+)\\/gis-terrain\\/(outputs|status|grid|least-cost|profile|compare|contours|slope|analyze)$/);
+  const terrainMatch = path.match(/^\/api\/projects\/([^/]+)\/gis-terrain\/(outputs|status|grid|least-cost|profile|compare|contours|slope|analyze)$/);
   if (isDesktop && terrainMatch && window.__TAURI__?.core?.invoke) {
     const sessionResult = supabase ? await supabase.auth.getSession().catch(() => null) : null;
     const userId = sessionResult?.data.session?.user.id ?? offlineIdentity?.userId;
