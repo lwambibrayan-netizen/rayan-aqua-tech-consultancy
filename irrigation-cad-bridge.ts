@@ -23,3 +23,11 @@ export function buildIrrigationCadPipe(input:IrrigationCadPipeInput):WaterCadCom
   notes:'Created from AquaIrrigation. Coordinates are project-local metres supplied by the designer; verify CRS, datum, route survey and fittings.'
  }};
 }
+
+/** Replace an existing irrigation pipe with the same tag, preserving all other CAD components. */
+export function mergeIrrigationCadPipe(components:WaterCadComponent[],next:WaterCadComponent):WaterCadComponent[]{
+ if(!Array.isArray(components))throw new Error('AquaCAD components must be supplied as an array.');
+ if(next.kind!=='pipe'||next.properties?.service!=='IRRIGATION'||typeof next.properties?.tag!=='string'||!next.properties.tag.trim())
+  throw new Error('Only a tagged AquaIrrigation pipe can be merged into the drawing.');
+ return [...components.filter(item=>!(item.kind==='pipe'&&item.properties?.service==='IRRIGATION'&&item.properties?.tag===next.properties.tag)&&item.id!==next.id),next];
+}
