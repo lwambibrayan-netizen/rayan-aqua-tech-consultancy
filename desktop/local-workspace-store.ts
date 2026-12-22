@@ -19,7 +19,16 @@ const DB_VERSION = 1;
 const RECORDS = 'records';
 const OUTBOX = 'outbox';
 
+let persistenceRequested = false;
+
+function requestPersistentStorage(): void {
+  if (persistenceRequested || typeof navigator === 'undefined' || !navigator.storage?.persist) return;
+  persistenceRequested = true;
+  void navigator.storage.persist().catch(() => false);
+}
+
 function openDatabase(): Promise<IDBDatabase> {
+  requestPersistentStorage();
   if (typeof indexedDB === 'undefined') {
     return Promise.reject(new Error('Local browser storage is unavailable on this device.'));
   }
