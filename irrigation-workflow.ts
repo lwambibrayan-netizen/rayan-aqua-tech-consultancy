@@ -80,7 +80,7 @@ export function calculateIrrigationWorkflow(input:IrrigationWorkflowInput):Irrig
   throw new Error('Climate evidence requires source, station, dataset version and a valid evidence status.');
  if(!input.soilEvidence||!input.soilEvidence.source.trim()||!['verified','provisional','user-measured'].includes(input.soilEvidence.status))
   throw new Error('Soil evidence requires a source and valid evidence status.');
- const soilSampleDate=parseDateOnly(input.soilEvidence.sampleDate,'Soil sample date');
+ parseDateOnly(input.soilEvidence.sampleDate,'Soil sample date');
  if(!Number.isFinite(input.soilEvidence.sampleDepthM)||input.soilEvidence.sampleDepthM<=0)throw new RangeError('Soil sample depth must be greater than zero.');
  if(!input.climate.length) throw new Error('At least one climate observation is required.');
  if(input.climate.length!==input.rainfallRunoffIrrigation.length)
