@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import {calculateIrrigation,irrigationCsv,type IrrigationInputs} from '../irrigation-engine';
-const base:IrrigationInputs={areaHa:1,etoMmDay:5,cropCoefficient:1.1,effectiveRainMmDay:1,applicationEfficiencyPct:80,availableWaterMmPerM:100,rootDepthM:.5,allowableDepletionPct:40,flowLps:2,pipeDiameterMm:63,pipeLengthM:250,staticHeadM:10,minorLossK:4,pumpEfficiencyPct:70,operatingPressureBar:2,distributionUniformityPct:90,emitterExponent:.5,emitterK:2.3};
+const base:IrrigationInputs={areaHa:1,etoMmDay:5,cropCoefficient:1.1,effectiveRainMmDay:1,applicationEfficiencyPct:80,availableWaterMmPerM:100,rootDepthM:.5,allowableDepletionPct:40,flowLps:2,pipeDiameterMm:63,pipeLengthM:250,staticHeadM:10,minorLossK:4,pipeRoughnessMm:0.0015,pumpEfficiencyPct:70,operatingPressureBar:2,distributionUniformityPct:90,emitterExponent:.5,emitterK:2.3};
 describe('AquaIrrigation engineering calculations',()=>{
  it('calculates crop ET, net deficit and gross field water volume',()=>{const r=calculateIrrigation(base);expect(r.etcMmDay).toBeCloseTo(5.5);expect(r.netDailyRequirementMm).toBeCloseTo(4.5);expect(r.grossDailyVolumeM3).toBeCloseTo(56.25);});
  it('calculates soil-water allowable depletion interval and gross depth',()=>{const r=calculateIrrigation(base);expect(r.netApplicationDepthMm).toBeCloseTo(20);expect(r.irrigationIntervalDays).toBeCloseTo(20/4.5);expect(r.grossApplicationDepthMm).toBeCloseTo(25);});
