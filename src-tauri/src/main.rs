@@ -2,7 +2,7 @@
 
 use base64::Engine;
 use sha2::{Digest, Sha256};
-use std::fs::{self, File};
+use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::net::TcpListener;
 use std::path::Path;
@@ -86,6 +86,17 @@ async fn ensure_gis_worker(app: &AppHandle, state: &AppState) -> Result<(u16, St
     }
     let joined_path = std::env::join_paths(path_entries).map_err(|error| error.to_string())?;
 
+    let log_root = std::env::var_os("LOCALAPPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir)
+        .join("RayanAqua")
+        .join("logs");
+    fs::create_dir_all(&log_root).map_err(|error| format!("Could not create the local GIS log folder: {error}"))?;
+    let log_file = OpenOptions::new().create(true).append(true)
+        .open(log_root.join("gis-worker.log"))
+        .map_err(|error| format!("Could not open the local GIS worker log: {error}"))?;
+    let error_log = log_file.try_clone().map_err(|error| error.to_string())?;
+
     let child = Command::new(&python)
         .arg(&server)
         .current_dir(&root)
@@ -99,8 +110,8 @@ async fn ensure_gis_worker(app: &AppHandle, state: &AppState) -> Result<(u16, St
         .env("QT_QPA_PLATFORM", "offscreen")
         .env("PATH", joined_path)
         .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
+        .stdout(Stdio::from(log_file))
+        .stderr(Stdio::from(error_log))
         .spawn()
         .map_err(|error| format!("Could not start the packaged PyQGIS runtime: {error}"))?;
 
