@@ -2,7 +2,7 @@
  * Trigger-based irrigation scheduling from a daily FAO-56 ETc series.
  * This is a root-zone refill schedule, not a pump/network timetable.
  */
-export type IrrigationScheduleInput={days:Array<{date:string;etcMm:number;rainfallMm:number;runoffMm?:number}>;fieldCapacityPct:number;wiltingPointPct:number;rootDepthM:number;allowableDepletionFraction:number;applicationEfficiencyFraction:number;targetRefillFraction?:number;fieldAreaHa?:number};
+export type IrrigationScheduleInput={days:Array<{date:string;etcMm:number;rainfallMm:number;runoffMm?:number}>;fieldCapacityPct:number;wiltingPointPct:number;rootDepthM:number;allowableDepletionFraction:number;applicationEfficiencyFraction:number;targetRefillFraction?:number;fieldAreaHa?:number;initialDepletionMm?:number};
 export type IrrigationScheduleEvent={date:string;depletionBeforeIrrigationMm:number;readilyAvailableWaterMm:number;netRefillDepthMm:number;grossApplicationDepthMm:number;grossVolumeM3:number;projectedStressRisk:boolean};
 export type IrrigationScheduleResult={events:IrrigationScheduleEvent[];totalGrossVolumeM3:number;totalNetDepthMm:number;daysWithoutEvent:number;warnings:string[]};
 export function buildIrrigationSchedule(input:IrrigationScheduleInput):IrrigationScheduleResult{
@@ -13,7 +13,9 @@ export function buildIrrigationSchedule(input:IrrigationScheduleInput):Irrigatio
   throw new RangeError('Soil, depletion, efficiency, refill target and field area are outside valid design bounds.');
  if(!Array.isArray(input.days)||!input.days.length)throw new Error('Daily ET and rainfall records are required to schedule irrigation.');
  const taw=(input.fieldCapacityPct-input.wiltingPointPct)/100*1000*input.rootDepthM,raw=taw*input.allowableDepletionFraction,target=taw*(input.targetRefillFraction??0.1);
- let depletion=0,totalGross=0,totalNet=0,without=0;const events:IrrigationScheduleEvent[]=[];
+ const initialDepletion=input.initialDepletionMm??0;
+ if(!finite(initialDepletion)||initialDepletion<0||initialDepletion>taw)throw new RangeError('Initial depletion must be between zero and total available root-zone water.');
+ let depletion=initialDepletion,totalGross=0,totalNet=0,without=0;const events:IrrigationScheduleEvent[]=[];
  const seen=new Set<string>();let previous='';
  for(const [i,d] of input.days.entries()){
   const parsed=new Date(d.date+'T00:00:00Z');if(!/^\d{4}-\d{2}-\d{2}$/.test(d.date)||!finite(parsed.getTime())||parsed.toISOString().slice(0,10)!==d.date||!finite(d.etcMm)||d.etcMm<0||!finite(d.rainfallMm)||d.rainfallMm<0||!finite(d.runoffMm??0)||(d.runoffMm??0)<0||(d.runoffMm??0)>d.rainfallMm)throw new Error('Invalid daily schedule input at row '+(i+1)+'.');
