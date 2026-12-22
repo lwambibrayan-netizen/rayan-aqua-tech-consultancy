@@ -246,8 +246,8 @@ async fn download_and_install_update(
     version: String,
     channel: String,
 ) -> Result<(), String> {
-    if !url.starts_with("https://github.com/") {
-        return Err("Desktop updates must be downloaded from the approved RayanAqua GitHub release host.".to_string());
+    if !url.starts_with("https://github.com/lwambibrayan-netizen/rayan-aqua-tech-consultancy/releases/download/") {
+        return Err("Desktop updates must be downloaded from the official RayanAqua GitHub Releases repository.".to_string());
     }
     if sha256.len() != 64 || !sha256.chars().all(|character| character.is_ascii_hexdigit()) {
         return Err("The update manifest contains an invalid SHA-256 checksum.".to_string());
