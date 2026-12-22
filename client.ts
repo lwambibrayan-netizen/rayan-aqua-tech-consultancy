@@ -194,9 +194,25 @@ async function request<T = any>(method: string, path: string, body?: unknown): P
     const health = JSON.parse(report) as { available: boolean; error?: string; qgisVersion?: string; gdalVersion?: string };
     return { data: { connected: health.available, projectReady: health.available, local: true, ...health } as T };
   }
-  if (!supabase) throw new Error('Backend is not configured. Set the Supabase public URL and anon key.');
-  const { data: { session } } = await supabase.auth.getSession();
-  if (!session?.access_token) throw new Error('Your sign-in session has expired. Please sign in again.');
+  const offlineIdentity = isDesktop ? await readOfflineIdentity() : null;
+  if (!supabase) {
+    if (offlineIdentity) return handleLocalWorkspaceRequest<T>(offlineIdentity.userId, method, path, body);
+    throw new Error('Backend is not configured. Set the Supabase public URL and anon key.');
+  }
+  let session: Awaited<ReturnType<typeof supabase.auth.getSession>>['data']['session'] = null;
+  try {
+    const sessionResult = await supabase.auth.getSession();
+    session = sessionResult.data.session;
+  } catch (error) {
+    if (offlineIdentity && isDesktop && isNetworkFailure(error)) {
+      return handleLocalWorkspaceRequest<T>(offlineIdentity.userId, method, path, body);
+    }
+    throw error;
+  }
+  if (!session?.access_token) {
+    if (offlineIdentity) return handleLocalWorkspaceRequest<T>(offlineIdentity.userId, method, path, body);
+    throw new Error('Your sign-in session has expired. Please sign in again.');
+  }
   const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}`, apikey: anonKey!, 'x-supabase-url': url! };
   try {
     const response = await fetch(path, {
@@ -216,7 +232,9 @@ async function request<T = any>(method: string, path: string, body?: unknown): P
     const isNetworkFailure = error instanceof TypeError
       || (error instanceof Error && /network|fetch failed|failed to fetch|load failed/i.test(error.message));
     if (!isDesktop || !isNetworkFailure) throw error;
-    return handleLocalWorkspaceRequest<T>(session.user.id, method, path, body);
+    const userId = session.user.id || offlineIdentity?.userId;
+    if (!userId) throw error;
+    return handleLocalWorkspaceRequest<T>(userId, method, path, body);
   }
 }
 
