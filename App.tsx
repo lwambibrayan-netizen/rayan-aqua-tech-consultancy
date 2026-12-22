@@ -134,6 +134,7 @@ function App() {
   const [docLoading, setDocLoading] = useState(false);
   const [hydraulicDoc, setHydraulicDoc] = useState<Doc>(null);
   const [gisDoc, setGisDoc] = useState<Doc>(null);
+  const [gisTerrainResults,setGisTerrainResults]=useState<any>(null);
   const [boqDoc, setBoqDoc] = useState<Doc>(null);
   const [reportDoc, setReportDoc] = useState<Doc>(null);
   const [calculationDoc, setCalculationDoc] = useState<Doc>(null);
@@ -161,6 +162,7 @@ function App() {
     description: '',
   });
 
+  useEffect(()=>{setGisTerrainResults(gisDoc?.data?.terrainResults??null);},[gisDoc]);
   const activeProject = projects.find(p => p.id === openedId) ?? null;
   const selectedProject = projects.find(p => p.id === activeId) ?? null;
   const filteredProjects = useMemo(
@@ -1145,7 +1147,7 @@ function App() {
               {!activeProject ? <ChooseProject projects={projects} onChoose={openProject} /> : <>
                 <div className="active-project-strip"><span><Sprout size={17}/> {activeProject.title}</span><span className="status-pill">{calculationDoc?.data?.irrigation ? 'Saved with project calculations · v' + calculationDoc.version : 'New irrigation design'}</span></div>
                 <Suspense fallback={<EngineeringModuleLoading label="AquaIrrigation engineering engine" />}>
-                  <IrrigationEnginePanel projectId={activeProject.id} projectTitle={activeProject.title} initialData={calculationDoc?.data?.irrigation} gisFeatures={gisDoc?.data?.featureCollection?.features ?? []} hydraulicNetwork={hydraulicDoc?.data?.network} drawingData={drawingDoc?.data} boqData={boqDoc?.data?.irrigation} onSave={saveIrrigationDocument} onSaveBoq={saveIrrigationBoq} onSaveCad={saveIrrigationCadPipe} onApplyHydraulic={applyIrrigationHydraulicDemand} />
+                  <IrrigationEnginePanel projectId={activeProject.id} projectTitle={activeProject.title} initialData={calculationDoc?.data?.irrigation} gisFeatures={gisDoc?.data?.featureCollection?.features ?? []} terrainResults={gisTerrainResults??gisDoc?.data?.terrainResults??null} hydraulicNetwork={hydraulicDoc?.data?.network} drawingData={drawingDoc?.data} boqData={boqDoc?.data?.irrigation} onSave={saveIrrigationDocument} onSaveBoq={saveIrrigationBoq} onSaveCad={saveIrrigationCadPipe} onApplyHydraulic={applyIrrigationHydraulicDemand} />
                 </Suspense>
               </>}
             </div>
@@ -1301,7 +1303,7 @@ function App() {
                     <span className="status-pill">{gisDoc ? 'Saved version ' + gisDoc.version : 'GIS draft'}</span>
                   </div>
                   <Suspense fallback={<EngineeringModuleLoading label="GIS workspace" />}>
-                   <GisEnginePanel projectId={activeProject.id} projectTitle={activeProject.title} initialData={gisDoc?.data} hydraulicNetwork={hydraulicDoc?.data?.network} hydraulicSimulation={hydraulicDoc?.data?.simulation} hydraulicVersion={hydraulicDoc?.version ?? 0} onSave={data => saveDocument('gis', data)} onSendToEpanet={openLinkedEpanet} />
+                   <GisEnginePanel projectId={activeProject.id} projectTitle={activeProject.title} initialData={gisDoc?.data} hydraulicNetwork={hydraulicDoc?.data?.network} hydraulicSimulation={hydraulicDoc?.data?.simulation} hydraulicVersion={hydraulicDoc?.version ?? 0} onSave={data => saveDocument('gis', data)} onSendToEpanet={openLinkedEpanet} onTerrainResultsChange={setGisTerrainResults} />
                  </Suspense>
                 </>
               )}
