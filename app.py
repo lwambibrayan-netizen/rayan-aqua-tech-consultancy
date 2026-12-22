@@ -395,7 +395,27 @@ class Handler(BaseHTTPRequestHandler):
    b=json.loads(self.rfile.read(size)); user=str(b.get("userId","")); project=str(b.get("projectId",""))
    if not user or not project:return send(self,400,{"error":"Authenticated user and project IDs are required."})
    folder=outdir(user,project); op=urlparse(self.path).path.rstrip("/")
-   if op.endswith("/terrain/grid"):
+   if op=="/terrain/status":
+    lat=float(b.get("lat")); lon=float(b.get("lon"))
+    if not math.isfinite(lat+lon) or abs(lat)>85 or abs(lon)>180:raise ValueError("Provide a valid latitude and longitude.")
+    available=None
+    dataset_dir=os.path.join(folder,"datasets")
+    if os.path.isdir(dataset_dir):
+     for name in sorted(os.listdir(dataset_dir)):
+      if not name.lower().endswith((".tif",".tiff")):continue
+      source=gdal.Open(os.path.join(dataset_dir,name),gdal.GA_ReadOnly)
+      if source is None or not source.GetProjection():continue
+      preview=gdal.Warp("",source,format="MEM",dstSRS="EPSG:4326",outputBounds=(lon-0.0001,lat-0.0001,lon+0.0001,lat+0.0001),width=2,height=2,resampleAlg="near")
+      source=None
+      if preview is not None:
+       values=preview.GetRasterBand(1).ReadAsArray(); nodata=preview.GetRasterBand(1).GetNoDataValue()
+       valid=np.isfinite(values)
+       if nodata is not None:valid &= values!=nodata
+       if int(valid.sum())>0:available={"available":True,"source":name,"status":"local_dem_available","message":"A local GeoTIFF DEM covers this location."}; preview=None; break
+       preview=None
+    if available is None:available={"available":False,"source":None,"status":"local_dem_required","message":"Import a local GeoTIFF DEM covering this location to run terrain analysis offline."}
+    send(self,200,available)
+   elif op.endswith("/terrain/grid"):
     w,s,e,n=check_bbox(b.get("bbox",{})); bb={"west":w,"south":s,"east":e,"north":n}
     dem,res,epsg=dem_for(bb,folder); grid=terrain_grid(dem,int(b.get("maxDimension",64)),epsg)
     payload={"grid":grid,"dem":{"source":"Copernicus DEM GLO-"+str(res),"resolution_m":res,"type":"Digital Surface Model","crs":"EPSG:"+str(epsg),"bbox":bb}}
