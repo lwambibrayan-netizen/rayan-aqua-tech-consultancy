@@ -91,6 +91,10 @@ jobs:
 
       - name: Build Cloudflare invitation portal
         run: npm --prefix desktop/invitation-portal run build
+      - name: Syntax-check invitation portal scripts
+        run: |
+          node --check desktop/invitation-portal/invite.js
+          node --check desktop/invitation-portal/build.mjs
 
       - name: Set up micromamba for the bundled GIS runtime
         uses: mamba-org/setup-micromamba@v2
