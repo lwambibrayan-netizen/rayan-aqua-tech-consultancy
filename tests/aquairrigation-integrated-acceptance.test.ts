@@ -41,7 +41,7 @@ describe('AquaIrrigation integrated engineering acceptance',()=>{
   const field=measureWgs84FieldGeometry({type:'Polygon',coordinates:[[[36, -1],[36.001,-1],[36.001,-1.001],[36,-1.001],[36,-1]]]});
   expect(field.areaHa).toBeGreaterThan(0);
 
-  const cadPipe=buildIrrigationCadPipe({id:'IR-MAIN-01',description:'Irrigation mainline',material:'HDPE',nominalDiameterMm:110,pressureClass:'PN16',start:{x:0,y:0,z:100},end:{x:300,y:400,z:110}});
+  const cadPipe=buildIrrigationCadPipe({id:'IR-MAIN-01',description:'Irrigation mainline',material:'HDPE',nominalDiameterMm:110,internalDiameterMm:90,roughness:130,pressureClass:'PN16',fromNodeId:'J-START',toNodeId:'J-END',start:{x:0,y:0,z:100},end:{x:300,y:400,z:110}});
   const pipeRuns=extractIrrigationPipeRuns([cadPipe]).pipeRuns;
   expect(pipeRuns).toHaveLength(1);
   const boq=calculateIrrigationBoq({currency:'KES',pipeRuns,trenchWidthM:.6,trenchDepthM:1,beddingThicknessM:.15,backfillBulkingFactor:1.1,fittings:[],equipment:[]});
