@@ -7,7 +7,7 @@
 import {calculateDailyCropEvapotranspiration,type DailyClimateInput} from './irrigation-climate-engine';
 import type {CropProfile} from './irrigation-crop-library';
 import {simulateDailySoilWaterBalance,type SoilWaterBalanceConfig,type DailyWaterBalanceInput} from './irrigation-soil-water-balance';
-import {designDripLateral,designSprinklerSet,designMechanizedIrrigation,designOpenChannel,designFurrowIrrigation,type DripDesignInput,type SprinklerDesignInput,type MechanizedIrrigationInput,type OpenChannelDesignInput,type FurrowIrrigationInput} from './irrigation-equipment-design';
+import {designDripLateral,designSprinklerSet,designSubsurfaceDrip,designMicroSprinklerSet,designMechanizedIrrigation,designOpenChannel,designFurrowIrrigation,type DripDesignInput,type SprinklerDesignInput,type SubsurfaceDripInput,type MechanizedIrrigationInput,type OpenChannelDesignInput,type FurrowIrrigationInput} from './irrigation-equipment-design';
 import {simulateSourceAndStorage,type SourceDay,type StorageConfig,calculatePumpingEnergy,type PumpEnergyInput} from './irrigation-source-energy';
 import {buildIrrigationSchedule} from './irrigation-scheduling';
 import {assessIrrigationWaterQuality,type IrrigationWaterQualitySample,type IrrigationWaterQualityCriteria,type IrrigationFiltrationInput} from './irrigation-water-quality';
@@ -31,6 +31,8 @@ export type IrrigationWorkflowInput={
  equipment:
   | {method:'drip';input:DripDesignInput}
   | {method:'sprinkler';input:SprinklerDesignInput}
+  | {method:'micro-sprinkler';input:SprinklerDesignInput}
+  | {method:'subsurface-drip';input:SubsurfaceDripInput}
   | {method:'mechanized';input:MechanizedIrrigationInput}
   | {method:'open-channel';input:OpenChannelDesignInput}
   | {method:'furrow';input:FurrowIrrigationInput}
@@ -45,7 +47,7 @@ export type IrrigationWorkflowResult={
  cropEt:Array<{date:string;dayAfterPlanting:number;etoMmDay:number;kc:number;etcMmDay:number;kcStageFrom:string;kcStageTo:string;qualityFlags:string[]}>;
  soilWater:ReturnType<typeof simulateDailySoilWaterBalance>;
  schedule:ReturnType<typeof buildIrrigationSchedule>;
- equipment:ReturnType<typeof designDripLateral>|ReturnType<typeof designSprinklerSet>|ReturnType<typeof designMechanizedIrrigation>|ReturnType<typeof designOpenChannel>|ReturnType<typeof designFurrowIrrigation>|{method:'other';designBasis:string};
+ equipment:ReturnType<typeof designDripLateral>|ReturnType<typeof designSprinklerSet>|ReturnType<typeof designSubsurfaceDrip>|ReturnType<typeof designMicroSprinklerSet>|ReturnType<typeof designMechanizedIrrigation>|ReturnType<typeof designOpenChannel>|ReturnType<typeof designFurrowIrrigation>|{method:'other';designBasis:string};
  source?:ReturnType<typeof simulateSourceAndStorage>;
  pumping?:ReturnType<typeof calculatePumpingEnergy>;
  waterQuality?:ReturnType<typeof assessIrrigationWaterQuality>;
@@ -124,9 +126,13 @@ export function calculateIrrigationWorkflow(input:IrrigationWorkflowInput):Irrig
  const schedule=buildIrrigationSchedule({days:cropEt.map((row,i)=>({date:row.date,etcMm:row.etcMm,rainfallMm:input.rainfallRunoffIrrigation[i].rainfallMm,runoffMm:input.rainfallRunoffIrrigation[i].runoffMm})),fieldCapacityPct:input.soil.fieldCapacityPct,wiltingPointPct:input.soil.wiltingPointPct,rootDepthM:input.soil.rootDepthM,allowableDepletionFraction:input.soil.allowableDepletionFraction,applicationEfficiencyFraction:input.soil.applicationEfficiencyFraction,initialDepletionMm:input.soil.initialDepletionMm,fieldAreaHa:input.fieldAreaHa,targetRefillFraction:input.targetRefillFraction,leachingRequirementFraction:waterQuality?.leachingRequirementFraction});
  const equipment=input.equipment.method==='drip'
   ?designDripLateral(input.equipment.input)
-  :input.equipment.method==='sprinkler'
-   ?designSprinklerSet(input.equipment.input)
-   :input.equipment.method==='mechanized'
+  :input.equipment.method==='subsurface-drip'
+   ?designSubsurfaceDrip(input.equipment.input)
+   :input.equipment.method==='sprinkler'
+    ?designSprinklerSet(input.equipment.input)
+    :input.equipment.method==='micro-sprinkler'
+     ?designMicroSprinklerSet(input.equipment.input)
+     :input.equipment.method==='mechanized'
     ?designMechanizedIrrigation(input.equipment.input)
     :input.equipment.method==='open-channel'
      ?designOpenChannel(input.equipment.input)
