@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use base64::Engine;
+use ed25519_dalek::{Signature, VerifyingKey};
 use sha2::{Digest, Sha256};
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
@@ -20,6 +22,37 @@ struct GisWorkerProcess {
 #[derive(Default)]
 struct AppState {
     gis_worker: Mutex<Option<GisWorkerProcess>>,
+}
+
+fn verify_signed_manifest_payload(payload_b64: &str, signature_b64: &str) -> Result<(Vec<u8>, serde_json::Value), String> {
+    let public_key_b64 = option_env!("RAYANAQUA_UPDATE_PUBLIC_KEY")
+        .ok_or_else(|| "Desktop update signing is not configured in this build. Updates are disabled.".to_string())?;
+    let public_key_bytes = base64::engine::general_purpose::STANDARD
+        .decode(public_key_b64.trim())
+        .map_err(|_| "The embedded desktop update public key is invalid.".to_string())?;
+    let public_key_array: [u8; 32] = public_key_bytes.as_slice().try_into()
+        .map_err(|_| "The embedded desktop update public key must be 32 bytes.".to_string())?;
+    let verifying_key = VerifyingKey::from_bytes(&public_key_array)
+        .map_err(|_| "The embedded desktop update public key could not be loaded.".to_string())?;
+    let signature_bytes = base64::engine::general_purpose::STANDARD
+        .decode(signature_b64.trim())
+        .map_err(|_| "The release manifest signature is not valid base64.".to_string())?;
+    let signature = Signature::from_slice(&signature_bytes)
+        .map_err(|_| "The release manifest signature has an invalid length.".to_string())?;
+    let payload = base64::engine::general_purpose::STANDARD
+        .decode(payload_b64.trim())
+        .map_err(|_| "The signed release manifest payload is not valid base64.".to_string())?;
+    verifying_key.verify_strict(&payload, &signature)
+        .map_err(|_| "The release manifest signature is invalid. The update was rejected.".to_string())?;
+    let value: serde_json::Value = serde_json::from_slice(&payload)
+        .map_err(|_| "The signed release manifest payload is not valid JSON.".to_string())?;
+    Ok((payload, value))
+}
+
+#[tauri::command]
+fn verify_update_manifest(payload: String, signature: String) -> Result<String, String> {
+    let (bytes, _) = verify_signed_manifest_payload(&payload, &signature)?;
+    String::from_utf8(bytes).map_err(|_| "The signed release manifest is not UTF-8.".to_string())
 }
 
 impl Drop for AppState {
@@ -245,10 +278,10 @@ async fn download_and_install_update(
     version: String,
     channel: String,
     commit_sha: String,
-    manifest_json: String,
+    manifest_payload: String,
+    manifest_signature: String,
 ) -> Result<(), String> {
-    let manifest: serde_json::Value = serde_json::from_str(&manifest_json)
-        .map_err(|error| format!("The release manifest is not valid JSON: {error}"))?;
+    let (_, manifest) = verify_signed_manifest_payload(&manifest_payload, &manifest_signature)?;
     if manifest.get("productId").and_then(|value| value.as_str()) != Some("com.rayanaqua.desktop")
         || manifest.get("platform").and_then(|value| value.as_str()) != Some("windows-x64")
         || manifest.get("artifactUrl").and_then(|value| value.as_str()) != Some(url.as_str())
@@ -564,6 +597,7 @@ fn main() {
             gis_runtime_request,
             gis_runtime_download,
             download_and_install_update,
+            verify_update_manifest,
             save_auth_storage,
             read_auth_storage,
             clear_auth_storage,
