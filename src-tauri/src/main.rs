@@ -245,6 +245,7 @@ async fn download_and_install_update(
     size: u64,
     version: String,
     channel: String,
+    commit_sha: String,
 ) -> Result<(), String> {
     if !url.starts_with("https://github.com/lwambibrayan-netizen/rayan-aqua-tech-consultancy/releases/download/") {
         return Err("Desktop updates must be downloaded from the official RayanAqua GitHub Releases repository.".to_string());
@@ -260,6 +261,9 @@ async fn download_and_install_update(
     }
     if !matches!(channel.as_str(), "preview" | "stable" | "emergency") {
         return Err("The update channel is not supported.".to_string());
+    }
+    if commit_sha.len() != 40 || !commit_sha.chars().all(|character| character.is_ascii_hexdigit()) {
+        return Err("The update commit identifier is invalid.".to_string());
     }
 
     let client = reqwest::Client::builder()
@@ -339,6 +343,7 @@ async fn download_and_install_update(
     if metadata.get("productId").and_then(|value| value.as_str()) != Some("com.rayanaqua.desktop")
         || metadata.get("version").and_then(|value| value.as_str()) != Some(version.as_str())
         || metadata.get("channel").and_then(|value| value.as_str()) != Some(channel.as_str())
+        || metadata.get("commitSha").and_then(|value| value.as_str()) != Some(commit_sha.as_str())
     {
         return Err("The update package identity, version or channel does not match its release manifest.".to_string());
     }
