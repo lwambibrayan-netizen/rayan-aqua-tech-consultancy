@@ -42,9 +42,9 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
  const [wqPhMin,setWqPhMin]=useState('');const [wqPhMax,setWqPhMax]=useState('');const [wqEcMax,setWqEcMax]=useState('');const [wqTssMax,setWqTssMax]=useState('');const [wqIronMax,setWqIronMax]=useState('');const [wqManganeseMax,setWqManganeseMax]=useState('');const [wqBicarbonateMax,setWqBicarbonateMax]=useState('');const [wqHardnessMax,setWqHardnessMax]=useState('');
  const [filterFlow,setFilterFlow]=useState('');const [filterLoading,setFilterLoading]=useState('');const [filterArea,setFilterArea]=useState('');const [emitterPassage,setEmitterPassage]=useState('');const [filterRating,setFilterRating]=useState('');const [filterRatio,setFilterRatio]=useState('');
  const [boqCurrency,setBoqCurrency]=useState('KES');const [boqPipeId,setBoqPipeId]=useState('');const [boqPipeDesc,setBoqPipeDesc]=useState('');const [boqMaterial,setBoqMaterial]=useState('');const [boqDiameter,setBoqDiameter]=useState('');const [boqLength,setBoqLength]=useState('');const [boqRate,setBoqRate]=useState('');
- const [trenchWidth,setTrenchWidth]=useState('');const [trenchDepth,setTrenchDepth]=useState('');const [bedding,setBedding]=useState('');const [boqResult,setBoqResult]=useState<IrrigationBoqResult|null>(null);
+ const [trenchWidth,setTrenchWidth]=useState('');const [trenchDepth,setTrenchDepth]=useState('');const [bedding,setBedding]=useState('');const [backfillFactor,setBackfillFactor]=useState('');const [boqResult,setBoqResult]=useState<IrrigationBoqResult|null>(null);const [boqInput,setBoqInput]=useState<any>(null);
  const cadPipeRuns=useMemo(()=>extractIrrigationPipeRuns(drawingData?.waterCad?.components??[]),[drawingData]);
- const canCalculateBoq=Boolean([trenchWidth,trenchDepth,bedding].every(v=>v.trim()!=='')&&(cadPipeRuns.pipeRuns.length>0||[boqPipeId,boqPipeDesc,boqMaterial,boqDiameter,boqLength].every(v=>v.trim()!=='')));
+ const canCalculateBoq=Boolean([trenchWidth,trenchDepth,bedding,backfillFactor].every(v=>v.trim()!=='')&&(cadPipeRuns.pipeRuns.length>0||[boqPipeId,boqPipeDesc,boqMaterial,boqDiameter,boqLength].every(v=>v.trim()!=='')));
  const [cadPressureClass,setCadPressureClass]=useState('');const [cadStartX,setCadStartX]=useState('');const [cadStartY,setCadStartY]=useState('');const [cadEndX,setCadEndX]=useState('');const [cadEndY,setCadEndY]=useState('');const [cadStartZ,setCadStartZ]=useState('');const [cadEndZ,setCadEndZ]=useState('');const [cadFlow,setCadFlow]=useState('');const [cadPressure,setCadPressure]=useState('');const [cadBusy,setCadBusy]=useState(false);
  useEffect(()=>{const saved=initialData;if(saved){
   if(saved.result)setResult(saved.result);if(saved.input)setLastInput(saved.input);if(saved.boq)setBoqResult(saved.boq);
@@ -73,7 +73,7 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
     setFilterFlow(String(f.designFlowM3h));setFilterLoading(String(f.allowableFiltrationRateM3hM2));setFilterArea(String(f.providedFilterAreaM2));setEmitterPassage(String(f.emitterPassageMicron));setFilterRating(String(f.filterRatingMicron));setFilterRatio(String(f.maximumFilterToPassageRatio));
    }
   }
-  }if(initialBoq?.result)setBoqResult(initialBoq.result);
+  }if(initialBoq?.result){setBoqResult(initialBoq.result);if(initialBoq.input){const q=initialBoq.input;setBoqInput(q);setBoqCurrency(q.currency);setBoqPipeId(q.pipeRuns?.[0]?.id??'');setBoqPipeDesc(q.pipeRuns?.[0]?.description??'');setBoqMaterial(q.pipeRuns?.[0]?.material??'');setBoqDiameter(String(q.pipeRuns?.[0]?.nominalDiameterMm??''));setBoqLength(String(q.pipeRuns?.[0]?.lengthM??''));setTrenchWidth(String(q.trenchWidthM));setTrenchDepth(String(q.trenchDepthM));setBedding(String(q.beddingThicknessM));setBackfillFactor(String(q.backfillBulkingFactor));}}
  },[initialData,initialBoq]);
  const canRun=useMemo(()=>{
   const common=Boolean(cropName.trim()&&region.trim()&&source.trim()&&version.trim()&&plantingDate&&kcStart!==''&&kcMid!==''&&kcEnd!==''&&initialDays!==''&&developmentDays!==''&&midDays!==''&&lateDays!==''&&[kcStart,kcMid,kcEnd,initialDays,developmentDays,midDays,lateDays].every(v=>Number.isFinite(Number(v))&&Number(v)>=0)&&[initialDays,developmentDays,midDays,lateDays].every(v=>Number(v)>0));
@@ -118,8 +118,8 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
  }
  function calculateBoq(){
   setError('');
-  try{const pipeRuns=cadPipeRuns.pipeRuns.length?cadPipeRuns.pipeRuns:[{id:boqPipeId,description:boqPipeDesc,material:boqMaterial,nominalDiameterMm:number(boqDiameter),lengthM:number(boqLength),...(boqRate===''?{}:{unitRate:number(boqRate)})}];setBoqResult(calculateIrrigationBoq({currency:boqCurrency,pipeRuns,trenchWidthM:number(trenchWidth),trenchDepthM:number(trenchDepth),beddingThicknessM:number(bedding),fittings:[],equipment:[]}));}
-  catch(e){setBoqResult(null);setError(e instanceof Error?e.message:'BOQ calculation failed.');}
+  try{const pipeRuns=cadPipeRuns.pipeRuns.length?cadPipeRuns.pipeRuns:[{id:boqPipeId,description:boqPipeDesc,material:boqMaterial,nominalDiameterMm:number(boqDiameter),lengthM:number(boqLength),...(boqRate===''?{}:{unitRate:number(boqRate)})}];const input={currency:boqCurrency,pipeRuns,trenchWidthM:number(trenchWidth),trenchDepthM:number(trenchDepth),beddingThicknessM:number(bedding),backfillBulkingFactor:number(backfillFactor),fittings:[],equipment:[]};const calculated=calculateIrrigationBoq(input);setBoqInput(input);setBoqResult(calculated);}
+  catch(e){setBoqInput(null);setBoqResult(null);setError(e instanceof Error?e.message:'BOQ calculation failed.');}
  }
  function run(){
   setError('');setResult(null);
@@ -161,7 +161,7 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
  async function save(){
   if(!result||!onSave)return;
   setSaving(true);setError('');
-  try{await onSave({schemaVersion:3,engine:'AquaIrrigation integrated workflow',input:lastInput,result,boq:boqResult,updatedAt:new Date().toISOString()});}
+  try{await onSave({schemaVersion:3,engine:'AquaIrrigation integrated workflow',input:lastInput,result,boq:boqResult,boqInput,updatedAt:new Date().toISOString()});}
   catch(e){setError(e instanceof Error?e.message:'Unable to save the engineering calculation.');}
   finally{setSaving(false);}
  }
@@ -249,10 +249,10 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
    <label className="irrigation-field"><span>Pipe material / class</span><input value={boqMaterial} onChange={e=>setBoqMaterial(e.target.value)}/></label>
    {field('Nominal diameter',boqDiameter,setBoqDiameter,'mm')}{field('Measured route length',boqLength,setBoqLength,'m')}
    {field('Unit rate (optional)',boqRate,setBoqRate,'currency/m')}{field('Trench width',trenchWidth,setTrenchWidth,'m')}
-   {field('Trench depth',trenchDepth,setTrenchDepth,'m')}{field('Bedding thickness',bedding,setBedding,'m')}
+   {field('Trench depth',trenchDepth,setTrenchDepth,'m')}{field('Bedding thickness',bedding,setBedding,'m')}{field('Backfill bulking factor',backfillFactor,setBackfillFactor,'factor')}
   </div>
   <button className="secondary-button" onClick={calculateBoq} disabled={!canCalculateBoq}>Calculate preliminary BOQ</button>
-  {boqResult&&<><div className="irrigation-detail-metrics"><div className="irrigation-result-row"><span>Pipe length</span><strong>{boqResult.totalPipeLengthM.toFixed(2)}</strong><small>m</small></div><div className="irrigation-result-row"><span>Trench excavation</span><strong>{boqResult.excavationVolumeM3.toFixed(2)}</strong><small>m³</small></div><div className="irrigation-result-row"><span>Pipe bedding</span><strong>{boqResult.beddingVolumeM3.toFixed(2)}</strong><small>m³</small></div><div className="irrigation-result-row"><span>Backfill</span><strong>{boqResult.backfillVolumeM3.toFixed(2)}</strong><small>m³</small></div>{boqResult.subtotal!==undefined&&<div className="irrigation-result-row"><span>Priced subtotal</span><strong>{boqResult.subtotal.toFixed(2)}</strong><small>{boqResult.currency}</small></div>}</div><div className="irrigation-report-actions"><button className="secondary-button" onClick={downloadBoq}>Export preliminary BOQ CSV</button>{onSaveBoq&&<button className="primary-button" onClick={async()=>{setSaving(true);setError('');try{await onSaveBoq({schemaVersion:1,engine:'AquaIrrigation BOQ',result:boqResult,updatedAt:new Date().toISOString()});}catch(e){setError(e instanceof Error?e.message:'BOQ could not be saved.');}finally{setSaving(false);}}} disabled={saving}>{saving?'Saving…':'Save to project BOQ'}</button>}</div><p className="irrigation-caution">{boqResult.warnings[0]}</p></>}
+  {boqResult&&<><div className="irrigation-detail-metrics"><div className="irrigation-result-row"><span>Pipe length</span><strong>{boqResult.totalPipeLengthM.toFixed(2)}</strong><small>m</small></div><div className="irrigation-result-row"><span>Trench excavation</span><strong>{boqResult.excavationVolumeM3.toFixed(2)}</strong><small>m³</small></div><div className="irrigation-result-row"><span>Pipe bedding</span><strong>{boqResult.beddingVolumeM3.toFixed(2)}</strong><small>m³</small></div><div className="irrigation-result-row"><span>Backfill</span><strong>{boqResult.backfillVolumeM3.toFixed(2)}</strong><small>m³</small></div>{boqResult.subtotal!==undefined&&<div className="irrigation-result-row"><span>Priced subtotal</span><strong>{boqResult.subtotal.toFixed(2)}</strong><small>{boqResult.currency}</small></div>}</div><div className="irrigation-report-actions"><button className="secondary-button" onClick={downloadBoq}>Export preliminary BOQ CSV</button>{onSaveBoq&&<button className="primary-button" onClick={async()=>{setSaving(true);setError('');try{await onSaveBoq({schemaVersion:2,engine:'AquaIrrigation BOQ',input:boqInput,result:boqResult,updatedAt:new Date().toISOString()});}catch(e){setError(e instanceof Error?e.message:'BOQ could not be saved.');}finally{setSaving(false);}}} disabled={saving}>{saving?'Saving…':'Save to project BOQ'}</button>}</div><p className="irrigation-caution">{boqResult.warnings[0]}</p></>}
   <div className="irrigation-detail-heading"><Activity/><div><span>PUMP & ENERGY</span><h3>Operating duty and energy estimate (optional)</h3></div></div>
   <div className="irrigation-detail-inputs">
    {field('Pump flow',pumpFlow,setPumpFlow,'m³/h')}{field('Total dynamic head',pumpTdh,setPumpTdh,'m')}
