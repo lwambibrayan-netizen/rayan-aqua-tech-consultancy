@@ -6,7 +6,7 @@ describe('AquaIrrigation construction quantity take-off',()=>{
    trenchWidthM:.6,trenchDepthM:1,beddingThicknessM:.15,backfillBulkingFactor:1,fittings:[],equipment:[]});
   expect(r.totalPipeLengthM).toBe(100);expect(r.excavationVolumeM3).toBe(60);
   expect(r.beddingVolumeM3).toBe(9);expect(r.backfillVolumeM3).toBe(51);
-  expect(r.subtotal).toBeGreaterThan(0);
+  expect(r.subtotal).toBeUndefined();expect(r.warnings.some(x=>x.includes('unit rates'))).toBe(true);
  });
  it('does not claim priced totals when rates are missing',()=>{
   const r=calculateIrrigationBoq({currency:'KES',pipeRuns:[{id:'L1',description:'Lateral',material:'PE',nominalDiameterMm:25,lengthM:50}],
