@@ -5,7 +5,7 @@ import 'leaflet/dist/leaflet.css';
 import {calculateIrrigation,irrigationCsv,type IrrigationInputs} from './irrigation-engine';
 import IrrigationAdvancedEngineering from './IrrigationAdvancedEngineering';
 import {measureWgs84FieldFeatures} from './irrigation-gis-spatial';
-import {buildHydraulicDemandExchange,applyHydraulicDemandExchange,type HydraulicDemandExchange} from './irrigation-epanet-exchange';
+import {buildHydraulicDemandExchange,buildScheduledZoneDemands,applyHydraulicDemandExchange,type HydraulicDemandExchange} from './irrigation-epanet-exchange';
 import type {WaterCadComponent} from './water-cad';
 
 type Props={projectId:string;projectTitle:string;initialData?:any;gisFeatures?:any[];hydraulicNetwork?:any;drawingData?:any;boqData?:any;onSave:(data:any)=>Promise<void>;onSaveBoq?:(data:any)=>Promise<void>;onSaveCad?:(component:WaterCadComponent)=>Promise<void>;onApplyHydraulic?:(exchange:HydraulicDemandExchange)=>Promise<void>};
@@ -42,7 +42,9 @@ export default function IrrigationEnginePanel({projectId,projectTitle,initialDat
   const zoneArea=zones.reduce((sum,z)=>sum+Number(z.areaHa||0),0);
   if(zoneArea>totalArea+Math.max(.001,totalArea*.001))
    throw new Error('The sum of mapped irrigation-zone areas exceeds the active field area. Correct the zone register or field boundary before exporting demands.');
-  const demand=zones.map(z=>({zoneId:z.id,zoneName:z.name,dailyVolumeM3:totalVolume*Number(z.areaHa)/totalArea,operatingHoursPerDay:Number(hydraulicHours)}));
+  const demand=advancedWorkflowResult
+   ?buildScheduledZoneDemands(zones.map(z=>({zoneId:z.id,zoneName:z.name,areaHa:Number(z.areaHa)})),selectedScheduleEvent,totalArea,Number(hydraulicHours))
+   :zones.map(z=>({zoneId:z.id,zoneName:z.name,dailyVolumeM3:totalVolume*Number(z.areaHa)/totalArea,operatingHoursPerDay:Number(hydraulicHours)}));
   const exchange=buildHydraulicDemandExchange(demand,hydraulicMapping,Number(hydraulicPeak));
   if(exchange.unmappedZoneIds.length)throw new Error('Map all irrigation zones before exporting. Unmapped: '+exchange.unmappedZoneIds.join(', '));
   const nodeIds=new Set((hydraulicNetwork?.nodes||[]).map((n:any)=>n.id));
