@@ -2,6 +2,7 @@ import {useMemo,useState} from 'react';
 import {Activity,CloudSun,Leaf,Play,ShieldCheck,TriangleAlert} from 'lucide-react';
 import {calculateIrrigationWorkflow,type IrrigationWorkflowResult} from './irrigation-workflow';
 import type {IrrigationWorkflowInput} from './irrigation-workflow';
+import {parseIrrigationClimateCsv,type ImportedDailyRecord} from './irrigation-climate-import';
 
 const initial:Omit<IrrigationWorkflowInput,'crop'|'climate'|'rainfallRunoffIrrigation'>={
  plantingDate:'2026-06-01',
@@ -20,8 +21,16 @@ export default function IrrigationAdvancedEngineering({onSave}:{onSave?:(data:an
  const [fc,setFc]=useState('30');const [wp,setWp]=useState('15');const [root,setRoot]=useState('0.6');
  const [depletion,setDepletion]=useState('0.5');const [efficiency,setEfficiency]=useState('0.9');
  const [result,setResult]=useState<IrrigationWorkflowResult|null>(null);const [error,setError]=useState('');
- const [saving,setSaving]=useState(false);
+ const [saving,setSaving]=useState(false);const [imported,setImported]=useState<ImportedDailyRecord[]>([]);const [importWarnings,setImportWarnings]=useState<string[]>([]);
  const canRun=useMemo(()=>Boolean(cropName.trim()&&region.trim()&&source.trim()&&version.trim()&&kcStart!==''&&kcEnd!==''&&tmin!==''&&tmax!==''&&rh!==''&&wind!==''&&solar!==''&&ra!==''&&elevation!==''),[cropName,region,source,version,kcStart,kcEnd,tmin,tmax,rh,wind,solar,ra,elevation]);
+ function importCsv(file?:File){
+  if(!file)return;
+  const reader=new FileReader();
+  reader.onload=()=>{try{const parsed=parseIrrigationClimateCsv(String(reader.result||''));setImported(parsed.records);setImportWarnings(parsed.warnings);setError('');}
+   catch(e){setImported([]);setError(e instanceof Error?e.message:'Climate CSV could not be imported.');}};
+  reader.onerror=()=>setError('Unable to read the selected climate CSV file.');
+  reader.readAsText(file);
+ }
  function run(){
   setError('');setResult(null);
   try{
@@ -31,8 +40,8 @@ export default function IrrigationAdvancedEngineering({onSave}:{onSave?:(data:an
    const input:IrrigationWorkflowInput={...initial,plantingDate,
     soil:{fieldCapacityPct:number(fc),wiltingPointPct:number(wp),rootDepthM:number(root),allowableDepletionFraction:number(depletion),applicationEfficiencyFraction:number(efficiency)},
     crop:profile,
-    climate:[{date,tminC:number(tmin),tmaxC:number(tmax),relativeHumidityMeanPct:number(rh),windSpeed2mMs:number(wind),solarRadiationMjM2Day:number(solar),extraterrestrialRadiationMjM2Day:number(ra),elevationM:number(elevation)}],
-    rainfallRunoffIrrigation:[{day:date,rainfallMm:number(rain),runoffMm:number(runoff),irrigationGrossMm:number(irrigation)}]};
+    climate:imported.length?imported.map(r=>r.climate):[{date,tminC:number(tmin),tmaxC:number(tmax),relativeHumidityMeanPct:number(rh),windSpeed2mMs:number(wind),solarRadiationMjM2Day:number(solar),extraterrestrialRadiationMjM2Day:number(ra),elevationM:number(elevation)}],
+    rainfallRunoffIrrigation:imported.length?imported.map(r=>r.water):[{day:date,rainfallMm:number(rain),runoffMm:number(runoff),irrigationGrossMm:number(irrigation)}]};
    setResult(calculateIrrigationWorkflow(input));
   }catch(e){setError(e instanceof Error?e.message:'The integrated calculation could not be completed.');}
  }
@@ -57,6 +66,8 @@ export default function IrrigationAdvancedEngineering({onSave}:{onSave?:(data:an
    <label className="irrigation-field"><span>Planting date</span><input type="date" value={plantingDate} onChange={e=>setPlantingDate(e.target.value)}/></label>
   </div>
   <div className="irrigation-detail-heading"><CloudSun/><div><span>DAILY CLIMATE OBSERVATION</span><h3>FAO-56 reference evapotranspiration inputs</h3></div></div>
+  <label className="irrigation-field"><span>Import multi-day climate / irrigation CSV</span><input type="file" accept=".csv,text/csv" onChange={e=>importCsv(e.target.files?.[0])}/><small>{imported.length?imported.length+' daily records loaded':'Use the required column names shown in the CSV template.'}</small></label>
+  {importWarnings.map((w,i)=><p className="irrigation-caution" key={i}>{w}</p>)}
   <div className="irrigation-detail-inputs">
    <label className="irrigation-field"><span>Observation date</span><input type="date" value={date} onChange={e=>setDate(e.target.value)}/></label>
    {field('Minimum temperature',tmin,setTmin,'°C')}{field('Maximum temperature',tmax,setTmax,'°C')}
@@ -83,7 +94,7 @@ export default function IrrigationAdvancedEngineering({onSave}:{onSave?:(data:an
     <div className="irrigation-result-row"><span>Crop stress coefficient</span><strong>{result.soilWater[0].cropStressCoefficient.toFixed(3)}</strong><small>Ks</small></div>
     <div className="irrigation-result-row"><span>Deep percolation</span><strong>{result.soilWater[0].deepPercolationMm.toFixed(2)}</strong><small>mm</small></div>
    </div>
-   <p className="irrigation-caution">Crop data status: provisional. Source: {result.evidence.cropSource} ({result.evidence.cropSourceVersion}). One-day result only; verify station, soil and crop inputs before design use.</p>
+   <p className="irrigation-caution">Crop data status: provisional. Source: {result.evidence.cropSource} ({result.evidence.cropSourceVersion}). {result.evidence.climateRecordCount} daily record(s) simulated; verify station, soil and crop inputs before design use.</p>
    {result.designChecks.map((check,i)=><p className="irrigation-caution" key={i}>• {check}</p>)}
   </>}
  </section>;
