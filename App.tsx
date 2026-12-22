@@ -14,6 +14,7 @@ function EngineeringModuleLoading({ label }: { label: string }) {
 }
 import { api, auth } from './client';
 import LandingPage from './LandingPage';
+import { mergeIrrigationCadPipe } from './irrigation-cad-bridge';
 import {
   Activity,
   ArrowDownRight,
@@ -529,7 +530,7 @@ function App() {
     const waterCad = latestData.waterCad ?? { schemaVersion: 1, units: 'm', verticalDatum: 'Project datum - confirm before design', horizontalCrs: 'LOCAL_METRIC', horizontalUnits: 'm', components: [] };
     const components = Array.isArray(waterCad.components) ? waterCad.components : [];
     const next = { ...component };
-    const updated = { ...latestData, waterCad: { ...waterCad, components: [...components.filter((item: any) => !(item.properties?.service === 'IRRIGATION' && item.properties?.tag === component.properties?.tag) && item.id !== next.id), next] }, updatedAt: new Date().toISOString() };
+    const updated = { ...latestData, waterCad: { ...waterCad, components: mergeIrrigationCadPipe(components, next) }, updatedAt: new Date().toISOString() };
     const response = await api.post('/api/projects/' + activeProject.id + '/docs/drawing', { data: updated });
     setDrawingDoc(response.data.document);
     setNotice('Irrigation pipe centreline saved into the project AquaCAD water network.');
