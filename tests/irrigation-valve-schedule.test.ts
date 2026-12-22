@@ -17,5 +17,6 @@ describe('event-based irrigation valve schedule',()=>{
   expect(()=>buildIrrigationValveSchedule({zones,event,fieldAreaHa:2,startTime:'25:00',availableWindowHours:10,mode:'sequential'})).toThrow(/HH:MM/);
   expect(()=>buildIrrigationValveSchedule({zones:[{...zones[0],areaHa:3}],event,fieldAreaHa:2,startTime:'06:00',availableWindowHours:10,mode:'sequential'})).toThrow(/exceed/);
   expect(()=>buildIrrigationValveSchedule({zones:[{...zones[0],flowLps:0}],event,fieldAreaHa:2,startTime:'06:00',availableWindowHours:10,mode:'sequential'})).toThrow(/positive/);
+  expect(()=>buildIrrigationValveSchedule({zones,event,fieldAreaHa:2,startTime:'06:00',availableWindowHours:10,mode:'' as any})).toThrow(/Select sequential/);
  });
 });
