@@ -233,7 +233,17 @@ function App() {
 
   useEffect(() => {
     if (!user) return;
-    const handleReconnect = () => { void loadProjects(); };
+    const handleReconnect = () => {
+      void (async () => {
+        try {
+          const current = await auth.getUser();
+          if (current) setUser(current);
+        } catch {
+          // Keep the protected offline identity visible if cloud revalidation is unavailable.
+        }
+        await loadProjects();
+      })();
+    };
     window.addEventListener('online', handleReconnect);
     return () => window.removeEventListener('online', handleReconnect);
   }, [user?.userId]);
