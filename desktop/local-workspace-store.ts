@@ -1,0 +1,149 @@
+export type LocalProject = {
+  id: string;
+  title: string;
+  location: string;
+  projectType: string;
+  client: string;
+  status: string;
+  description: string;
+  createdAt: string;
+  updatedAt: string;
+  accessRole?: 'owner' | 'editor' | 'viewer';
+};
+
+type StoredRecord<T = unknown> = { key: string; value: T; updatedAt: string };
+type OutboxEntry = { id?: number; userId: string; method: string; path: string; body?: unknown; createdAt: string };
+
+const DB_NAME = 'rayanaqua-local-workspace';
+const DB_VERSION = 1;
+const RECORDS = 'records';
+const OUTBOX = 'outbox';
+
+function openDatabase(): Promise<IDBDatabase> {
+  if (typeof indexedDB === 'undefined') {
+    return Promise.reject(new Error('Local browser storage is unavailable on this device.'));
+  }
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(RECORDS)) db.createObjectStore(RECORDS, { keyPath: 'key' });
+      if (!db.objectStoreNames.contains(OUTBOX)) {
+        const store = db.createObjectStore(OUTBOX, { keyPath: 'id', autoIncrement: true });
+        store.createIndex('userId', 'userId', { unique: false });
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error ?? new Error('Could not open local workspace storage.'));
+  });
+}
+
+async function withStore<T>(name: string, mode: IDBTransactionMode, work: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  const db = await openDatabase();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(name, mode);
+    const request = work(tx.objectStore(name));
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error ?? new Error('Local workspace storage operation failed.'));
+    tx.oncomplete = () => db.close();
+    tx.onerror = () => reject(tx.error ?? new Error('Local workspace transaction failed.'));
+  });
+}
+
+const keyFor = (userId: string, kind: string, id: string) => `${userId}:${kind}:${id}`;
+const now = () => new Date().toISOString();
+
+export async function readLocalRecord<T>(key: string): Promise<T | null> {
+  const row = await withStore<StoredRecord<T> | undefined>(RECORDS, 'readonly', store => store.get(key));
+  return row?.value ?? null;
+}
+
+export async function writeLocalRecord<T>(key: string, value: T): Promise<void> {
+  await withStore<IDBValidKey>(RECORDS, 'readwrite', store => store.put({ key, value, updatedAt: now() } satisfies StoredRecord<T>));
+}
+
+export async function queueLocalMutation(entry: Omit<OutboxEntry, 'id' | 'createdAt'>): Promise<void> {
+  await withStore<IDBValidKey>(OUTBOX, 'readwrite', store => store.add({ ...entry, createdAt: now() }));
+}
+
+export async function handleLocalWorkspaceRequest<T>(
+  userId: string,
+  method: string,
+  path: string,
+  body?: unknown,
+): Promise<{ data: T }> {
+  const normalized = path.split('?')[0].replace(/\\/$/, '');
+  const projectCollection = normalized === '/api/projects';
+  if (projectCollection && method === 'GET') {
+    const projects = await readLocalRecord<LocalProject[]>(keyFor(userId, 'projects', 'all')) ?? [];
+    return { data: { projects } as T };
+  }
+  if (projectCollection && method === 'POST') {
+    const input = (body ?? {}) as Partial<LocalProject>;
+    const timestamp = now();
+    const project: LocalProject = {
+      id: crypto.randomUUID(),
+      title: String(input.title ?? 'Untitled project'),
+      location: String(input.location ?? ''),
+      projectType: String(input.projectType ?? 'Water supply'),
+      client: String(input.client ?? ''),
+      status: String(input.status ?? 'Planning'),
+      description: String(input.description ?? ''),
+      createdAt: timestamp,
+      updatedAt: timestamp,
+      accessRole: 'owner',
+    };
+    const projects = await readLocalRecord<LocalProject[]>(keyFor(userId, 'projects', 'all')) ?? [];
+    await writeLocalRecord(keyFor(userId, 'projects', 'all'), [project, ...projects]);
+    await queueLocalMutation({ userId, method, path, body });
+    return { data: { project } as T };
+  }
+
+  const projectMatch = normalized.match(/^\\/api\\/projects\\/([^/]+)(?:\\/(.*))?$/);
+  if (projectMatch) {
+    const [, projectId, suffix = ''] = projectMatch;
+    const projectsKey = keyFor(userId, 'projects', 'all');
+    const projects = await readLocalRecord<LocalProject[]>(projectsKey) ?? [];
+    const project = projects.find(item => item.id === decodeURIComponent(projectId));
+    if (!project && suffix !== 'gis/status') throw new Error('This project is not available in this device’s local workspace.');
+
+    if (!suffix && method === 'PUT') {
+      const updated = { ...project!, ...(body as Partial<LocalProject>), updatedAt: now() };
+      await writeLocalRecord(projectsKey, projects.map(item => item.id === updated.id ? updated : item));
+      await queueLocalMutation({ userId, method, path, body });
+      return { data: { project: updated } as T };
+    }
+    if (!suffix && method === 'DELETE') {
+      await writeLocalRecord(projectsKey, projects.filter(item => item.id !== projectId));
+      await queueLocalMutation({ userId, method, path });
+      return { data: { success: true } as T };
+    }
+
+    const docsMatch = suffix.match(/^docs\\/([^/]+)$/);
+    if (docsMatch && method === 'GET') {
+      const doc = await readLocalRecord<{ data: unknown; version: number }>(keyFor(userId, `doc:${projectId}`, docsMatch[1]));
+      return { data: { document: doc } as T };
+    }
+    if (docsMatch && method === 'POST') {
+      const kind = docsMatch[1];
+      const previous = await readLocalRecord<{ data: unknown; version: number }>(keyFor(userId, `doc:${projectId}`, kind));
+      const next = { data: (body as { data?: unknown } | undefined)?.data ?? body, version: (previous?.version ?? 0) + 1 };
+      await writeLocalRecord(keyFor(userId, `doc:${projectId}`, kind), next);
+      await queueLocalMutation({ userId, method, path, body });
+      return { data: { document: next } as T };
+    }
+    if (suffix === 'gis-drafts' && method === 'GET') {
+      const drafts = await readLocalRecord<unknown[]>(keyFor(userId, `gis-drafts:${projectId}`, 'all')) ?? [];
+      return { data: { drafts } as T };
+    }
+    if (suffix === 'gis-drafts' && method === 'POST') {
+      const drafts = await readLocalRecord<unknown[]>(keyFor(userId, `gis-drafts:${projectId}`, 'all')) ?? [];
+      const next = [...drafts, body];
+      await writeLocalRecord(keyFor(userId, `gis-drafts:${projectId}`, 'all'), next);
+      await queueLocalMutation({ userId, method, path, body });
+      return { data: { drafts: next } as T };
+    }
+  }
+
+  throw new Error(`The ${method} ${normalized} operation is not yet supported by local desktop storage.`);
+}
