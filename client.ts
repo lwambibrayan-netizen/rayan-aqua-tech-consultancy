@@ -1,6 +1,16 @@
 import { cacheCloudWorkspaceResponse, handleLocalWorkspaceRequest } from './desktop/local-workspace-store';
 import { createClient, type User as SupabaseUser } from '@supabase/supabase-js';
 
+declare global {
+  interface Window {
+    __TAURI__?: {
+      core?: {
+        invoke<T>(command: string, args?: Record<string, unknown>): Promise<T>;
+      };
+    };
+  }
+}
+
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 
@@ -84,6 +94,12 @@ export const auth = {
 
 type ApiResponse<T = any> = { data: T };
 async function request<T = any>(method: string, path: string, body?: unknown): Promise<ApiResponse<T>> {
+  const isDesktop = window.location.protocol === 'tauri:' || '__TAURI_INTERNALS__' in window;
+  if (isDesktop && method === 'GET' && path === '/api/gis/status' && window.__TAURI__?.core?.invoke) {
+    const report = await window.__TAURI__.core.invoke<string>('gis_runtime_health');
+    const health = JSON.parse(report) as { available: boolean; error?: string; qgisVersion?: string; gdalVersion?: string };
+    return { data: { connected: health.available, projectReady: health.available, local: true, ...health } as T };
+  }
   if (!supabase) throw new Error('Backend is not configured. Set the Supabase public URL and anon key.');
   const { data: { session } } = await supabase.auth.getSession();
   if (!session?.access_token) throw new Error('Your sign-in session has expired. Please sign in again.');
@@ -105,7 +121,6 @@ async function request<T = any>(method: string, path: string, body?: unknown): P
   } catch (error) {
     const isNetworkFailure = error instanceof TypeError
       || (error instanceof Error && /network|fetch failed|failed to fetch|load failed/i.test(error.message));
-    const isDesktop = window.location.protocol === 'tauri:' || '__TAURI_INTERNALS__' in window;
     if (!isDesktop || !isNetworkFailure) throw error;
     return handleLocalWorkspaceRequest<T>(session.user.id, method, path, body);
   }
