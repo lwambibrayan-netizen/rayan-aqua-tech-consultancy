@@ -491,6 +491,19 @@ fn read_offline_grant() -> Result<Option<String>, String> {
 }
 
 #[tauri::command]
+fn mark_update_healthy() -> Result<(), String> {
+    let data_root = std::env::var_os("LOCALAPPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir)
+        .join("RayanAqua");
+    let marker = data_root.join("update-pending.json");
+    if marker.exists() {
+        fs::remove_file(marker).map_err(|error| format!("Could not clear the update health marker: {error}"))?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
 fn clear_offline_grant() -> Result<(), String> {
     #[cfg(target_os = "windows")]
     {
@@ -518,7 +531,8 @@ fn main() {
             verify_update_manifest,
             save_offline_grant,
             read_offline_grant,
-            clear_offline_grant
+            clear_offline_grant,
+            mark_update_healthy
         ])
         .run(tauri::generate_context!())
         .expect("RayanAqua desktop runtime failed to start");
