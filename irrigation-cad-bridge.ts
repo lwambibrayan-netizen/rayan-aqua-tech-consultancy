@@ -1,4 +1,5 @@
 import type {WaterCadComponent,PipeMaterial} from './water-cad';
+import type {IrrigationPipeRun} from './irrigation-boq';
 export type IrrigationCadPipeInput={id:string;description:string;material:PipeMaterial;nominalDiameterMm:number;pressureClass:string;start:{x:number;y:number;z?:number};end:{x:number;y:number;z?:number};designFlowM3h?:number;designPressureBar?:number};
 export function buildIrrigationCadPipe(input:IrrigationCadPipeInput):WaterCadComponent{
  if(!input.id.trim()||!input.description.trim()||!input.pressureClass.trim())throw new Error('Pipe tag, description and pressure class are required.');
@@ -30,4 +31,20 @@ export function mergeIrrigationCadPipe(components:WaterCadComponent[],next:Water
  if(next.kind!=='pipe'||next.properties?.service!=='IRRIGATION'||typeof next.properties?.tag!=='string'||!next.properties.tag.trim())
   throw new Error('Only a tagged AquaIrrigation pipe can be merged into the drawing.');
  return [...components.filter(item=>!(item.kind==='pipe'&&item.properties?.service==='IRRIGATION'&&item.properties?.tag===next.properties.tag)&&item.id!==next.id),next];
+}
+
+/** Build BOQ pipe runs from saved AquaCAD irrigation components without inventing missing dimensions. */
+export function extractIrrigationPipeRuns(components:WaterCadComponent[]):{pipeRuns:IrrigationPipeRun[];warnings:string[]}{
+ if(!Array.isArray(components))throw new Error('AquaCAD components must be supplied as an array.');
+ const pipeRuns:IrrigationPipeRun[]=[],warnings:string[]=[];
+ for(const component of components){
+  if(component.kind!=='pipe'||component.properties?.service!=='IRRIGATION')continue;
+  const p=component.properties;
+  if(!p.tag?.trim()||!p.description?.trim()||!p.material||!Number.isFinite(p.nominalDiameterMm)||!(p.nominalDiameterMm!>0)||!Number.isFinite(p.hydraulicLengthM)||!(p.hydraulicLengthM!>0)){
+   warnings.push('AquaCAD irrigation pipe '+component.id+' is missing a tag, description, material, nominal diameter or hydraulic length; it was not added to the BOQ.');
+   continue;
+  }
+  pipeRuns.push({id:p.tag,description:p.description,material:p.material,nominalDiameterMm:p.nominalDiameterMm!,lengthM:p.hydraulicLengthM!});
+ }
+ return {pipeRuns,warnings};
 }
