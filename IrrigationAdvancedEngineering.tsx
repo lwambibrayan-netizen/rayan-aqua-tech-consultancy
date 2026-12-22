@@ -162,7 +162,7 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
    const safeId=(id:string)=>id.replace(/[^A-Za-z0-9_.-]/g,'_').slice(0,31)||'N';
    const missing=irrigationPipes.filter(pipe=>!exportedPipeIds.has(safeId(pipe.id)));
    if(missing.length)throw new Error('AquaCAD irrigation pipe(s) '+missing.map(pipe=>pipe.properties.tag||pipe.id).join(', ')+' are not in the EPANET export. Connect both pipe ends to valid CAD junctions/nodes, confirm internal diameter and hydraulic length, then retry. No partial transfer was sent.');
-   if(!exported.input.includes('[JUNCTIONS]'))throw new Error('The CAD drawing does not contain a valid hydraulic junction network.');
+   if(!cadDocument.components.some(component=>component.kind==='junction'))throw new Error('Create at least one AquaCAD junction in the irrigation network before transferring it to EPANET for zone demand assignment.');
    onSendCadToEpanet(exported.input,exported.idMap);
    setError(exported.warnings.length?'CAD → EPANET transfer opened with review warnings: '+exported.warnings.join(' '):'CAD → EPANET network transfer opened. Review the imported network and save it in AquaEPANET.');
   }catch(e){setError(e instanceof Error?e.message:'AquaCAD network could not be transferred to EPANET.');}
