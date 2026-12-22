@@ -217,6 +217,7 @@ async fn gis_runtime_request(
 fn find_update_package_root(root: &Path) -> Option<std::path::PathBuf> {
     if root.join("install.ps1").is_file()
         && root.join("rayanaqua-desktop.exe").is_file()
+        && root.join("MicrosoftEdgeWebView2RuntimeInstallerX64.exe").is_file()
         && root.join("gis-runtime").join("python.exe").is_file()
     {
         return Some(root.to_path_buf());
@@ -227,6 +228,7 @@ fn find_update_package_root(root: &Path) -> Option<std::path::PathBuf> {
         if path.is_dir()
             && path.join("install.ps1").is_file()
             && path.join("rayanaqua-desktop.exe").is_file()
+            && path.join("MicrosoftEdgeWebView2RuntimeInstallerX64.exe").is_file()
             && path.join("gis-runtime").join("python.exe").is_file()
         {
             return Some(path);
