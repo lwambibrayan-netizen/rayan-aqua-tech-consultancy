@@ -173,6 +173,7 @@ jobs:
           $package = Join-Path $env:GITHUB_WORKSPACE "artifacts/RayanAqua-Windows-x64"
           New-Item -ItemType Directory -Path $package -Force | Out-Null
           Copy-Item "src-tauri/target/release/rayanaqua-desktop.exe" (Join-Path $package "rayanaqua-desktop.exe") -Force
+          if (Test-Path "src-tauri/target/release/resources") { Copy-Item "src-tauri/target/release/resources" (Join-Path $package "resources") -Recurse -Force }
           Get-ChildItem "src-tauri/target/release" -Filter "*.dll" -File -ErrorAction SilentlyContinue | Copy-Item -Destination $package -Force
           Copy-Item "src-tauri/resources/gis-runtime" (Join-Path $package "gis-runtime") -Recurse -Force
           Copy-Item "artifacts/MicrosoftEdgeWebView2RuntimeInstallerX64.exe" (Join-Path $package "MicrosoftEdgeWebView2RuntimeInstallerX64.exe") -Force
