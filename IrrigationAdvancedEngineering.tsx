@@ -235,7 +235,14 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
     <text x="24" y="15" fill="#d5e4f2" fontSize="11">Elevation (m)</text><text x="580" y="210" fill="#d5e4f2" fontSize="11">Chainage (m)</text>
    </svg>}
    {terrainViewMode==='3d'&&<IrrigationTerrainProfile3D points={terrainProfilePoints}/>}
-   {terrainViewMode==='analytical'&&<div className="irrigation-detail-metrics"><Metric label="Profile samples" value={String(selectedTerrainEvidence.profileSampleCount)} unit="points"/><Metric label="Route length" value={fmt(selectedTerrainEvidence.routeLengthM,1)} unit="m"/><Metric label="Minimum elevation" value={fmt(selectedTerrainEvidence.minimumElevationM,2)} unit="m"/><Metric label="Maximum elevation" value={fmt(selectedTerrainEvidence.maximumElevationM,2)} unit="m"/><Metric label="Total ascent" value={fmt(selectedTerrainEvidence.totalAscentM,2)} unit="m"/><Metric label="Total descent" value={fmt(selectedTerrainEvidence.totalDescentM,2)} unit="m"/></div>}
+   {terrainViewMode==='analytical'&&<div className="irrigation-detail-metrics">
+    <div className="irrigation-result-row"><span>Profile samples</span><strong>{selectedTerrainEvidence.profileSampleCount}</strong><small>points</small></div>
+    <div className="irrigation-result-row"><span>Route length</span><strong>{selectedTerrainEvidence.routeLengthM.toFixed(1)}</strong><small>m</small></div>
+    <div className="irrigation-result-row"><span>Minimum elevation</span><strong>{selectedTerrainEvidence.minimumElevationM.toFixed(2)}</strong><small>m</small></div>
+    <div className="irrigation-result-row"><span>Maximum elevation</span><strong>{selectedTerrainEvidence.maximumElevationM.toFixed(2)}</strong><small>m</small></div>
+    <div className="irrigation-result-row"><span>Total ascent</span><strong>{selectedTerrainEvidence.totalAscentM.toFixed(2)}</strong><small>m</small></div>
+    <div className="irrigation-result-row"><span>Total descent</span><strong>{selectedTerrainEvidence.totalDescentM.toFixed(2)}</strong><small>m</small></div>
+   </div>}
   </div>}
   <div className="irrigation-detail-heading"><Leaf/><div><span>CROP PROFILE & PROVENANCE</span><h3>Crop coefficient data</h3></div></div>
   <div className="irrigation-detail-inputs">
