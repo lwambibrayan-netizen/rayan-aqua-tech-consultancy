@@ -32,6 +32,13 @@ describe('AquaIrrigation traceable crop library', () => {
     expect(validateCropProfile(invalid).some(issue => issue.field === 'stages[1].day')).toBe(true);
   });
 
+  it('requires day-zero crop coverage and valid provenance classifications', () => {
+    expect(validateCropProfile({ ...sample, stages: [{ ...sample.stages[0], day: 1 }, ...sample.stages.slice(1)] })
+      .some(issue => issue.field === 'stages[0].day')).toBe(true);
+    expect(validateCropProfile({ ...sample, provenance: { ...sample.provenance, status: 'unknown' as any } })
+      .some(issue => issue.field === 'provenance.status')).toBe(true);
+  });
+
   it('interpolates Kc linearly between source stage points', () => {
     const result = cropCoefficientAtDay(sample, 40);
     expect(result.kc).toBeCloseTo(0.95);
