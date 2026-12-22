@@ -20,6 +20,12 @@ describe('integrated AquaIrrigation workflow',()=>{
   expect(result.waterQuality?.withinProjectCriteria).toBe(true);
   expect(result.waterQuality?.filtrationCapacityPass).toBe(true);
  });
+ it('uses saved GIS terrain profile evidence to check pump static rise',()=>{
+  const terrainEvidence={routeId:'R-1',routeName:'Mainline route',demSource:'Copernicus DEM',resolutionM:30,crs:'EPSG:32737',startElevationM:100,endElevationM:112,minimumElevationM:99,maximumElevationM:113,totalAscentM:15,totalDescentM:3,profileSampleCount:12,routeLengthM:900};
+  const result=calculateIrrigationWorkflow({...base,terrainEvidence,pumping:{flowM3h:10,totalDynamicHeadM:8,pumpEfficiencyPct:70,motorEfficiencyPct:90,operatingHoursPerDay:8}});
+  expect(result.evidence.terrainRouteName).toBe('Mainline route');
+  expect(result.designChecks.some(x=>x.includes('below the positive terrain-profile elevation rise'))).toBe(true);
+ });
  it('requires traceable climate and soil sampling provenance',()=>{
   expect(()=>calculateIrrigationWorkflow({...base,climateEvidence:{...base.climateEvidence,station:''}})).toThrow(/Climate evidence requires/);
   expect(()=>calculateIrrigationWorkflow({...base,soilEvidence:{...base.soilEvidence,sampleDate:'2026-02-30'}})).toThrow(/real calendar date/);
