@@ -1,21 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "RayanAqua desktop release manifest",
+  "title": "RayanAqua signed desktop release envelope",
   "type": "object",
-  "required": ["productId", "channel", "platform", "version", "available", "artifactUrl", "sha256", "size", "publishedAt", "commitSha"],
+  "required": ["keyId", "payload", "signature"],
   "properties": {
-    "productId": { "const": "com.rayanaqua.desktop" },
-    "channel": { "enum": ["preview", "stable", "emergency"] },
-    "platform": { "const": "windows-x64" },
-    "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
-    "available": { "type": "boolean" },
-    "minimumVersion": { "type": "string" },
-    "artifactUrl": { "type": "string", "format": "uri", "pattern": "^https://github\\.com/" },
-    "sha256": { "type": "string", "pattern": "^[a-fA-F0-9]{64}$" },
-    "size": { "type": "integer", "minimum": 1, "maximum": 2000000000 },
-    "releaseNotes": { "type": "string", "maxLength": 4000 },
-    "publishedAt": { "type": "string", "format": "date-time" },
-    "commitSha": { "type": "string", "minLength": 7 }
+    "keyId": { "type": "string", "minLength": 1, "maxLength": 100 },
+    "payload": { "type": "string", "contentEncoding": "base64", "minLength": 1 },
+    "signature": { "type": "string", "contentEncoding": "base64", "minLength": 1 }
   },
   "additionalProperties": false
 }
