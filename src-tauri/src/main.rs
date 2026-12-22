@@ -70,16 +70,21 @@ async fn ensure_gis_worker(app: &AppHandle, state: &AppState) -> Result<(u16, St
     let port = listener.local_addr().map_err(|error| error.to_string())?.port();
     drop(listener);
     let api_key = uuid::Uuid::new_v4().to_string();
-    let qgis_prefix = root.join("Library").join("apps").join("qgis");
-    let gdal_data = root.join("Library").join("share").join("gdal");
-    let proj_data = root.join("Library").join("share").join("proj");
-    let qt_plugins = root.join("Library").join("plugins");
+    let library = root.join("Library");
+    let qgis_prefix = library.clone();
+    let gdal_data = library.join("share").join("gdal");
+    let proj_data = library.join("share").join("proj");
+    let gdal_driver_path = library.join("lib").join("gdalplugins");
+    let geotiff_csv = library.join("share").join("epsg_csv");
+    let qt_plugin_paths = vec![library.join("qtplugins"), library.join("plugins")];
+    let python_paths = vec![library.join("python"), library.join("python").join("plugins")];
+    let qt_plugins = std::env::join_paths(qt_plugin_paths).map_err(|error| error.to_string())?;
+    let python_path = std::env::join_paths(python_paths).map_err(|error| error.to_string())?;
 
     let mut path_entries = vec![
         root.clone(),
         root.join("Scripts"),
-        root.join("Library").join("bin"),
-        root.join("Library").join("apps").join("qgis").join("bin"),
+        library.join("bin"),
     ];
     if let Some(existing) = std::env::var_os("PATH") {
         path_entries.extend(std::env::split_paths(&existing));
@@ -105,7 +110,11 @@ async fn ensure_gis_worker(app: &AppHandle, state: &AppState) -> Result<(u16, St
         .env("RAYANAQUA_LOCAL_WORKER", "1")
         .env("QGIS_PREFIX_PATH", qgis_prefix)
         .env("GDAL_DATA", gdal_data)
-        .env("PROJ_LIB", proj_data)
+        .env("PROJ_LIB", &proj_data)
+        .env("PROJ_DATA", &proj_data)
+        .env("GDAL_DRIVER_PATH", gdal_driver_path)
+        .env("GEOTIFF_CSV", geotiff_csv)
+        .env("PYTHONPATH", python_path)
         .env("QT_PLUGIN_PATH", qt_plugins)
         .env("QT_QPA_PLATFORM", "offscreen")
         .env("PATH", joined_path)
