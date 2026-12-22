@@ -314,7 +314,16 @@ async function request<T = any>(method: string, path: string, body?: unknown): P
       ...(controller ? { signal: controller.signal } : {}),
     });
     const payload = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(typeof payload.error === 'string' ? payload.error : `Request failed (${response.status}).`);
+    if (!response.ok) {
+      const conflictPath = /^\/api\/projects\/[^/]+\/docs\/[^/]+$/.test(path)
+        || /^\/api\/projects\/[^/]+\/gis-drafts\/[^/]+$/.test(path);
+      if (response.status === 409 && isDesktop && conflictPath) {
+        await handleLocalWorkspaceRequest(session.user.id, method, path, body);
+        const message = typeof payload.error === 'string' ? payload.error : 'The cloud record changed on another device.';
+        throw new Error(`${message} Your edit has been preserved in this device’s local workspace and remains pending reconciliation.`);
+      }
+      throw new Error(typeof payload.error === 'string' ? payload.error : `Request failed (${response.status}).`);
+    }
     // Mirror successful reads into the device workspace so previously opened projects
     // and engineering documents remain available when the connection is lost.
     if (window.location.protocol === 'tauri:' || '__TAURI_INTERNALS__' in window) {
