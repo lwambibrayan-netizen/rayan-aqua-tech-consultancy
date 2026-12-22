@@ -99,7 +99,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: src-tauri/resources/gis-runtime
-          key: rayanaqua-qgis-win64-${{ hashFiles('desktop/gis-runtime/environment.yml', 'desktop/gis-runtime/worker.py', 'app.py') }}
+          key: rayanaqua-qgis-win64-${{ hashFiles('desktop/gis-runtime/environment.yml') }}
 
       - name: Package and health-check local PyQGIS runtime
         if: steps.qgis-cache.outputs.cache-hit != 'true'
@@ -111,6 +111,8 @@ jobs:
         shell: pwsh
         run: |
           $runtime = Resolve-Path "src-tauri/resources/gis-runtime"
+          Copy-Item "app.py" (Join-Path $runtime "app.py") -Force
+          Copy-Item "desktop/gis-runtime/worker.py" (Join-Path $runtime "worker.py") -Force
           $library = Join-Path $runtime "Library"
           $env:QGIS_PREFIX_PATH = $library
           $env:GDAL_DATA = Join-Path $library "share/gdal"
