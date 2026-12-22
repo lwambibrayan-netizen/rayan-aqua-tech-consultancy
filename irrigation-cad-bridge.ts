@@ -30,7 +30,10 @@ export function mergeIrrigationCadPipe(components:WaterCadComponent[],next:Water
  if(!Array.isArray(components))throw new Error('AquaCAD components must be supplied as an array.');
  if(next.kind!=='pipe'||next.properties?.service!=='IRRIGATION'||typeof next.properties?.tag!=='string'||!next.properties.tag.trim())
   throw new Error('Only a tagged AquaIrrigation pipe can be merged into the drawing.');
- return [...components.filter(item=>!(item.kind==='pipe'&&item.properties?.service==='IRRIGATION'&&item.properties?.tag===next.properties.tag)&&item.id!==next.id),next];
+ const sameTag=(item:WaterCadComponent)=>item.kind==='pipe'&&item.properties?.service==='IRRIGATION'&&item.properties?.tag===next.properties.tag;
+ const idConflict=components.find(item=>item.id===next.id&&!sameTag(item));
+ if(idConflict)throw new Error('AquaCAD component ID '+next.id+' is already used by a different component; resolve the tag conflict before saving.');
+ return [...components.filter(item=>!sameTag(item)),next];
 }
 
 /** Build BOQ pipe runs from saved AquaCAD irrigation components without inventing missing dimensions. */
