@@ -238,7 +238,10 @@ function App() {
       void (async () => {
         try {
           const current = await auth.getUser();
-          if (current) setUser(current);
+          if (current) {
+            setUser(current);
+            if (!current.offlineMode) await syncPendingLocalChanges();
+          }
         } catch {
           // Keep the protected offline identity visible if cloud revalidation is unavailable.
         }
