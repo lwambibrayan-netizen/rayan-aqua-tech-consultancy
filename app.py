@@ -3,12 +3,25 @@ from http.server import BaseHTTPRequestHandler,HTTPServer
 from urllib.parse import urlparse,parse_qs
 os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
 os.environ.setdefault("GDAL_DISABLE_READDIR_ON_OPEN","EMPTY_DIR")
-sys.path.extend(["/usr/share/qgis/python","/usr/share/qgis/python/plugins"])
-from qgis.core import QgsApplication,QgsCoordinateReferenceSystem,QgsCoordinateTransform,QgsPointXY,QgsGeometry,QgsRectangle,QgsProject,QgsDatumTransform
+if os.name == "nt":
+ QGIS_PREFIX=os.environ.get("QGIS_PREFIX_PATH",os.path.join(sys.prefix,"Library","apps","qgis"))
+ os.environ.setdefault("GDAL_DATA",os.path.join(sys.prefix,"Library","share","gdal"))
+ os.environ.setdefault("PROJ_LIB",os.path.join(sys.prefix,"Library","share","proj"))
+ os.environ.setdefault("QT_PLUGIN_PATH",os.path.join(sys.prefix,"Library","plugins"))
+ sys.path.extend([os.path.join(QGIS_PREFIX,"python"),os.path.join(QGIS_PREFIX,"python","plugins")])
+else:
+ QGIS_PREFIX=os.environ.get("QGIS_PREFIX_PATH","/usr")
+ sys.path.extend(["/usr/share/qgis/python","/usr/share/qgis/python/plugins"])
+from qgis.core import Qgis,QgsApplication,QgsCoordinateReferenceSystem,QgsCoordinateTransform,QgsPointXY,QgsGeometry,QgsRectangle,QgsProject,QgsDatumTransform
 from osgeo import gdal,ogr,osr
 import numpy as np
-ROOT="/io/data/processing"; os.makedirs(ROOT,exist_ok=True)
-QgsApplication.setPrefixPath("/usr",True)
+if os.name == "nt":
+ DATA_ROOT=os.environ.get("LOCALAPPDATA",os.path.expanduser("~"))
+ ROOT=os.path.join(DATA_ROOT,"RayanAqua","GIS","processing")
+else:
+ ROOT=os.environ.get("RAYANAQUA_GIS_DATA_DIR","/io/data/processing")
+os.makedirs(ROOT,exist_ok=True)
+QgsApplication.setPrefixPath(QGIS_PREFIX,True)
 app=QgsApplication([],False); app.initQgis()
 from processing.core.Processing import Processing
 Processing.initialize()
@@ -267,7 +280,7 @@ class Handler(BaseHTTPRequestHandler):
     raw=open(file_path,"rb").read(); self.send_response(200); self.send_header("Content-Type","image/tiff"); self.send_header("Content-Disposition",'attachment; filename="'+os.path.basename(file_path)+'"'); self.send_header("Content-Length",str(len(raw))); self.end_headers(); self.wfile.write(raw); return
    raw=json.dumps(item,allow_nan=False).encode(); self.send_response(200); self.send_header("Content-Type","application/json"); self.send_header("Content-Disposition",'attachment; filename="rayanaqua-'+item.get("operation","terrain")+'-'+output_id+'.json"'); self.send_header("Content-Length",str(len(raw))); self.end_headers(); self.wfile.write(raw); return
   elif path=="/health":
-   send(self,200,{"status":"ok","service":"RayanAqua PyQGIS Processing API","qgis_version":"QGIS","processing_initialized":True,"dem_source":"Copernicus DEM GLO-30 with GLO-90 fallback"})
+   send(self,200,{"status":"ok","qgisVersion":Qgis.QGIS_VERSION,"gdalVersion":gdal.VersionInfo("--version"),"service":"RayanAqua PyQGIS Processing API","qgis_version":"QGIS","processing_initialized":True,"dem_source":"Copernicus DEM GLO-30 with GLO-90 fallback"})
   elif path=="/dem/check":
    q=parse_qs(urlparse(self.path).query)
    lat=float(q.get("lat",["-3.4"])[0]); lon=float(q.get("lon",["38.5"])[0])
@@ -620,5 +633,6 @@ class Handler(BaseHTTPRequestHandler):
    if "upload_dir" in locals(): shutil.rmtree(upload_dir,ignore_errors=True)
    print(traceback.format_exc(),flush=True); send(self,500,{"error":"PyQGIS processing failed: "+str(ex)[:450]})
 port=int(os.environ.get("PORT","8080"))
-print("Starting RayanAqua PyQGIS Processing API on",port,flush=True)
-HTTPServer(("0.0.0.0",port),Handler).serve_forever()
+host="127.0.0.1" if os.environ.get("RAYANAQUA_LOCAL_WORKER")=="1" else "0.0.0.0"
+print("Starting RayanAqua PyQGIS Processing API on",host,port,flush=True)
+HTTPServer((host,port),Handler).serve_forever()
