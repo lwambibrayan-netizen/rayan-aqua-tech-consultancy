@@ -23,6 +23,7 @@ export type IrrigationWorkflowInput={
  fieldAreaHa:number;
  fieldAreaBasis:string;
  targetRefillFraction:number;
+ terrainEvidence?:{routeId:string;routeName:string;demSource:string;resolutionM:number;crs:string;startElevationM:number;endElevationM:number;minimumElevationM:number;maximumElevationM:number;totalAscentM:number;totalDescentM:number;profileSampleCount:number;routeLengthM:number};
  climate:DailyClimateInput[];
  soil:SoilWaterBalanceConfig;
  rainfallRunoffIrrigation:Omit<DailyWaterBalanceInput,'etcMm'>[];
@@ -49,7 +50,9 @@ export type IrrigationWorkflowResult={
  evidence:{cropStatus:string;cropSource:string;cropSourceVersion:string;climateRecordCount:number;
   climateSource:string;climateStation:string;climateDatasetVersion:string;climateStatus:IrrigationEvidenceStatus;
   soilSource:string;soilSampleDate:string;soilSampleDepthM:number;soilStatus:IrrigationEvidenceStatus;
-  fieldAreaHa:number;fieldAreaBasis:string;targetRefillFraction:number;equipmentBasis:string};
+  fieldAreaHa:number;fieldAreaBasis:string;targetRefillFraction:number;equipmentBasis:string;
+  terrainRouteName?:string;terrainDemSource?:string;terrainResolutionM?:number;terrainCrs?:string;
+  terrainStartElevationM?:number;terrainEndElevationM?:number;terrainRouteLengthM?:number};
 };
 function parseDateOnly(value:string,label:string):number {
  if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new Error(label+' must use YYYY-MM-DD format.');
@@ -93,6 +96,11 @@ export function calculateIrrigationWorkflow(input:IrrigationWorkflowInput):Irrig
   throw new Error('A positive field area and its measured or surveyed source must be supplied.');
  if(!Number.isFinite(input.targetRefillFraction)||input.targetRefillFraction<0||input.targetRefillFraction>=input.soil.allowableDepletionFraction)
   throw new RangeError('A target refill fraction must be supplied and be lower than the allowable depletion fraction.');
+ if(input.terrainEvidence){
+  const t=input.terrainEvidence;
+  if(!t.routeId.trim()||!t.routeName.trim()||!t.demSource.trim()||!t.crs.trim()||![t.resolutionM,t.startElevationM,t.endElevationM,t.minimumElevationM,t.maximumElevationM,t.totalAscentM,t.totalDescentM,t.routeLengthM].every(Number.isFinite)||t.resolutionM<=0||t.profileSampleCount<2||t.routeLengthM<=0||t.maximumElevationM<t.minimumElevationM)
+   throw new Error('Selected terrain route profile is incomplete or has invalid units/metadata.');
+ }
  if(!input.climate.length) throw new Error('At least one climate observation is required.');
  if(input.climate.length!==input.rainfallRunoffIrrigation.length)
   throw new Error('Climate and daily rainfall/irrigation records must have matching lengths.');
@@ -124,6 +132,10 @@ export function calculateIrrigationWorkflow(input:IrrigationWorkflowInput):Irrig
  const waterQuality=input.waterQuality?assessIrrigationWaterQuality(input.waterQuality.sample,input.waterQuality.criteria,input.waterQuality.filtration):undefined;
  const checks:string[]=[];
  if(input.soilEvidence.sampleDepthM<input.soil.rootDepthM)checks.push('Soil sample depth is shallower than the modelled effective root depth; confirm that the field-capacity and wilting-point values represent the full active root zone.');
+ if(input.terrainEvidence&&pumping){
+  const terrainRise=input.terrainEvidence.endElevationM-input.terrainEvidence.startElevationM;
+  if(terrainRise>0&&pumping.totalDynamicHeadM<terrainRise)checks.push('Entered pump total dynamic head is below the positive terrain-profile elevation rise; include static lift, required delivery pressure and all losses.');
+ }
  cropEt.forEach(row=>row.qualityFlags.forEach(flag=>checks.push(row.date+': '+flag)));
  if(soilWater.some(r=>r.stressed)) checks.push('Crop water stress occurs on one or more simulated days.');
  if(soilWater.some(r=>Math.abs(r.waterBalanceResidualMm)>1e-7)) checks.push('Daily soil-water balance residual exceeds numerical tolerance.');
@@ -139,5 +151,6 @@ export function calculateIrrigationWorkflow(input:IrrigationWorkflowInput):Irrig
    climateDatasetVersion:input.climateEvidence.datasetVersion,climateStatus:input.climateEvidence.status,
    soilSource:input.soilEvidence.source,soilSampleDate:input.soilEvidence.sampleDate,
    soilSampleDepthM:input.soilEvidence.sampleDepthM,soilStatus:input.soilEvidence.status,
-   fieldAreaHa:input.fieldAreaHa,fieldAreaBasis:input.fieldAreaBasis,targetRefillFraction:input.targetRefillFraction,equipmentBasis:input.equipment.method}};
+   fieldAreaHa:input.fieldAreaHa,fieldAreaBasis:input.fieldAreaBasis,targetRefillFraction:input.targetRefillFraction,equipmentBasis:input.equipment.method,
+   ...(input.terrainEvidence?{terrainRouteName:input.terrainEvidence.routeName,terrainDemSource:input.terrainEvidence.demSource,terrainResolutionM:input.terrainEvidence.resolutionM,terrainCrs:input.terrainEvidence.crs,terrainStartElevationM:input.terrainEvidence.startElevationM,terrainEndElevationM:input.terrainEvidence.endElevationM,terrainRouteLengthM:input.terrainEvidence.routeLengthM}:{})}};
 }
