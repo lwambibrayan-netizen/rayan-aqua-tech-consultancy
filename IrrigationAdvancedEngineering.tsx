@@ -314,6 +314,7 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
   <p className="irrigation-caution">AquaCAD irrigation components linked to this project: {cadPipeRuns.pipeRuns.length} pipes, {cadPipeRuns.fittings.length} fittings/valves and {cadPipeRuns.equipment.length} pumps/storage items. The BOQ uses saved CAD tags and metadata; manual pipe input is used only when no valid CAD pipe is available.</p>
   {cadPipeRuns.warnings.map((warning,i)=><p className="irrigation-caution" key={i}>{warning}</p>)}
   <p className="irrigation-caution">CAD transfer requires surveyed or deliberately designed project-local metre coordinates. A route length alone is not converted into invented geometry.</p>
+  {cadPipeRuns.warnings.map((warning,i)=><p className="irrigation-caution" key={i}>{warning}</p>)}
   <div className="irrigation-detail-inputs">
    {field('Start X',cadStartX,setCadStartX,'m')}{field('Start Y',cadStartY,setCadStartY,'m')}{field('Start elevation (optional)',cadStartZ,setCadStartZ,'m')}
    {field('End X',cadEndX,setCadEndX,'m')}{field('End Y',cadEndY,setCadEndY,'m')}{field('End elevation (optional)',cadEndZ,setCadEndZ,'m')}
