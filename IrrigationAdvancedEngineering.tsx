@@ -13,10 +13,12 @@ const initial:Omit<IrrigationWorkflowInput,'crop'|'climate'|'rainfallRunoffIrrig
  equipment:{method:'other',designBasis:'User-supplied method; detailed equipment schedule pending.'},
 };
 const number=(v:string)=>v===''?0:Number(v);
-export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCad,initialData,initialBoq,drawingData}:{onSave?:(data:any)=>Promise<void>;onSaveBoq?:(data:any)=>Promise<void>;onSaveCad?:(component:WaterCadComponent)=>Promise<void>;initialData?:any;initialBoq?:any;drawingData?:any}) {
+export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCad,initialData,initialBoq,drawingData,gisFeatures=[]}:{onSave?:(data:any)=>Promise<void>;onSaveBoq?:(data:any)=>Promise<void>;onSaveCad?:(component:WaterCadComponent)=>Promise<void>;initialData?:any;initialBoq?:any;drawingData?:any;gisFeatures?:any[]}) {
  const [cropName,setCropName]=useState('');const [region,setRegion]=useState('');const [source,setSource]=useState('');
  const [version,setVersion]=useState('');const [kcStart,setKcStart]=useState('');const [kcMid,setKcMid]=useState('');const [kcEnd,setKcEnd]=useState('');const [initialDays,setInitialDays]=useState('20');const [developmentDays,setDevelopmentDays]=useState('30');const [midDays,setMidDays]=useState('40');const [lateDays,setLateDays]=useState('30');
  const [plantingDate,setPlantingDate]=useState(initial.plantingDate);
+ const [fieldAreaHa,setFieldAreaHa]=useState('');const [fieldAreaBasis,setFieldAreaBasis]=useState('');
+ const gisFieldMeasurements=useMemo(()=>measureWgs84FieldFeatures(gisFeatures),[gisFeatures]);
  const [climateSource,setClimateSource]=useState('');const [climateStation,setClimateStation]=useState('');const [climateVersion,setClimateVersion]=useState('');const [climateStatus,setClimateStatus]=useState<'verified'|'provisional'|'user-measured'|''>('');
  const [soilSource,setSoilSource]=useState('');const [soilSampleDate,setSoilSampleDate]=useState('');const [soilSampleDepth,setSoilSampleDepth]=useState('');const [soilStatus,setSoilStatus]=useState<'verified'|'provisional'|'user-measured'>('user-measured');
  const [date,setDate]=useState('2026-06-01');const [tmin,setTmin]=useState('');const [tmax,setTmax]=useState('');
@@ -44,7 +46,7 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
  useEffect(()=>{const saved=initialData;if(saved){
   if(saved.result)setResult(saved.result);if(saved.input)setLastInput(saved.input);if(saved.boq)setBoqResult(saved.boq);
   const input=saved.input;if(input){
-   setPlantingDate(input.plantingDate);setCropName(input.crop.name);setRegion(input.crop.region);
+   setPlantingDate(input.plantingDate);setCropName(input.crop.name);setRegion(input.crop.region);setFieldAreaHa(String(input.fieldAreaHa));setFieldAreaBasis(input.fieldAreaBasis);
    if(input.climateEvidence){setClimateSource(input.climateEvidence.source);setClimateStation(input.climateEvidence.station);setClimateVersion(input.climateEvidence.datasetVersion);setClimateStatus(input.climateEvidence.status);}
    if(input.soilEvidence){setSoilSource(input.soilEvidence.source);setSoilSampleDate(input.soilEvidence.sampleDate);setSoilSampleDepth(String(input.soilEvidence.sampleDepthM));setSoilStatus(input.soilEvidence.status);}
    setSource(input.crop.provenance.source);setVersion(input.crop.provenance.sourceVersion);
@@ -69,11 +71,11 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
  const canRun=useMemo(()=>{
   const common=Boolean(cropName.trim()&&region.trim()&&source.trim()&&version.trim()&&kcStart!==''&&kcMid!==''&&kcEnd!==''&&initialDays!==''&&developmentDays!==''&&midDays!==''&&lateDays!==''&&[kcStart,kcMid,kcEnd,initialDays,developmentDays,midDays,lateDays].every(v=>Number.isFinite(Number(v))&&Number(v)>=0)&&[initialDays,developmentDays,midDays,lateDays].every(v=>Number(v)>0));
   const climateReady=imported.length>0||(tmin!==''&&tmax!==''&&rh!==''&&wind!==''&&solar!==''&&ra!==''&&elevation!=='');
-  const evidenceReady=Boolean(climateSource.trim()&&climateStation.trim()&&climateVersion.trim()&&climateStatus!==''&&soilSource.trim()&&soilSampleDate&&soilSampleDepth!==''&&Number(soilSampleDepth)>0&&soilStatus!==''&&initialDepletion!=='');
+  const evidenceReady=Boolean(climateSource.trim()&&climateStation.trim()&&climateVersion.trim()&&climateStatus!==''&&soilSource.trim()&&soilSampleDate&&soilSampleDepth!==''&&Number(soilSampleDepth)>0&&soilStatus!==''&&initialDepletion!==''&&Number(fieldAreaHa)>0&&fieldAreaBasis.trim());
   const dripReady=equipmentMethod!=='drip'||[emitterK,emitterX,minPressure,maxPressure,emittersPerPlant,plantSpacing,lateralLength,lateralFlow].every(v=>v!=='');
   const sprinklerReady=equipmentMethod!=='sprinkler'||[sprinklerFlow,sprinklerSpacing,lateralSpacing,infiltration,setHours].every(v=>v!=='');
   return common&&climateReady&&evidenceReady&&dripReady&&sprinklerReady;
- },[cropName,region,source,version,kcStart,kcMid,kcEnd,initialDays,developmentDays,midDays,lateDays,tmin,tmax,rh,wind,solar,ra,elevation,imported.length,equipmentMethod,emitterK,emitterX,minPressure,maxPressure,emittersPerPlant,plantSpacing,lateralLength,lateralFlow,sprinklerFlow,sprinklerSpacing,lateralSpacing,infiltration,setHours,climateSource,climateStation,climateVersion,climateStatus,soilSource,soilSampleDate,soilSampleDepth,soilStatus,initialDepletion]);
+ },[cropName,region,source,version,kcStart,kcMid,kcEnd,initialDays,developmentDays,midDays,lateDays,tmin,tmax,rh,wind,solar,ra,elevation,imported.length,equipmentMethod,emitterK,emitterX,minPressure,maxPressure,emittersPerPlant,plantSpacing,lateralLength,lateralFlow,sprinklerFlow,sprinklerSpacing,lateralSpacing,infiltration,setHours,climateSource,climateStation,climateVersion,climateStatus,soilSource,soilSampleDate,soilSampleDepth,soilStatus,initialDepletion,fieldAreaHa,fieldAreaBasis]);
  function downloadBoq(){
   if(!boqResult)return;
   const rows=[['Item','Description','Unit','Quantity','Unit rate','Amount','Basis'],...boqResult.lines.map(x=>[x.item,x.description,x.unit,x.quantity,x.unitRate??'',x.amount??(x.unitRate===undefined?'':x.unitRate*x.quantity),x.basis])];
@@ -113,7 +115,7 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
    const profile={id:cropName.toLowerCase().replace(/[^a-z0-9]+/g,'-'),name:cropName,region,
     stages:[{day:0,kc:number(kcStart),label:'Initial stage start'},{day:number(initialDays),kc:number(kcStart),label:'Initial stage end'},{day:number(initialDays)+number(developmentDays),kc:number(kcMid),label:'Mid-season stage start'},{day:number(initialDays)+number(developmentDays)+number(midDays),kc:number(kcMid),label:'Mid-season stage end'},{day:number(initialDays)+number(developmentDays)+number(midDays)+number(lateDays),kc:number(kcEnd),label:'Late-season stage end'}],
     provenance:{source,sourceVersion:version,retrievedAt:new Date().toISOString(),status:'provisional' as const,confidence:'low' as const,notes:'User-entered stage values; confirm crop stage dates and source before engineering issue.'}};
-   const input:IrrigationWorkflowInput={...initial,plantingDate,
+   const input:IrrigationWorkflowInput={...initial,plantingDate,fieldAreaHa:number(fieldAreaHa),fieldAreaBasis,
     climateEvidence:{source:climateSource,station:climateStation,datasetVersion:climateVersion,status:climateStatus as 'verified'|'provisional'|'user-measured'},
     soilEvidence:{source:soilSource,sampleDate:soilSampleDate,sampleDepthM:number(soilSampleDepth),status:soilStatus as 'verified'|'provisional'|'user-measured'},
     soil:{fieldCapacityPct:number(fc),wiltingPointPct:number(wp),rootDepthM:number(root),allowableDepletionFraction:number(depletion),applicationEfficiencyFraction:number(efficiency),initialDepletionMm:number(initialDepletion)},
@@ -149,6 +151,13 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
  return <section className="irrigation-detail-view">
   <div className="irrigation-detail-heading"><Activity/><div><span>INTEGRATED ENGINEERING MODEL</span><h2>Crop, climate & daily soil-water calculation</h2></div></div>
   <p className="irrigation-caution">This input screen currently evaluates one dated daily record. Enter source-backed crop data and weather observations. It is not a seasonal forecast or a substitute for a complete weather series.</p>
+  <div className="irrigation-detail-heading"><MapPin/><div><span>GIS FIELD / BLOCK AREA</span><h3>Measured irrigated area</h3></div></div>
+  <div className="irrigation-detail-inputs">
+   {field('Irrigated area',fieldAreaHa,setFieldAreaHa,'ha')}
+   <label className="irrigation-field"><span>Use a saved AquaGIS field polygon</span><select defaultValue="" onChange={e=>{const selected=gisFieldMeasurements.measurements.find(x=>String(x.id)===e.target.value);if(selected){setFieldAreaHa(String(selected.measurement.areaHa));setFieldAreaBasis('AquaGIS feature '+String(selected.id)+' — '+selected.name+' (WGS84 boundary measurement)');}}}><option value="">Select a measured polygon</option>{gisFieldMeasurements.measurements.map(item=><option key={String(item.id)} value={String(item.id)}>{item.name} · {item.measurement.areaHa.toFixed(3)} ha</option>)}</select></label>
+   <label className="irrigation-field"><span>Area source / boundary reference</span><input value={fieldAreaBasis} onChange={e=>setFieldAreaBasis(e.target.value)} placeholder="GIS feature, survey drawing or field measurement"/></label>
+  </div>
+  {gisFieldMeasurements.warnings.map((warning,i)=><p className="irrigation-caution" key={i}>{warning}</p>)}
   <div className="irrigation-detail-heading"><Leaf/><div><span>CROP PROFILE & PROVENANCE</span><h3>Crop coefficient data</h3></div></div>
   <div className="irrigation-detail-inputs">
    <label className="irrigation-field"><span>Crop name</span><input value={cropName} onChange={e=>setCropName(e.target.value)} placeholder="Enter crop"/></label>
@@ -273,8 +282,8 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
    <div className="irrigation-zone-table-wrap"><table className="irrigation-zone-table"><thead><tr><th>Date</th><th>ETo</th><th>Kc</th><th>ETc</th><th>Ks</th><th>Depletion</th><th>Deep percolation</th><th>Balance residual</th></tr></thead><tbody>{result.cropEt.map((row,i)=><tr key={row.date}><td>{row.date}</td><td>{row.etoMmDay.toFixed(2)}</td><td>{row.kc.toFixed(3)}</td><td>{row.etcMmDay.toFixed(2)}</td><td>{result.soilWater[i].cropStressCoefficient.toFixed(3)}</td><td>{result.soilWater[i].depletionEndMm.toFixed(2)} mm</td><td>{result.soilWater[i].deepPercolationMm.toFixed(2)} mm</td><td>{result.soilWater[i].waterBalanceResidualMm.toExponential(2)} mm</td></tr>)}</tbody></table></div>
    <div className="irrigation-detail-heading"><Activity/><div><span>IRRIGATION SCHEDULING</span><h3>Root-zone refill triggers</h3></div></div>
    <div className="irrigation-detail-metrics"><div className="irrigation-result-row"><span>Scheduled events</span><strong>{result.schedule.events.length}</strong><small>events</small></div><div className="irrigation-result-row"><span>Gross seasonal volume</span><strong>{result.schedule.totalGrossVolumeM3.toFixed(2)}</strong><small>m³/ha</small></div><div className="irrigation-result-row"><span>Net refill depth</span><strong>{result.schedule.totalNetDepthMm.toFixed(2)}</strong><small>mm</small></div></div>
-   {result.schedule.events.length>0?<div className="irrigation-zone-table-wrap"><table className="irrigation-zone-table"><thead><tr><th>Trigger date</th><th>Depletion</th><th>RAW</th><th>Net refill</th><th>Gross depth</th><th>Gross volume</th></tr></thead><tbody>{result.schedule.events.map(event=><tr key={event.date}><td>{event.date}</td><td>{event.depletionBeforeIrrigationMm.toFixed(2)} mm</td><td>{event.readilyAvailableWaterMm.toFixed(2)} mm</td><td>{event.netRefillDepthMm.toFixed(2)} mm</td><td>{event.grossApplicationDepthMm.toFixed(2)} mm</td><td>{event.grossVolumeM3.toFixed(2)} m³/ha</td></tr>)}</tbody></table></div>:<p className="irrigation-caution">No trigger was reached during the supplied weather period. Extend the daily series or review the initial soil-water condition.</p>}
-   <p className="irrigation-caution">Schedule starts from the supplied initial root-zone depletion and reports per-hectare volumes. This is a soil-water trigger schedule, not a pump runtime or valve timetable.</p>
+   {result.schedule.events.length>0?<div className="irrigation-zone-table-wrap"><table className="irrigation-zone-table"><thead><tr><th>Trigger date</th><th>Depletion</th><th>RAW</th><th>Net refill</th><th>Gross depth</th><th>Gross volume (m³)</th></tr></thead><tbody>{result.schedule.events.map(event=><tr key={event.date}><td>{event.date}</td><td>{event.depletionBeforeIrrigationMm.toFixed(2)} mm</td><td>{event.readilyAvailableWaterMm.toFixed(2)} mm</td><td>{event.netRefillDepthMm.toFixed(2)} mm</td><td>{event.grossApplicationDepthMm.toFixed(2)} mm</td><td>{event.grossVolumeM3.toFixed(2)} m³/ha</td></tr>)}</tbody></table></div>:<p className="irrigation-caution">No trigger was reached during the supplied weather period. Extend the daily series or review the initial soil-water condition.</p>}
+   <p className="irrigation-caution">Schedule starts from the supplied initial root-zone depletion and scales volumes to the measured irrigated area. This is a soil-water trigger schedule, not a pump runtime or valve timetable.</p>
    {result.designChecks.map((check,i)=><p className="irrigation-caution" key={i}>• {check}</p>)}
   </>}
  </section>;
