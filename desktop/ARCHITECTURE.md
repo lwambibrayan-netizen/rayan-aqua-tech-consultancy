@@ -87,7 +87,7 @@ Promotion requires testing the exact artifact that will be published. Production
 ## Local data boundaries
 - IndexedDB records and pending mutations are exported through the workspace JSON backup, with SHA-256 integrity checking.
 - Large GIS datasets and PyQGIS processing outputs live under `%LOCALAPPDATA%\\RayanAqua\\GIS\\processing`; use `backup-local-data.ps1` to copy these files. The application install/uninstall scripts do not delete this data directory.
-- The Windows offline identity is a Windows Credential Manager-protected identity snapshot with a seven-day expiry from the last successful online validation. It is not a cryptographically signed authorization grant; cached roles are rechecked by the server when queued mutations sync. Account or team revocation cannot reach a disconnected device until it reconnects.
+- The Windows offline identity is a Windows Credential Manager-protected identity snapshot with a seven-day expiry from the last successful online validation. It is not a cryptographically signed authorization grant; cached roles are rechecked by the server when queued mutations sync. Project document and GIS-draft edits carry expected versions; the API rejects stale writes with HTTP 409, preserves the local edit in the outbox, and requires reconciliation instead of silently overwriting another device’s changes. Account or team revocation cannot reach a disconnected device until it reconnects.
 
 
 ## Invitation activation portal
