@@ -7,6 +7,12 @@ const result:IrrigationWorkflowResult={cropEt:[{date:'2026-06-01',dayAfterPlanti
  equipment:{method:'other',designBasis:'test'},designChecks:['Verify source data'],
  evidence:{cropStatus:'provisional',cropSource:'test source',cropSourceVersion:'1',climateRecordCount:1,soilInputs:'user-supplied',equipmentBasis:'other'}};
 describe('integrated irrigation report export',()=>{
+ it('exports water-quality report provenance and filtration checks',()=>{
+  const csv=irrigationWorkflowCsv({...result,waterQuality:{sampleDate:'2026-06-01',sourceDescription:'Borehole A',laboratory:'Regional Lab',reportReference:'LAB-77',exceedances:['Iron exceeds project limit.'],withinProjectCriteria:false,requiredFilterAreaM2:.4,providedFilterAreaM2:.2,filtrationCapacityPass:false,filterToPassageRatio:1,filtrationRatingPass:false,warnings:['Review media filter and backwash design.']}},'Farm A');
+  expect(csv).toContain('"Laboratory report reference","LAB-77"');
+  expect(csv).toContain('"Required filter area (m2)",0.4');
+  expect(csv).toContain('"Water-quality exceedance","Iron exceeds project limit."');
+ });
  it('exports daily calculation values with provenance and checks',()=>{
   const csv=irrigationWorkflowCsv(result,'Farm "A"');
   expect(csv).toContain('"Farm ""A"""');expect(csv).toContain('"Crop data source","test source"');
