@@ -701,6 +701,11 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
   const epanetFileRef = useRef<HTMLInputElement>(null);
   const hydraulicResultsFileRef = useRef<HTMLInputElement>(null);
 
+  useEffect(()=>{
+    if(!shellViewportElement)return;
+    v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_OCCT_READY_REQUEST'},window.location.origin);
+  },[shellViewportElement]);
+
   useEffect(() => {
     const sendSync = () => {
       const target = v3FrameRef.current?.contentWindow;
