@@ -15,6 +15,11 @@ describe('AquaIrrigation trigger scheduling',()=>{
   expect(r.events).toHaveLength(1);
   expect(()=>buildIrrigationSchedule({...base,initialDepletionMm:91,days:[{date:'2026-06-01',etcMm:0,rainfallMm:0}]})).toThrow(/Initial depletion/);
  });
+ it('increases gross scheduled depth by the supplied leaching requirement',()=>{
+  const baseEvent=buildIrrigationSchedule({...base,initialDepletionMm:50,days:[{date:'2026-06-01',etcMm:0,rainfallMm:0}]});
+  const leached=buildIrrigationSchedule({...base,initialDepletionMm:50,leachingRequirementFraction:.2,days:[{date:'2026-06-01',etcMm:0,rainfallMm:0}]});
+  expect(leached.events[0].grossApplicationDepthMm).toBeCloseTo(baseEvent.events[0].grossApplicationDepthMm/0.8);
+ });
  it('rejects missing days, invalid dates and invalid refill efficiency',()=>{
   expect(()=>buildIrrigationSchedule({...base,days:[]})).toThrow(/records/);
   expect(()=>buildIrrigationSchedule({...base,days:[{date:'2026-02-31',etcMm:1,rainfallMm:0}]})).toThrow(/Invalid daily/);
