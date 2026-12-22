@@ -4,14 +4,14 @@
  * trench dimensions, fitting counts or unit prices are inferred.
  */
 export type IrrigationPipeRun={id:string;description:string;material:string;nominalDiameterMm:number;lengthM:number;unitRate?:number};
-export type IrrigationBoqInput={pipeRuns:IrrigationPipeRun[];trenchWidthM:number;trenchDepthM:number;beddingThicknessM:number;backfillBulkingFactor?:number;fittings:Array<{description:string;quantity:number;unit:string;unitRate?:number}>;equipment:Array<{description:string;quantity:number;unit:string;unitRate?:number}>;currency:string};
+export type IrrigationBoqInput={pipeRuns:IrrigationPipeRun[];trenchWidthM:number;trenchDepthM:number;beddingThicknessM:number;backfillBulkingFactor:number;fittings:Array<{description:string;quantity:number;unit:string;unitRate?:number}>;equipment:Array<{description:string;quantity:number;unit:string;unitRate?:number}>;currency:string};
 export type BoqLine={item:string;description:string;unit:string;quantity:number;unitRate?:number;amount?:number;basis:string};
 export type IrrigationBoqResult={currency:string;lines:BoqLine[];subtotal?:number;totalPipeLengthM:number;excavationVolumeM3:number;beddingVolumeM3:number;backfillVolumeM3:number;warnings:string[]};
 const valid=(n:number)=>Number.isFinite(n)&&n>=0;
 export function calculateIrrigationBoq(input:IrrigationBoqInput):IrrigationBoqResult{
  if(!input.currency.trim())throw new Error('Specify the BOQ currency (for example KES).');
  if(!Array.isArray(input.pipeRuns)||!Array.isArray(input.fittings)||!Array.isArray(input.equipment))throw new Error('Pipe runs, fittings and equipment must be supplied as arrays.');
- for(const [k,v] of Object.entries({trenchWidthM:input.trenchWidthM,trenchDepthM:input.trenchDepthM,beddingThicknessM:input.beddingThicknessM,backfillBulkingFactor:input.backfillBulkingFactor??1}))
+ for(const [k,v] of Object.entries({trenchWidthM:input.trenchWidthM,trenchDepthM:input.trenchDepthM,beddingThicknessM:input.beddingThicknessM,backfillBulkingFactor:input.backfillBulkingFactor}))
   if(!valid(v))throw new RangeError(k+' must be finite and non-negative.');
  if(input.trenchWidthM<=0||input.trenchDepthM<=0||input.beddingThicknessM>input.trenchDepthM)throw new RangeError('Trench dimensions must be positive and bedding thickness cannot exceed trench depth.');
  const lines:BoqLine[]=[];let totalLength=0,subtotal=0,hasRates=true;
@@ -24,7 +24,7 @@ export function calculateIrrigationBoq(input:IrrigationBoqInput):IrrigationBoqRe
  });
  const excavation=totalLength*input.trenchWidthM*input.trenchDepthM;
  const bedding=totalLength*input.trenchWidthM*input.beddingThicknessM;
- const backfill=Math.max(0,excavation-bedding)* (input.backfillBulkingFactor??1);
+ const backfill=Math.max(0,excavation-bedding)* input.backfillBulkingFactor;
  add({item:'CIV-EXC',description:'Pipe trench excavation',unit:'m³',quantity:excavation,basis:'Total pipe length × stated trench width × stated depth.'});
  add({item:'CIV-BED',description:'Pipe bedding material',unit:'m³',quantity:bedding,basis:'Total pipe length × stated trench width × stated bedding thickness.'});
  add({item:'CIV-BF',description:'Indicative backfill volume',unit:'m³',quantity:backfill,basis:'Excavation less bedding × stated bulking factor; excludes pipe displacement and compaction design.'});
