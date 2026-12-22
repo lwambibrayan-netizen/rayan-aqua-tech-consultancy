@@ -326,7 +326,7 @@ export async function syncPendingLocalChanges(): Promise<{ synced: number; pendi
 
 async function downloadFile(path: string): Promise<{ blob: Blob; filename: string }> {
   const isDesktop = isDesktopRuntime();
-  const outputMatch = path.match(/^\\/api\\/projects\\/([^/]+)\\/gis-terrain\\/outputs\\/([^/]+)$/);
+  const outputMatch = path.match(/^\/api\/projects\/([^/]+)\/gis-terrain\/outputs\/([^/]+)$/);
   if (isDesktop && outputMatch && window.__TAURI__?.core?.invoke) {
     const sessionResult = supabase ? await supabase.auth.getSession().catch(() => null) : null;
     const userId = sessionResult?.data.session?.user.id ?? (await readOfflineIdentity())?.userId;
