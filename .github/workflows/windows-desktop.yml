@@ -193,4 +193,4 @@ jobs:
           name: rayanaqua-windows-x64-offline-package
           path: artifacts/RayanAqua-Windows-x64.zip
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 90
