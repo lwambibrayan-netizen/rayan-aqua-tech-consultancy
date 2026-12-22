@@ -282,7 +282,8 @@ async fn download_and_install_update(
     manifest_signature: String,
 ) -> Result<(), String> {
     let (_, manifest) = verify_signed_manifest_payload(&manifest_payload, &manifest_signature)?;
-    if manifest.get("productId").and_then(|value| value.as_str()) != Some("com.rayanaqua.desktop")
+    if manifest.get("available").and_then(|value| value.as_bool()) != Some(true)
+        || manifest.get("productId").and_then(|value| value.as_str()) != Some("com.rayanaqua.desktop")
         || manifest.get("platform").and_then(|value| value.as_str()) != Some("windows-x64")
         || manifest.get("artifactUrl").and_then(|value| value.as_str()) != Some(url.as_str())
         || manifest.get("sha256").and_then(|value| value.as_str()).map(|value| value.to_lowercase()) != Some(sha256.to_lowercase())
