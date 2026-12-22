@@ -1,4 +1,4 @@
-import {useMemo,useState} from 'react';
+import {useEffect,useMemo,useState} from 'react';
 import {Activity,CloudSun,FileText,Leaf,Play,ShieldCheck,TriangleAlert} from 'lucide-react';
 import {calculateIrrigationWorkflow,type IrrigationWorkflowResult} from './irrigation-workflow';
 import type {IrrigationWorkflowInput} from './irrigation-workflow';
@@ -12,7 +12,7 @@ const initial:Omit<IrrigationWorkflowInput,'crop'|'climate'|'rainfallRunoffIrrig
  equipment:{method:'other',designBasis:'User-supplied method; detailed equipment schedule pending.'},
 };
 const number=(v:string)=>v===''?0:Number(v);
-export default function IrrigationAdvancedEngineering({onSave}:{onSave?:(data:any)=>Promise<void>}) {
+export default function IrrigationAdvancedEngineering({onSave,initialData}:{onSave?:(data:any)=>Promise<void>;initialData?:any}) {
  const [cropName,setCropName]=useState('');const [region,setRegion]=useState('');const [source,setSource]=useState('');
  const [version,setVersion]=useState('');const [kcStart,setKcStart]=useState('');const [kcEnd,setKcEnd]=useState('');
  const [plantingDate,setPlantingDate]=useState(initial.plantingDate);
@@ -22,7 +22,7 @@ export default function IrrigationAdvancedEngineering({onSave}:{onSave?:(data:an
  const [rain,setRain]=useState('0');const [runoff,setRunoff]=useState('0');const [irrigation,setIrrigation]=useState('0');
  const [fc,setFc]=useState('30');const [wp,setWp]=useState('15');const [root,setRoot]=useState('0.6');
  const [depletion,setDepletion]=useState('0.5');const [efficiency,setEfficiency]=useState('0.9');
- const [result,setResult]=useState<IrrigationWorkflowResult|null>(null);const [error,setError]=useState('');
+ const [result,setResult]=useState<IrrigationWorkflowResult|null>(null);const [lastInput,setLastInput]=useState<IrrigationWorkflowInput|null>(null);const [error,setError]=useState('');
  const [saving,setSaving]=useState(false);const [imported,setImported]=useState<ImportedDailyRecord[]>([]);const [importWarnings,setImportWarnings]=useState<string[]>([]);
  const [equipmentMethod,setEquipmentMethod]=useState<'drip'|'sprinkler'|'other'>('other');
  const [emitterK,setEmitterK]=useState('');const [emitterX,setEmitterX]=useState('0.5');const [minPressure,setMinPressure]=useState('');const [maxPressure,setMaxPressure]=useState('');
@@ -32,6 +32,18 @@ export default function IrrigationAdvancedEngineering({onSave}:{onSave?:(data:an
  const [storageCapacity,setStorageCapacity]=useState('');const [initialStorage,setInitialStorage]=useState('');const [minimumStorage,setMinimumStorage]=useState('0');
  const [boqCurrency,setBoqCurrency]=useState('KES');const [boqPipeId,setBoqPipeId]=useState('MAIN-01');const [boqPipeDesc,setBoqPipeDesc]=useState('Irrigation mainline');const [boqMaterial,setBoqMaterial]=useState('HDPE PE100');const [boqDiameter,setBoqDiameter]=useState('110');const [boqLength,setBoqLength]=useState('');const [boqRate,setBoqRate]=useState('');
  const [trenchWidth,setTrenchWidth]=useState('0.6');const [trenchDepth,setTrenchDepth]=useState('1');const [bedding,setBedding]=useState('0.15');const [boqResult,setBoqResult]=useState<IrrigationBoqResult|null>(null);
+ useEffect(()=>{const saved=initialData;if(!saved)return;
+  if(saved.result)setResult(saved.result);if(saved.input)setLastInput(saved.input);if(saved.boq)setBoqResult(saved.boq);
+  const input=saved.input;if(input){
+   setPlantingDate(input.plantingDate);setCropName(input.crop.name);setRegion(input.crop.region);
+   setSource(input.crop.provenance.source);setVersion(input.crop.provenance.sourceVersion);
+   setKcStart(String(input.crop.stages[0]?.kc??''));setKcEnd(String(input.crop.stages[input.crop.stages.length-1]?.kc??''));
+   setFc(String(input.soil.fieldCapacityPct));setWp(String(input.soil.wiltingPointPct));setRoot(String(input.soil.rootDepthM));
+   setDepletion(String(input.soil.allowableDepletionFraction));setEfficiency(String(input.soil.applicationEfficiencyFraction));
+   if(input.climate.length===1){const d=input.climate[0];setDate(d.date);setTmin(String(d.tminC));setTmax(String(d.tmaxC));setRh(String(d.relativeHumidityMeanPct));setWind(String(d.windSpeed2mMs));setSolar(String(d.solarRadiationMjM2Day));setRa(String(d.extraterrestrialRadiationMjM2Day));setElevation(String(d.elevationM));}
+   if(input.pumping){setPumpFlow(String(input.pumping.flowM3h));setPumpTdh(String(input.pumping.totalDynamicHeadM));setPumpEff(String(input.pumping.pumpEfficiencyPct));setMotorEff(String(input.pumping.motorEfficiencyPct));setPumpHours(String(input.pumping.operatingHoursPerDay));}
+  }
+ },[initialData]);
  const canRun=useMemo(()=>{
   const common=Boolean(cropName.trim()&&region.trim()&&source.trim()&&version.trim()&&kcStart!==''&&kcEnd!=='');
   const climateReady=imported.length>0||(tmin!==''&&tmax!==''&&rh!==''&&wind!==''&&solar!==''&&ra!==''&&elevation!=='');
@@ -84,13 +96,13 @@ export default function IrrigationAdvancedEngineering({onSave}:{onSave?:(data:an
     if(storageCapacity===''||initialStorage==='')throw new Error('Enter usable storage capacity and initial storage for source reliability simulation.');
     input.source={days:imported.map(r=>r.source!),storage:{usableCapacityM3:number(storageCapacity),initialStorageM3:number(initialStorage),minimumOperatingStorageM3:number(minimumStorage)}};
    }
-   setResult(calculateIrrigationWorkflow(input));
+   setLastInput(input);setResult(calculateIrrigationWorkflow(input));
   }catch(e){setError(e instanceof Error?e.message:'The integrated calculation could not be completed.');}
  }
  async function save(){
   if(!result||!onSave)return;
   setSaving(true);setError('');
-  try{await onSave({schemaVersion:2,engine:'AquaIrrigation integrated workflow',result,boq:boqResult,updatedAt:new Date().toISOString()});}
+  try{await onSave({schemaVersion:2,engine:'AquaIrrigation integrated workflow',input:lastInput,result,boq:boqResult,updatedAt:new Date().toISOString()});}
   catch(e){setError(e instanceof Error?e.message:'Unable to save the engineering calculation.');}
   finally{setSaving(false);}
  }
