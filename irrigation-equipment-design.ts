@@ -150,3 +150,44 @@ export function designOpenChannel(input:OpenChannelDesignInput):OpenChannelDesig
  return {flowCapacityM3s:capacity,requiredFlowM3s:input.requiredFlowM3s,capacityPass,velocityMs:velocity,capacityVelocityMs:capacityVelocity,
   hydraulicRadiusM:hydraulicRadius,froudeNumber:froude,topWidthM:topWidth,freeboardM:input.freeboardM,velocityPass,warnings};
 }
+
+export type FurrowIrrigationInput={
+ furrowLengthM:number;furrowSpacingM:number;wettedWidthM:number;inflowLps:number;
+ advanceTimeMin:number;cutoffTimeMin:number;kostiakovCoefficientMmMinA:number;
+ kostiakovExponent:number;basicInfiltrationMmMin:number;targetNetDepthMm:number;
+};
+export type FurrowIrrigationResult={
+ meanOpportunityTimeMin:number;infiltrationDepthMm:number;grossApplicationDepthMm:number;
+ netInfiltrationDepthMm:number;applicationEfficiencyPct:number;appliedVolumeM3:number;
+ infiltratedVolumeM3:number;runoffVolumeM3:number;deepPercolationDepthMm:number;
+ targetDepthMet:boolean;warnings:string[];
+};
+/** Preliminary Kostiakov-Lewis furrow screening using a mean opportunity-time approximation. */
+export function designFurrowIrrigation(input:FurrowIrrigationInput):FurrowIrrigationResult{
+ requirePositive({furrowLengthM:input.furrowLengthM,furrowSpacingM:input.furrowSpacingM,wettedWidthM:input.wettedWidthM,
+  inflowLps:input.inflowLps,advanceTimeMin:input.advanceTimeMin,cutoffTimeMin:input.cutoffTimeMin,
+  kostiakovCoefficientMmMinA:input.kostiakovCoefficientMmMinA,kostiakovExponent:input.kostiakovExponent,
+  basicInfiltrationMmMin:input.basicInfiltrationMmMin,targetNetDepthMm:input.targetNetDepthMm});
+ if(input.kostiakovExponent>1)throw new RangeError('Kostiakov exponent must not exceed one.');
+ if(input.cutoffTimeMin<input.advanceTimeMin)throw new RangeError('Cutoff time cannot precede advance time.');
+ const opportunity=input.cutoffTimeMin-input.advanceTimeMin/2;
+ if(opportunity<=0)throw new RangeError('Mean opportunity time must be greater than zero.');
+ const infiltration=input.kostiakovCoefficientMmMinA*Math.pow(opportunity,input.kostiakovExponent)+input.basicInfiltrationMmMin*opportunity;
+ const fieldArea=input.furrowLengthM*input.furrowSpacingM;
+ const applied=input.inflowLps/1000*input.cutoffTimeMin*60;
+ const infiltrated=infiltration/1000*input.wettedWidthM*input.furrowLengthM;
+ const netDepth=infiltrated/fieldArea*1000;
+ const grossDepth=applied/fieldArea*1000;
+ const efficiency=applied>0?Math.min(100,infiltrated/applied*100):0;
+ const runoff=Math.max(0,applied-infiltrated);
+ const warnings:string[]=[];
+ if(input.wettedWidthM>input.furrowSpacingM)warnings.push('Wetted width exceeds furrow spacing; confirm overlap and field geometry.');
+ if(input.advanceTimeMin/input.cutoffTimeMin>.5)warnings.push('Advance time is a large fraction of cutoff time; evaluate distribution uniformity along the furrow.');
+ if(netDepth<input.targetNetDepthMm)warnings.push('Estimated infiltrated depth is below the target net depth.');
+ if(runoff>0)warnings.push('The simplified volume balance indicates potential tailwater/runoff; assess reuse or runoff control.');
+ warnings.push('Mean opportunity-time approximation only. Calibrate Kostiakov-Lewis parameters from field advance/recession tests; verify furrow shape, infiltration variability, slope, inflow control and tailwater.');
+ return {meanOpportunityTimeMin:opportunity,infiltrationDepthMm:infiltration,grossApplicationDepthMm:grossDepth,
+  netInfiltrationDepthMm:netDepth,applicationEfficiencyPct:efficiency,appliedVolumeM3:applied,
+  infiltratedVolumeM3:infiltrated,runoffVolumeM3:runoff,deepPercolationDepthMm:Math.max(0,netDepth-input.targetNetDepthMm),
+  targetDepthMet:netDepth>=input.targetNetDepthMm,warnings};
+}
