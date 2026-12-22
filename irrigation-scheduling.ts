@@ -25,7 +25,7 @@ export function buildIrrigationSchedule(input:IrrigationScheduleInput):Irrigatio
   seen.add(d.date);previous=d.date;
   depletion=Math.max(0,depletion-(d.rainfallMm-(d.runoffMm??0)));
   if(depletion>=raw){
-   const before=depletion,net=Math.max(0,before-target),gross=net/input.applicationEfficiencyFraction,volume=gross*10*(input.fieldAreaHa??1);
+   const before=depletion,net=Math.max(0,before-target),gross=net/(input.applicationEfficiencyFraction*(1-leachingFraction)),volume=gross*10*(input.fieldAreaHa??1);
    events.push({date:d.date,depletionBeforeIrrigationMm:before,readilyAvailableWaterMm:raw,netRefillDepthMm:net,grossApplicationDepthMm:gross,grossVolumeM3:volume,projectedStressRisk:before>taw});
    depletion=target;totalGross+=volume;totalNet+=net;
   }else without++;
