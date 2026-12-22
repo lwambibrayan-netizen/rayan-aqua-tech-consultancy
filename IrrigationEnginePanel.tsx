@@ -67,7 +67,8 @@ export default function IrrigationEnginePanel({projectId,projectTitle,initialDat
  }
  function buildCurrentHydraulicExchange():HydraulicDemandExchange{
   if(!zones.length)throw new Error('Add at least one irrigation zone before creating EPANET demands.');
-  if(!hydraulicHours.trim()||!hydraulicPeak.trim())throw new Error('Enter operating hours and a project peak factor before creating EPANET demands.');
+  if(!hydraulicPeak.trim())throw new Error('Enter a project peak factor before creating EPANET demands.');
+  if(!hydraulicHours.trim()&&!valveSchedule)throw new Error('Enter a common operating window or build a valve schedule with per-zone runtimes before creating EPANET demands.');
   let totalArea=inputs.areaHa,totalVolume=result.grossDailyVolumeM3,sourceBasis='quick-design daily estimate';
   if(advancedWorkflowResult){
    if(!selectedScheduleEvent)throw new Error('The advanced irrigation schedule contains no refill event. Extend the daily climate series or review the soil-water starting condition; no EPANET irrigation demand has been generated.');
@@ -80,9 +81,17 @@ export default function IrrigationEnginePanel({projectId,projectTitle,initialDat
   const zoneArea=zones.reduce((sum,z)=>sum+Number(z.areaHa||0),0);
   if(zoneArea>totalArea+Math.max(.001,totalArea*.001))
    throw new Error('The sum of mapped irrigation-zone areas exceeds the active field area. Correct the zone register or field boundary before exporting demands.');
-  const demand=advancedWorkflowResult
-   ?buildScheduledZoneDemands(zones.map(z=>({zoneId:z.id,zoneName:z.name,areaHa:Number(z.areaHa)})),selectedScheduleEvent,totalArea,Number(hydraulicHours))
-   :zones.map(z=>({zoneId:z.id,zoneName:z.name,dailyVolumeM3:totalVolume*Number(z.areaHa)/totalArea,operatingHoursPerDay:Number(hydraulicHours)}));
+  let demand;
+  if(advancedWorkflowResult&&valveSchedule){
+   if(valveSchedule.eventDate!==selectedScheduleEvent.date)throw new Error('The saved valve schedule belongs to a different refill event. Rebuild it for the selected event.');
+   if(!valveSchedule.windowPass||valveSchedule.pumpCapacityPass===false)throw new Error('Valve schedule failed its operating-window or pump-capacity check; correct the schedule before EPANET export.');
+   const hoursByZone=Object.fromEntries(valveSchedule.rows.map(row=>[row.zoneId,row.runtimeHours]));
+   demand=buildScheduledZoneDemands(zones.map(z=>({zoneId:z.id,zoneName:z.name,areaHa:Number(z.areaHa)})),selectedScheduleEvent,totalArea,undefined,hoursByZone);
+  }else if(advancedWorkflowResult){
+   demand=buildScheduledZoneDemands(zones.map(z=>({zoneId:z.id,zoneName:z.name,areaHa:Number(z.areaHa)})),selectedScheduleEvent,totalArea,Number(hydraulicHours));
+  }else{
+   demand=zones.map(z=>({zoneId:z.id,zoneName:z.name,dailyVolumeM3:totalVolume*Number(z.areaHa)/totalArea,operatingHoursPerDay:Number(hydraulicHours)}));
+  }
   const exchange=buildHydraulicDemandExchange(demand,hydraulicMapping,Number(hydraulicPeak));
   if(exchange.unmappedZoneIds.length)throw new Error('Map all irrigation zones before exporting. Unmapped: '+exchange.unmappedZoneIds.join(', '));
   const nodeIds=new Set((hydraulicNetwork?.nodes||[]).map((n:any)=>n.id));
@@ -91,6 +100,8 @@ export default function IrrigationEnginePanel({projectId,projectTitle,initialDat
   exchange.basis={kind:advancedWorkflowResult?'advanced-schedule-event':'quick-calculator',...(advancedWorkflowResult?{eventDate:selectedScheduleEvent.date}:{}),grossVolumeM3:totalVolume,fieldAreaHa:totalArea,sourceDescription:sourceBasis};
   if(zoneArea<totalArea-Math.max(.001,totalArea*.001))exchange.warnings.push('Mapped irrigation zones cover '+zoneArea.toFixed(3)+' ha of '+totalArea.toFixed(3)+' ha; the uncovered field area is excluded from this EPANET exchange.');
   exchange.warnings.push('Demand volume basis: '+sourceBasis+'. Verify the irrigation event operating window and simultaneous zone operation against the final valve schedule.');
+  if(valveSchedule)exchange.warnings.push('EPANET demand operating hours use the calculated per-zone valve runtime schedule.');
+
   return exchange;
  }
  const set=(key:keyof IrrigationInputs,value:number)=>setInputs(p=>({...p,[key]:value}));
