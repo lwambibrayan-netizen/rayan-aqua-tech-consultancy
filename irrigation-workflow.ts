@@ -45,7 +45,7 @@ export type IrrigationWorkflowResult={
   soilSource:string;soilSampleDate:string;soilSampleDepthM:number;soilStatus:IrrigationEvidenceStatus;equipmentBasis:string};
 };
 function parseDateOnly(value:string,label:string):number {
- if(typeof value!=='string'||!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) throw new Error(label+' must use YYYY-MM-DD format.');
+ if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new Error(label+' must use YYYY-MM-DD format.');
  const timestamp=Date.parse(value+'T00:00:00Z');
  if(!Number.isFinite(timestamp)||new Date(timestamp).toISOString().slice(0,10)!==value) throw new Error(label+' is not a real calendar date.');
  return timestamp;
