@@ -102,3 +102,7 @@ The Windows QGIS prefix is the conda environment's `Library` directory, with Pyt
 
 ## Offline engineering maps
 A shared coordinate-labelled Leaflet grid layer is used by AquaGIS and AquaIrrigation whenever the device reports no network connection. Imported project geometry remains visible over the grid. Satellite/street imagery is not represented as available offline; users can use locally imported GeoTIFF imagery or terrain rasters instead.
+
+
+## WebView2 offline dependency
+The Windows package includes Microsoft's x64 Evergreen Standalone WebView2 Runtime installer. The initial installer verifies Microsoft's Authenticode signature and runs the standalone installer silently only when no WebView2 runtime is detected. This avoids relying on an internet bootstrapper during first installation. The shared Evergreen runtime is not removed during RayanAqua uninstall because other Windows applications may use it.
