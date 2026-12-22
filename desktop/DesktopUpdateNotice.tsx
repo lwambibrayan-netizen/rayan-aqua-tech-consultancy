@@ -59,7 +59,11 @@ export default function DesktopUpdateNotice() {
   useEffect(() => {
     void checkForUpdates();
     window.addEventListener('online', checkForUpdates);
-    return () => window.removeEventListener('online', checkForUpdates);
+    const interval = window.setInterval(() => { void checkForUpdates(); }, 60 * 60 * 1000);
+    return () => {
+      window.removeEventListener('online', checkForUpdates);
+      window.clearInterval(interval);
+    };
   }, [checkForUpdates]);
 
   async function installUpdate() {
