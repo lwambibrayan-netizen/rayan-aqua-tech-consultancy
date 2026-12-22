@@ -30,7 +30,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
 
       - name: Set up stable Rust
         uses: dtolnay/rust-toolchain@stable
@@ -42,6 +41,9 @@ jobs:
 
       - name: Typecheck frontend
         run: npm run typecheck
+
+      - name: Run existing application tests
+        run: npm test
 
       - name: Build Tauri desktop executable
         run: npm run desktop:build
