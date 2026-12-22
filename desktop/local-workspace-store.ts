@@ -351,3 +351,10 @@ export async function listPendingLocalMutations(userId: string): Promise<Pending
 export async function removePendingLocalMutation(id: number): Promise<void> {
   await withStore<undefined>(OUTBOX, 'readwrite', store => store.delete(id));
 }
+
+export async function assertLocalProjectWriteAccess(userId: string, projectId: string): Promise<void> {
+  const projects = await readLocalRecord<LocalProject[]>(keyFor(userId, 'projects', 'all')) ?? [];
+  const project = projects.find(item => item.id === projectId);
+  if (!project) throw new Error('Open this project online once before using its local GIS workspace.');
+  if (project.accessRole === 'viewer') throw new Error('View-only project members cannot run GIS editing operations.');
+}
