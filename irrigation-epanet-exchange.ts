@@ -6,7 +6,7 @@
  */
 export type IrrigationZoneDemand={zoneId:string;zoneName:string;dailyVolumeM3:number;operatingHoursPerDay:number;priority?:number};
 export type HydraulicNodeDemand={nodeId:string;zoneId:string;zoneName:string;dailyVolumeM3:number;operatingHoursPerDay:number;averageFlowLps:number;peakFlowLps:number};
-export type HydraulicDemandExchange={schemaVersion:1;source:'AquaIrrigation';target:'AquaEPANET';units:'L/s';demands:HydraulicNodeDemand[];unmappedZoneIds:string[];warnings:string[]};
+export type HydraulicDemandExchange={schemaVersion:1;source:'AquaIrrigation';target:'AquaEPANET';units:'L/s';demands:HydraulicNodeDemand[];unmappedZoneIds:string[];warnings:string[];basis?:{kind:'advanced-schedule-event'|'quick-calculator';eventDate?:string;grossVolumeM3:number;fieldAreaHa:number;sourceDescription:string}};
 export function buildHydraulicDemandExchange(zones:IrrigationZoneDemand[],mapping:Record<string,string>,peakFactor=1):HydraulicDemandExchange{
  if(!Array.isArray(zones))throw new Error('Irrigation zones must be supplied as an array.');
  if(!Number.isFinite(peakFactor)||peakFactor<1)throw new RangeError('Irrigation peak factor must be at least 1.');
