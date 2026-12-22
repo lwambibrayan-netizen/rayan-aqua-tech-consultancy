@@ -295,6 +295,14 @@ button:disabled {
   background: #5ac5a0;
   box-shadow: 0 0 0 3px rgba(90, 197, 160, 0.13);
 }
+.offline-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #d39a4a;
+  box-shadow: 0 0 0 3px rgba(211, 154, 74, 0.14);
+}
 .nav-caption {
   display: block;
   padding: 0 11px 10px;
