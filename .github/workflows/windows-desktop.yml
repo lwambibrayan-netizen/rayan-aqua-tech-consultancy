@@ -170,6 +170,9 @@ jobs:
           Get-ChildItem "src-tauri/target/release" -Filter "*.dll" -File -ErrorAction SilentlyContinue | Copy-Item -Destination $package -Force
           Copy-Item "src-tauri/resources/gis-runtime" (Join-Path $package "gis-runtime") -Recurse -Force
           Copy-Item "artifacts/MicrosoftEdgeWebView2RuntimeInstallerX64.exe" (Join-Path $package "MicrosoftEdgeWebView2RuntimeInstallerX64.exe") -Force
+          $vcRuntime = Get-ChildItem "src-tauri/resources/gis-runtime/Library/bin" -File | Where-Object { $_.Name -match "^(vcruntime|msvcp|concrt)\\d.*\\.dll$" }
+          if (-not ($vcRuntime | Where-Object { $_.Name -ieq "vcruntime140.dll" })) { throw "The bundled Visual C++ runtime is missing vcruntime140.dll." }
+          $vcRuntime | Copy-Item -Destination $package -Force
           Copy-Item "desktop/install/install.ps1" (Join-Path $package "install.ps1") -Force
           Copy-Item "desktop/install/uninstall.ps1" (Join-Path $package "uninstall.ps1") -Force
           Copy-Item "desktop/install/backup-local-data.ps1" (Join-Path $package "backup-local-data.ps1") -Force
