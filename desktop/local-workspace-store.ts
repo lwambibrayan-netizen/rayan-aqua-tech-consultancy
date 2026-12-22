@@ -289,6 +289,20 @@ export type LocalWorkspaceBackup = {
   checksum: string;
 };
 
+export function assertBackupAccountScope(
+  records: Array<{ key: string }>,
+  pendingMutations: Array<{ userId: string }>,
+  expectedUserId: string,
+): void {
+  const prefix = `${expectedUserId}:`;
+  if (records.some(record => !record || typeof record.key !== 'string' || !record.key.startsWith(prefix))) {
+    throw new Error('The backup contains local records belonging to a different account. No local data was changed.');
+  }
+  if (pendingMutations.some(entry => !entry || entry.userId !== expectedUserId)) {
+    throw new Error('The backup contains pending changes belonging to a different account. No local data was changed.');
+  }
+}
+
 async function sha256(value: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
@@ -335,6 +349,7 @@ export async function restoreLocalWorkspaceBackup(
   if (!Array.isArray(backup.records) || !Array.isArray(backup.pendingMutations)) {
     throw new Error('The backup is missing required workspace data.');
   }
+  assertBackupAccountScope(backup.records, backup.pendingMutations, expectedUserId);
 
   const [currentRecords, currentMutations] = await Promise.all([
     withStore<StoredRecord[]>(RECORDS, 'readonly', store => store.getAll()),
