@@ -93,12 +93,22 @@ jobs:
           VITE_API_BASE_URL: https://rayan-aqua-tech-consultancy-git-feature-epa-e17488-mshahara-now.vercel.app
         run: npm run desktop:build
 
+      - name: Assemble portable offline install package
+        shell: pwsh
+        run: |
+          $package = Join-Path $env:GITHUB_WORKSPACE "artifacts/RayanAqua-Windows-x64"
+          New-Item -ItemType Directory -Path $package -Force | Out-Null
+          Copy-Item "src-tauri/target/release/rayanaqua-desktop.exe" (Join-Path $package "rayanaqua-desktop.exe") -Force
+          Copy-Item "src-tauri/resources/gis-runtime" (Join-Path $package "gis-runtime") -Recurse -Force
+          Copy-Item "desktop/install/install.ps1" (Join-Path $package "install.ps1") -Force
+          Copy-Item "desktop/install/uninstall.ps1" (Join-Path $package "uninstall.ps1") -Force
+          $readme = @("RayanAqua Windows x64 offline package", "1. Extract this entire folder.", "2. Keep rayanaqua-desktop.exe and the gis-runtime folder together.", "3. Run install.ps1 with PowerShell.", "4. The installer creates a per-user desktop shortcut.", "Local projects and GIS data are stored separately and are preserved by app updates and uninstall.")
+          $readme | Set-Content (Join-Path $package "README-FIRST.txt") -Encoding UTF8
+
       - name: Upload complete offline Windows package
         uses: actions/upload-artifact@v4
         with:
           name: rayanaqua-windows-x64-offline-package
-          path: |
-            src-tauri/target/release/rayanaqua-desktop.exe
-            src-tauri/resources/gis-runtime/**
+          path: artifacts/RayanAqua-Windows-x64/**
           if-no-files-found: error
           retention-days: 7
