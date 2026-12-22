@@ -72,7 +72,7 @@ export function irrigationWorkflowCsv(result:IrrigationWorkflowResult,projectNam
   rows.push([],['Solar pump system sizing'],['PV array capacity (kWp)',result.solar.pvArrayCapacityKwp],
    ['Inverter output rating (kW)',result.solar.inverterOutputRatingKw],
    ['Battery nominal capacity (kWh)',result.solar.batteryNominalCapacityKwh],
-   ['Daily solar generation target (kWh)',result.solar.dailySolarGenerationTargetKwh],
+   ['Daily solar generation target (kWh)',result.solar.dailySolarGenerationTargetKwh],['Grid energy contribution (kWh/day)',result.solar.gridEnergyKwhPerDay],
    ...result.solar.warnings.map(w=>['Solar design warning',w]));
  }
  if(result.evidence.sourceName){
