@@ -63,4 +63,4 @@ export function parseIrrigationClimateCsv(csv:string):ClimateImportResult {
 export const IRRIGATION_CLIMATE_CSV_TEMPLATE=required.join(',')+'\n2026-06-01,18,30,55,2,20,35,100,0,0,0';
 
 /** Extended template for projects with daily source, environmental reserve and committed-demand records. Replace every sample value with verified project data before import. */
-export const IRRIGATION_SOURCE_CLIMATE_CSV_TEMPLATE=[...required,...sourceColumns].join(',')+'\n2026-06-01,18,30,55,2,20,35,100,0,0,0,100,10,50,5';
+export const IRRIGATION_SOURCE_CLIMATE_CSV_TEMPLATE=[...required,...sourceColumns].join(',')+'\n'+Array(required.length+sourceColumns.length).fill('').join(',');
