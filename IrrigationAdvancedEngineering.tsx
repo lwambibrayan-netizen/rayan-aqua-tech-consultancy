@@ -74,7 +74,7 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
   const dripReady=equipmentMethod!=='drip'||[emitterK,emitterX,minPressure,maxPressure,emittersPerPlant,plantSpacing,lateralLength,lateralFlow].every(v=>v!=='');
   const sprinklerReady=equipmentMethod!=='sprinkler'||[sprinklerFlow,sprinklerSpacing,lateralSpacing,infiltration,setHours].every(v=>v!=='');
   return common&&climateReady&&evidenceReady&&dripReady&&sprinklerReady;
- },[cropName,region,source,version,kcStart,kcMid,kcEnd,initialDays,developmentDays,midDays,lateDays,tmin,tmax,rh,wind,solar,ra,elevation,imported.length,equipmentMethod,emitterK,emitterX,minPressure,maxPressure,emittersPerPlant,plantSpacing,lateralLength,lateralFlow,sprinklerFlow,sprinklerSpacing,lateralSpacing,infiltration,setHours,climateSource,climateStation,climateVersion,soilSource,soilSampleDate,soilSampleDepth,initialDepletion]);
+ },[cropName,region,source,version,kcStart,kcMid,kcEnd,initialDays,developmentDays,midDays,lateDays,tmin,tmax,rh,wind,solar,ra,elevation,imported.length,equipmentMethod,emitterK,emitterX,minPressure,maxPressure,emittersPerPlant,plantSpacing,lateralLength,lateralFlow,sprinklerFlow,sprinklerSpacing,lateralSpacing,infiltration,setHours,climateSource,climateStation,climateVersion,climateStatus,soilSource,soilSampleDate,soilSampleDepth,soilStatus,initialDepletion]);
  function downloadBoq(){
   if(!boqResult)return;
   const rows=[['Item','Description','Unit','Quantity','Unit rate','Amount','Basis'],...boqResult.lines.map(x=>[x.item,x.description,x.unit,x.quantity,x.unitRate??'',x.amount??(x.unitRate===undefined?'':x.unitRate*x.quantity),x.basis])];
