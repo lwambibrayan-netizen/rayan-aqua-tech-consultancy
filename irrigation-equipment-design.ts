@@ -121,7 +121,7 @@ export type OpenChannelDesignInput={
  bedSlopeFraction:number;manningN:number;freeboardM:number;maximumVelocityMs:number;
 };
 export type OpenChannelDesignResult={
- flowCapacityM3s:number;requiredFlowM3s:number;capacityPass:boolean;velocityMs:number;
+ flowCapacityM3s:number;requiredFlowM3s:number;capacityPass:boolean;velocityMs:number;capacityVelocityMs:number;
  hydraulicRadiusM:number;froudeNumber:number;topWidthM:number;freeboardM:number;
  velocityPass:boolean;warnings:string[];
 };
@@ -136,7 +136,8 @@ export function designOpenChannel(input:OpenChannelDesignInput):OpenChannelDesig
  const wettedPerimeter=b+2*y*Math.sqrt(1+z*z);
  const hydraulicRadius=area/wettedPerimeter;
  const capacity=(1/input.manningN)*area*Math.pow(hydraulicRadius,2/3)*Math.sqrt(input.bedSlopeFraction);
- const velocity=capacity/area;
+ const capacityVelocity=capacity/area;
+ const velocity=input.requiredFlowM3s/area;
  const hydraulicDepth=area/topWidth;
  const froude=velocity/Math.sqrt(9.80665*hydraulicDepth);
  const capacityPass=capacity>=input.requiredFlowM3s;
@@ -146,6 +147,6 @@ export function designOpenChannel(input:OpenChannelDesignInput):OpenChannelDesig
  if(!velocityPass)warnings.push('Calculated mean canal velocity exceeds the entered project maximum; assess erosion, lining and energy dissipation.');
  if(froude>=1)warnings.push('Flow is supercritical at the calculated section; assess transitions, drops and energy dissipation.');
  warnings.push('Confirm Manning roughness, lining condition, sediment transport, freeboard criteria, bends, transitions, seepage and flood routing with project standards.');
- return {flowCapacityM3s:capacity,requiredFlowM3s:input.requiredFlowM3s,capacityPass,velocityMs:velocity,
+ return {flowCapacityM3s:capacity,requiredFlowM3s:input.requiredFlowM3s,capacityPass,velocityMs:velocity,capacityVelocityMs:capacityVelocity,
   hydraulicRadiusM:hydraulicRadius,froudeNumber:froude,topWidthM:topWidth,freeboardM:input.freeboardM,velocityPass,warnings};
 }
