@@ -2,7 +2,7 @@
  * Trigger-based irrigation scheduling from a daily FAO-56 ETc series.
  * This is a root-zone refill schedule, not a pump/network timetable.
  */
-export type IrrigationScheduleInput={days:Array<{date:string;etcMm:number;rainfallMm:number;runoffMm?:number}>;fieldCapacityPct:number;wiltingPointPct:number;rootDepthM:number;allowableDepletionFraction:number;applicationEfficiencyFraction:number;targetRefillFraction?:number;fieldAreaHa?:number;initialDepletionMm?:number};
+export type IrrigationScheduleInput={days:Array<{date:string;etcMm:number;rainfallMm:number;runoffMm?:number}>;fieldCapacityPct:number;wiltingPointPct:number;rootDepthM:number;allowableDepletionFraction:number;applicationEfficiencyFraction:number;targetRefillFraction?:number;fieldAreaHa?:number;initialDepletionMm?:number;leachingRequirementFraction?:number};
 export type IrrigationScheduleEvent={date:string;depletionBeforeIrrigationMm:number;readilyAvailableWaterMm:number;netRefillDepthMm:number;grossApplicationDepthMm:number;grossVolumeM3:number;projectedStressRisk:boolean};
 export type IrrigationScheduleResult={events:IrrigationScheduleEvent[];totalGrossVolumeM3:number;totalNetDepthMm:number;daysWithoutEvent:number;warnings:string[]};
 export function buildIrrigationSchedule(input:IrrigationScheduleInput):IrrigationScheduleResult{
@@ -15,6 +15,8 @@ export function buildIrrigationSchedule(input:IrrigationScheduleInput):Irrigatio
  const taw=(input.fieldCapacityPct-input.wiltingPointPct)/100*1000*input.rootDepthM,raw=taw*input.allowableDepletionFraction,target=taw*(input.targetRefillFraction??0.1);
  const initialDepletion=input.initialDepletionMm??0;
  if(!finite(initialDepletion)||initialDepletion<0||initialDepletion>taw)throw new RangeError('Initial depletion must be between zero and total available root-zone water.');
+ const leachingFraction=input.leachingRequirementFraction??0;
+ if(!finite(leachingFraction)||leachingFraction<0||leachingFraction>=1)throw new RangeError('Leaching requirement fraction must be between zero and one.');
  let depletion=initialDepletion,totalGross=0,totalNet=0,without=0;const events:IrrigationScheduleEvent[]=[];
  const seen=new Set<string>();let previous='';
  for(const [i,d] of input.days.entries()){
