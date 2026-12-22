@@ -155,7 +155,7 @@ export function calculateIrrigationWorkflow(input:IrrigationWorkflowInput):Irrig
  if(waterQuality){checks.push(...waterQuality.exceedances,...waterQuality.warnings);}
  checks.push(...schedule.warnings);
  checks.push('Verify crop profile, weather station representativeness, soil sampling depth, infiltration, water rights and equipment manufacturer data before issue for construction.');
- return {cropEt,soilWater,schedule,equipment,source,pumping,waterQuality,designChecks:checks,
+ return {cropEt,soilWater,schedule,equipment,source,pumping,solar,waterQuality,designChecks:checks,
   evidence:{cropStatus:input.crop.provenance.status,cropSource:input.crop.provenance.source,
    cropSourceVersion:input.crop.provenance.sourceVersion,climateRecordCount:input.climate.length,
    climateSource:input.climateEvidence.source,climateStation:input.climateEvidence.station,
