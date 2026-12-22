@@ -167,9 +167,9 @@ async function findLeastCostRoute(start: number[], end: number[], obstacles: Fea
   return {coordinates:path,cost:dist[target],length_m:path.slice(1).reduce((sum,p,i)=>sum+Math.hypot((p[0]-path[i][0])*111320*latScale,(p[1]-path[i][1])*111320),0),maxSlope_percent:maxSlope};
 }
 
-export default function GisEnginePanel({ projectId, projectTitle, initialData, hydraulicNetwork, hydraulicSimulation, hydraulicVersion = 0, onSave, onSendToEpanet }: {
+export default function GisEnginePanel({ projectId, projectTitle, initialData, hydraulicNetwork, hydraulicSimulation, hydraulicVersion = 0, onSave, onSendToEpanet, onTerrainResultsChange }: {
   projectId: string; projectTitle?: string; initialData?: any; hydraulicNetwork?: any; hydraulicSimulation?: any; hydraulicVersion?: number;
-  onSave: (data: any) => void | Promise<void>; onSendToEpanet?: (features: any[], metadata?: any) => void;
+  onSave: (data: any) => void | Promise<void>; onSendToEpanet?: (features: any[], metadata?: any) => void; onTerrainResultsChange?: (results:any)=>void;
 }) {
   const [features, setFeatures] = useState<Feature[]>([]);
   const [rasterLayers, setRasterLayers] = useState<any[]>([]);
@@ -196,7 +196,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
   const [wfsBusy, setWfsBusy] = useState(false);
   const [elevationBusy, setElevationBusy] = useState(false);
   const [terrainBusy, setTerrainBusy] = useState(false);
-  const [terrainResults, setTerrainResults] = useState<any>(null);
+  const [terrainResults, setTerrainResults] = useState<any>(initialData?.terrainResults??null);
   const [savedTerrainOutputs, setSavedTerrainOutputs] = useState<any[]>([]);
   const [terrainOutputsAvailable, setTerrainOutputsAvailable] = useState(false);
   const [terrainServiceStatus, setTerrainServiceStatus] = useState<any>(null);
@@ -387,7 +387,8 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
     try {
       const response = await api.post('/api/projects/' + projectId + '/gis-terrain/' + operation, payload);
       const result = response.data as any;
-      setTerrainResults({ operation, ...result, generatedAt: new Date().toISOString() });
+      const completeResult={ operation, ...result, generatedAt: new Date().toISOString() };
+      setTerrainResults(completeResult);onTerrainResultsChange?.(completeResult);
       if (result.contours?.features?.length) setFeatures(rows => [...rows, ...fromGeoJSON(result.contours)]);
       setMessage('PyQGIS processing completed using ' + (result.dem?.source || 'terrain service') + '. Verify terrain resolution and survey data before design use.');
       await refreshSavedTerrainOutputs();
@@ -803,7 +804,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
     setMessage('Exported GIS features and attributes as KMZ in WGS 84.');
   }
   function draftData() {
-    return { format: 'GeoJSON', crs: 'OGC:CRS84 (longitude, latitude)', featureCollection: { type: 'FeatureCollection', features: features.map(featureToGeoJSON) }, rasterLayers, epanetMetadata: draftMetadata || (hydraulicNetwork ? { settings: hydraulicNetwork.settings, inpExtras: hydraulicNetwork.inpExtras } : undefined), syncBaseHydraulicVersion: hydraulicVersion, savedAt: new Date().toISOString() };
+    return { format: 'GeoJSON', crs: 'OGC:CRS84 (longitude, latitude)', featureCollection: { type: 'FeatureCollection', features: features.map(featureToGeoJSON) }, rasterLayers, terrainResults, epanetMetadata: draftMetadata || (hydraulicNetwork ? { settings: hydraulicNetwork.settings, inpExtras: hydraulicNetwork.inpExtras } : undefined), syncBaseHydraulicVersion: hydraulicVersion, savedAt: new Date().toISOString() };
   }
   async function loadCloudDraftData(draft: any) {
     if (draft.localOnly || draft.localBackup || draft.storageMode !== 'chunked') return draft.data;
@@ -919,6 +920,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
       setFeatures(fromGeoJSON(latestData));
       setRasterLayers(Array.isArray(latestData?.rasterLayers) ? latestData.rasterLayers : []);
       setDraftMetadata(latestData?.epanetMetadata || null);
+      setTerrainResults(latestData?.terrainResults??null);onTerrainResultsChange?.(latestData?.terrainResults??null);
       lastSavedDataRef.current = JSON.stringify(latestData);
       setSelectedId(''); setPendingLine([]); setPendingPolygon([]);
       setMessage(latest.localBackup ? 'Opened the newer local backup for: ' + latest.name : 'Opened saved draft: ' + latest.name);
