@@ -1,0 +1,56 @@
+import {describe,expect,it} from 'vitest';
+import {calculateIrrigationWorkflow} from '../irrigation-workflow';
+import {measureWgs84FieldGeometry} from '../irrigation-gis-spatial';
+import {buildIrrigationCadPipe,extractIrrigationPipeRuns} from '../irrigation-cad-bridge';
+import {calculateIrrigationBoq} from '../irrigation-boq';
+import {buildHydraulicDemandExchange,buildScheduledZoneDemands,applyHydraulicDemandExchange} from '../irrigation-epanet-exchange';
+
+describe('AquaIrrigation integrated engineering acceptance',()=>{
+ it('carries evidence-backed crop, climate, soil, source, water-quality, pump and solar data through GIS, CAD, BOQ and EPANET',()=>{
+  const workflow=calculateIrrigationWorkflow({
+   crop:{name:'Acceptance crop',region:'Test agroecological zone',stages:[
+    {day:0,kc:.4,label:'Initial'},{day:20,kc:.4,label:'Initial end'},
+    {day:50,kc:1.1,label:'Mid-season start'},{day:90,kc:1.1,label:'Mid-season end'},
+    {day:120,kc:.7,label:'Late-season end'}],
+    provenance:{source:'Acceptance fixture reference',sourceVersion:'1.0',status:'provisional',confidence:'medium',retrievedAt:'2026-12-22T00:00:00.000Z'}},
+   climateEvidence:{source:'Acceptance weather dataset',station:'TEST-01',datasetVersion:'1.0',status:'provisional'},
+   soilEvidence:{source:'Acceptance soil laboratory report',sampleDate:'2026-05-01',sampleDepthM:.6,status:'provisional'},
+   plantingDate:'2026-06-01',fieldAreaHa:2,fieldAreaBasis:'Acceptance surveyed field polygon',targetRefillFraction:.1,
+   terrainEvidence:{routeId:'R-01',routeName:'Irrigation main route',demSource:'Acceptance DEM',resolutionM:10,crs:'EPSG:32737',startElevationM:100,endElevationM:110,minimumElevationM:99,maximumElevationM:112,totalAscentM:12,totalDescentM:2,profileSampleCount:10,routeLengthM:500},
+   climate:[
+    {date:'2026-06-01',tminC:18,tmaxC:30,relativeHumidityMeanPct:55,windSpeed2mMs:2,solarRadiationMjM2Day:20,extraterrestrialRadiationMjM2Day:35,elevationM:100},
+    {date:'2026-06-02',tminC:19,tmaxC:31,relativeHumidityMeanPct:50,windSpeed2mMs:2,solarRadiationMjM2Day:21,extraterrestrialRadiationMjM2Day:35,elevationM:100}],
+   soil:{fieldCapacityPct:30,wiltingPointPct:15,rootDepthM:.6,allowableDepletionFraction:.5,applicationEfficiencyFraction:.9,initialDepletionMm:50},
+   rainfallRunoffIrrigation:[{day:'2026-06-01',rainfallMm:0,runoffMm:0,irrigationGrossMm:0},{day:'2026-06-02',rainfallMm:0,runoffMm:0,irrigationGrossMm:0}],
+   equipment:{method:'drip',input:{emitterCoefficientLphBarX:2,pressureExponent:.5,minimumEmitterPressureBar:1,maximumEmitterPressureBar:1.5,emittersPerPlant:2,plantSpacingM:1,lateralLengthM:50,lateralFlowLps:1,targetEmissionUniformityPct:85}},
+   source:{days:[{day:'2026-06-01',availableSupplyM3:300,environmentalReserveM3:20,irrigationDemandM3:100},{day:'2026-06-02',availableSupplyM3:300,environmentalReserveM3:20,irrigationDemandM3:100}],storage:{usableCapacityM3:1000,initialStorageM3:500,minimumOperatingStorageM3:50}},
+   sourceEvidence:{sourceName:'Acceptance borehole BH-01',assessmentReference:'Pumping test PT-01',assessmentDate:'2026-05-01',status:'provisional'},
+   pumping:{flowM3h:36,totalDynamicHeadM:30,pumpEfficiencyPct:75,motorEfficiencyPct:90,operatingHoursPerDay:8,npshAvailableM:8,npshRequiredM:5,minimumNpshMarginM:2},
+   solarDesign:{peakSunHoursPerDay:5,pvPerformanceRatio:.78,inverterEfficiencyPct:92,designReserveFraction:.15,batteryAutonomyDays:1,batteryDepthOfDischargePct:80,batteryRoundTripEfficiencyPct:90},
+   waterQuality:{sample:{sampleDate:'2026-05-01',sourceDescription:'Acceptance borehole BH-01',laboratory:'Acceptance Lab',reportReference:'LAB-01',pH:7,electricalConductivityDsM:1,totalSuspendedSolidsMgL:5,ironMgL:.1,manganeseMgL:.02,bicarbonateMgL:100,hardnessMgLAsCaCO3:100},
+    criteria:{pHMinimum:6,pHMaximum:8.5,electricalConductivityMaximumDsM:1.5,totalSuspendedSolidsMaximumMgL:20,ironMaximumMgL:.3,manganeseMaximumMgL:.1,bicarbonateMaximumMgL:200,hardnessMaximumMgLAsCaCO3:250,cropSoilSalinityThresholdDsM:2},
+    filtration:{designFlowM3h:10,allowableFiltrationRateM3hM2:25,providedFilterAreaM2:.5,emitterPassageMicron:120,filterRatingMicron:80,maximumFilterToPassageRatio:.8}}
+  });
+  expect(workflow.schedule.events.length).toBeGreaterThan(0);
+  expect(workflow.waterQuality?.leachingRequirementFraction).toBeGreaterThan(0);
+  expect(workflow.source).toBeDefined();expect(workflow.pumping?.npshPass).toBe(true);
+  expect(workflow.solar?.pvArrayCapacityKwp).toBeGreaterThan(0);
+  expect(workflow.evidence.terrainRouteName).toBe('Irrigation main route');
+
+  const field=measureWgs84FieldGeometry({type:'Polygon',coordinates:[[[36, -1],[36.001,-1],[36.001,-1.001],[36,-1.001],[36,-1]]]});
+  expect(field.areaHa).toBeGreaterThan(0);
+
+  const cadPipe=buildIrrigationCadPipe({id:'IR-MAIN-01',description:'Irrigation mainline',material:'HDPE',nominalDiameterMm:110,pressureClass:'PN16',start:{x:0,y:0,z:100},end:{x:300,y:400,z:110}});
+  const pipeRuns=extractIrrigationPipeRuns([cadPipe]).pipeRuns;
+  expect(pipeRuns).toHaveLength(1);
+  const boq=calculateIrrigationBoq({currency:'KES',pipeRuns,trenchWidthM:.6,trenchDepthM:1,beddingThicknessM:.15,backfillBulkingFactor:1.1,fittings:[],equipment:[]});
+  expect(boq.totalPipeLengthM).toBeGreaterThan(500);
+
+  const event=workflow.schedule.events[0];
+  const zoneDemands=buildScheduledZoneDemands([{zoneId:'BLOCK-01',zoneName:'Irrigation block 1',areaHa:2}],{date:event.date,grossVolumeM3:event.grossVolumeM3},2,8);
+  const exchange=buildHydraulicDemandExchange(zoneDemands,{ 'BLOCK-01':'J-01' },1.5);
+  const network=applyHydraulicDemandExchange({nodes:[{id:'J-01',demand:1,demandCategories:[{baseDemandLps:1,category:'Domestic'}]}]},exchange);
+  expect(network.nodes[0].demand).toBeGreaterThan(1);
+  expect(network.nodes[0].demandCategories?.some(x=>x.category==='AquaIrrigation')).toBe(true);
+ });
+});
