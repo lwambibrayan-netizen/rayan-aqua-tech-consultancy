@@ -6,14 +6,19 @@ export function buildIrrigationCadPipe(input:IrrigationCadPipeInput):WaterCadCom
  for(const [label,p] of [['start',input.start],['end',input.end]] as const){
   if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y)||(p.z!==undefined&&!Number.isFinite(p.z)))throw new Error('Pipe '+label+' point requires finite project coordinates in metres.');
  }
- const length=Math.hypot(input.end.x-input.start.x,input.end.y-input.start.y);
- if(length<=0)throw new Error('Pipe centreline must have non-zero plan length.');
+ const hasStartZ=input.start.z!==undefined,hasEndZ=input.end.z!==undefined;
+ if(hasStartZ!==hasEndZ)throw new Error('Both pipe endpoints must include elevation when a 3D centreline is supplied.');
+ const planLength=Math.hypot(input.end.x-input.start.x,input.end.y-input.start.y);
+ const length=hasStartZ
+  ?Math.hypot(input.end.x-input.start.x,input.end.y-input.start.y,(input.end.z as number)-(input.start.z as number))
+  :planLength;
+ if(length<=0)throw new Error('Pipe centreline must have non-zero length.');
  if(input.designFlowM3h!==undefined&&(!Number.isFinite(input.designFlowM3h)||input.designFlowM3h<0))throw new RangeError('Design flow must be non-negative.');
  if(input.designPressureBar!==undefined&&(!Number.isFinite(input.designPressureBar)||input.designPressureBar<0))throw new RangeError('Design pressure must be non-negative.');
  return {id:'irrigation-'+input.id,kind:'pipe',geometry:[{...input.start},{...input.end}],properties:{
   tag:input.id,description:input.description,service:'IRRIGATION',lineClass:input.pressureClass,
   material:input.material,nominalDiameterMm:input.nominalDiameterMm,pressureClass:input.pressureClass,
-  hydraulicLengthM:length,...(input.designFlowM3h===undefined?{}:{flowM3h:input.designFlowM3h}),
+  hydraulicLengthM:length,planLengthM:planLength,...(input.designFlowM3h===undefined?{}:{flowM3h:input.designFlowM3h}),
   ...(input.designPressureBar===undefined?{}:{designPressureBar:input.designPressureBar}),
   notes:'Created from AquaIrrigation. Coordinates are project-local metres supplied by the designer; verify CRS, datum, route survey and fittings.'
  }};
