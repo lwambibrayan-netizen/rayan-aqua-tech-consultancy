@@ -1,0 +1,82 @@
+import { useRef, useState } from 'react';
+import { Archive, Download, FileUp, ShieldCheck } from 'lucide-react';
+import { createLocalWorkspaceBackup, restoreLocalWorkspaceBackup } from './local-workspace-store';
+
+export default function LocalDataPanel({ userId }: { userId: string }) {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+
+  async function exportBackup() {
+    setBusy(true);
+    setMessage('');
+    setError('');
+    try {
+      const contents = await createLocalWorkspaceBackup(userId);
+      const blob = new Blob([contents], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `rayanaqua-workspace-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+      setMessage('A verified local workspace backup has been prepared.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not create the backup.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function importBackup(file?: File, mode: 'merge' | 'replace' = 'merge') {
+    if (!file) return;
+    setBusy(true);
+    setMessage('');
+    setError('');
+    try {
+      const result = await restoreLocalWorkspaceBackup(await file.text(), userId, mode);
+      setMessage(`Restored ${result.restoredRecords} workspace records and ${result.restoredMutations} pending changes.`);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not restore the backup.');
+    } finally {
+      setBusy(false);
+      if (fileRef.current) fileRef.current.value = '';
+    }
+  }
+
+  return (
+    <section className="panel" aria-labelledby="local-data-title">
+      <div className="panel-heading">
+        <div>
+          <span className="eyebrow muted">DEVICE DATA · RECOVERY</span>
+          <h2 id="local-data-title">Local workspace backup</h2>
+        </div>
+        <Archive size={20} />
+      </div>
+      <p>Export project records, engineering documents, GIS drafts and pending offline changes to a portable backup. Restores are checked against the signed-in account and a SHA-256 integrity checksum.</p>
+      <div className="modal-actions">
+        <button type="button" className="primary-button" onClick={exportBackup} disabled={busy}>
+          <Download size={16} /> Export backup
+        </button>
+        <button type="button" className="secondary-button" onClick={() => fileRef.current?.click()} disabled={busy}>
+          <FileUp size={16} /> Restore / merge backup
+        </button>
+        <button type="button" className="secondary-button" onClick={() => {
+          const file = fileRef.current?.files?.[0];
+          if (!file) { setError('Choose a backup file first using Restore / merge backup.'); return; }
+          if (window.confirm('Replace this account’s local workspace records with the selected backup? Export a backup first.')) void importBackup(file, 'replace');
+        }} disabled={busy}>
+          Replace local data
+        </button>
+      </div>
+      <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={event => void importBackup(event.target.files?.[0], 'merge')} />
+      <div className="notice-panel">
+        <ShieldCheck size={18} />
+        <div><strong>Data safety</strong><p>Keep a copy of backups outside the application folder. This backup is a recovery file, not cloud synchronisation. Pending offline changes still need a safe sync workflow before they can be uploaded to the team workspace.</p></div>
+      </div>
+      {message && <p role="status" className="success-message">{message}</p>}
+      {error && <p role="alert" className="error-message">{error}</p>}
+    </section>
+  );
+}
