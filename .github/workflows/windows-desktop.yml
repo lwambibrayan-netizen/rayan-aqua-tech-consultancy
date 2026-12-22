@@ -2,6 +2,15 @@ name: RayanAqua Windows Desktop Build
 
 on:
   workflow_dispatch:
+    inputs:
+      channel:
+        description: Desktop update channel to embed in this build
+        required: true
+        type: choice
+        options:
+          - preview
+          - stable
+        default: preview
   push:
     branches:
       - feature/windows-desktop-offline-foundation
@@ -45,6 +54,14 @@ jobs:
 
       - name: Install frontend dependencies
         run: npm install --no-audit --no-fund
+
+      - name: Read desktop version and release channel
+        shell: pwsh
+        run: |
+          $config = Get-Content "src-tauri/tauri.conf.json" -Raw | ConvertFrom-Json
+          $channel = "${{ inputs.channel || 'preview' }}"
+          "VITE_DESKTOP_VERSION=$($config.version)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "VITE_DESKTOP_UPDATE_CHANNEL=$channel" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Typecheck frontend
         run: npm run typecheck
@@ -102,8 +119,6 @@ jobs:
           VITE_SUPABASE_ANON_KEY: sb_publishable_LL9hE5n9WPw-a-m6vYMx9A_uOwdHKmA
           VITE_API_BASE_URL: https://rayan-aqua-tech-consultancy-git-feature-epa-e17488-mshahara-now.vercel.app
           VITE_AUTH_REDIRECT_URL: https://rayan-aqua-tech-consultancy-git-feature-epa-e17488-mshahara-now.vercel.app
-          VITE_DESKTOP_VERSION: 0.1.0
-          VITE_DESKTOP_UPDATE_CHANNEL: preview
           VITE_DESKTOP_UPDATE_MANIFEST_URL: https://raw.githubusercontent.com/lwambibrayan-netizen/rayan-aqua-tech-consultancy/feature/windows-desktop-offline-foundation/desktop/release/latest-windows-x64.json
         run: npm run desktop:build
 
@@ -117,6 +132,8 @@ jobs:
           Copy-Item "desktop/install/install.ps1" (Join-Path $package "install.ps1") -Force
           Copy-Item "desktop/install/uninstall.ps1" (Join-Path $package "uninstall.ps1") -Force
           Copy-Item "desktop/install/backup-local-data.ps1" (Join-Path $package "backup-local-data.ps1") -Force
+          $metadata = @{ version = $env:VITE_DESKTOP_VERSION; channel = $env:VITE_DESKTOP_UPDATE_CHANNEL; commitSha = $env:GITHUB_SHA; builtAt = (Get-Date).ToUniversalTime().ToString("o") }
+          $metadata | ConvertTo-Json | Set-Content (Join-Path $package "build-metadata.json") -Encoding UTF8
           $readme = @("RayanAqua Windows x64 offline package", "1. Extract this entire folder.", "2. Keep rayanaqua-desktop.exe and the gis-runtime folder together.", "3. Run install.ps1 with PowerShell.", "4. The installer creates a per-user desktop shortcut.", "Local projects and GIS data are stored separately and are preserved by app updates and uninstall.")
           $readme | Set-Content (Join-Path $package "README-FIRST.txt") -Encoding UTF8
           Compress-Archive -Path (Join-Path $package "*") -DestinationPath (Join-Path $env:GITHUB_WORKSPACE "artifacts/RayanAqua-Windows-x64.zip") -CompressionLevel Optimal
