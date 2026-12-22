@@ -473,6 +473,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
   const [occtCommandRequest, setOcctCommandRequest] = useState<{name:string;token:number}|null>(null);
   const occtCommandCounter = useRef(0);
   const pendingOcctCommandsRef = useRef<string[]>([]);
+  const occtViewportReadyRef = useRef(false);
   // The project document is loaded asynchronously after the workspace can mount.
   // Hydrate the 3D STEP payload when that saved document arrives; useState's
   // initializer alone would leave the workbench permanently empty after reload.
@@ -741,11 +742,13 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
       if (event.origin !== window.location.origin) return;
       const data = event.data || {};
       if(data.type==='AQUACAD_OCCT_READY'){
+        occtViewportReadyRef.current=true;
         const frame=v3FrameRef.current?.contentWindow as (Window & {__AQUACAD_OCCT_EXECUTE__?:(command:string)=>void})|undefined;
         const execute=frame?.__AQUACAD_OCCT_EXECUTE__;
         const queued=pendingOcctCommandsRef.current.splice(0);
         if(typeof execute==='function')queued.forEach(command=>execute(command));
         else if(frame)queued.forEach(command=>frame.postMessage({type:'AQUACAD_OCCT_COMMAND',text:command},window.location.origin));
+        if(queued.length)setMessage('OCCT viewport ready. Dispatched '+queued.length+' queued CAD command(s).');
         return;
       }
       if (data.type === 'AQUACAD_SETTINGS_REQUEST') {
@@ -965,9 +968,9 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
             if (circleOption) commands.push(circleOption);
           }
           const execute=(frame as Window & {__AQUACAD_OCCT_EXECUTE__?:(command:string)=>void}).__AQUACAD_OCCT_EXECUTE__;
-          if(typeof execute==='function')commands.forEach(command=>execute(command));
-          else pendingOcctCommandsRef.current.push(...commands);
-          setMessage('OCCT ' + occtCommand + ' command sent to the active drawing.');
+          if(occtViewportReadyRef.current&&typeof execute==='function'){commands.forEach(command=>execute(command));setMessage('OCCT ' + occtCommand + ' command activated in the ready viewport.');}
+          else {pendingOcctCommandsRef.current.push(...commands);frame.postMessage({type:'AQUACAD_OCCT_READY_REQUEST'},window.location.origin);setMessage('Waiting for the OCCT viewport; '+occtCommand+' queued.');}
+          
           return;
         }
         executeCadAction(definition.action, commandLabel);
@@ -2537,9 +2540,9 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
           if (circleOption) commands.push(circleOption);
         }
         const execute=(frame as Window & {__AQUACAD_OCCT_EXECUTE__?:(value:string)=>void}).__AQUACAD_OCCT_EXECUTE__;
-        if(typeof execute==='function')commands.forEach(value=>execute(value));
-        else pendingOcctCommandsRef.current.push(...commands);
-        setMessage('OCCT ' + command + ' command sent to the active drawing.');
+        if(occtViewportReadyRef.current&&typeof execute==='function'){commands.forEach(value=>execute(value));setMessage('OCCT ' + command + ' command activated in the ready viewport.');}
+        else {pendingOcctCommandsRef.current.push(...commands);frame.postMessage({type:'AQUACAD_OCCT_READY_REQUEST'},window.location.origin);setMessage('Waiting for the OCCT viewport; '+command+' queued.');}
+        
         return;
       }
     }
