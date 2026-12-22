@@ -2,7 +2,7 @@ import {useEffect,useMemo,useState} from 'react';
 import {Activity,CloudSun,FileText,Leaf,Play,ShieldCheck,TriangleAlert} from 'lucide-react';
 import {calculateIrrigationWorkflow,type IrrigationWorkflowResult} from './irrigation-workflow';
 import type {IrrigationWorkflowInput} from './irrigation-workflow';
-import {parseIrrigationClimateCsv,IRRIGATION_CLIMATE_CSV_TEMPLATE,type ImportedDailyRecord} from './irrigation-climate-import';
+import {parseIrrigationClimateCsv,IRRIGATION_CLIMATE_CSV_TEMPLATE,IRRIGATION_SOURCE_CLIMATE_CSV_TEMPLATE,type ImportedDailyRecord} from './irrigation-climate-import';
 import {irrigationWorkflowCsv} from './irrigation-workflow-export';
 import {calculateIrrigationBoq,type IrrigationBoqResult} from './irrigation-boq';
 import {buildIrrigationCadPipe} from './irrigation-cad-bridge';
@@ -88,6 +88,10 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
  function downloadTemplate(){
   const blob=new Blob([IRRIGATION_CLIMATE_CSV_TEMPLATE],{type:'text/csv;charset=utf-8'});
   const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='aquairrigation-daily-climate-template.csv';a.click();URL.revokeObjectURL(url);
+ }
+ function downloadSourceTemplate(){
+  const blob=new Blob([IRRIGATION_SOURCE_CLIMATE_CSV_TEMPLATE],{type:'text/csv;charset=utf-8'});
+  const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='aquairrigation-daily-climate-source-template.csv';a.click();URL.revokeObjectURL(url);
  }
  function importCsv(file?:File){
   if(!file)return;
@@ -189,6 +193,7 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
   <div className="irrigation-detail-heading"><ShieldCheck/><div><span>WATER SOURCE & STORAGE</span><h3>Daily supply reliability (CSV source columns required)</h3></div></div>
   <div className="irrigation-detail-inputs">{field('Usable storage capacity',storageCapacity,setStorageCapacity,'m³')}{field('Initial storage',initialStorage,setInitialStorage,'m³')}{field('Minimum operating storage',minimumStorage,setMinimumStorage,'m³')}</div>
   <p className="irrigation-caution">For source simulation, include all four optional CSV columns: availableSupplyM3, environmentalReserveM3, irrigationDemandM3 and otherCommittedDemandM3. The model will not infer sustainable borehole or river yield.</p>
+  <button className="secondary-button" onClick={downloadSourceTemplate}>Download climate + source-allocation CSV template</button>
   <div className="irrigation-detail-heading"><FileText/><div><span>CAD / CONSTRUCTION OUTPUT</span><h3>Irrigation pipework and civil quantity take-off</h3></div></div>
   <p className="irrigation-caution">CAD transfer requires surveyed or deliberately designed project-local metre coordinates. A route length alone is not converted into invented geometry.</p>
   <div className="irrigation-detail-inputs">
