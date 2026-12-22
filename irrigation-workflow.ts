@@ -119,7 +119,8 @@ export function calculateIrrigationWorkflow(input:IrrigationWorkflowInput):Irrig
  });
  const daily=input.rainfallRunoffIrrigation.map((d,i)=>({...d,etcMm:cropEt[i].etcMmDay}));
  const soilWater=simulateDailySoilWaterBalance(input.soil,daily);
- const schedule=buildIrrigationSchedule({days:cropEt.map((row,i)=>({date:row.date,etcMm:row.etcMm,rainfallMm:input.rainfallRunoffIrrigation[i].rainfallMm,runoffMm:input.rainfallRunoffIrrigation[i].runoffMm})),fieldCapacityPct:input.soil.fieldCapacityPct,wiltingPointPct:input.soil.wiltingPointPct,rootDepthM:input.soil.rootDepthM,allowableDepletionFraction:input.soil.allowableDepletionFraction,applicationEfficiencyFraction:input.soil.applicationEfficiencyFraction,initialDepletionMm:input.soil.initialDepletionMm,fieldAreaHa:input.fieldAreaHa,targetRefillFraction:input.targetRefillFraction});
+ const waterQuality=input.waterQuality?assessIrrigationWaterQuality(input.waterQuality.sample,input.waterQuality.criteria,input.waterQuality.filtration):undefined;
+ const schedule=buildIrrigationSchedule({days:cropEt.map((row,i)=>({date:row.date,etcMm:row.etcMm,rainfallMm:input.rainfallRunoffIrrigation[i].rainfallMm,runoffMm:input.rainfallRunoffIrrigation[i].runoffMm})),fieldCapacityPct:input.soil.fieldCapacityPct,wiltingPointPct:input.soil.wiltingPointPct,rootDepthM:input.soil.rootDepthM,allowableDepletionFraction:input.soil.allowableDepletionFraction,applicationEfficiencyFraction:input.soil.applicationEfficiencyFraction,initialDepletionMm:input.soil.initialDepletionMm,fieldAreaHa:input.fieldAreaHa,targetRefillFraction:input.targetRefillFraction,leachingRequirementFraction:waterQuality?.leachingRequirementFraction});
  const equipment=input.equipment.method==='drip'
   ?designDripLateral(input.equipment.input)
   :input.equipment.method==='sprinkler'
@@ -135,7 +136,6 @@ export function calculateIrrigationWorkflow(input:IrrigationWorkflowInput):Irrig
   throw new Error('Describe the design basis for the selected irrigation method.');
  const source=input.source?simulateSourceAndStorage(input.source.days,input.source.storage):undefined;
  const pumping=input.pumping?calculatePumpingEnergy(input.pumping):undefined;
- const waterQuality=input.waterQuality?assessIrrigationWaterQuality(input.waterQuality.sample,input.waterQuality.criteria,input.waterQuality.filtration):undefined;
  const checks:string[]=[];
  if(input.soilEvidence.sampleDepthM<input.soil.rootDepthM)checks.push('Soil sample depth is shallower than the modelled effective root depth; confirm that the field-capacity and wilting-point values represent the full active root zone.');
  if(input.terrainEvidence&&pumping){
