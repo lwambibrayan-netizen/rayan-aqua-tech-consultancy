@@ -7,7 +7,7 @@
 import {calculateDailyCropEvapotranspiration,type DailyClimateInput} from './irrigation-climate-engine';
 import type {CropProfile} from './irrigation-crop-library';
 import {simulateDailySoilWaterBalance,type SoilWaterBalanceConfig,type DailyWaterBalanceInput} from './irrigation-soil-water-balance';
-import {designDripLateral,designSprinklerSet,type DripDesignInput,type SprinklerDesignInput} from './irrigation-equipment-design';
+import {designDripLateral,designSprinklerSet,designMechanizedIrrigation,type DripDesignInput,type SprinklerDesignInput,type MechanizedIrrigationInput} from './irrigation-equipment-design';
 import {simulateSourceAndStorage,type SourceDay,type StorageConfig,calculatePumpingEnergy,type PumpEnergyInput} from './irrigation-source-energy';
 import {buildIrrigationSchedule} from './irrigation-scheduling';
 import {assessIrrigationWaterQuality,type IrrigationWaterQualitySample,type IrrigationWaterQualityCriteria,type IrrigationFiltrationInput} from './irrigation-water-quality';
@@ -28,6 +28,7 @@ export type IrrigationWorkflowInput={
  equipment:
   | {method:'drip';input:DripDesignInput}
   | {method:'sprinkler';input:SprinklerDesignInput}
+  | {method:'mechanized';input:MechanizedIrrigationInput}
   | {method:'other';designBasis:string};
  source?:{days:SourceDay[];storage:StorageConfig};
  pumping?:PumpEnergyInput;
@@ -37,7 +38,7 @@ export type IrrigationWorkflowResult={
  cropEt:Array<{date:string;dayAfterPlanting:number;etoMmDay:number;kc:number;etcMmDay:number;kcStageFrom:string;kcStageTo:string;qualityFlags:string[]}>;
  soilWater:ReturnType<typeof simulateDailySoilWaterBalance>;
  schedule:ReturnType<typeof buildIrrigationSchedule>;
- equipment:ReturnType<typeof designDripLateral>|ReturnType<typeof designSprinklerSet>|{method:'other';designBasis:string};
+ equipment:ReturnType<typeof designDripLateral>|ReturnType<typeof designSprinklerSet>|ReturnType<typeof designMechanizedIrrigation>|{method:'other';designBasis:string};
  source?:ReturnType<typeof simulateSourceAndStorage>;
  pumping?:ReturnType<typeof calculatePumpingEnergy>;
  waterQuality?:ReturnType<typeof assessIrrigationWaterQuality>;
@@ -104,7 +105,9 @@ export function calculateIrrigationWorkflow(input:IrrigationWorkflowInput):Irrig
   ?designDripLateral(input.equipment.input)
   :input.equipment.method==='sprinkler'
    ?designSprinklerSet(input.equipment.input)
-   :{method:'other' as const,designBasis:input.equipment.designBasis};
+   :input.equipment.method==='mechanized'
+    ?designMechanizedIrrigation(input.equipment.input)
+    :{method:'other' as const,designBasis:input.equipment.designBasis};
  if(input.equipment.method==='other'&&!input.equipment.designBasis.trim())
   throw new Error('Describe the design basis for the selected irrigation method.');
  const source=input.source?simulateSourceAndStorage(input.source.days,input.source.storage):undefined;
