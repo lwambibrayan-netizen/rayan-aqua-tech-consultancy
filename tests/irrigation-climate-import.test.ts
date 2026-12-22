@@ -19,7 +19,7 @@ describe('daily irrigation climate CSV import',()=>{
  });
 
  it('provides an extended blank template with all source-allocation columns',()=>{
-  const [headers,row]=IRRIGATION_SOURCE_CLIMATE_CSV_TEMPLATE.split('\\n');
+  const [headers,row]=IRRIGATION_SOURCE_CLIMATE_CSV_TEMPLATE.split('\n');
   expect(headers).toContain('availableSupplyM3');expect(headers).toContain('environmentalReserveM3');
   expect(headers).toContain('irrigationDemandM3');expect(headers).toContain('otherCommittedDemandM3');
   expect(row.split(',')).toHaveLength(15);
