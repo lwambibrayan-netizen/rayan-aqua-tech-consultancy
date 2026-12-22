@@ -14,6 +14,7 @@ export function calculateIrrigationBoq(input:IrrigationBoqInput):IrrigationBoqRe
  for(const [k,v] of Object.entries({trenchWidthM:input.trenchWidthM,trenchDepthM:input.trenchDepthM,beddingThicknessM:input.beddingThicknessM,backfillBulkingFactor:input.backfillBulkingFactor}))
   if(!valid(v))throw new RangeError(k+' must be finite and non-negative.');
  if(input.trenchWidthM<=0||input.trenchDepthM<=0||input.beddingThicknessM>input.trenchDepthM)throw new RangeError('Trench dimensions must be positive and bedding thickness cannot exceed trench depth.');
+ if(input.backfillBulkingFactor<=0)throw new RangeError('Backfill bulking factor must be greater than zero.');
  const lines:BoqLine[]=[];let totalLength=0,subtotal=0,hasRates=true;
  const add=(line:BoqLine)=>{lines.push(line);if(line.unitRate===undefined){hasRates=false;}else subtotal+=line.unitRate*line.quantity;};
  input.pipeRuns.forEach((p,i)=>{
