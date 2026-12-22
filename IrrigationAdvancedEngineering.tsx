@@ -5,7 +5,7 @@ import type {IrrigationWorkflowInput} from './irrigation-workflow';
 import {parseIrrigationClimateCsv,IRRIGATION_CLIMATE_CSV_TEMPLATE,IRRIGATION_SOURCE_CLIMATE_CSV_TEMPLATE,type ImportedDailyRecord} from './irrigation-climate-import';
 import {irrigationWorkflowCsv} from './irrigation-workflow-export';
 import {calculateIrrigationBoq,type IrrigationBoqResult} from './irrigation-boq';
-import {buildIrrigationCadPipe} from './irrigation-cad-bridge';
+import {buildIrrigationCadPipe,extractIrrigationPipeRuns} from './irrigation-cad-bridge';
 import type {WaterCadComponent} from './water-cad';
 
 const initial:Omit<IrrigationWorkflowInput,'crop'|'climate'|'rainfallRunoffIrrigation'|'climateEvidence'|'soilEvidence'>={
@@ -14,7 +14,7 @@ const initial:Omit<IrrigationWorkflowInput,'crop'|'climate'|'rainfallRunoffIrrig
  equipment:{method:'other',designBasis:'User-supplied method; detailed equipment schedule pending.'},
 };
 const number=(v:string)=>v===''?0:Number(v);
-export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCad,initialData,initialBoq}:{onSave?:(data:any)=>Promise<void>;onSaveBoq?:(data:any)=>Promise<void>;onSaveCad?:(component:WaterCadComponent)=>Promise<void>;initialData?:any;initialBoq?:any}) {
+export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCad,initialData,initialBoq,drawingData}:{onSave?:(data:any)=>Promise<void>;onSaveBoq?:(data:any)=>Promise<void>;onSaveCad?:(component:WaterCadComponent)=>Promise<void>;initialData?:any;initialBoq?:any;drawingData?:any}) {
  const [cropName,setCropName]=useState('');const [region,setRegion]=useState('');const [source,setSource]=useState('');
  const [version,setVersion]=useState('');const [kcStart,setKcStart]=useState('');const [kcMid,setKcMid]=useState('');const [kcEnd,setKcEnd]=useState('');const [initialDays,setInitialDays]=useState('20');const [developmentDays,setDevelopmentDays]=useState('30');const [midDays,setMidDays]=useState('40');const [lateDays,setLateDays]=useState('30');
  const [plantingDate,setPlantingDate]=useState(initial.plantingDate);
@@ -40,6 +40,7 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
  const [filterFlow,setFilterFlow]=useState('');const [filterLoading,setFilterLoading]=useState('');const [filterArea,setFilterArea]=useState('');const [emitterPassage,setEmitterPassage]=useState('');const [filterRating,setFilterRating]=useState('');const [filterRatio,setFilterRatio]=useState('');
  const [boqCurrency,setBoqCurrency]=useState('KES');const [boqPipeId,setBoqPipeId]=useState('MAIN-01');const [boqPipeDesc,setBoqPipeDesc]=useState('Irrigation mainline');const [boqMaterial,setBoqMaterial]=useState('HDPE PE100');const [boqDiameter,setBoqDiameter]=useState('110');const [boqLength,setBoqLength]=useState('');const [boqRate,setBoqRate]=useState('');
  const [trenchWidth,setTrenchWidth]=useState('0.6');const [trenchDepth,setTrenchDepth]=useState('1');const [bedding,setBedding]=useState('0.15');const [boqResult,setBoqResult]=useState<IrrigationBoqResult|null>(null);
+ const cadPipeRuns=useMemo(()=>extractIrrigationPipeRuns(drawingData?.waterCad?.components??[]),[drawingData]);
  const [cadPressureClass,setCadPressureClass]=useState('PN16');const [cadStartX,setCadStartX]=useState('0');const [cadStartY,setCadStartY]=useState('0');const [cadEndX,setCadEndX]=useState('');const [cadEndY,setCadEndY]=useState('');const [cadStartZ,setCadStartZ]=useState('');const [cadEndZ,setCadEndZ]=useState('');const [cadFlow,setCadFlow]=useState('');const [cadPressure,setCadPressure]=useState('');const [cadBusy,setCadBusy]=useState(false);
  useEffect(()=>{const saved=initialData;if(saved){
   if(saved.result)setResult(saved.result);if(saved.input)setLastInput(saved.input);if(saved.boq)setBoqResult(saved.boq);
@@ -103,7 +104,7 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
  }
  function calculateBoq(){
   setError('');
-  try{setBoqResult(calculateIrrigationBoq({currency:boqCurrency,pipeRuns:[{id:boqPipeId,description:boqPipeDesc,material:boqMaterial,nominalDiameterMm:number(boqDiameter),lengthM:number(boqLength),...(boqRate===''?{}:{unitRate:number(boqRate)})}],trenchWidthM:number(trenchWidth),trenchDepthM:number(trenchDepth),beddingThicknessM:number(bedding),fittings:[],equipment:[]}));}
+  try{const pipeRuns=cadPipeRuns.pipeRuns.length?cadPipeRuns.pipeRuns:[{id:boqPipeId,description:boqPipeDesc,material:boqMaterial,nominalDiameterMm:number(boqDiameter),lengthM:number(boqLength),...(boqRate===''?{}:{unitRate:number(boqRate)})}];setBoqResult(calculateIrrigationBoq({currency:boqCurrency,pipeRuns,trenchWidthM:number(trenchWidth),trenchDepthM:number(trenchDepth),beddingThicknessM:number(bedding),fittings:[],equipment:[]}));}
   catch(e){setBoqResult(null);setError(e instanceof Error?e.message:'BOQ calculation failed.');}
  }
  function run(){
@@ -195,6 +196,8 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
   <p className="irrigation-caution">For source simulation, include all four optional CSV columns: availableSupplyM3, environmentalReserveM3, irrigationDemandM3 and otherCommittedDemandM3. The model will not infer sustainable borehole or river yield.</p>
   <button className="secondary-button" onClick={downloadSourceTemplate}>Download climate + source-allocation CSV template</button>
   <div className="irrigation-detail-heading"><FileText/><div><span>CAD / CONSTRUCTION OUTPUT</span><h3>Irrigation pipework and civil quantity take-off</h3></div></div>
+  <p className="irrigation-caution">AquaCAD irrigation pipes linked to this project: {cadPipeRuns.pipeRuns.length}. When valid irrigation pipe components exist, the BOQ uses their saved tags, materials, diameters and 3D hydraulic lengths. Manual pipe input is used only when no valid CAD pipe is available.</p>
+  {cadPipeRuns.warnings.map((warning,i)=><p className="irrigation-caution" key={i}>{warning}</p>)}
   <p className="irrigation-caution">CAD transfer requires surveyed or deliberately designed project-local metre coordinates. A route length alone is not converted into invented geometry.</p>
   <div className="irrigation-detail-inputs">
    {field('Start X',cadStartX,setCadStartX,'m')}{field('Start Y',cadStartY,setCadStartY,'m')}{field('Start elevation (optional)',cadStartZ,setCadStartZ,'m')}
