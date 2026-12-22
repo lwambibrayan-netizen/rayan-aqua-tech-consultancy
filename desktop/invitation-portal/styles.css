@@ -1,0 +1,23 @@
+:root{font-family:Inter,Segoe UI,Arial,sans-serif;color:#172f46;background:#eef3f7;font-synthesis:none;text-rendering:optimizeLegibility}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(circle at 80% 5%,#dceee8 0,transparent 34%),linear-gradient(140deg,#eef3f7,#e8eff4)}
+.shell{width:min(100% - 32px,720px);margin:0 auto;padding:42px 0 24px}
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:26px;color:#143451}
+.brand-mark{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:#123451;color:#fff;font-weight:800;letter-spacing:-1px}
+.brand strong,.brand span{display:block}.brand strong{font-size:16px}.brand span{font-size:11px;color:#698093;margin-top:3px}
+.panel{padding:34px;border:1px solid #d7e1e9;border-radius:18px;background:#fff;box-shadow:0 20px 60px rgba(22,54,79,.09)}
+.eyebrow{font-size:10px;font-weight:800;letter-spacing:.16em;color:#19876a}
+h1{font-size:30px;letter-spacing:-.04em;margin:10px 0;color:#122e47}
+.intro{font-size:14px;line-height:1.65;color:#5d7284;margin:0 0 24px}
+.status{padding:13px 14px;border-radius:10px;background:#edf3f7;color:#38556d;font-size:13px;line-height:1.5}
+.status[data-kind=error]{background:#fff0ed;color:#9a3527}.status[data-kind=success]{background:#eaf6f1;color:#17664f}
+form{margin-top:22px}label{display:block;font-size:12px;font-weight:700;margin:16px 0 7px}
+input{width:100%;padding:12px 13px;border:1px solid #cbd8e2;border-radius:9px;font-size:14px;color:#17334d;background:#fbfdfe}
+input:focus{outline:2px solid #6db6a0;border-color:#269276}
+button,.download-link{display:inline-flex;align-items:center;justify-content:center;margin-top:22px;padding:12px 16px;border:0;border-radius:9px;background:#14795f;color:#fff;font-weight:700;font-size:13px;text-decoration:none;cursor:pointer}
+button:disabled{opacity:.65;cursor:wait}
+.success-mark{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:#e6f5ee;color:#17805f;font-size:24px;font-weight:800}
+h2{margin:14px 0 6px;font-size:21px;color:#153650}.small-note{font-size:12px;color:#667b8d;line-height:1.55}
+.privacy-note{margin:26px 0 0;font-size:11px;line-height:1.5;color:#8192a0}
+footer{text-align:center;padding:20px 0;color:#8394a2;font-size:11px}
+@media(max-width:560px){.shell{padding-top:22px}.panel{padding:24px 20px}h1{font-size:26px}}
