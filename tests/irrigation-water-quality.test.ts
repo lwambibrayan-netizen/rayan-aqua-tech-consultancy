@@ -16,7 +16,7 @@ describe('irrigation water-quality and filtration screening',()=>{
  });
  it('calculates FAO-29 leaching requirement from measured ECw and supplied crop ECe',()=>{
   const result=assessIrrigationWaterQuality(sample,{...criteria,cropSoilSalinityThresholdDsM:2},filtration);
-  expect(result.leachingRequirementFraction).toBeCloseTo(1/9);
+  expect(result.leachingRequirementFraction).toBeCloseTo(.8/(5*2-.8));
   expect(()=>assessIrrigationWaterQuality(sample,{...criteria,cropSoilSalinityThresholdDsM:.2},filtration)).toThrow(/not valid/);
  });
  it('rejects missing traceability, impossible criteria and invalid filter inputs',()=>{
