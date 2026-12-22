@@ -47,6 +47,13 @@ describe('integrated AquaIrrigation workflow',()=>{
   const sprinkler=calculateIrrigationWorkflow({...base,equipment:{method:'sprinkler',input:{sprinklerFlowM3h:1,sprinklerSpacingAlongM:12,lateralSpacingM:12,applicationEfficiencyPct:85,soilInfiltrationRateMmHour:10,operatingHoursPerSet:2}}});
   expect('grossApplicationRateMmHour' in sprinkler.equipment).toBe(true);
  });
+ it('runs centre-pivot and linear-move capacity checks in the integrated workflow',()=>{
+  const mechanized={method:'mechanized' as const,input:{method:'centre-pivot' as const,designFlowM3h:120,irrigatedAreaHa:40,travelSpeedMPerHour:100,wettedWidthM:30,targetNetDepthMm:8,applicationEfficiencyPct:85,soilInfiltrationRateMmHour:12}};
+  const pivot=calculateIrrigationWorkflow({...base,equipment:mechanized});
+  expect('instantaneousApplicationRateMmHour' in pivot.equipment).toBe(true);
+  const linear=calculateIrrigationWorkflow({...base,equipment:{method:'mechanized',input:{...mechanized.input,method:'linear-move'}}});
+  expect('operatingHoursForTarget' in linear.equipment).toBe(true);
+ });
  it('rejects mismatched daily climate and water-balance series',()=>{
   expect(()=>calculateIrrigationWorkflow({...base,rainfallRunoffIrrigation:[]})).toThrow(/matching lengths/);
  });
