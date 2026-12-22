@@ -683,7 +683,8 @@ test('Piping and Aqua workspaces expose water-network design and hydraulic tools
 });
 
 test('PyQGIS service exposes a healthy processor and passing self-test', async ({ request }) => {
-  const base = process.env.PYQGIS_API_URL || 'https://rayanaqua-pyqgis-processing-api-production.up.railway.app';
+  const base = process.env.PYQGIS_API_URL;
+  test.skip(!base, 'Remote PyQGIS integration checks run only when an explicit staging API URL is configured. The Windows desktop workflow verifies its bundled local runtime.');
   const health = await request.get(base + '/health');
   expect(health.ok()).toBeTruthy();
   const healthBody = await health.json();
@@ -788,7 +789,8 @@ test('GIS imports KML and KMZ placemarks into the project map', async ({ page })
 });
 
 test('PyQGIS DEM-to-CAD endpoint is registered and requires authentication', async ({ request }) => {
-  const base = process.env.PYQGIS_API_URL || 'https://rayanaqua-pyqgis-processing-api-production.up.railway.app';
+  const base = process.env.PYQGIS_API_URL;
+  test.skip(!base, 'Remote PyQGIS integration checks run only when an explicit staging API URL is configured. The Windows desktop workflow verifies its bundled local runtime.');
   const response = await request.post(base + '/terrain/grid', {
     data: { userId: 'e2e-user', projectId: 'e2e-project', bbox: { west: 38.5, south: -3.4, east: 38.51, north: -3.39 }, maxDimension: 32 },
   });
