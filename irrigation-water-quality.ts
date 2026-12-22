@@ -14,7 +14,7 @@ export type IrrigationWaterQualityCriteria={
  bicarbonateMaximumMgL:number;hardnessMaximumMgLAsCaCO3:number;
 };
 export type IrrigationFiltrationInput={
- designFlowM3h:number;allowableFiltrationRateM3hM2:number;
+ designFlowM3h:number;allowableFiltrationRateM3hM2:number;providedFilterAreaM2:number;
  emitterPassageMicron:number;filterRatingMicron:number;maximumFilterToPassageRatio:number;
 };
 export type IrrigationWaterQualityResult={
@@ -53,12 +53,13 @@ export function assessIrrigationWaterQuality(
  check(sample.bicarbonateMgL>criteria.bicarbonateMaximumMgL,'Bicarbonate exceeds the project limit; assess scaling and chemical-treatment requirements.');
  check(sample.hardnessMgLAsCaCO3>criteria.hardnessMaximumMgLAsCaCO3,'Hardness exceeds the project limit; assess scaling risk.');
  const requiredFilterAreaM2=filtration.designFlowM3h/filtration.allowableFiltrationRateM3hM2;
- const providedFilterAreaM2=filtration.allowableFiltrationRateM3hM2>0?requiredFilterAreaM2:0;
+ const providedFilterAreaM2=filtration.providedFilterAreaM2;
  const filterToPassageRatio=filtration.filterRatingMicron/filtration.emitterPassageMicron;
- const filtrationCapacityPass=finite(requiredFilterAreaM2)&&requiredFilterAreaM2>0;
+ const filtrationCapacityPass=finite(requiredFilterAreaM2)&&requiredFilterAreaM2>0&&providedFilterAreaM2>=requiredFilterAreaM2;
  const filtrationRatingPass=filterToPassageRatio<=filtration.maximumFilterToPassageRatio;
  const warnings:string[]=[];
  if(exceedances.length)warnings.push('Water quality is outside one or more user-defined project criteria. Obtain a treatment and materials assessment before design approval.');
+ if(!filtrationCapacityPass)warnings.push('Provided filter area is below the calculated area required at the user-supplied filtration loading rate.');
  if(!filtrationRatingPass)warnings.push('Filter rating is coarser than the user-defined emitter-passage ratio permits.');
  warnings.push('Filter area is a preliminary hydraulic sizing check only. Confirm media type, vessel geometry, backwash flow, pressure loss, redundancy, solids loading and manufacturer data.');
  return {sampleDate:sample.sampleDate,sourceDescription:sample.sourceDescription,laboratory:sample.laboratory,
