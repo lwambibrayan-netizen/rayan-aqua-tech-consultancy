@@ -704,6 +704,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
 
   useEffect(()=>{
     if(!shellViewportElement)return;
+    occtViewportReadyRef.current=false;
     v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_OCCT_READY_REQUEST'},window.location.origin);
   },[shellViewportElement]);
 
