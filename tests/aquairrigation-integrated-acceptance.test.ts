@@ -4,6 +4,7 @@ import {measureWgs84FieldGeometry} from '../irrigation-gis-spatial';
 import {buildIrrigationCadPipe,extractIrrigationPipeRuns} from '../irrigation-cad-bridge';
 import {calculateIrrigationBoq} from '../irrigation-boq';
 import {buildHydraulicDemandExchange,buildScheduledZoneDemands,applyHydraulicDemandExchange} from '../irrigation-epanet-exchange';
+import {buildIrrigationValveSchedule} from '../irrigation-valve-schedule';
 
 describe('AquaIrrigation integrated engineering acceptance',()=>{
  it('carries evidence-backed crop, climate, soil, source, water-quality, pump and solar data through GIS, CAD, BOQ and EPANET',()=>{
@@ -47,6 +48,8 @@ describe('AquaIrrigation integrated engineering acceptance',()=>{
   expect(boq.totalPipeLengthM).toBeGreaterThan(500);
 
   const event=workflow.schedule.events[0];
+  const valvePlan=buildIrrigationValveSchedule({zones:[{id:'BLOCK-01',name:'Irrigation block 1',areaHa:2,flowLps:10}],event:{date:event.date,grossVolumeM3:event.grossVolumeM3},fieldAreaHa:2,startTime:'06:00',availableWindowHours:12,mode:'sequential',pumpCapacityM3h:36});
+  expect(valvePlan.rows[0].runtimeHours).toBeGreaterThan(0);
   const zoneDemands=buildScheduledZoneDemands([{zoneId:'BLOCK-01',zoneName:'Irrigation block 1',areaHa:2}],{date:event.date,grossVolumeM3:event.grossVolumeM3},2,8);
   const exchange=buildHydraulicDemandExchange(zoneDemands,{ 'BLOCK-01':'J-01' },1.5);
   const network=applyHydraulicDemandExchange({nodes:[{id:'J-01',demand:1,demandCategories:[{baseDemandLps:1,category:'Domestic'}]}]},exchange);
