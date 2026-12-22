@@ -23,7 +23,7 @@ export function designSolarPumpSystem(input:SolarPumpDesignInput):SolarPumpDesig
  const reserve=1+input.designReserveFraction;
  const dailyTarget=input.dailyEnergyKwh*reserve;
  const pv=dailyTarget/(input.peakSunHoursPerDay*input.pvPerformanceRatio*inverter);
- const inverterKw=input.peakElectricalLoadKw*reserve/inverter;
+ const inverterKw=input.peakElectricalLoadKw*reserve;
  const battery=input.dailyEnergyKwh*input.batteryAutonomyDays/(dod*batteryEfficiency*inverter);
  const warnings=[
   'Preliminary energy-balance sizing only. Verify hourly irradiance, temperature derating, module/inverter compatibility, motor starting current, MPPT range, cable losses, battery chemistry and manufacturer limits.',
