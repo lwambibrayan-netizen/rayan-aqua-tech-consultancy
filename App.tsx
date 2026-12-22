@@ -268,17 +268,22 @@ function App() {
     }).catch(() => {
       if (active) setCapabilityStatus(current => ({ ...current, epanet: 'Unavailable · engine failed to load' }));
     });
-    api.get('/api/gis/status').then(({ data }) => {
-      if (!active) return;
-      const status = data?.connected && data?.projectReady
-        ? 'Available · QGIS layers responding'
-        : data?.connected
-          ? 'Connected · project layers need attention'
-          : 'Unavailable · QGIS service not responding';
-      setCapabilityStatus(current => ({ ...current, qgis: status }));
-    }).catch(() => {
-      if (active) setCapabilityStatus(current => ({ ...current, qgis: 'Unavailable · status check failed' }));
-    });
+    const isDesktop = window.location.protocol === 'tauri:' || '__TAURI_INTERNALS__' in window;
+    if (isDesktop) {
+      setCapabilityStatus(current => ({ ...current, qgis: 'Local PyQGIS engine · starts when GIS opens' }));
+    } else {
+      api.get('/api/gis/status').then(({ data }) => {
+        if (!active) return;
+        const status = data?.connected && data?.projectReady
+          ? 'Available · QGIS layers responding'
+          : data?.connected
+            ? 'Connected · project layers need attention'
+            : 'Unavailable · QGIS service not responding';
+        setCapabilityStatus(current => ({ ...current, qgis: status }));
+      }).catch(() => {
+        if (active) setCapabilityStatus(current => ({ ...current, qgis: 'Unavailable · status check failed' }));
+      });
+    }
     return () => { active = false; };
   }, [user?.userId]);
 
