@@ -9,7 +9,7 @@ import {buildIrrigationCadPipe,extractIrrigationPipeRuns} from './irrigation-cad
 import type {WaterCadComponent} from './water-cad';
 
 const initial:Omit<IrrigationWorkflowInput,'crop'|'climate'|'rainfallRunoffIrrigation'|'climateEvidence'|'soilEvidence'|'soil'|'fieldAreaHa'|'fieldAreaBasis'|'equipment'>={
- plantingDate:'2026-06-01',
+ plantingDate:'',
 };
 const number=(v:string)=>v===''?0:Number(v);
 export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCad,initialData,initialBoq,drawingData,gisFeatures=[]}:{onSave?:(data:any)=>Promise<void>;onSaveBoq?:(data:any)=>Promise<void>;onSaveCad?:(component:WaterCadComponent)=>Promise<void>;initialData?:any;initialBoq?:any;drawingData?:any;gisFeatures?:any[]}) {
@@ -20,7 +20,7 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
  const gisFieldMeasurements=useMemo(()=>measureWgs84FieldFeatures(gisFeatures),[gisFeatures]);
  const [climateSource,setClimateSource]=useState('');const [climateStation,setClimateStation]=useState('');const [climateVersion,setClimateVersion]=useState('');const [climateStatus,setClimateStatus]=useState<'verified'|'provisional'|'user-measured'|''>('');
  const [soilSource,setSoilSource]=useState('');const [soilSampleDate,setSoilSampleDate]=useState('');const [soilSampleDepth,setSoilSampleDepth]=useState('');const [soilStatus,setSoilStatus]=useState<'verified'|'provisional'|'user-measured'>('user-measured');
- const [date,setDate]=useState('2026-06-01');const [tmin,setTmin]=useState('');const [tmax,setTmax]=useState('');
+ const [date,setDate]=useState('');const [tmin,setTmin]=useState('');const [tmax,setTmax]=useState('');
  const [rh,setRh]=useState('');const [wind,setWind]=useState('');const [solar,setSolar]=useState('');
  const [ra,setRa]=useState('');const [elevation,setElevation]=useState('');
  const [rain,setRain]=useState('0');const [runoff,setRunoff]=useState('0');const [irrigation,setIrrigation]=useState('0');
@@ -69,15 +69,15 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
   }if(initialBoq?.result)setBoqResult(initialBoq.result);
  },[initialData,initialBoq]);
  const canRun=useMemo(()=>{
-  const common=Boolean(cropName.trim()&&region.trim()&&source.trim()&&version.trim()&&kcStart!==''&&kcMid!==''&&kcEnd!==''&&initialDays!==''&&developmentDays!==''&&midDays!==''&&lateDays!==''&&[kcStart,kcMid,kcEnd,initialDays,developmentDays,midDays,lateDays].every(v=>Number.isFinite(Number(v))&&Number(v)>=0)&&[initialDays,developmentDays,midDays,lateDays].every(v=>Number(v)>0));
-  const climateReady=imported.length>0||(tmin!==''&&tmax!==''&&rh!==''&&wind!==''&&solar!==''&&ra!==''&&elevation!=='');
+  const common=Boolean(cropName.trim()&&region.trim()&&source.trim()&&version.trim()&&plantingDate&&kcStart!==''&&kcMid!==''&&kcEnd!==''&&initialDays!==''&&developmentDays!==''&&midDays!==''&&lateDays!==''&&[kcStart,kcMid,kcEnd,initialDays,developmentDays,midDays,lateDays].every(v=>Number.isFinite(Number(v))&&Number(v)>=0)&&[initialDays,developmentDays,midDays,lateDays].every(v=>Number(v)>0));
+  const climateReady=imported.length>0||(date!==''&&tmin!==''&&tmax!==''&&rh!==''&&wind!==''&&solar!==''&&ra!==''&&elevation!=='');
   const soilReady=[fc,wp,root,depletion,efficiency,initialDepletion].every(v=>v!==''&&Number.isFinite(Number(v)))&&Number(fc)>Number(wp)&&Number(root)>0&&Number(depletion)>0&&Number(depletion)<=1&&Number(efficiency)>0&&Number(efficiency)<=1&&Number(initialDepletion)>=0;
   const evidenceReady=Boolean(climateSource.trim()&&climateStation.trim()&&climateVersion.trim()&&climateStatus!==''&&soilSource.trim()&&soilSampleDate&&soilSampleDepth!==''&&Number(soilSampleDepth)>0&&soilStatus!==''&&initialDepletion!==''&&Number(fieldAreaHa)>0&&fieldAreaBasis.trim());
   const dripReady=equipmentMethod!=='drip'||[emitterK,emitterX,minPressure,maxPressure,emittersPerPlant,plantSpacing,lateralLength,lateralFlow,targetEu].every(v=>v!=='');
   const sprinklerReady=equipmentMethod!=='sprinkler'||[sprinklerFlow,sprinklerSpacing,lateralSpacing,infiltration,setHours].every(v=>v!=='');
   const equipmentReady=equipmentMethod!==''&&(equipmentMethod!=='other'||otherEquipmentBasis.trim()!=='');
   return common&&climateReady&&soilReady&&evidenceReady&&dripReady&&sprinklerReady&&equipmentReady;
- },[cropName,region,source,version,kcStart,kcMid,kcEnd,initialDays,developmentDays,midDays,lateDays,tmin,tmax,rh,wind,solar,ra,elevation,imported.length,equipmentMethod,emitterK,emitterX,minPressure,maxPressure,emittersPerPlant,plantSpacing,lateralLength,lateralFlow,sprinklerFlow,sprinklerSpacing,lateralSpacing,infiltration,setHours,targetEu,otherEquipmentBasis,fc,wp,root,depletion,efficiency,climateSource,climateStation,climateVersion,climateStatus,soilSource,soilSampleDate,soilSampleDepth,soilStatus,initialDepletion,fieldAreaHa,fieldAreaBasis]);
+ },[cropName,region,source,version,plantingDate,kcStart,kcMid,kcEnd,initialDays,developmentDays,midDays,lateDays,date,tmin,tmax,rh,wind,solar,ra,elevation,imported.length,equipmentMethod,emitterK,emitterX,minPressure,maxPressure,emittersPerPlant,plantSpacing,lateralLength,lateralFlow,sprinklerFlow,sprinklerSpacing,lateralSpacing,infiltration,setHours,targetEu,otherEquipmentBasis,fc,wp,root,depletion,efficiency,climateSource,climateStation,climateVersion,climateStatus,soilSource,soilSampleDate,soilSampleDepth,soilStatus,initialDepletion,fieldAreaHa,fieldAreaBasis]);
  function downloadBoq(){
   if(!boqResult)return;
   const rows=[['Item','Description','Unit','Quantity','Unit rate','Amount','Basis'],...boqResult.lines.map(x=>[x.item,x.description,x.unit,x.quantity,x.unitRate??'',x.amount??(x.unitRate===undefined?'':x.unitRate*x.quantity),x.basis])];
