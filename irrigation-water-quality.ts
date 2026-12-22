@@ -31,8 +31,9 @@ function positive(name:string,value:number,allowZero=false):void{
 export function assessIrrigationWaterQuality(
  sample:IrrigationWaterQualitySample,criteria:IrrigationWaterQualityCriteria,filtration:IrrigationFiltrationInput,
 ):IrrigationWaterQualityResult{
- if(!sample.sampleDate||!Number.isFinite(Date.parse(sample.sampleDate))||!sample.sourceDescription.trim()||!sample.laboratory.trim()||!sample.reportReference.trim())
-  throw new Error('Water-quality sample date, source, laboratory and report reference are required for traceability.');
+ const parsedSampleDate=typeof sample.sampleDate==='string'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(sample.sampleDate)?Date.parse(sample.sampleDate+'T00:00:00Z'):NaN;
+ if(!Number.isFinite(parsedSampleDate)||new Date(parsedSampleDate).toISOString().slice(0,10)!==sample.sampleDate||!sample.sourceDescription.trim()||!sample.laboratory.trim()||!sample.reportReference.trim())
+  throw new Error('Water-quality sample requires a real YYYY-MM-DD date, source, laboratory and report reference for traceability.');
  const sampleValues:Record<string,number>={
   pH:sample.pH,electricalConductivityDsM:sample.electricalConductivityDsM,
   totalSuspendedSolidsMgL:sample.totalSuspendedSolidsMgL,ironMgL:sample.ironMgL,
