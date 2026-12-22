@@ -477,7 +477,7 @@ class Handler(BaseHTTPRequestHandler):
     if os.path.getsize(assembled)>50000000: raise ValueError("GIS uploads are limited to 50 MB per file.")
     path=assembled
     extension=os.path.splitext(filename.lower())[1]
-    if extension not in (".zip",".gpkg",".tif",".tiff"): raise ValueError("Upload a zipped Shapefile (.zip), GeoPackage (.gpkg), or GeoTIFF (.tif/.tiff).")
+    if extension not in (".zip",".gpkg",".tif",".tiff",".kml",".kmz",".geojson",".json"): raise ValueError("Upload a zipped Shapefile, GeoPackage, GeoTIFF, KML/KMZ, or GeoJSON dataset.")
     with tempfile.TemporaryDirectory(prefix="gis-import-",dir=folder) as temp:
      import_path=path
      path=os.path.join(temp,filename)
