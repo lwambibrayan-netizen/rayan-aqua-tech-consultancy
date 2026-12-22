@@ -11,7 +11,9 @@
     "build": "python3 -m pip install --user --break-system-packages --disable-pip-version-check --quiet -r requirements-test.txt && vitest run --maxWorkers=2 && tsc --noEmit && vite build && node scripts/check-bundle-budget.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --maxWorkers=2",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "desktop:dev": "tauri dev",
+    "desktop:build": "tauri build"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.4",
@@ -36,6 +38,7 @@
     "typescript": "^5.7.0",
     "vite": "^6.3.5",
     "vitest": "^5.1.2",
-    "tailwindcss": "^3.4.17"
+    "tailwindcss": "^3.4.17",
+    "@tauri-apps/cli": "^2.0.0"
   }
 }
