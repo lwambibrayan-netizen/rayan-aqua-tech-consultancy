@@ -1,5 +1,5 @@
 import { cacheCloudWorkspaceResponse, handleLocalWorkspaceRequest, listPendingLocalMutations, removePendingLocalMutation, assertLocalProjectWriteAccess } from './desktop/local-workspace-store';
-import { createClient, type User as SupabaseUser } from '@supabase/supabase-js';
+import { createClient, type Session, type User as SupabaseUser } from '@supabase/supabase-js';
 
 declare global {
   interface Window {
@@ -227,7 +227,7 @@ async function request<T = any>(method: string, path: string, body?: unknown): P
     if (offlineIdentity) return handleLocalWorkspaceRequest<T>(offlineIdentity.userId, method, path, body);
     throw new Error('Backend is not configured. Set the Supabase public URL and anon key.');
   }
-  let session: Awaited<ReturnType<typeof supabase.auth.getSession>>['data']['session'] = null;
+  let session: Session | null = null;
   try {
     const sessionResult = await supabase.auth.getSession();
     session = sessionResult.data.session;
