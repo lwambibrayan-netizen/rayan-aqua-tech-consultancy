@@ -12,8 +12,13 @@ import {simulateSourceAndStorage,type SourceDay,type StorageConfig,calculatePump
 import {buildIrrigationSchedule} from './irrigation-scheduling';
 import {assessIrrigationWaterQuality,type IrrigationWaterQualitySample,type IrrigationWaterQualityCriteria,type IrrigationFiltrationInput} from './irrigation-water-quality';
 
+export type IrrigationEvidenceStatus='verified'|'provisional'|'user-measured';
+export type IrrigationClimateEvidence={source:string;station:string;datasetVersion:string;status:IrrigationEvidenceStatus};
+export type IrrigationSoilEvidence={source:string;sampleDate:string;sampleDepthM:number;status:IrrigationEvidenceStatus};
 export type IrrigationWorkflowInput={
  crop:CropProfile;
+ climateEvidence:IrrigationClimateEvidence;
+ soilEvidence:IrrigationSoilEvidence;
  plantingDate:string;
  climate:DailyClimateInput[];
  soil:SoilWaterBalanceConfig;
@@ -35,7 +40,9 @@ export type IrrigationWorkflowResult={
  pumping?:ReturnType<typeof calculatePumpingEnergy>;
  waterQuality?:ReturnType<typeof assessIrrigationWaterQuality>;
  designChecks:string[];
- evidence:{cropStatus:string;cropSource:string;cropSourceVersion:string;climateRecordCount:number;soilInputs:'user-supplied';equipmentBasis:string};
+ evidence:{cropStatus:string;cropSource:string;cropSourceVersion:string;climateRecordCount:number;
+  climateSource:string;climateStation:string;climateDatasetVersion:string;climateStatus:IrrigationEvidenceStatus;
+  soilSource:string;soilSampleDate:string;soilSampleDepthM:number;soilStatus:IrrigationEvidenceStatus;equipmentBasis:string};
 };
 function parseDateOnly(value:string,label:string):number {
  if(typeof value!=='string'||!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) throw new Error(label+' must use YYYY-MM-DD format.');
@@ -69,6 +76,12 @@ function validateContinuousDailySeries(input:IrrigationWorkflowInput):void {
  }
 }
 export function calculateIrrigationWorkflow(input:IrrigationWorkflowInput):IrrigationWorkflowResult {
+ if(!input.climateEvidence||!input.climateEvidence.source.trim()||!input.climateEvidence.station.trim()||!input.climateEvidence.datasetVersion.trim()||!['verified','provisional','user-measured'].includes(input.climateEvidence.status))
+  throw new Error('Climate evidence requires source, station, dataset version and a valid evidence status.');
+ if(!input.soilEvidence||!input.soilEvidence.source.trim()||!['verified','provisional','user-measured'].includes(input.soilEvidence.status))
+  throw new Error('Soil evidence requires a source and valid evidence status.');
+ const soilSampleDate=parseDateOnly(input.soilEvidence.sampleDate,'Soil sample date');
+ if(!Number.isFinite(input.soilEvidence.sampleDepthM)||input.soilEvidence.sampleDepthM<=0)throw new RangeError('Soil sample depth must be greater than zero.');
  if(!input.climate.length) throw new Error('At least one climate observation is required.');
  if(input.climate.length!==input.rainfallRunoffIrrigation.length)
   throw new Error('Climate and daily rainfall/irrigation records must have matching lengths.');
@@ -104,5 +117,9 @@ export function calculateIrrigationWorkflow(input:IrrigationWorkflowInput):Irrig
  return {cropEt,soilWater,schedule,equipment,source,pumping,waterQuality,designChecks:checks,
   evidence:{cropStatus:input.crop.provenance.status,cropSource:input.crop.provenance.source,
    cropSourceVersion:input.crop.provenance.sourceVersion,climateRecordCount:input.climate.length,
-   soilInputs:'user-supplied',equipmentBasis:input.equipment.method}};
+   climateSource:input.climateEvidence.source,climateStation:input.climateEvidence.station,
+   climateDatasetVersion:input.climateEvidence.datasetVersion,climateStatus:input.climateEvidence.status,
+   soilSource:input.soilEvidence.source,soilSampleDate:input.soilEvidence.sampleDate,
+   soilSampleDepthM:input.soilEvidence.sampleDepthM,soilStatus:input.soilEvidence.status,
+   equipmentBasis:input.equipment.method}};
 }
