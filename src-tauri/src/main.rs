@@ -227,7 +227,7 @@ async fn ensure_gis_worker(app: &AppHandle, state: &AppState) -> Result<(u16, St
                 return Ok((port, api_key));
             }
         }
-        tokio::time::sleep(Duration::from_millis(500)).await;
+        std::thread::sleep(Duration::from_millis(500));
     }
     Err("The local PyQGIS worker did not become ready within 30 seconds.".to_string())
 }
