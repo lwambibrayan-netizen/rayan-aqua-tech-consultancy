@@ -106,6 +106,7 @@ export function calculateIrrigationWorkflow(input:IrrigationWorkflowInput):Irrig
  const pumping=input.pumping?calculatePumpingEnergy(input.pumping):undefined;
  const waterQuality=input.waterQuality?assessIrrigationWaterQuality(input.waterQuality.sample,input.waterQuality.criteria,input.waterQuality.filtration):undefined;
  const checks:string[]=[];
+ if(input.soilEvidence.sampleDepthM<input.soil.rootDepthM)checks.push('Soil sample depth is shallower than the modelled effective root depth; confirm that the field-capacity and wilting-point values represent the full active root zone.');
  cropEt.forEach(row=>row.qualityFlags.forEach(flag=>checks.push(row.date+': '+flag)));
  if(soilWater.some(r=>r.stressed)) checks.push('Crop water stress occurs on one or more simulated days.');
  if(soilWater.some(r=>Math.abs(r.waterBalanceResidualMm)>1e-7)) checks.push('Daily soil-water balance residual exceeds numerical tolerance.');
