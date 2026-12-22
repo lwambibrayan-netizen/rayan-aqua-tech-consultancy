@@ -4,70 +4,30 @@ $ErrorActionPreference = "Stop"
 $packageRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $sourceExe = Join-Path $packageRoot "rayanaqua-desktop.exe"
 $sourceRuntime = Join-Path $packageRoot "gis-runtime"
+$webviewInstaller = Join-Path $packageRoot "MicrosoftEdgeWebView2RuntimeInstallerX64.exe"
 $installRoot = Join-Path $env:LOCALAPPDATA "Programs\RayanAqua"
 $stagingRoot = "$installRoot.staging"
 $previousRoot = "$installRoot.previous"
 $shortcutPath = Join-Path ([Environment]::GetFolderPath("Desktop")) "RayanAqua.lnk"
 
-if (-not (Test-Path $sourceExe) -or -not (Test-Path (Join-Path $sourceRuntime "python.exe")) -or -not (Test-Path (Join-Path $sourceRuntime "app.py")) -or -not (Test-Path (Join-Path $sourceRuntime "worker.py")) -or -not (Test-Path (Join-Path $packageRoot "MicrosoftEdgeWebView2RuntimeInstallerX64.exe"))) {
-  throw "The complete RayanAqua offline package is incomplete. Keep the executable and gis-runtime folder together."
-}
-
-if ($LaunchedFromUpdater -and $ParentPid -gt 0) {
-  try { Wait-Process -Id $ParentPid -Timeout 90 -ErrorAction SilentlyContinue } catch { }
-}
-
-$running = Get-Process -Name "rayanaqua-desktop" -ErrorAction SilentlyContinue
-if ($running -and $LaunchedFromUpdater) {
-  throw "RayanAqua did not close cleanly. The existing installation was not changed."
-}
-if ($running) {
-  $answer = Read-Host "RayanAqua is running. Close it now to install the update? (Y/N)"
-  if ($answer -notin @("Y", "y")) { exit 1 }
-  $running | ForEach-Object { $_.CloseMainWindow() | Out-Null }
-  Start-Sleep -Seconds 3
-  $running = Get-Process -Name "rayanaqua-desktop" -ErrorAction SilentlyContinue
-  if ($running) { $running | Stop-Process -Force }
+if (-not (Test-Path $sourceExe) -or
+    -not (Test-Path (Join-Path $sourceRuntime "python.exe")) -or
+    -not (Test-Path (Join-Path $sourceRuntime "app.py")) -or
+    -not (Test-Path (Join-Path $sourceRuntime "worker.py"))) {
+  throw "The offline package is incomplete. Keep the executable and complete gis-runtime folder together."
 }
 
 function Test-WebView2Runtime {
-  $roots = @(
-    (Join-Path ${env:ProgramFiles(x86)} "Microsoft\EdgeWebView\Application"),
-    (Join-Path $env:ProgramFiles "Microsoft\EdgeWebView\Application"),
-    (Join-Path $env:LOCALAPPDATA "Microsoft\EdgeWebView\Application")
-  ) | Where-Object { $_ }
+  $roots = @()
+  $programFilesX86 = [Environment]::GetEnvironmentVariable("ProgramFiles(x86)")
+  if ($programFilesX86) { $roots += Join-Path $programFilesX86 "Microsoft\EdgeWebView\Application" }
+  if ($env:ProgramFiles) { $roots += Join-Path $env:ProgramFiles "Microsoft\EdgeWebView\Application" }
+  if ($env:LOCALAPPDATA) { $roots += Join-Path $env:LOCALAPPDATA "Microsoft\EdgeWebView\Application" }
   foreach ($root in $roots) {
     if (-not (Test-Path $root)) { continue }
     foreach ($version in (Get-ChildItem -Path $root -Directory -ErrorAction SilentlyContinue)) {
-      if ($version.Name -match '^\d+(\.\d+){2,3}
-New-Item -ItemType Directory -Path $stagingRoot -Force | Out-Null
-Copy-Item $sourceExe (Join-Path $stagingRoot "rayanaqua-desktop.exe") -Force
-Get-ChildItem -Path $packageRoot -Filter "*.dll" -File -ErrorAction SilentlyContinue | Copy-Item -Destination $stagingRoot -Force
-Copy-Item $sourceRuntime (Join-Path $stagingRoot "gis-runtime") -Recurse -Force
-
-if (Test-Path $previousRoot) { Remove-Item $previousRoot -Recurse -Force }
-if (Test-Path $installRoot) { Move-Item $installRoot $previousRoot }
-try {
-  Move-Item $stagingRoot $installRoot
-} catch {
-  if (Test-Path $installRoot) { Remove-Item $installRoot -Recurse -Force }
-  if (Test-Path $previousRoot) { Move-Item $previousRoot $installRoot }
-  throw
-}
-
-$desktopShell = New-Object -ComObject WScript.Shell
-$shortcut = $desktopShell.CreateShortcut($shortcutPath)
-$shortcut.TargetPath = Join-Path $installRoot "rayanaqua-desktop.exe"
-$shortcut.WorkingDirectory = $installRoot
-$shortcut.IconLocation = "$($shortcut.TargetPath),0"
-$shortcut.Description = "RayanAqua Engineering Workspace"
-$shortcut.Save()
-
-Write-Host "RayanAqua installed to $installRoot"
-Write-Host "Your projects and GIS data under %LOCALAPPDATA%\RayanAqua were not changed."
-Write-Host "Start RayanAqua from the desktop shortcut."
-if ($LaunchedFromUpdater) { Start-Process (Join-Path $installRoot "rayanaqua-desktop.exe") }
- -and (Test-Path (Join-Path $version.FullName "msedgewebview2.exe"))) {
+      if ($version.Name -match '^\d+(\.\d+){2,3}$' -and
+          (Test-Path (Join-Path $version.FullName "msedgewebview2.exe"))) {
         return $true
       }
     }
@@ -85,27 +45,47 @@ if ($LaunchedFromUpdater) { Start-Process (Join-Path $installRoot "rayanaqua-des
 }
 
 if (-not (Test-WebView2Runtime)) {
-  $webviewInstaller = Join-Path $packageRoot "MicrosoftEdgeWebView2RuntimeInstallerX64.exe"
   if (-not (Test-Path $webviewInstaller)) {
-    throw "Microsoft WebView2 Runtime is missing and its offline installer is not in this package."
+    throw "Microsoft WebView2 Runtime is missing and its offline installer is not included."
   }
-  $webviewSignature = Get-AuthenticodeSignature $webviewInstaller
-  if ($webviewSignature.Status -ne "Valid" -or $webviewSignature.SignerCertificate.Subject -notmatch "Microsoft Corporation") {
+  $signature = Get-AuthenticodeSignature $webviewInstaller
+  if ($signature.Status -ne "Valid" -or $signature.SignerCertificate.Subject -notmatch "Microsoft Corporation") {
     throw "The bundled WebView2 installer failed Microsoft Authenticode verification."
   }
-  $webviewProcess = Start-Process -FilePath $webviewInstaller -ArgumentList "/silent /install" -Wait -PassThru
-  if ($webviewProcess.ExitCode -notin @(0, 3010)) {
-    throw "Microsoft WebView2 Runtime installation failed with exit code $($webviewProcess.ExitCode)."
+  $process = Start-Process -FilePath $webviewInstaller -ArgumentList "/silent /install" -Wait -PassThru
+  if ($process.ExitCode -notin @(0, 3010)) {
+    throw "Microsoft WebView2 Runtime installation failed with exit code $($process.ExitCode)."
   }
   if (-not (Test-WebView2Runtime)) {
     throw "Microsoft WebView2 Runtime installation did not complete successfully."
   }
 }
 
+if ($LaunchedFromUpdater -and $ParentPid -gt 0) {
+  try { Wait-Process -Id $ParentPid -Timeout 90 -ErrorAction SilentlyContinue } catch { }
+}
+$running = Get-Process -Name "rayanaqua-desktop" -ErrorAction SilentlyContinue
+if ($running -and $LaunchedFromUpdater) {
+  throw "RayanAqua did not close cleanly. The existing installation was not changed."
+}
+if ($running) {
+  $answer = Read-Host "RayanAqua is running. Close it now to install? (Y/N)"
+  if ($answer -notin @("Y", "y")) { exit 1 }
+  $running | ForEach-Object { $_.CloseMainWindow() | Out-Null }
+  Start-Sleep -Seconds 3
+  $running = Get-Process -Name "rayanaqua-desktop" -ErrorAction SilentlyContinue
+  if ($running) { $running | Stop-Process -Force }
+}
+
 if (Test-Path $stagingRoot) { Remove-Item $stagingRoot -Recurse -Force }
 New-Item -ItemType Directory -Path $stagingRoot -Force | Out-Null
 Copy-Item $sourceExe (Join-Path $stagingRoot "rayanaqua-desktop.exe") -Force
 Copy-Item $sourceRuntime (Join-Path $stagingRoot "gis-runtime") -Recurse -Force
+if (-not (Test-Path (Join-Path $stagingRoot "gis-runtime\app.py")) -or
+    -not (Test-Path (Join-Path $stagingRoot "gis-runtime\worker.py"))) {
+  Remove-Item $stagingRoot -Recurse -Force
+  throw "The staged local GIS runtime is incomplete. The existing installation was not changed."
+}
 
 if (Test-Path $previousRoot) { Remove-Item $previousRoot -Recurse -Force }
 if (Test-Path $installRoot) { Move-Item $installRoot $previousRoot }
@@ -117,15 +97,22 @@ try {
   throw
 }
 
-$desktopShell = New-Object -ComObject WScript.Shell
-$shortcut = $desktopShell.CreateShortcut($shortcutPath)
-$shortcut.TargetPath = Join-Path $installRoot "rayanaqua-desktop.exe"
-$shortcut.WorkingDirectory = $installRoot
-$shortcut.IconLocation = "$($shortcut.TargetPath),0"
-$shortcut.Description = "RayanAqua Engineering Workspace"
-$shortcut.Save()
+try {
+  $shell = New-Object -ComObject WScript.Shell
+  $shortcut = $shell.CreateShortcut($shortcutPath)
+  $shortcut.TargetPath = Join-Path $installRoot "rayanaqua-desktop.exe"
+  $shortcut.WorkingDirectory = $installRoot
+  $shortcut.IconLocation = "$($shortcut.TargetPath),0"
+  $shortcut.Description = "RayanAqua Engineering Workspace"
+  $shortcut.Save()
+} catch {
+  Write-Warning "The application was installed, but the desktop shortcut could not be created: $($_.Exception.Message)"
+}
 
 Write-Host "RayanAqua installed to $installRoot"
-Write-Host "Your projects and GIS data under %LOCALAPPDATA%\RayanAqua were not changed."
-Write-Host "Start RayanAqua from the desktop shortcut."
-if ($LaunchedFromUpdater) { Start-Process (Join-Path $installRoot "rayanaqua-desktop.exe") }
+Write-Host "Projects and GIS data under %LOCALAPPDATA%\RayanAqua were not changed."
+if ($LaunchedFromUpdater) {
+  Start-Process (Join-Path $installRoot "rayanaqua-desktop.exe")
+} else {
+  Write-Host "Start RayanAqua from the desktop shortcut."
+}
