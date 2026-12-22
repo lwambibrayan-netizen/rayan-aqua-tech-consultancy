@@ -196,3 +196,97 @@ export async function cacheCloudWorkspaceResponse(userId: string, method: string
     if (document) await writeLocalRecord(keyFor(userId, `doc:${projectId}`, docMatch[1]), document);
   }
 }
+
+export type LocalWorkspaceBackup = {
+  format: 'rayanaqua-local-workspace-backup';
+  version: 1;
+  userId: string;
+  createdAt: string;
+  records: StoredRecord[];
+  pendingMutations: OutboxEntry[];
+  checksum: string;
+};
+
+async function sha256(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+export async function createLocalWorkspaceBackup(userId: string): Promise<string> {
+  const [allRecords, allMutations] = await Promise.all([
+    withStore<StoredRecord[]>(RECORDS, 'readonly', store => store.getAll()),
+    withStore<OutboxEntry[]>(OUTBOX, 'readonly', store => store.getAll()),
+  ]);
+  const payload = {
+    format: 'rayanaqua-local-workspace-backup' as const,
+    version: 1 as const,
+    userId,
+    createdAt: now(),
+    records: allRecords.filter(record => record.key.startsWith(`${userId}:`)),
+    pendingMutations: allMutations.filter(entry => entry.userId === userId),
+  };
+  const checksum = await sha256(JSON.stringify(payload));
+  return JSON.stringify({ ...payload, checksum }, null, 2);
+}
+
+export async function restoreLocalWorkspaceBackup(
+  source: string,
+  expectedUserId: string,
+  mode: 'merge' | 'replace' = 'merge',
+): Promise<{ restoredRecords: number; restoredMutations: number }> {
+  let backup: LocalWorkspaceBackup;
+  try {
+    backup = JSON.parse(source) as LocalWorkspaceBackup;
+  } catch {
+    throw new Error('The selected backup is not valid JSON.');
+  }
+  if (backup.format !== 'rayanaqua-local-workspace-backup' || backup.version !== 1) {
+    throw new Error('This backup format or version is not supported by this desktop build.');
+  }
+  if (backup.userId !== expectedUserId) {
+    throw new Error('This backup belongs to a different account. Sign in with the matching account before restoring it.');
+  }
+  const { checksum, ...payload } = backup;
+  if (await sha256(JSON.stringify(payload)) !== checksum) {
+    throw new Error('Backup integrity check failed. No local data was changed.');
+  }
+  if (!Array.isArray(backup.records) || !Array.isArray(backup.pendingMutations)) {
+    throw new Error('The backup is missing required workspace data.');
+  }
+
+  const [currentRecords, currentMutations] = await Promise.all([
+    withStore<StoredRecord[]>(RECORDS, 'readonly', store => store.getAll()),
+    withStore<OutboxEntry[]>(OUTBOX, 'readonly', store => store.getAll()),
+  ]);
+  const prefix = `${expectedUserId}:`;
+  const existingKeys = new Set(currentRecords.filter(record => record.key.startsWith(prefix)).map(record => record.key));
+  const recordsToWrite = mode === 'replace'
+    ? backup.records
+    : backup.records.filter(record => !existingKeys.has(record.key));
+  const mutationsToWrite = backup.pendingMutations.filter(entry =>
+    !currentMutations.some(current => current.userId === expectedUserId
+      && current.method === entry.method && current.path === entry.path
+      && current.createdAt === entry.createdAt)
+  );
+
+  const db = await openDatabase();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction([RECORDS, OUTBOX], 'readwrite');
+    const recordsStore = tx.objectStore(RECORDS);
+    const outboxStore = tx.objectStore(OUTBOX);
+    if (mode === 'replace') {
+      for (const record of currentRecords) if (record.key.startsWith(prefix)) recordsStore.delete(record.key);
+      for (const entry of currentMutations) if (entry.userId === expectedUserId && entry.id !== undefined) outboxStore.delete(entry.id);
+    }
+    for (const record of recordsToWrite) recordsStore.put(record);
+    for (const entry of mutationsToWrite) {
+      const { id: _oldId, ...withoutId } = entry;
+      outboxStore.add(withoutId);
+    }
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error('Backup restore transaction failed.'));
+    tx.onabort = () => reject(tx.error ?? new Error('Backup restore transaction was aborted.'));
+  }).finally(() => db.close());
+
+  return { restoredRecords: recordsToWrite.length, restoredMutations: mutationsToWrite.length };
+}
