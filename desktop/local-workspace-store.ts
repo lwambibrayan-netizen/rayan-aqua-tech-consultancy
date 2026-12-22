@@ -83,6 +83,15 @@ export async function writeLocalRecord<T>(key: string, value: T): Promise<void> 
   await withStore<IDBValidKey>(RECORDS, 'readwrite', store => store.put({ key, value, updatedAt: now() } satisfies StoredRecord<T>));
 }
 
+export async function listLocalRecords<T>(prefix: string): Promise<T[]> {
+  const rows = await withStore<StoredRecord[]>(RECORDS, 'readonly', store => store.getAll());
+  return rows.filter(row => row.key.startsWith(prefix)).map(row => row.value as T);
+}
+
+export async function deleteLocalRecord(key: string): Promise<void> {
+  await withStore<undefined>(RECORDS, 'readwrite', store => store.delete(key));
+}
+
 export async function queueLocalMutation(entry: Omit<PendingLocalMutation, 'id' | 'createdAt'>): Promise<void> {
   await withStore<IDBValidKey>(OUTBOX, 'readwrite', store => store.add({ ...entry, createdAt: now() }));
 }
