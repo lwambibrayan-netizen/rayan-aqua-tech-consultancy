@@ -42,6 +42,7 @@ function Test-WebView2Runtime {
       if ($version.Name -match '^\d+(\.\d+){2,3}
 New-Item -ItemType Directory -Path $stagingRoot -Force | Out-Null
 Copy-Item $sourceExe (Join-Path $stagingRoot "rayanaqua-desktop.exe") -Force
+Get-ChildItem -Path $packageRoot -Filter "*.dll" -File -ErrorAction SilentlyContinue | Copy-Item -Destination $stagingRoot -Force
 Copy-Item $sourceRuntime (Join-Path $stagingRoot "gis-runtime") -Recurse -Force
 
 if (Test-Path $previousRoot) { Remove-Item $previousRoot -Recurse -Force }
