@@ -1,0 +1,81 @@
+name: RayanAqua Cloudflare Invitation Portal
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/windows-desktop-offline-foundation
+    paths:
+      - "desktop/invitation-portal/**"
+      - ".github/workflows/cloudflare-invitation-portal.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rayanaqua-invitation-portal
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build static invitation portal
+        working-directory: desktop/invitation-portal
+        env:
+          SUPABASE_URL: ${{ secrets.RAYANAQUA_PREVIEW_SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.RAYANAQUA_PREVIEW_SUPABASE_PUBLISHABLE_KEY }}
+          DESKTOP_DOWNLOAD_URL: ${{ vars.RAYANAQUA_DESKTOP_PREVIEW_DOWNLOAD_URL }}
+          API_BASE_URL: ${{ vars.RAYANAQUA_PREVIEW_API_BASE_URL }}
+        run: npm run build
+
+      - name: Upload portal build for inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: rayanaqua-cloudflare-invitation-portal
+          path: desktop/invitation-portal/dist/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Require Cloudflare deployment configuration
+        id: cloudflare-config
+        shell: bash
+        env:
+          CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SUPABASE_URL: ${{ secrets.RAYANAQUA_PREVIEW_SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.RAYANAQUA_PREVIEW_SUPABASE_PUBLISHABLE_KEY }}
+          DOWNLOAD_URL: ${{ vars.RAYANAQUA_DESKTOP_PREVIEW_DOWNLOAD_URL }}
+          API_BASE_URL: ${{ vars.RAYANAQUA_PREVIEW_API_BASE_URL }}
+        run: |
+          if [[ -n "$CF_API_TOKEN" && -n "$CF_ACCOUNT_ID" && -n "$SUPABASE_URL" && -n "$SUPABASE_KEY" && -n "$DOWNLOAD_URL" && -n "$API_BASE_URL" ]]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Cloudflare deployment is intentionally skipped until preview-only Cloudflare, Supabase, API and desktop-download settings are configured."
+          fi
+
+      - name: Set up Wrangler and ensure Pages project exists
+        if: steps.cloudflare-config.outputs.ready == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages project create rayanaqua-invitations --production-branch main
+
+      - name: Publish invitation portal to Cloudflare Pages
+        if: steps.cloudflare-config.outputs.ready == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy desktop/invitation-portal/dist --project-name=rayanaqua-invitations --branch=main
