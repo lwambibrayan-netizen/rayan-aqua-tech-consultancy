@@ -13,7 +13,9 @@ $shortcutPath = Join-Path ([Environment]::GetFolderPath("Desktop")) "RayanAqua.l
 if (-not (Test-Path $sourceExe) -or
     -not (Test-Path (Join-Path $sourceRuntime "python.exe")) -or
     -not (Test-Path (Join-Path $sourceRuntime "app.py")) -or
-    -not (Test-Path (Join-Path $sourceRuntime "worker.py"))) {
+    -not (Test-Path (Join-Path $sourceRuntime "worker.py")) -or
+    -not (Test-Path $webviewInstaller) -or
+    -not (Test-Path (Join-Path $packageRoot "watch-update.ps1"))) {
   throw "The offline package is incomplete. Keep the executable and complete gis-runtime folder together."
 }
 
@@ -80,6 +82,7 @@ if ($running) {
 if (Test-Path $stagingRoot) { Remove-Item $stagingRoot -Recurse -Force }
 New-Item -ItemType Directory -Path $stagingRoot -Force | Out-Null
 Copy-Item $sourceExe (Join-Path $stagingRoot "rayanaqua-desktop.exe") -Force
+Get-ChildItem -Path $packageRoot -Filter "*.dll" -File -ErrorAction SilentlyContinue | Copy-Item -Destination $stagingRoot -Force
 Copy-Item $sourceRuntime (Join-Path $stagingRoot "gis-runtime") -Recurse -Force
 $sourceResources = Join-Path $packageRoot "resources"
 if (Test-Path $sourceResources) { Copy-Item $sourceResources (Join-Path $stagingRoot "resources") -Recurse -Force }
@@ -90,7 +93,8 @@ if (-not (Test-Path (Join-Path $stagingRoot "gis-runtime\app.py")) -or
 }
 
 if (Test-Path $previousRoot) { Remove-Item $previousRoot -Recurse -Force }
-if (Test-Path $installRoot) { Move-Item $installRoot $previousRoot }
+$hadPreviousInstall = Test-Path $installRoot
+if ($hadPreviousInstall) { Move-Item $installRoot $previousRoot }
 try {
   Move-Item $stagingRoot $installRoot
 } catch {
@@ -113,8 +117,19 @@ try {
 
 Write-Host "RayanAqua installed to $installRoot"
 Write-Host "Projects and GIS data under %LOCALAPPDATA%\RayanAqua were not changed."
-if ($LaunchedFromUpdater) {
+if ($hadPreviousInstall) {
+  $dataRoot = Join-Path $env:LOCALAPPDATA "RayanAqua"
+  $scriptsRoot = Join-Path $dataRoot "scripts"
+  New-Item -ItemType Directory -Path $scriptsRoot -Force | Out-Null
+  $watcherPath = Join-Path $scriptsRoot "watch-update.ps1"
+  Copy-Item (Join-Path $packageRoot "watch-update.ps1") $watcherPath -Force
+  $markerPath = Join-Path $dataRoot "update-pending.json"
+  $metadata = Get-Content (Join-Path $packageRoot "build-metadata.json") -Raw | ConvertFrom-Json
+  @{ version = $metadata.version; startedAt = (Get-Date).ToUniversalTime().ToString("o") } |
+    ConvertTo-Json | Set-Content -Path $markerPath -Encoding UTF8
   Start-Process (Join-Path $installRoot "rayanaqua-desktop.exe")
+  $watchArgs = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -InstallRoot "{1}" -PreviousRoot "{2}" -DataRoot "{3}"' -f $watcherPath, $installRoot, $previousRoot, $dataRoot
+  Start-Process -FilePath "powershell.exe" -WindowStyle Hidden -ArgumentList $watchArgs
 } else {
   Write-Host "Start RayanAqua from the desktop shortcut."
 }
