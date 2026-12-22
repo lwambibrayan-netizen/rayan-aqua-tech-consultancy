@@ -134,6 +134,9 @@ jobs:
           python desktop/gis-runtime/smoke-test-windows.py "src-tauri/resources/gis-runtime"
           if ($LASTEXITCODE -ne 0) { throw "The local PyQGIS API smoke test failed." }
 
+      - name: Generate Windows and desktop app icons
+        run: npx tauri icon src-tauri/icons/rayanaqua.svg --output src-tauri/icons
+
       - name: Build Tauri desktop executable
         env:
           VITE_SUPABASE_URL: https://sbzrpljxglyftzuqtokl.supabase.co
