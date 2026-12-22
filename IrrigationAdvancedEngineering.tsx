@@ -37,7 +37,7 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,initialD
   const input=saved.input;if(input){
    setPlantingDate(input.plantingDate);setCropName(input.crop.name);setRegion(input.crop.region);
    setSource(input.crop.provenance.source);setVersion(input.crop.provenance.sourceVersion);
-   setKcStart(String(input.crop.stages[0]?.kc??''));setKcMid(String(input.crop.stages[Math.min(2,input.crop.stages.length-1)]?.kc??''));setKcEnd(String(input.crop.stages[input.crop.stages.length-1]?.kc??''));if(input.crop.stages.length>=4){setInitialDays(String(input.crop.stages[1].day));setDevelopmentDays(String(input.crop.stages[2].day-input.crop.stages[1].day));setMidDays(String(input.crop.stages[3].day-input.crop.stages[2].day));setLateDays(String(Math.max(1,input.crop.stages[3].day-input.crop.stages[2].day)));}
+   setKcStart(String(input.crop.stages[0]?.kc??''));setKcMid(String(input.crop.stages[Math.min(2,input.crop.stages.length-1)]?.kc??''));setKcEnd(String(input.crop.stages[input.crop.stages.length-1]?.kc??''));if(input.crop.stages.length>=5){setInitialDays(String(input.crop.stages[1].day));setDevelopmentDays(String(input.crop.stages[2].day-input.crop.stages[1].day));setMidDays(String(input.crop.stages[3].day-input.crop.stages[2].day));setLateDays(String(input.crop.stages[4].day-input.crop.stages[3].day));}
    setFc(String(input.soil.fieldCapacityPct));setWp(String(input.soil.wiltingPointPct));setRoot(String(input.soil.rootDepthM));
    setDepletion(String(input.soil.allowableDepletionFraction));setEfficiency(String(input.soil.applicationEfficiencyFraction));
    if(input.climate.length===1){const d=input.climate[0];setDate(d.date);setTmin(String(d.tminC));setTmax(String(d.tmaxC));setRh(String(d.relativeHumidityMeanPct));setWind(String(d.windSpeed2mMs));setSolar(String(d.solarRadiationMjM2Day));setRa(String(d.extraterrestrialRadiationMjM2Day));setElevation(String(d.elevationM));}
@@ -88,7 +88,7 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,initialD
   setError('');setResult(null);
   try{
    const profile={id:cropName.toLowerCase().replace(/[^a-z0-9]+/g,'-'),name:cropName,region,
-    stages:[{day:0,kc:number(kcStart),label:'Initial stage start'},{day:number(initialDays),kc:number(kcStart),label:'Initial stage end'},{day:number(initialDays)+number(developmentDays),kc:number(kcMid),label:'Mid-season stage start'},{day:number(initialDays)+number(developmentDays)+number(midDays)+number(lateDays),kc:number(kcEnd),label:'Late-season stage end'}],
+    stages:[{day:0,kc:number(kcStart),label:'Initial stage start'},{day:number(initialDays),kc:number(kcStart),label:'Initial stage end'},{day:number(initialDays)+number(developmentDays),kc:number(kcMid),label:'Mid-season stage start'},{day:number(initialDays)+number(developmentDays)+number(midDays),kc:number(kcMid),label:'Mid-season stage end'},{day:number(initialDays)+number(developmentDays)+number(midDays)+number(lateDays),kc:number(kcEnd),label:'Late-season stage end'}],
     provenance:{source,sourceVersion:version,retrievedAt:new Date().toISOString(),status:'provisional' as const,confidence:'low' as const,notes:'User-entered stage values; confirm crop stage dates and source before engineering issue.'}};
    const input:IrrigationWorkflowInput={...initial,plantingDate,
     soil:{fieldCapacityPct:number(fc),wiltingPointPct:number(wp),rootDepthM:number(root),allowableDepletionFraction:number(depletion),applicationEfficiencyFraction:number(efficiency)},
