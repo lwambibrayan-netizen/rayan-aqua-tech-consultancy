@@ -87,6 +87,7 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,initialD
  function run(){
   setError('');setResult(null);
   try{
+   if(imported.length>1&&importWarnings.some(w=>w.includes('day gap')))throw new Error('The daily climate series contains missing dates. Add the missing daily observations before running the continuous soil-water balance; the engine does not invent or interpolate weather.');
    const profile={id:cropName.toLowerCase().replace(/[^a-z0-9]+/g,'-'),name:cropName,region,
     stages:[{day:0,kc:number(kcStart),label:'Initial stage start'},{day:number(initialDays),kc:number(kcStart),label:'Initial stage end'},{day:number(initialDays)+number(developmentDays),kc:number(kcMid),label:'Mid-season stage start'},{day:number(initialDays)+number(developmentDays)+number(midDays),kc:number(kcMid),label:'Mid-season stage end'},{day:number(initialDays)+number(developmentDays)+number(midDays)+number(lateDays),kc:number(kcEnd),label:'Late-season stage end'}],
     provenance:{source,sourceVersion:version,retrievedAt:new Date().toISOString(),status:'provisional' as const,confidence:'low' as const,notes:'User-entered stage values; confirm crop stage dates and source before engineering issue.'}};
