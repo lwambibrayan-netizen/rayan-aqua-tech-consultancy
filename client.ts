@@ -1,4 +1,5 @@
 import { cacheCloudWorkspaceResponse, handleLocalWorkspaceRequest, listPendingLocalMutations, removePendingLocalMutation, assertLocalProjectWriteAccess, readLocalRecord } from './desktop/local-workspace-store';
+import { matchesAlreadyAppliedLocalMutation } from './desktop/local-sync-reconciliation';
 import { createClient, type Session, type User as SupabaseUser } from '@supabase/supabase-js';
 
 declare global {
@@ -383,6 +384,25 @@ async function request<T = any>(method: string, path: string, body?: unknown): P
   }
 }
 
+async function reconcileAlreadyAppliedMutation(
+  mutation: Awaited<ReturnType<typeof listPendingLocalMutations>>[number],
+  headers: Record<string, string>,
+): Promise<boolean> {
+  const path = mutation.path.split('?')[0];
+  let readPath: string | null = null;
+  if ((mutation.method === 'POST' || mutation.method === 'PUT') && /^\/api\/projects\/[^/]+\/docs\/[^/]+$/.test(path)) {
+    readPath = path;
+  } else if (mutation.method === 'PUT') {
+    const match = path.match(/^\/api\/projects\/([^/]+)\/gis-drafts\/[^/]+$/);
+    if (match) readPath = '/api/projects/' + match[1] + '/gis-drafts';
+  }
+  if (!readPath) return false;
+  const response = await fetch(resolveApiUrl(readPath), { method: 'GET', headers });
+  if (!response.ok) return false;
+  const payload = await response.json().catch(() => null);
+  return matchesAlreadyAppliedLocalMutation(mutation, payload);
+}
+
 async function performPendingLocalSync(): Promise<{ synced: number; pending: number; error?: string }> {
   const isDesktop = typeof window !== 'undefined'
     && (window.location.protocol === 'tauri:' || '__TAURI_INTERNALS__' in window);
@@ -395,18 +415,24 @@ async function performPendingLocalSync(): Promise<{ synced: number; pending: num
   for (const mutation of pending) {
     if (mutation.id === undefined) continue;
     try {
+      const requestHeaders = {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${session.access_token}`,
+        apikey: anonKey!,
+        'x-supabase-url': url!,
+        'x-rayanaqua-mutation-id': String(mutation.id),
+      };
       const response = await fetch(resolveApiUrl(mutation.path), {
         method: mutation.method,
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${session.access_token}`,
-          apikey: anonKey!,
-          'x-supabase-url': url!,
-          'x-rayanaqua-mutation-id': String(mutation.id),
-        },
+        headers: requestHeaders,
         ...(mutation.body === undefined ? {} : { body: JSON.stringify(mutation.body) }),
       });
       if (!response.ok && !(mutation.method === 'DELETE' && response.status === 404)) {
+        if (response.status === 409 && await reconcileAlreadyAppliedMutation(mutation, requestHeaders)) {
+          await removePendingLocalMutation(mutation.id);
+          synced += 1;
+          continue;
+        }
         const payload = await response.json().catch(() => ({}));
         lastError = typeof payload.error === 'string' ? payload.error : `Sync stopped at HTTP ${response.status}.`;
         break;
