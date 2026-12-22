@@ -1,5 +1,9 @@
 import type {IrrigationWorkflowResult} from './irrigation-workflow';
-function csvCell(value:unknown):string{return '"'+String(value??'').replace(/"/g,'""')+'"';}
+function csvCell(value:unknown):string{
+ if(typeof value==='number'&&Number.isFinite(value))return String(value);
+ if(typeof value==='boolean')return String(value);
+ return '"'+String(value??'').replace(/"/g,'""')+'"';
+}
 export function irrigationWorkflowCsv(result:IrrigationWorkflowResult,projectName:string):string {
  const rows:unknown[][]=[
   ['Project',projectName],['Engine','AquaIrrigation integrated workflow'],['Crop data status',result.evidence.cropStatus],
@@ -23,7 +27,9 @@ export function irrigationWorkflowCsv(result:IrrigationWorkflowResult,projectNam
  });
  rows.push([],['Irrigation trigger schedule'],['Trigger date','Depletion before irrigation (mm)','Readily available water (mm)','Net refill (mm)','Gross application (mm)','Gross volume (m3)']);
  result.schedule.events.forEach(event=>rows.push([event.date,event.depletionBeforeIrrigationMm,event.readilyAvailableWaterMm,event.netRefillDepthMm,event.grossApplicationDepthMm,event.grossVolumeM3]));
- rows.push(['Total scheduled gross volume (m3)',result.schedule.totalGrossVolumeM3],['Total scheduled net depth (mm)',result.schedule.totalNetDepthMm]);
+ rows.push(['Total scheduled gross volume (m3)',result.schedule.totalGrossVolumeM3],
+  ['Total scheduled gross volume (m3/ha)',result.schedule.totalGrossVolumeM3/result.evidence.fieldAreaHa],
+  ['Total scheduled net depth (mm)',result.schedule.totalNetDepthMm]);
  rows.push([],['Equipment design results']);
  if('minimumEmitterDischargeLph' in result.equipment){
   rows.push(['Equipment method','installationDepthM' in result.equipment?'Subsurface drip':'Drip lateral'],['Minimum emitter discharge (L/h)',result.equipment.minimumEmitterDischargeLph],
