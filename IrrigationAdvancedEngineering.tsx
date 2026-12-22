@@ -41,7 +41,11 @@ export default function IrrigationAdvancedEngineering({onSave,initialData}:{onSa
    setFc(String(input.soil.fieldCapacityPct));setWp(String(input.soil.wiltingPointPct));setRoot(String(input.soil.rootDepthM));
    setDepletion(String(input.soil.allowableDepletionFraction));setEfficiency(String(input.soil.applicationEfficiencyFraction));
    if(input.climate.length===1){const d=input.climate[0];setDate(d.date);setTmin(String(d.tminC));setTmax(String(d.tmaxC));setRh(String(d.relativeHumidityMeanPct));setWind(String(d.windSpeed2mMs));setSolar(String(d.solarRadiationMjM2Day));setRa(String(d.extraterrestrialRadiationMjM2Day));setElevation(String(d.elevationM));}
+   if(input.climate.length>1){setImported(input.climate.map((climate,i)=>({climate,water:input.rainfallRunoffIrrigation[i],...(input.source?.days[i]?{source:input.source.days[i]}:{})})));}
+   if(input.equipment.method==='drip'){setEquipmentMethod('drip');const d=input.equipment.input;setEmitterK(String(d.emitterCoefficientLphBarX));setEmitterX(String(d.pressureExponent));setMinPressure(String(d.minimumEmitterPressureBar));setMaxPressure(String(d.maximumEmitterPressureBar));setEmittersPerPlant(String(d.emittersPerPlant));setPlantSpacing(String(d.plantSpacingM));setLateralLength(String(d.lateralLengthM));setLateralFlow(String(d.lateralFlowLps));setTargetEu(String(d.targetEmissionUniformityPct));}
+   if(input.equipment.method==='sprinkler'){setEquipmentMethod('sprinkler');const d=input.equipment.input;setSprinklerFlow(String(d.sprinklerFlowM3h));setSprinklerSpacing(String(d.sprinklerSpacingAlongM));setLateralSpacing(String(d.lateralSpacingM));setInfiltration(String(d.soilInfiltrationRateMmHour));setSetHours(String(d.operatingHoursPerSet));}
    if(input.pumping){setPumpFlow(String(input.pumping.flowM3h));setPumpTdh(String(input.pumping.totalDynamicHeadM));setPumpEff(String(input.pumping.pumpEfficiencyPct));setMotorEff(String(input.pumping.motorEfficiencyPct));setPumpHours(String(input.pumping.operatingHoursPerDay));}
+   if(input.source){setStorageCapacity(String(input.source.storage.usableCapacityM3));setInitialStorage(String(input.source.storage.initialStorageM3));setMinimumStorage(String(input.source.storage.minimumOperatingStorageM3??0));}
   }
  },[initialData]);
  const canRun=useMemo(()=>{
