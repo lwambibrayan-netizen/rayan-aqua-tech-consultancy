@@ -81,6 +81,8 @@ if (Test-Path $stagingRoot) { Remove-Item $stagingRoot -Recurse -Force }
 New-Item -ItemType Directory -Path $stagingRoot -Force | Out-Null
 Copy-Item $sourceExe (Join-Path $stagingRoot "rayanaqua-desktop.exe") -Force
 Copy-Item $sourceRuntime (Join-Path $stagingRoot "gis-runtime") -Recurse -Force
+$sourceResources = Join-Path $packageRoot "resources"
+if (Test-Path $sourceResources) { Copy-Item $sourceResources (Join-Path $stagingRoot "resources") -Recurse -Force }
 if (-not (Test-Path (Join-Path $stagingRoot "gis-runtime\app.py")) -or
     -not (Test-Path (Join-Path $stagingRoot "gis-runtime\worker.py"))) {
   Remove-Item $stagingRoot -Recurse -Force
