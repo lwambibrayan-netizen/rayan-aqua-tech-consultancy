@@ -3,7 +3,7 @@ import { Archive, Download, FileUp, ShieldCheck } from 'lucide-react';
 import { createLocalWorkspaceBackup, listPendingLocalMutations, restoreLocalWorkspaceBackup } from './local-workspace-store';
 import { syncPendingLocalChanges } from '../client';
 
-export default function LocalDataPanel({ userId }: { userId: string }) {
+export default function LocalDataPanel({ userId, offlineMode, lastOnlineValidation }: { userId: string; offlineMode?: boolean; lastOnlineValidation?: string }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -81,6 +81,7 @@ export default function LocalDataPanel({ userId }: { userId: string }) {
       </div>
       <p>Export project records, engineering documents, GIS drafts and pending offline changes to a portable backup. Restores are checked against the signed-in account and a SHA-256 integrity checksum.</p>
       <p><strong>{pendingCount}</strong> pending offline change{pendingCount === 1 ? '' : 's'} on this device.</p>
+      {offlineMode && <p className="notice-panel"><ShieldCheck size={16} /> Offline access is active. Last online validation: {lastOnlineValidation ? new Date(lastOnlineValidation).toLocaleString() : 'not available'}. Cached team permissions are refreshed when the device reconnects.</p>}
       <div className="modal-actions">
         <button type="button" className="primary-button" onClick={exportBackup} disabled={busy}>
           <Download size={16} /> Export backup
