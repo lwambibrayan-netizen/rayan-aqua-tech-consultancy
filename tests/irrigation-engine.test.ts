@@ -14,5 +14,10 @@ describe('AquaIrrigation engineering calculations',()=>{
   expect(r.warnings.some(x=>x.includes('gross demand and runtime are withheld'))).toBe(true);
   expect(r.warnings.some(x=>x.includes('shaft power is withheld'))).toBe(true);
  });
+ it('withholds friction headloss when material roughness is not supplied',()=>{
+  const r=calculateIrrigation({...base,pipeRoughnessMm:0});
+  expect(r.frictionHeadlossM).toBe(0);
+  expect(r.warnings.some(x=>x.includes('friction headloss is withheld'))).toBe(true);
+ });
  it('exports a traceable CSV register',()=>{const csv=irrigationCsv(base,calculateIrrigation(base),'Test farm');expect(csv).toContain('"Test farm"');expect(csv).toContain('"Gross daily volume"');expect(csv).toContain('"Mainline pipe"');});
 });
