@@ -14,7 +14,7 @@ const initial:Omit<IrrigationWorkflowInput,'crop'|'climate'|'rainfallRunoffIrrig
 const number=(v:string)=>v===''?0:Number(v);
 export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,initialData,initialBoq}:{onSave?:(data:any)=>Promise<void>;onSaveBoq?:(data:any)=>Promise<void>;initialData?:any;initialBoq?:any}) {
  const [cropName,setCropName]=useState('');const [region,setRegion]=useState('');const [source,setSource]=useState('');
- const [version,setVersion]=useState('');const [kcStart,setKcStart]=useState('');const [kcEnd,setKcEnd]=useState('');
+ const [version,setVersion]=useState('');const [kcStart,setKcStart]=useState('');const [kcMid,setKcMid]=useState('');const [kcEnd,setKcEnd]=useState('');const [initialDays,setInitialDays]=useState('20');const [developmentDays,setDevelopmentDays]=useState('30');const [midDays,setMidDays]=useState('40');const [lateDays,setLateDays]=useState('30');
  const [plantingDate,setPlantingDate]=useState(initial.plantingDate);
  const [date,setDate]=useState('2026-06-01');const [tmin,setTmin]=useState('');const [tmax,setTmax]=useState('');
  const [rh,setRh]=useState('');const [wind,setWind]=useState('');const [solar,setSolar]=useState('');
@@ -37,7 +37,7 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,initialD
   const input=saved.input;if(input){
    setPlantingDate(input.plantingDate);setCropName(input.crop.name);setRegion(input.crop.region);
    setSource(input.crop.provenance.source);setVersion(input.crop.provenance.sourceVersion);
-   setKcStart(String(input.crop.stages[0]?.kc??''));setKcEnd(String(input.crop.stages[input.crop.stages.length-1]?.kc??''));
+   setKcStart(String(input.crop.stages[0]?.kc??''));setKcMid(String(input.crop.stages[Math.min(2,input.crop.stages.length-1)]?.kc??''));setKcEnd(String(input.crop.stages[input.crop.stages.length-1]?.kc??''));if(input.crop.stages.length>=4){setInitialDays(String(input.crop.stages[1].day));setDevelopmentDays(String(input.crop.stages[2].day-input.crop.stages[1].day));setMidDays(String(input.crop.stages[3].day-input.crop.stages[2].day));setLateDays(String(Math.max(1,input.crop.stages[3].day-input.crop.stages[2].day)));}
    setFc(String(input.soil.fieldCapacityPct));setWp(String(input.soil.wiltingPointPct));setRoot(String(input.soil.rootDepthM));
    setDepletion(String(input.soil.allowableDepletionFraction));setEfficiency(String(input.soil.applicationEfficiencyFraction));
    if(input.climate.length===1){const d=input.climate[0];setDate(d.date);setTmin(String(d.tminC));setTmax(String(d.tmaxC));setRh(String(d.relativeHumidityMeanPct));setWind(String(d.windSpeed2mMs));setSolar(String(d.solarRadiationMjM2Day));setRa(String(d.extraterrestrialRadiationMjM2Day));setElevation(String(d.elevationM));}
@@ -50,12 +50,12 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,initialD
   }if(initialBoq?.result)setBoqResult(initialBoq.result);
  },[initialData,initialBoq]);
  const canRun=useMemo(()=>{
-  const common=Boolean(cropName.trim()&&region.trim()&&source.trim()&&version.trim()&&kcStart!==''&&kcEnd!=='');
+  const common=Boolean(cropName.trim()&&region.trim()&&source.trim()&&version.trim()&&kcStart!==''&&kcMid!==''&&kcEnd!==''&&initialDays!==''&&developmentDays!==''&&midDays!==''&&lateDays!==''&&[kcStart,kcMid,kcEnd,initialDays,developmentDays,midDays,lateDays].every(v=>Number.isFinite(Number(v))&&Number(v)>=0));
   const climateReady=imported.length>0||(tmin!==''&&tmax!==''&&rh!==''&&wind!==''&&solar!==''&&ra!==''&&elevation!=='');
   const dripReady=equipmentMethod!=='drip'||[emitterK,emitterX,minPressure,maxPressure,emittersPerPlant,plantSpacing,lateralLength,lateralFlow].every(v=>v!=='');
   const sprinklerReady=equipmentMethod!=='sprinkler'||[sprinklerFlow,sprinklerSpacing,lateralSpacing,infiltration,setHours].every(v=>v!=='');
   return common&&climateReady&&dripReady&&sprinklerReady;
- },[cropName,region,source,version,kcStart,kcEnd,tmin,tmax,rh,wind,solar,ra,elevation,imported.length,equipmentMethod,emitterK,emitterX,minPressure,maxPressure,emittersPerPlant,plantSpacing,lateralLength,lateralFlow,sprinklerFlow,sprinklerSpacing,lateralSpacing,infiltration,setHours]);
+ },[cropName,region,source,version,kcStart,kcMid,kcEnd,initialDays,developmentDays,midDays,lateDays,tmin,tmax,rh,wind,solar,ra,elevation,imported.length,equipmentMethod,emitterK,emitterX,minPressure,maxPressure,emittersPerPlant,plantSpacing,lateralLength,lateralFlow,sprinklerFlow,sprinklerSpacing,lateralSpacing,infiltration,setHours]);
  function downloadBoq(){
   if(!boqResult)return;
   const rows=[['Item','Description','Unit','Quantity','Unit rate','Amount','Basis'],...boqResult.lines.map(x=>[x.item,x.description,x.unit,x.quantity,x.unitRate??'',x.amount??(x.unitRate===undefined?'':x.unitRate*x.quantity),x.basis])];
@@ -88,7 +88,7 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,initialD
   setError('');setResult(null);
   try{
    const profile={id:cropName.toLowerCase().replace(/[^a-z0-9]+/g,'-'),name:cropName,region,
-    stages:[{day:0,kc:number(kcStart),label:'Initial / start'},{day:30,kc:number(kcEnd),label:'User-entered later stage'}],
+    stages:[{day:0,kc:number(kcStart),label:'Initial stage start'},{day:number(initialDays),kc:number(kcStart),label:'Initial stage end'},{day:number(initialDays)+number(developmentDays),kc:number(kcMid),label:'Mid-season stage start'},{day:number(initialDays)+number(developmentDays)+number(midDays)+number(lateDays),kc:number(kcEnd),label:'Late-season stage end'}],
     provenance:{source,sourceVersion:version,retrievedAt:new Date().toISOString(),status:'provisional' as const,confidence:'low' as const,notes:'User-entered stage values; confirm crop stage dates and source before engineering issue.'}};
    const input:IrrigationWorkflowInput={...initial,plantingDate,
     soil:{fieldCapacityPct:number(fc),wiltingPointPct:number(wp),rootDepthM:number(root),allowableDepletionFraction:number(depletion),applicationEfficiencyFraction:number(efficiency)},
@@ -121,7 +121,8 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,initialD
    <label className="irrigation-field"><span>Region / agroecological zone</span><input value={region} onChange={e=>setRegion(e.target.value)} placeholder="Enter region"/></label>
    <label className="irrigation-field"><span>Kc data source</span><input value={source} onChange={e=>setSource(e.target.value)} placeholder="Publication / dataset"/></label>
    <label className="irrigation-field"><span>Source edition / version</span><input value={version} onChange={e=>setVersion(e.target.value)} placeholder="Edition / year"/></label>
-   {field('Initial-stage Kc',kcStart,setKcStart,'—','0.01')}{field('Later-stage Kc',kcEnd,setKcEnd,'—','0.01')}
+   {field('Initial-stage Kc',kcStart,setKcStart,'—','0.01')}{field('Mid-season Kc',kcMid,setKcMid,'—','0.01')}{field('End-season Kc',kcEnd,setKcEnd,'—','0.01')}
+   {field('Initial-stage duration',initialDays,setInitialDays,'days','1')}{field('Crop development duration',developmentDays,setDevelopmentDays,'days','1')}{field('Mid-season duration',midDays,setMidDays,'days','1')}{field('Late-season duration',lateDays,setLateDays,'days','1')}
    <label className="irrigation-field"><span>Planting date</span><input type="date" value={plantingDate} onChange={e=>setPlantingDate(e.target.value)}/></label>
   </div>
   <div className="irrigation-detail-heading"><CloudSun/><div><span>DAILY CLIMATE OBSERVATION</span><h3>FAO-56 reference evapotranspiration inputs</h3></div></div>
