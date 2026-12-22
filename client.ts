@@ -15,6 +15,7 @@ const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') ?? '';
 const authRedirectUrl = (import.meta.env.VITE_AUTH_REDIRECT_URL as string | undefined) || (typeof window !== 'undefined' ? window.location.origin : '');
+const OFFLINE_SESSION_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
 const resolveApiUrl = (path: string) => /^https?:\/\//i.test(path) ? path : apiBaseUrl + path;
 
 export const supabase = url && anonKey
@@ -64,7 +65,8 @@ async function readOfflineIdentity(): Promise<WorkspaceUser | null> {
     if (!stored) return null;
     const identity = JSON.parse(stored) as OfflineIdentity;
     if (identity.version !== 1 || !identity.userId || !identity.deviceId
-      || (identity.offlineUntil !== null && (!Number.isFinite(identity.offlineUntil) || identity.offlineUntil <= Date.now()))) {
+      || typeof identity.offlineUntil !== 'number' || !Number.isFinite(identity.offlineUntil)
+      || identity.offlineUntil <= Date.now()) {
       await window.__TAURI__.core.invoke('clear_offline_grant').catch(() => undefined);
       return null;
     }
@@ -99,7 +101,7 @@ async function saveOfflineIdentity(user: WorkspaceUser): Promise<void> {
     version: 1,
     deviceId,
     lastOnlineValidation: new Date().toISOString(),
-    offlineUntil: null,
+    offlineUntil: Date.now() + OFFLINE_SESSION_GRACE_MS,
   };
   await window.__TAURI__.core.invoke('save_offline_grant', { grant: JSON.stringify(identity) });
 }
