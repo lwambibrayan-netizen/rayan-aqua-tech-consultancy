@@ -27,7 +27,7 @@ Foundation planning and isolated desktop branch. This is not yet a distributable
 2. The invitation callback opens the installed application through a registered deep link (or a short-lived one-time activation code if safer).
 3. The application exchanges the one-time credential online, validates the account and team membership, and registers the device.
 4. A protected local credential is stored using Windows-native secure storage.
-5. Offline unlock uses a local device-bound credential; it is not an offline reimplementation of Supabase password authentication.
+5. Offline unlock uses a Windows Credential Manager-protected identity snapshot, valid for seven days after the last successful online validation; it is not an offline reimplementation of Supabase password authentication.
 6. Offline access has a documented maximum grace period and permission snapshot. Revocation and membership changes take effect when the device reconnects. The UI must show the last successful online validation time.
 7. Never place Supabase service-role keys, signing private keys, or invitation secrets in the installer.
 
