@@ -32,7 +32,6 @@ export default function DesktopWelcomePage(props: Props) {
   const [online, setOnline] = useState(() => navigator.onLine);
   const isInvite = props.authMode === 'invite';
   const isSignup = props.authMode === 'signup';
-  const isDesktop = '__TAURI_INTERNALS__' in window;
   useEffect(() => {
     const update = () => setOnline(navigator.onLine);
     window.addEventListener('online', update);
@@ -72,7 +71,7 @@ export default function DesktopWelcomePage(props: Props) {
               return <article className="ra-tool-module" key={item.name}><span><Icon size={19}/></span><div><strong>{item.name}</strong><small>{item.detail}</small></div></article>;
             })}
           </div>
-          <div className="ra-tool-offline-note"><WifiOff size={17}/><span><strong>Designed for offline engineering.</strong> Activate your account and accept team invitations online once. Then use supported local tools and saved projects without a continuous internet connection. Cloud sync and account changes require a connection.</span></div>
+          <div className="ra-tool-offline-note"><WifiOff size={17}/><span><strong>Designed for offline engineering.</strong> Activate your account and accept team invitations online once. After activation, reopening the app can restore your protected local session and cached projects without a continuous internet connection. Cloud sync and account changes require a connection.</span></div>
         </div>
 
         <aside className="ra-tool-access">
@@ -89,7 +88,7 @@ export default function DesktopWelcomePage(props: Props) {
             <label>{isInvite ? 'Create password' : 'Password'}
               <input type="password" autoComplete={isSignup || isInvite ? 'new-password' : 'current-password'} minLength={8} required value={props.authPassword} onChange={event => props.setAuthPassword(event.target.value)} placeholder="At least 8 characters"/>
             </label>
-            <button className="ra-tool-submit" type="submit" disabled={props.authBusy || (!online && (isSignup || isInvite || !isDesktop))}>{props.authBusy ? 'Please wait…' : isInvite ? 'Accept invitation & activate' : isSignup ? 'Create engineer account' : 'Sign in to RayanAqua'} <ArrowRight size={17}/></button>
+            <button className="ra-tool-submit" type="submit" disabled={props.authBusy || !online}>{props.authBusy ? 'Please wait…' : isInvite ? 'Accept invitation & activate' : isSignup ? 'Create engineer account' : 'Sign in to RayanAqua'} <ArrowRight size={17}/></button>
           </form>
           {!isInvite && <>
             <div className="ra-tool-auth-switch">{isSignup ? 'Already have an account?' : 'New engineer?' } <button type="button" onClick={() => props.setAuthMode(isSignup ? 'signin' : 'signup')}>{isSignup ? 'Sign in' : 'Create account'}</button></div>
