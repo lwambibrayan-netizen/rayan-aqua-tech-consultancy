@@ -1,14 +1,5 @@
 {
-  "productId": "com.rayanaqua.desktop",
-  "channel": "stable",
-  "platform": "windows-x64",
-  "version": "0.1.0",
-  "available": false,
-  "minimumVersion": "0.1.0",
-  "artifactUrl": "https://github.com/lwambibrayan-netizen/rayan-aqua-tech-consultancy/releases/download/desktop-stable/RayanAqua-Windows-x64.zip",
-  "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-  "size": 1,
-  "releaseNotes": "No stable desktop update has been published yet.",
-  "publishedAt": "2026-12-22T00:00:00Z",
-  "commitSha": "pending"
+  "keyId": "pending",
+  "payload": "",
+  "signature": ""
 }
