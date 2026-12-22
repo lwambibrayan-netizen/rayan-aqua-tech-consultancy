@@ -325,6 +325,22 @@ export async function syncPendingLocalChanges(): Promise<{ synced: number; pendi
 }
 
 async function downloadFile(path: string): Promise<{ blob: Blob; filename: string }> {
+  const isDesktop = isDesktopRuntime();
+  const outputMatch = path.match(/^\\/api\\/projects\\/([^/]+)\\/gis-terrain\\/outputs\\/([^/]+)$/);
+  if (isDesktop && outputMatch && window.__TAURI__?.core?.invoke) {
+    const sessionResult = supabase ? await supabase.auth.getSession().catch(() => null) : null;
+    const userId = sessionResult?.data.session?.user.id ?? (await readOfflineIdentity())?.userId;
+    if (!userId) throw new Error('A valid offline desktop session is required to download this terrain output.');
+    const projectId = decodeURIComponent(outputMatch[1]);
+    const outputId = decodeURIComponent(outputMatch[2]);
+    const localPath = `/terrain/outputs/${outputId}?userId=${encodeURIComponent(userId)}&projectId=${encodeURIComponent(projectId)}`;
+    const result = await window.__TAURI__.core.invoke<string>('gis_runtime_download', { path: localPath });
+    const payload = JSON.parse(result) as { fileBase64: string; filename: string; mimeType: string };
+    const binary = atob(payload.fileBase64);
+    const bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+    return { blob: new Blob([bytes], { type: payload.mimeType }), filename: payload.filename };
+  }
   if (!supabase) throw new Error('Backend is not configured. Set the Supabase public URL and anon key.');
   const { data: { session } } = await supabase.auth.getSession();
   if (!session?.access_token) throw new Error('Your sign-in session has expired. Please sign in again.');
