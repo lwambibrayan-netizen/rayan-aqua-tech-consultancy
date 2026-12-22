@@ -1,4 +1,5 @@
 $ErrorActionPreference = "Stop"
+param([switch]$LaunchedFromUpdater, [int]$ParentPid = 0)
 
 $packageRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $sourceExe = Join-Path $packageRoot "rayanaqua-desktop.exe"
@@ -12,7 +13,14 @@ if (-not (Test-Path $sourceExe) -or -not (Test-Path (Join-Path $sourceRuntime "p
   throw "The complete RayanAqua offline package is incomplete. Keep the executable and gis-runtime folder together."
 }
 
+if ($LaunchedFromUpdater -and $ParentPid -gt 0) {
+  try { Wait-Process -Id $ParentPid -Timeout 90 -ErrorAction SilentlyContinue } catch { }
+}
+
 $running = Get-Process -Name "rayanaqua-desktop" -ErrorAction SilentlyContinue
+if ($running -and $LaunchedFromUpdater) {
+  throw "RayanAqua did not close cleanly. The existing installation was not changed."
+}
 if ($running) {
   $answer = Read-Host "RayanAqua is running. Close it now to install the update? (Y/N)"
   if ($answer -notin @("Y", "y")) { exit 1 }
@@ -48,3 +56,4 @@ $shortcut.Save()
 Write-Host "RayanAqua installed to $installRoot"
 Write-Host "Your projects and GIS data under %LOCALAPPDATA%\RayanAqua were not changed."
 Write-Host "Start RayanAqua from the desktop shortcut."
+if ($LaunchedFromUpdater) { Start-Process (Join-Path $installRoot "rayanaqua-desktop.exe") }
