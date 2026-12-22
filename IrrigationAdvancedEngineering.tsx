@@ -12,7 +12,7 @@ const initial:Omit<IrrigationWorkflowInput,'crop'|'climate'|'rainfallRunoffIrrig
  plantingDate:'',
 };
 const number=(v:string)=>v===''?0:Number(v);
-export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCad,initialData,initialBoq,drawingData,gisFeatures=[]}:{onSave?:(data:any)=>Promise<void>;onSaveBoq?:(data:any)=>Promise<void>;onSaveCad?:(component:WaterCadComponent)=>Promise<void>;initialData?:any;initialBoq?:any;drawingData?:any;gisFeatures?:any[]}) {
+export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCad,initialData,initialBoq,drawingData,gisFeatures=[],onCalculated}:{onSave?:(data:any)=>Promise<void>;onSaveBoq?:(data:any)=>Promise<void>;onSaveCad?:(component:WaterCadComponent)=>Promise<void>;onCalculated?:(result:IrrigationWorkflowResult,input:IrrigationWorkflowInput)=>void;initialData?:any;initialBoq?:any;drawingData?:any;gisFeatures?:any[]}) {
  const [cropName,setCropName]=useState('');const [region,setRegion]=useState('');const [source,setSource]=useState('');
  const [version,setVersion]=useState('');const [kcStart,setKcStart]=useState('');const [kcMid,setKcMid]=useState('');const [kcEnd,setKcEnd]=useState('');const [initialDays,setInitialDays]=useState('');const [developmentDays,setDevelopmentDays]=useState('');const [midDays,setMidDays]=useState('');const [lateDays,setLateDays]=useState('');
  const [plantingDate,setPlantingDate]=useState(initial.plantingDate);
@@ -156,7 +156,7 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
     if(storageCapacity===''||initialStorage===''||minimumStorage==='')throw new Error('Enter usable storage capacity, initial storage and minimum operating storage for source reliability simulation.');
     input.source={days:imported.map(r=>r.source!),storage:{usableCapacityM3:number(storageCapacity),initialStorageM3:number(initialStorage),minimumOperatingStorageM3:number(minimumStorage)}};
    }
-   setLastInput(input);setResult(calculateIrrigationWorkflow(input));
+   const calculated=calculateIrrigationWorkflow(input);setLastInput(input);setResult(calculated);onCalculated?.(calculated,input);
   }catch(e){setError(e instanceof Error?e.message:'The integrated calculation could not be completed.');}
  }
  async function save(){
