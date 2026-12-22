@@ -2440,7 +2440,7 @@ test('M6 field calibration matches CSV observations and runs solver-backed param
     '[OPTIONS]', 'UNITS LPS', 'HEADLOSS H-W',
     '[TIMES]', 'DURATION 1:00', 'HYDRAULIC TIMESTEP 1:00', 'REPORT TIMESTEP 1:00',
     '[END]', ''
-  ].join('\\n');
+  ].join('\n');
   await page.locator('input[type="file"][accept*=".inp"]').setInputFiles({
     name: 'm6-field-calibration.inp', mimeType: 'text/plain', buffer: Buffer.from(inp)
   });
@@ -2457,7 +2457,7 @@ test('M6 field calibration matches CSV observations and runs solver-backed param
   await advanced.locator('input[type="file"]').setInputFiles({
     name: 'field-observations.csv',
     mimeType: 'text/csv',
-    buffer: Buffer.from('timestamp,element_id,metric,value,unit\\n2026-01-01T00:00:00+03:00,J1,pressureM,30,m\\n')
+    buffer: Buffer.from('timestamp,element_id,metric,value,unit\n2026-01-01T00:00:00+03:00,J1,pressureM,30,m\n')
   });
   await expect(advanced).toContainText('Imported 1 observation(s)');
   await advanced.getByLabel('Simulation start date and time').fill('2026-01-01T00:00');
@@ -2488,7 +2488,7 @@ test('M8 acceptance reporting distinguishes incomplete evidence and saves a trac
     '[OPTIONS]', 'UNITS LPS', 'HEADLOSS H-W',
     '[TIMES]', 'DURATION 1:00', 'HYDRAULIC TIMESTEP 1:00', 'REPORT TIMESTEP 1:00',
     '[END]', ''
-  ].join('\\n');
+  ].join('\n');
   await page.locator('input[type="file"][accept*=".inp"]').setInputFiles({
     name: 'm8-acceptance-report.inp', mimeType: 'text/plain', buffer: Buffer.from(inp)
   });
