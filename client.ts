@@ -269,11 +269,14 @@ async function request<T = any>(method: string, path: string, body?: unknown): P
     throw new Error('Your sign-in session has expired. Please sign in again.');
   }
   const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}`, apikey: anonKey!, 'x-supabase-url': url! };
+  const controller = isDesktop ? new AbortController() : null;
+  const requestTimeout = controller ? window.setTimeout(() => controller.abort(), 10000) : undefined;
   try {
     const response = await fetch(resolveApiUrl(path), {
       method,
       headers,
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      ...(controller ? { signal: controller.signal } : {}),
     });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(typeof payload.error === 'string' ? payload.error : `Request failed (${response.status}).`);
@@ -285,11 +288,13 @@ async function request<T = any>(method: string, path: string, body?: unknown): P
     return { data: payload as T };
   } catch (error) {
     const isNetworkFailure = error instanceof TypeError
-      || (error instanceof Error && /network|fetch failed|failed to fetch|load failed/i.test(error.message));
+      || (error instanceof Error && (error.name === 'AbortError' || /network|fetch failed|failed to fetch|load failed/i.test(error.message)));
     if (!isDesktop || !isNetworkFailure) throw error;
     const userId = session.user.id || offlineIdentity?.userId;
     if (!userId) throw error;
     return handleLocalWorkspaceRequest<T>(userId, method, path, body);
+  } finally {
+    if (requestTimeout !== undefined) window.clearTimeout(requestTimeout);
   }
 }
 
