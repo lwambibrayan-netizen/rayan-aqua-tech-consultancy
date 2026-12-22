@@ -13,6 +13,11 @@ describe('integrated irrigation report export',()=>{
   expect(csv).toContain('"Required filter area (m2)",0.4');expect(csv).toContain('"Measured TSS (mg/L)",30');expect(csv).toContain('"Field area (ha)",2');expect(csv).toContain('"Field area source / boundary","Synthetic surveyed polygon fixture"');expect(csv).toContain('"Target refill fraction",0.1');
   expect(csv).toContain('"Water-quality exceedance","Iron exceeds project limit."');
  });
+ it('exports GIS terrain route provenance',()=>{
+  const csv=irrigationWorkflowCsv({...result,evidence:{...result.evidence,terrainRouteName:'Mainline route',terrainDemSource:'Copernicus DEM',terrainResolutionM:30,terrainCrs:'EPSG:32737',terrainStartElevationM:100,terrainEndElevationM:112,terrainRouteLengthM:900}},'Terrain Farm');
+  expect(csv).toContain('"Route","Mainline route"');
+  expect(csv).toContain('"Route end elevation (m)",112');
+ });
  it('exports open-channel and mechanized equipment engineering results',()=>{
   const canal={flowCapacityM3s:.5,requiredFlowM3s:.2,capacityPass:true,velocityMs:.4,capacityVelocityMs:.8,hydraulicRadiusM:.3,froudeNumber:.25,topWidthM:2,freeboardM:.3,velocityPass:true,warnings:[]};
   const csv=irrigationWorkflowCsv({...result,equipment:canal},'Canal Farm');
