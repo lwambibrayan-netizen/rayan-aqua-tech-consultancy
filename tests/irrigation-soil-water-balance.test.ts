@@ -3,7 +3,7 @@ import { simulateDailySoilWaterBalance, validateSoilWaterBalanceConfig, type Soi
 
 const soil: SoilWaterBalanceConfig = {
   fieldCapacityPct: 30, wiltingPointPct: 15, rootDepthM: 0.6,
-  allowableDepletionFraction: 0.5, applicationEfficiencyFraction: 0.9,
+  allowableDepletionFraction: 0.5, applicationEfficiencyFraction: 0.9, initialDepletionMm:0,
 };
 describe('daily root-zone soil-water balance', () => {
   it('calculates TAW and RAW from measured volumetric water contents and root depth', () => {
