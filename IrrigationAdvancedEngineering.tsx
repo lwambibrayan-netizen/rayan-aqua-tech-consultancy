@@ -3,6 +3,7 @@ import {Activity,CloudSun,Leaf,Play,ShieldCheck,TriangleAlert} from 'lucide-reac
 import {calculateIrrigationWorkflow,type IrrigationWorkflowResult} from './irrigation-workflow';
 import type {IrrigationWorkflowInput} from './irrigation-workflow';
 import {parseIrrigationClimateCsv,IRRIGATION_CLIMATE_CSV_TEMPLATE,type ImportedDailyRecord} from './irrigation-climate-import';
+import {irrigationWorkflowCsv} from './irrigation-workflow-export';
 
 const initial:Omit<IrrigationWorkflowInput,'crop'|'climate'|'rainfallRunoffIrrigation'>={
  plantingDate:'2026-06-01',
@@ -23,6 +24,11 @@ export default function IrrigationAdvancedEngineering({onSave}:{onSave?:(data:an
  const [result,setResult]=useState<IrrigationWorkflowResult|null>(null);const [error,setError]=useState('');
  const [saving,setSaving]=useState(false);const [imported,setImported]=useState<ImportedDailyRecord[]>([]);const [importWarnings,setImportWarnings]=useState<string[]>([]);
  const canRun=useMemo(()=>Boolean(cropName.trim()&&region.trim()&&source.trim()&&version.trim()&&kcStart!==''&&kcEnd!==''&&(imported.length>0||(tmin!==''&&tmax!==''&&rh!==''&&wind!==''&&solar!==''&&ra!==''&&elevation!==''))),[cropName,region,source,version,kcStart,kcEnd,tmin,tmax,rh,wind,solar,ra,elevation,imported.length]);
+ function downloadReport(){
+  if(!result)return;
+  const blob=new Blob([irrigationWorkflowCsv(result,cropName)],{type:'text/csv;charset=utf-8'});
+  const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='aquairrigation-engineering-register.csv';a.click();URL.revokeObjectURL(url);
+ }
  function downloadTemplate(){
   const blob=new Blob([IRRIGATION_CLIMATE_CSV_TEMPLATE],{type:'text/csv;charset=utf-8'});
   const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='aquairrigation-daily-climate-template.csv';a.click();URL.revokeObjectURL(url);
