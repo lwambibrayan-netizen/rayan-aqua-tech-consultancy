@@ -21,7 +21,7 @@ jobs:
   windows-x64:
     name: Build Windows x64 desktop executable
     runs-on: windows-latest
-    timeout-minutes: 35
+    timeout-minutes: 90
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -53,6 +53,39 @@ jobs:
       - name: Run existing application tests
         run: npm test
 
+      - name: Set up micromamba for the bundled GIS runtime
+        uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-name: rayanaqua-build-tools
+          create-args: >-
+            python=3.12
+
+      - name: Restore cached Windows PyQGIS runtime
+        id: qgis-cache
+        uses: actions/cache@v4
+        with:
+          path: src-tauri/resources/gis-runtime
+          key: rayanaqua-qgis-win64-${{ hashFiles('desktop/gis-runtime/environment.yml', 'desktop/gis-runtime/worker.py', 'app.py') }}
+
+      - name: Package and health-check local PyQGIS runtime
+        if: steps.qgis-cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: ./desktop/gis-runtime/package-windows-runtime.ps1
+
+      - name: Verify cached PyQGIS runtime
+        if: steps.qgis-cache.outputs.cache-hit == 'true'
+        shell: pwsh
+        run: |
+          $runtime = Resolve-Path "src-tauri/resources/gis-runtime"
+          $env:QGIS_PREFIX_PATH = Join-Path $runtime "Library/apps/qgis"
+          $env:GDAL_DATA = Join-Path $runtime "Library/share/gdal"
+          $env:PROJ_LIB = Join-Path $runtime "Library/share/proj"
+          $env:QT_PLUGIN_PATH = Join-Path $runtime "Library/plugins"
+          $env:QT_QPA_PLATFORM = "offscreen"
+          $env:PATH = "$runtime;$(Join-Path $runtime 'Scripts');$(Join-Path $runtime 'Library/bin');$(Join-Path $runtime 'Library/apps/qgis/bin');$env:PATH"
+          & (Join-Path $runtime "python.exe") (Join-Path $runtime "worker.py") --health-check
+          if ($LASTEXITCODE -ne 0) { throw "Cached PyQGIS runtime failed its health check." }
+
       - name: Build Tauri desktop executable
         env:
           VITE_SUPABASE_URL: https://sbzrpljxglyftzuqtokl.supabase.co
@@ -60,10 +93,12 @@ jobs:
           VITE_API_BASE_URL: https://rayan-aqua-tech-consultancy-git-feature-epa-e17488-mshahara-now.vercel.app
         run: npm run desktop:build
 
-      - name: Upload internal Windows executable
+      - name: Upload complete offline Windows package
         uses: actions/upload-artifact@v4
         with:
-          name: rayanaqua-windows-x64-internal
-          path: src-tauri/target/release/rayanaqua-desktop.exe
+          name: rayanaqua-windows-x64-offline-package
+          path: |
+            src-tauri/target/release/rayanaqua-desktop.exe
+            src-tauri/resources/gis-runtime/**
           if-no-files-found: error
           retention-days: 7
