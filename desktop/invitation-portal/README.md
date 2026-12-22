@@ -51,3 +51,21 @@ Configure these GitHub Actions variables:
 - `RAYANAQUA_PREVIEW_API_BASE_URL`: the existing stable Vercel preview alias, not a one-off deployment URL.
 
 The workflow creates/uses the separate Pages project `rayanaqua-invitations` and deploys its `preview` branch. It does not deploy or modify the RayanAqua production website, production Supabase project, or production invitation settings. After the Pages URL is known, configure `INVITATION_PORTAL_URL` only in Vercel Preview and add that exact URL to the preview Supabase Auth redirect allowlist. Production remains unchanged.
+
+
+## Optional GitHub Actions deployment
+A manual preview deployment workflow is available at `.github/workflows/deploy-invitation-portal.yml`.
+
+1. Create a Cloudflare Pages project named `rayanaqua-invitations` in the Cloudflare dashboard. It can be a direct-upload project; Git integration is not required.
+2. Add GitHub repository secrets:
+   - `CLOUDFLARE_API_TOKEN` (Cloudflare Pages Edit permission)
+   - `CLOUDFLARE_ACCOUNT_ID`
+3. Add GitHub repository variables:
+   - `RAYANAQUA_PREVIEW_SUPABASE_URL`
+   - `RAYANAQUA_PREVIEW_SUPABASE_PUBLISHABLE_KEY`
+   - `RAYANAQUA_PREVIEW_API_BASE_URL` (the existing stable Vercel preview alias)
+   - `RAYANAQUA_DESKTOP_DOWNLOAD_URL` (set after the first approved Windows release)
+4. Run the GitHub Actions workflow **Deploy RayanAqua invitation portal** manually. It publishes the `preview` branch deployment.
+5. Use the exact Cloudflare Pages preview URL returned by the deployment for `INVITATION_PORTAL_URL` in the Vercel Preview environment and the preview Supabase Auth redirect allowlist.
+
+Do not set these values in the Vercel Production environment. The workflow only deploys the portal preview; it does not deploy or modify the RayanAqua production web app.
