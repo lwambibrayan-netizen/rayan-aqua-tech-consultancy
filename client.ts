@@ -1,4 +1,4 @@
-import { cacheCloudWorkspaceResponse, handleLocalWorkspaceRequest, listPendingLocalMutations, removePendingLocalMutation, assertLocalProjectWriteAccess } from './desktop/local-workspace-store';
+import { cacheCloudWorkspaceResponse, handleLocalWorkspaceRequest, listPendingLocalMutations, removePendingLocalMutation, assertLocalProjectWriteAccess, readLocalRecord } from './desktop/local-workspace-store';
 import { createClient, type Session, type User as SupabaseUser } from '@supabase/supabase-js';
 
 declare global {
@@ -283,13 +283,34 @@ async function request<T = any>(method: string, path: string, body?: unknown): P
     throw new Error('Your sign-in session has expired. Please sign in again.');
   }
   const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}`, apikey: anonKey!, 'x-supabase-url': url! };
+  let outgoingBody = body;
+  if (isDesktop && body && typeof body === 'object' && method === 'POST') {
+    const documentMatch = path.match(/^\/api\/projects\/([^/]+)\/docs\/([^/]+)$/);
+    if (documentMatch) {
+      const projectId = decodeURIComponent(documentMatch[1]);
+      const kind = decodeURIComponent(documentMatch[2]);
+      const cached = await readLocalRecord<{ data: unknown; version: number }>(`${session.user.id}:doc:${projectId}:${kind}`);
+      outgoingBody = { ...(body as Record<string, unknown>), expectedVersion: cached?.version ?? 0 };
+    }
+  }
+  if (isDesktop && body && typeof body === 'object' && method === 'PUT') {
+    const draftMatch = path.match(/^\/api\/projects\/([^/]+)\/gis-drafts\/([^/]+)$/);
+    if (draftMatch) {
+      const projectId = decodeURIComponent(draftMatch[1]);
+      const draftId = decodeURIComponent(draftMatch[2]);
+      const drafts = await readLocalRecord<any[]>(`${session.user.id}:gis-drafts:${projectId}:all`) ?? [];
+      const cachedDraft = drafts.find(item => item.draftId === draftId || item.id === draftId);
+      if (!cachedDraft) throw new Error('This GIS draft is not cached on this device. Open it online once before editing.');
+      outgoingBody = { ...(body as Record<string, unknown>), expectedVersion: Number(cachedDraft.version ?? 0) };
+    }
+  }
   const controller = isDesktop ? new AbortController() : null;
   const requestTimeout = controller ? window.setTimeout(() => controller.abort(), 10000) : undefined;
   try {
     const response = await fetch(resolveApiUrl(path), {
       method,
       headers,
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      ...(outgoingBody === undefined ? {} : { body: JSON.stringify(outgoingBody) }),
       ...(controller ? { signal: controller.signal } : {}),
     });
     const payload = await response.json().catch(() => ({}));
