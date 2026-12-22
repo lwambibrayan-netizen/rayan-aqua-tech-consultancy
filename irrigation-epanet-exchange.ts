@@ -34,7 +34,7 @@ export function buildHydraulicDemandExchange(zones:IrrigationZoneDemand[],mappin
  if(peakFactor>1)warnings.push('Peak flow is provided as a separate check value only. Applying this exchange writes average operating-period base demand; configure and validate an EPANET time pattern before using peak demand in an extended-period simulation.');
  return {schemaVersion:1,source:'AquaIrrigation',target:'AquaEPANET',units:'L/s',demands,unmappedZoneIds:unmapped,warnings};
 }
-export function applyHydraulicDemandExchange<T extends {nodes:Array<{id:string;demand:number;demandCategories?:Array<{baseDemandLps:number;category?:string}>}>}>(network:T,exchange:HydraulicDemandExchange):T{
+export function applyHydraulicDemandExchange<T extends {nodes:Array<{id:string;kind:string;demand:number;demandCategories?:Array<{baseDemandLps:number;category?:string}>}>}>(network:T,exchange:HydraulicDemandExchange):T{
  if(!network||!Array.isArray(network.nodes))throw new Error('A valid EPANET network with a node list is required.');
  if(!exchange||exchange.source!=='AquaIrrigation'||exchange.target!=='AquaEPANET'||!Array.isArray(exchange.demands))throw new Error('A valid AquaIrrigation demand exchange is required.');
  if(exchange.demands.some(d=>d.flowCapacityPass===false))throw new Error('One or more irrigation zone demands exceed their design-flow capacity; correct the valve runtime before applying the EPANET exchange.');
@@ -48,6 +48,7 @@ export function applyHydraulicDemandExchange<T extends {nodes:Array<{id:string;d
  for(const [nodeId,irrigationFlow] of irrigationByNode){
   const node=copy.nodes.find(n=>n.id===nodeId);
   if(!node){missing.push(nodeId);continue;}
+  if(node.kind!=='J')throw new Error('Irrigation demand can only be applied to an EPANET junction (kind J). '+nodeId+' is kind '+node.kind+'.');
   if(!Number.isFinite(node.demand)||node.demand<0)throw new Error('EPANET node '+nodeId+' has an invalid existing base demand.');
   const existing=node.demandCategories||[];
   if(existing.some(x=>!Number.isFinite(x.baseDemandLps)||x.baseDemandLps<0))throw new Error('EPANET node '+nodeId+' has an invalid demand category.');

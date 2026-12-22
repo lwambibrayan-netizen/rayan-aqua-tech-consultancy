@@ -19,7 +19,7 @@ describe('AquaIrrigation to AquaEPANET demand exchange',()=>{
  });
  it('adds irrigation as an additive category while preserving the EPANET junction base demand',()=>{
   const exchange=buildHydraulicDemandExchange([{zoneId:'z1',zoneName:'Block 1',dailyVolumeM3:36,operatingHoursPerDay:10}],{z1:'J1'});
-  const net={nodes:[{id:'J1',demand:2,demandCategories:[{baseDemandLps:2,category:'Domestic'}]}]};
+  const net={nodes:[{id:'J1',kind:'J',demand:2,demandCategories:[{baseDemandLps:2,category:'Domestic'}]}]};
   const result=applyHydraulicDemandExchange(net,exchange);
   expect(result.nodes[0].demandCategories).toHaveLength(2);
   expect(result.nodes[0].demand).toBeCloseTo(2);
@@ -31,14 +31,14 @@ describe('AquaIrrigation to AquaEPANET demand exchange',()=>{
  it('flags zone demand flows above the entered design-flow capacity and blocks application',()=>{
   const exchange=buildHydraulicDemandExchange([{zoneId:'z1',zoneName:'Block 1',dailyVolumeM3:36,operatingHoursPerDay:10,designFlowLps:.5}],{z1:'J1'});
   expect(exchange.demands[0].flowCapacityPass).toBe(false);
-  expect(()=>applyHydraulicDemandExchange({nodes:[{id:'J1',demand:0}]},exchange)).toThrow(/design-flow capacity/);
+  expect(()=>applyHydraulicDemandExchange({nodes:[{id:'J1',kind:'J',demand:0}]},exchange)).toThrow(/design-flow capacity/);
  });
  it('aggregates multiple irrigation zones mapped to the same junction instead of overwriting earlier zones',()=>{
   const exchange=buildHydraulicDemandExchange([
    {zoneId:'z1',zoneName:'North block',dailyVolumeM3:36,operatingHoursPerDay:10},
    {zoneId:'z2',zoneName:'South block',dailyVolumeM3:72,operatingHoursPerDay:10},
   ],{z1:'J1',z2:'J1'});
-  const network:{nodes:Array<{id:string;demand:number;demandCategories?:Array<{baseDemandLps:number;category?:string}>}>}={nodes:[{id:'J1',demand:2}]};
+  const network:{nodes:Array<{id:string;demand:number;demandCategories?:Array<{baseDemandLps:number;category?:string}>}>}={nodes:[{id:'J1',kind:'J',demand:2}]};
   const result=applyHydraulicDemandExchange(network,exchange);
   expect(result.nodes[0].demandCategories?.filter(x=>x.category==='AquaIrrigation')).toHaveLength(1);
   expect(result.nodes[0].demandCategories?.find(x=>x.category==='AquaIrrigation')?.baseDemandLps).toBeCloseTo(3);
@@ -47,16 +47,20 @@ describe('AquaIrrigation to AquaEPANET demand exchange',()=>{
  });
  it('replaces the previous AquaIrrigation category on repeat application without duplicating it',()=>{
   const exchange=buildHydraulicDemandExchange([{zoneId:'z1',zoneName:'Block 1',dailyVolumeM3:36,operatingHoursPerDay:10}],{z1:'J1'});
-  const network={nodes:[{id:'J1',demand:3,demandCategories:[{baseDemandLps:2,category:'Domestic'},{baseDemandLps:1,category:'AquaIrrigation'}]}]};
+  const network={nodes:[{id:'J1',kind:'J',demand:3,demandCategories:[{baseDemandLps:2,category:'Domestic'},{baseDemandLps:1,category:'AquaIrrigation'}]}]};
   const result=applyHydraulicDemandExchange(network,exchange);
   expect(result.nodes[0].demandCategories).toHaveLength(2);
   expect(result.nodes[0].demand).toBeCloseTo(3);
   expect(result.nodes[0].demandCategories?.find(x=>x.category==='AquaIrrigation')?.baseDemandLps).toBeCloseTo(1);
  });
+ it('rejects mapping an irrigation zone to a reservoir or tank instead of a junction',()=>{
+  const exchange=buildHydraulicDemandExchange([{zoneId:'z1',zoneName:'Block 1',dailyVolumeM3:36,operatingHoursPerDay:10}],{z1:'R1'});
+  expect(()=>applyHydraulicDemandExchange({nodes:[{id:'R1',kind:'R',demand:0}]},exchange)).toThrow(/only be applied to an EPANET junction/);
+ });
  it('rejects invalid hours, peak factors, duplicate zones and missing target junctions',()=>{
   expect(()=>buildHydraulicDemandExchange([{zoneId:'z',zoneName:'Z',dailyVolumeM3:1,operatingHoursPerDay:0}],{z:'J1'})).toThrow(/operating hours/);
   expect(()=>buildHydraulicDemandExchange([{zoneId:'z',zoneName:'Z',dailyVolumeM3:1,operatingHoursPerDay:1}],{z:'J1'},.9)).toThrow(/peak factor/);
   const x=buildHydraulicDemandExchange([{zoneId:'z',zoneName:'Z',dailyVolumeM3:1,operatingHoursPerDay:1}],{z:'J9'});
-  expect(()=>applyHydraulicDemandExchange({nodes:[{id:'J1',demand:0}]},x)).toThrow(/not found/);
+  expect(()=>applyHydraulicDemandExchange({nodes:[{id:'J1',kind:'J',demand:0}]},x)).toThrow(/not found/);
  });
 });
