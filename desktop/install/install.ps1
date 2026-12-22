@@ -1,5 +1,5 @@
-$ErrorActionPreference = "Stop"
 param([switch]$LaunchedFromUpdater, [int]$ParentPid = 0)
+$ErrorActionPreference = "Stop"
 
 $packageRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $sourceExe = Join-Path $packageRoot "rayanaqua-desktop.exe"
