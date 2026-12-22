@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use base64::Engine;
 use std::net::TcpListener;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
@@ -190,6 +191,44 @@ async fn gis_runtime_request(
 }
 
 #[tauri::command]
+async fn gis_runtime_download(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    path: String,
+) -> Result<String, String> {
+    let route = path.split('?').next().unwrap_or("");
+    if !route.starts_with("/terrain/outputs/") {
+        return Err("The requested local GIS download is not allowed.".to_string());
+    }
+    let (port, api_key) = ensure_gis_worker(&app, state.inner()).await?;
+    let response = reqwest::Client::new()
+        .get(format!("http://127.0.0.1:{port}{path}"))
+        .header("Authorization", format!("Bearer {api_key}"))
+        .send()
+        .await
+        .map_err(|error| format!("Could not reach the local PyQGIS worker: {error}"))?;
+    let status = response.status();
+    if !status.is_success() {
+        return Err(response.text().await.unwrap_or_else(|_| format!("Local GIS download failed with HTTP {status}.")));
+    }
+    let mime_type = response.headers().get(reqwest::header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok()).unwrap_or("application/octet-stream").to_string();
+    let disposition = response.headers().get(reqwest::header::CONTENT_DISPOSITION)
+        .and_then(|value| value.to_str().ok()).unwrap_or("");
+    let filename = disposition.split("filename=").nth(1)
+        .map(|value| value.trim().trim_matches('"').to_string())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| "rayanaqua-terrain-output".to_string());
+    let bytes = response.bytes().await.map_err(|error| error.to_string())?;
+    let payload = serde_json::json!({
+        "filename": filename,
+        "mimeType": mime_type,
+        "fileBase64": base64::engine::general_purpose::STANDARD.encode(bytes),
+    });
+    Ok(payload.to_string())
+}
+
+#[tauri::command]
 fn save_offline_grant(grant: String) -> Result<(), String> {
     #[cfg(target_os = "windows")]
     {
@@ -246,6 +285,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             gis_runtime_health,
             gis_runtime_request,
+            gis_runtime_download,
             save_offline_grant,
             read_offline_grant,
             clear_offline_grant
