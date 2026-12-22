@@ -239,8 +239,9 @@ async function request<T = any>(method: string, path: string, body?: unknown): P
   }
   if (isDesktop && method === 'GET' && path === '/api/gis/status' && window.__TAURI__?.core?.invoke) {
     const report = await window.__TAURI__.core.invoke<string>('gis_runtime_health');
-    const health = JSON.parse(report) as { available: boolean; error?: string; qgisVersion?: string; gdalVersion?: string };
-    return { data: { configured: health.available, connected: health.available, projectReady: health.available, local: true, wmsLayers: [], wfsLayers: [], message: health.available ? 'Local PyQGIS processing engine is ready.' : (health.error ?? 'Local PyQGIS runtime is unavailable.'), ...health } as T };
+    const health = JSON.parse(report) as { status?: string; available?: boolean; error?: string; qgisVersion?: string; gdalVersion?: string };
+    const available = health.available === true || health.status === 'ok';
+    return { data: { configured: available, connected: available, projectReady: available, local: true, wmsLayers: [], wfsLayers: [], message: available ? 'Local PyQGIS processing engine is ready.' : (health.error ?? 'Local PyQGIS runtime is unavailable.'), ...health, available } as T };
   }
   const terrainMatch = path.match(/^\/api\/projects\/([^/]+)\/gis-terrain\/(outputs|status|grid|least-cost|profile|compare|contours|slope|analyze)$/);
   if (isDesktop && terrainMatch && window.__TAURI__?.core?.invoke) {
