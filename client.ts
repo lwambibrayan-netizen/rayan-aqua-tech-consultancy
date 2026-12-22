@@ -55,7 +55,7 @@ type OfflineIdentity = WorkspaceUser & {
   version: 1;
   deviceId: string;
   lastOnlineValidation: string;
-  offlineUntil: number | null;
+  offlineUntil: number;
 };
 
 async function readOfflineIdentity(): Promise<WorkspaceUser | null> {
