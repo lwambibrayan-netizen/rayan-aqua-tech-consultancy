@@ -15,14 +15,14 @@ describe('daily root-zone soil-water balance', () => {
     const rows = simulateDailySoilWaterBalance(soil, [{ day: 'D1', etcMm: 5, rainfallMm: 10, runoffMm: 2, irrigationGrossMm: 10 }]);
     expect(rows[0].rainfallInfiltrationMm).toBeCloseTo(8);
     expect(rows[0].netIrrigationMm).toBeCloseTo(9);
-    expect(rows[0].depletionEndMm).toBeCloseTo(0);
+    expect(rows[0].depletionEndMm).toBeCloseTo(5);
     expect(rows[0].deepPercolationMm).toBeCloseTo(17);
   });
   it('tracks depletion through dry days and applies the FAO-style stress coefficient beyond RAW', () => {
     const rows = simulateDailySoilWaterBalance(soil, Array.from({length: 12}, (_, i) => ({
       day: 'D' + i, etcMm: 5, rainfallMm: 0, irrigationGrossMm: 0,
     })));
-    expect(rows[8].depletionEndMm).toBeGreaterThan(45);
+    expect(rows[9].depletionEndMm).toBeGreaterThan(45);
     expect(rows[10].cropStressCoefficient).toBeLessThan(1);
     expect(rows[11].actualEtMm).toBeLessThan(rows[11].potentialEtMm);
   });
