@@ -34,17 +34,34 @@ export type IrrigationWorkflowResult={
  designChecks:string[];
  evidence:{cropStatus:string;cropSource:string;cropSourceVersion:string;climateRecordCount:number;soilInputs:'user-supplied';equipmentBasis:string};
 };
+function parseDateOnly(value:string,label:string):number {
+ if(typeof value!=='string'||!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) throw new Error(label+' must use YYYY-MM-DD format.');
+ const timestamp=Date.parse(value+'T00:00:00Z');
+ if(!Number.isFinite(timestamp)||new Date(timestamp).toISOString().slice(0,10)!==value) throw new Error(label+' is not a real calendar date.');
+ return timestamp;
+}
 function dayNumber(plantingDate:string,date:string):number {
- const start=Date.parse(plantingDate+'T00:00:00Z'),current=Date.parse(date+'T00:00:00Z');
- if(!Number.isFinite(start)||!Number.isFinite(current)) throw new Error('Planting and climate dates must be valid ISO dates.');
+ const start=parseDateOnly(plantingDate,'Planting date'),current=parseDateOnly(date,'Climate date');
  const days=Math.round((current-start)/86400000);
  if(days<0) throw new RangeError('Climate record precedes the planting date.');
  return days;
+}
+function validateContinuousDailySeries(input:IrrigationWorkflowInput):void {
+ let previous:number|undefined;
+ for(let i=0;i<input.climate.length;i++){
+  const climateDate=parseDateOnly(input.climate[i].date,'Climate date at row '+(i+1));
+  const waterDate=parseDateOnly(input.rainfallRunoffIrrigation[i].day,'Water-balance date at row '+(i+1));
+  if(climateDate!==waterDate) throw new Error('Climate and rainfall/irrigation dates must match at row '+(i+1)+'.');
+  if(previous!==undefined&&climateDate-previous!==86400000)
+   throw new Error('Daily simulation requires unique, consecutive calendar dates. A missing, duplicate or out-of-order day was found at row '+(i+1)+'. Import a complete daily series before running the continuous soil-water balance.');
+  previous=climateDate;
+ }
 }
 export function calculateIrrigationWorkflow(input:IrrigationWorkflowInput):IrrigationWorkflowResult {
  if(!input.climate.length) throw new Error('At least one climate observation is required.');
  if(input.climate.length!==input.rainfallRunoffIrrigation.length)
   throw new Error('Climate and daily rainfall/irrigation records must have matching lengths.');
+ validateContinuousDailySeries(input);
  const cropEt=input.climate.map(c=>{
   const d=dayNumber(input.plantingDate,c.date);
   const r=calculateDailyCropEvapotranspiration(c,input.crop,d);
