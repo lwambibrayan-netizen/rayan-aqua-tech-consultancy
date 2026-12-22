@@ -2,7 +2,7 @@ export type IrrigationInputs = {
   areaHa: number; etoMmDay: number; cropCoefficient: number; effectiveRainMmDay: number;
   applicationEfficiencyPct: number; availableWaterMmPerM: number; rootDepthM: number;
   allowableDepletionPct: number; flowLps: number; pipeDiameterMm: number; pipeLengthM: number;
-  staticHeadM: number; minorLossK: number; pumpEfficiencyPct: number; operatingPressureBar: number;
+  staticHeadM: number; minorLossK: number; pipeRoughnessMm:number; pumpEfficiencyPct: number; operatingPressureBar: number;
   distributionUniformityPct: number; emitterExponent: number; emitterK: number;
 };
 export type IrrigationResults = {
@@ -32,11 +32,12 @@ export function calculateIrrigation(input:IrrigationInputs):IrrigationResults {
  const q=positive(input.flowLps)/1000, diameter=positive(input.pipeDiameterMm)/1000, length=positive(input.pipeLengthM);
  const velocity=diameter>0?4*q/(Math.PI*diameter*diameter):0;
  const reynolds=diameter>0?velocity*diameter/1e-6:0;
- // Swamee–Jain uses an assumed commercial-plastic absolute roughness of 0.0015 mm.
- const relativeRoughness=diameter>0?0.0000015/diameter:0;
+ // Swamee–Jain requires a material-specific absolute roughness supplied by the designer.
+ const roughnessValid=Number.isFinite(input.pipeRoughnessMm)&&input.pipeRoughnessMm>0;
+ const relativeRoughness=diameter>0&&roughnessValid?(input.pipeRoughnessMm/1000)/diameter:0;
  const sj=reynolds>0.0001?0.25/Math.pow(Math.log10(relativeRoughness/3.7+5.74/Math.pow(reynolds,0.9)),2):0;
- const f=reynolds>0?(reynolds<2300?64/reynolds:sj):0;
- const frictionHeadloss=diameter>0?f*(length/diameter)*(velocity*velocity/(2*9.80665)):0;
+ const f=reynolds>0?(reynolds<2300?64/reynolds:(roughnessValid?sj:0)):0;
+ const frictionHeadloss=diameter>0&&roughnessValid?f*(length/diameter)*(velocity*velocity/(2*9.80665)):0;
  const minorHeadloss=positive(input.minorLossK)*velocity*velocity/(2*9.80665);
  const pressureHead=positive(input.operatingPressureBar)*10.197;
  const tdh=positive(input.staticHeadM)+pressureHead+frictionHeadloss+minorHeadloss;
@@ -51,6 +52,7 @@ export function calculateIrrigation(input:IrrigationInputs):IrrigationResults {
  if(!positive(input.availableWaterMmPerM)||!positive(input.rootDepthM))warnings.push('Available soil water and effective root depth are required from soil investigation or an explicitly labelled estimate.');
  if(input.allowableDepletionPct<=0||input.allowableDepletionPct>100)warnings.push('Allowable depletion must be entered from crop and soil design criteria (0–100%).');
  if(!input.flowLps||!input.pipeDiameterMm)warnings.push('Enter design flow and pipe diameter to calculate lateral/mainline hydraulics.');
+ if(!roughnessValid)warnings.push('Enter material-specific absolute pipe roughness; friction headloss is withheld until this value is supplied.');
  if(!pumpEfficiencyValid)warnings.push('Pump efficiency is missing or outside 0–100%; shaft power is withheld until the pump curve and duty-point efficiency are supplied.');
  if(input.distributionUniformityPct<=0||input.distributionUniformityPct>100)warnings.push('Distribution uniformity must be entered from manufacturer data or field testing (0–100%).');
  if(input.emitterK<=0||input.emitterExponent<0||input.emitterExponent>1)warnings.push('Enter a valid manufacturer emitter discharge coefficient and pressure exponent.');
@@ -68,6 +70,6 @@ export function calculateIrrigation(input:IrrigationInputs):IrrigationResults {
  distributionUniformityPct:Math.min(100,positive(input.distributionUniformityPct)),warnings};
 }
 export function irrigationCsv(inputs:IrrigationInputs,results:IrrigationResults,projectName:string,zoneCount=0):string {
- const rows=[['Project',projectName],['Parameter','Value','Unit'],['Field area',inputs.areaHa,'ha'],['ETo',inputs.etoMmDay,'mm/day'],['Crop coefficient',inputs.cropCoefficient,'-'],['ETc',results.etcMmDay,'mm/day'],['Net daily requirement',results.netDailyRequirementMm,'mm/day'],['Gross daily volume',results.grossDailyVolumeM3,'m3/day'],['Irrigation interval',Number.isFinite(results.irrigationIntervalDays)?results.irrigationIntervalDays:'continuous','days'],['Runtime',results.runtimeHours,'h/day'],['Pipe velocity',results.velocityMs,'m/s'],['Friction headloss',results.frictionHeadlossM,'m'],['Total dynamic head',results.totalDynamicHeadM,'m'],['Pump shaft power',results.shaftPowerKw,'kW'],['Distribution uniformity target',inputs.distributionUniformityPct,'%'],['Indicative material schedule','',''],['Mainline pipe',inputs.pipeLengthM,'m; '+inputs.pipeDiameterMm+' mm internal diameter'],['Pump set',1,'set'],['Filtration assembly',1,'set'],['Zone control valves',zoneCount,'units']];
+ const rows=[['Project',projectName],['Parameter','Value','Unit'],['Field area',inputs.areaHa,'ha'],['ETo',inputs.etoMmDay,'mm/day'],['Crop coefficient',inputs.cropCoefficient,'-'],['ETc',results.etcMmDay,'mm/day'],['Net daily requirement',results.netDailyRequirementMm,'mm/day'],['Gross daily volume',results.grossDailyVolumeM3,'m3/day'],['Irrigation interval',Number.isFinite(results.irrigationIntervalDays)?results.irrigationIntervalDays:'continuous','days'],['Runtime',results.runtimeHours,'h/day'],['Pipe velocity',results.velocityMs,'m/s'],['Friction headloss',results.frictionHeadlossM,'m'],['Total dynamic head',results.totalDynamicHeadM,'m'],['Pump shaft power',results.shaftPowerKw,'kW'],['Distribution uniformity target',inputs.distributionUniformityPct,'%'],['Indicative material schedule','',''],['Mainline pipe',inputs.pipeLengthM,'m; '+inputs.pipeDiameterMm+' mm internal diameter; roughness '+inputs.pipeRoughnessMm+' mm'],['Pump set',1,'set'],['Filtration assembly',1,'set'],['Zone control valves',zoneCount,'units']];
  return rows.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
 }
