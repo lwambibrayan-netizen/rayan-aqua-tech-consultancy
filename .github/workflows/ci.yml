@@ -81,7 +81,6 @@ jobs:
       CI: "true"
       VITE_SUPABASE_URL: https://crqvhmcnsktxlpteiryk.supabase.co
       VITE_SUPABASE_ANON_KEY: e2e-placeholder-public-key
-      PYQGIS_API_URL: https://rayanaqua-pyqgis-gis-staging-api-staging.up.railway.app
     steps:
       - name: Check out source
         uses: actions/checkout@v4
