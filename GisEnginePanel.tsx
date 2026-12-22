@@ -177,8 +177,8 @@ async function findLeastCostRoute(start: number[], end: number[], obstacles: Fea
   return {coordinates:path,cost:dist[target],length_m:path.slice(1).reduce((sum,p,i)=>sum+Math.hypot((p[0]-path[i][0])*111320*latScale,(p[1]-path[i][1])*111320),0),maxSlope_percent:maxSlope};
 }
 
-export default function GisEnginePanel({ projectId, projectTitle, initialData, hydraulicNetwork, hydraulicSimulation, hydraulicVersion = 0, onSave, onSendToEpanet, onTerrainResultsChange }: {
-  projectId: string; projectTitle?: string; initialData?: any; hydraulicNetwork?: any; hydraulicSimulation?: any; hydraulicVersion?: number;
+export default function GisEnginePanel({ userId, projectId, projectTitle, initialData, hydraulicNetwork, hydraulicSimulation, hydraulicVersion = 0, onSave, onSendToEpanet, onTerrainResultsChange }: {
+  userId: string; projectId: string; projectTitle?: string; initialData?: any; hydraulicNetwork?: any; hydraulicSimulation?: any; hydraulicVersion?: number;
   onSave: (data: any) => void | Promise<void>; onSendToEpanet?: (features: any[], metadata?: any) => void; onTerrainResultsChange?: (results:any)=>void;
 }) {
   const [features, setFeatures] = useState<Feature[]>([]);
@@ -270,7 +270,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
       if (cancelled) return;
       const cloudRows = (response.data.drafts || []) as any[];
       let localRows: any[] = [];
-      try { localRows = await listLocalGisDrafts(projectId); } catch { /* Cloud drafts remain available when browser storage is unavailable. */ }
+      try { localRows = await listLocalGisDrafts(userId, projectId); } catch { /* Cloud drafts remain available when browser storage is unavailable. */ }
       const localById = new Map(localRows.map(row => [row.draftId, row]));
       const recoveredCloudRows = cloudRows.map(row => {
         const local = localById.get(row.draftId);
@@ -301,7 +301,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
     }).catch(async error => {
       if (cancelled) return;
       try {
-        const localRows = await listLocalGisDrafts(projectId);
+        const localRows = await listLocalGisDrafts(userId, projectId);
         if (localRows.length) {
           const rows = localRows.map(row => ({ ...row, localOnly: row.draftId.startsWith('local-'), localBackup: !row.draftId.startsWith('local-') }));
           setDrafts(rows);
@@ -907,7 +907,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
         created = await persistCloudDraft(draftName.trim(), data);
       } catch {
         const localId = 'local-' + crypto.randomUUID();
-        const local = await saveLocalGisDraft(projectId, localId, draftName.trim(), data);
+        const local = await saveLocalGisDraft(userId, projectId, localId, draftName.trim(), data);
         created = { ...local, draftId: localId, localOnly: true, updatedAt: local.updatedAt };
       }
       setDrafts(rows => [created, ...rows]);
@@ -928,7 +928,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
     setDraftBusy(true);
     try {
       if (draft.localOnly) {
-        const local = await listLocalGisDrafts(projectId);
+        const local = await listLocalGisDrafts(userId, projectId);
         const latest = local.find(row => row.draftId === draft.draftId);
         if (!latest) throw new Error('That device-only GIS backup could not be found.');
         setActiveDraftId(latest.draftId);
@@ -943,7 +943,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
       let latest = (response.data.drafts || []).find((row: any) => row.draftId === draft.draftId);
       if (!latest) throw new Error('That saved draft could not be found. Refresh the draft list.');
       try {
-        const local = await getLocalGisDraft(projectId, latest.draftId);
+        const local = await getLocalGisDraft(userId, projectId, latest.draftId);
         if (local && local.updatedAt > latest.updatedAt) latest = { ...latest, data: local.data, updatedAt: local.updatedAt, localBackup: true };
       } catch { /* Continue with the cloud copy if local storage is unavailable. */ }
       const latestData = await loadCloudDraftData(latest);
@@ -964,7 +964,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
     setDraftBusy(true);
     try {
       if (activeDraftId && activeDraftId.startsWith('local-')) {
-        const local = await saveLocalGisDraft(projectId, activeDraftId, drafts.find(row => row.draftId === activeDraftId)?.name || draftNameInput, data);
+        const local = await saveLocalGisDraft(userId, projectId, activeDraftId, drafts.find(row => row.draftId === activeDraftId)?.name || draftNameInput, data);
         setDrafts(rows => rows.map(row => row.draftId === activeDraftId ? { ...row, ...local, localOnly: true } : row));
         lastSavedDataRef.current = JSON.stringify(data);
         try { await onSave(data); } catch { /* Local GIS backup remains available if the secondary document is over its size cap. */ }
@@ -972,7 +972,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
         return;
       }
       if (activeDraftId) {
-        try { await saveLocalGisDraft(projectId, activeDraftId, drafts.find(row => row.draftId === activeDraftId)?.name || draftNameInput, data); }
+        try { await saveLocalGisDraft(userId, projectId, activeDraftId, drafts.find(row => row.draftId === activeDraftId)?.name || draftNameInput, data); }
         catch { setMessage('Browser backup is unavailable; attempting the cloud save directly.'); }
         const updated = await persistCloudDraft(drafts.find(row => row.draftId === activeDraftId)?.name || draftNameInput, data, activeDraftId);
         setDrafts(rows => rows.map(row => row.draftId === activeDraftId ? updated : row).sort((a,b) => String(b.updatedAt).localeCompare(String(a.updatedAt))));
@@ -992,10 +992,10 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
     if (!window.confirm('Permanently delete the saved GIS draft "' + draft.name + '"? This cannot be undone.')) return;
     setDraftBusy(true);
     try {
-      if (draft.localOnly) await deleteLocalGisDraft(projectId, draft.draftId);
+      if (draft.localOnly) await deleteLocalGisDraft(userId, projectId, draft.draftId);
       else {
         await api.delete('/api/projects/' + projectId + '/gis-drafts/' + draft.draftId);
-        await deleteLocalGisDraft(projectId, draft.draftId).catch(() => undefined);
+        await deleteLocalGisDraft(userId, projectId, draft.draftId).catch(() => undefined);
       }
       setDrafts(rows => rows.filter(row => row.draftId !== draft.draftId));
       if (activeDraftId === draft.draftId) setActiveDraftId('');
@@ -1022,7 +1022,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
     const timer = window.setTimeout(async () => {
       try {
         let local: any = null;
-        try { local = await saveLocalGisDraft(projectId, activeDraftId, drafts.find(row => row.draftId === activeDraftId)?.name || draftNameInput, data); }
+        try { local = await saveLocalGisDraft(userId, projectId, activeDraftId, drafts.find(row => row.draftId === activeDraftId)?.name || draftNameInput, data); }
         catch (storageError) {
           if (activeDraftId.startsWith('local-')) throw storageError;
           setMessage('Browser backup is unavailable; attempting cloud auto-save.');
