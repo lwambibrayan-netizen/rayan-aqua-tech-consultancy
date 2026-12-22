@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useState} from 'react';
-import {Activity,CloudSun,FileText,Leaf,Play,ShieldCheck,TriangleAlert} from 'lucide-react';
+import {Activity,CloudSun,FileText,Leaf,MapPin,Play,ShieldCheck,TriangleAlert} from 'lucide-react';
 import {calculateIrrigationWorkflow,type IrrigationWorkflowResult} from './irrigation-workflow';
 import type {IrrigationWorkflowInput} from './irrigation-workflow';
 import {parseIrrigationClimateCsv,IRRIGATION_CLIMATE_CSV_TEMPLATE,IRRIGATION_SOURCE_CLIMATE_CSV_TEMPLATE,type ImportedDailyRecord} from './irrigation-climate-import';
