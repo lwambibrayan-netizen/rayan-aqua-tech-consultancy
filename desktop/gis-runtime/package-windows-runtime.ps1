@@ -21,23 +21,22 @@ if ($LASTEXITCODE -ne 0) { throw "micromamba could not create the PyQGIS runtime
 Copy-Item $workerFile (Join-Path $runtimeTarget "worker.py") -Force
 Copy-Item $apiFile (Join-Path $runtimeTarget "app.py") -Force
 
-$env:QGIS_PREFIX_PATH = Join-Path $runtimeTarget "Library\apps\qgis"
-$env:GDAL_DATA = Join-Path $runtimeTarget "Library\share\gdal"
-$env:PROJ_LIB = Join-Path $runtimeTarget "Library\share\proj"
-$env:QT_PLUGIN_PATH = "$(Join-Path $runtimeTarget "Library\qtplugins");$(Join-Path $runtimeTarget "Library\plugins")"
-$env:GDAL_DRIVER_PATH = Join-Path $runtimeTarget "Library\lib\gdalplugins"
-$env:GEOTIFF_CSV = Join-Path $runtimeTarget "Library\share\epsg_csv"
-$env:PROJ_DATA = Join-Path $runtimeTarget "Library\share\proj"
-$env:PYTHONPATH = "$(Join-Path $runtimeTarget "Library\python");$(Join-Path $runtimeTarget "Library\python\plugins")"
+$library = Join-Path $runtimeTarget "Library"
+$env:QGIS_PREFIX_PATH = $library
+$env:GDAL_DATA = Join-Path $library "share\gdal"
+$env:PROJ_LIB = Join-Path $library "share\proj"
+$env:PROJ_DATA = Join-Path $library "share\proj"
+$env:GDAL_DRIVER_PATH = Join-Path $library "lib\gdalplugins"
+$env:GEOTIFF_CSV = Join-Path $library "share\epsg_csv"
+$env:QT_PLUGIN_PATH = @((Join-Path $library "qtplugins"), (Join-Path $library "plugins")) -join ";"
+$env:PYTHONPATH = @((Join-Path $library "python"), (Join-Path $library "python\plugins")) -join ";"
 $env:QT_QPA_PLATFORM = "offscreen"
 $env:PATH = @(
   $runtimeTarget,
   (Join-Path $runtimeTarget "Scripts"),
-  (Join-Path $runtimeTarget "Library\bin"),
-  (Join-Path $runtimeTarget "Library\apps\qgis\bin"),
+  (Join-Path $library "bin"),
   $env:PATH
 ) -join ";"
-
 $python = Join-Path $runtimeTarget "python.exe"
 & $python (Join-Path $runtimeTarget "worker.py") --health-check
 if ($LASTEXITCODE -ne 0) {
