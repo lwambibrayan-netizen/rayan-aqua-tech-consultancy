@@ -163,7 +163,7 @@ export async function handleLocalWorkspaceRequest<T>(
       await queueLocalMutation({ userId, method, path, body: { ...input, id: draftId } });
       return { data: { draft, drafts: next } as T };
     }
-    const draftMatch = suffix.match(/^gis-drafts\\/([^/]+)$/);
+    const draftMatch = suffix.match(/^gis-drafts\/([^/]+)$/);
     if (draftMatch && method === 'DELETE') {
       const draftId = decodeURIComponent(draftMatch[1]);
       const drafts = await readLocalRecord<any[]>(keyFor(userId, `gis-drafts:${projectId}`, 'all')) ?? [];
