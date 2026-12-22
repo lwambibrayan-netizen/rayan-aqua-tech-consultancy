@@ -41,6 +41,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: rayanaqua-windows-desktop-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   windows-x64:
     name: Build Windows x64 desktop executable
