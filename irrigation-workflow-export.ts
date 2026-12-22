@@ -42,6 +42,15 @@ export function irrigationWorkflowCsv(result:IrrigationWorkflowResult,projectNam
    ['Calculated capacity (m3/s)',result.equipment.flowCapacityM3s],['Capacity pass',result.equipment.capacityPass],
    ['Design-flow velocity (m/s)',result.equipment.velocityMs],['Froude number',result.equipment.froudeNumber],
    ['Freeboard (m)',result.equipment.freeboardM]);
+ }else if('applicationEfficiencyPct' in result.equipment){
+  rows.push(['Equipment method','Surface / furrow'],['Mean opportunity time (min)',result.equipment.meanOpportunityTimeMin],
+   ['Infiltration depth (mm)',result.equipment.infiltrationDepthMm],
+   ['Gross application depth (mm)',result.equipment.grossApplicationDepthMm],
+   ['Net infiltration depth (mm)',result.equipment.netInfiltrationDepthMm],
+   ['Application efficiency (%)',result.equipment.applicationEfficiencyPct],
+   ['Applied volume (m3)',result.equipment.appliedVolumeM3],
+   ['Infiltrated volume (m3)',result.equipment.infiltratedVolumeM3],
+   ['Potential tailwater / non-infiltrated volume (m3)',result.equipment.runoffVolumeM3]);
  }else if('designBasis' in result.equipment)rows.push(['Equipment method','Other'],['Design basis',result.equipment.designBasis]);
  rows.push([],['Design checks']);
  result.designChecks.forEach(check=>rows.push([check]));
