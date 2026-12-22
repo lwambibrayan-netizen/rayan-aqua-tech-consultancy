@@ -330,7 +330,7 @@ async function request<T = any>(method: string, path: string, body?: unknown): P
     if (documentMatch) {
       const projectId = decodeURIComponent(documentMatch[1]);
       const kind = decodeURIComponent(documentMatch[2]);
-      const cached = await readLocalRecord<{ data: unknown; version: number }>(`${session.user.id}:doc:${projectId}:${kind}`);
+      const cached = await readLocalRecord<{ data: unknown; version: number }>(`${session.user.id}:doc:${projectId}:${kind}`).catch(() => null);
       outgoingBody = { ...(body as Record<string, unknown>), expectedVersion: cached?.version ?? 0 };
     }
   }
@@ -339,7 +339,7 @@ async function request<T = any>(method: string, path: string, body?: unknown): P
     if (draftMatch) {
       const projectId = decodeURIComponent(draftMatch[1]);
       const draftId = decodeURIComponent(draftMatch[2]);
-      const drafts = await readLocalRecord<any[]>(`${session.user.id}:gis-drafts:${projectId}:all`) ?? [];
+      const drafts = await readLocalRecord<any[]>(`${session.user.id}:gis-drafts:${projectId}:all`).catch(() => null) ?? [];
       const cachedDraft = drafts.find(item => item.draftId === draftId || item.id === draftId);
       if (!cachedDraft) throw new Error('This GIS draft is not cached on this device. Open it online once before editing.');
       outgoingBody = { ...(body as Record<string, unknown>), expectedVersion: Number(cachedDraft.version ?? 0) };
