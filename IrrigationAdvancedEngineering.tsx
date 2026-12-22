@@ -24,8 +24,8 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
  const selectedTerrainEvidence=useMemo(()=>{
   if(!selectedTerrainRoute)return undefined;
   const profile=selectedTerrainRoute.profile_result?.profile??[];
-  const valid=profile.filter((point:any)=>Number.isFinite(point.chainage_m)&&Number.isFinite(point.elevation_m));
-  if(valid.length<2)return undefined;
+  if(profile.length<2||profile.some((point:any)=>!Number.isFinite(point.chainage_m)||!Number.isFinite(point.elevation_m)))return undefined;
+  const valid=profile;
   const first=valid[0],last=valid[valid.length-1],summary=selectedTerrainRoute.profile_result,dem=terrainResults?.dem??{};
   const evidence={routeId:String(selectedTerrainRoute.id),routeName:String(selectedTerrainRoute.name??selectedTerrainRoute.id),
    demSource:String(dem.source??''),resolutionM:Number(dem.resolution_m),crs:String(dem.crs??''),
