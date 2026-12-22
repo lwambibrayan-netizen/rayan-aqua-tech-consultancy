@@ -86,7 +86,8 @@ export default function IrrigationEnginePanel({projectId,projectTitle,initialDat
    if(valveSchedule.eventDate!==selectedScheduleEvent.date)throw new Error('The saved valve schedule belongs to a different refill event. Rebuild it for the selected event.');
    if(!valveSchedule.windowPass||valveSchedule.pumpCapacityPass===false)throw new Error('Valve schedule failed its operating-window or pump-capacity check; correct the schedule before EPANET export.');
    const hoursByZone=Object.fromEntries(valveSchedule.rows.map(row=>[row.zoneId,row.runtimeHours]));
-   demand=buildScheduledZoneDemands(zones.map(z=>({zoneId:z.id,zoneName:z.name,areaHa:Number(z.areaHa)})),selectedScheduleEvent,totalArea,undefined,hoursByZone);
+   const timingByZone=Object.fromEntries(valveSchedule.rows.map(row=>[row.zoneId,{startTime:row.startTime,endTime:row.endTime,endDayOffset:row.endDayOffset}]));
+   demand=buildScheduledZoneDemands(zones.map(z=>({zoneId:z.id,zoneName:z.name,areaHa:Number(z.areaHa)})),selectedScheduleEvent,totalArea,undefined,hoursByZone,timingByZone);
   }else if(advancedWorkflowResult){
    demand=buildScheduledZoneDemands(zones.map(z=>({zoneId:z.id,zoneName:z.name,areaHa:Number(z.areaHa)})),selectedScheduleEvent,totalArea,Number(hydraulicHours));
   }else{
@@ -100,7 +101,7 @@ export default function IrrigationEnginePanel({projectId,projectTitle,initialDat
   exchange.basis={kind:advancedWorkflowResult?'advanced-schedule-event':'quick-calculator',...(advancedWorkflowResult?{eventDate:selectedScheduleEvent.date}:{}),grossVolumeM3:totalVolume,fieldAreaHa:totalArea,sourceDescription:sourceBasis};
   if(zoneArea<totalArea-Math.max(.001,totalArea*.001))exchange.warnings.push('Mapped irrigation zones cover '+zoneArea.toFixed(3)+' ha of '+totalArea.toFixed(3)+' ha; the uncovered field area is excluded from this EPANET exchange.');
   exchange.warnings.push('Demand volume basis: '+sourceBasis+'. Verify the irrigation event operating window and simultaneous zone operation against the final valve schedule.');
-  if(valveSchedule)exchange.warnings.push('EPANET demand operating hours use the calculated per-zone valve runtime schedule.');
+  if(valveSchedule)exchange.warnings.push('EPANET demand exchange includes the calculated per-zone valve runtime and planned start/end times. Confirm or create matching EPANET time patterns; applying base demands alone does not activate a daily schedule.');
 
   return exchange;
  }
