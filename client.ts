@@ -1,4 +1,4 @@
-import { cacheCloudWorkspaceResponse, handleLocalWorkspaceRequest, listPendingLocalMutations, removePendingLocalMutation } from './desktop/local-workspace-store';
+import { cacheCloudWorkspaceResponse, handleLocalWorkspaceRequest, listPendingLocalMutations, removePendingLocalMutation, assertLocalProjectWriteAccess } from './desktop/local-workspace-store';
 import { createClient, type User as SupabaseUser } from '@supabase/supabase-js';
 
 declare global {
@@ -197,6 +197,26 @@ export const auth = {
 type ApiResponse<T = any> = { data: T };
 async function request<T = any>(method: string, path: string, body?: unknown): Promise<ApiResponse<T>> {
   const isDesktop = window.location.protocol === 'tauri:' || '__TAURI_INTERNALS__' in window;
+  const localGisPaths: Record<string, string> = {
+    '/api/gis/import': '/gis/import',
+    '/api/gis/export': '/gis/export',
+    '/api/gis/crs/transform': '/crs/transform',
+  };
+  if (isDesktop && method === 'POST' && localGisPaths[path] && window.__TAURI__?.core?.invoke) {
+    const sessionResult = supabase ? await supabase.auth.getSession().catch(() => null) : null;
+    const userId = sessionResult?.data.session?.user.id ?? offlineIdentity?.userId;
+    const projectId = String((body as { projectId?: unknown } | undefined)?.projectId ?? '');
+    if (!userId) throw new Error('A valid offline desktop session is required for local GIS processing.');
+    if (!projectId) throw new Error('Select a project before running local GIS processing.');
+    await assertLocalProjectWriteAccess(userId, projectId);
+    const localBody = { ...(body as Record<string, unknown>), userId };
+    const result = await window.__TAURI__.core.invoke<string>('gis_runtime_request', {
+      path: localGisPaths[path],
+      method,
+      body: JSON.stringify(localBody),
+    });
+    return { data: JSON.parse(result) as T };
+  }
   if (isDesktop && method === 'GET' && path === '/api/gis/status' && window.__TAURI__?.core?.invoke) {
     const report = await window.__TAURI__.core.invoke<string>('gis_runtime_health');
     const health = JSON.parse(report) as { available: boolean; error?: string; qgisVersion?: string; gdalVersion?: string };
