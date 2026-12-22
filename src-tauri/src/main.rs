@@ -1,7 +1,11 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use base64::Engine;
+use sha2::{Digest, Sha256};
+use std::fs::{self, File};
+use std::io::{self, Write};
 use std::net::TcpListener;
+use std::path::Path;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
@@ -190,6 +194,136 @@ async fn gis_runtime_request(
     Ok(payload)
 }
 
+fn find_update_package_root(root: &Path) -> Option<std::path::PathBuf> {
+    if root.join("install.ps1").is_file()
+        && root.join("rayanaqua-desktop.exe").is_file()
+        && root.join("gis-runtime").join("python.exe").is_file()
+    {
+        return Some(root.to_path_buf());
+    }
+    let entries = fs::read_dir(root).ok()?;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir()
+            && path.join("install.ps1").is_file()
+            && path.join("rayanaqua-desktop.exe").is_file()
+            && path.join("gis-runtime").join("python.exe").is_file()
+        {
+            return Some(path);
+        }
+    }
+    None
+}
+
+#[tauri::command]
+async fn download_and_install_update(
+    app: AppHandle,
+    url: String,
+    sha256: String,
+    size: u64,
+    version: String,
+) -> Result<(), String> {
+    if !url.starts_with("https://github.com/") {
+        return Err("Desktop updates must be downloaded from the approved RayanAqua GitHub release host.".to_string());
+    }
+    if sha256.len() != 64 || !sha256.chars().all(|character| character.is_ascii_hexdigit()) {
+        return Err("The update manifest contains an invalid SHA-256 checksum.".to_string());
+    }
+    if size == 0 || size > 2_000_000_000 {
+        return Err("The update package size is outside the supported range.".to_string());
+    }
+    if version.split('.').count() != 3 || !version.split('.').all(|part| part.parse::<u64>().is_ok()) {
+        return Err("The update version is not a valid numeric semantic version.".to_string());
+    }
+
+    let client = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::limited(5))
+        .timeout(Duration::from_secs(900))
+        .build()
+        .map_err(|error| error.to_string())?;
+    let mut response = client.get(&url).send().await
+        .map_err(|error| format!("Could not download the RayanAqua update: {error}"))?;
+    if !response.status().is_success() {
+        return Err(format!("The update server returned HTTP {}.", response.status()));
+    }
+    if let Some(content_length) = response.content_length() {
+        if content_length != size {
+            return Err("The update package size does not match the release manifest.".to_string());
+        }
+    }
+
+    let staging = std::env::temp_dir().join(format!("rayanaqua-update-{}", uuid::Uuid::new_v4()));
+    fs::create_dir_all(&staging).map_err(|error| error.to_string())?;
+    let archive_path = staging.join("package.zip");
+    let mut archive_file = File::create(&archive_path).map_err(|error| error.to_string())?;
+    let mut hasher = Sha256::new();
+    let mut downloaded = 0_u64;
+    while let Some(chunk) = response.chunk().await.map_err(|error| error.to_string())? {
+        downloaded += chunk.len() as u64;
+        if downloaded > size || downloaded > 2_000_000_000 {
+            return Err("The downloaded update exceeded its declared size.".to_string());
+        }
+        hasher.update(&chunk);
+        archive_file.write_all(&chunk).map_err(|error| error.to_string())?;
+    }
+    archive_file.sync_all().map_err(|error| error.to_string())?;
+    if downloaded != size {
+        return Err("The downloaded update is incomplete.".to_string());
+    }
+    let actual_hash = format!("{:x}", hasher.finalize());
+    if actual_hash.to_lowercase() != sha256.to_lowercase() {
+        return Err("The update checksum did not match. The package was rejected.".to_string());
+    }
+
+    let extraction = staging.join("extracted");
+    fs::create_dir_all(&extraction).map_err(|error| error.to_string())?;
+    let mut zip = zip::ZipArchive::new(File::open(&archive_path).map_err(|error| error.to_string())?)
+        .map_err(|error| format!("The update package is not a valid ZIP archive: {error}"))?;
+    let mut expanded_size = 0_u64;
+    for index in 0..zip.len() {
+        let mut entry = zip.by_index(index).map_err(|error| error.to_string())?;
+        let relative = entry.enclosed_name().ok_or_else(|| "The update package contains an unsafe file path.".to_string())?.to_path_buf();
+        expanded_size = expanded_size.saturating_add(entry.size());
+        if expanded_size > 8_000_000_000 {
+            return Err("The expanded update package exceeds the safety limit.".to_string());
+        }
+        let output = extraction.join(relative);
+        if entry.is_dir() {
+            fs::create_dir_all(&output).map_err(|error| error.to_string())?;
+        } else {
+            if let Some(parent) = output.parent() {
+                fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+            }
+            let mut file = File::create(&output).map_err(|error| error.to_string())?;
+            io::copy(&mut entry, &mut file).map_err(|error| error.to_string())?;
+        }
+    }
+    let package_root = find_update_package_root(&extraction)
+        .ok_or_else(|| "The update package is missing the desktop executable, GIS runtime or installer script.".to_string())?;
+
+    #[cfg(target_os = "windows")]
+    {
+        let script = package_root.join("install.ps1");
+        let parent_pid = std::process::id().to_string();
+        Command::new("powershell.exe")
+            .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"])
+            .arg(script)
+            .arg("-LaunchedFromUpdater")
+            .arg("-ParentPid")
+            .arg(parent_pid)
+            .current_dir(&package_root)
+            .spawn()
+            .map_err(|error| format!("The verified update could not start its installer: {error}"))?;
+        app.exit(0);
+        return Ok(());
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = app;
+        Err("Automatic desktop updates are currently supported only on Windows.".to_string())
+    }
+}
+
 #[tauri::command]
 async fn gis_runtime_download(
     app: AppHandle,
@@ -286,6 +420,7 @@ fn main() {
             gis_runtime_health,
             gis_runtime_request,
             gis_runtime_download,
+            download_and_install_update,
             save_offline_grant,
             read_offline_grant,
             clear_offline_grant
