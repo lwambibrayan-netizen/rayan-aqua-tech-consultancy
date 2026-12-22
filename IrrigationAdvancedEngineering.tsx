@@ -111,7 +111,7 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
   const mechanizedReady=equipmentMethod!=='mechanized'||(mechanizedType!==''&&[mechanizedFlow,travelSpeed,wettedWidth,targetNetDepth,infiltration].every(v=>v!==''));
   const openChannelReady=equipmentMethod!=='open-channel'||[canalFlow,canalWidth,canalDepth,canalSideSlope,canalBedSlope,canalManningN,canalFreeboard,canalMaxVelocity].every(v=>v!=='');
   const furrowReady=equipmentMethod!=='furrow'||[furrowLength,furrowSpacing,furrowWettedWidth,furrowInflow,furrowAdvance,furrowCutoff,furrowK,furrowA,furrowBasicInfiltration,furrowTargetDepth].every(v=>v!=='');
-  const qualityValues=[wqSampleDate,wqSource,wqLab,wqReport,wqPh,wqEc,wqTss,wqIron,wqManganese,wqBicarbonate,wqHardness,filterFlow,filterLoading,filterArea,emitterPassage,filterRating,filterRatio];
+  const qualityValues=[wqSampleDate,wqSource,wqLab,wqReport,wqPh,wqEc,wqTss,wqIron,wqManganese,wqBicarbonate,wqHardness,wqPhMin,wqPhMax,wqEcMax,wqTssMax,wqIronMax,wqManganeseMax,wqBicarbonateMax,wqHardnessMax,filterFlow,filterLoading,filterArea,emitterPassage,filterRating,filterRatio];
   const qualityReady=qualityValues.every(v=>v==='')?wqEce==='':qualityValues.every(v=>v!=='');
   const pumpCore=[pumpFlow,pumpTdh,pumpEff,motorEff,pumpHours],npshValues=[npshAvailable,npshRequired,npshMargin];
   const pumpReady=(pumpCore.every(v=>v==='')||pumpCore.every(v=>v!==''))&&(tariff===''||pumpCore.every(v=>v!==''))&&(npshValues.every(v=>v==='')||(npshValues.every(v=>v!=='')&&pumpCore.every(v=>v!=='')));
