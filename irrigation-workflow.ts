@@ -10,6 +10,7 @@ import {simulateDailySoilWaterBalance,type SoilWaterBalanceConfig,type DailyWate
 import {designDripLateral,designSprinklerSet,type DripDesignInput,type SprinklerDesignInput} from './irrigation-equipment-design';
 import {simulateSourceAndStorage,type SourceDay,type StorageConfig,calculatePumpingEnergy,type PumpEnergyInput} from './irrigation-source-energy';
 import {buildIrrigationSchedule} from './irrigation-scheduling';
+import {assessIrrigationWaterQuality,type IrrigationWaterQualitySample,type IrrigationWaterQualityCriteria,type IrrigationFiltrationInput} from './irrigation-water-quality';
 
 export type IrrigationWorkflowInput={
  crop:CropProfile;
@@ -23,6 +24,7 @@ export type IrrigationWorkflowInput={
   | {method:'other';designBasis:string};
  source?:{days:SourceDay[];storage:StorageConfig};
  pumping?:PumpEnergyInput;
+ waterQuality?:{sample:IrrigationWaterQualitySample;criteria:IrrigationWaterQualityCriteria;filtration:IrrigationFiltrationInput};
 };
 export type IrrigationWorkflowResult={
  cropEt:Array<{date:string;dayAfterPlanting:number;etoMmDay:number;kc:number;etcMmDay:number;kcStageFrom:string;kcStageTo:string;qualityFlags:string[]}>;
@@ -31,6 +33,7 @@ export type IrrigationWorkflowResult={
  equipment:ReturnType<typeof designDripLateral>|ReturnType<typeof designSprinklerSet>|{method:'other';designBasis:string};
  source?:ReturnType<typeof simulateSourceAndStorage>;
  pumping?:ReturnType<typeof calculatePumpingEnergy>;
+ waterQuality?:ReturnType<typeof assessIrrigationWaterQuality>;
  designChecks:string[];
  evidence:{cropStatus:string;cropSource:string;cropSourceVersion:string;climateRecordCount:number;soilInputs:'user-supplied';equipmentBasis:string};
 };
@@ -88,15 +91,17 @@ export function calculateIrrigationWorkflow(input:IrrigationWorkflowInput):Irrig
   throw new Error('Describe the design basis for the selected irrigation method.');
  const source=input.source?simulateSourceAndStorage(input.source.days,input.source.storage):undefined;
  const pumping=input.pumping?calculatePumpingEnergy(input.pumping):undefined;
+ const waterQuality=input.waterQuality?assessIrrigationWaterQuality(input.waterQuality.sample,input.waterQuality.criteria,input.waterQuality.filtration):undefined;
  const checks:string[]=[];
  cropEt.forEach(row=>row.qualityFlags.forEach(flag=>checks.push(row.date+': '+flag)));
  if(soilWater.some(r=>r.stressed)) checks.push('Crop water stress occurs on one or more simulated days.');
  if(soilWater.some(r=>Math.abs(r.waterBalanceResidualMm)>1e-7)) checks.push('Daily soil-water balance residual exceeds numerical tolerance.');
  if('warnings' in equipment) checks.push(...equipment.warnings);
  if(source&&source.totalDeficitM3>1e-6) checks.push('Available source and storage do not meet the full irrigation demand series.');
+ if(waterQuality){checks.push(...waterQuality.exceedances,...waterQuality.warnings);}
  checks.push(...schedule.warnings);
  checks.push('Verify crop profile, weather station representativeness, soil sampling depth, infiltration, water rights and equipment manufacturer data before issue for construction.');
- return {cropEt,soilWater,schedule,equipment,source,pumping,designChecks:checks,
+ return {cropEt,soilWater,schedule,equipment,source,pumping,waterQuality,designChecks:checks,
   evidence:{cropStatus:input.crop.provenance.status,cropSource:input.crop.provenance.source,
    cropSourceVersion:input.crop.provenance.sourceVersion,climateRecordCount:input.climate.length,
    soilInputs:'user-supplied',equipmentBasis:input.equipment.method}};
