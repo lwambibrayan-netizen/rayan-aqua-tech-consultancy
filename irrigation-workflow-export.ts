@@ -23,6 +23,26 @@ export function irrigationWorkflowCsv(result:IrrigationWorkflowResult,projectNam
  rows.push([],['Irrigation trigger schedule'],['Trigger date','Depletion before irrigation (mm)','Readily available water (mm)','Net refill (mm)','Gross application (mm)','Gross volume (m3)']);
  result.schedule.events.forEach(event=>rows.push([event.date,event.depletionBeforeIrrigationMm,event.readilyAvailableWaterMm,event.netRefillDepthMm,event.grossApplicationDepthMm,event.grossVolumeM3]));
  rows.push(['Total scheduled gross volume (m3)',result.schedule.totalGrossVolumeM3],['Total scheduled net depth (mm)',result.schedule.totalNetDepthMm]);
+ rows.push([],['Equipment design results']);
+ if('minimumEmitterDischargeLph' in result.equipment){
+  rows.push(['Equipment method','Drip lateral'],['Minimum emitter discharge (L/h)',result.equipment.minimumEmitterDischargeLph],
+   ['Maximum emitter discharge (L/h)',result.equipment.maximumEmitterDischargeLph],
+   ['Estimated emission uniformity (%)',result.equipment.estimatedEmissionUniformityPct],
+   ['Emitter count per lateral',result.equipment.emitterCountPerLateral],['Target uniformity met',result.equipment.targetMet]);
+ }else if('grossApplicationRateMmHour' in result.equipment){
+  rows.push(['Equipment method','Sprinkler set'],['Gross application rate (mm/h)',result.equipment.grossApplicationRateMmHour],
+   ['Net application rate (mm/h)',result.equipment.netApplicationRateMmHour],
+   ['Gross depth per set (mm)',result.equipment.grossDepthPerSetMm],['Net depth per set (mm)',result.equipment.netDepthPerSetMm]);
+ }else if('instantaneousApplicationRateMmHour' in result.equipment){
+  rows.push(['Equipment method',result.equipment.method],['Average application rate (mm/h)',result.equipment.averageApplicationRateMmHour],
+   ['Instantaneous application rate (mm/h)',result.equipment.instantaneousApplicationRateMmHour],
+   ['Gross depth (mm)',result.equipment.grossDepthMm],['Operating hours',result.equipment.operatingHoursForTarget]);
+ }else if('flowCapacityM3s' in result.equipment){
+  rows.push(['Equipment method','Open channel'],['Required flow (m3/s)',result.equipment.requiredFlowM3s],
+   ['Calculated capacity (m3/s)',result.equipment.flowCapacityM3s],['Capacity pass',result.equipment.capacityPass],
+   ['Design-flow velocity (m/s)',result.equipment.velocityMs],['Froude number',result.equipment.froudeNumber],
+   ['Freeboard (m)',result.equipment.freeboardM]);
+ }else if('designBasis' in result.equipment)rows.push(['Equipment method','Other'],['Design basis',result.equipment.designBasis]);
  rows.push([],['Design checks']);
  result.designChecks.forEach(check=>rows.push([check]));
  if(result.source){
