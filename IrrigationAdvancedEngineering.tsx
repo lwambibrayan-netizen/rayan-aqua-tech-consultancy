@@ -8,7 +8,7 @@ import {calculateIrrigationBoq,type IrrigationBoqResult} from './irrigation-boq'
 import {buildIrrigationCadPipe} from './irrigation-cad-bridge';
 import type {WaterCadComponent} from './water-cad';
 
-const initial:Omit<IrrigationWorkflowInput,'crop'|'climate'|'rainfallRunoffIrrigation'>={
+const initial:Omit<IrrigationWorkflowInput,'crop'|'climate'|'rainfallRunoffIrrigation'|'climateEvidence'|'soilEvidence'>={
  plantingDate:'2026-06-01',
  soil:{fieldCapacityPct:30,wiltingPointPct:15,rootDepthM:.6,allowableDepletionFraction:.5,applicationEfficiencyFraction:.9},
  equipment:{method:'other',designBasis:'User-supplied method; detailed equipment schedule pending.'},
@@ -18,6 +18,8 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
  const [cropName,setCropName]=useState('');const [region,setRegion]=useState('');const [source,setSource]=useState('');
  const [version,setVersion]=useState('');const [kcStart,setKcStart]=useState('');const [kcMid,setKcMid]=useState('');const [kcEnd,setKcEnd]=useState('');const [initialDays,setInitialDays]=useState('20');const [developmentDays,setDevelopmentDays]=useState('30');const [midDays,setMidDays]=useState('40');const [lateDays,setLateDays]=useState('30');
  const [plantingDate,setPlantingDate]=useState(initial.plantingDate);
+ const [climateSource,setClimateSource]=useState('');const [climateStation,setClimateStation]=useState('');const [climateVersion,setClimateVersion]=useState('');const [climateStatus,setClimateStatus]=useState<'verified'|'provisional'|'user-measured'>('user-measured');
+ const [soilSource,setSoilSource]=useState('');const [soilSampleDate,setSoilSampleDate]=useState('');const [soilSampleDepth,setSoilSampleDepth]=useState('');const [soilStatus,setSoilStatus]=useState<'verified'|'provisional'|'user-measured'>('user-measured');
  const [date,setDate]=useState('2026-06-01');const [tmin,setTmin]=useState('');const [tmax,setTmax]=useState('');
  const [rh,setRh]=useState('');const [wind,setWind]=useState('');const [solar,setSolar]=useState('');
  const [ra,setRa]=useState('');const [elevation,setElevation]=useState('');
@@ -43,6 +45,8 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
   if(saved.result)setResult(saved.result);if(saved.input)setLastInput(saved.input);if(saved.boq)setBoqResult(saved.boq);
   const input=saved.input;if(input){
    setPlantingDate(input.plantingDate);setCropName(input.crop.name);setRegion(input.crop.region);
+   if(input.climateEvidence){setClimateSource(input.climateEvidence.source);setClimateStation(input.climateEvidence.station);setClimateVersion(input.climateEvidence.datasetVersion);setClimateStatus(input.climateEvidence.status);}
+   if(input.soilEvidence){setSoilSource(input.soilEvidence.source);setSoilSampleDate(input.soilEvidence.sampleDate);setSoilSampleDepth(String(input.soilEvidence.sampleDepthM));setSoilStatus(input.soilEvidence.status);}
    setSource(input.crop.provenance.source);setVersion(input.crop.provenance.sourceVersion);
    setKcStart(String(input.crop.stages[0]?.kc??''));setKcMid(String(input.crop.stages[Math.min(2,input.crop.stages.length-1)]?.kc??''));setKcEnd(String(input.crop.stages[input.crop.stages.length-1]?.kc??''));if(input.crop.stages.length>=5){setInitialDays(String(input.crop.stages[1].day));setDevelopmentDays(String(input.crop.stages[2].day-input.crop.stages[1].day));setMidDays(String(input.crop.stages[3].day-input.crop.stages[2].day));setLateDays(String(input.crop.stages[4].day-input.crop.stages[3].day));}
    setFc(String(input.soil.fieldCapacityPct));setWp(String(input.soil.wiltingPointPct));setRoot(String(input.soil.rootDepthM));
@@ -105,6 +109,8 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
     stages:[{day:0,kc:number(kcStart),label:'Initial stage start'},{day:number(initialDays),kc:number(kcStart),label:'Initial stage end'},{day:number(initialDays)+number(developmentDays),kc:number(kcMid),label:'Mid-season stage start'},{day:number(initialDays)+number(developmentDays)+number(midDays),kc:number(kcMid),label:'Mid-season stage end'},{day:number(initialDays)+number(developmentDays)+number(midDays)+number(lateDays),kc:number(kcEnd),label:'Late-season stage end'}],
     provenance:{source,sourceVersion:version,retrievedAt:new Date().toISOString(),status:'provisional' as const,confidence:'low' as const,notes:'User-entered stage values; confirm crop stage dates and source before engineering issue.'}};
    const input:IrrigationWorkflowInput={...initial,plantingDate,
+    climateEvidence:{source:climateSource,station:climateStation,datasetVersion:climateVersion,status:climateStatus},
+    soilEvidence:{source:soilSource,sampleDate:soilSampleDate,sampleDepthM:number(soilSampleDepth),status:soilStatus},
     soil:{fieldCapacityPct:number(fc),wiltingPointPct:number(wp),rootDepthM:number(root),allowableDepletionFraction:number(depletion),applicationEfficiencyFraction:number(efficiency)},
     crop:profile,
     climate:imported.length?imported.map(r=>r.climate):[{date,tminC:number(tmin),tmaxC:number(tmax),relativeHumidityMeanPct:number(rh),windSpeed2mMs:number(wind),solarRadiationMjM2Day:number(solar),extraterrestrialRadiationMjM2Day:number(ra),elevationM:number(elevation)}],
@@ -147,6 +153,13 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
    {field('Initial-stage Kc',kcStart,setKcStart,'—','0.01')}{field('Mid-season Kc',kcMid,setKcMid,'—','0.01')}{field('End-season Kc',kcEnd,setKcEnd,'—','0.01')}
    {field('Initial-stage duration',initialDays,setInitialDays,'days','1')}{field('Crop development duration',developmentDays,setDevelopmentDays,'days','1')}{field('Mid-season duration',midDays,setMidDays,'days','1')}{field('Late-season duration',lateDays,setLateDays,'days','1')}
    <label className="irrigation-field"><span>Planting date</span><input type="date" value={plantingDate} onChange={e=>setPlantingDate(e.target.value)}/></label>
+  </div>
+  <div className="irrigation-detail-heading"><CloudSun/><div><span>CLIMATE DATA PROVENANCE</span><h3>Weather source and station record</h3></div></div>
+  <div className="irrigation-detail-inputs">
+   <label className="irrigation-field"><span>Climate source / provider</span><input value={climateSource} onChange={e=>setClimateSource(e.target.value)} placeholder="Weather station / dataset / agency"/></label>
+   <label className="irrigation-field"><span>Station ID / location</span><input value={climateStation} onChange={e=>setClimateStation(e.target.value)} placeholder="Station identifier"/></label>
+   <label className="irrigation-field"><span>Dataset version / period</span><input value={climateVersion} onChange={e=>setClimateVersion(e.target.value)} placeholder="Version / observation period"/></label>
+   <label className="irrigation-field"><span>Evidence status</span><select value={climateStatus} onChange={e=>setClimateStatus(e.target.value as 'verified'|'provisional'|'user-measured')}><option value="verified">Verified</option><option value="provisional">Provisional</option><option value="user-measured">User measured</option></select></label>
   </div>
   <div className="irrigation-detail-heading"><CloudSun/><div><span>DAILY CLIMATE OBSERVATION</span><h3>FAO-56 reference evapotranspiration inputs</h3></div></div>
   <div className="irrigation-report-actions"><label className="irrigation-field"><span>Import multi-day climate / irrigation CSV</span><input type="file" accept=".csv,text/csv" onChange={e=>importCsv(e.target.files?.[0])}/><small>{imported.length?imported.length+' daily records loaded':'Use the required column names shown in the CSV template.'}</small></label><button className="secondary-button" onClick={downloadTemplate}>Download CSV template</button></div>
@@ -216,6 +229,13 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
   <p className="irrigation-caution">Filtration sizing — provide manufacturer/project loading rate, installed area and emitter passage criteria.</p>
   <div className="irrigation-detail-inputs">
    {field('Design filtration flow',filterFlow,setFilterFlow,'m³/h')}{field('Allowable filtration loading',filterLoading,setFilterLoading,'m³/h/m²')}{field('Installed filter area',filterArea,setFilterArea,'m²')}{field('Emitter passage',emitterPassage,setEmitterPassage,'micron')}{field('Filter rating',filterRating,setFilterRating,'micron')}{field('Maximum filter/passage ratio',filterRatio,setFilterRatio,'—')}
+  </div>
+  <div className="irrigation-detail-heading"><ShieldCheck/><div><span>SOIL DATA PROVENANCE</span><h3>Soil investigation / laboratory record</h3></div></div>
+  <div className="irrigation-detail-inputs">
+   <label className="irrigation-field"><span>Soil data source / laboratory</span><input value={soilSource} onChange={e=>setSoilSource(e.target.value)} placeholder="Soil survey / laboratory report"/></label>
+   <label className="irrigation-field"><span>Sample date</span><input type="date" value={soilSampleDate} onChange={e=>setSoilSampleDate(e.target.value)}/></label>
+   {field('Sample depth',soilSampleDepth,setSoilSampleDepth,'m')}
+   <label className="irrigation-field"><span>Evidence status</span><select value={soilStatus} onChange={e=>setSoilStatus(e.target.value as 'verified'|'provisional'|'user-measured')}><option value="verified">Verified</option><option value="provisional">Provisional</option><option value="user-measured">User measured</option></select></label>
   </div>
   <div className="irrigation-detail-heading"><ShieldCheck/><div><span>SOIL & DAILY WATER INPUTS</span><h3>Root-zone balance</h3></div></div>
   <div className="irrigation-detail-inputs">
