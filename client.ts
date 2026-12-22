@@ -42,20 +42,113 @@ function isInvalidRefreshToken(error: unknown): boolean {
     || (message.includes('invalid refresh token') && message.includes('not found'));
 }
 
-export const auth = {
-  async getUser(): Promise<WorkspaceUser | null> {
-    if (!supabase) throw new Error('Authentication is not configured. Set the Supabase public URL and anon key.');
-    const { data, error } = await supabase.auth.getUser();
-    if (!error || error.name === 'AuthSessionMissingError') {
-      return asWorkspaceUser(data.user);
-    }
-    if (isInvalidRefreshToken(error)) {
-      // A revoked or rotated refresh token cannot restore this browser session.
-      // Clear only this browser's stale local session; do not revoke other sessions.
-      await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+const OFFLINE_SESSION_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
+
+function isDesktopRuntime(): boolean {
+  return typeof window !== 'undefined'
+    && (window.location.protocol === 'tauri:' || '__TAURI_INTERNALS__' in window);
+}
+
+type OfflineIdentity = WorkspaceUser & {
+  version: 1;
+  deviceId: string;
+  lastOnlineValidation: string;
+  offlineUntil: number;
+};
+
+async function readOfflineIdentity(): Promise<WorkspaceUser | null> {
+  if (!isDesktopRuntime() || !window.__TAURI__?.core?.invoke) return null;
+  try {
+    const stored = await window.__TAURI__.core.invoke<string | null>('read_offline_grant');
+    if (!stored) return null;
+    const identity = JSON.parse(stored) as OfflineIdentity;
+    if (identity.version !== 1 || !identity.userId || !identity.deviceId
+      || !Number.isFinite(identity.offlineUntil) || identity.offlineUntil <= Date.now()) {
+      await window.__TAURI__.core.invoke('clear_offline_grant').catch(() => undefined);
       return null;
     }
-    throw error;
+    return {
+      userId: identity.userId,
+      email: identity.email,
+      name: identity.name,
+      picture: identity.picture,
+      invitedProjectId: identity.invitedProjectId,
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function saveOfflineIdentity(user: WorkspaceUser): Promise<void> {
+  if (!isDesktopRuntime() || !window.__TAURI__?.core?.invoke) return;
+  let deviceId = crypto.randomUUID();
+  try {
+    const stored = await window.__TAURI__.core.invoke<string | null>('read_offline_grant');
+    if (stored) {
+      const previous = JSON.parse(stored) as Partial<OfflineIdentity>;
+      if (typeof previous.deviceId === 'string' && previous.deviceId) deviceId = previous.deviceId;
+    }
+  } catch {
+    // A fresh device identity is created if no previous protected record exists.
+  }
+  const identity: OfflineIdentity = {
+    ...user,
+    version: 1,
+    deviceId,
+    lastOnlineValidation: new Date().toISOString(),
+    offlineUntil: Date.now() + OFFLINE_SESSION_GRACE_MS,
+  };
+  await window.__TAURI__.core.invoke('save_offline_grant', { grant: JSON.stringify(identity) });
+}
+
+async function clearOfflineIdentity(): Promise<void> {
+  if (isDesktopRuntime() && window.__TAURI__?.core?.invoke) {
+    await window.__TAURI__.core.invoke('clear_offline_grant').catch(() => undefined);
+  }
+}
+
+function isNetworkFailure(error: unknown): boolean {
+  if (error instanceof TypeError) return true;
+  if (!error || typeof error !== 'object') return false;
+  const value = error as { name?: unknown; message?: unknown; code?: unknown };
+  const name = typeof value.name === 'string' ? value.name.toLowerCase() : '';
+  const message = typeof value.message === 'string' ? value.message.toLowerCase() : '';
+  const code = typeof value.code === 'string' ? value.code.toLowerCase() : '';
+  return name.includes('retryablefetch') || code === 'fetch_error'
+    || /network|fetch failed|failed to fetch|load failed|offline/i.test(message);
+}
+
+export const auth = {
+  async getUser(): Promise<WorkspaceUser | null> {
+    if (!supabase) {
+      const offline = await readOfflineIdentity();
+      if (offline) return offline;
+      throw new Error('Authentication is not configured. Set the Supabase public URL and anon key.');
+    }
+    try {
+      const { data, error } = await supabase.auth.getUser();
+      if (!error || error.name === 'AuthSessionMissingError') {
+        const user = asWorkspaceUser(data.user);
+        if (user) await saveOfflineIdentity(user).catch(() => undefined);
+        return user;
+      }
+      if (isInvalidRefreshToken(error)) {
+        await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+        await clearOfflineIdentity();
+        return null;
+      }
+      if (isDesktopRuntime() && isNetworkFailure(error)) {
+        const offline = await readOfflineIdentity();
+        if (offline) return offline;
+      }
+      throw error;
+    } catch (error) {
+      if (isDesktopRuntime() && isNetworkFailure(error)) {
+        const offline = await readOfflineIdentity();
+        if (offline) return offline;
+      }
+      throw error;
+    }
   },
   async signInWithPassword(email: string, password: string): Promise<void> {
     if (!supabase) throw new Error('Authentication is not configured. Set the Supabase public URL and publishable key.');
@@ -63,7 +156,7 @@ export const auth = {
     if (error) throw error;
   },
   async signUpWithPassword(email: string, password: string): Promise<boolean> {
-    if (!supabase) throw new Error('Authentication is not configured. Set the Supabase public URL and publishable key.');
+    if (!supabase) throw new Error('Authentication is not configured. Set the Supabase public URL and anon key.');
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
@@ -73,12 +166,12 @@ export const auth = {
     return !data.session;
   },
   async setPassword(password: string): Promise<void> {
-    if (!supabase) throw new Error('Authentication is not configured. Set the Supabase public URL and publishable key.');
+    if (!supabase) throw new Error('Authentication is not configured. Set the Supabase public URL and anon key.');
     const { error } = await supabase.auth.updateUser({ password });
     if (error) throw error;
   },
   async signInWithGoogle(): Promise<void> {
-    if (!supabase) throw new Error('Authentication is not configured. Set the Supabase public URL and publishable key.');
+    if (!supabase) throw new Error('Authentication is not configured. Set the Supabase public URL and anon key.');
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: { redirectTo: window.location.origin },
@@ -86,8 +179,9 @@ export const auth = {
     if (error) throw error;
   },
   async signOut(): Promise<void> {
+    await clearOfflineIdentity();
     if (!supabase) return;
-    const { error } = await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut({ scope: 'local' });
     if (error) throw error;
   },
 };
