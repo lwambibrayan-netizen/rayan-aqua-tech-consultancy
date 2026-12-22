@@ -115,7 +115,7 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
   const evidenceReady=Boolean(climateSource.trim()&&climateStation.trim()&&climateVersion.trim()&&climateStatus!==''&&soilSource.trim()&&soilSampleDate&&soilSampleDepth!==''&&Number(soilSampleDepth)>0&&soilStatus!==''&&initialDepletion!==''&&Number(fieldAreaHa)>0&&fieldAreaBasis.trim());
   const dripReady=!['drip','subsurface-drip'].includes(equipmentMethod)||[emitterK,emitterX,minPressure,maxPressure,emittersPerPlant,plantSpacing,lateralLength,lateralFlow,targetEu,...(equipmentMethod==='subsurface-drip'?[subsurfaceDepth,flushVelocity,minimumFlushVelocity]:[])].every(v=>v!=='');
   const sprinklerReady=!['sprinkler','micro-sprinkler'].includes(equipmentMethod)||[sprinklerFlow,sprinklerSpacing,lateralSpacing,infiltration,setHours,equipmentApplicationEfficiency].every(v=>v!=='');
-  const mechanizedReady=equipmentMethod!=='mechanized'||(mechanizedType!==''&&[mechanizedFlow,travelSpeed,wettedWidth,targetNetDepth,infiltration].every(v=>v!==''));
+  const mechanizedReady=equipmentMethod!=='mechanized'||(mechanizedType!==''&&[mechanizedFlow,travelSpeed,wettedWidth,targetNetDepth,infiltration,equipmentApplicationEfficiency].every(v=>v!==''));
   const openChannelReady=equipmentMethod!=='open-channel'||[canalFlow,canalWidth,canalDepth,canalSideSlope,canalBedSlope,canalManningN,canalFreeboard,canalMaxVelocity].every(v=>v!=='');
   const furrowReady=equipmentMethod!=='furrow'||[furrowLength,furrowSpacing,furrowWettedWidth,furrowInflow,furrowAdvance,furrowCutoff,furrowK,furrowA,furrowBasicInfiltration,furrowTargetDepth].every(v=>v!=='');
   const qualityValues=[wqSampleDate,wqSource,wqLab,wqReport,wqPh,wqEc,wqTss,wqIron,wqManganese,wqBicarbonate,wqHardness,wqPhMin,wqPhMax,wqEcMax,wqTssMax,wqIronMax,wqManganeseMax,wqBicarbonateMax,wqHardnessMax,filterFlow,filterLoading,filterArea,emitterPassage,filterRating,filterRatio];
@@ -292,7 +292,7 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
   </div>}
   {equipmentMethod==='mechanized'&&<div className="irrigation-detail-inputs">
    <label className="irrigation-field"><span>Moving irrigation system</span><select value={mechanizedType} onChange={e=>setMechanizedType(e.target.value as 'centre-pivot'|'linear-move'|'')}><option value="">Select system</option><option value="centre-pivot">Centre pivot</option><option value="linear-move">Linear move</option></select></label>
-   {field('System design flow',mechanizedFlow,setMechanizedFlow,'m³/h')}{field('Travel speed',travelSpeed,setTravelSpeed,'m/h')}{field('Wetted width',wettedWidth,setWettedWidth,'m')}{field('Target net application depth',targetNetDepth,setTargetNetDepth,'mm')}{field('Soil infiltration rate',infiltration,setInfiltration,'mm/h')}
+   {field('System design flow',mechanizedFlow,setMechanizedFlow,'m³/h')}{field('Travel speed',travelSpeed,setTravelSpeed,'m/h')}{field('Wetted width',wettedWidth,setWettedWidth,'m')}{field('Target net application depth',targetNetDepth,setTargetNetDepth,'mm')}{field('Soil infiltration rate',infiltration,setInfiltration,'mm/h')}{field('Equipment application efficiency',equipmentApplicationEfficiency,setEquipmentApplicationEfficiency,'%')}
   </div>}
   {['sprinkler','micro-sprinkler'].includes(equipmentMethod)&&<div className="irrigation-detail-inputs">
    {field('Sprinkler discharge',sprinklerFlow,setSprinklerFlow,'m³/h')}{field('Sprinkler spacing along lateral',sprinklerSpacing,setSprinklerSpacing,'m')}
