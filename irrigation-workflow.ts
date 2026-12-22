@@ -147,6 +147,14 @@ export function calculateIrrigationWorkflow(input:IrrigationWorkflowInput):Irrig
  if(input.solarDesign&&!pumping)throw new Error('Solar pump sizing requires a complete pump duty and energy calculation.');
  const solar=input.solarDesign&&pumping?designSolarPumpSystem({...input.solarDesign,dailyEnergyKwh:pumping.dailyEnergyKwh,peakElectricalLoadKw:pumping.electricalInputKw}):undefined;
  const checks:string[]=[];
+ if(input.source){
+  const scheduledByDate=new Map(schedule.events.map(event=>[event.date,event.grossVolumeM3]));
+  for(const day of input.source.days){
+   const scheduled=scheduledByDate.get(day.day)??0;
+   const difference=Math.abs(day.irrigationDemandM3-scheduled);
+   if(difference>Math.max(.1,scheduled*.05))checks.push('Water-source allocation irrigation demand on '+day.day+' ('+day.irrigationDemandM3.toFixed(2)+' m³) differs from the calculated soil-water schedule ('+scheduled.toFixed(2)+' m³). Reconcile the daily source demand before relying on source reliability.');
+  }
+ }
  if(pumping)checks.push(...pumping.warnings);
  if(solar)checks.push(...solar.warnings);
  if(input.soilEvidence.sampleDepthM<input.soil.rootDepthM)checks.push('Soil sample depth is shallower than the modelled effective root depth; confirm that the field-capacity and wilting-point values represent the full active root zone.');
