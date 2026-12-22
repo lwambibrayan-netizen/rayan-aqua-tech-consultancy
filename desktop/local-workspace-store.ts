@@ -213,8 +213,27 @@ export async function cacheCloudWorkspaceResponse(userId: string, method: string
     await writeLocalRecord(projectsKey, projects.map(item => item.id === project.id ? project : item));
     return;
   }
-  if (suffix === 'gis-drafts' && (method === 'GET' || method === 'POST') && data && typeof data === 'object' && Array.isArray((data as { drafts?: unknown }).drafts)) {
+  if (suffix === 'gis-drafts' && method === 'GET' && data && typeof data === 'object' && Array.isArray((data as { drafts?: unknown }).drafts)) {
     await writeLocalRecord(keyFor(userId, `gis-drafts:${projectId}`, 'all'), (data as { drafts: unknown[] }).drafts);
+    return;
+  }
+  if (suffix === 'gis-drafts' && method === 'POST' && data && typeof data === 'object' && (data as { draft?: unknown }).draft) {
+    const current = await readLocalRecord<any[]>(keyFor(userId, `gis-drafts:${projectId}`, 'all')) ?? [];
+    const draft = (data as { draft: any }).draft;
+    await writeLocalRecord(keyFor(userId, `gis-drafts:${projectId}`, 'all'), [draft, ...current.filter(item => item.draftId !== draft.draftId)]);
+    return;
+  }
+  const draftMatch = suffix.match(/^gis-drafts\/([^/]+)$/);
+  if (draftMatch && method === 'DELETE') {
+    const draftId = decodeURIComponent(draftMatch[1]);
+    const current = await readLocalRecord<any[]>(keyFor(userId, `gis-drafts:${projectId}`, 'all')) ?? [];
+    await writeLocalRecord(keyFor(userId, `gis-drafts:${projectId}`, 'all'), current.filter(item => item.draftId !== draftId && item.id !== draftId));
+    return;
+  }
+  if (draftMatch && method === 'PUT' && data && typeof data === 'object' && (data as { draft?: any }).draft) {
+    const current = await readLocalRecord<any[]>(keyFor(userId, `gis-drafts:${projectId}`, 'all')) ?? [];
+    const draft = (data as { draft: any }).draft;
+    await writeLocalRecord(keyFor(userId, `gis-drafts:${projectId}`, 'all'), current.map(item => item.draftId === draft.draftId ? draft : item));
     return;
   }
   const docMatch = suffix.match(/^docs\/([^/]+)$/);
