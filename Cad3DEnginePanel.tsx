@@ -472,6 +472,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
   const [occtStepModels, setOcctStepModels] = useState<SavedOcctModels>(() => initialData?.occtStepModels || {a:null,b:null,active:'a'});
   const [occtCommandRequest, setOcctCommandRequest] = useState<{name:string;token:number}|null>(null);
   const occtCommandCounter = useRef(0);
+  const pendingOcctCommandsRef = useRef<string[]>([]);
   // The project document is loaded asynchronously after the workspace can mount.
   // Hydrate the 3D STEP payload when that saved document arrives; useState's
   // initializer alone would leave the workbench permanently empty after reload.
@@ -734,6 +735,14 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
     const onShellMessage = async (event: MessageEvent) => {
       if (event.origin !== window.location.origin) return;
       const data = event.data || {};
+      if(data.type==='AQUACAD_OCCT_READY'){
+        const frame=v3FrameRef.current?.contentWindow as (Window & {__AQUACAD_OCCT_EXECUTE__?:(command:string)=>void})|undefined;
+        const execute=frame?.__AQUACAD_OCCT_EXECUTE__;
+        const queued=pendingOcctCommandsRef.current.splice(0);
+        if(typeof execute==='function')queued.forEach(command=>execute(command));
+        else if(frame)queued.forEach(command=>frame.postMessage({type:'AQUACAD_OCCT_COMMAND',text:command},window.location.origin));
+        return;
+      }
       if (data.type === 'AQUACAD_SETTINGS_REQUEST') {
         v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_SETTINGS_REQUEST'},window.location.origin);
         return;
@@ -759,6 +768,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         lastSyncedSelectionRef.current=null;
         const shellMode = 'AQUACAD_OCCT_MODE';
         v3FrameRef.current?.contentWindow?.postMessage({ type: shellMode }, window.location.origin);
+        v3FrameRef.current?.contentWindow?.postMessage({ type: 'AQUACAD_OCCT_READY_REQUEST' }, window.location.origin);
         const waterShapes = (waterCad.components || []).map(component => ({ id: 'water-' + component.id, type: 'polyline', points: (component.geometry || []).map(point => ({ x: point.x, y: point.y })), layer: 'Water Network' }));
         v3FrameRef.current?.contentWindow?.postMessage({
           type: 'AQUACAD_ENGINE_SYNC',
@@ -941,14 +951,17 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
             setMessage('AquaCAD OCCT viewport is not ready; command was not started.');
             return;
           }
-          frame.postMessage({ type: 'AQUACAD_OCCT_COMMAND', text: occtCommand }, window.location.origin);
+          const commands=[occtCommand];
           if (definition.action === 'draw-circle') {
             const normalizedLabel = commandLabel.trim().toUpperCase().replace(/\s+/g, ' ');
             const circleOption = normalizedLabel.includes('2-POINT') ? '2P'
               : normalizedLabel.includes('3-POINT') ? '3P'
               : normalizedLabel.includes('CENTER DIAMETER') ? 'D' : '';
-            if (circleOption) frame.postMessage({ type: 'AQUACAD_OCCT_COMMAND', text: circleOption }, window.location.origin);
+            if (circleOption) commands.push(circleOption);
           }
+          const execute=(frame as Window & {__AQUACAD_OCCT_EXECUTE__?:(command:string)=>void}).__AQUACAD_OCCT_EXECUTE__;
+          if(typeof execute==='function')commands.forEach(command=>execute(command));
+          else pendingOcctCommandsRef.current.push(...commands);
           setMessage('OCCT ' + occtCommand + ' command sent to the active drawing.');
           return;
         }
