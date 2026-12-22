@@ -1,0 +1,44 @@
+/**
+ * Explicit AquaIrrigation ↔ AquaEPANET demand exchange.
+ * Mapping is user supplied: this module never guesses which hydraulic node
+ * represents a field zone. Flow is converted from daily m3 to L/s over
+ * stated irrigation operating hours.
+ */
+export type IrrigationZoneDemand={zoneId:string;zoneName:string;dailyVolumeM3:number;operatingHoursPerDay:number;priority?:number};
+export type HydraulicNodeDemand={nodeId:string;zoneId:string;zoneName:string;dailyVolumeM3:number;operatingHoursPerDay:number;averageFlowLps:number;peakFlowLps:number};
+export type HydraulicDemandExchange={schemaVersion:1;source:'AquaIrrigation';target:'AquaEPANET';units:'L/s';demands:HydraulicNodeDemand[];unmappedZoneIds:string[];warnings:string[]};
+export function buildHydraulicDemandExchange(zones:IrrigationZoneDemand[],mapping:Record<string,string>,peakFactor=1):HydraulicDemandExchange{
+ if(!Array.isArray(zones))throw new Error('Irrigation zones must be supplied as an array.');
+ if(!Number.isFinite(peakFactor)||peakFactor<1)throw new RangeError('Irrigation peak factor must be at least 1.');
+ const seen=new Set<string>(),demands:HydraulicNodeDemand[]=[],unmapped:string[]=[],warnings:string[]=[];
+ for(const zone of zones){
+  if(!zone.zoneId?.trim()||seen.has(zone.zoneId))throw new Error('Every irrigation zone must have a unique non-empty ID.');
+  seen.add(zone.zoneId);
+  if(!Number.isFinite(zone.dailyVolumeM3)||zone.dailyVolumeM3<0)throw new RangeError('Zone '+zone.zoneName+': daily volume must be non-negative.');
+  if(!Number.isFinite(zone.operatingHoursPerDay)||zone.operatingHoursPerDay<=0||zone.operatingHoursPerDay>24)throw new RangeError('Zone '+zone.zoneName+': operating hours must be greater than zero and no more than 24.');
+  const nodeId=String(mapping[zone.zoneId]||'').trim();
+  if(!nodeId){unmapped.push(zone.zoneId);continue;}
+  if(!/^[A-Za-z0-9_.-]{1,31}$/.test(nodeId))throw new Error('EPANET node IDs must be 1–31 characters using letters, digits, underscore, period or hyphen.');
+  const average=zone.dailyVolumeM3*1000/(zone.operatingHoursPerDay*3600);
+  demands.push({nodeId,zoneId:zone.zoneId,zoneName:zone.zoneName,dailyVolumeM3:zone.dailyVolumeM3,
+   operatingHoursPerDay:zone.operatingHoursPerDay,averageFlowLps:average,peakFlowLps:average*peakFactor});
+ }
+ if(unmapped.length)warnings.push('Map every irrigation zone to an existing EPANET junction before applying this exchange.');
+ if(demands.some(d=>d.dailyVolumeM3===0))warnings.push('One or more mapped zones have zero daily irrigation volume.');
+ if(demands.some(d=>d.averageFlowLps>0))warnings.push('Flows represent irrigation-only operating-period averages; add domestic, leakage, fire and other demands separately, and check simultaneous zone operation.');
+ return {schemaVersion:1,source:'AquaIrrigation',target:'AquaEPANET',units:'L/s',demands,unmappedZoneIds:unmapped,warnings};
+}
+export function applyHydraulicDemandExchange<T extends {nodes:Array<{id:string;demand:number;demandCategories?:Array<{baseDemandLps:number;category?:string}>}>}>(network:T,exchange:HydraulicDemandExchange):T{
+ const copy=structuredClone(network);
+ const missing:string[]=[];
+ for(const d of exchange.demands){
+  const node=copy.nodes.find(n=>n.id===d.nodeId);
+  if(!node){missing.push(d.nodeId);continue;}
+  const categories=(node.demandCategories||[]).filter(x=>x.category!=='AquaIrrigation');
+  categories.push({baseDemandLps:d.averageFlowLps,category:'AquaIrrigation'});
+  node.demandCategories=categories;
+  node.demand=categories.reduce((sum,x)=>sum+x.baseDemandLps,0);
+ }
+ if(missing.length)throw new Error('Mapped EPANET junction(s) not found: '+missing.join(', '));
+ return copy;
+}
