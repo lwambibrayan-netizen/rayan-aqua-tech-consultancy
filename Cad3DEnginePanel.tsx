@@ -941,15 +941,21 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
           'export-isometric','export-boq','clash-check','drawing-audit','save',
           'new-drawing','open-dxf',
         ]);
-        if (view !== '2d' && !threeDEngineActions.has(definition.action)) {
+        // Resolve the OCCT route before applying the 3D-only guard. A ribbon
+        // drawing pick must be allowed to switch the workspace into model-space
+        // 2D; rejecting it while view is still 3D prevents the automatic switch
+        // and leaves the OCCT canvas idle.
+        const commandLabel = label || definition.label;
+        const occtCommand = resolveOcctCadCommand(definition.action, commandLabel);
+        const isOcct2DDrawingCommand = Boolean(
+          occtCommand && isOcct2DCommandAction(definition.action, commandLabel)
+        );
+        if (view !== '2d' && !threeDEngineActions.has(definition.action) && !isOcct2DDrawingCommand) {
           setMessage((label || definition.label) + ' is a 2D drafting tool. Switch to Top / 2D view to run it through the OCCT drawing engine.');
           return;
         }
-        // Resolve the shell command at this boundary and dispatch 2D drawing
-        // commands directly to the active OCCT interpreter. This avoids routing
-        // a ribbon pick through the legacy React drawing-mode fallback.
-        const commandLabel = label || definition.label;
-        const occtCommand = resolveOcctCadCommand(definition.action, commandLabel);
+        // Dispatch 2D drawing commands directly to the active OCCT interpreter.
+        // This avoids routing a ribbon pick through the legacy React fallback.
         if (occtCommand && isOcct2DCommandAction(definition.action, commandLabel)) {
           // A 2D ribbon pick must activate model space before forwarding the
           // command; otherwise a stale 3D view state sends it to the legacy
