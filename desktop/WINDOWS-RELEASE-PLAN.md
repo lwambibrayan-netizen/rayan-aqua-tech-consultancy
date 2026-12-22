@@ -29,3 +29,14 @@ RayanAqua checks for releases when online and displays an in-app notification. T
 
 ## Initial implementation rule
 Do not enable the updater in production until signing, backup/restore, interrupted-download recovery, failed-install rollback, offline behavior, and clean Windows upgrade tests all pass.
+
+
+## Current package path
+The Windows workflow now targets one portable offline package containing:
+- `rayanaqua-desktop.exe`
+- The complete Windows conda-forge PyQGIS/QGIS runtime under `gis-runtime/`
+- `install.ps1`, `uninstall.ps1` and `backup-local-data.ps1`
+
+The install script uses the current Windows user's `%LOCALAPPDATA%\\Programs\\RayanAqua` directory and does not touch the separate `%LOCALAPPDATA%\\RayanAqua` data folder. The uninstall script removes only application files and the desktop shortcut. The GIS data backup script copies the persistent GIS data folder to a user-selected location.
+
+This is a portable offline package, not yet a signed MSI/NSIS installer. The in-app signed updater, immutable release manifest, code-signing configuration and rollback orchestration remain unimplemented. The GitHub Actions artifact is an internal build artifact, not a public stable release.
