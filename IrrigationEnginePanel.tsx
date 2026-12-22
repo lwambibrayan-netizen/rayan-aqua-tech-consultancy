@@ -27,6 +27,7 @@ export default function IrrigationEnginePanel({projectId,projectTitle,initialDat
  const [valveStartTime,setValveStartTime]=useState('');const [valveWindowHours,setValveWindowHours]=useState('');const [valveMode,setValveMode]=useState<'sequential'|'simultaneous'|''>('');const [valvePumpCapacity,setValvePumpCapacity]=useState('');
  const [valveSchedule,setValveSchedule]=useState<IrrigationValveScheduleResult|null>(initialData?.valveSchedule??null);const [valveScheduleError,setValveScheduleError]=useState('');
  useEffect(()=>{
+  setShowDesignPanel(true);setShowResultsPanel(true);setMapExpanded(false);
   const advanced=initialData?.advancedEngineering;
   setAdvancedWorkflowResult(advanced?.result??null);setAdvancedWorkflowInput(advanced?.input??null);
   setHydraulicScheduleDate(advanced?.result?.schedule?.events?.[0]?.date??'');
