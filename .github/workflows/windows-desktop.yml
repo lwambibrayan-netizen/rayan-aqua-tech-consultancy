@@ -113,6 +113,12 @@ jobs:
           & (Join-Path $runtime "python.exe") (Join-Path $runtime "worker.py") --health-check
           if ($LASTEXITCODE -ne 0) { throw "Cached PyQGIS runtime failed its health check." }
 
+      - name: Smoke-test the local PyQGIS HTTP API
+        shell: pwsh
+        run: |
+          python desktop/gis-runtime/smoke-test-windows.py "src-tauri/resources/gis-runtime"
+          if ($LASTEXITCODE -ne 0) { throw "The local PyQGIS API smoke test failed." }
+
       - name: Build Tauri desktop executable
         env:
           VITE_SUPABASE_URL: https://sbzrpljxglyftzuqtokl.supabase.co
