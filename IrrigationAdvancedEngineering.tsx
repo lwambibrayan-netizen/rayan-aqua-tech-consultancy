@@ -17,10 +17,17 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
  const [version,setVersion]=useState('');const [cropStatus,setCropStatus]=useState<'verified'|'provisional'|'user-measured'|''>('');const [cropConfidence,setCropConfidence]=useState<'high'|'medium'|'low'|''>('');const [kcStart,setKcStart]=useState('');const [kcMid,setKcMid]=useState('');const [kcEnd,setKcEnd]=useState('');const [initialDays,setInitialDays]=useState('');const [developmentDays,setDevelopmentDays]=useState('');const [midDays,setMidDays]=useState('');const [lateDays,setLateDays]=useState('');
  const [plantingDate,setPlantingDate]=useState(initial.plantingDate);
  const [fieldAreaHa,setFieldAreaHa]=useState('');const [fieldAreaBasis,setFieldAreaBasis]=useState('');
- const [selectedTerrainRouteId,setSelectedTerrainRouteId]=useState('');
+ const [selectedTerrainRouteId,setSelectedTerrainRouteId]=useState('');const [terrainViewMode,setTerrainViewMode]=useState<'2d'|'3d'|'analytical'>('2d');
  const gisFieldMeasurements=useMemo(()=>measureWgs84FieldFeatures(gisFeatures),[gisFeatures]);
  const terrainRoutes=useMemo(()=>Array.isArray(terrainResults?.routes)?terrainResults.routes:[],[terrainResults]);
  const selectedTerrainRoute=terrainRoutes.find((route:any)=>String(route.id)===selectedTerrainRouteId);
+ const terrainProfilePoints=selectedTerrainRoute?.profile_result?.profile??[];
+ const terrainProfileSvgPoints=useMemo(()=>{
+  if(terrainProfilePoints.length<2)return '';
+  const xs=terrainProfilePoints.map((p:any)=>p.chainage_m),ys=terrainProfilePoints.map((p:any)=>p.elevation_m);
+  const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+  return terrainProfilePoints.map((p:any)=>((p.chainage_m-minX)/Math.max(1,maxX-minX)*660+20).toFixed(1)+','+(180-(p.elevation_m-minY)/Math.max(1,maxY-minY)*140).toFixed(1)).join(' ');
+ },[terrainProfilePoints]);
  const selectedTerrainEvidence=useMemo(()=>{
   if(!selectedTerrainRoute)return undefined;
   const profile=selectedTerrainRoute.profile_result?.profile??[];
@@ -219,6 +226,17 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
   {terrainRoutes.length===0&&<p className="irrigation-caution">No saved PyQGIS route profile is linked. Generate a pipeline ground profile in AquaGIS and save the GIS draft to make it available here.</p>}
   {selectedTerrainRouteId&&!selectedTerrainEvidence&&<p className="irrigation-warning">The selected terrain route has incomplete elevation samples or DEM metadata. Re-run a complete GIS ground-profile operation before using it in irrigation design.</p>}
   {selectedTerrainEvidence&&<p className="irrigation-caution">Terrain source: {selectedTerrainEvidence.demSource} · {selectedTerrainEvidence.resolutionM} m · {selectedTerrainEvidence.crs}. Route elevation {selectedTerrainEvidence.startElevationM.toFixed(2)} m to {selectedTerrainEvidence.endElevationM.toFixed(2)} m; total ascent {selectedTerrainEvidence.totalAscentM.toFixed(2)} m, descent {selectedTerrainEvidence.totalDescentM.toFixed(2)} m. The profile is an elevation reference; verify with survey before construction.</p>}
+  {selectedTerrainEvidence&&<div className="irrigation-detail-view">
+   <div className="irrigation-report-actions"><button className={terrainViewMode==='2d'?'primary-button':'secondary-button'} onClick={()=>setTerrainViewMode('2d')}>2D profile</button><button className={terrainViewMode==='3d'?'primary-button':'secondary-button'} onClick={()=>setTerrainViewMode('3d')}>3D terrain profile</button><button className={terrainViewMode==='analytical'?'primary-button':'secondary-button'} onClick={()=>setTerrainViewMode('analytical')}>Analytical</button></div>
+   {terrainViewMode==='2d'&&<svg viewBox="0 0 700 220" role="img" aria-label="Two-dimensional ground elevation profile" style={{width:'100%',height:'auto',background:'#0b1424',borderRadius:12}}>
+    <path d="M20 20V180H680" stroke="#8ba1b8" strokeWidth="1" fill="none"/>
+    {[50,90,130,170].map(y=><line key={y} x1="20" y1={y} x2="680" y2={y} stroke="#31445a" strokeDasharray="4 5"/>)}
+    <polyline points={terrainProfileSvgPoints} fill="none" stroke="#55d69e" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round"/>
+    <text x="24" y="15" fill="#d5e4f2" fontSize="11">Elevation (m)</text><text x="580" y="210" fill="#d5e4f2" fontSize="11">Chainage (m)</text>
+   </svg>}
+   {terrainViewMode==='3d'&&<IrrigationTerrainProfile3D points={terrainProfilePoints}/>}
+   {terrainViewMode==='analytical'&&<div className="irrigation-detail-metrics"><Metric label="Profile samples" value={String(selectedTerrainEvidence.profileSampleCount)} unit="points"/><Metric label="Route length" value={fmt(selectedTerrainEvidence.routeLengthM,1)} unit="m"/><Metric label="Minimum elevation" value={fmt(selectedTerrainEvidence.minimumElevationM,2)} unit="m"/><Metric label="Maximum elevation" value={fmt(selectedTerrainEvidence.maximumElevationM,2)} unit="m"/><Metric label="Total ascent" value={fmt(selectedTerrainEvidence.totalAscentM,2)} unit="m"/><Metric label="Total descent" value={fmt(selectedTerrainEvidence.totalDescentM,2)} unit="m"/></div>}
+  </div>}
   <div className="irrigation-detail-heading"><Leaf/><div><span>CROP PROFILE & PROVENANCE</span><h3>Crop coefficient data</h3></div></div>
   <div className="irrigation-detail-inputs">
    <label className="irrigation-field"><span>Crop name</span><input value={cropName} onChange={e=>setCropName(e.target.value)} placeholder="Enter crop"/></label>
