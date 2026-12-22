@@ -16,4 +16,12 @@ describe('daily irrigation climate CSV import',()=>{
   expect(()=>parseIrrigationClimateCsv(header+'\n2026-06-01,18,30,55,2,20,35,100,0,0,0\n2026-06-01,18,30,55,2,20,35,100,0,0,0')).toThrow(/increasing date/);
   expect(()=>parseIrrigationClimateCsv(header+'\n2026-06-01,x,30,55,2,20,35,100,0,0,0')).toThrow(/tminC/);
  });
+
+ it('imports optional source supply, environmental reserve and irrigation demand columns together',()=>{
+  const full=header+',availableSupplyM3,environmentalReserveM3,irrigationDemandM3,otherCommittedDemandM3';
+  const r=parseIrrigationClimateCsv(full+'\n2026-06-01,18,30,55,2,20,35,100,0,0,0,80,20,45,5');
+  expect(r.records[0].source?.availableSupplyM3).toBe(80);
+  expect(r.records[0].source?.environmentalReserveM3).toBe(20);
+  expect(r.records[0].source?.irrigationDemandM3).toBe(45);
+ });
 });
