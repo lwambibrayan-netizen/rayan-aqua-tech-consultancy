@@ -43,12 +43,12 @@ async function withStore<T>(name: string, mode: IDBTransactionMode, work: (store
   return new Promise((resolve, reject) => {
     const tx = db.transaction(name, mode);
     const request = work(tx.objectStore(name));
-    let result: T;
+    let result: T | undefined;
     request.onsuccess = () => { result = request.result; };
     request.onerror = () => reject(request.error ?? new Error('Local workspace storage operation failed.'));
     tx.oncomplete = () => {
       db.close();
-      resolve(result);
+      resolve(result as T);
     };
     tx.onerror = () => {
       db.close();
