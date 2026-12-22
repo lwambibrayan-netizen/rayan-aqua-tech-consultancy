@@ -26,7 +26,23 @@ export default function IrrigationEnginePanel({projectId,projectTitle,initialDat
  const [hydraulicScheduleDate,setHydraulicScheduleDate]=useState('');
  const [valveStartTime,setValveStartTime]=useState('');const [valveWindowHours,setValveWindowHours]=useState('');const [valveMode,setValveMode]=useState<'sequential'|'simultaneous'|''>('');const [valvePumpCapacity,setValvePumpCapacity]=useState('');
  const [valveSchedule,setValveSchedule]=useState<IrrigationValveScheduleResult|null>(initialData?.valveSchedule??null);const [valveScheduleError,setValveScheduleError]=useState('');
- useEffect(()=>{if(initialData?.advancedEngineering?.result){setAdvancedWorkflowResult(initialData.advancedEngineering.result);setAdvancedWorkflowInput(initialData.advancedEngineering.input??null);setHydraulicScheduleDate(initialData.advancedEngineering.result.schedule?.events?.[0]?.date??'');}if(initialData?.inputs)setInputs({...DEFAULTS,...initialData.inputs});if(initialData?.crop)setCrop(initialData.crop);if(initialData?.method)setMethod(initialData.method);if(Array.isArray(initialData?.zones))setZones(initialData.zones);if(initialData?.savedAt)setSavedAt(initialData.savedAt);if(initialData?.hydraulicDemandExchange){setHydraulicMapping(initialData.hydraulicDemandExchange.mapping||{});setHydraulicHours(String(initialData.hydraulicDemandExchange.operatingHoursPerDay??''));setHydraulicPeak(String(initialData.hydraulicDemandExchange.peakFactor??''));}if(initialData?.valveSchedule){setValveSchedule(initialData.valveSchedule);}if(initialData?.valveScheduleInputs){setValveStartTime(initialData.valveScheduleInputs.startTime??'');setValveWindowHours(String(initialData.valveScheduleInputs.availableWindowHours??''));setValveMode(initialData.valveScheduleInputs.mode??'');setValvePumpCapacity(String(initialData.valveScheduleInputs.pumpCapacityM3h??''));}},[initialData,projectId]);
+ useEffect(()=>{
+  const advanced=initialData?.advancedEngineering;
+  setAdvancedWorkflowResult(advanced?.result??null);setAdvancedWorkflowInput(advanced?.input??null);
+  setHydraulicScheduleDate(advanced?.result?.schedule?.events?.[0]?.date??'');
+  setInputs({...DEFAULTS,...(initialData?.inputs??{})});
+  setCrop(initialData?.crop??'Custom / source-backed profile');setMethod(initialData?.method??'Drip');
+  setZones(Array.isArray(initialData?.zones)?initialData.zones:[]);
+  setSavedAt(initialData?.savedAt??'');
+  setHydraulicMapping(initialData?.hydraulicDemandExchange?.mapping??{});
+  setHydraulicHours(String(initialData?.hydraulicDemandExchange?.operatingHoursPerDay??''));
+  setHydraulicPeak(String(initialData?.hydraulicDemandExchange?.peakFactor??''));
+  setValveSchedule(initialData?.valveSchedule??null);
+  setValveStartTime(initialData?.valveScheduleInputs?.startTime??'');
+  setValveWindowHours(String(initialData?.valveScheduleInputs?.availableWindowHours??''));
+  setValveMode((initialData?.valveScheduleInputs?.mode??'') as 'sequential'|'simultaneous'|'');
+  setValvePumpCapacity(String(initialData?.valveScheduleInputs?.pumpCapacityM3h??''));
+ },[initialData,projectId]);
  const result=useMemo(()=>calculateIrrigation(inputs),[inputs]);
  const scheduledEvents=advancedWorkflowResult?.schedule?.events??[];
  const selectedScheduleEvent=scheduledEvents.find((event:any)=>event.date===hydraulicScheduleDate)??scheduledEvents[0];
