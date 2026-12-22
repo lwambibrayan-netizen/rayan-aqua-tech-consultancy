@@ -11,6 +11,15 @@ Foundation planning and isolated desktop branch. This is not yet a distributable
 - Provide in-app, signed updates with backup, health checks, and rollback.
 - Keep user project data separate from application binaries and updateable runtime components.
 
+
+## Product identity and desktop entry experience
+
+- The Windows application is presented as **RayanAqua Tool**, an engineering software product, not as the RayanAqua Tech Consultancy marketing website.
+- Its unauthenticated desktop screen explains the engineering modules, private project workspaces, offline-first operating model, and secure engineer access. It does not show consultancy service enquiries, business email, WhatsApp contact, or consultation booking calls to action.
+- The existing consultancy landing page remains the web experience. The desktop shell selects the tool-focused welcome screen only when running inside Tauri; the shared authenticated engineering modules remain the same.
+- Native product name and window title are **RayanAqua Tool**. The authenticated desktop sidebar also uses the Tool identity.
+- Online account creation and invitation acceptance require a network connection. Existing activated accounts can enter offline mode only when a valid protected local identity/session is available; Google sign-in and cloud changes require connectivity.
+
 ## Initial technology direction
 - Desktop shell: Tauri 2 (Rust host, WebView2 on Windows).
 - UI: reuse the existing React/Vite application; do not fork or redesign its engineering modules as a first step.
