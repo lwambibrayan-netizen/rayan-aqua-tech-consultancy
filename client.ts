@@ -13,8 +13,8 @@ declare global {
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
-const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\\/$/, '') ?? '';
-const resolveApiUrl = (path: string) => /^https?:\\/\\//i.test(path) ? path : apiBaseUrl + path;
+const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') ?? '';
+const resolveApiUrl = (path: string) => /^https?:\/\//i.test(path) ? path : apiBaseUrl + path;
 
 export const supabase = url && anonKey
   ? createClient(url, anonKey, {
