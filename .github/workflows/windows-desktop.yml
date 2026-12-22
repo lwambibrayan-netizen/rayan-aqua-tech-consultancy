@@ -26,6 +26,7 @@ on:
       - "main.tsx"
       - "App.tsx"
       - "GisEnginePanel.tsx"
+      - "IrrigationEnginePanel.tsx"
       - "client.ts"
       - "cad-dxf.ts"
       - "app.py"
