@@ -233,6 +233,11 @@ function App() {
   }
 
   useEffect(() => {
+    if (!user || user.offlineMode || !navigator.onLine) return;
+    void syncPendingLocalChanges();
+  }, [user?.userId, user?.offlineMode]);
+
+  useEffect(() => {
     if (!user) return;
     const handleReconnect = () => {
       void (async () => {
