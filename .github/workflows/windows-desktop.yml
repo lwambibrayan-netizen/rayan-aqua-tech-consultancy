@@ -164,17 +164,19 @@ jobs:
       - name: Generate Windows and desktop app icons
         run: npm run desktop:icons
 
-      - name: Require isolated preview backend configuration
+      - name: Detect isolated preview backend configuration
         shell: pwsh
         env:
           PREVIEW_SUPABASE_URL: ${{ secrets.RAYANAQUA_PREVIEW_SUPABASE_URL }}
           PREVIEW_SUPABASE_KEY: ${{ secrets.RAYANAQUA_PREVIEW_SUPABASE_PUBLISHABLE_KEY }}
           PREVIEW_API_BASE_URL: ${{ vars.RAYANAQUA_PREVIEW_API_BASE_URL }}
         run: |
-          if ([string]::IsNullOrWhiteSpace($env:PREVIEW_SUPABASE_URL) -or
-              [string]::IsNullOrWhiteSpace($env:PREVIEW_SUPABASE_KEY) -or
-              [string]::IsNullOrWhiteSpace($env:PREVIEW_API_BASE_URL)) {
-            throw "Configure the isolated preview Supabase URL/key and stable preview API alias in GitHub Actions before building the desktop app. Production credentials are not accepted by this workflow."
+          $configured = -not [string]::IsNullOrWhiteSpace($env:PREVIEW_SUPABASE_URL) -and
+            -not [string]::IsNullOrWhiteSpace($env:PREVIEW_SUPABASE_KEY) -and
+            -not [string]::IsNullOrWhiteSpace($env:PREVIEW_API_BASE_URL)
+          "PREVIEW_BACKEND_CONFIGURED=$($configured.ToString().ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          if (-not $configured) {
+            Write-Warning "Building an internal compile-check package without backend credentials. Online login/team invitations are disabled in this artifact; preview publishing is blocked until isolated preview settings are configured."
           }
 
       - name: Build Tauri desktop executable
@@ -230,9 +232,14 @@ jobs:
             $publicKeyBytes = [Convert]::FromBase64String($env:RAYANAQUA_UPDATE_PUBLIC_KEY)
             $publicKeyFingerprint = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($publicKeyBytes)).ToLowerInvariant()
           }
-          $metadata = @{ productId = "com.rayanaqua.desktop"; version = $env:VITE_DESKTOP_VERSION; channel = $env:VITE_DESKTOP_UPDATE_CHANNEL; commitSha = $env:GITHUB_SHA; updateKeyId = $env:VITE_DESKTOP_UPDATE_KEY_ID; updatePublicKeySha256 = $publicKeyFingerprint; builtAt = (Get-Date).ToUniversalTime().ToString("o") }
+          $metadata = @{ productId = "com.rayanaqua.desktop"; version = $env:VITE_DESKTOP_VERSION; channel = $env:VITE_DESKTOP_UPDATE_CHANNEL; commitSha = $env:GITHUB_SHA; previewBackendConfigured = ($env:PREVIEW_BACKEND_CONFIGURED -eq "true"); updateKeyId = $env:VITE_DESKTOP_UPDATE_KEY_ID; updatePublicKeySha256 = $publicKeyFingerprint; builtAt = (Get-Date).ToUniversalTime().ToString("o") }
           $metadata | ConvertTo-Json | Set-Content (Join-Path $package "build-metadata.json") -Encoding UTF8
           $readme = @("RayanAqua Windows x64 offline package", "1. Extract this entire folder.", "2. Keep rayanaqua-desktop.exe and the gis-runtime folder together.", "3. Double-click install.cmd to install for the current Windows user.", "4. The installer creates a per-user desktop shortcut.", "The Microsoft-signed offline WebView2 runtime installer is included and runs only if Windows does not already have the runtime.", "Use backup-local-data.cmd to back up large GIS datasets and processing files.", "After an update, the app must acknowledge startup within 120 seconds or the installer automatically restores the previous version.", "If you need to roll back manually, run rollback.cmd from this extracted package folder.", "Keep this extracted package folder until the update has been verified.", "After the first successful online sign-in, this Windows user profile can continue working offline without a time-based expiry. Account revocation and team permission changes take effect when the device reconnects.", "Local projects and GIS data are stored separately and are preserved by app updates and uninstall.", "This internal build is not code-signed. Windows SmartScreen may warn on first launch; only run packages obtained from the official RayanAqua release.")
+          if ($env:PREVIEW_BACKEND_CONFIGURED -eq "true") {
+            $readme += "This build is configured for the isolated preview backend."
+          } else {
+            $readme += "WARNING: This internal compile-check build has no preview backend credentials. Online login and team invitations are disabled. Do not distribute it to team members."
+          }
           $readme | Set-Content (Join-Path $package "README-FIRST.txt") -Encoding UTF8
           Compress-Archive -Path (Join-Path $package "*") -DestinationPath (Join-Path $env:GITHUB_WORKSPACE "artifacts/RayanAqua-Windows-x64.zip") -CompressionLevel Optimal
 
