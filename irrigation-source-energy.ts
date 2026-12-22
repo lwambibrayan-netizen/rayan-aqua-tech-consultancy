@@ -53,6 +53,8 @@ export type PumpEnergyInput={flowM3h:number;totalDynamicHeadM:number;pumpEfficie
 export type PumpEnergyResult={hydraulicPowerKw:number;electricalInputKw:number;dailyEnergyKwh:number;dailyEnergyCost?:number;npshMarginM?:number;npshPass?:boolean;warnings:string[]};
 export function calculatePumpingEnergy(input:PumpEnergyInput):PumpEnergyResult {
  for(const [k,v] of Object.entries(input)) if(v!==undefined&&(!finite(v)||v<0)) throw new RangeError(k+' must be finite and non-negative.');
+ if(input.flowM3h<=0||input.totalDynamicHeadM<=0||input.operatingHoursPerDay<=0||input.operatingHoursPerDay>24)
+  throw new RangeError('Pump flow, total dynamic head and operating hours must be positive; operating hours cannot exceed 24 per day.');
  if(input.pumpEfficiencyPct<=0||input.pumpEfficiencyPct>100||input.motorEfficiencyPct<=0||input.motorEfficiencyPct>100)
   throw new RangeError('Pump and motor efficiencies must be greater than zero and no more than 100%.');
  const npshValues=[input.npshAvailableM,input.npshRequiredM,input.minimumNpshMarginM];
