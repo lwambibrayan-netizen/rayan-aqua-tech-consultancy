@@ -27,6 +27,15 @@ describe('AquaIrrigation CAD pipe bridge',()=>{
   const unrelated={...irrigation,properties:{...irrigation.properties,service:'DOMESTIC'}};
   expect(()=>mergeIrrigationCadPipe([unrelated],irrigation)).toThrow(/already used/);
  });
+ it('extracts irrigation valves, pumps and tanks into BOQ schedules',()=>{
+  const pipe=buildIrrigationCadPipe({id:'IR-05',description:'Reference pipe',material:'HDPE',nominalDiameterMm:90,pressureClass:'PN10',start:{x:0,y:0},end:{x:5,y:0}});
+  const valve={...pipe,id:'V-01',kind:'valve' as const,properties:{...pipe.properties,tag:'V-01',description:'Isolation valve',valveType:'gate' as const}};
+  const pump={...pipe,id:'P-01',kind:'pump' as const,properties:{...pipe.properties,tag:'P-01',description:'Irrigation pump',pumpDutyFlowM3h:20,pumpDutyHeadM:35}};
+  const tank={...pipe,id:'T-01',kind:'tank' as const,properties:{...pipe.properties,tag:'T-01',description:'Storage tank',tankCapacityM3:500}};
+  const extracted=extractIrrigationPipeRuns([valve,pump,tank]);
+  expect(extracted.fittings).toHaveLength(1);expect(extracted.equipment).toHaveLength(2);
+  expect(extracted.equipment[0].description).toContain('20 m³/h');
+ });
  it('extracts only complete irrigation pipe records for the project BOQ',()=>{
   const first=buildIrrigationCadPipe({id:'IR-01',description:'Main line',material:'HDPE',nominalDiameterMm:110,pressureClass:'PN16',start:{x:0,y:0},end:{x:30,y:40}});
   const second=buildIrrigationCadPipe({id:'IR-02',description:'Submain',material:'uPVC',nominalDiameterMm:90,pressureClass:'PN10',start:{x:0,y:0},end:{x:0,y:25}});
