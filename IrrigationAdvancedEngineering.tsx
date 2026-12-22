@@ -76,11 +76,12 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
  const cadPipeRuns=useMemo(()=>extractIrrigationPipeRuns(drawingData?.waterCad?.components??[]),[drawingData]);
  const canCalculateBoq=Boolean([trenchWidth,trenchDepth,bedding,backfillFactor].every(v=>v.trim()!=='')&&(cadPipeRuns.pipeRuns.length+cadPipeRuns.fittings.length+cadPipeRuns.equipment.length>0||[boqPipeId,boqPipeDesc,boqMaterial,boqDiameter,boqLength].every(v=>v.trim()!=='')));
  const [cadPressureClass,setCadPressureClass]=useState('');const [cadStartX,setCadStartX]=useState('');const [cadStartY,setCadStartY]=useState('');const [cadEndX,setCadEndX]=useState('');const [cadEndY,setCadEndY]=useState('');const [cadStartZ,setCadStartZ]=useState('');const [cadEndZ,setCadEndZ]=useState('');const [cadFlow,setCadFlow]=useState('');const [cadPressure,setCadPressure]=useState('');const [cadBusy,setCadBusy]=useState(false);
+ useEffect(()=>{if(initialData?.input)return;const preset=IRRIGATION_CROP_CATALOGUE.find(item=>item.name===selectedCrop);if(!preset)return;setCropPresetId(preset.id);setCropName(preset.name);setSource(preset.source);setVersion(preset.sourceVersion);setKcStart(String(preset.kcInitial));setKcDevelopment(String(preset.kcDevelopment));setKcMid(String(preset.kcMid));setKcEnd(String(preset.kcLate));setCropStatus('provisional');setCropConfidence('low');},[selectedCrop,initialData?.input?.crop?.id]);
  useEffect(()=>{const saved=initialData;if(saved){
   if(saved.result)setResult(saved.result);if(saved.input)setLastInput(saved.input);if(saved.boq)setBoqResult(saved.boq);
   if(saved.boqInput){const q=saved.boqInput;setBoqInput(q);setBoqCurrency(q.currency??'KES');setBoqPipeId(q.pipeRuns?.[0]?.id??'');setBoqPipeDesc(q.pipeRuns?.[0]?.description??'');setBoqMaterial(q.pipeRuns?.[0]?.material??'');setBoqDiameter(String(q.pipeRuns?.[0]?.nominalDiameterMm??''));setBoqLength(String(q.pipeRuns?.[0]?.lengthM??''));setTrenchWidth(String(q.trenchWidthM??''));setTrenchDepth(String(q.trenchDepthM??''));setBedding(String(q.beddingThicknessM??''));setBackfillFactor(String(q.backfillBulkingFactor??''));}
   const input=saved.input;if(input){
-   setPlantingDate(input.plantingDate);setCropName(input.crop.name);setRegion(input.crop.region);setFieldAreaHa(String(input.fieldAreaHa??''));setFieldAreaBasis(input.fieldAreaBasis??'');if(input.terrainEvidence)setSelectedTerrainRouteId(input.terrainEvidence.routeId);
+   setPlantingDate(input.plantingDate);setCropName(input.crop.name);setCropPresetId(IRRIGATION_CROP_CATALOGUE.some(item=>item.id===input.crop.id)?input.crop.id:'');setRegion(input.crop.region);setFieldAreaHa(String(input.fieldAreaHa??''));setFieldAreaBasis(input.fieldAreaBasis??'');if(input.terrainEvidence)setSelectedTerrainRouteId(input.terrainEvidence.routeId);
    if(input.climateEvidence){setClimateSource(input.climateEvidence.source);setClimateStation(input.climateEvidence.station);setClimateVersion(input.climateEvidence.datasetVersion);setClimateStatus(input.climateEvidence.status);}
    if(input.soilEvidence){setSoilSource(input.soilEvidence.source);setSoilSampleDate(input.soilEvidence.sampleDate);setSoilSampleDepth(String(input.soilEvidence.sampleDepthM));setSoilStatus(input.soilEvidence.status);}
    setSource(input.crop.provenance.source);setVersion(input.crop.provenance.sourceVersion);setCropStatus(input.crop.provenance.status);setCropConfidence(input.crop.provenance.confidence);
@@ -152,8 +153,11 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
    const irrigationPipes=cadDocument.components.filter(component=>component.kind==='pipe'&&component.properties?.service==='IRRIGATION');
    if(!irrigationPipes.length)throw new Error('No tagged AquaIrrigation pipes are saved in AquaCAD yet. Create and save irrigation pipe centrelines first.');
    const exported=exportWaterNetworkToEpanet({...cadDocument,connections:cadDocument.connections??[]});
-   const pipeSection=exported.input.split(/\\[PIPES\\]/i)[1]?.split(/\\n\\s*\\[/)[0]??'';
-   const exportedPipeIds=new Set(pipeSection.split(/\\r?\\n/).map(line=>line.trim()).filter(line=>line&&!line.startsWith(';')).map(line=>line.split(/\\s+/)[0]));
+    const pipeMarker=exported.input.indexOf('[PIPES]');
+    const pipeText=pipeMarker>=0?exported.input.slice(pipeMarker+'[PIPES]'.length):'';
+    const nextSection=pipeText.indexOf('\n[');
+    const pipeSection=nextSection>=0?pipeText.slice(0,nextSection):pipeText;
+    const exportedPipeIds=new Set(pipeSection.split('\n').map(line=>line.trim()).filter(line=>line&&!line.startsWith(';')).map(line=>line.split(' ')[0]));
    const safeId=(id:string)=>id.replace(/[^A-Za-z0-9_.-]/g,'_').slice(0,31)||'N';
    const missing=irrigationPipes.filter(pipe=>!exportedPipeIds.has(safeId(pipe.id)));
    if(missing.length)throw new Error('AquaCAD irrigation pipe(s) '+missing.map(pipe=>pipe.properties.tag||pipe.id).join(', ')+' are not in the EPANET export. Connect both pipe ends to valid CAD junctions/nodes, confirm internal diameter and hydraulic length, then retry. No partial transfer was sent.');
