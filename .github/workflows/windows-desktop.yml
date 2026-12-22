@@ -146,6 +146,21 @@ jobs:
           VITE_DESKTOP_UPDATE_MANIFEST_URL: ${{ inputs.channel == 'stable' && 'https://raw.githubusercontent.com/lwambibrayan-netizen/rayan-aqua-tech-consultancy/feature/windows-desktop-offline-foundation/desktop/release/latest-windows-x64-stable.json' || 'https://raw.githubusercontent.com/lwambibrayan-netizen/rayan-aqua-tech-consultancy/feature/windows-desktop-offline-foundation/desktop/release/latest-windows-x64.json' }}
         run: npm run desktop:build
 
+      - name: Download and verify offline WebView2 runtime installer
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path "artifacts" -Force | Out-Null
+          $webviewInstaller = Join-Path $env:GITHUB_WORKSPACE "artifacts/MicrosoftEdgeWebView2RuntimeInstallerX64.exe"
+          Invoke-WebRequest -Uri "https://go.microsoft.com/fwlink/?linkid=2124701" -OutFile $webviewInstaller -MaximumRedirection 10
+          $signature = Get-AuthenticodeSignature $webviewInstaller
+          if ($signature.Status -ne "Valid" -or $signature.SignerCertificate.Subject -notmatch "Microsoft Corporation") {
+            throw "The WebView2 offline installer did not pass Microsoft Authenticode verification."
+          }
+          $installerSize = (Get-Item $webviewInstaller).Length
+          if ($installerSize -lt 50000000 -or $installerSize -gt 300000000) {
+            throw "The WebView2 offline installer size is outside the expected range."
+          }
+
       - name: Assemble portable offline install package
         shell: pwsh
         run: |
@@ -153,6 +168,7 @@ jobs:
           New-Item -ItemType Directory -Path $package -Force | Out-Null
           Copy-Item "src-tauri/target/release/rayanaqua-desktop.exe" (Join-Path $package "rayanaqua-desktop.exe") -Force
           Copy-Item "src-tauri/resources/gis-runtime" (Join-Path $package "gis-runtime") -Recurse -Force
+          Copy-Item "artifacts/MicrosoftEdgeWebView2RuntimeInstallerX64.exe" (Join-Path $package "MicrosoftEdgeWebView2RuntimeInstallerX64.exe") -Force
           Copy-Item "desktop/install/install.ps1" (Join-Path $package "install.ps1") -Force
           Copy-Item "desktop/install/uninstall.ps1" (Join-Path $package "uninstall.ps1") -Force
           Copy-Item "desktop/install/backup-local-data.ps1" (Join-Path $package "backup-local-data.ps1") -Force
@@ -163,7 +179,7 @@ jobs:
           Copy-Item "desktop/install/rollback.cmd" (Join-Path $package "rollback.cmd") -Force
           $metadata = @{ productId = "com.rayanaqua.desktop"; version = $env:VITE_DESKTOP_VERSION; channel = $env:VITE_DESKTOP_UPDATE_CHANNEL; commitSha = $env:GITHUB_SHA; builtAt = (Get-Date).ToUniversalTime().ToString("o") }
           $metadata | ConvertTo-Json | Set-Content (Join-Path $package "build-metadata.json") -Encoding UTF8
-          $readme = @("RayanAqua Windows x64 offline package", "1. Extract this entire folder.", "2. Keep rayanaqua-desktop.exe and the gis-runtime folder together.", "3. Double-click install.cmd to install for the current Windows user.", "4. The installer creates a per-user desktop shortcut.", "Use backup-local-data.cmd to back up large GIS datasets and processing files.", "If an update fails to start, run rollback.cmd from this extracted package folder to restore the previous application version.", "Keep this extracted package folder until the update has been verified.", "Local projects and GIS data are stored separately and are preserved by app updates and uninstall.", "This internal build is not code-signed. Windows SmartScreen may warn on first launch; only run packages obtained from the official RayanAqua release.")
+          $readme = @("RayanAqua Windows x64 offline package", "1. Extract this entire folder.", "2. Keep rayanaqua-desktop.exe and the gis-runtime folder together.", "3. Double-click install.cmd to install for the current Windows user.", "4. The installer creates a per-user desktop shortcut.", "The Microsoft-signed offline WebView2 runtime installer is included and runs only if Windows does not already have the runtime.", "Use backup-local-data.cmd to back up large GIS datasets and processing files.", "If an update fails to start, run rollback.cmd from this extracted package folder to restore the previous application version.", "Keep this extracted package folder until the update has been verified.", "Local projects and GIS data are stored separately and are preserved by app updates and uninstall.", "This internal build is not code-signed. Windows SmartScreen may warn on first launch; only run packages obtained from the official RayanAqua release.")
           $readme | Set-Content (Join-Path $package "README-FIRST.txt") -Encoding UTF8
           Compress-Archive -Path (Join-Path $package "*") -DestinationPath (Join-Path $env:GITHUB_WORKSPACE "artifacts/RayanAqua-Windows-x64.zip") -CompressionLevel Optimal
 
