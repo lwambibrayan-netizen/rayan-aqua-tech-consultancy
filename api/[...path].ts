@@ -131,7 +131,25 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
       // owner-scoped insert so preview RLS policy drift cannot block creation.
       // The service-role secret is never sent to the browser.
       const admin = requireAdmin();
-      const { data, error } = await admin.from('projects').insert({ user_id: userId, title, location: String(input.location ?? '').trim().slice(0, 160), project_type: String(input.projectType ?? 'Water supply').slice(0, 80), client: String(input.client ?? '').trim().slice(0, 120), status: allowedStatuses.has(input.status) ? input.status : 'Planning', description: String(input.description ?? '').trim().slice(0, 2000) }).select('*').single();
+      const clientId = typeof input.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.id)
+        ? input.id
+        : null;
+      if (clientId) {
+        const { data: existing, error: existingError } = await admin.from('projects')
+          .select('*').eq('id', clientId).eq('user_id', userId).maybeSingle();
+        if (existingError) throw existingError;
+        if (existing) return json({ project: projectView(existing) });
+      }
+      const { data, error } = await admin.from('projects').insert({
+        ...(clientId ? { id: clientId } : {}),
+        user_id: userId,
+        title,
+        location: String(input.location ?? '').trim().slice(0, 160),
+        project_type: String(input.projectType ?? 'Water supply').slice(0, 80),
+        client: String(input.client ?? '').trim().slice(0, 120),
+        status: allowedStatuses.has(input.status) ? input.status : 'Planning',
+        description: String(input.description ?? '').trim().slice(0, 2000)
+      }).select('*').single();
       if (error) throw error;
       return json({ project: projectView(data) }, 201);
     }
@@ -294,16 +312,25 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
           if (accessRole === 'viewer') return fail('View-only members cannot create GIS drafts.', 403);
           const input = await bodyOf(request); const name = String(input.name ?? '').trim().slice(0, 100);
           if (!name) return fail('GIS draft name is required.');
+          const clientDraftId = typeof input.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.id)
+            ? input.id
+            : null;
+          if (clientDraftId) {
+            const { data: existing, error: existingError } = await supabase.from('gis_drafts')
+              .select('*').eq('id', clientDraftId).eq('project_id', projectId).eq('user_id', userId).maybeSingle();
+            if (existingError) throw existingError;
+            if (existing) return json({ draft: draftView(existing), chunked: existing.data?.__gisStoragePending === true });
+          }
           if (input.chunked === true) {
             const chunkCount = Number(input.chunkCount), totalBytes = Number(input.totalBytes);
             if (!/^[0-9a-f-]{36}$/i.test(String(input.revisionId || '')) || !Number.isInteger(chunkCount) || chunkCount < 1 || chunkCount > 500 || !Number.isInteger(totalBytes) || totalBytes < 1 || totalBytes > 52428800) return fail('Large GIS draft upload manifest is invalid.');
-            const { data, error } = await supabase.from('gis_drafts').insert({ user_id: userId, project_id: projectId, name, data: { __gisStoragePending: true } }).select('*').single();
+            const { data, error } = await supabase.from('gis_drafts').insert({ ...(clientDraftId ? { id: clientDraftId } : {}), user_id: userId, project_id: projectId, name, data: { __gisStoragePending: true } }).select('*').single();
             if (error) throw error;
             return json({ draft: draftView(data), chunked: true }, 201);
           }
           if (input.data === undefined) return fail('GIS draft data is required.');
           if (JSON.stringify(input.data).length > 900000) return fail('GIS draft exceeds the 900 KB storage limit. Use the chunked draft upload.', 413);
-          const { data, error } = await supabase.from('gis_drafts').insert({ user_id: userId, project_id: projectId, name, data: input.data }).select('*').single();
+          const { data, error } = await supabase.from('gis_drafts').insert({ ...(clientDraftId ? { id: clientDraftId } : {}), user_id: userId, project_id: projectId, name, data: input.data }).select('*').single();
           if (error) throw error;
           return json({ draft: draftView(data) }, 201);
         }
@@ -492,6 +519,26 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
   }
 }
 
+const desktopAllowedOrigins = new Set([
+  'http://tauri.localhost',
+  'https://tauri.localhost',
+  'tauri://localhost',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  'https://rayan-aqua-tech-consultancy-git-feature-epa-e17488-mshahara-now.vercel.app',
+]);
+
+function applyDesktopCors(response: Response, origin: string): Response {
+  const headers = new Headers(response.headers);
+  headers.set('Access-Control-Allow-Origin', origin);
+  headers.set('Vary', 'Origin');
+  headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+  headers.set('Access-Control-Allow-Headers', 'Authorization, Content-Type, apikey, x-supabase-url, x-rayanaqua-mutation-id');
+  headers.set('Access-Control-Expose-Headers', 'Content-Disposition');
+  headers.set('Access-Control-Max-Age', '600');
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
 export default async function vercelHandler(req: VercelNodeRequest, res: VercelNodeResponse): Promise<void> {
   try {
     const host = req.headers.host || 'localhost';
@@ -502,15 +549,33 @@ export default async function vercelHandler(req: VercelNodeRequest, res: VercelN
       if (value !== undefined) headers.set(name, Array.isArray(value) ? value.join(', ') : value);
     }
     const method = req.method || 'GET';
+    const origin = typeof req.headers.origin === 'string' ? req.headers.origin : '';
+    const allowDesktopOrigin = desktopAllowedOrigins.has(origin);
+    if (method === 'OPTIONS') {
+      if (!allowDesktopOrigin) {
+        res.statusCode = 403;
+        res.end();
+        return;
+      }
+      res.statusCode = 204;
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, apikey, x-supabase-url, x-rayanaqua-mutation-id');
+      res.setHeader('Access-Control-Max-Age', '600');
+      res.end();
+      return;
+    }
     const hasBody = method !== 'GET' && method !== 'HEAD';
     const body = hasBody && req.body !== undefined
       ? typeof req.body === 'string' ? req.body : JSON.stringify(req.body)
       : undefined;
     const webRequest = new Request(url, { method, headers, ...(body !== undefined ? { body } : {}) });
     const response = await handleRequest(webRequest);
-    res.statusCode = response.status;
-    response.headers.forEach((value, name) => res.setHeader(name, value));
-    res.end(await response.text());
+    const finalResponse = allowDesktopOrigin ? applyDesktopCors(response, origin) : response;
+    res.statusCode = finalResponse.status;
+    finalResponse.headers.forEach((value, name) => res.setHeader(name, value));
+    res.end(await finalResponse.text());
   } catch (error) {
     console.error('Vercel API adapter failed:', error);
     res.statusCode = 500;
