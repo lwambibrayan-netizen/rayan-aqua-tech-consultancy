@@ -22,6 +22,7 @@ export type IrrigationWorkflowInput={
  plantingDate:string;
  fieldAreaHa:number;
  fieldAreaBasis:string;
+ targetRefillFraction:number;
  climate:DailyClimateInput[];
  soil:SoilWaterBalanceConfig;
  rainfallRunoffIrrigation:Omit<DailyWaterBalanceInput,'etcMm'>[];
@@ -48,7 +49,7 @@ export type IrrigationWorkflowResult={
  evidence:{cropStatus:string;cropSource:string;cropSourceVersion:string;climateRecordCount:number;
   climateSource:string;climateStation:string;climateDatasetVersion:string;climateStatus:IrrigationEvidenceStatus;
   soilSource:string;soilSampleDate:string;soilSampleDepthM:number;soilStatus:IrrigationEvidenceStatus;
-  fieldAreaHa:number;fieldAreaBasis:string;equipmentBasis:string};
+  fieldAreaHa:number;fieldAreaBasis:string;targetRefillFraction:number;equipmentBasis:string};
 };
 function parseDateOnly(value:string,label:string):number {
  if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new Error(label+' must use YYYY-MM-DD format.');
@@ -90,6 +91,8 @@ export function calculateIrrigationWorkflow(input:IrrigationWorkflowInput):Irrig
  if(!Number.isFinite(input.soilEvidence.sampleDepthM)||input.soilEvidence.sampleDepthM<=0)throw new RangeError('Soil sample depth must be greater than zero.');
  if(!Number.isFinite(input.fieldAreaHa)||input.fieldAreaHa<=0||!input.fieldAreaBasis.trim())
   throw new Error('A positive field area and its measured or surveyed source must be supplied.');
+ if(!Number.isFinite(input.targetRefillFraction)||input.targetRefillFraction<0||input.targetRefillFraction>=input.soil.allowableDepletionFraction)
+  throw new RangeError('A target refill fraction must be supplied and be lower than the allowable depletion fraction.');
  if(!input.climate.length) throw new Error('At least one climate observation is required.');
  if(input.climate.length!==input.rainfallRunoffIrrigation.length)
   throw new Error('Climate and daily rainfall/irrigation records must have matching lengths.');
@@ -102,7 +105,7 @@ export function calculateIrrigationWorkflow(input:IrrigationWorkflowInput):Irrig
  });
  const daily=input.rainfallRunoffIrrigation.map((d,i)=>({...d,etcMm:cropEt[i].etcMmDay}));
  const soilWater=simulateDailySoilWaterBalance(input.soil,daily);
- const schedule=buildIrrigationSchedule({days:cropEt.map((row,i)=>({date:row.date,etcMm:row.etcMm,rainfallMm:input.rainfallRunoffIrrigation[i].rainfallMm,runoffMm:input.rainfallRunoffIrrigation[i].runoffMm})),fieldCapacityPct:input.soil.fieldCapacityPct,wiltingPointPct:input.soil.wiltingPointPct,rootDepthM:input.soil.rootDepthM,allowableDepletionFraction:input.soil.allowableDepletionFraction,applicationEfficiencyFraction:input.soil.applicationEfficiencyFraction,initialDepletionMm:input.soil.initialDepletionMm,fieldAreaHa:input.fieldAreaHa});
+ const schedule=buildIrrigationSchedule({days:cropEt.map((row,i)=>({date:row.date,etcMm:row.etcMm,rainfallMm:input.rainfallRunoffIrrigation[i].rainfallMm,runoffMm:input.rainfallRunoffIrrigation[i].runoffMm})),fieldCapacityPct:input.soil.fieldCapacityPct,wiltingPointPct:input.soil.wiltingPointPct,rootDepthM:input.soil.rootDepthM,allowableDepletionFraction:input.soil.allowableDepletionFraction,applicationEfficiencyFraction:input.soil.applicationEfficiencyFraction,initialDepletionMm:input.soil.initialDepletionMm,fieldAreaHa:input.fieldAreaHa,targetRefillFraction:input.targetRefillFraction});
  const equipment=input.equipment.method==='drip'
   ?designDripLateral(input.equipment.input)
   :input.equipment.method==='sprinkler'
@@ -136,5 +139,5 @@ export function calculateIrrigationWorkflow(input:IrrigationWorkflowInput):Irrig
    climateDatasetVersion:input.climateEvidence.datasetVersion,climateStatus:input.climateEvidence.status,
    soilSource:input.soilEvidence.source,soilSampleDate:input.soilEvidence.sampleDate,
    soilSampleDepthM:input.soilEvidence.sampleDepthM,soilStatus:input.soilEvidence.status,
-   fieldAreaHa:input.fieldAreaHa,fieldAreaBasis:input.fieldAreaBasis,equipmentBasis:input.equipment.method}};
+   fieldAreaHa:input.fieldAreaHa,fieldAreaBasis:input.fieldAreaBasis,targetRefillFraction:input.targetRefillFraction,equipmentBasis:input.equipment.method}};
 }
