@@ -1,5 +1,7 @@
 import {describe,expect,it} from 'vitest';
 import {buildIrrigationCadPipe,mergeIrrigationCadPipe,extractIrrigationPipeRuns} from '../irrigation-cad-bridge';
+import {createWaterComponent} from '../water-cad';
+import {exportWaterNetworkToEpanet} from '../water-network-engineering';
 describe('AquaIrrigation CAD pipe bridge',()=>{
  it('creates a water-CAD pipe using explicitly supplied project coordinates',()=>{
   const p=buildIrrigationCadPipe({id:'IR-M01',description:'Irrigation main',material:'HDPE',nominalDiameterMm:110,pressureClass:'PN16',internalDiameterMm:90,roughness:130,fromNodeId:'J1',toNodeId:'J2',start:{x:0,y:0,z:10},end:{x:30,y:40,z:9},designFlowM3h:12});
@@ -45,6 +47,14 @@ describe('AquaIrrigation CAD pipe bridge',()=>{
   expect(extracted.pipeRuns).toHaveLength(2);
   expect(extracted.pipeRuns[0].lengthM).toBe(50);
   expect(extracted.pipeRuns[1].id).toBe('IR-02');
+ });
+ it('exports a saved irrigation CAD pipe as a connected EPANET link',()=>{
+  const upstream=createWaterComponent('junction','J1',0,0),downstream=createWaterComponent('junction','J2',50,0);
+  upstream.properties.hydraulicElevationM=10;downstream.properties.hydraulicElevationM=9;
+  const pipe=buildIrrigationCadPipe({id:'IR-EPANET',description:'Irrigation main',material:'HDPE',nominalDiameterMm:110,internalDiameterMm:90,roughness:130,pressureClass:'PN16',fromNodeId:'J1',toNodeId:'J2',start:{x:0,y:0},end:{x:50,y:0}});
+  const exported=exportWaterNetworkToEpanet({schemaVersion:1,units:'m',verticalDatum:'Project datum',components:[upstream,downstream,pipe]});
+  expect(exported.input).toContain('irrigation-IR-EPANET J1 J2 50 90 130 0 OPEN');
+  expect(exported.warnings.some(w=>w.includes('Pipe irrigation-IR-EPANET omitted'))).toBe(false);
  });
  it('requires valid hydraulic node endpoints and a physical internal diameter',()=>{
   const base={id:'P3',description:'Pipe',material:'HDPE' as const,nominalDiameterMm:90,internalDiameterMm:95,roughness:130,pressureClass:'PN10',fromNodeId:'J1',toNodeId:'J2',start:{x:0,y:0},end:{x:5,y:0}};
