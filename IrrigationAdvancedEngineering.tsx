@@ -153,7 +153,7 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
  const field=(label:string,value:string,set:(v:string)=>void,unit:string,step='any')=><label className="irrigation-field"><span>{label}</span><div><input type="number" step={step} value={value} onChange={e=>set(e.target.value)}/><small>{unit}</small></div></label>;
  return <section className="irrigation-detail-view">
   <div className="irrigation-detail-heading"><Activity/><div><span>INTEGRATED ENGINEERING MODEL</span><h2>Crop, climate & daily soil-water calculation</h2></div></div>
-  <p className="irrigation-caution">This input screen currently evaluates one dated daily record. Enter source-backed crop data and weather observations. It is not a seasonal forecast or a substitute for a complete weather series.</p>
+  <p className="irrigation-caution">Manual weather entry evaluates one dated daily record; use the daily CSV import for a continuous multi-day or seasonal series. All crop, climate, soil and field-area inputs require traceable project evidence.</p>
   <div className="irrigation-detail-heading"><MapPin/><div><span>GIS FIELD / BLOCK AREA</span><h3>Measured irrigated area</h3></div></div>
   <div className="irrigation-detail-inputs">
    {field('Irrigated area',fieldAreaHa,v=>{setFieldAreaHa(v);setFieldAreaBasis('User-adjusted measured area; provide the survey or measurement reference.');},'ha')}
