@@ -12,7 +12,7 @@ const ProjectTeamPanel = lazy(() => import('./ProjectTeamPanel'));
 function EngineeringModuleLoading({ label }: { label: string }) {
   return <div className="panel" role="status" aria-live="polite">Loading {label}…</div>;
 }
-import { api, auth } from './client';
+import { api, auth, syncPendingLocalChanges } from './client';
 import LocalDataPanel from './desktop/LocalDataPanel';
 import LandingPage from './LandingPage';
 import { mergeIrrigationCadPipe } from './irrigation-cad-bridge';
@@ -197,6 +197,7 @@ function App() {
     setLoading(true);
     setErrorMessage('');
     try {
+      await syncPendingLocalChanges();
       const response = await api.get('/api/projects');
       const rows = (response.data.projects ?? []) as Project[];
       setProjects(rows);
@@ -218,6 +219,13 @@ function App() {
       setLoading(false);
     }
   }
+
+  useEffect(() => {
+    if (!user) return;
+    const handleReconnect = () => { void loadProjects(); };
+    window.addEventListener('online', handleReconnect);
+    return () => window.removeEventListener('online', handleReconnect);
+  }, [user?.userId]);
 
   useEffect(() => {
     if (!user) return;
