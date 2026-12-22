@@ -528,6 +528,12 @@ const desktopAllowedOrigins = new Set([
   'https://rayan-aqua-tech-consultancy-git-feature-epa-e17488-mshahara-now.vercel.app',
 ]);
 
+function isInvitationPortalOrigin(origin: string): boolean {
+  const configured = process.env.INVITATION_PORTAL_URL;
+  if (!configured) return false;
+  try { return new URL(configured).origin === origin; } catch { return false; }
+}
+
 function applyDesktopCors(response: Response, origin: string): Response {
   const headers = new Headers(response.headers);
   headers.set('Access-Control-Allow-Origin', origin);
@@ -550,7 +556,7 @@ export default async function vercelHandler(req: VercelNodeRequest, res: VercelN
     }
     const method = req.method || 'GET';
     const origin = typeof req.headers.origin === 'string' ? req.headers.origin : '';
-    const allowDesktopOrigin = desktopAllowedOrigins.has(origin);
+    const allowDesktopOrigin = desktopAllowedOrigins.has(origin) || isInvitationPortalOrigin(origin);
     if (method === 'OPTIONS') {
       if (!allowDesktopOrigin) {
         res.statusCode = 403;
