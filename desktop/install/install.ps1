@@ -5,10 +5,10 @@ $packageRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $sourceExe = Join-Path $packageRoot "rayanaqua-desktop.exe"
 $sourceRuntime = Join-Path $packageRoot "gis-runtime"
 $webviewInstaller = Join-Path $packageRoot "MicrosoftEdgeWebView2RuntimeInstallerX64.exe"
-$installRoot = Join-Path $env:LOCALAPPDATA "Programs\RayanAqua"
+$installRoot = Join-Path $env:LOCALAPPDATA "Programs\RayanAqua Tool"
 $stagingRoot = "$installRoot.staging"
 $previousRoot = "$installRoot.previous"
-$shortcutPath = Join-Path ([Environment]::GetFolderPath("Desktop")) "RayanAqua.lnk"
+$shortcutPath = Join-Path ([Environment]::GetFolderPath("Desktop")) "RayanAqua Tool.lnk"
 
 if (-not (Test-Path $sourceExe) -or
     -not (Test-Path (Join-Path $sourceRuntime "python.exe")) -or
@@ -115,13 +115,13 @@ try {
   $shortcut.TargetPath = Join-Path $installRoot "rayanaqua-desktop.exe"
   $shortcut.WorkingDirectory = $installRoot
   $shortcut.IconLocation = "$($shortcut.TargetPath),0"
-  $shortcut.Description = "RayanAqua Engineering Workspace"
+  $shortcut.Description = "RayanAqua Tool — Water Engineering Workspace"
   $shortcut.Save()
 } catch {
   Write-Warning "The application was installed, but the desktop shortcut could not be created: $($_.Exception.Message)"
 }
 
-Write-Host "RayanAqua installed to $installRoot"
+Write-Host "RayanAqua Tool installed to $installRoot"
 Write-Host "Projects and GIS data under %LOCALAPPDATA%\RayanAqua were not changed."
 if ($hadPreviousInstall) {
   $dataRoot = Join-Path $env:LOCALAPPDATA "RayanAqua"
@@ -147,5 +147,5 @@ if ($hadPreviousInstall) {
     throw "The updated app could not be started. The previous version was restored: $($_.Exception.Message)"
   }
 } else {
-  Write-Host "Start RayanAqua from the desktop shortcut."
+  Write-Host "Start RayanAqua Tool from the desktop shortcut."
 }
