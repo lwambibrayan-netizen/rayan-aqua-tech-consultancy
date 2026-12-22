@@ -9,7 +9,7 @@ import {buildIrrigationValveSchedule} from '../irrigation-valve-schedule';
 describe('AquaIrrigation integrated engineering acceptance',()=>{
  it('carries evidence-backed crop, climate, soil, source, water-quality, pump and solar data through GIS, CAD, BOQ and EPANET',()=>{
   const workflow=calculateIrrigationWorkflow({
-   crop:{name:'Acceptance crop',region:'Test agroecological zone',stages:[
+   crop:{id:'acceptance-crop',name:'Acceptance crop',region:'Test agroecological zone',stages:[
     {day:0,kc:.4,label:'Initial'},{day:20,kc:.4,label:'Initial end'},
     {day:50,kc:1.1,label:'Mid-season start'},{day:90,kc:1.1,label:'Mid-season end'},
     {day:120,kc:.7,label:'Late-season end'}],
