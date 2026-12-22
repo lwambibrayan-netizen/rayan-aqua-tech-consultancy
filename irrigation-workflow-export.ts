@@ -26,12 +26,13 @@ export function irrigationWorkflowCsv(result:IrrigationWorkflowResult,projectNam
  rows.push(['Total scheduled gross volume (m3)',result.schedule.totalGrossVolumeM3],['Total scheduled net depth (mm)',result.schedule.totalNetDepthMm]);
  rows.push([],['Equipment design results']);
  if('minimumEmitterDischargeLph' in result.equipment){
-  rows.push(['Equipment method','Drip lateral'],['Minimum emitter discharge (L/h)',result.equipment.minimumEmitterDischargeLph],
+  rows.push(['Equipment method','installationDepthM' in result.equipment?'Subsurface drip':'Drip lateral'],['Minimum emitter discharge (L/h)',result.equipment.minimumEmitterDischargeLph],
    ['Maximum emitter discharge (L/h)',result.equipment.maximumEmitterDischargeLph],
    ['Estimated emission uniformity (%)',result.equipment.estimatedEmissionUniformityPct],
-   ['Emitter count per lateral',result.equipment.emitterCountPerLateral],['Target uniformity met',result.equipment.targetMet]);
+   ['Emitter count per lateral',result.equipment.emitterCountPerLateral],['Target uniformity met',result.equipment.targetMet],
+   ...('installationDepthM' in result.equipment?[['Installation depth (m)',result.equipment.installationDepthM],['Flush velocity pass',result.equipment.flushVelocityPass]]:[]));
  }else if('grossApplicationRateMmHour' in result.equipment){
-  rows.push(['Equipment method','Sprinkler set'],['Gross application rate (mm/h)',result.equipment.grossApplicationRateMmHour],
+  rows.push(['Equipment method','method' in result.equipment?result.equipment.method:'Sprinkler set'],['Gross application rate (mm/h)',result.equipment.grossApplicationRateMmHour],
    ['Net application rate (mm/h)',result.equipment.netApplicationRateMmHour],
    ['Gross depth per set (mm)',result.equipment.grossDepthPerSetMm],['Net depth per set (mm)',result.equipment.netDepthPerSetMm]);
  }else if('instantaneousApplicationRateMmHour' in result.equipment){
