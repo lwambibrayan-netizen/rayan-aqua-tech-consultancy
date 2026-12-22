@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RayanAqua preview publication request",
+  "type": "object",
+  "required": ["buildRunId", "version", "releaseNotes"],
+  "properties": {
+    "buildRunId": { "type": "string", "pattern": "^\\d+$" },
+    "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+    "releaseNotes": { "type": "string", "minLength": 1, "maxLength": 4000 }
+  },
+  "additionalProperties": false
+}
