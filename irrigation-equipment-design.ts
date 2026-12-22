@@ -69,6 +69,8 @@ export function designDripLateral(input:DripDesignInput):DripDesignResult {
   inletFlowLph:input.lateralFlowLps*3600,targetMet:eu>=input.targetEmissionUniformityPct,warnings};
 }
 export function designSprinklerSet(input:SprinklerDesignInput):SprinklerDesignResult {
+ if(!finite(input.sprinklerSpacingAlongM)||input.sprinklerSpacingAlongM<=0||!finite(input.lateralSpacingM)||input.lateralSpacingM<=0)
+  throw new RangeError('Sprinkler spacing along the lateral and lateral spacing must be finite and greater than zero.');
  requirePositive({sprinklerFlowM3h:input.sprinklerFlowM3h,sprinklerSpacingAlongM:input.sprinklerSpacingAlongM,
   lateralSpacingM:input.lateralSpacingM,applicationEfficiencyPct:input.applicationEfficiencyPct,
   soilInfiltrationRateMmHour:input.soilInfiltrationRateMmHour,operatingHoursPerSet:input.operatingHoursPerSet});
