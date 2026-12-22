@@ -1,6 +1,7 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Archive, Download, FileUp, ShieldCheck } from 'lucide-react';
-import { createLocalWorkspaceBackup, restoreLocalWorkspaceBackup } from './local-workspace-store';
+import { createLocalWorkspaceBackup, listPendingLocalMutations, restoreLocalWorkspaceBackup } from './local-workspace-store';
+import { syncPendingLocalChanges } from '../client';
 
 export default function LocalDataPanel({ userId }: { userId: string }) {
   const fileRef = useRef<HTMLInputElement>(null);
@@ -8,6 +9,26 @@ export default function LocalDataPanel({ userId }: { userId: string }) {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [pendingCount, setPendingCount] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    void listPendingLocalMutations(userId).then(items => { if (active) setPendingCount(items.length); }).catch(() => undefined);
+    return () => { active = false; };
+  }, [userId]);
+
+  async function syncChanges() {
+    setBusy(true);
+    setMessage('');
+    setError('');
+    try {
+      const result = await syncPendingLocalChanges();
+      setPendingCount(result.pending);
+      setMessage(result.error ? `Synced ${result.synced} changes. ${result.pending} remain: ${result.error}` : `Synced ${result.synced} changes. ${result.pending} remain pending.`);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not synchronise pending changes.');
+    } finally { setBusy(false); }
+  }
 
   async function exportBackup() {
     setBusy(true);
@@ -22,6 +43,7 @@ export default function LocalDataPanel({ userId }: { userId: string }) {
       anchor.download = `rayanaqua-workspace-backup-${new Date().toISOString().slice(0, 10)}.json`;
       anchor.click();
       URL.revokeObjectURL(url);
+      setPendingCount((await listPendingLocalMutations(userId)).length);
       setMessage('A verified local workspace backup has been prepared.');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not create the backup.');
@@ -37,6 +59,7 @@ export default function LocalDataPanel({ userId }: { userId: string }) {
     setError('');
     try {
       const result = await restoreLocalWorkspaceBackup(await file.text(), userId, mode);
+      setPendingCount((await listPendingLocalMutations(userId)).length);
       setMessage(`Restored ${result.restoredRecords} workspace records and ${result.restoredMutations} pending changes.`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not restore the backup.');
@@ -57,10 +80,12 @@ export default function LocalDataPanel({ userId }: { userId: string }) {
         <Archive size={20} />
       </div>
       <p>Export project records, engineering documents, GIS drafts and pending offline changes to a portable backup. Restores are checked against the signed-in account and a SHA-256 integrity checksum.</p>
+      <p><strong>{pendingCount}</strong> pending offline change{pendingCount === 1 ? '' : 's'} on this device.</p>
       <div className="modal-actions">
         <button type="button" className="primary-button" onClick={exportBackup} disabled={busy}>
           <Download size={16} /> Export backup
         </button>
+        <button type="button" className="secondary-button" onClick={syncChanges} disabled={busy || pendingCount === 0 || !navigator.onLine}>Sync pending changes</button>
         <button type="button" className="secondary-button" onClick={() => fileRef.current?.click()} disabled={busy}>
           <FileUp size={16} /> Choose backup file
         </button>
