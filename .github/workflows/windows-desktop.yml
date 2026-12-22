@@ -19,9 +19,6 @@ on:
       - "desktop/*.ts"
       - "desktop/gis-runtime/**"
       - "desktop/install/**"
-      - "desktop/release/sign-manifest.mjs"
-      - "desktop/release/*.schema.json"
-      - "desktop/invitation-portal/**"
       - "package.json"
       - "vite.config.ts"
       - "main.tsx"
@@ -34,6 +31,11 @@ on:
       - "index.css"
       - "api/**"
       - "tests/**"
+      - "*.tsx"
+      - "*.ts"
+      - "*.css"
+      - "index.html"
+      - "requirements-test.txt"
       - ".github/workflows/windows-desktop.yml"
 
 permissions:
