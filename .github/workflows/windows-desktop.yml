@@ -111,6 +111,7 @@ jobs:
           Copy-Item "src-tauri/resources/gis-runtime" (Join-Path $package "gis-runtime") -Recurse -Force
           Copy-Item "desktop/install/install.ps1" (Join-Path $package "install.ps1") -Force
           Copy-Item "desktop/install/uninstall.ps1" (Join-Path $package "uninstall.ps1") -Force
+          Copy-Item "desktop/install/backup-local-data.ps1" (Join-Path $package "backup-local-data.ps1") -Force
           $readme = @("RayanAqua Windows x64 offline package", "1. Extract this entire folder.", "2. Keep rayanaqua-desktop.exe and the gis-runtime folder together.", "3. Run install.ps1 with PowerShell.", "4. The installer creates a per-user desktop shortcut.", "Local projects and GIS data are stored separately and are preserved by app updates and uninstall.")
           $readme | Set-Content (Join-Path $package "README-FIRST.txt") -Encoding UTF8
 
