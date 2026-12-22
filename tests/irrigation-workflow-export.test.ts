@@ -8,9 +8,9 @@ const result:IrrigationWorkflowResult={cropEt:[{date:'2026-06-01',dayAfterPlanti
  evidence:{cropStatus:'provisional',cropSource:'test source',cropSourceVersion:'1',climateRecordCount:1,soilInputs:'user-supplied',equipmentBasis:'other'}};
 describe('integrated irrigation report export',()=>{
  it('exports water-quality report provenance and filtration checks',()=>{
-  const csv=irrigationWorkflowCsv({...result,waterQuality:{sampleDate:'2026-06-01',sourceDescription:'Borehole A',laboratory:'Regional Lab',reportReference:'LAB-77',exceedances:['Iron exceeds project limit.'],withinProjectCriteria:false,requiredFilterAreaM2:.4,providedFilterAreaM2:.2,filtrationCapacityPass:false,filterToPassageRatio:1,filtrationRatingPass:false,warnings:['Review media filter and backwash design.']}},'Farm A');
+  const csv=irrigationWorkflowCsv({...result,waterQuality:{sample:{sampleDate:'2026-06-01',sourceDescription:'Borehole A',laboratory:'Regional Lab',reportReference:'LAB-77',pH:7,electricalConductivityDsM:.8,totalSuspendedSolidsMgL:30,ironMgL:.7,manganeseMgL:.1,bicarbonateMgL:100,hardnessMgLAsCaCO3:120},criteria:{pHMinimum:6,pHMaximum:8.5,electricalConductivityMaximumDsM:1.5,totalSuspendedSolidsMaximumMgL:20,ironMaximumMgL:.3,manganeseMaximumMgL:.2,bicarbonateMaximumMgL:200,hardnessMaximumMgLAsCaCO3:250},filtration:{designFlowM3h:12,allowableFiltrationRateM3hM2:30,providedFilterAreaM2:.2,emitterPassageMicron:120,filterRatingMicron:120,maximumFilterToPassageRatio:.8},sampleDate:'2026-06-01',sourceDescription:'Borehole A',laboratory:'Regional Lab',reportReference:'LAB-77',exceedances:['Iron exceeds project limit.'],withinProjectCriteria:false,requiredFilterAreaM2:.4,providedFilterAreaM2:.2,filtrationCapacityPass:false,filterToPassageRatio:1,filtrationRatingPass:false,warnings:['Review media filter and backwash design.']}},'Farm A');
   expect(csv).toContain('"Laboratory report reference","LAB-77"');
-  expect(csv).toContain('"Required filter area (m2)",0.4');
+  expect(csv).toContain('"Required filter area (m2)",0.4');expect(csv).toContain('"Measured TSS (mg/L)",30');
   expect(csv).toContain('"Water-quality exceedance","Iron exceeds project limit."');
  });
  it('exports daily calculation values with provenance and checks',()=>{
