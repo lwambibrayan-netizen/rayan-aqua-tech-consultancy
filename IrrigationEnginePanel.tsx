@@ -51,6 +51,7 @@ export default function IrrigationEnginePanel({projectId,projectTitle,initialDat
   const missing=exchange.demands.filter(d=>!nodeIds.has(d.nodeId)).map(d=>d.nodeId);
   if(missing.length)throw new Error('These mapped junctions do not exist in the linked EPANET network: '+missing.join(', '));
   exchange.basis={kind:advancedWorkflowResult?'advanced-schedule-event':'quick-calculator',...(advancedWorkflowResult?{eventDate:selectedScheduleEvent.date}:{}),grossVolumeM3:totalVolume,fieldAreaHa:totalArea,sourceDescription:sourceBasis};
+  if(zoneArea<totalArea-Math.max(.001,totalArea*.001))exchange.warnings.push('Mapped irrigation zones cover '+zoneArea.toFixed(3)+' ha of '+totalArea.toFixed(3)+' ha; the uncovered field area is excluded from this EPANET exchange.');
   exchange.warnings.push('Demand volume basis: '+sourceBasis+'. Verify the irrigation event operating window and simultaneous zone operation against the final valve schedule.');
   return exchange;
  }
