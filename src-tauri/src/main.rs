@@ -456,6 +456,75 @@ async fn gis_runtime_download(
     Ok(payload.to_string())
 }
 
+fn validate_auth_storage_key(key: &str) -> Result<(), String> {
+    if !key.starts_with("sb-") || key.len() > 128
+        || !key.chars().all(|character| character.is_ascii_alphanumeric() || character == '-')
+    {
+        return Err("The Supabase auth storage key is invalid.".to_string());
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn save_auth_storage(key: String, value: String) -> Result<(), String> {
+    validate_auth_storage_key(&key)?;
+    if value.len() > 2400 {
+        return Err("The Supabase session is too large for the Windows secure credential store.".to_string());
+    }
+    #[cfg(target_os = "windows")]
+    {
+        let username = format!("supabase:{key}");
+        let entry = keyring::Entry::new("com.rayanaqua.desktop", &username)
+            .map_err(|error| error.to_string())?;
+        entry.set_password(&value).map_err(|error| error.to_string())?;
+        return Ok(());
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = value;
+        Err("Secure Supabase session storage is currently supported only on Windows.".to_string())
+    }
+}
+
+#[tauri::command]
+fn read_auth_storage(key: String) -> Result<Option<String>, String> {
+    validate_auth_storage_key(&key)?;
+    #[cfg(target_os = "windows")]
+    {
+        let username = format!("supabase:{key}");
+        let entry = keyring::Entry::new("com.rayanaqua.desktop", &username)
+            .map_err(|error| error.to_string())?;
+        return match entry.get_password() {
+            Ok(value) => Ok(Some(value)),
+            Err(keyring::Error::NoEntry) => Ok(None),
+            Err(error) => Err(error.to_string()),
+        };
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        Err("Secure Supabase session storage is currently supported only on Windows.".to_string())
+    }
+}
+
+#[tauri::command]
+fn clear_auth_storage(key: String) -> Result<(), String> {
+    validate_auth_storage_key(&key)?;
+    #[cfg(target_os = "windows")]
+    {
+        let username = format!("supabase:{key}");
+        let entry = keyring::Entry::new("com.rayanaqua.desktop", &username)
+            .map_err(|error| error.to_string())?;
+        return match entry.delete_credential() {
+            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+            Err(error) => Err(error.to_string()),
+        };
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        Err("Secure Supabase session storage is currently supported only on Windows.".to_string())
+    }
+}
+
 #[tauri::command]
 fn save_offline_grant(grant: String) -> Result<(), String> {
     #[cfg(target_os = "windows")]
@@ -529,6 +598,9 @@ fn main() {
             gis_runtime_download,
             download_and_install_update,
             verify_update_manifest,
+            save_auth_storage,
+            read_auth_storage,
+            clear_auth_storage,
             save_offline_grant,
             read_offline_grant,
             clear_offline_grant,
