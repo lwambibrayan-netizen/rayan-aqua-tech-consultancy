@@ -159,12 +159,25 @@ jobs:
       - name: Generate Windows and desktop app icons
         run: npm run desktop:icons
 
+      - name: Require isolated preview backend configuration
+        shell: pwsh
+        env:
+          PREVIEW_SUPABASE_URL: ${{ secrets.RAYANAQUA_PREVIEW_SUPABASE_URL }}
+          PREVIEW_SUPABASE_KEY: ${{ secrets.RAYANAQUA_PREVIEW_SUPABASE_PUBLISHABLE_KEY }}
+          PREVIEW_API_BASE_URL: ${{ vars.RAYANAQUA_PREVIEW_API_BASE_URL }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:PREVIEW_SUPABASE_URL) -or
+              [string]::IsNullOrWhiteSpace($env:PREVIEW_SUPABASE_KEY) -or
+              [string]::IsNullOrWhiteSpace($env:PREVIEW_API_BASE_URL)) {
+            throw "Configure the isolated preview Supabase URL/key and stable preview API alias in GitHub Actions before building the desktop app. Production credentials are not accepted by this workflow."
+          }
+
       - name: Build Tauri desktop executable
         env:
-          VITE_SUPABASE_URL: https://sbzrpljxglyftzuqtokl.supabase.co
-          VITE_SUPABASE_ANON_KEY: sb_publishable_LL9hE5n9WPw-a-m6vYMx9A_uOwdHKmA
-          VITE_API_BASE_URL: https://rayan-aqua-tech-consultancy-git-feature-epa-e17488-mshahara-now.vercel.app
-          VITE_AUTH_REDIRECT_URL: https://rayan-aqua-tech-consultancy-git-feature-epa-e17488-mshahara-now.vercel.app
+          VITE_SUPABASE_URL: ${{ secrets.RAYANAQUA_PREVIEW_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.RAYANAQUA_PREVIEW_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_API_BASE_URL: ${{ vars.RAYANAQUA_PREVIEW_API_BASE_URL }}
+          VITE_AUTH_REDIRECT_URL: ${{ vars.RAYANAQUA_PREVIEW_API_BASE_URL }}
           VITE_DESKTOP_UPDATE_MANIFEST_URL: ${{ inputs.channel == 'stable' && 'https://raw.githubusercontent.com/lwambibrayan-netizen/rayan-aqua-tech-consultancy/feature/windows-desktop-offline-foundation/desktop/release/latest-windows-x64-stable.json' || 'https://raw.githubusercontent.com/lwambibrayan-netizen/rayan-aqua-tech-consultancy/feature/windows-desktop-offline-foundation/desktop/release/latest-windows-x64.json' }}
           VITE_DESKTOP_UPDATE_KEY_ID: ${{ vars.RAYANAQUA_UPDATE_KEY_ID }}
           RAYANAQUA_UPDATE_PUBLIC_KEY: ${{ vars.RAYANAQUA_UPDATE_PUBLIC_KEY }}
