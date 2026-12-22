@@ -2553,6 +2553,10 @@ test('offline desktop workspace creates, saves, reopens and restores projects, h
       name: 'Offline route survey', data: { features: [{ id: 'GIS-1', type: 'Point', properties: { diameterMm: 110 } }] }
     });
 
+    const localGis = await import('/gis-local-store.ts');
+    await localGis.saveLocalGisDraft(userA, projectId, 'large-local-draft', 'Large local terrain draft', { features: [{ id: 'LOCAL-A' }] });
+    await localGis.saveLocalGisDraft(userB, projectId, 'large-local-draft', 'Other engineer terrain draft', { features: [{ id: 'LOCAL-B' }] });
+
     const backup = await store.createLocalWorkspaceBackup(userA);
     const backupData = JSON.parse(backup);
     await store.handleLocalWorkspaceRequest(userA, 'POST', '/api/projects/' + projectId + '/docs/hydraulic', {
@@ -2569,6 +2573,8 @@ test('offline desktop workspace creates, saves, reopens and restores projects, h
     const hydraulic = await store.handleLocalWorkspaceRequest(userA, 'GET', '/api/projects/' + projectId + '/docs/hydraulic');
     const drafts = await store.handleLocalWorkspaceRequest(userA, 'GET', '/api/projects/' + projectId + '/gis-drafts');
     const pending = await store.listPendingLocalMutations(userA);
+    const localGisForA = await localGis.listLocalGisDrafts(userA, projectId);
+    const localGisForB = await localGis.listLocalGisDrafts(userB, projectId);
 
     return {
       projectId,
@@ -2578,6 +2584,8 @@ test('offline desktop workspace creates, saves, reopens and restores projects, h
       hydraulicNodeCount: hydraulic.data.document?.data?.network?.nodes?.length,
       draftName: drafts.data.drafts[0]?.name,
       draftFeatureId: drafts.data.drafts[0]?.data?.features?.[0]?.id,
+      localGisDraftA: localGisForA[0]?.data?.features?.[0]?.id,
+      localGisDraftB: localGisForB[0]?.data?.features?.[0]?.id,
       backupRecordCount: backupData.records.length,
       backupMutationCount: backupData.pendingMutations.length,
       pendingMutationCount: pending.length,
@@ -2592,7 +2600,9 @@ test('offline desktop workspace creates, saves, reopens and restores projects, h
   expect(result.hydraulicNodeCount).toBe(2);
   expect(result.draftName).toBe('Offline route survey');
   expect(result.draftFeatureId).toBe('GIS-1');
-  expect(result.backupRecordCount).toBe(3);
+  expect(result.localGisDraftA).toBe('LOCAL-A');
+  expect(result.localGisDraftB).toBe('LOCAL-B');
+  expect(result.backupRecordCount).toBe(4);
   expect(result.backupMutationCount).toBe(3);
   expect(result.pendingMutationCount).toBe(3);
   expect(result.otherAccountProjectCount).toBe(0);
