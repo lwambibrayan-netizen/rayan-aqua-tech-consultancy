@@ -8,6 +8,12 @@ if os.name == "nt":
  os.environ.setdefault("GDAL_DATA",os.path.join(sys.prefix,"Library","share","gdal"))
  os.environ.setdefault("PROJ_LIB",os.path.join(sys.prefix,"Library","share","proj"))
  os.environ.setdefault("QT_PLUGIN_PATH",os.path.join(sys.prefix,"Library","plugins"))
+ DLL_HANDLES=[]
+ for dll_dir in (sys.prefix,os.path.join(sys.prefix,"Library","bin"),os.path.join(QGIS_PREFIX,"bin"),os.path.join(sys.prefix,"Library","plugins")):
+  if os.path.isdir(dll_dir):
+   try: DLL_HANDLES.append(os.add_dll_directory(dll_dir))
+   except (AttributeError,OSError): pass
+ os.environ["PATH"]=os.pathsep.join([sys.prefix,os.path.join(sys.prefix,"Scripts"),os.path.join(sys.prefix,"Library","bin"),os.path.join(QGIS_PREFIX,"bin"),os.environ.get("PATH","")])
  sys.path.extend([os.path.join(QGIS_PREFIX,"python"),os.path.join(QGIS_PREFIX,"python","plugins")])
 else:
  QGIS_PREFIX=os.environ.get("QGIS_PREFIX_PATH","/usr")
