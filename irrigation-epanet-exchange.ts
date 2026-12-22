@@ -34,7 +34,10 @@ export function applyHydraulicDemandExchange<T extends {nodes:Array<{id:string;d
  for(const d of exchange.demands){
   const node=copy.nodes.find(n=>n.id===d.nodeId);
   if(!node){missing.push(d.nodeId);continue;}
-  const categories=(node.demandCategories||[]).filter(x=>x.category!=='AquaIrrigation');
+  const categories=(node.demandCategories||[]).filter(x=>x.category!=='AquaIrrigation').map(x=>({...x}));
+  const categoryTotal=categories.reduce((sum,x)=>sum+(Number.isFinite(x.baseDemandLps)?x.baseDemandLps:0),0);
+  const unclassifiedBase=Math.max(0,node.demand-categoryTotal);
+  if(unclassifiedBase>1e-9)categories.push({baseDemandLps:unclassifiedBase,category:'Existing / unclassified'});
   categories.push({baseDemandLps:d.averageFlowLps,category:'AquaIrrigation'});
   node.demandCategories=categories;
   node.demand=categories.reduce((sum,x)=>sum+x.baseDemandLps,0);
