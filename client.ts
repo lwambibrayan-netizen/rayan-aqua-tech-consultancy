@@ -18,9 +18,43 @@ const authRedirectUrl = (import.meta.env.VITE_AUTH_REDIRECT_URL as string | unde
 const OFFLINE_SESSION_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
 const resolveApiUrl = (path: string) => /^https?:\/\//i.test(path) ? path : apiBaseUrl + path;
 
+const desktopSecureAuthStorage = {
+  async getItem(key: string): Promise<string | null> {
+    if (isDesktopRuntime()) {
+      const invoke = window.__TAURI__?.core?.invoke;
+      if (!invoke) throw new Error('The Windows secure credential service is unavailable.');
+      return invoke<string | null>('read_auth_storage', { key });
+    }
+    return window.localStorage.getItem(key);
+  },
+  async setItem(key: string, value: string): Promise<void> {
+    if (isDesktopRuntime()) {
+      const invoke = window.__TAURI__?.core?.invoke;
+      if (!invoke) throw new Error('The Windows secure credential service is unavailable.');
+      await invoke('save_auth_storage', { key, value });
+      return;
+    }
+    window.localStorage.setItem(key, value);
+  },
+  async removeItem(key: string): Promise<void> {
+    if (isDesktopRuntime()) {
+      const invoke = window.__TAURI__?.core?.invoke;
+      if (!invoke) throw new Error('The Windows secure credential service is unavailable.');
+      await invoke('clear_auth_storage', { key });
+      return;
+    }
+    window.localStorage.removeItem(key);
+  },
+};
+
 export const supabase = url && anonKey
   ? createClient(url, anonKey, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true,
+        storage: desktopSecureAuthStorage,
+      },
     })
   : null;
 
