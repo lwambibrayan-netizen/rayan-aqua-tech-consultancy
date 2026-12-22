@@ -2,7 +2,7 @@
 
 ## Security invariants
 - Users accept invitations and set their password online through the existing Supabase Auth flow.
-- Passwords and Supabase refresh tokens are never copied into the desktop's offline credential record.
+- Passwords and Supabase refresh tokens are never copied into the desktop's offline identity record. The Supabase session itself is stored separately in Windows Credential Manager through the desktop auth-storage adapter; the desktop does not persist auth tokens in WebView2 localStorage.
 - After a successful online user validation, the Windows desktop stores a minimal identity snapshot in Windows Credential Manager (Windows user-scoped protected storage).
 - The snapshot contains the Supabase user UUID, display details, a generated device identifier, the last online validation time and an offline expiry.
 - Offline access is limited to seven days from the last successful online validation. A successful online validation refreshes that window.
