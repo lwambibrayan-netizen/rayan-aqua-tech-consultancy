@@ -15,6 +15,7 @@ describe('daily irrigation climate CSV import',()=>{
   expect(()=>parseIrrigationClimateCsv('date,tminC\n2026-06-01,1')).toThrow(/Missing required/);
   expect(()=>parseIrrigationClimateCsv(header+'\n2026-06-01,18,30,55,2,20,35,100,0,0,0\n2026-06-01,18,30,55,2,20,35,100,0,0,0')).toThrow(/increasing date/);
   expect(()=>parseIrrigationClimateCsv(header+'\n2026-06-01,x,30,55,2,20,35,100,0,0,0')).toThrow(/tminC/);
+  expect(()=>parseIrrigationClimateCsv(header+'\n2026-02-30,18,30,55,2,20,35,100,0,0,0')).toThrow(/real calendar date/);
  });
 
  it('provides a complete extended template with all source-allocation columns',()=>{
