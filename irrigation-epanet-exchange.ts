@@ -26,6 +26,7 @@ export function buildHydraulicDemandExchange(zones:IrrigationZoneDemand[],mappin
  if(unmapped.length)warnings.push('Map every irrigation zone to an existing EPANET junction before applying this exchange.');
  if(demands.some(d=>d.dailyVolumeM3===0))warnings.push('One or more mapped zones have zero daily irrigation volume.');
  if(demands.some(d=>d.averageFlowLps>0))warnings.push('Flows represent irrigation-only operating-period averages; add domestic, leakage, fire and other demands separately, and check simultaneous zone operation.');
+ if(peakFactor>1)warnings.push('Peak flow is provided as a separate check value only. Applying this exchange writes average operating-period base demand; configure and validate an EPANET time pattern before using peak demand in an extended-period simulation.');
  return {schemaVersion:1,source:'AquaIrrigation',target:'AquaEPANET',units:'L/s',demands,unmappedZoneIds:unmapped,warnings};
 }
 export function applyHydraulicDemandExchange<T extends {nodes:Array<{id:string;demand:number;demandCategories?:Array<{baseDemandLps:number;category?:string}>}>}>(network:T,exchange:HydraulicDemandExchange):T{
