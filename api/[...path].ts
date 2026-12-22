@@ -131,7 +131,25 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
       // owner-scoped insert so preview RLS policy drift cannot block creation.
       // The service-role secret is never sent to the browser.
       const admin = requireAdmin();
-      const { data, error } = await admin.from('projects').insert({ user_id: userId, title, location: String(input.location ?? '').trim().slice(0, 160), project_type: String(input.projectType ?? 'Water supply').slice(0, 80), client: String(input.client ?? '').trim().slice(0, 120), status: allowedStatuses.has(input.status) ? input.status : 'Planning', description: String(input.description ?? '').trim().slice(0, 2000) }).select('*').single();
+      const clientId = typeof input.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.id)
+        ? input.id
+        : null;
+      if (clientId) {
+        const { data: existing, error: existingError } = await admin.from('projects')
+          .select('*').eq('id', clientId).eq('user_id', userId).maybeSingle();
+        if (existingError) throw existingError;
+        if (existing) return json({ project: projectView(existing) });
+      }
+      const { data, error } = await admin.from('projects').insert({
+        ...(clientId ? { id: clientId } : {}),
+        user_id: userId,
+        title,
+        location: String(input.location ?? '').trim().slice(0, 160),
+        project_type: String(input.projectType ?? 'Water supply').slice(0, 80),
+        client: String(input.client ?? '').trim().slice(0, 120),
+        status: allowedStatuses.has(input.status) ? input.status : 'Planning',
+        description: String(input.description ?? '').trim().slice(0, 2000)
+      }).select('*').single();
       if (error) throw error;
       return json({ project: projectView(data) }, 201);
     }
