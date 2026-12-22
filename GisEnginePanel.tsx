@@ -190,6 +190,11 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
   const [draftsLoaded, setDraftsLoaded] = useState(false);
   const migratedLegacyProject = useRef('');
   const lastSavedDataRef = useRef('');
+  const pendingImportedFeaturesRef = useRef<Feature[]>([]);
+  function appendImportedFeatures(imported:Feature[]){
+    if(!draftsLoaded)pendingImportedFeaturesRef.current.push(...imported);
+    setFeatures(rows=>[...rows,...imported]);
+  }
   const [mode, setMode] = useState('select');
   const [category, setCategory] = useState('Water source');
   const [name, setName] = useState('');
@@ -254,6 +259,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
 
   useEffect(() => {
     let cancelled = false;
+    pendingImportedFeaturesRef.current=[];
     setDraftsLoaded(false);
     setDrafts([]);
     setActiveDraftId('');
@@ -270,7 +276,6 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
       const localOnlyRows = localRows.filter(row => row.draftId.startsWith('local-')).map(row => ({ ...row, localOnly: true }));
       const rows = [...recoveredCloudRows, ...localOnlyRows].sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
       setDrafts(rows);
-      setDraftsLoaded(true);
       if (rows.length) {
         const latest = rows[0];
         const latestData = await loadCloudDraftData(latest);
@@ -289,6 +294,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
         setFeatures([]);
         setRasterLayers([]);
       }
+      setDraftsLoaded(true);
     }).catch(async error => {
       if (cancelled) return;
       try {
@@ -360,7 +366,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
         setMessage('QGIS WFS connection is working, but this published layer currently contains zero features. Add or publish data to the QGIS project before importing.');
         return;
       }
-      setFeatures(rows => [...rows, ...imported]);
+      appendImportedFeatures(imported);
       setMessage('Imported ' + imported.length + ' feature(s) from the real QGIS Server WFS layer: ' + selectedWfsLayer + '. Save the active GIS draft to retain them.');
     } catch (error) {
       setMessage(error instanceof Error ? 'QGIS WFS import failed: ' + error.message : 'QGIS WFS import failed.');
@@ -694,7 +700,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
           if (!imported.length) throw new Error('No supported vector features were found in this dataset.');
           const sourceCrs = (response.data.sourceCrs || []).join('; ');
           const tagged = imported.map(feature => ({ ...feature, properties: { ...feature.properties, source_crs: sourceCrs || 'dataset CRS' } }));
-          setFeatures(rows => [...rows, ...tagged]);
+          appendImportedFeatures(tagged);
           setMessage('Imported and plotted ' + tagged.length + ' vector feature(s) from ' + file.name + '. Attributes and source layers were retained; coordinates are now WGS 84. Save the active GIS draft.');
         } else throw new Error('PyQGIS returned an unrecognised GIS import response.');
         return;
@@ -985,6 +991,15 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
   }
   function removeSelected() { setFeatures(rows => rows.filter(f => f.id !== selectedId)); setSelectedId(''); setMessage('Selected feature removed.'); }
 
+  useEffect(()=>{
+    if(!draftsLoaded||!pendingImportedFeaturesRef.current.length)return;
+    const pending=pendingImportedFeaturesRef.current.splice(0);
+    setFeatures(rows=>{
+      const existing=new Set(rows.map(feature=>feature.id));
+      return [...rows,...pending.filter(feature=>!existing.has(feature.id))];
+    });
+    setMessage('GIS import preserved after saved-draft loading completed. The imported features are now part of the active working layer.');
+  },[draftsLoaded]);
   useEffect(() => {
     if (!draftsLoaded || !activeDraftId) return;
     const data = draftData();
