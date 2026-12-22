@@ -1,5 +1,5 @@
 import { readFile, writeFile } from 'node:fs/promises';
-import { createPrivateKey, sign } from 'node:crypto';
+import { createPrivateKey, createPublicKey, sign } from 'node:crypto';
 import path from 'node:path';
 
 const [, , inputPath, outputPath] = process.argv;
@@ -9,8 +9,14 @@ if (!inputPath || !outputPath) {
 
 const privateKeyPem = process.env.RAYANAQUA_UPDATE_PRIVATE_KEY;
 const keyId = process.env.RAYANAQUA_UPDATE_KEY_ID;
-if (!privateKeyPem || !keyId) {
-  throw new Error('RAYANAQUA_UPDATE_PRIVATE_KEY and RAYANAQUA_UPDATE_KEY_ID are required.');
+const expectedPublicKey = process.env.RAYANAQUA_UPDATE_PUBLIC_KEY;
+if (!privateKeyPem || !keyId || !expectedPublicKey) {
+  throw new Error('RAYANAQUA_UPDATE_PRIVATE_KEY, RAYANAQUA_UPDATE_PUBLIC_KEY and RAYANAQUA_UPDATE_KEY_ID are required.');
+}
+const privateKey = createPrivateKey(privateKeyPem);
+const derivedPublicKey = createPublicKey(privateKey).export({ type: 'spki', format: 'der' }).subarray(-32).toString('base64');
+if (derivedPublicKey !== expectedPublicKey.trim()) {
+  throw new Error('The release private key does not match the public key embedded in desktop builds.');
 }
 
 const source = await readFile(path.resolve(inputPath), 'utf8');
@@ -41,7 +47,7 @@ if (!/^\d+\.\d+\.\d+$/.test(manifest.version) || !/^[a-f0-9]{40}$/i.test(manifes
 }
 
 const payload = Buffer.from(JSON.stringify(manifest), 'utf8');
-const signature = sign(null, payload, createPrivateKey(privateKeyPem));
+const signature = sign(null, payload, privateKey);
 const envelope = {
   keyId,
   payload: payload.toString('base64'),
