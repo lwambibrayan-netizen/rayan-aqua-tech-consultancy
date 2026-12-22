@@ -38,6 +38,54 @@ const palette: Record<string, string> = {
 };
 const defaultCenter: [number, number] = [-3.396, 38.556];
 
+function OfflineEngineeringGrid() {
+  const map = useMap();
+  useEffect(() => {
+    const layer = L.gridLayer({ tileSize: 256, keepBuffer: 2 });
+    (layer as any).createTile = (coords: L.Coords, done: (error: Error | null, tile: HTMLElement) => void) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 256;
+      const context = canvas.getContext('2d');
+      if (!context) {
+        done(new Error('Canvas is unavailable for the offline engineering grid.'), canvas);
+        return canvas;
+      }
+      context.fillStyle = '#f7fafc';
+      context.fillRect(0, 0, 256, 256);
+      context.strokeStyle = 'rgba(71, 105, 135, 0.20)';
+      context.lineWidth = 1;
+      context.font = '10px sans-serif';
+      context.fillStyle = 'rgba(39, 72, 101, 0.78)';
+      for (let offset = 0; offset <= 256; offset += 64) {
+        context.beginPath();
+        context.moveTo(offset, 0);
+        context.lineTo(offset, 256);
+        context.moveTo(0, offset);
+        context.lineTo(256, offset);
+        context.stroke();
+        if (offset < 256) {
+          const point = map.unproject(L.point(coords.x * 256 + offset, coords.y * 256 + offset), coords.z);
+          context.fillText(`${point.lat.toFixed(4)}, ${point.lng.toFixed(4)}`, offset + 3, offset + 12);
+        }
+      }
+      context.strokeStyle = 'rgba(22, 145, 105, 0.42)';
+      context.lineWidth = 2;
+      context.beginPath();
+      context.moveTo(128, 116);
+      context.lineTo(128, 140);
+      context.moveTo(116, 128);
+      context.lineTo(140, 128);
+      context.stroke();
+      done(null, canvas);
+      return canvas;
+    };
+    layer.addTo(map);
+    return () => { map.removeLayer(layer); };
+  }, [map]);
+  return null;
+}
+
 function MapClick({ mode, onPoint, onLinePoint, onPolygonPoint }: {
   mode: string; onPoint: (lat: number, lng: number) => void;
   onLinePoint: (lat: number, lng: number) => void;
@@ -221,6 +269,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
   const [profileSpacing, setProfileSpacing] = useState('30');
   const [routeStartId,setRouteStartId]=useState(''); const [routeEndId,setRouteEndId]=useState(''); const [routeBusy,setRouteBusy]=useState(false); const [routeSlopeWeight,setRouteSlopeWeight]=useState('8');
   const [showSatellite, setShowSatellite] = useState(false);
+  const [networkAvailable, setNetworkAvailable] = useState(() => navigator.onLine);
   const [overlayMetric, setOverlayMetric] = useState<'compliance'|'pressure'|'flow'|'velocity'|'headloss'|'quality'|'tankLevel'>('compliance');
   const [overlayStep, setOverlayStep] = useState(-1);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -348,6 +397,16 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
     } finally {
       setCheckingServer(false);
     }
+  }, []);
+
+  useEffect(() => {
+    const updateNetwork = () => setNetworkAvailable(navigator.onLine);
+    window.addEventListener('online', updateNetwork);
+    window.addEventListener('offline', updateNetwork);
+    return () => {
+      window.removeEventListener('online', updateNetwork);
+      window.removeEventListener('offline', updateNetwork);
+    };
   }, []);
 
   useEffect(() => {
@@ -1246,7 +1305,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
         </aside>
         <div className="gis-map-wrap">
           <MapContainer center={defaultCenter} zoom={10} scrollWheelZoom style={{height: '100%', minHeight: 440, width: '100%'}}>
-            {showSatellite ? <TileLayer attribution='Tiles &copy; Esri' url='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'/> : <TileLayer attribution='&copy; OpenStreetMap contributors' url='https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'/>}
+            {networkAvailable ? (showSatellite ? <TileLayer attribution='Tiles &copy; Esri' url='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'/> : <TileLayer attribution='&copy; OpenStreetMap contributors' url='https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'/>) : <OfflineEngineeringGrid/>}
             {rasterLayers.map(layer => <ImageOverlay key={layer.id} url={layer.imageDataUrl} bounds={layer.bounds} opacity={0.72} />)}\n            {showQgisWms && serverStatus.projectReady && serverStatus.wmsUrl && selectedWmsLayer && <WMSTileLayer key={selectedWmsLayer} url={serverStatus.wmsUrl} layers={selectedWmsLayer} format="image/png" transparent={true} version="1.3.0" attribution="QGIS Server"/>}
             <MapClick mode={mode} onPoint={addPoint} onLinePoint={addLinePoint} onPolygonPoint={addPolygonPoint}/>
             <RefitMap features={features} rasterLayers={rasterLayers}/>
