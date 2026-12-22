@@ -89,7 +89,7 @@ export default function DesktopWelcomePage(props: Props) {
             <label>{isInvite ? 'Create password' : 'Password'}
               <input type="password" autoComplete={isSignup || isInvite ? 'new-password' : 'current-password'} minLength={8} required value={props.authPassword} onChange={event => props.setAuthPassword(event.target.value)} placeholder="At least 8 characters"/>
             </label>
-            <button className="ra-tool-submit" type="submit" disabled={props.authBusy || (!online && !isDesktop)}>{props.authBusy ? 'Please wait…' : isInvite ? 'Accept invitation & activate' : isSignup ? 'Create engineer account' : 'Sign in to RayanAqua'} <ArrowRight size={17}/></button>
+            <button className="ra-tool-submit" type="submit" disabled={props.authBusy || (!online && (isSignup || isInvite || !isDesktop))}>{props.authBusy ? 'Please wait…' : isInvite ? 'Accept invitation & activate' : isSignup ? 'Create engineer account' : 'Sign in to RayanAqua'} <ArrowRight size={17}/></button>
           </form>
           {!isInvite && <>
             <div className="ra-tool-auth-switch">{isSignup ? 'Already have an account?' : 'New engineer?' } <button type="button" onClick={() => props.setAuthMode(isSignup ? 'signin' : 'signup')}>{isSignup ? 'Sign in' : 'Create account'}</button></div>
