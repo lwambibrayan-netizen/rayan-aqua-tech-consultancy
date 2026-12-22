@@ -4,8 +4,11 @@ export function irrigationWorkflowCsv(result:IrrigationWorkflowResult,projectNam
  const rows:unknown[][]=[
   ['Project',projectName],['Engine','AquaIrrigation integrated workflow'],['Crop data status',result.evidence.cropStatus],
   ['Crop data source',result.evidence.cropSource],['Crop source version',result.evidence.cropSourceVersion],
-  ['Climate records',result.evidence.climateRecordCount],['Soil inputs',result.evidence.soilInputs],
-  ['Equipment basis',result.evidence.equipmentBasis],[],
+  ['Climate records',result.evidence.climateRecordCount],['Climate source',result.evidence.climateSource],
+  ['Climate station',result.evidence.climateStation],['Climate dataset version',result.evidence.climateDatasetVersion],
+  ['Climate evidence status',result.evidence.climateStatus],['Soil source',result.evidence.soilSource],
+  ['Soil sample date',result.evidence.soilSampleDate],['Soil sample depth (m)',result.evidence.soilSampleDepthM],
+  ['Soil evidence status',result.evidence.soilStatus],['Equipment basis',result.evidence.equipmentBasis],[],
   ['Daily water balance register'],['Date','Days after planting','ETo (mm/day)','Kc','ETc (mm/day)',
    'Rainfall infiltration (mm)','Net irrigation (mm)','Deep percolation (mm)','Ks','Actual ET (mm)',
    'Root-zone depletion (mm)','Balance residual (mm)'],
