@@ -50,6 +50,11 @@ describe('AquaCAD Workspace Shell V3 command bridge', () => {
     expect(resolveCadTool('aq.draw.revision-cloud', 'Revision Cloud')?.action).toBe('draw-revision-cloud');
   });
 
+  it('never fuzzy-routes an unknown shell label to an unrelated CAD operation', () => {
+    expect(resolveCadTool('aq.unknown.tool', 'Circle-ish Unknown Tool')).toBeUndefined();
+    expect(resolveCadTool('aq.unknown.tool', 'Array Layout View')).toBeUndefined();
+  });
+
   it('exposes V3 commands through command lookup and search', () => {
     expect(findCadTool('aq.draw.circle.center.diameter')?.label).toBe('Circle: Center Diameter');
     expect(searchCadTools('Circle: Center Diameter', 3).some(tool => tool.id === 'aq.draw.circle.center.diameter')).toBe(true);
@@ -71,6 +76,81 @@ describe('AquaCAD Workspace Shell V3 command bridge', () => {
       expect(tool.tab).toBeTruthy();
       expect(tool.group).toBeTruthy();
     }
+  });
+
+  it('routes 3D extrusion, revolution and transform tools to persistent OCCT features', () => {
+    const panel = readFileSync(new URL('../Cad3DEnginePanel.tsx', import.meta.url), 'utf8');
+    const workbench = readFileSync(new URL('../OcctKernelWorkbench.tsx', import.meta.url), 'utf8');
+    const kernel = readFileSync(new URL('../occt-kernel.ts', import.meta.url), 'utf8');
+    for (const operation of ["'extrude'","'revolve'","'translate'","'rotate'","'scale'","'mirror'"]) {
+      expect(workbench).toContain(operation);
+    }
+    expect(workbench).toContain('appendDerivedFeature');
+    expect(workbench).toContain("name==='section'");
+    expect(workbench).toContain('checkInterference');
+    expect(workbench).toContain('repairActiveShape');
+    expect(workbench).toContain('exportAssemblyBom');
+    expect(kernel).toContain('holeOcctShape');
+    expect(workbench).toContain("name==='hole'");
+    expect(panel).toContain("operation.includes('hole')?'hole'");
+    expect(panel).toContain('waterCad={waterCad}');
+    expect(panel).toContain('onCommandHandled={token=>');
+    expect(panel).toContain("['QSAVE','SAVE'].includes(typed)");
+    expect(panel).toContain('cadEngineMode, view, occtStepModels, shapes');
+    expect(panel).toContain("operation.includes('copy faces')?'copy-faces'");
+    expect(workbench).toContain("name==='copy-faces'");
+    expect(kernel).toContain('copyOcctFaces');
+    expect(kernel).toContain('patchOcctSurface');
+    expect(kernel).toContain('makeHelixWireHanded');
+    expect(kernel).toContain('threadGroove');
+    expect(workbench).toContain("name==='helix'");
+    expect(workbench).toContain("name==='thread'");
+    expect(workbench).toContain("addSelectedFeatureToAssembly(true)");
+    expect(panel).toContain("operation.includes('mate')?'mate'");
+    expect(panel).toContain('resolveOcct3DCommand(typed)');
+    expect(panel).toContain("operation.includes('helix')?'helix'");
+    expect(workbench).toContain('name=resolveOcct3DCommand(name)??name');
+    expect(kernel).toContain('fillSurface(selected');
+    expect(workbench).toContain("name==='patch'");
+    expect(panel).toContain("operation.includes('patch')?'patch'");
+    expect(workbench).toContain('createOcctWaterNetworkShape');
+    expect(workbench).toContain('occt-water-network-status');
+    expect(kernel).toContain('createOcctWaterNetworkShape');
+    expect(panel).toContain("operation.includes('variable fillet')?'variable-fillet'");
+    expect(panel).toContain("operation.includes('chamfer')&&operation.includes('angle')?'chamfer-angle'");
+    expect(panel).toContain("operation.includes('defeature')||operation.includes('delete faces')?'defeature'");
+    expect(workbench).toContain("name==='variable-fillet'");
+    expect(workbench).toContain("name==='chamfer-angle'");
+    for (const operation of ['createOcctPlanarSurface','convertOcctShellToSolid','sewOcctShapes','alignOcctShapeToOrigin','copyOcctShape']) {
+      expect(kernel).toContain(operation);
+    }
+    expect(panel).toContain("operation.includes('planar surface')?'planar-surface'");
+    expect(panel).toContain("operation.includes('convert to solid')?'convert-solid'");
+    for (const operation of ['filletOcctShape','chamferOcctShape','shellOcctShape','offsetOcctShape','thickenOcctShape','draftOcctShape','linearPatternOcctShape','circularPatternOcctShape','loftOcctShapes','sweepOcctShapes','holeOcctShape','defeatureOcctShape','reverseOcctShape','simplifyOcctShape','healOcctSolid','removeOcctDegenerateEdges','variableFilletOcctShape','chamferAngleOcctShape','createOcctPlanarSurface','convertOcctShellToSolid','sewOcctShapes','alignOcctShapeToOrigin','copyOcctShape']) {
+      expect(kernel).toContain(operation);
+    }
+    expect(panel).toContain("operation.includes('linear pattern')?'linear-pattern'");
+    expect(workbench).toContain("name==='insert-component'");
+    expect(workbench).toContain("name==='bom'");
+    expect(panel).toContain("name:'interfere'");
+    expect(panel).toContain("operation==='bom'?'bom'");
+    expect(workbench).toContain('rebuildOcctFeatureGraph');
+    expect(panel).toContain("setOcctCommandRequest({name:command");
+  });
+
+  it('routes STL import and export through the OpenCascade 3D workbench', () => {
+    const workbench = readFileSync(new URL('../OcctKernelWorkbench.tsx', import.meta.url), 'utf8');
+    const kernel = readFileSync(new URL('../occt-kernel.ts', import.meta.url), 'utf8');
+    const panel = readFileSync(new URL('../Cad3DEnginePanel.tsx', import.meta.url), 'utf8');
+    expect(workbench).toContain('createOcctPyramid');
+    expect(workbench).toContain('createOcctWedge');
+    expect(panel).toContain('pyramid|wedge');
+    expect(workbench).toContain('importOcctStl');
+    expect(workbench).toContain('exportOcctStl');
+    expect(workbench).toContain("name==='import-stl'");
+    expect(workbench).toContain("name==='export-stl'");
+    expect(kernel).toContain("case 'import-stl':");
+    expect(workbench).not.toContain('STL mesh exchange is not implemented');
   });
 
   it('routes New Drawing to the real engine reset workflow', () => {

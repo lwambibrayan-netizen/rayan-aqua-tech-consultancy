@@ -108,9 +108,16 @@ export function searchCadTools(query:string, limit=8): CadToolDefinition[] {
 }
 
 
-/** Resolve commands emitted by the V3 shell, whose current IDs may differ from the engine catalogue. */
+/** Resolve commands emitted by the V3 shell by exact identity only.
+ *
+ * Fuzzy matching is intentionally excluded from execution routing: a partial
+ * label can match an unrelated command (for example, a "View" or "Copy"
+ * variant) and silently dispatch the wrong operation. Search remains available
+ * for discovery, but a command can execute only when its ID, exact label, or
+ * explicit alias is registered.
+ */
 export function resolveCadTool(id: string, label: string): CadToolDefinition | undefined {
-  return findCadTool(id) || findCadTool(label) || searchCadTools(label, 3)[0];
+  return findCadTool(id) || findCadTool(label);
 }
 
 
@@ -6250,7 +6257,7 @@ export const V3_SHELL_COMMANDS: CadToolDefinition[] = [
     "aliases": [],
     "tab": "View",
     "group": "Sheet Metal",
-    "action": "water-bend",
+    "action": "open-view",
     "keywords": [
       "sm",
       "bend",

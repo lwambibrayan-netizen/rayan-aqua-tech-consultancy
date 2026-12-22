@@ -35,6 +35,8 @@ export type WaterEngineeringProperties = {
   fittingBranchLengthM?: number;
   /** Hydraulic model length in metres, retained separately from plan geometry on EPANET import. */
   hydraulicLengthM?: number;
+  /** Horizontal plan length, retained separately when a 3D centreline is available. */
+  planLengthM?: number;
   bendAngleDeg?: number;
   bendRadiusM?: number;
   branchDiameterMm?: number;

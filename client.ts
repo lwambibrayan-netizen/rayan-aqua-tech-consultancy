@@ -9,7 +9,7 @@ export const supabase = url && anonKey
     })
   : null;
 
-export type WorkspaceUser = { userId: string; name?: string; email?: string; picture?: string };
+export type WorkspaceUser = { userId: string; name?: string; email?: string; picture?: string; invitedProjectId?: string };
 function asWorkspaceUser(user: SupabaseUser | null): WorkspaceUser | null {
   if (!user) return null;
   const metadata = user.user_metadata ?? {};
@@ -18,6 +18,7 @@ function asWorkspaceUser(user: SupabaseUser | null): WorkspaceUser | null {
     email: user.email ?? undefined,
     name: String(metadata.full_name ?? metadata.name ?? user.email ?? ''),
     picture: typeof metadata.avatar_url === 'string' ? metadata.avatar_url : undefined,
+    invitedProjectId: typeof metadata.invited_to_project === 'string' ? metadata.invited_to_project : undefined,
   };
 }
 
@@ -60,6 +61,11 @@ export const auth = {
     if (error) throw error;
     return !data.session;
   },
+  async setPassword(password: string): Promise<void> {
+    if (!supabase) throw new Error('Authentication is not configured. Set the Supabase public URL and publishable key.');
+    const { error } = await supabase.auth.updateUser({ password });
+    if (error) throw error;
+  },
   async signInWithGoogle(): Promise<void> {
     if (!supabase) throw new Error('Authentication is not configured. Set the Supabase public URL and publishable key.');
     const { error } = await supabase.auth.signInWithOAuth({
@@ -82,7 +88,7 @@ async function request<T = any>(method: string, path: string, body?: unknown): P
   if (!session?.access_token) throw new Error('Your sign-in session has expired. Please sign in again.');
   const response = await fetch(path, {
     method,
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}`, apikey: anonKey!, 'x-supabase-url': url! },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   const payload = await response.json().catch(() => ({}));
@@ -93,7 +99,7 @@ async function downloadFile(path: string): Promise<{ blob: Blob; filename: strin
   if (!supabase) throw new Error('Backend is not configured. Set the Supabase public URL and anon key.');
   const { data: { session } } = await supabase.auth.getSession();
   if (!session?.access_token) throw new Error('Your sign-in session has expired. Please sign in again.');
-  const response = await fetch(path, { headers: { Authorization: `Bearer ${session.access_token}` } });
+  const response = await fetch(path, { headers: { Authorization: `Bearer ${session.access_token}`, apikey: anonKey!, 'x-supabase-url': url! } });
   if (!response.ok) {
     const payload = await response.json().catch(() => ({}));
     throw new Error(typeof payload.error === 'string' ? payload.error : `Download failed (${response.status}).`);

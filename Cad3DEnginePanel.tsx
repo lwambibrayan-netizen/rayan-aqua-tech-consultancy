@@ -3,8 +3,6 @@ import { createPortal } from 'react-dom';
 import { createHistory, pushHistory, undoHistory, redoHistory, objectSnapCandidates, circularArcSnapCandidates, ellipticalCurveSnapCandidates, constrainPointToAngle, DEFAULT_SNAP_PRIORITY } from './cad-geometry';
 import { snapToIsometricGrid, constrainToIsoplaneAxis, isoplaneTextRotationDeg, nextIsoPlane, type IsoPlane } from './cad-isometric';
 import { moveEntities, copyEntities, rotateEntities, mirrorEntities, stretchEntities, rectangularArray, trimLine, extendLine, offsetLine, offsetPolyline, selectEntitiesInWindow, chamferPolylineCorner, filletPolylineCorner, editEntityGrip, scaleEntities, validateCadEntities, trimPolylineSegment, extendPolylineSegment } from './cad-editing';
-import * as THREE from 'three';
-import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Download, FileUp, Layers3, Save, Crosshair, Maximize2, Minimize2, ChevronDown } from 'lucide-react';
 import { api } from './client';
 import Occt2DDraftingViewport from './Occt2DDraftingViewport';
@@ -37,10 +35,11 @@ import { applyPipeCatalogueEntry, catalogueEntryFromPipe, savePipeCatalogueEntry
 import { applyWaterComponentCatalogueEntry, componentCatalogueEntryFromComponent, saveWaterComponentCatalogueEntry } from './water-component-catalogue';
 import OcctKernelWorkbench, { type SavedOcctModels } from './OcctKernelWorkbench';
 import WaterEngineeringDesignPanel from './WaterEngineeringDesignPanel';
-import { ALL_CAD_TOOL_REGISTRY, findCadTool, resolveCadTool, searchCadTools, type CadToolAction } from './cad-tool-registry';
+import { ALL_CAD_TOOL_REGISTRY, findCadTool, searchCadTools, type CadToolAction } from './cad-tool-registry';
 import { parseCadPointInput } from './cad-command-input';
 import { AQUACAD_COMMANDS } from './occt-cad-command-system';
-import { resolveOcctCadCommand } from './cad-occt-action-routing';
+import { isOcct2DCommandAction, resolveOcctCadCommand } from './cad-occt-action-routing';
+import { resolveOcct3DCommand } from './occt-3d-command-routing';
 import { importIgesWireframe, exportIgesWireframe } from './cad-iges';
 import { importSvgWireframe } from './cad-svg';
 import { createBlockDefinition, updateBlockDefinitionFromInstance, instantiateBlock, saveLayerState, restoreLayerState, translateLayerEntities, deleteLayerWithMigration, walkLayer, createCadTable, updateCadTableCell, identifyCadPoint, blendPolylineVertex, generateSpoolTakeoff, createOrthogonalRoute, clipLineOutsideBoundary, type CadBlockDefinition, type CadBlockInstance, type CadLayerState, type CadTable } from './cad-advanced-operations';
@@ -473,6 +472,8 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
   const [occtStepModels, setOcctStepModels] = useState<SavedOcctModels>(() => initialData?.occtStepModels || {a:null,b:null,active:'a'});
   const [occtCommandRequest, setOcctCommandRequest] = useState<{name:string;token:number}|null>(null);
   const occtCommandCounter = useRef(0);
+  const pendingOcctCommandsRef = useRef<string[]>([]);
+  const occtViewportReadyRef = useRef(false);
   // The project document is loaded asynchronously after the workspace can mount.
   // Hydrate the 3D STEP payload when that saved document arrives; useState's
   // initializer alone would leave the workbench permanently empty after reload.
@@ -701,6 +702,12 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
   const epanetFileRef = useRef<HTMLInputElement>(null);
   const hydraulicResultsFileRef = useRef<HTMLInputElement>(null);
 
+  useEffect(()=>{
+    if(!shellViewportElement)return;
+    occtViewportReadyRef.current=false;
+    v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_OCCT_READY_REQUEST'},window.location.origin);
+  },[shellViewportElement]);
+
   useEffect(() => {
     const sendSync = () => {
       const target = v3FrameRef.current?.contentWindow;
@@ -735,6 +742,16 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
     const onShellMessage = async (event: MessageEvent) => {
       if (event.origin !== window.location.origin) return;
       const data = event.data || {};
+      if(data.type==='AQUACAD_OCCT_READY'){
+        occtViewportReadyRef.current=true;
+        const frame=v3FrameRef.current?.contentWindow as (Window & {__AQUACAD_OCCT_EXECUTE__?:(command:string)=>void})|undefined;
+        const execute=frame?.__AQUACAD_OCCT_EXECUTE__;
+        const queued=pendingOcctCommandsRef.current.splice(0);
+        if(typeof execute==='function')queued.forEach(command=>execute(command));
+        else if(frame)queued.forEach(command=>frame.postMessage({type:'AQUACAD_OCCT_COMMAND',text:command},window.location.origin));
+        if(queued.length)setMessage('OCCT viewport ready. Dispatched '+queued.length+' queued CAD command(s).');
+        return;
+      }
       if (data.type === 'AQUACAD_SETTINGS_REQUEST') {
         v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_SETTINGS_REQUEST'},window.location.origin);
         return;
@@ -760,6 +777,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
         lastSyncedSelectionRef.current=null;
         const shellMode = 'AQUACAD_OCCT_MODE';
         v3FrameRef.current?.contentWindow?.postMessage({ type: shellMode }, window.location.origin);
+        v3FrameRef.current?.contentWindow?.postMessage({ type: 'AQUACAD_OCCT_READY_REQUEST' }, window.location.origin);
         const waterShapes = (waterCad.components || []).map(component => ({ id: 'water-' + component.id, type: 'polyline', points: (component.geometry || []).map(point => ({ x: point.x, y: point.y })), layer: 'Water Network' }));
         v3FrameRef.current?.contentWindow?.postMessage({
           type: 'AQUACAD_ENGINE_SYNC',
@@ -909,63 +927,92 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         return;
       }
       if (data.type === 'AQUACAD_COMMAND') {
-        const id=String(data.id||'');if(view!=='2d')return;
-        const definition=ALL_CAD_TOOL_REGISTRY.find(tool=>tool.id===id),label=String(data.label||definition?.label||'');
-        const hostDocumentAction=definition&&((definition.action==='dimension'&&label.trim().toUpperCase()==='MEASURE: VOLUME')||
-          (definition.action==='open-insert'&&['CREATE BLOCK','WRITE BLOCK','BLOCK DEFINITION'].includes(label.trim().toUpperCase()))||
-          (definition.action==='open-annotate'&&['TABLE','TABLE STYLE'].includes(label.trim().toUpperCase())));
-        if(definition&&hostDocumentAction){executeCadAction(definition.action,label);return;}
-        const routed=definition?resolveOcctCadCommand(definition.action,label):null,aliases:Record<string,string>={'aq.file.new':'NEW','aq.file.save':'QSAVE','aq.io.dxf-export':'DXFOUT','aq.nav.zoom.all':'ZOOM A'};
-        const command=id==='aq.mod.array'?(label.toLowerCase().includes('polar')?'POLARARRAY':'ARRAY'):routed??aliases[id];
-        if(command!==undefined){if(command)v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_OCCT_COMMAND',text:command},window.location.origin);return;}
-        if(definition)executeCadAction(definition.action,label);
+        const id = String(data.id || '');
+        const label = String(data.label || '');
+        const definition = ALL_CAD_TOOL_REGISTRY.find(tool => tool.id === id) || findCadTool(label);
+        if (!definition) {
+          setMessage('CAD command "' + (label || id || 'unknown') + '" is not registered; no drawing operation was executed.');
+          return;
+        }
+        const threeDEngineActions = new Set<CadToolAction>([
+          'open-view','open-water-network','water-pipe','water-bend','water-tee',
+          'water-reducer','water-valve','water-pump','water-tank','run-epanet',
+          'import-epanet','export-epanet','export-dxf','export-pid','export-profile',
+          'export-isometric','export-boq','clash-check','drawing-audit','save',
+          'new-drawing','open-dxf',
+        ]);
+        // Resolve the OCCT route before applying the 3D-only guard. A ribbon
+        // drawing pick must be allowed to switch the workspace into model-space
+        // 2D; rejecting it while view is still 3D prevents the automatic switch
+        // and leaves the OCCT canvas idle.
+        const commandLabel = label || definition.label;
+        const occtCommand = resolveOcctCadCommand(definition.action, commandLabel);
+        const isOcct2DDrawingCommand = Boolean(
+          occtCommand && isOcct2DCommandAction(definition.action, commandLabel)
+        );
+        if (view !== '2d' && !threeDEngineActions.has(definition.action) && !isOcct2DDrawingCommand) {
+          setMessage((label || definition.label) + ' is a 2D drafting tool. Switch to Top / 2D view to run it through the OCCT drawing engine.');
+          return;
+        }
+        // Dispatch 2D drawing commands directly to the active OCCT interpreter.
+        // This avoids routing a ribbon pick through the legacy React fallback.
+        if (occtCommand && isOcct2DCommandAction(definition.action, commandLabel)) {
+          // A 2D ribbon pick must activate model space before forwarding the
+          // command; otherwise a stale 3D view state sends it to the legacy
+          // React drawing fallback while the OCCT canvas remains idle.
+          if (view !== '2d') setView('2d');
+          const frame = v3FrameRef.current?.contentWindow;
+          if (!frame) {
+            setMessage('AquaCAD OCCT viewport is not ready; command was not started.');
+            return;
+          }
+          const commands=[occtCommand];
+          if (definition.action === 'draw-circle') {
+            const normalizedLabel = commandLabel.trim().toUpperCase().replace(/\s+/g, ' ');
+            const circleOption = normalizedLabel.includes('2-POINT') ? '2P'
+              : normalizedLabel.includes('3-POINT') ? '3P'
+              : normalizedLabel.includes('CENTER DIAMETER') ? 'D' : '';
+            if (circleOption) commands.push(circleOption);
+          }
+          const execute=(frame as Window & {__AQUACAD_OCCT_EXECUTE__?:(command:string)=>void}).__AQUACAD_OCCT_EXECUTE__;
+          if(occtViewportReadyRef.current&&typeof execute==='function'){commands.forEach(command=>execute(command));setMessage('OCCT ' + occtCommand + ' command activated in the ready viewport.');}
+          else {pendingOcctCommandsRef.current.push(...commands);frame.postMessage({type:'AQUACAD_OCCT_READY_REQUEST'},window.location.origin);setMessage('Waiting for the OCCT viewport; '+occtCommand+' queued.');}
+          
+          return;
+        }
+        executeCadAction(definition.action, commandLabel);
+        return;
       }
       if (data.type === 'AQUACAD_INPUT') {
-        const value=String(data.value||'').trim();if(value&&view==='2d')v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_OCCT_COMMAND',text:value},window.location.origin);return;
+        const value=String(data.value||'').trim(),typed=value.split(/\\s+/)[0].toUpperCase();
+        if(value&&view==='2d')v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_OCCT_COMMAND',text:value},window.location.origin);
+        else if(value&&['QSAVE','SAVE'].includes(typed))executeCadAction('save','Save');
+        else if(value&&['UNDO','REDO'].includes(typed))executeCadAction(typed.toLowerCase() as CadToolAction,typed);
+        else if(value&&resolveOcct3DCommand(typed))setOcctCommandRequest({name:resolveOcct3DCommand(typed)!,token:++occtCommandCounter.current});
+        else if(value){const tool=findCadTool(value);if(tool)executeCadAction(tool.action,tool.label);else setMessage('Command "'+typed+'" is not registered in the active CAD command set.');}
+        return;
+      }
+      if (data.type === 'AQUACAD_IMPORT_REQUEST') {
+        const format=String(data.format||'DXF').toUpperCase();
+        if(format==='STEP'||format==='STL'){
+          setWorkspace('3D Modeling');setRibbonTab('3D Tools');setView('3d');
+          setOcctCommandRequest({name:format.toLowerCase()==='step'?'import-step':'import-stl',token:++occtCommandCounter.current});
+        }else if(format==='SVG')svgFileRef.current?.click();
+        else if(format==='PDF')pdfFileRef.current?.click();
+        else if(format==='IGES')igesFileRef.current?.click();
+        else if(format==='DXF')fileRef.current?.click();
+        else setMessage(format+' import is not available in this drawing workspace; no substitute file was loaded.');
+        return;
       }
       if (data.type === 'AQUACAD_EXIT') {
         onExitWorkspace?.();
         return;
       }
-      if (data.type === 'AQUACAD_POINTER') {
-        // In OCCT mode, route the V3 shell's normalized pointer stream to the
-        // actual OCCT viewport canvas. No alternate drawing engine receives this input.
-        if (cadEngineMode === 'occt') {
-          const occtHost=v3FrameRef.current?.contentWindow as (Window & {__AQUACAD_OCCT_POINTER__?: (phase:string,x:number,y:number,button?:number,deltaY?:number,modifiers?:{shiftKey?:boolean;ctrlKey?:boolean;altKey?:boolean;metaKey?:boolean})=>void}) | null;
-          if(occtHost?.__AQUACAD_OCCT_POINTER__){
-            occtHost.__AQUACAD_OCCT_POINTER__(String(data.phase||''),Number(data.x)||0,Number(data.y)||0,Number(data.button)||0,Number(data.deltaY)||0,{shiftKey:Boolean(data.shiftKey),ctrlKey:Boolean(data.ctrlKey),altKey:Boolean(data.altKey),metaKey:Boolean(data.metaKey)});
-            return;
-          }
-          const occtCanvas = v3FrameRef.current?.contentWindow?.document.querySelector<HTMLCanvasElement>('[data-aquacad-occt-viewport="true"] canvas[aria-label="Open CASCADE 2D model space"]');
-          if (occtCanvas) {
-            const rect = occtCanvas.getBoundingClientRect();
-            const clientX = rect.left + Math.max(0, Math.min(1, Number(data.x) || 0)) * rect.width;
-            const clientY = rect.top + Math.max(0, Math.min(1, Number(data.y) || 0)) * rect.height;
-            const init = { bubbles: true, cancelable: true, clientX, clientY, button: Number(data.button) || 0, pointerId: Number(data.pointerId) || 1, pointerType: 'mouse' };
-            if (String(data.phase).startsWith('pointer')) occtCanvas.dispatchEvent(new PointerEvent(String(data.phase), init));
-            else if (data.phase === 'click') occtCanvas.dispatchEvent(new MouseEvent('click', init));
-            else if (data.phase === 'wheel') occtCanvas.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, clientX, clientY, deltaY: Number(data.deltaY) || 0 }));
-          }
-          return;
-        }
-        const svg = svgRef.current;
-        if (!svg) return;
-        const rect = svg.getBoundingClientRect();
-        const clientX = rect.left + Math.max(0, Math.min(1, Number(data.x) || 0)) * rect.width;
-        const clientY = rect.top + Math.max(0, Math.min(1, Number(data.y) || 0)) * rect.height;
-        const pointerInit = { bubbles: true, cancelable: true, clientX, clientY, button: Number(data.button) || 0, pointerId: Number(data.pointerId) || 1, pointerType: 'mouse' };
-        if (String(data.phase).startsWith('pointer')) {
-          svg.dispatchEvent(new PointerEvent(String(data.phase), pointerInit));
-        } else if (data.phase === 'click') {
-          svg.dispatchEvent(new MouseEvent('click', pointerInit));
-        } else if (data.phase === 'wheel') {
-          svg.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, clientX, clientY, deltaY: Number(data.deltaY) || 0 }));
-        }
-      }
+
     };
     window.addEventListener('message', onShellMessage);
     return () => window.removeEventListener('message', onShellMessage);
-  }, [onExitWorkspace, message, mode, cadEngineMode, shapes, selectedShapeIds, selectedWaterId, layer, drafting.layers, waterCad.components, projectId, units]);
+  }, [onExitWorkspace, message, mode, cadEngineMode, view, occtStepModels, shapes, selectedShapeIds, selectedWaterId, layer, drafting.layers, waterCad.components, projectId, units]);
 
   useEffect(() => {
     if (!shellMenu) return;
@@ -2358,215 +2405,6 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
     URL.revokeObjectURL(url);
   }
 
-  useEffect(() => {
-    if (view !== '3d' || !hostRef.current) return;
-    const host = hostRef.current;
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#edf3f1');
-    const camera = new THREE.PerspectiveCamera(45, host.clientWidth / Math.max(host.clientHeight, 1), 0.1, 10000);
-    camera.position.set(550, 650, 900);
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(host.clientWidth, host.clientHeight);
-    host.appendChild(renderer.domElement);
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x68766f, 2));
-    const light = new THREE.DirectionalLight(0xffffff, 2);
-    light.position.set(300, 700, 500);
-    scene.add(light);
-    // Engineering model grid is sized after model extents are calculated.
-    // Render the engineering network from project-metre XYZ geometry, not as a flat 2D extrusion.
-    const horizontalScale = waterCad.horizontalUnits === 'ft' ? 0.3048 : 1;
-    const networkPoints = waterCad.components.flatMap(component => component.geometry);
-    const nodeElevations = new Map(waterCad.components.filter(component=>['junction','source','tank','reservoir'].includes(component.kind)).map(component=>[component.id,component.properties.hydraulicElevationM??component.geometry[0]?.z]));
-    const portElevations=new Map<string,number>();
-    waterCad.components.forEach(component=>{
-      getWaterPorts(component).forEach((port,index)=>{
-        const endpointId=index===0?component.fromNodeId:index===1?component.toNodeId:undefined;
-        const endpointLevel=endpointId?nodeElevations.get(endpointId):undefined;
-        const geometryPoint=component.kind==='pipe'?(index===0?component.geometry[0]:component.geometry[component.geometry.length-1]):component.geometry[port.index]??component.geometry[0];
-        const level=port.point.z??port.point.invertLevelM??geometryPoint?.z??geometryPoint?.invertLevelM??endpointLevel??component.properties.hydraulicElevationM;
-        if(typeof level==='number'&&Number.isFinite(level))portElevations.set(port.id,level);
-      });
-    });
-    const elevationConnections=waterCad.connections??[];
-    for(let pass=0;pass<elevationConnections.length;pass++){
-      let changed=false;
-      elevationConnections.forEach(connection=>{
-        const a=portElevations.get(connection.aPortId),b=portElevations.get(connection.bPortId);
-        if(a!==undefined&&b===undefined){portElevations.set(connection.bPortId,a);changed=true;}
-        else if(b!==undefined&&a===undefined){portElevations.set(connection.aPortId,b);changed=true;}
-      });
-      if(!changed)break;
-    }
-    const cadPoints = shapes.flatMap(shape => shape.points.map(point=>({x:point.x*(calibratedMetresPerUnit??1),y:point.y*(calibratedMetresPerUnit??1)})));
-    const terrainAligned = !!terrainGrid && waterCad.horizontalUnits === 'm' && waterCad.horizontalCrs === terrainGrid.crs && waterCad.verticalDatum === terrainGrid.verticalDatum;
-    const terrainValues = (terrainAligned ? terrainGrid?.elevationsM : undefined)?.filter((value): value is number => typeof value === 'number' && Number.isFinite(value)) ?? [];
-    const networkElevations = [
-      ...networkPoints.flatMap(point=>[point.z,point.invertLevelM]),
-      ...waterCad.components.map(component=>component.properties.hydraulicElevationM),
-      ...[...nodeElevations.values()],
-    ].filter((value):value is number=>typeof value==='number'&&Number.isFinite(value));
-    const verticalBase = terrainValues.length ? terrainValues.reduce((minimum,value)=>Math.min(minimum,value),Infinity) : networkElevations.length ? Math.min(...networkElevations) : 0;
-    const allX = [...networkPoints.map(point => point.x*horizontalScale), ...cadPoints.map(point=>point.x), ...(terrainAligned && terrainGrid ? [terrainGrid.originX, terrainGrid.originX + (terrainGrid.width-1)*terrainGrid.cellSizeX] : [])];
-    const allY = [...networkPoints.map(point => point.y*horizontalScale), ...cadPoints.map(point=>point.y), ...(terrainAligned && terrainGrid ? [terrainGrid.originY, terrainGrid.originY + (terrainGrid.height-1)*terrainGrid.cellSizeY] : [])];
-    const centreX = allX.length ? (Math.min(...allX)+Math.max(...allX))/2 : 0;
-    const centreY = allY.length ? (Math.min(...allY)+Math.max(...allY))/2 : 0;
-    const span = Math.max(allX.length ? Math.max(...allX)-Math.min(...allX) : 0, allY.length ? Math.max(...allY)-Math.min(...allY) : 0, 10);
-    scene.add(new THREE.GridHelper(span*1.5,Math.min(100,Math.max(10,Math.round(span/5)))));
-    camera.far=Math.max(10000,span*10);camera.updateProjectionMatrix();
-    camera.position.set(span*0.9, span*0.8, span*1.1);
-    camera.lookAt(0,0,0);
-    shapes.forEach(shape => {
-      const material = new THREE.MeshStandardMaterial({ color: '#167b78' });
-      if (shape.type === 'circle') {
-        const radius = Math.max(shape.radius || 4, 2);
-        const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius*(calibratedMetresPerUnit??1), radius*(calibratedMetresPerUnit??1), 0.1, 24), material);
-        mesh.position.set(shape.points[0].x*(calibratedMetresPerUnit??1)-centreX, 0, shape.points[0].y*(calibratedMetresPerUnit??1)-centreY);
-        scene.add(mesh);
-      } else if (shape.type === 'rect') {
-        const a = shape.points[0];
-        const b = shape.points[1];
-        const mesh = new THREE.Mesh(
-          new THREE.BoxGeometry(Math.max(0.1, Math.abs(b.x - a.x)*(calibratedMetresPerUnit??1)), 0.1, Math.max(0.1, Math.abs(b.y - a.y)*(calibratedMetresPerUnit??1))),
-          material
-        );
-        mesh.position.set((a.x + b.x) / 2*(calibratedMetresPerUnit??1)-centreX, 0, (a.y + b.y) / 2*(calibratedMetresPerUnit??1)-centreY);
-        scene.add(mesh);
-      } else if (shape.points.length > 1) {
-        const route=(shape.type==='polyline'?expandedPolylinePoints(shape):shape.points).map(point => new THREE.Vector3(point.x*(calibratedMetresPerUnit??1)-centreX, 0, point.y*(calibratedMetresPerUnit??1)-centreY));
-        for(let index=1;index<route.length;index++){
-          const segment=new THREE.LineCurve3(route[index-1],route[index]);
-          scene.add(new THREE.Mesh(new THREE.TubeGeometry(segment,1,Math.max(0.02,1.8*(calibratedMetresPerUnit??1)),8,false),material));
-        }
-      }
-    });
-
-    if (terrainAligned && terrainGrid) {
-      const stride=Math.max(1,Math.ceil(Math.max(terrainGrid.width,terrainGrid.height)/200));
-      const cols=Array.from({length:Math.ceil((terrainGrid.width-1)/stride)+1},(_,index)=>Math.min(index*stride,terrainGrid.width-1));
-      const rows=Array.from({length:Math.ceil((terrainGrid.height-1)/stride)+1},(_,index)=>Math.min(index*stride,terrainGrid.height-1));
-      const positions:number[]=[]; const indices:number[]=[]; const sampled:number[]=[];
-      rows.forEach(row=>cols.forEach(col=>{
-        const elevation=terrainGrid.elevationsM[row*terrainGrid.width+col];sampled.push(elevation===null?NaN:elevation);
-        positions.push(terrainGrid.originX+col*terrainGrid.cellSizeX-centreX,elevation===null?0:elevation-verticalBase,terrainGrid.originY+row*terrainGrid.cellSizeY-centreY);
-      }));
-      for(let row=0;row<rows.length-1;row++) for(let col=0;col<cols.length-1;col++){
-        const a=row*cols.length+col,b=a+1,c=a+cols.length,d=c+1;
-        if([sampled[a],sampled[b],sampled[c]].every(Number.isFinite))indices.push(a,c,b);
-        if([sampled[b],sampled[c],sampled[d]].every(Number.isFinite))indices.push(b,c,d);
-      }
-      const geometry=new THREE.BufferGeometry();
-      geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
-      geometry.setIndex(indices);geometry.computeVertexNormals();
-      const material=new THREE.MeshStandardMaterial({color:'#b8c6a5',side:THREE.DoubleSide,transparent:true,opacity:0.55,wireframe:false});
-      scene.add(new THREE.Mesh(geometry,material));
-    }
-    const addPipeTube=(route:THREE.Vector3[],radius:number,colour:string)=>{
-      if(route.length<2)return;
-      for(let index=1;index<route.length;index++){
-        const segment=new THREE.LineCurve3(route[index-1],route[index]);
-        const mesh=new THREE.Mesh(new THREE.TubeGeometry(segment,1,radius,12,false),new THREE.MeshStandardMaterial({color:colour}));
-        scene.add(mesh);
-      }
-    };
-    waterCad.components.forEach(component=>{
-      const fromElevation=component.fromNodeId?nodeElevations.get(component.fromNodeId):undefined;
-      const toElevation=component.toNodeId?nodeElevations.get(component.toNodeId):undefined;
-      const connectedLevels=getWaterPorts(component).map(port=>portElevations.get(port.id)).filter((level):level is number=>typeof level==='number'&&Number.isFinite(level));
-      const connectedMean=connectedLevels.length?connectedLevels.reduce((sum,level)=>sum+level,0)/connectedLevels.length:undefined;
-      const baseLevel=component.properties.hydraulicElevationM??fromElevation??toElevation??connectedMean??component.geometry[0]?.z??component.geometry[0]?.invertLevelM??0;
-      const routeLengths=[0];
-      for(let index=1;index<component.geometry.length;index++){const a=component.geometry[index-1],b=component.geometry[index];routeLengths.push(routeLengths[index-1]+Math.hypot(b.x-a.x,b.y-a.y));}
-      const totalRouteLength=routeLengths[routeLengths.length-1]??0;
-      const pointElevation=(point:{x:number;y:number;z?:number;invertLevelM?:number},index:number)=>{
-        if(typeof point.z==='number'&&Number.isFinite(point.z))return point.z;
-        if(typeof point.invertLevelM==='number'&&Number.isFinite(point.invertLevelM))return point.invertLevelM;
-        if(component.kind==='pipe'&&terrainAligned&&terrainGrid){const terrainCentreline=samplePipeCentrelineElevation(component,point,terrainGrid,terrainCoverM);if(terrainCentreline!==null)return terrainCentreline;}
-        if(fromElevation!==undefined&&toElevation!==undefined&&totalRouteLength>0)return fromElevation+(toElevation-fromElevation)*(routeLengths[index]??0)/totalRouteLength;
-        return baseLevel;
-      };
-      const to3d=(point:{x:number;y:number;z?:number;invertLevelM?:number},index=0)=>new THREE.Vector3(point.x*horizontalScale-centreX,pointElevation(point,index)-verticalBase,point.y*horizontalScale-centreY);
-      const points=component.geometry.map((point,index)=>to3d(point,index));
-      const overlayItem=hydraulicOverlay?.items.find(item=>item.componentId===component.id);
-      const colour=overlayItem?.colour??'#087e83';
-      const radius=Math.max((component.properties.externalDiameterMm??component.properties.nominalDiameterMm??100)/2000,0.025);
-      if(component.kind==='pipe') {
-        addPipeTube(points,radius,colour);
-        if(overlayItem?.direction&&overlayItem.direction!=='stagnant'&&points.length>1){
-          let from=points[0],to=points[points.length-1];if(overlayItem.direction==='reverse'){const swap=from;from=to;to=swap;}
-          const direction=to.clone().sub(from);const arrow=new THREE.Mesh(new THREE.ConeGeometry(Math.max(radius*2,0.08),Math.max(radius*5,0.2),12),new THREE.MeshStandardMaterial({color:colour}));
-          arrow.position.copy(from).add(to).multiplyScalar(0.5);arrow.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),direction.normalize());scene.add(arrow);
-        }
-      } else if(component.kind==='bend') {
-        const route=buildBendCentreline(component,24).map(point=>to3d({...point,z:point.z??baseLevel}));
-        addPipeTube(route,radius,colour);
-      } else if(component.kind==='tee') {
-        buildTeeCentreline(component).forEach(branch=>addPipeTube(branch.map(point=>to3d({...point,z:point.z??baseLevel})),radius,colour));
-      } else if(component.kind==='reducer') {
-        const ports=buildReducerCentreline(component).map(point=>to3d({...point,z:point.z??baseLevel}));
-        if(ports.length===2){
-          const direction=ports[1].clone().sub(ports[0]);const length=direction.length();
-          if(length>0){
-            const outletRadius=Math.max((component.properties.outletDiameterMm??component.properties.nominalDiameterMm??100)/2000,0.025);
-            const mesh=new THREE.Mesh(new THREE.CylinderGeometry(outletRadius,radius,length,16),new THREE.MeshStandardMaterial({color:colour}));
-            mesh.position.copy(ports[0]).add(ports[1]).multiplyScalar(0.5);
-            mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),direction.normalize());scene.add(mesh);
-          }
-        }
-      } else if(component.kind==='pump'||component.kind==='valve'||component.kind==='meter') {
-        const ports=getWaterPorts(component).slice(0,2).map((port,index)=>to3d({...port.point,z:(index===0?fromElevation:toElevation)??baseLevel},index));
-        if(ports.length===2){
-          const direction=ports[1].clone().sub(ports[0]);const length=Math.max(direction.length(),component.properties.fittingLengthM??0.5);
-          const mesh=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,length,16),new THREE.MeshStandardMaterial({color:colour}));
-          mesh.position.copy(ports[0]).add(ports[1]).multiplyScalar(0.5);
-          mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),direction.length()>0?direction.normalize():new THREE.Vector3(1,0,0));scene.add(mesh);
-        }
-      } else if(component.kind==='tank'||component.kind==='reservoir') {
-        const height=Math.max(component.properties.tankMaxLevelM??component.properties.tankOperatingLevelM??3,1);
-        const tankRadius=Math.max((component.properties.tankDiameterM??7)/2,0.5);
-        const mesh=new THREE.Mesh(new THREE.CylinderGeometry(tankRadius,tankRadius,height,24),new THREE.MeshStandardMaterial({color:colour,transparent:true,opacity:0.8}));
-        mesh.position.copy(points[0]??new THREE.Vector3()).add(new THREE.Vector3(0,height/2,0));scene.add(mesh);
-      } else if(component.kind==='chamber') {
-        const mesh=new THREE.Mesh(new THREE.BoxGeometry(component.properties.chamberLengthM??1.2,component.properties.chamberDepthM??1.5,component.properties.chamberWidthM??1),new THREE.MeshStandardMaterial({color:colour,wireframe:true}));
-        mesh.position.copy(points[0]??new THREE.Vector3());scene.add(mesh);
-      } else if(points.length) {
-        const marker=new THREE.Mesh(new THREE.SphereGeometry(Math.max(radius,0.12),16,12),new THREE.MeshStandardMaterial({color:colour}));
-        marker.position.copy(points[0]);scene.add(marker);
-      }
-    });
-    const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true;
-    const resize = () => {
-      if (!host.clientWidth || !host.clientHeight) return;
-      camera.aspect = host.clientWidth / host.clientHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(host.clientWidth, host.clientHeight);
-    };
-    const observer = new ResizeObserver(resize);
-    observer.observe(host);
-    let frame = 0;
-    const animate = () => {
-      frame = requestAnimationFrame(animate);
-      controls.update();
-      renderer.render(scene, camera);
-    };
-    animate();
-    return () => {
-      cancelAnimationFrame(frame);
-      observer.disconnect();
-      controls.dispose();
-      renderer.dispose();
-      host.replaceChildren();
-      scene.traverse(object => {
-        if (object instanceof THREE.Mesh) {
-          object.geometry.dispose();
-          if (Array.isArray(object.material)) object.material.forEach(material => material.dispose());
-          else object.material.dispose();
-        }
-      });
-    };
-  }, [view, shapes, waterCad, terrainGrid, hydraulicOverlay, calibratedMetresPerUnit, engineViewport.left, engineViewport.top, engineViewport.width, engineViewport.height]);
-
   const formatLength = (drawingUnits: number) => calibratedMetresPerUnit
     ? ((drawingUnits * calibratedMetresPerUnit) * (units === 'mm' ? 1000 : 1)).toFixed(3) + ' ' + units
     : drawingUnits.toFixed(3) + ' drawing units (unscaled)';
@@ -2681,19 +2519,9 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
   });
 
   function executeCadAction(action: CadToolAction, toolLabel = '') {
-    // These two project-level operations belong to the host document, not the
-    // OCCT viewport command interpreter. Keep them on the parent document path
-    // so block definitions persist in the project and volume inquiry opens the
-    // B-rep workbench instead of being misinterpreted as a linear dimension.
-    const normalizedToolLabel = toolLabel.trim().toUpperCase().replace(/\s+/g, ' ');
-    const hostDocumentAction =
-      (action === 'dimension' && normalizedToolLabel === 'MEASURE: VOLUME') ||
-      (action === 'open-insert' && ['CREATE BLOCK', 'WRITE BLOCK', 'BLOCK DEFINITION'].includes(normalizedToolLabel)) ||
-      (action === 'open-annotate' && ['TABLE', 'TABLE STYLE'].includes(normalizedToolLabel));
-    // The production 2D engine is OCCT. Route drafting commands into its
-    // viewport-owned command interpreter; the legacy React SVG handlers below
-    // are not connected to the active OCCT document.
-    if (cadEngineMode === 'occt' && view === '2d' && !hostDocumentAction) {
+    // The OCCT viewport owns every model-space and drawing-document command.
+    // Host shell handlers are reserved for navigation and explicit document lifecycle.
+    if (view === '2d' && isOcct2DCommandAction(action, toolLabel)) {
       const label = toolLabel.trim().toUpperCase().replace(/\s+/g, ' ');
       if (action === 'open-annotate' && label === 'ANNOTATION TOOLS') {
         setRibbonTab('Annotate');
@@ -2706,22 +2534,22 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         return;
       }
       const command = resolveOcctCadCommand(action, toolLabel);
-      const routedActions = new Set<CadToolAction>([
-        'draw-line','draw-polyline','draw-polygon','draw-spline','draw-revision-cloud',
-        'draw-rectangle','draw-circle','draw-ellipse','draw-arc','select','erase',
-        'undo','redo','pan','zoom-extents','toggle-osnap','toggle-grid',
-        'toggle-ortho','toggle-polar','dimension','text','leader','open-modify',
-        'open-manage','open-insert','open-annotate',
-      ]);
-      if (routedActions.has(action)) {
+      if (isOcct2DCommandAction(action, toolLabel)) {
         if (!command) {
           setMessage((toolLabel || action) + ' is not currently supported by the active OCCT command engine; no legacy drawing operation was run.');
           return;
         }
         const frame = v3FrameRef.current?.contentWindow;
         if (!frame) { setMessage('AquaCAD OCCT viewport is not ready; command was not started.'); return; }
-        frame.postMessage({ type: 'AQUACAD_OCCT_COMMAND', text: command }, window.location.origin);
-        setMessage('OCCT ' + command + ' command sent to the active drawing.');
+        const commands=[command];
+        if (action === 'draw-circle') {
+          const circleOption = label.includes('2-POINT') ? '2P' : label.includes('3-POINT') ? '3P' : label.includes('CENTER DIAMETER') ? 'D' : '';
+          if (circleOption) commands.push(circleOption);
+        }
+        const execute=(frame as Window & {__AQUACAD_OCCT_EXECUTE__?:(value:string)=>void}).__AQUACAD_OCCT_EXECUTE__;
+        if(occtViewportReadyRef.current&&typeof execute==='function'){commands.forEach(value=>execute(value));setMessage('OCCT ' + command + ' command activated in the ready viewport.');}
+        else {pendingOcctCommandsRef.current.push(...commands);frame.postMessage({type:'AQUACAD_OCCT_READY_REQUEST'},window.location.origin);setMessage('Waiting for the OCCT viewport; '+command+' queued.');}
+        
         return;
       }
     }
@@ -2798,7 +2626,11 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         else if(operation.includes('image')){
           const sheetSvg=exportSheetSvg(false,drafting.sheet,true) as string,url=URL.createObjectURL(new Blob([sheetSvg],{type:'image/svg+xml'})),image=new Image();
           image.onload=()=>{const dimensions=sheetDimensionsMm(drafting.sheet),canvas=document.createElement('canvas');canvas.width=2400;canvas.height=Math.round(2400*dimensions.heightMm/dimensions.widthMm);const context=canvas.getContext('2d');if(!context){URL.revokeObjectURL(url);setMessage('Image export failed: canvas context unavailable.');return;}context.fillStyle='#ffffff';context.fillRect(0,0,canvas.width,canvas.height);context.drawImage(image,0,0,canvas.width,canvas.height);canvas.toBlob(blob=>{URL.revokeObjectURL(url);if(!blob){setMessage('Image export failed to encode PNG.');return;}const pngUrl=URL.createObjectURL(blob),anchor=document.createElement('a');anchor.href=pngUrl;anchor.download='rayanaqua-drawing.png';anchor.click();URL.revokeObjectURL(pngUrl);setMessage('Exported the current drawing sheet as a 2400-pixel-wide PNG image.');},'image/png');};image.onerror=()=>{URL.revokeObjectURL(url);setMessage('Image export failed to render the SVG sheet.');};image.src=url;
-        } else if(operation.includes('iges')){try{const entities=[...shapes,...waterCad.components.filter(c=>c.geometry.length>1).map(c=>({id:'water-'+c.id,type:'polyline' as const,points:c.geometry.map(p=>({x:p.x,y:p.y})),layer:'WATER_NETWORK'}))];downloadWaterFile('rayanaqua-drawing.igs',exportIgesWireframe(entities),'application/iges');setMessage('Exported planar IGES wireframe geometry. 3D solids, surfaces, elevations and unit metadata are not represented by this lightweight exporter.');}catch(error){setMessage(error instanceof Error?error.message:'IGES export failed.');}}
+        } else if(operation.includes('publish')||operation.includes('batch plot')||operation.includes('sheet set publish')){setView('2d');v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_OCCT_COMMAND',text:'PUBLISH'},window.location.origin);setMessage('Publishing the active OCCT paper layout through the PDF plot pipeline.');}
+        else if(operation.includes('plot style')||operation.includes('plotter manager')){setView('2d');v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_OCCT_COMMAND',text:'PLOT'},window.location.origin);setMessage('Opening the OCCT plot settings workflow.');}
+        else if(operation.includes('imprint')){setView('2d');v3FrameRef.current?.contentWindow?.postMessage({type:'AQUACAD_OCCT_COMMAND',text:'IMPRINT'},window.location.origin);setMessage('Imprinting selected 2D OCCT entities at their shared intersections.');}
+        else if(operation.includes('3d print')){setWorkspace('3D Modeling');setRibbonTab('3D Tools');setView('3d');setOcctCommandRequest({name:'export-stl',token:++occtCommandCounter.current});}
+        else if(operation.includes('iges')){try{const entities=[...shapes,...waterCad.components.filter(c=>c.geometry.length>1).map(c=>({id:'water-'+c.id,type:'polyline' as const,points:c.geometry.map(p=>({x:p.x,y:p.y})),layer:'WATER_NETWORK'}))];downloadWaterFile('rayanaqua-drawing.igs',exportIgesWireframe(entities),'application/iges');setMessage('Exported planar IGES wireframe geometry. 3D solids, surfaces, elevations and unit metadata are not represented by this lightweight exporter.');}catch(error){setMessage(error instanceof Error?error.message:'IGES export failed.');}}
         else if(operation.includes('dxf'))downloadDxf();
         else if(operation.includes('step')){setWorkspace('3D Modeling');setRibbonTab('3D Tools');setView('3d');setOcctCommandRequest({name:'export-step',token:++occtCommandCounter.current});}
          else if(operation.includes('stl')){setWorkspace('3D Modeling');setRibbonTab('3D Tools');setView('3d');setOcctCommandRequest({name:'export-stl',token:++occtCommandCounter.current});}
@@ -2818,8 +2650,8 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         catch (error) { setMessage(error instanceof Error ? error.message : 'Isometric export failed.'); }
         break;
       case 'export-boq': downloadWaterBoq(); break;
-      case 'clash-check': setRibbonTab('Aqua'); runPipeClashCheck(); break;
-      case 'drawing-audit': setRibbonTab('Manage'); runEngineeringAudit(); break;
+      case 'clash-check': if(view==='3d'){setRibbonTab('3D Modeling');setOcctCommandRequest({name:'interfere',token:++occtCommandCounter.current});setMessage('Checking the two loaded OCCT B-rep operands for common volume.');}else{setRibbonTab('Analyze');setOcctCommandRequest({name:'clash',token:++occtCommandCounter.current});setMessage('Running 2D clash detection inside the OCCT drawing engine.');} break;
+      case 'drawing-audit': setRibbonTab('Manage'); setView('2d'); setOcctCommandRequest({name:'audit',token:++occtCommandCounter.current}); setMessage('Running the OCCT drawing audit against geometry, layers, annotations and constraints.'); break;
       case 'open-modify': {
         setRibbonTab('Home');
         const operation = toolLabel.trim().toUpperCase();
@@ -3053,7 +2885,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
           else try{const migrated=deleteLayerWithMigration(drafting.layers,shapes,source,target);setDrafting(current=>({...current,layers:migrated.layers,annotations:current.annotations.map(item=>item.layer===source?{...item,layer:target}:item)}));setShapes(migrated.entities as Shape[]);if(layer===source)setLayer(target);setMessage('Deleted '+source+' after migrating drawing entities and annotations to '+target+'.');}catch(error){setMessage(error instanceof Error?error.message:'Layer migration failed.');}
         } else {
           setRibbonTab('Manage');
-          setMessage((toolLabel||'Layer and drawing management')+' controls opened. Select a layer or use the Manage panel to apply the operation.');
+          setMessage((toolLabel||'Layer management')+' has no exact OCCT document operation registered. No unrelated layer action was substituted.');
         }
         break;
       }
@@ -3073,15 +2905,38 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
           const component=waterCad.components.find(item=>item.id===selectedWaterId);
           if(!component)setMessage('Port Definition: select a water-network component first.');
           else{const diameter=Number(component.properties.nominalDiameterMm)||undefined;const ports=component.geometry.length>1?[{id:component.id+'-in',point:component.geometry[0],role:'inlet' as const,diameterMm:diameter},{id:component.id+'-out',point:component.geometry[component.geometry.length-1],role:'outlet' as const,diameterMm:diameter}]:[{id:component.id+'-node',point:component.geometry[0],role:'node' as const,diameterMm:diameter}];setWaterCad(current=>({...current,components:current.components.map(item=>item.id===component.id?{...item,customPorts:ports}:item)}));setMessage('Defined '+ports.length+' explicit connection port(s) on '+component.properties.tag+'. Port coordinates persist with the water model.');}
-        } else setMessage('Project specification editor opened. Use the pipe/component catalogue editor to add sourced entries; unverified manufacturer data is not marked verified automatically.');
+        } else setMessage((toolLabel||'Water-network command')+' has no dedicated engineering operation registered. No placeholder editor was opened.');
         break;
       }
       case 'open-view': {
         const operation = toolLabel.trim().toLowerCase();
-        const primitive = operation.match(/\\b(box|cube|cylinder|sphere|cone|torus|ellipsoid)\\b/);
+        const native3DCommand:Record<string,string>={
+          'smooth mesh':'smooth-mesh','refine mesh':'refine-mesh','crease':'crease','convert mesh':'convert-mesh',
+          'base flange':'base-flange','edge flange':'edge-flange','bend':'sheet-metal-bend','unfold':'unfold','flat pattern':'flat-pattern',
+          'insert component':'insert-component','mate':'mate','explode view':'explode-view','motion study':'motion-study','bom':'bom',
+        };
+        if(native3DCommand[operation]){
+          setRibbonTab('3D Modeling');setView('3d');
+          setOcctCommandRequest({name:native3DCommand[operation],token:++occtCommandCounter.current});
+          setMessage('Running '+toolLabel+' through the active OpenCascade workbench.');
+          return;
+        }
+        const standardView = operation.match(/^(top|bottom|front|back|left|right|isometric)(?: view)?$/);
+        if(standardView){
+          setRibbonTab('3D Modeling');setView('3d');
+          setOcctCommandRequest({name:'view-'+standardView[1],token:++occtCommandCounter.current});
+          return;
+        }
+        if(operation==='zoom extents'||operation==='zoom all'){
+          setRibbonTab('3D Modeling');setView('3d');
+          setOcctCommandRequest({name:'zoom-extents',token:++occtCommandCounter.current});
+          setMessage('Fitted the active OCCT model while preserving the current camera direction.');
+          return;
+        }
+        const primitive = operation.match(/\b(box|cube|cylinder|sphere|cone|torus|ellipsoid|pyramid|wedge)\b/);
         if (primitive) {
           const name=primitive[1]==='cube'?'box':primitive[1];
-          if(['box','cylinder','sphere','cone','torus','ellipsoid'].includes(name)) {
+          if(['box','cylinder','sphere','cone','torus','ellipsoid','pyramid','wedge'].includes(name)) {
             setRibbonTab('3D Modeling'); setView('3d');
             setOcctCommandRequest({name,token:++occtCommandCounter.current});
             setMessage('Creating '+name+' with the OpenCascade B-rep kernel. The model will be saved into this project drawing state.');
@@ -3093,12 +2948,18 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
           setRibbonTab('3D Modeling'); setView('3d');
           setOcctCommandRequest({name:operation.includes('union')?'fuse':operation.includes('subtract')?'cut':'common',token:++occtCommandCounter.current});
           setMessage('Running the requested OpenCascade boolean operation on the loaded operand solids.');
-        } else if (/orbit|extrude|revolve|sweep|loft|solid|surface|mesh|slice|interfere|clean|separate|shell|fillet|chamfer|hole|thread|rib|draft|pattern|mirror feature|direct edit|section|flatshot|3d/.test(operation)) {
+        } else if (['extrude','revolve','3d move','3d rotate','3d scale','3d mirror','3d align','section plane','live section','generate section','interfere','interference check','repair','clean','flatshot','insert component','bom','fillet edge','chamfer edge','shell','offset','thicken','draft','loft','sweep','pipe','linear pattern','circular pattern','planar surface','convert to solid','knit','stitch','hole wizard','hole','defeature','delete faces','reverse solid','reverse','simplify','heal','repair','remove degenerate edges','variable fillet','chamfer by angle','presspull','extrude faces','taper faces','offset faces','copy faces','3d array','patch','network','blend surface','helix','thread','mate'].some(command=>operation===command||operation.startsWith(command+' '))) {
+          const command=operation.includes('extrude')?'extrude':operation.includes('revolve')?'revolve':operation.includes('move')?'translate':operation.includes('rotate')?'rotate':operation.includes('scale')?'scale':operation.includes('mirror')?'mirror':operation.includes('align')?'align':operation.includes('section')?'section':operation.includes('interfere')?'interfere':operation.includes('interference')?'interfere':operation.includes('flatshot')?'flatshot':operation.includes('insert component')?'insert-component':operation==='bom'?'bom':operation.includes('variable fillet')?'variable-fillet':operation.includes('fillet')?'fillet':operation.includes('chamfer')&&operation.includes('angle')?'chamfer-angle':operation.includes('chamfer')?'chamfer':operation.includes('helix')?'helix':operation.includes('thread')?'thread':operation.includes('mate')?'mate':operation.includes('copy faces')?'copy-faces':operation.includes('presspull')||operation.includes('extrude faces')?'extrude':operation.includes('taper faces')?'draft':operation.includes('offset faces')?'offset':operation.includes('shell')?'shell':operation.includes('offset')?'offset':operation.includes('thicken')?'thicken':operation.includes('draft')?'draft':operation.includes('3d array')?'linear-pattern':operation.includes('patch')?'patch':operation.includes('network')||operation.includes('blend surface')?'loft':operation.includes('defeature')||operation.includes('delete faces')?'defeature':operation.includes('remove degenerate')?'remove-degenerate-edges':operation.includes('reverse')?'reverse':operation.includes('simplify')||operation.includes('clean')?'simplify':operation.includes('heal')||operation.includes('repair')?'heal':operation.includes('loft')?'loft':operation.includes('sweep')||operation.includes('pipe')?'sweep':operation.includes('linear pattern')?'linear-pattern':operation.includes('circular pattern')?'circular-pattern':operation.includes('planar surface')?'planar-surface':operation.includes('convert to solid')?'convert-solid':operation.includes('hole')?'hole':'sew';
           setRibbonTab('3D Modeling'); setView('3d');
-          setMessage((toolLabel || '3D modelling') + ' opened in the OCCT-backed 3D workspace. Choose a supported operation there.');
+          setOcctCommandRequest({name:command,token:++occtCommandCounter.current});
+          setMessage('Running '+toolLabel+' with the OpenCascade B-rep feature engine.');
+        } else if (/orbit|sweep|loft|solid|surface|mesh|slice|separate|shell|fillet|chamfer|hole|thread|rib|draft|pattern|mirror feature|direct edit|3d/.test(operation)) {
+          setRibbonTab('3D Modeling'); setView('3d');
+          setMessage((toolLabel || '3D modelling command') + ' has no executable OCCT feature handler. No substitute operation was run.');
         } else {
-          setRibbonTab('View');
-          setMessage((toolLabel || 'View') + ' controls opened.');
+          setRibbonTab('3D Modeling');
+          setView('3d');
+          setMessage((toolLabel || 'View command') + ' has no native OCCT view handler yet. No legacy canvas or substitute operation was invoked.');
         }
         break;
       }
@@ -3119,7 +2980,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
           setMessage('Preparing the active engineering sheet for print / Save as PDF.');
           exportSheetSvg(true);
         } else {
-          setMessage((toolLabel||'Drawing output')+' tools opened. Choose a configured sheet, export format or engineering report in Output.');
+          setMessage((toolLabel||'Drawing output')+' has no native OCCT export handler yet. No placeholder file or legacy export was generated.');
         }
         break;
       }
@@ -3153,7 +3014,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
           setMessage('Insert workspace active. Choose an engineering object from the block library, then click the drawing to place it.');
           break;
         }
-        setMessage((toolLabel||'Insert')+' opened in the Insert workspace. Use the available project block library, drawing sheets, GIS draft and terrain import controls.');
+        setMessage((toolLabel||'Insert command')+' has no exact native OCCT insertion handler. No unrelated insert action was substituted.');
         break;
       }
     }
@@ -3233,13 +3094,37 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
   return (
     <>
       <div className="aquacad-v3-shell-frame" style={{ width: '100%', height: '78vh', minHeight: 640, maxHeight: '1000px', overflow: 'hidden', border: '1px solid #415062', borderRadius: 4, position: 'relative' }}>
-        <iframe ref={v3FrameRef} title="AquaCAD Workspace Shell V3" src="/aquacad-workspace-shell-v3.html" style={{ width: '100%', height: '100%', display: 'block', border: 0 }} onLoad={() => {
+        <iframe ref={v3FrameRef} title="AquaCAD Unified Workspace" src="/aquacad-workspace-shell-v3.html?engine=occt" style={{ width: '100%', height: '100%', display: 'block', border: 0 }} onLoad={() => {
           const frame = v3FrameRef.current;
           const doc = frame?.contentDocument;
-          if (doc) {
-            setShellViewportElement(doc.getElementById('vp'));
-          }
-          frame?.contentWindow?.postMessage({ type: 'AQUACAD_ENGINE_STATUS', message: message || 'Project CAD engine connected.' }, window.location.origin);
+          if (doc) setShellViewportElement(doc.getElementById('vp'));
+          const target = frame?.contentWindow;
+          if (!target) return;
+          // Do not rely solely on the shell's READY postMessage: an iframe can
+          // finish loading before the host listener is attached. Re-send the
+          // authoritative project snapshot from onLoad so the viewport never
+          // remains an empty shell after a missed handshake.
+          const waterShapes = (waterCad.components || []).map(component => ({
+            id: 'water-' + component.id,
+            type: 'polyline',
+            points: (component.geometry || []).map(point => ({ x: point.x, y: point.y })),
+            layer: 'Water Network',
+          }));
+          target.postMessage({ type: 'AQUACAD_OCCT_MODE' }, window.location.origin);
+          target.postMessage({
+            type: 'AQUACAD_ENGINE_SYNC',
+            shapes: [...shapes, ...waterShapes],
+            selectedIds: selectedWaterId ? [...selectedShapeIds, 'water-' + selectedWaterId] : selectedShapeIds,
+            currentLayer: layer,
+            projectName: projectName || 'Project Drawing',
+            projectId,
+            commandCount: ALL_CAD_TOOL_REGISTRY.length,
+            cadCommands: AQUACAD_COMMANDS.map(({id,label,aliases,description})=>({id,label,aliases,description})),
+            blocks: ENGINEERING_BLOCK_LIBRARY.map(block=>({name:block.name,category:block.category,description:block.description})),
+            settings: { OSNAP: snapEnabled, GRID: gridVisible, SNAP: gridSnapEnabled, ORTHO: orthoEnabled, POLAR: polarEnabled, ISO: isometricEnabled, ANNO: annotationsVisible, LWT: showLineweights },
+            layers: [...drafting.layers.map(item => ({ name: item.name, color: item.color, visible: item.visible, locked: item.locked })), { name: 'Water Network', color: '#38a6a0', visible: true, locked: false }],
+          }, window.location.origin);
+          target.postMessage({ type: 'AQUACAD_ENGINE_STATUS', message: message || 'Project CAD engine connected.' }, window.location.origin);
         }} />
         
         {cadEngineMode === 'occt' && shellViewportElement && createPortal(
@@ -3249,6 +3134,22 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
             initialDocumentStore={occtDocumentStoreRef.current??initialData?.occtDocumentStore}
             onShapesChange={setShapes}
             onSave={handleOcctSave}
+            onCanvasPoint={(point) => {
+              if (!activeWaterTool) return false;
+              if (activeWaterTool === 'pipe') {
+                const last = waterDraft[waterDraft.length - 1];
+                if (last && Math.hypot(point.x - last.x, point.y - last.y) < 0.01) {
+                  setMessage('Route vertex is too close to the previous point. Choose a distinct point.');
+                  return true;
+                }
+                const next = [...waterDraft, { x: point.x, y: point.y }];
+                setWaterDraft(next);
+                setMessage(next.length === 1 ? 'Pipe route started. Click additional route vertices, then choose Finish pipe route.' : next.length + ' route points set. Continue drawing or finish the route.');
+                return true;
+              }
+              commitWaterPlacement(activeWaterTool, [{ x: point.x, y: point.y }]);
+              return true;
+            }}
           />,
           shellViewportElement
         )}
@@ -3261,7 +3162,9 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
             }} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '7px 10px', border: 0, borderRadius: 3, background: 'transparent', color: 'inherit', cursor: 'pointer', font: 'inherit' }}>{label}</button>)}
           </div>
         </div>}
-        {view === '3d' && engineViewport.width > 0 && <div className="aquacad-3d-engine-viewport" data-aquacad-3d-viewport="true" ref={hostRef} style={{ position: 'absolute', left: engineViewport.left, top: engineViewport.top, width: engineViewport.width, height: Math.max(0, engineViewport.height - 90), zIndex: 4, pointerEvents: 'auto', overflow: 'hidden', borderRadius: 4, background: '#edf3f1' }} />}
+        {view === '3d' && engineViewport.width > 0 && <div className="aquacad-3d-engine-viewport" data-aquacad-3d-viewport="true" ref={hostRef} style={{ position: 'absolute', left: engineViewport.left, top: engineViewport.top, width: engineViewport.width, height: Math.max(0, engineViewport.height - 90), zIndex: 4, pointerEvents: 'auto', overflow: 'auto', borderRadius: 4, background: '#edf3f1' }}>
+          <OcctKernelWorkbench initialModels={occtStepModels} onModelsChange={setOcctStepModels} commandRequest={occtCommandRequest} onCommandHandled={token=>setOcctCommandRequest(current=>current?.token===token?null:current)} waterCad={waterCad}/>
+        </div>}
       </div>
     </>
   );

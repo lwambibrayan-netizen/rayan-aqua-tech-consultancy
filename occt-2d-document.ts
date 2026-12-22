@@ -16,12 +16,18 @@ export type OcctDocumentEntity = Readonly<{
   bulges?: readonly number[];
   ellipse?: Readonly<{center:OcctDocumentPoint;majorRadius:number;minorRadius:number;rotationRad:number}>;
   hatch?: Readonly<{pattern:'ANSI31'|'ANSI32'|'ANSI33'|'SOLID';scale:number;angle:number}>;
+  region?: boolean;
+  wipeout?: boolean;
+  controlPoints?: readonly OcctDocumentPoint[];
+  widthMm?: number;
+  groupId?: string;
+  construction?: boolean;
   nativeRecord?: CadNativeDxfRecord;
   nativeFingerprint?: string;
   blockDefinitionId?: string; blockInstanceId?: string; blockName?: string;
   layer: string;
   closed?: boolean;
-  annotation?: Readonly<{kind:'text'|'dimension'|'leader';text:string;height:number;rotation?:number}>;
+  annotation?: Readonly<{kind:'text'|'dimension'|'leader';text:string;height:number;rotation?:number;associativeRefs?:readonly [string,string];associativeIndices?:readonly [number,number];associationOffset?:OcctDocumentPoint;textOverride?:boolean}>;
 }>;
 export type Occt2DDocument = Readonly<{
   schemaVersion: 1;
@@ -35,12 +41,14 @@ export type Occt2DDocumentStore = Readonly<{
   blocks?: Readonly<Record<string, readonly OcctDocumentEntity[]>>;
   services?: CadDocumentServices;
   parity?: OcctCadParityData;
+  settings?: Readonly<Record<string,string|number|boolean>>;
 }>;
 
 function copyEntities(entities: readonly OcctDocumentEntity[]): OcctDocumentEntity[] {
   return entities.map(entity => ({
     ...entity,
     points: entity.points.map(point => ({ x: point.x, y: point.y })),
+    ...(entity.controlPoints?{controlPoints:entity.controlPoints.map(point=>({x:point.x,y:point.y}))}:{}),
     ...(entity.bulges ? { bulges: [...entity.bulges] } : {}),
     ...(entity.ellipse ? { ellipse: { ...entity.ellipse, center: { ...entity.ellipse.center } } } : {}),
     ...(entity.hatch ? { hatch: { ...entity.hatch } } : {}),

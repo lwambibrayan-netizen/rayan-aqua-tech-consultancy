@@ -64,6 +64,15 @@ function RefitMap({ features, rasterLayers = [] }: { features: Feature[]; raster
   }, [features, rasterLayers, map]);
   return null;
 }
+function compactTerrainResults(results:any):any{
+ if(!results)return null;
+ return {operation:results.operation,generatedAt:results.generatedAt,dem:results.dem,
+  routes:Array.isArray(results.routes)?results.routes.map((route:any)=>({id:route.id,name:route.name,profile_result:{
+   length_m:route.profile_result?.length_m,minimum_elevation_m:route.profile_result?.minimum_elevation_m,
+   maximum_elevation_m:route.profile_result?.maximum_elevation_m,total_ascent_m:route.profile_result?.total_ascent_m,
+   total_descent_m:route.profile_result?.total_descent_m,maximum_uphill_grade_percent:route.profile_result?.maximum_uphill_grade_percent,
+   profile:Array.isArray(route.profile_result?.profile)?route.profile_result.profile.map((point:any)=>({chainage_m:point.chainage_m,elevation_m:point.elevation_m})):[]}})):[]};
+}
 function makeFeature(name: string, category: string, type: Feature['type'], coordinates: any): Feature {
   return { id: crypto.randomUUID(), name, category, type, coordinates };
 }
@@ -167,9 +176,9 @@ async function findLeastCostRoute(start: number[], end: number[], obstacles: Fea
   return {coordinates:path,cost:dist[target],length_m:path.slice(1).reduce((sum,p,i)=>sum+Math.hypot((p[0]-path[i][0])*111320*latScale,(p[1]-path[i][1])*111320),0),maxSlope_percent:maxSlope};
 }
 
-export default function GisEnginePanel({ projectId, projectTitle, initialData, hydraulicNetwork, hydraulicSimulation, onSave, onSendToEpanet }: {
-  projectId: string; projectTitle?: string; initialData?: any; hydraulicNetwork?: any; hydraulicSimulation?: any;
-  onSave: (data: any) => void | Promise<void>; onSendToEpanet?: (features: any[], metadata?: any) => void;
+export default function GisEnginePanel({ projectId, projectTitle, initialData, hydraulicNetwork, hydraulicSimulation, hydraulicVersion = 0, onSave, onSendToEpanet, onTerrainResultsChange }: {
+  projectId: string; projectTitle?: string; initialData?: any; hydraulicNetwork?: any; hydraulicSimulation?: any; hydraulicVersion?: number;
+  onSave: (data: any) => void | Promise<void>; onSendToEpanet?: (features: any[], metadata?: any) => void; onTerrainResultsChange?: (results:any)=>void;
 }) {
   const [features, setFeatures] = useState<Feature[]>([]);
   const [rasterLayers, setRasterLayers] = useState<any[]>([]);
@@ -181,6 +190,13 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
   const [draftsLoaded, setDraftsLoaded] = useState(false);
   const migratedLegacyProject = useRef('');
   const lastSavedDataRef = useRef('');
+  const pendingImportedFeaturesRef = useRef<Feature[]>([]);
+  const pendingImportProjectRef = useRef(projectId);
+  if(pendingImportProjectRef.current!==projectId){pendingImportedFeaturesRef.current=[];pendingImportProjectRef.current=projectId;}
+  function appendImportedFeatures(imported:Feature[]){
+    if(!draftsLoaded)pendingImportedFeaturesRef.current.push(...imported);
+    setFeatures(rows=>[...rows,...imported]);
+  }
   const [mode, setMode] = useState('select');
   const [category, setCategory] = useState('Water source');
   const [name, setName] = useState('');
@@ -196,7 +212,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
   const [wfsBusy, setWfsBusy] = useState(false);
   const [elevationBusy, setElevationBusy] = useState(false);
   const [terrainBusy, setTerrainBusy] = useState(false);
-  const [terrainResults, setTerrainResults] = useState<any>(null);
+  const [terrainResults, setTerrainResults] = useState<any>(initialData?.terrainResults??null);
   const [savedTerrainOutputs, setSavedTerrainOutputs] = useState<any[]>([]);
   const [terrainOutputsAvailable, setTerrainOutputsAvailable] = useState(false);
   const [terrainServiceStatus, setTerrainServiceStatus] = useState<any>(null);
@@ -261,23 +277,25 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
       const localOnlyRows = localRows.filter(row => row.draftId.startsWith('local-')).map(row => ({ ...row, localOnly: true }));
       const rows = [...recoveredCloudRows, ...localOnlyRows].sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
       setDrafts(rows);
-      setDraftsLoaded(true);
       if (rows.length) {
         const latest = rows[0];
         const latestData = await loadCloudDraftData(latest);
         setActiveDraftId(latest.draftId);
         setFeatures(fromGeoJSON(latestData));
         setRasterLayers(Array.isArray(latestData?.rasterLayers) ? latestData.rasterLayers : []);
+        setTerrainResults(latestData?.terrainResults??null);onTerrainResultsChange?.(latestData?.terrainResults??null);
         setDraftMetadata(latestData?.epanetMetadata || null);
         lastSavedDataRef.current = JSON.stringify(latestData);
         setMessage((latest.localOnly ? 'Opened device-only GIS draft: ' : latest.localBackup ? 'Recovered a newer device backup: ' : 'Opened most recently saved GIS draft: ') + latest.name);
       } else if (initialData) {
         setFeatures(fromGeoJSON(initialData));
         setRasterLayers(Array.isArray(initialData?.rasterLayers) ? initialData.rasterLayers : []);
+        setTerrainResults(initialData?.terrainResults??null);onTerrainResultsChange?.(initialData?.terrainResults??null);
       } else {
         setFeatures([]);
         setRasterLayers([]);
       }
+      setDraftsLoaded(true);
     }).catch(async error => {
       if (cancelled) return;
       try {
@@ -289,6 +307,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
           setActiveDraftId(latest.draftId);
           setFeatures(fromGeoJSON(latest.data));
           setRasterLayers(Array.isArray(latest.data?.rasterLayers) ? latest.data.rasterLayers : []);
+          setTerrainResults(latest.data?.terrainResults??null);onTerrainResultsChange?.(latest.data?.terrainResults??null);
           setDraftMetadata(latest.data?.epanetMetadata || null);
           lastSavedDataRef.current = JSON.stringify(latest.data);
           setMessage('Restored a local GIS backup because cloud drafts could not be reached: ' + latest.name + '.');
@@ -348,7 +367,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
         setMessage('QGIS WFS connection is working, but this published layer currently contains zero features. Add or publish data to the QGIS project before importing.');
         return;
       }
-      setFeatures(rows => [...rows, ...imported]);
+      appendImportedFeatures(imported);
       setMessage('Imported ' + imported.length + ' feature(s) from the real QGIS Server WFS layer: ' + selectedWfsLayer + '. Save the active GIS draft to retain them.');
     } catch (error) {
       setMessage(error instanceof Error ? 'QGIS WFS import failed: ' + error.message : 'QGIS WFS import failed.');
@@ -387,7 +406,8 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
     try {
       const response = await api.post('/api/projects/' + projectId + '/gis-terrain/' + operation, payload);
       const result = response.data as any;
-      setTerrainResults({ operation, ...result, generatedAt: new Date().toISOString() });
+      const completeResult={ operation, ...result, generatedAt: new Date().toISOString() };
+      setTerrainResults(completeResult);onTerrainResultsChange?.(completeResult);
       if (result.contours?.features?.length) setFeatures(rows => [...rows, ...fromGeoJSON(result.contours)]);
       setMessage('PyQGIS processing completed using ' + (result.dem?.source || 'terrain service') + '. Verify terrain resolution and survey data before design use.');
       await refreshSavedTerrainOutputs();
@@ -558,15 +578,19 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
       const collection = { type: 'FeatureCollection', features: merged.map(featureToGeoJSON) };
       const epanetMetadata = { settings: hydraulicNetwork.settings, inpExtras: hydraulicNetwork.inpExtras };
       setDraftMetadata(epanetMetadata);
-      void onSave({ format: 'GeoJSON', crs: 'OGC:CRS84 (longitude, latitude)', featureCollection: collection, epanetMetadata, savedAt: new Date().toISOString(), synchronizedFromEpanet: true });
+      void onSave({ format: 'GeoJSON', crs: 'OGC:CRS84 (longitude, latitude)', featureCollection: collection, epanetMetadata, syncBaseHydraulicVersion: hydraulicVersion, savedAt: new Date().toISOString(), synchronizedFromEpanet: true });
     }
   }
 
   useEffect(() => {
+    // Wait until the saved GIS draft has loaded before merging EPANET edits;
+    // otherwise an empty initial feature list can overwrite unrelated layers.
+    if (!draftsLoaded) return;
     if (hydraulicNetwork?.geo?.nodes && Object.keys(hydraulicNetwork.geo.nodes).length) syncFromEpanet(true);
-  }, [hydraulicNetwork]);
+  }, [hydraulicNetwork, draftsLoaded]);
 
   async function sendToEpanet() {
+    if(!draftsLoaded||pendingImportedFeaturesRef.current.length){setMessage('Wait for saved GIS draft loading and imported-feature synchronization to finish before opening EPANET.');return;}
     const collection = { type: 'FeatureCollection', features: features.map(featureToGeoJSON) };
     if (!collection.features.length) { setMessage('This GIS draft has no features to transfer.'); return; }
     if (!onSendToEpanet) { setMessage('EPANET transfer is unavailable in this workspace.'); return; }
@@ -574,11 +598,14 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
     try {
       const data = draftData();
       const metadata = data.epanetMetadata;
-      const savePromise = onSave({ ...data, featureCollection: collection });
-      onSendToEpanet(collection.features, metadata);
-      await savePromise;
+      // Persist the exact feature collection before asking the parent workspace
+      // to open/convert it in EPANET. Dispatching both concurrently allowed the
+      // EPANET pane to read the previous saved draft during a slow cloud write.
+      await onSave({ ...data, featureCollection: collection });
+      await Promise.resolve(onSendToEpanet(collection.features, metadata));
+      setMessage('GIS draft saved. The saved feature collection has been sent to EPANET.');
     } catch (error) {
-      setMessage('EPANET opened, but the GIS backup save failed: '+(error instanceof Error ? error.message : 'unknown save error')+'.');
+      setMessage('GIS draft save or EPANET transfer failed: '+(error instanceof Error ? error.message : 'unknown error')+'. The saved GIS draft remains available for retry.');
     } finally { setDraftBusy(false); }
   }
 
@@ -675,7 +702,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
           if (!imported.length) throw new Error('No supported vector features were found in this dataset.');
           const sourceCrs = (response.data.sourceCrs || []).join('; ');
           const tagged = imported.map(feature => ({ ...feature, properties: { ...feature.properties, source_crs: sourceCrs || 'dataset CRS' } }));
-          setFeatures(rows => [...rows, ...tagged]);
+          appendImportedFeatures(tagged);
           setMessage('Imported and plotted ' + tagged.length + ' vector feature(s) from ' + file.name + '. Attributes and source layers were retained; coordinates are now WGS 84. Save the active GIS draft.');
         } else throw new Error('PyQGIS returned an unrecognised GIS import response.');
         return;
@@ -797,7 +824,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
     setMessage('Exported GIS features and attributes as KMZ in WGS 84.');
   }
   function draftData() {
-    return { format: 'GeoJSON', crs: 'OGC:CRS84 (longitude, latitude)', featureCollection: { type: 'FeatureCollection', features: features.map(featureToGeoJSON) }, rasterLayers, epanetMetadata: draftMetadata || (hydraulicNetwork ? { settings: hydraulicNetwork.settings, inpExtras: hydraulicNetwork.inpExtras } : undefined), savedAt: new Date().toISOString() };
+    return { format: 'GeoJSON', crs: 'OGC:CRS84 (longitude, latitude)', featureCollection: { type: 'FeatureCollection', features: features.map(featureToGeoJSON) }, rasterLayers, terrainResults:compactTerrainResults(terrainResults), epanetMetadata: draftMetadata || (hydraulicNetwork ? { settings: hydraulicNetwork.settings, inpExtras: hydraulicNetwork.inpExtras } : undefined), syncBaseHydraulicVersion: hydraulicVersion, savedAt: new Date().toISOString() };
   }
   async function loadCloudDraftData(draft: any) {
     if (draft.localOnly || draft.localBackup || draft.storageMode !== 'chunked') return draft.data;
@@ -913,6 +940,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
       setFeatures(fromGeoJSON(latestData));
       setRasterLayers(Array.isArray(latestData?.rasterLayers) ? latestData.rasterLayers : []);
       setDraftMetadata(latestData?.epanetMetadata || null);
+      setTerrainResults(latestData?.terrainResults??null);onTerrainResultsChange?.(latestData?.terrainResults??null);
       lastSavedDataRef.current = JSON.stringify(latestData);
       setSelectedId(''); setPendingLine([]); setPendingPolygon([]);
       setMessage(latest.localBackup ? 'Opened the newer local backup for: ' + latest.name : 'Opened saved draft: ' + latest.name);
@@ -965,6 +993,15 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
   }
   function removeSelected() { setFeatures(rows => rows.filter(f => f.id !== selectedId)); setSelectedId(''); setMessage('Selected feature removed.'); }
 
+  useEffect(()=>{
+    if(!draftsLoaded||!pendingImportedFeaturesRef.current.length)return;
+    const pending=pendingImportedFeaturesRef.current.splice(0);
+    setFeatures(rows=>{
+      const existing=new Set(rows.map(feature=>feature.id));
+      return [...rows,...pending.filter(feature=>!existing.has(feature.id))];
+    });
+    setMessage('GIS import preserved after saved-draft loading completed. The imported features are now part of the active working layer.');
+  },[draftsLoaded]);
   useEffect(() => {
     if (!draftsLoaded || !activeDraftId) return;
     const data = draftData();
@@ -1010,7 +1047,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
       </>}
       {gisRibbonTab==="Terrain"&&<div className="gis-ribbon-group"><div className="gis-ribbon-actions"><button onClick={()=>setGisRibbonPanel("terrain")}><b>⛰</b>Elevation</button><button onClick={()=>setGisRibbonPanel("terrain")}><b>≋</b>Contours</button><button onClick={()=>setGisRibbonPanel("terrain")}><b>⌁</b>Pipeline ground profile</button><button onClick={()=>setGisRibbonPanel("terrain")}><b>⇄</b>Route alternatives</button></div><div className="gis-ribbon-caption">Terrain analysis</div></div>}
       {gisRibbonTab==="PyQGIS"&&<div className="gis-ribbon-group"><div className="gis-ribbon-actions"><button onClick={()=>setGisRibbonPanel("services")}><b>◉</b>QGIS services</button><button onClick={()=>setGisRibbonPanel("terrain")}><b>⚙</b>Processing</button><button onClick={()=>setGisRibbonPanel("services")}><b>⇩</b>WMS / WFS</button></div><div className="gis-ribbon-caption">PyQGIS tools</div></div>}
-      {gisRibbonTab==="EPANET"&&<div className="gis-ribbon-group"><div className="gis-ribbon-actions"><button onClick={()=>setGisRibbonPanel("simulation")}><b>◉</b>Result overlays</button><button onClick={()=>syncFromEpanet()} disabled={!hydraulicNetwork?.geo?.nodes}><b>↻</b>Sync EPANET</button><button onClick={sendToEpanet} disabled={!features.length||draftBusy}><b>⇢</b>Open EPANET</button></div><div className="gis-ribbon-caption">Hydraulic integration</div></div>}
+      {gisRibbonTab==="EPANET"&&<div className="gis-ribbon-group"><div className="gis-ribbon-actions"><button onClick={()=>setGisRibbonPanel("simulation")}><b>◉</b>Result overlays</button><button onClick={()=>syncFromEpanet()} disabled={!hydraulicNetwork?.geo?.nodes}><b>↻</b>Sync EPANET</button><button onClick={sendToEpanet} disabled={!draftsLoaded||pendingImportedFeaturesRef.current.length>0||!features.length||draftBusy}><b>⇢</b>Open EPANET</button></div><div className="gis-ribbon-caption">Hydraulic integration</div></div>}
       </div>
       {gisRibbonPanel&&<div className="gis-ribbon-popup"><div className="gis-ribbon-popup-head"><span>{{drafts:"Saved GIS drafts",layers:"Layer visibility",contours:"Contour layer controls",import:"Import and export",terrain:"Terrain processing",services:"QGIS Server / OGC services",simulation:"EPANET result overlays"}[gisRibbonPanel]}</span><button type="button" aria-label="Close panel" title="Close and return to map" onClick={()=>setGisRibbonPanel("")}>×</button></div>
       {gisRibbonPanel==="drafts"&&<div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}><input className="gis-input" value={draftNameInput} onChange={e=>setDraftNameInput(e.target.value)} aria-label="GIS draft name"/><button className="secondary-button" onClick={()=>void createDraft(false)} disabled={draftBusy}>+ New blank draft</button><button className="secondary-button" onClick={()=>void createDraft(true)} disabled={draftBusy||!features.length}>Save as new draft</button><button className="primary-button" onClick={save} disabled={draftBusy}>Save active draft</button>{drafts.map(d=><button key={d.draftId} className="secondary-button" onClick={()=>void openDraft(d)} disabled={draftBusy||d.draftId===activeDraftId}>Open {d.name}{d.localOnly ? ' · This device' : d.localBackup ? ' · Local backup' : ''}</button>)}</div>}
@@ -1139,7 +1176,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
         <div className="gis-tool-group">
           <button className="secondary-button" onClick={() => void applyTerrainElevation()} disabled={elevationBusy || !features.some(feature => feature.type === 'Point')}><Mountain size={15}/>{elevationBusy ? 'Sampling elevations…' : 'Fetch terrain elevations'}</button>
           <button className="secondary-button" onClick={() => syncFromEpanet()} disabled={!hydraulicNetwork?.geo?.nodes}>Synchronize from EPANET</button>
-          <button className="primary-button" onClick={sendToEpanet} disabled={!features.length || draftBusy}>{draftBusy ? "Opening EPANET…" : "Save and open EPANET"}</button>
+          <button className="primary-button" onClick={sendToEpanet} disabled={!draftsLoaded||pendingImportedFeaturesRef.current.length>0||!features.length||draftBusy}>{draftBusy ? "Opening EPANET…" : "Save and open EPANET"}</button>
         </div>
         <div className="gis-tool-group">
           <button className={mode === 'select' ? 'gis-tool active' : 'gis-tool'} onClick={() => setMode('select')}><MousePointer2 size={16}/> Select</button>

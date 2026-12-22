@@ -40,6 +40,38 @@ jobs:
       - name: Build production bundle
         run: npm run build
 
+  project-team-db-integration:
+    name: Project team migration integration (ephemeral PostgreSQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: rayan_aqua_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d rayan_aqua_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Apply base schema and project team migration, then verify permissions
+        env:
+          PGHOST: localhost
+          PGPORT: "5432"
+          PGUSER: postgres
+          PGPASSWORD: postgres
+          PGDATABASE: rayan_aqua_test
+        run: bash scripts/test-project-team-migration.sh
+
   browser-e2e:
     name: Browser workflow and PyQGIS smoke tests
     runs-on: ubuntu-latest

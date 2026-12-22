@@ -26,6 +26,16 @@ describe('AquaCAD staged command interpreter', () => {
     expect(resolveAquaCadCommand('RECOVERY')).toMatchObject({id:'recovery'});
     expect(resolveAquaCadCommand('ATTDEF')).toMatchObject({id:'attdef'});
     expect(resolveAquaCadCommand('ATTEDIT')).toMatchObject({id:'attedit'});
+    expect(resolveAquaCadCommand('REVCLOUD')).toMatchObject({id:'revisioncloud'});
+    expect(resolveAquaCadCommand('MLINE')).toMatchObject({id:'multiline'});
+    expect(resolveAquaCadCommand('SLOT')).toMatchObject({id:'slot'});
+    expect(resolveAquaCadCommand('DO')).toMatchObject({id:'donut'});
+    expect(resolveAquaCadCommand('CIRCLE-TTR')).toMatchObject({id:'circle-ttr'});
+    expect(resolveAquaCadCommand('CIRCLE-TTT')).toMatchObject({id:'circle-ttt'});
+    expect(resolveAquaCadCommand('ELLIPSE-CENTER')).toMatchObject({id:'ellipse-center'});
+    expect(resolveAquaCadCommand('ELLIPSE-ARC')).toMatchObject({id:'ellipse-arc'});
+    expect(resolveAquaCadCommand('SPL-CV')).toMatchObject({id:'spline-cv'});
+    for(const alias of ['ARC-SCE','ARC-SCA','ARC-SCL','ARC-CSE','ARC-CSA','ARC-CSL','ARC-SEA','ARC-SER','ARC-SED']) expect(resolveAquaCadCommand(alias)).toBeTruthy();
     expect(resolveAquaCadCommand('not-a-command')).toBeNull();
   });
 
@@ -42,6 +52,66 @@ describe('AquaCAD staged command interpreter', () => {
       expect(advanceAquaCadCommand(session,'ENTER')).toMatchObject({status:'complete',commandId:name.toLowerCase()});
     }
   });
+  it('stages revision-cloud, multiline and slot input through the OCCT interpreter',()=>{
+    let cloud=beginAquaCadCommand('REVCLOUD');
+    let step=advanceAquaCadCommand(cloud,'0,0');
+    if(step.status!=='prompt')throw new Error('Expected revision cloud opposite-corner prompt');
+    expect(advanceAquaCadCommand(step.session,'20,10')).toMatchObject({status:'complete',commandId:'revisioncloud'});
+
+    let multiline=beginAquaCadCommand('MLINE');
+    step=advanceAquaCadCommand(multiline,'0,0');
+    if(step.status!=='prompt')throw new Error('Expected multiline end prompt');
+    step=advanceAquaCadCommand(step.session,'10,0');
+    if(step.status!=='prompt')throw new Error('Expected multiline spacing prompt');
+    step=advanceAquaCadCommand(step.session,'0.5');
+    if(step.status!=='prompt')throw new Error('Expected multiline count prompt');
+    expect(advanceAquaCadCommand(step.session,'3')).toMatchObject({status:'complete',commandId:'multiline'});
+
+    let slot=beginAquaCadCommand('SLOT');
+    step=advanceAquaCadCommand(slot,'0,0');
+    if(step.status!=='prompt')throw new Error('Expected slot second-centre prompt');
+    step=advanceAquaCadCommand(step.session,'10,0');
+    if(step.status!=='prompt')throw new Error('Expected slot width prompt');
+    expect(advanceAquaCadCommand(step.session,'2')).toMatchObject({status:'complete',commandId:'slot'});
+  });
+
+  it('completes the default three-point ARC prompt sequence',()=>{
+    let session=beginAquaCadCommand('ARC');
+    let result=advanceAquaCadCommand(session,'1,0');
+    expect(result.status).toBe('prompt');
+    if(result.status!=='prompt')throw new Error('Expected ARC through-point prompt.');
+    result=advanceAquaCadCommand(result.session,'0,1');
+    expect(result.status).toBe('prompt');
+    if(result.status!=='prompt')throw new Error('Expected ARC end-point prompt.');
+    expect(advanceAquaCadCommand(result.session,'-1,0')).toMatchObject({
+      status:'complete',commandId:'arc',values:{start:{x:1,y:0},through:{x:0,y:1},end:{x:-1,y:0}},
+    });
+  });
+
+  it('stages all supported arc construction variants through the OCCT command interpreter',()=>{
+    const scenarios=[
+      ['ARC-SCE',['1,0','0,0','0,1'],'arc-sce'],
+      ['ARC-SCA',['1,0','0,0','90'],'arc-sca'],
+      ['ARC-SCL',['1,0','0,0','1.57079632679'],'arc-scl'],
+      ['ARC-CSE',['0,0','1,0','0,1'],'arc-cse'],
+      ['ARC-CSA',['0,0','1,0','90'],'arc-csa'],
+      ['ARC-CSL',['0,0','1,0','1.57079632679'],'arc-csl'],
+      ['ARC-SEA',['1,0','0,1','90'],'arc-sea'],
+      ['ARC-SER',['1,0','0,1','1','0,0'],'arc-ser'],
+      ['ARC-SED',['1,0','0,1','1,1'],'arc-sed'],
+      ['CIRCLE-TTR',['-5,0','5,0','0,-5','0,5','1','1,1'],'circle-ttr'],
+      ['CIRCLE-TTT',['0,-5','0,5','-5,0','5,0','0,4','4,0','1,1'],'circle-ttt'],
+      ['SPL-CV',['0,0','1,1','2,0','FINISH'],'spline-cv'],
+      ['MLINE',['0,0','10,0','0.5','3'],'multiline'],
+    ] as const;
+    for(const [alias,values,commandId] of scenarios){
+      let session=beginAquaCadCommand(alias);
+      let result:ReturnType<typeof advanceAquaCadCommand>|null=null;
+      for(const value of values){result=advanceAquaCadCommand(session,value);if(result.status==='prompt')session=result.session;}
+      expect(result).toMatchObject({status:'complete',commandId});
+    }
+  });
+
   it('advances a line prompt through multiple vertices and finishes on Enter', () => {
     let session=beginAquaCadCommand('LINE');
     let result=advanceAquaCadCommand(session,'0,0');

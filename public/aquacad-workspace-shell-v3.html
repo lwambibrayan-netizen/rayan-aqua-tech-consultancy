@@ -2,6 +2,14 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Rayan aquaCAD — Workspace Shell</title>
+<script>
+  // Select the authoritative engine before any shell canvas handlers are
+  // registered. The V3 shell supplies controls; OCCT owns all model input.
+  if(new URLSearchParams(location.search).get('engine')==='occt'){
+    window.__AQUACAD_EXTERNAL_ENGINE__=true;
+    document.documentElement.classList.add('aquacad-occt-host');
+  }
+</script>
 
 
 <style>
@@ -132,7 +140,7 @@ main{position:relative;background:#171c22}
 .kv,.lr{padding:4px 2px;border-bottom:1px solid #303d4b}
 .bt2{padding:5px 10px;border-color:#435568;border-radius:4px;background:#2a3948}
 #vp{background-color:#171c22;background-image:linear-gradient(#ffffff06 1px,transparent 1px),linear-gradient(90deg,#ffffff06 1px,transparent 1px);background-size:24px 24px}
-#cv{cursor:crosshair}
+#cv{cursor:crosshair}html.aquacad-occt-host #cv{display:none!important}
 #vc{width:66px;height:66px;right:56px;top:22px;border-radius:7px;background:#263442;border-color:#536578;box-shadow:0 3px 12px #0005}
 #nav{right:8px;top:96px;border-color:#46596d;background:#202b37;box-shadow:0 3px 12px #0004}
 #nav button{width:32px;height:30px}
@@ -407,19 +415,8 @@ const spt=e=>{const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.c
 function snapPt(s,sh){let p=W2(s.x,s.y);MK='';if(T.OSNAP){let bd=10/TR.s,b=null;ents().forEach(e=>vis(e)&&kp(e).forEach(q=>{const d=Math.hypot(q.x-p.x,q.y-p.y);if(d<bd){bd=d;b=q}}));if(b){MK='pt';return{x:b.x,y:b.y}}}
  if(T.SNAP){const g=gridStep();p={x:Math.round(p.x/g)*g,y:Math.round(p.y/g)*g}}if((T.ORTHO||sh)&&ST.pts.length){const a=ST.pts[ST.pts.length-1];Math.abs(p.x-a.x)>Math.abs(p.y-a.y)?p.y=a.y:p.x=a.x}return p}
 function coText(){const c=$('co');if(!c)return;if(coordMode==2){c.textContent='';return}const f=n=>n.toFixed(units=='Decimal'?3:2);let t=`${f(M.x)}, ${f(M.y)}, 0`;if(coordMode==1&&ST.pts.length){const a=ST.pts[ST.pts.length-1];t=`${f(Math.hypot(M.x-a.x,M.y-a.y))}<${((Math.atan2(M.y-a.y,M.x-a.x)*180/Math.PI+360)%360).toFixed(1)}°`}c.textContent=t}
-function forwardEnginePointer(phase,e){const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/Math.max(r.width,1),y=(e.clientY-r.top)/Math.max(r.height,1),modifiers={shiftKey:!!e.shiftKey,ctrlKey:!!e.ctrlKey,altKey:!!e.altKey,metaKey:!!e.metaKey};if(typeof window.parent.__AQUACAD_OCCT_POINTER__==='function'){window.parent.__AQUACAD_OCCT_POINTER__(phase,x,y,e.button||0,e.deltaY||0,modifiers);return}window.parent.postMessage({type:'AQUACAD_POINTER',phase,x,y,button:e.button||0,pointerId:e.pointerId||1,deltaY:e.deltaY||0,...modifiers},location.origin)}
-cv.addEventListener('pointermove',e=>{if(window.__AQUACAD_EXTERNAL_ENGINE__){forwardEnginePointer('pointermove',e);return}inside=1;MS=spt(e);if(drag){D.V.x+=MS.x-drag.x;D.V.y+=MS.y-drag.y;drag={x:MS.x,y:MS.y};draw();return}M=snapPt(MS,e.shiftKey);if(win)win.b=MS;draw()});
-cv.addEventListener('pointerleave',()=>{inside=0;draw()});
-cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);if(window.__AQUACAD_EXTERNAL_ENGINE__){forwardEnginePointer('pointerdown',e);return}MS=spt(e);if(e.button==2)return;if(space=='Model'&&(e.button==1||panMode)){drag={x:MS.x,y:MS.y};return}M=snapPt(MS,e.shiftKey);const h=HH();
- if(h&&h.click)h.click(M);else if(active)log('Stub tool: no engine handler for '+active);else{const hit=hitAt(M);if(hit){if(e.shiftKey&&SEL.has(hit.id))SEL.delete(hit.id);else{if(!e.shiftKey)SEL.clear();SEL.add(hit.id)}selChanged()}else{if(!e.shiftKey)SEL.clear();win={a:MS,b:MS};selChanged()}}draw()});
-cv.addEventListener('pointerup',e=>{if(window.__AQUACAD_EXTERNAL_ENGINE__){forwardEnginePointer('pointerup',e);return}drag=null;if(win){const a=win.a,b=win.b;if(Math.abs(a.x-b.x)>4&&Math.abs(a.y-b.y)>4){const p=W2(Math.min(a.x,b.x),Math.max(a.y,b.y)),q=W2(Math.max(a.x,b.x),Math.min(a.y,b.y)),full=b.x>=a.x;ents().forEach(en=>{if(!vis(en))return;const k=kp(en),ins=k.map(z=>z.x>=p.x&&z.x<=q.x&&z.y>=p.y&&z.y<=q.y);if(full?ins.every(Boolean):ins.some(Boolean))SEL.add(en.id)})}win=null;selChanged();draw()}});
-cv.addEventListener('click',e=>{if(window.__AQUACAD_EXTERNAL_ENGINE__)forwardEnginePointer('click',e)});
-cv.addEventListener('dblclick',e=>{if(space=='Model'||active)return;const p=W2(spt(e).x,spt(e).y),v=ents().find(x=>x.t=='Viewport'&&p.x>=x.p[0].x&&p.x<=x.p[2].x&&p.y>=x.p[0].y&&p.y<=x.p[2].y);mvp=v&&mvp!=v.id?v.id:null;log(mvp?'Model space inside viewport (MSPACE)':'Paper space (PSPACE)');bar();draw()});
-cv.addEventListener('wheel',e=>{e.preventDefault();if(space!='Model')return;const s=spt(e),p=W2(s.x,s.y);D.V.z=Math.min(500,Math.max(.02,D.V.z*Math.exp(-e.deltaY*.0015)));TR.s=D.V.z;D.V.x=s.x-p.x*D.V.z;D.V.y=s.y+p.y*D.V.z;draw()},{passive:false});
-cv.addEventListener('contextmenu',e=>{e.preventDefault();const h=HH(),r=recent.map(l=>({label:'Recent: '+l,f:()=>run(ALIAS[l.toLowerCase()])}));
- const it=active?[{label:'Enter',f:()=>{h&&h.enter?h.enter():cancel()}},{label:'Cancel',f:()=>cancel()},{label:'Pan',f:()=>run('aq.nav.pan')},{label:'Zoom Extents',f:()=>fit()}]:[{label:lastRun?'Repeat '+REG[lastRun].label:'Repeat last (none)',f:()=>lastRun&&run(lastRun)},{label:'Select All',f:()=>{ents().forEach(x=>vis(x)&&SEL.add(x.id));selChanged();draw()}},{label:'Deselect All',f:()=>{SEL.clear();selChanged();draw()}},{label:'Erase Selected',f:()=>eraseSel()},{label:'Properties',f:()=>openPal('Properties')},{label:'Zoom Extents',f:()=>fit()},...r];
- menu(at(e.clientX,e.clientY),it,i=>i.f())});
-function reportViewportRect(){const r=cv.getBoundingClientRect();window.parent.postMessage({type:'AQUACAD_VIEWPORT_RECT',left:r.left,top:r.top,width:r.width,height:r.height},location.origin)}
+// Model-space input belongs exclusively to the OCCT viewport canvas.
+function reportViewportRect(){const r=$('vp').getBoundingClientRect();window.parent.postMessage({type:'AQUACAD_VIEWPORT_RECT',left:r.left,top:r.top,width:r.width,height:r.height},location.origin)}
 new ResizeObserver(()=>{draw();reportViewportRect()}).observe($('vp'));
 window.addEventListener('resize',reportViewportRect);
 setTimeout(reportViewportRect,0);
@@ -592,16 +589,6 @@ if(window.__AQUACAD_EXTERNAL_ENGINE__){
  },true);
 }
 if(window.__AQUACAD_EXTERNAL_ENGINE__){
- const canvas=$('cv');
- const forward=(phase,event)=>{
-  if(phase==='wheel')event.preventDefault();event.stopImmediatePropagation();
-  const rect=canvas.getBoundingClientRect();
-  if(!rect.width||!rect.height)return;
-  window.parent.postMessage({type:'AQUACAD_POINTER',phase,x:(event.clientX-rect.left)/rect.width,y:(event.clientY-rect.top)/rect.height,button:event.button||0,pointerId:event.pointerId||1,deltaY:event.deltaY||0},location.origin);
- };
- ['pointerdown','pointermove','pointerup','pointercancel'].forEach(phase=>canvas.addEventListener(phase,event=>forward(phase,event),true));
- canvas.addEventListener('click',event=>forward('click',event),true);
- canvas.addEventListener('wheel',event=>forward('wheel',event),{capture:true,passive:false});
  window.addEventListener('message',event=>{
   if(event.source!==window.parent)return;
   const data=event.data||{};

@@ -6,12 +6,15 @@ const GisEnginePanel = lazy(() => import('./GisEnginePanel'));
 const Cad3DEnginePanel = lazy(() => import('./Cad3DEnginePanel'));
 const BoqEnginePanel = lazy(() => import('./BoqEnginePanel'));
 const ReportGenerator = lazy(() => import('./ReportGenerator'));
+const IrrigationEnginePanel = lazy(() => import('./IrrigationEnginePanel'));
+const ProjectTeamPanel = lazy(() => import('./ProjectTeamPanel'));
 
 function EngineeringModuleLoading({ label }: { label: string }) {
   return <div className="panel" role="status" aria-live="polite">Loading {label}…</div>;
 }
 import { api, auth } from './client';
 import LandingPage from './LandingPage';
+import { mergeIrrigationCadPipe } from './irrigation-cad-bridge';
 import {
   Activity,
   ArrowDownRight,
@@ -29,6 +32,8 @@ import {
   Compass,
   FileText,
   FolderKanban,
+  Eye,
+  Pencil,
   Gauge,
   Layers3,
   LogOut,
@@ -42,12 +47,13 @@ import {
   Search,
   Settings2,
   ShieldCheck,
+  Sprout,
   Trash2,
   Waves,
   X,
 } from 'lucide-react';
 
-type User = { userId: string; name?: string; email?: string; picture?: string };
+type User = { userId: string; name?: string; email?: string; picture?: string; invitedProjectId?: string };
 type Project = {
   id: string;
   title: string;
@@ -58,13 +64,16 @@ type Project = {
   description: string;
   createdAt: string;
   updatedAt: string;
+  accessRole?: 'owner' | 'editor' | 'viewer';
 };
 type Section =
   | 'Overview'
   | 'Projects'
   | 'Project workspace'
+  | 'Team & access'
   | 'Hydraulic design'
   | 'GIS workspace'
+  | 'Irrigation workspace'
   | 'CAD & 3D workspace'
   | 'BOQ'
   | 'Reports'
@@ -75,8 +84,10 @@ const nav = [
   { name: 'Overview' as Section, icon: BarChart3 },
   { name: 'Projects' as Section, icon: FolderKanban },
   { name: 'Project workspace' as Section, icon: Layers3 },
+  { name: 'Team & access' as Section, icon: ShieldCheck },
   { name: 'Hydraulic design' as Section, icon: Waves },
   { name: 'GIS workspace' as Section, icon: MapPinned },
+  { name: 'Irrigation workspace' as Section, icon: Sprout },
   { name: 'CAD & 3D workspace' as Section, icon: Box },
   { name: 'BOQ' as Section, icon: ClipboardList },
   { name: 'Reports' as Section, icon: FileText },
@@ -93,7 +104,12 @@ const money = (value: number) =>
 function App() {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
-  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
+  const [capabilityStatus, setCapabilityStatus] = useState({ epanet: 'Checking…', qgis: 'Checking…' });
+  const [authMode, setAuthMode] = useState<'signin' | 'signup' | 'invite'>(() => {
+    const query = new URLSearchParams(window.location.search);
+    const fragment = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    return query.get('auth') === 'invite' || fragment.get('type') === 'invite' ? 'invite' : 'signin';
+  });
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
@@ -118,6 +134,7 @@ function App() {
   const [docLoading, setDocLoading] = useState(false);
   const [hydraulicDoc, setHydraulicDoc] = useState<Doc>(null);
   const [gisDoc, setGisDoc] = useState<Doc>(null);
+  const [gisTerrainResults,setGisTerrainResults]=useState<any>(null);
   const [boqDoc, setBoqDoc] = useState<Doc>(null);
   const [reportDoc, setReportDoc] = useState<Doc>(null);
   const [calculationDoc, setCalculationDoc] = useState<Doc>(null);
@@ -145,6 +162,7 @@ function App() {
     description: '',
   });
 
+  useEffect(()=>{setGisTerrainResults(gisDoc?.data?.terrainResults??null);},[gisDoc]);
   const activeProject = projects.find(p => p.id === openedId) ?? null;
   const selectedProject = projects.find(p => p.id === activeId) ?? null;
   const filteredProjects = useMemo(
@@ -174,18 +192,23 @@ function App() {
     0
   );
 
-  async function loadProjects() {
+  async function loadProjects(preferredProjectId?: string) {
     setLoading(true);
     setErrorMessage('');
     try {
       const response = await api.get('/api/projects');
       const rows = (response.data.projects ?? []) as Project[];
       setProjects(rows);
+      const preferred = preferredProjectId ? rows.find(p => p.id === preferredProjectId) : undefined;
       setActiveId(current =>
-        current && rows.some(p => p.id === current)
+        preferred?.id ?? (current && rows.some(p => p.id === current)
           ? current
-          : (rows[0]?.id ?? '')
+          : (rows[0]?.id ?? ''))
       );
+      if (preferred) {
+        setOpenedId(preferred.id);
+        setSection('Project workspace');
+      }
     } catch (error) {
       setErrorMessage(
         error instanceof Error ? error.message : 'Could not load your projects.'
@@ -196,14 +219,47 @@ function App() {
   }
 
   useEffect(() => {
+    if (!user) return;
+    let active = true;
+    setCapabilityStatus({ epanet: 'Checking…', qgis: 'Checking…' });
+    import('epanet-js').then(async ({ Workspace }) => {
+      const workspace = new Workspace();
+      await workspace.loadModule();
+      if (active) setCapabilityStatus(current => ({ ...current, epanet: 'Available · WASM loaded' }));
+    }).catch(() => {
+      if (active) setCapabilityStatus(current => ({ ...current, epanet: 'Unavailable · engine failed to load' }));
+    });
+    api.get('/api/gis/status').then(({ data }) => {
+      if (!active) return;
+      const status = data?.connected && data?.projectReady
+        ? 'Available · QGIS layers responding'
+        : data?.connected
+          ? 'Connected · project layers need attention'
+          : 'Unavailable · QGIS service not responding';
+      setCapabilityStatus(current => ({ ...current, qgis: status }));
+    }).catch(() => {
+      if (active) setCapabilityStatus(current => ({ ...current, qgis: 'Unavailable · status check failed' }));
+    });
+    return () => { active = false; };
+  }, [user?.userId]);
+
+  useEffect(() => {
     let alive = true;
     auth
       .getUser()
       .then(async current => {
         if (!alive) return;
-        setUser(current);
         setAuthReady(true);
-        if (current) await loadProjects();
+        if (current && authMode === 'invite') {
+          // Supabase verifies the invite link and establishes a temporary session.
+          // Keep the user on the password setup screen until they choose a password.
+          setAuthEmail(current.email ?? '');
+        } else if (current) {
+          setUser(current);
+          await loadProjects();
+        } else if (authMode === 'invite') {
+          setErrorMessage('This invitation link could not be verified. It may have expired or already been used. Ask the project owner to send a new invitation.');
+        }
       })
       .catch(() => {
         if (alive) {
@@ -224,7 +280,15 @@ function App() {
     setErrorMessage('');
     setNotice('');
     try {
-      if (authMode === 'signup') {
+      if (authMode === 'invite') {
+        await auth.setPassword(authPassword);
+        const current = await auth.getUser();
+        if (!current) throw new Error('Your invitation was accepted, but the sign-in session could not be restored. Please sign in with the password you just created.');
+        setUser(current);
+        await loadProjects(current.invitedProjectId);
+        window.history.replaceState({}, document.title, window.location.pathname);
+        setNotice('Invitation accepted. Your password is set and you are signed in.');
+      } else if (authMode === 'signup') {
         const confirmationRequired = await auth.signUpWithPassword(authEmail.trim(), authPassword);
         if (confirmationRequired) {
           setNotice('Account created. Check your email to confirm your address before signing in.');
@@ -433,6 +497,64 @@ function App() {
     });
   }, [openedId, user?.userId]);
 
+  async function saveIrrigationDocument(data: any) {
+    if (!activeProject) throw new Error('Choose a project before saving irrigation work.');
+    try {
+      const latest = await api.get('/api/projects/' + activeProject.id + '/docs/calculations');
+      const latestData = latest.data.document?.data ?? calculationDoc?.data ?? {};
+      const response = await api.post('/api/projects/' + activeProject.id + '/docs/calculations', {
+        data: { ...latestData, irrigation: data }
+      });
+      setCalculationDoc(response.data.document);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Irrigation design could not be saved.';
+      setErrorMessage(message);
+      throw new Error(message);
+    }
+  }
+
+  async function applyIrrigationHydraulicDemand(payload: any) {
+    if (!activeProject) throw new Error('Choose a project before updating the EPANET model.');
+    if (!payload?.network || !Array.isArray(payload.network.nodes)) throw new Error('A validated EPANET network is required.');
+    const latest = await api.get('/api/projects/' + activeProject.id + '/docs/hydraulic');
+    const latestData = latest.data.document?.data ?? hydraulicDoc?.data ?? {};
+    const response = await api.post('/api/projects/' + activeProject.id + '/docs/hydraulic', {
+      data: { ...latestData, network: payload.network, irrigationDemandExchange: { ...payload, network: undefined, appliedAt: new Date().toISOString() } }
+    });
+    setHydraulicDoc(response.data.document);
+    setNotice('Mapped irrigation demands saved to the project EPANET model. Run a new hydraulic simulation to assess pressure and delivery.');
+  }
+
+  async function saveIrrigationCadPipe(component: any) {
+    if (!activeProject) throw new Error('Choose a project before sending irrigation geometry to AquaCAD.');
+    const latest = await api.get('/api/projects/' + activeProject.id + '/docs/drawing');
+    const latestData = latest.data.document?.data ?? drawingDoc?.data ?? {};
+    const waterCad = latestData.waterCad ?? { schemaVersion: 1, units: 'm', verticalDatum: 'Project datum - confirm before design', horizontalCrs: 'LOCAL_METRIC', horizontalUnits: 'm', components: [] };
+    const components = Array.isArray(waterCad.components) ? waterCad.components : [];
+    const next = { ...component };
+    const updated = { ...latestData, waterCad: { ...waterCad, components: mergeIrrigationCadPipe(components, next) }, updatedAt: new Date().toISOString() };
+    const response = await api.post('/api/projects/' + activeProject.id + '/docs/drawing', { data: updated });
+    setDrawingDoc(response.data.document);
+    setNotice('Irrigation pipe centreline saved into the project AquaCAD water network.');
+  }
+
+  async function saveIrrigationBoq(data: any) {
+    if (!activeProject) throw new Error('Choose a project before saving irrigation quantities.');
+    try {
+      const latest = await api.get('/api/projects/' + activeProject.id + '/docs/boq');
+      const latestData = latest.data.document?.data ?? boqDoc?.data ?? {};
+      const response = await api.post('/api/projects/' + activeProject.id + '/docs/boq', {
+        data: { ...latestData, irrigation: data }
+      });
+      setBoqDoc(response.data.document);
+      setNotice('Irrigation quantity take-off saved to the project BOQ.');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Irrigation BOQ could not be saved.';
+      setErrorMessage(message);
+      throw new Error(message);
+    }
+  }
+
   async function saveDocument(
     kind: 'hydraulic' | 'boq' | 'report' | 'gis' | 'calculations' | 'drawing',
     data: unknown
@@ -442,13 +564,41 @@ function App() {
       return;
     }
     try {
+      if (kind === 'gis') {
+        const gisData = data as any;
+        const baseHydraulicVersion = gisData?.syncBaseHydraulicVersion;
+        if (!gisData?.synchronizedFromEpanet && Number.isInteger(baseHydraulicVersion)) {
+          const latest = await api.get('/api/projects/' + activeProject.id + '/docs/hydraulic');
+          const latestVersion = Number(latest.data.document?.version ?? 0);
+          if (latestVersion !== baseHydraulicVersion) {
+            throw new Error('The EPANET model changed after this GIS revision was opened. Reopen GIS to load the latest hydraulic model before saving, so newer hydraulic edits are not overwritten.');
+          }
+        }
+      }
+      let documentData: unknown = data;
+      if (kind === 'calculations') {
+        const latest = await api.get('/api/projects/' + activeProject.id + '/docs/calculations');
+        const latestData = latest.data.document?.data ?? calculationDoc?.data ?? {};
+        documentData = { ...latestData, ...(data as any) };
+      }
       const response = await api.post(
         '/api/projects/' + activeProject.id + '/docs/' + kind,
-        { data }
+        { data: documentData }
       );
       const document = response.data.document;
       if (kind === 'hydraulic') setHydraulicDoc(document);
-      if (kind === 'gis') setGisDoc(document);
+      if (kind === 'gis') {
+        setGisDoc(document);
+        const gisData = data as any;
+        const savedFeatures = gisData?.featureCollection?.features;
+        // A GIS-originated save becomes the next EPANET import payload. Do not
+        // loop when GIS is merely persisting a network that EPANET just updated.
+        if (!gisData?.synchronizedFromEpanet && Array.isArray(savedFeatures) && savedFeatures.length) {
+          setPendingGisFeatures(savedFeatures);
+          setPendingGisMetadata(gisData?.epanetMetadata || null);
+          setGisImportToken(value => value + 1);
+        }
+      }
       if (kind === 'boq') setBoqDoc(document);
       if (kind === 'report') setReportDoc(document);
       if (kind === 'calculations') setCalculationDoc(document);
@@ -834,11 +984,11 @@ function App() {
                     status="Available"
                   />
                   <CapabilityLine
-                    label="EPANET / WNTR solver"
-                    status="Not connected"
+                    label="EPANET WASM hydraulic solver"
+                    status={capabilityStatus.epanet}
                   />
                   <CapabilityLine label="Interactive GIS mapping and GeoJSON" status="Available" />
-                  <CapabilityLine label="Native QGIS / PostGIS processing" status="Not connected" />
+                  <CapabilityLine label="QGIS Server / spatial services" status={capabilityStatus.qgis} />
                 </div>
               </div>
             </>
@@ -964,16 +1114,42 @@ function App() {
               </div>
               {activeProject ? <>
                 <div className="active-project-strip"><span><FolderKanban size={17} /> {activeProject.title} · {activeProject.location || 'Location not set'}</span><span className="status-pill">{activeProject.status}</span></div>
+                {activeProject.accessRole === 'viewer' && <div className="alert info" role="status"><Eye size={16}/> View-only access: you can inspect and export project information, but changes cannot be saved.</div>}
+                {activeProject.accessRole === 'editor' && <div className="alert info" role="status"><Pencil size={16}/> Editor access: you can edit engineering work and save project changes.</div>}
                 <div className="tools-grid project-launch-grid">
+                  <ToolCard icon={<Sprout size={23} />} title="AquaIrrigation design workspace" text="Open the dedicated irrigation engineering workspace for crop water demand, irrigation hydraulics, field zones and scheduling." status={calculationDoc?.data?.irrigation ? 'Saved irrigation design · v' + calculationDoc.version : 'Open irrigation workspace'} onClick={() => openSection('Irrigation workspace')} />
                   <ToolCard icon={<MapPinned size={21} />} title="Saved GIS draft" text={gisDoc ? 'Open and continue editing this project’s saved geographic network.' : 'Open GIS to create and save this project’s first network draft.'} status={gisDoc ? 'Saved version ' + gisDoc.version : 'GIS draft needed'} onClick={() => openSection('GIS workspace')} />
                   <ToolCard icon={<Waves size={21} />} title="Linked EPANET network editor" text="Open the saved GIS network in EPANET, edit hydraulic components, simulate and synchronize changes back to GIS." status={hydraulicDoc ? 'Hydraulic model saved' : gisDoc ? 'Ready to import GIS' : 'Save GIS draft first'} onClick={openLinkedEpanet} />
                   <ToolCard icon={<Box size={21} />} title="CAD & 3D engineering workspace" text="Draft 2D engineering drawings, exchange DXF files, bring in GIS geometry and inspect a conceptual 3D model." status={drawingDoc ? 'Saved version ' + drawingDoc.version : 'New drawing'} onClick={() => openSection('CAD & 3D workspace')} />
                   <ToolCard icon={<Gauge size={21} />} title="Hydraulic design calculator" text="Calculate preliminary pipe velocity, headloss and hydraulic gradient." status="Available" onClick={() => openSection('Hydraulic design')} />
                   <ToolCard icon={<Calculator size={21} />} title="Demand & tank calculators" text="Estimate project water demand and preliminary storage capacity." status="Available" onClick={() => openSection('Engineering tools')} />
                   <ToolCard icon={<ClipboardList size={21} />} title="Bill of quantities" text="Prepare and save project quantities and cost schedules." status="Available" onClick={() => openSection('BOQ')} />
+                  <ToolCard icon={<ShieldCheck size={21} />} title="Project team & access" text="Invite up to four collaborators, assign view-only or editor permissions, and manage access." status="Manage project members" onClick={() => openSection('Team & access')} />
                   <ToolCard icon={<FileText size={21} />} title="Reports" text="Keep design basis, assumptions, calculations and recommendations." status="Available" onClick={() => openSection('Reports')} />
                 </div>
               </> : <ChooseProject projects={projects} onChoose={openProject} />}
+            </div>
+          )}
+
+          {section === 'Team & access' && (
+            <div className="module-layout">
+              {!activeProject ? <ChooseProject projects={projects} onChoose={projectId => { openProject(projectId); setSection('Team & access'); }} /> : (
+                <Suspense fallback={<EngineeringModuleLoading label="project team management" />}>
+                  <ProjectTeamPanel projectId={activeProject.id} projectTitle={activeProject.title} />
+                </Suspense>
+              )}
+            </div>
+          )}
+
+          {section === 'Irrigation workspace' && (
+            <div className="module-layout">
+              <div className="page-intro"><div><span className="eyebrow muted">CROP WATER · IRRIGATION HYDRAULICS · FIELD SCHEDULING</span><h1>AquaIrrigation</h1><p>Integrated irrigation design for this project, using its GIS, CAD and EPANET records as linked engineering inputs.</p></div></div>
+              {!activeProject ? <ChooseProject projects={projects} onChoose={openProject} /> : <>
+                <div className="active-project-strip"><span><Sprout size={17}/> {activeProject.title}</span><span className="status-pill">{calculationDoc?.data?.irrigation ? 'Saved with project calculations · v' + calculationDoc.version : 'New irrigation design'}</span></div>
+                <Suspense fallback={<EngineeringModuleLoading label="AquaIrrigation engineering engine" />}>
+                  <IrrigationEnginePanel projectId={activeProject.id} projectTitle={activeProject.title} initialData={calculationDoc?.data?.irrigation} gisFeatures={gisDoc?.data?.featureCollection?.features ?? []} terrainResults={gisTerrainResults??gisDoc?.data?.terrainResults??null} hydraulicNetwork={hydraulicDoc?.data?.network} drawingData={drawingDoc?.data} boqData={boqDoc?.data?.irrigation} onSave={saveIrrigationDocument} onSaveBoq={saveIrrigationBoq} onSaveCad={saveIrrigationCadPipe} onSendCadToEpanet={openEpanetFromCad} onApplyHydraulic={applyIrrigationHydraulicDemand} />
+                </Suspense>
+              </>}
             </div>
           )}
 
@@ -1127,7 +1303,7 @@ function App() {
                     <span className="status-pill">{gisDoc ? 'Saved version ' + gisDoc.version : 'GIS draft'}</span>
                   </div>
                   <Suspense fallback={<EngineeringModuleLoading label="GIS workspace" />}>
-                   <GisEnginePanel projectId={activeProject.id} projectTitle={activeProject.title} initialData={gisDoc?.data} hydraulicNetwork={hydraulicDoc?.data?.network} hydraulicSimulation={hydraulicDoc?.data?.simulation} onSave={data => saveDocument('gis', data)} onSendToEpanet={openLinkedEpanet} />
+                   <GisEnginePanel projectId={activeProject.id} projectTitle={activeProject.title} initialData={gisDoc?.data} hydraulicNetwork={hydraulicDoc?.data?.network} hydraulicSimulation={hydraulicDoc?.data?.simulation} hydraulicVersion={hydraulicDoc?.version ?? 0} onSave={data => saveDocument('gis', data)} onSendToEpanet={openLinkedEpanet} onTerrainResultsChange={setGisTerrainResults} />
                  </Suspense>
                 </>
               )}
@@ -1164,6 +1340,7 @@ function App() {
                     initialData={boqDoc?.data}
                     hydraulicNetwork={hydraulicDoc?.data?.network}
                     gisFeatures={gisDoc?.data?.featureCollection?.features ?? []}
+                    irrigationData={calculationDoc?.data?.irrigation}
                     onSave={data => saveDocument('boq', data)}
                   />
                  </Suspense>
@@ -1443,7 +1620,7 @@ function CapabilityLine({ label, status }: { label: string; status: string }) {
   return (
     <div className="capability-line">
       <span>{label}</span>
-      <span className={status === 'Available' ? 'cap-yes' : 'cap-no'}>
+      <span className={status.startsWith('Available') ? 'cap-yes' : status.startsWith('Checking') || status.startsWith('Connected') ? 'cap-pending' : 'cap-no'}>
         {status}
       </span>
     </div>

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { importDraftingDxf } from './cad-dxf';
+import { importDraftingDxf, exportDraftingDxf, type DxfShape } from './cad-dxf';
 import { importSvgWireframe } from './cad-svg';
-import type { DraftAnnotation } from './cad-drafting';
+import { createDraftingDocument, type DraftAnnotation } from './cad-drafting';
 import type { PointerEvent as ReactPointerEvent, WheelEvent as ReactWheelEvent, MouseEvent as ReactMouseEvent } from 'react';
 import { buildOcct2DGeometry, type Occt2DEntity, type Occt2DPoint } from './occt-2d-drafting';
 import { getOcctWorker } from './occt-kernel';
@@ -17,11 +17,16 @@ import { filletPolylineCorner, chamferPolylineCorner } from './cad-editing';
 import { cadLayerDashPattern, cadLayerOpacity, cadLayerStrokeWidth } from './occt-cad-layer-rendering';
 import { clientToCanvas, adaptiveGrid, canvasToWorld, constrainPoint, findObjectSnap, fitViewToShapes, parseDynamicInput, selectAtCanvasPoint, selectAtPoint, selectByCanvasWindow, selectByFence, selectByLasso, selectByWindow, worldToCanvas, zoomAt, type CanvasShape } from './occt-cad-canvas-core';
 import { getEntityGrips, applyEntityGrip, type CadGrip } from './occt-cad-grips';
+import { createTopologyCopies, editPolylineTopology } from './occt-cad-topology';
+import { buildNativeCadTable } from './occt-cad-table';
+import { blendPolylineVertex } from './cad-advanced-operations';
+import { evaluateCadExpression } from './occt-cad-calculator';
+import { auditCadDrawing, detectCadClashes } from './occt-cad-validation';
 import { convertCadInputToMetres } from './cad-command-input';
 import { createDefaultCadPaperLayout, renderCadLayoutSvg, renderCadLayoutPdf, type CadPlotEntity } from './occt-cad-plotting';
 import { fitViewportScale } from './cad-paper-space';
-import { upsertPaperLayout, createPlotSettings, DEFAULT_CAD_DIMENSION_STYLE, DEFAULT_CAD_UNITS_SETTINGS, DEFAULT_CAD_DRAFTING_SETTINGS, attachExternalReference, detachExternalReference, setExternalReferenceState, removePaperLayout, solveCadConstraints, type CadConstraint, type CadConstraintPoint, type CadXref, type CadPaperLayout } from './occt-cad-document-services';
-type Shape = { id: string; type: 'line' | 'polyline' | 'rect' | 'circle'; blockDefinitionId?:string; blockInstanceId?:string; blockName?:string; points: Occt2DPoint[]; radius?: number; bulges?: number[]; ellipse?: {center:Occt2DPoint;majorRadius:number;minorRadius:number;rotationRad:number}; layer: string; closed?: boolean; annotation?: {kind:'text'|'dimension'|'leader';text:string;height:number;rotation?:number}; hatch?:{pattern:'ANSI31'|'ANSI32'|'ANSI33'|'SOLID';scale:number;angle:number}; };
+import { upsertPaperLayout, createPlotSettings, DEFAULT_CAD_DIMENSION_STYLE, DEFAULT_CAD_UNITS_SETTINGS, DEFAULT_CAD_DRAFTING_SETTINGS, attachExternalReference, detachExternalReference, setExternalReferenceState, removePaperLayout, solveCadConstraints, EMPTY_CAD_DOCUMENT_SERVICES, type CadConstraint, type CadConstraintPoint, type CadXref, type CadPaperLayout } from './occt-cad-document-services';
+type Shape = { id: string; type: 'line' | 'polyline' | 'rect' | 'circle'; blockDefinitionId?:string; blockInstanceId?:string; blockName?:string; points: Occt2DPoint[]; radius?: number; bulges?: number[]; ellipse?: {center:Occt2DPoint;majorRadius:number;minorRadius:number;rotationRad:number}; layer: string; closed?: boolean; annotation?: {kind:'text'|'dimension'|'leader';text:string;height:number;rotation?:number;associativeRefs?:readonly [string,string];associativeIndices?:readonly [number,number];associationOffset?:Occt2DPoint;textOverride?:boolean}; hatch?:{pattern:'ANSI31'|'ANSI32'|'ANSI33'|'SOLID';scale:number;angle:number}; region?:boolean; wipeout?:boolean; controlPoints?:Occt2DPoint[]; widthMm?:number; groupId?:string; construction?:boolean; ray?:boolean; };
 
 type Props = {
   targetWindow: Window;
@@ -29,6 +34,8 @@ type Props = {
   initialDocumentStore?: Occt2DDocumentStore;
   onShapesChange: (shapes: Shape[]) => void;
   onSave: (documentStore: Occt2DDocumentStore) => void;
+  /** Lets host-owned engineering tools consume the same OCCT world-space click. Return true when handled. */
+  onCanvasPoint?: (point: Occt2DPoint) => boolean;
 };
 
 type LayerStyle={visible:boolean;locked:boolean;color:string;lineType:'CONTINUOUS'|'DASHED'|'CENTER'|'HIDDEN'|'PHANTOM';lineWeightMm:number;transparency:number;plot:boolean;frozen:boolean};
@@ -185,7 +192,7 @@ function transformXrefShape(shape:Shape,xref:CadXref):Shape{
 }
 
 
-export default function Occt2DDraftingViewport({ targetWindow, initialShapes, initialDocumentStore, onShapesChange, onSave }: Props) {
+export default function Occt2DDraftingViewport({ targetWindow, initialShapes, initialDocumentStore, onShapesChange, onSave, onCanvasPoint }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const shapesRef = useRef<Shape[]>(initialShapes);
   const pathsRef = useRef<Occt2DPoint[][]>([]);
@@ -204,6 +211,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
   const lastCrossingWindowRef=useRef<{minX:number;minY:number;maxX:number;maxY:number}|null>(null);
   const gripDragRef = useRef<{shapeId:string;grip:CadGrip;point:Occt2DPoint}|null>(null);
   const selectedIdsRef = useRef<Set<string>>(new Set());
+  const clipboardRef = useRef<Shape[]>([]);
   const activeLayerRef = useRef('0');
   const layersRef = useRef<Record<string,LayerStyle>>({'0':defaultLayerStyle()});
   const blocksRef = useRef<Record<string,Shape[]>>(Object.fromEntries(Object.entries(documentStoreRef.current.blocks??{}).map(([name,entities])=>[name,entities.map(entity=>({...entity,points:[...entity.points]})) as Shape[]])));
@@ -221,6 +229,9 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
   const [tool, setTool] = useState<Tool>('select');
   const [geometryReady, setGeometryReady] = useState(false);
   const [kernelReady, setKernelReady] = useState(false);
+  // The host must not dispatch drawing commands until the WebAssembly kernel is
+  // actually initialized. A mounted canvas is not yet a ready OCCT viewport.
+  const kernelReadyRef = useRef(false);
   const [gridVisible, setGridVisible] = useState(documentStoreRef.current.services?.drafting?.gridVisible ?? DEFAULT_CAD_DRAFTING_SETTINGS.gridVisible);
   const [objectSnapEnabled, setObjectSnapEnabled] = useState(documentStoreRef.current.services?.drafting?.objectSnapEnabled ?? DEFAULT_CAD_DRAFTING_SETTINGS.objectSnapEnabled);
   const [gridSnapEnabled, setGridSnapEnabled] = useState(documentStoreRef.current.services?.drafting?.gridSnapEnabled ?? DEFAULT_CAD_DRAFTING_SETTINGS.gridSnapEnabled);
@@ -252,19 +263,40 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
   };
 
   const publish = useCallback((next: Shape[]) => {
+    const byId=new Map(next.map(shape=>[shape.id,shape]));
+    const refreshed=next.map(shape=>{
+      const annotation=shape.annotation;
+      if(annotation?.kind!=='dimension'||!annotation.associativeRefs||!annotation.associativeIndices)return shape;
+      const first=byId.get(annotation.associativeRefs[0]),second=byId.get(annotation.associativeRefs[1]);
+      const a=first?.points[annotation.associativeIndices[0]],b=second?.points[annotation.associativeIndices[1]];
+      if(!a||!b)return shape;
+      const offset=annotation.associationOffset??{x:0,y:0},start={x:a.x+offset.x,y:a.y+offset.y},end={x:b.x+offset.x,y:b.y+offset.y};
+      const distance=Math.hypot(b.x-a.x,b.y-a.y),text=annotation.textOverride?annotation.text:distance.toFixed(3)+' m';
+      return {...shape,points:[start,end],annotation:{...annotation,text}};
+    });
     const services=documentStoreRef.current.services;
     if(services?.constraints.length){
-      const available=new Map(next.map(shape=>[shape.id,shape.points.length])),xrefPrefixes=services.xrefs.map(xref=>xref.id+':');
+      const available=new Map(refreshed.map(shape=>[shape.id,shape.points.length])),xrefPrefixes=services.xrefs.map(xref=>xref.id+':');
       const retained=services.constraints.filter(constraint=>constraintPointReferences(constraint).every(reference=>(available.has(reference.entityId)&&reference.index>=0&&reference.index<(available.get(reference.entityId)??0))||xrefPrefixes.some(prefix=>reference.entityId.startsWith(prefix))));
       if(retained.length!==services.constraints.length)documentStoreRef.current={...documentStoreRef.current,services:{...services,constraints:retained}};
     }
-    let constrained=next;
-    try { constrained=applyDocumentConstraints(next,documentStoreRef.current.services?.constraints??[]); }
+    let constrained=refreshed;
+    try { constrained=applyDocumentConstraints(refreshed,documentStoreRef.current.services?.constraints??[]); }
     catch(error){setStatus('Geometry change rejected by parametric constraints: '+(error instanceof Error?error.message:String(error)));return;}
     documentStoreRef.current = addCadRecoverySnapshot(commitOcct2DEntities(documentStoreRef.current, constrained));
     onSave(documentStoreRef.current);
     shapesRef.current = constrained;
     onShapesChange(constrained.filter(shape => !shape.id.startsWith('water-')));
+    // Remove deleted/replaced entity IDs from the live selection set. Keeping
+    // stale IDs after JOIN/EXPLODE/ERASE made later commands act on objects
+    // that no longer existed and left the host shell showing an obsolete count.
+    const liveIds = new Set(constrained.map(shape => shape.id));
+    const retainedSelection = [...selectedIdsRef.current].filter(id => liveIds.has(id));
+    if (retainedSelection.length !== selectedIdsRef.current.size) {
+      selectedIdsRef.current = new Set(retainedSelection);
+      targetWindow.parent.postMessage({ type: 'AQUACAD_SELECTION_SYNC', selectedIds: retainedSelection }, window.location.origin);
+      setSelectionVersion(version => version + 1);
+    }
     // The canvas renderer is driven by selectionVersion. Publishing geometry
     // must invalidate that render immediately or new circles/lines can remain
     // in the document model without being painted until an unrelated UI event.
@@ -339,6 +371,22 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     if (result.status === 'error') {
       aquaSessionRef.current = session;
       setStatus(result.message);
+      return true;
+    }
+    if (result.commandId === 'deselect') {
+      selectedIdsRef.current.clear();
+      selectionDragRef.current = null;
+      setSelectionVersion(value => value + 1);
+      targetWindow.parent.postMessage({ type: 'AQUACAD_SELECTION_SYNC', selectedIds: [] }, window.location.origin);
+      setStatus('Selection cleared.');
+      return true;
+    }
+    if (result.commandId === 'select') {
+      const ids = Array.isArray(result.values.selection) ? result.values.selection as readonly string[] : [];
+      ids.forEach(id => { if (shapesRef.current.some(shape => shape.id === id)) selectedIdsRef.current.add(id); });
+      setSelectionVersion(value => value + 1);
+      targetWindow.parent.postMessage({ type: 'AQUACAD_SELECTION_SYNC', selectedIds: [...selectedIdsRef.current] }, window.location.origin);
+      setStatus('Selected ' + ids.filter(id => shapesRef.current.some(shape => shape.id === id)).length + ' object(s).');
       return true;
     }
     if(result.commandId==='copy'&&result.values._finishMultiple===true){
@@ -468,7 +516,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         } else {
           next=rectangularArrayDraftEntities(shapesRef.current,ids,Number(result.values.rows),Number(result.values.columns),Number(result.values.rowSpacing),Number(result.values.columnSpacing),()=> 'occt-'+crypto.randomUUID());
         }
-        publish(next.map(entity=>({...entity,points:[...entity.points],...(entity.bulges?{bulges:[...entity.bulges]}:{}),...(entity.ellipse?{ellipse:{...entity.ellipse,center:{...entity.ellipse.center}}}:{})})) as Shape[]);
+        publish(next.map(entity=>({...entity,points:[...entity.points],...(entity.bulges?{bulges:[...entity.bulges]}:{}),...(entity.controlPoints?{controlPoints:entity.controlPoints.map(point=>({...point}))}:{}),...(entity.ellipse?{ellipse:{...entity.ellipse,center:{...entity.ellipse.center}}}:{})})) as Shape[]);
         if(result.commandId==='copy'&&result.values._copyMultiple===true){
           const definition=resolveAquaCadCommand('copy');
           if(definition)aquaSessionRef.current={command:definition,stepIndex:2,values:{selection:ids,base:asPoint('base'),_copyMultiple:true},prompt:'Specify another destination point or press Enter to finish multiple copies',complete:false};
@@ -629,6 +677,37 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       } catch (error) { setStatus(error instanceof Error ? error.message : String(error)); }
       return true;
     }
+    if (result.commandId === 'area') {
+      const ids = Array.isArray(result.values.selection) ? result.values.selection as readonly string[] : [];
+      if (!ids.length) { setStatus('AREA: select at least one closed boundary.'); return true; }
+      const selected = shapesRef.current.filter(shape => ids.includes(shape.id));
+      let total = 0;
+      const details: string[] = [];
+      for (const shape of selected) {
+        const area = calculateDraftArea(shape);
+        if (area === null) {
+          setStatus('AREA: ' + shape.id + ' is not a supported closed boundary. Select a circle, ellipse, rectangle or closed polyline.');
+          return true;
+        }
+        total += area;
+        details.push(shape.id + ': ' + area.toFixed(4));
+      }
+      setStatus('AREA total: ' + total.toFixed(4) + ' drawing-units² (' + details.join('; ') + ').');
+      return true;
+    }
+    if (result.commandId === 'list') {
+      const ids = Array.isArray(result.values.selection) ? result.values.selection as readonly string[] : [];
+      if (!ids.length) { setStatus('LIST: select one or more drawing entities.'); return true; }
+      const selected = shapesRef.current.filter(shape => ids.includes(shape.id));
+      if (!selected.length) { setStatus('LIST: no selected entities were found in the active OCCT document.'); return true; }
+      const summary = selected.map(shape => {
+        const coordinates = shape.points.map(point => '(' + point.x.toFixed(3) + ',' + point.y.toFixed(3) + ')').join(' → ');
+        const radius = shape.type === 'circle' ? ' · radius ' + Number(shape.radius ?? 0).toFixed(3) : '';
+        return shape.id + ' · ' + shape.type.toUpperCase() + ' · layer ' + shape.layer + radius + ' · ' + coordinates;
+      });
+      setStatus('LIST ' + selected.length + ' object(s): ' + summary.join(' | '));
+      return true;
+    }
     if(result.commandId==='hatch'||result.commandId==='unhatch'){
       const ids=Array.isArray(result.values.selection)?result.values.selection as readonly string[]:[];
       if(!ids.length){setStatus(result.commandId.toUpperCase()+': select at least one boundary.');return true;}
@@ -722,7 +801,513 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       editSessionRef.current = null;
       selectionDragRef.current = null;
     }
+    if(definition?.id==='calculator'){
+      try{const value=evaluateCadExpression(args.join(' '));setStatus('CALCULATOR: '+Number(value.toPrecision(12)).toString() );}
+      catch(error){setStatus(error instanceof Error?error.message:String(error));}
+      return;
+    }
+    if(definition?.id==='blend'){
+      const ids=[...selectedIdsRef.current].filter(id=>!id.startsWith('water-'));
+      const source=shapesRef.current.find(shape=>shape.id===ids[0]);
+      const index=Number(args[0]),radius=Number(args[1]);
+      try{
+        if(ids.length!==1||!source||source.type!=='polyline')throw new Error('BLEND requires one selected polyline.');
+        if(!Number.isInteger(index)||!Number.isFinite(radius)||radius<=0)throw new Error('BLEND syntax: BLEND vertex-index radius-metres.');
+        const points=blendPolylineVertex(source.points,index,radius,12);
+        publish(shapesRef.current.map(shape=>shape.id===source.id?{...shape,points,bulges:undefined}:shape));
+        setStatus('BLEND created a tangent-radius vertex transition on '+source.id+'.');
+      }catch(error){setStatus(error instanceof Error?error.message:String(error));}
+      return;
+    }
+    if(definition?.id==='overkill'){
+      const seen=new Set<string>(),removed=new Set<string>();
+      const canonical=(shape:Shape)=>{
+        const pointKey=(point:Occt2DPoint)=>point.x.toFixed(7)+','+point.y.toFixed(7);
+        let points=shape.points.map(pointKey);
+        if(shape.type==='line'&&points.length===2)points=points.sort();
+        if(shape.type==='polyline'&&points.length>2){const reverse=[...points].reverse();if(reverse.join('|')<points.join('|'))points=reverse;}
+        return [shape.type,shape.layer,shape.radius?.toFixed(7)??'',shape.closed?'1':'0',points.join('|')].join('::');
+      };
+      const next=shapesRef.current.filter(shape=>{const key=canonical(shape);if(seen.has(key)){removed.add(shape.id);return false;}seen.add(key);return true;});
+      publish(next);selectedIdsRef.current=new Set([...selectedIdsRef.current].filter(id=>!removed.has(id)));setSelectionVersion(value=>value+1);
+      setStatus('OVERKILL removed '+removed.size+' exact duplicate drawing entity/entities; overlapping non-identical geometry was preserved.');
+      return;
+    }
+    if(definition?.id==='draworder'){
+      const ids=new Set(selectedIdsRef.current),selected=shapesRef.current.filter(shape=>ids.has(shape.id)),remaining=shapesRef.current.filter(shape=>!ids.has(shape.id));
+      if(!selected.length){setStatus('DRAWORDER: select one or more entities first.');return;}
+      const position=(args[0]??'front').toLowerCase();
+      publish(position==='back'||position==='bottom'?[...selected,...remaining]:[...remaining,...selected]);
+      setStatus('DRAWORDER moved '+selected.length+' entity/entities to the '+(position==='back'||position==='bottom'?'back':'front')+'.');
+      return;
+    }
+    if(['group','ungroup','groupedit','groupmanager'].includes(definition?.id??'')){
+      const id=definition!.id;
+      if(id==='groupmanager'){
+        const groups=new Map<string,number>();shapesRef.current.forEach(shape=>{if(shape.groupId)groups.set(shape.groupId,(groups.get(shape.groupId)??0)+1);});
+        setStatus(groups.size?'GROUPMANAGER: '+[...groups].map(([group,count])=>group+' ('+count+')').join(', '):'GROUPMANAGER: no drawing groups exist.');
+        return;
+      }
+      const ids=new Set(selectedIdsRef.current);
+      if(id==='group'){
+        if(ids.size<2){setStatus('GROUP requires at least two selected drawing entities.');return;}
+        const groupId='group-'+crypto.randomUUID();
+        publish(shapesRef.current.map(shape=>ids.has(shape.id)?{...shape,groupId}:shape));
+        setStatus('GROUP created '+groupId+' with '+ids.size+' members.');return;
+      }
+      if(id==='ungroup'){
+        publish(shapesRef.current.map(shape=>ids.has(shape.id)?({...shape,groupId:undefined}):shape));
+        setStatus('UNGROUP removed group membership from the selected entities.');return;
+      }
+      const source=shapesRef.current.find(shape=>ids.has(shape.id)),groupId=source?.groupId;
+      if(!groupId){setStatus('GROUPEDIT requires a selected member of an existing group.');return;}
+      const members=shapesRef.current.filter(shape=>shape.groupId===groupId).map(shape=>shape.id);
+      selectedIdsRef.current=new Set(members);setSelectionVersion(value=>value+1);
+      window.parent.postMessage({type:'AQUACAD_SELECTION_SYNC',selectedIds:members},window.location.origin);
+      setStatus('GROUPEDIT selected all '+members.length+' members of '+groupId+'.');
+      return;
+    }
+    if(definition?.id==='selectsimilar'||definition?.id==='qselect'){
+      const source=shapesRef.current.find(shape=>selectedIdsRef.current.has(shape.id));
+      const typeFilter=(args[0]??source?.type??'').toLowerCase(),layerFilter=(args[1]??source?.layer??'').toLowerCase();
+      const matches=shapesRef.current.filter(shape=>(!typeFilter||shape.type.toLowerCase()===typeFilter)&&(!layerFilter||shape.layer.toLowerCase()===layerFilter)).map(shape=>shape.id);
+      selectedIdsRef.current=new Set(matches);setSelectionVersion(value=>value+1);
+      window.parent.postMessage({type:'AQUACAD_SELECTION_SYNC',selectedIds:matches},window.location.origin);
+      setStatus((definition.id==='selectsimilar'?'SELECTSIMILAR':'QSELECT')+' selected '+matches.length+' matching entity/entities.');
+      return;
+    }
+    if(['copyclip','cut','paste','pasteblock','pasteoriginal'].includes(definition?.id??'')){
+      const id=definition!.id;
+      if(id==='copyclip'||id==='cut'){
+        const ids=new Set(selectedIdsRef.current);clipboardRef.current=shapesRef.current.filter(shape=>ids.has(shape.id)).map(shape=>({...shape,points:shape.points.map(point=>({...point})),...(shape.controlPoints?{controlPoints:shape.controlPoints.map(point=>({...point}))}:{})}));
+        if(!clipboardRef.current.length){setStatus(id.toUpperCase()+': select entities first.');return;}
+        if(id==='cut')publish(shapesRef.current.filter(shape=>!ids.has(shape.id)));
+        setStatus(id.toUpperCase()+' copied '+clipboardRef.current.length+' entity/entities to the CAD clipboard.');return;
+      }
+      if(!clipboardRef.current.length){setStatus('PASTE: the CAD clipboard is empty. Use COPY CLIP or CUT first.');return;}
+      const dx=id==='pasteoriginal'?0:Number(args[0]??0.1),dy=id==='pasteoriginal'?0:Number(args[1]??0.1),groupId=id==='pasteblock'?'block-'+crypto.randomUUID():undefined;
+      const pasted=clipboardRef.current.map(shape=>({...shape,id:'occt-'+crypto.randomUUID(),points:shape.points.map(point=>({x:point.x+dx,y:point.y+dy})),...(shape.controlPoints?{controlPoints:shape.controlPoints.map(point=>({x:point.x+dx,y:point.y+dy}))}:{}),...(groupId?{groupId}:{})}));
+      publish([...shapesRef.current,...pasted]);selectedIdsRef.current=new Set(pasted.map(shape=>shape.id));setSelectionVersion(value=>value+1);
+      setStatus(id.toUpperCase()+' pasted '+pasted.length+' entity/entities'+(id==='pasteoriginal'?' at original coordinates.':'.'));return;
+    }
+    if(definition?.id==='boundary'){
+      const selected=shapesRef.current.filter(shape=>selectedIdsRef.current.has(shape.id));
+      const boundaries:Shape[]=[];
+      for(const shape of selected){
+        let points:Occt2DPoint[]=[];
+        if(shape.type==='circle'&&shape.points[0]&&(shape.radius??0)>0){
+          const center=shape.points[0],radius=shape.radius??0;
+          points=Array.from({length:64},(_,index)=>({x:center.x+Math.cos(index/64*Math.PI*2)*radius,y:center.y+Math.sin(index/64*Math.PI*2)*radius}));
+        }else if(shape.type==='rect'&&shape.points.length>=2){
+          const [a,b]=shape.points;points=[a,{x:b.x,y:a.y},b,{x:a.x,y:b.y}];
+        }else if(shape.type==='polyline'&&shape.closed&&shape.points.length>=3){
+          points=shape.points.map(point=>({...point}));
+        }
+        if(points.length>=3)boundaries.push({id:'occt-'+crypto.randomUUID(),type:'polyline',points,layer:shape.layer,closed:true,bulges:shape.type==='polyline'?shape.bulges:undefined});
+      }
+      if(!boundaries.length){setStatus('BOUNDARY requires selected closed circles, rectangles or closed polylines.');return;}
+      publish([...shapesRef.current,...boundaries]);selectedIdsRef.current=new Set(boundaries.map(shape=>shape.id));setSelectionVersion(value=>value+1);
+      setStatus('BOUNDARY created '+boundaries.length+' editable closed OCCT boundary/boundaries.');return;
+    }
+    if(definition?.id==='region'){
+      const ids=new Set(selectedIdsRef.current),selected=shapesRef.current.filter(shape=>ids.has(shape.id));
+      const invalid=selected.filter(shape=>!(shape.type==='circle'||shape.type==='rect'||(shape.type==='polyline'&&shape.closed&&shape.points.length>=3)));
+      if(!selected.length||invalid.length){setStatus('REGION requires selected closed circles, rectangles or closed polylines.');return;}
+      publish(shapesRef.current.map(shape=>ids.has(shape.id)?{...shape,region:true,hatch:{pattern:'SOLID' as const,scale:1,angle:0}}:shape));
+      setStatus('REGION created '+selected.length+' persistent planar region(s) in the OCCT drawing.');return;
+    }
+    if(definition?.id==='wipeout'){
+      const ids=new Set(selectedIdsRef.current),selected=shapesRef.current.filter(shape=>ids.has(shape.id));
+      const invalid=selected.filter(shape=>!(shape.type==='circle'||shape.type==='rect'||(shape.type==='polyline'&&shape.closed&&shape.points.length>=3)));
+      if(!selected.length||invalid.length){setStatus('WIPEOUT requires selected closed circles, rectangles or closed polylines.');return;}
+      publish(shapesRef.current.map(shape=>{if(!ids.has(shape.id))return shape;const copy={...shape,wipeout:true};delete copy.hatch;return copy;}));
+      setStatus('WIPEOUT masking applied to '+selected.length+' selected closed boundary/boundaries.');return;
+    }
+    if(definition?.id==='hatchedit'){
+      const ids=new Set(selectedIdsRef.current),selected=shapesRef.current.filter(shape=>ids.has(shape.id));
+      if(!selected.length){setStatus('HATCHEDIT: select closed hatch boundaries first.');return;}
+      const pattern=String(args[0]??'SOLID').toUpperCase() as 'ANSI31'|'ANSI32'|'ANSI33'|'SOLID',scale=Number(args[1]??1),angle=Number(args[2]??0);
+      if(!['ANSI31','ANSI32','ANSI33','SOLID'].includes(pattern)||!Number.isFinite(scale)||scale<=0||!Number.isFinite(angle)){setStatus('HATCHEDIT syntax: HATCHEDIT pattern scale angle.');return;}
+      publish(shapesRef.current.map(shape=>ids.has(shape.id)?{...shape,hatch:{pattern,scale,angle}}:shape));
+      setStatus('HATCHEDIT updated '+selected.length+' selected hatch boundary/boundaries.');return;
+    }
+    if(definition?.id==='xline'){
+      const parse=(value:string)=>{const [x,y]=value.split(',').map(Number);return{x,y};};
+      const a=parse(String(args[0]??'')),b=parse(String(args[1]??''));
+      if(!Number.isFinite(a.x)||!Number.isFinite(a.y)||!Number.isFinite(b.x)||!Number.isFinite(b.y)||Math.hypot(b.x-a.x,b.y-a.y)<1e-9){setStatus('XLINE syntax: XLINE x1,y1 x2,y2.');return;}
+      const line:Shape={id:'occt-'+crypto.randomUUID(),type:'line',points:[a,b],layer:activeLayerRef.current,construction:true};
+      publish([...shapesRef.current,line]);setStatus('XLINE created an infinite construction line through the two specified points.');return;
+    }
+    if(definition?.id==='audit'){
+      const services=documentStoreRef.current.services??EMPTY_CAD_DOCUMENT_SERVICES;
+      const constraintRefs=services.constraints.flatMap(item=>constraintPointReferences(item).map(reference=>reference.entityId));
+      const issues=auditCadDrawing(shapesRef.current,Object.keys(layersRef.current),constraintRefs);
+      const errors=issues.filter(issue=>issue.severity==='error'),warnings=issues.filter(issue=>issue.severity==='warning');
+      setStatus('AUDIT: '+issues.length+' issue(s) · '+errors.length+' error(s) · '+warnings.length+' warning(s). '+issues.slice(0,5).map(issue=>issue.code+': '+issue.message).join(' | '));
+      return;
+    }
+    if(definition?.id==='clash'){
+      const clashes=detectCadClashes(shapesRef.current.filter(shape=>!shape.id.startsWith('water-')));
+      if(clashes.length){
+        const markers:Shape[]=clashes.flatMap(clash=>[
+          {id:'occt-'+crypto.randomUUID(),type:'circle' as const,points:[clash.point],radius:0.004,layer:'CLASHES'},
+          {id:'occt-'+crypto.randomUUID(),type:'polyline' as const,points:[{x:clash.point.x+0.006,y:clash.point.y+0.006}],layer:'CLASHES',annotation:{kind:'text' as const,text:'CLASH '+clash.entityA+'/'+clash.entityB,height:0.0025}},
+        ]);
+        if(!layersRef.current.CLASHES)layersRef.current.CLASHES={...defaultLayerStyle(),color:'#DC2626'};
+        publish([...shapesRef.current,...markers]);setLayerVersion(value=>value+1);
+      }
+      setStatus('CLASH: '+clashes.length+' interior 2D intersection(s) found; endpoint connections were excluded.');
+      return;
+    }
+    if(definition?.id==='imprint'){
+      const clashes=detectCadClashes(shapesRef.current.filter(shape=>selectedIdsRef.current.size?selectedIdsRef.current.has(shape.id):true));
+      if(!clashes.length){setStatus('IMPRINT: no interior intersections were found between the selected drawing entities.');return;}
+      const inserts=new Map<string,Map<number,Occt2DPoint[]>>();
+      for(const clash of clashes)for(const id of [clash.entityA,clash.entityB]){
+        const entity=shapesRef.current.find(shape=>shape.id===id);if(!entity||entity.points.length<2)continue;
+        let bestIndex=-1,bestDistance=Infinity;
+        for(let i=0;i<entity.points.length-1;i++){
+          const a=entity.points[i],b=entity.points[i+1],dx=b.x-a.x,dy=b.y-a.y,length2=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,((clash.point.x-a.x)*dx+(clash.point.y-a.y)*dy)/length2)),distance=Math.hypot(a.x+t*dx-clash.point.x,a.y+t*dy-clash.point.y);
+          if(distance<bestDistance){bestDistance=distance;bestIndex=i;}
+        }
+        if(bestIndex>=0&&bestDistance<1e-5){const map=inserts.get(id)??new Map<number,Occt2DPoint[]>();const existing=map.get(bestIndex)??[];existing.push(clash.point);map.set(bestIndex,existing);inserts.set(id,map);}
+      }
+      const next=shapesRef.current.map(entity=>{
+        const map=inserts.get(entity.id);if(!map)return entity;
+        const points:Occt2DPoint[]=[];
+        entity.points.forEach((point,index)=>{points.push(point);for(const inserted of map.get(index)??[])points.push(inserted);});
+        return {...entity,type:'polyline' as const,points};
+      });
+      publish(next);setStatus('IMPRINT split '+inserts.size+' intersecting entity/entities at '+clashes.length+' shared point(s).');return;
+    }
+    if(definition?.id==='import'){
+      const format=(args[0]??'DXF').toUpperCase();
+      window.parent.postMessage({type:'AQUACAD_IMPORT_REQUEST',format},window.location.origin);
+      setStatus('IMPORT requested the '+format+' file workflow from the unified CAD workspace.');return;
+    }
+    if(definition?.id==='publish'){
+      execute('PLOT PDF');setStatus('PUBLISH sent the active paper layout to the OCCT PDF plotting pipeline.');return;
+    }
+    if(definition?.id==='textstyle'){
+      const name=args[0]??'Standard',height=Number(args[1]??2.5),font=args[2]??'Arial';
+      if(!Number.isFinite(height)||height<=0){setStatus('TEXTSTYLE syntax: TEXTSTYLE name text-height-mm font-family.');return;}
+      documentStoreRef.current={...documentStoreRef.current,settings:{...(documentStoreRef.current.settings??{}),textStyleName:name,textStyleHeightMm:height,textStyleFont:font}};
+      onSave(documentStoreRef.current);setStatus('TEXTSTYLE saved '+name+' · '+height+' mm · '+font+'.');return;
+    }
+    if(definition?.id==='mleaderstyle'){
+      const name=args[0]??'Standard',height=Number(args[1]??2.5),arrow=Number(args[2]??2.5);
+      if(!Number.isFinite(height)||height<=0||!Number.isFinite(arrow)||arrow<=0){setStatus('MLEADERSTYLE syntax: MLEADERSTYLE name text-height-mm arrow-size-mm.');return;}
+      documentStoreRef.current={...documentStoreRef.current,settings:{...(documentStoreRef.current.settings??{}),leaderStyleName:name,leaderTextHeightMm:height,leaderArrowSizeMm:arrow}};
+      onSave(documentStoreRef.current);setStatus('MLEADERSTYLE saved '+name+' · text '+height+' mm · arrow '+arrow+' mm.');return;
+    }
+    if(definition?.id==='justify'){
+      const justification=(args[0]??'LEFT').toUpperCase();
+      if(!['LEFT','CENTER','RIGHT','ALIGNED','MIDDLE','FIT'].includes(justification)){setStatus('JUSTIFY accepts LEFT, CENTER, RIGHT, ALIGNED, MIDDLE or FIT.');return;}
+      documentStoreRef.current={...documentStoreRef.current,settings:{...(documentStoreRef.current.settings??{}),textJustification:justification}};
+      onSave(documentStoreRef.current);setStatus('Default text justification set to '+justification+'.');return;
+    }
+    if(definition?.id==='id'){
+      const source=shapesRef.current.find(shape=>selectedIdsRef.current.has(shape.id)),point=source?.points[0];
+      if(!point){setStatus('ID requires a selected entity with a definition point.');return;}
+      setStatus('ID: X='+point.x.toFixed(6)+' m, Y='+point.y.toFixed(6)+' m.');return;
+    }
+    if(definition?.id==='measureangle'){
+      const lines=shapesRef.current.filter(shape=>selectedIdsRef.current.has(shape.id)&&shape.type==='line'&&shape.points.length>=2);
+      if(lines.length!==2){setStatus('MEASUREANGLE requires exactly two selected line entities.');return;}
+      const a={x:lines[0].points[1].x-lines[0].points[0].x,y:lines[0].points[1].y-lines[0].points[0].y},b={x:lines[1].points[1].x-lines[1].points[0].x,y:lines[1].points[1].y-lines[1].points[0].y};
+      const angle=Math.acos(Math.max(-1,Math.min(1,(a.x*b.x+a.y*b.y)/(Math.hypot(a.x,a.y)*Math.hypot(b.x,b.y)))))*180/Math.PI;
+      setStatus('MEASUREANGLE: '+angle.toFixed(4)+' degrees.');return;
+    }
+    if(definition?.id==='volume'){
+      const thickness=Number(args[0]),selected=shapesRef.current.filter(shape=>selectedIdsRef.current.has(shape.id)&&shape.closed);
+      if(!Number.isFinite(thickness)||thickness<=0||!selected.length){setStatus('VOLUME syntax: select closed geometry, then VOLUME thickness-metres.');return;}
+      const area=selected.reduce((sum,shape)=>sum+(calculateDraftArea(shape)??0),0),volume=area*thickness;
+      setStatus('VOLUME: '+volume.toFixed(6)+' m³ from '+area.toFixed(6)+' m² area × '+thickness+' m thickness.');return;
+    }
+    if(definition?.id==='dimspace'||definition?.id==='dimadjust'){
+      const ids=new Set(selectedIdsRef.current),dimensions=shapesRef.current.filter(shape=>ids.has(shape.id)&&shape.annotation?.kind==='dimension'&&shape.points.length>=2);
+      if(dimensions.length<2){setStatus((definition.id==='dimspace'?'DIMSPACE':'DIMADJUST')+' requires at least two selected dimension annotations.');return;}
+      const requested=Number(args[0]??0.01),spacing=definition.id==='dimadjust'?Math.max(0.01,dimensions.reduce((max,shape)=>Math.max(max,shape.annotation?.height??0),0)*2):requested;
+      if(!Number.isFinite(spacing)||spacing<=0){setStatus('Dimension spacing must be a positive drawing-unit distance.');return;}
+      const ordered=[...dimensions].sort((a,b)=>{const ay=(a.points[0].y+a.points[a.points.length-1].y)/2,by=(b.points[0].y+b.points[b.points.length-1].y)/2;return ay-by;});
+      const center=ordered.reduce((sum,shape)=>sum+(shape.points[0].y+shape.points[shape.points.length-1].y)/2,0)/ordered.length;
+      const updates=new Map(ordered.map((shape,index)=>{const anchorY=(shape.points[0].y+shape.points[shape.points.length-1].y)/2,offset=(index-(ordered.length-1)/2)*spacing,delta=center+offset-anchorY,previous=shape.annotation?.associationOffset??{x:0,y:0};return[shape.id,{...shape,points:shape.points.map(point=>({x:point.x,y:point.y+delta})),annotation:{...shape.annotation!,associationOffset:{x:previous.x,y:previous.y+delta}}} as Shape] as const;}));
+      publish(shapesRef.current.map(shape=>updates.get(shape.id)??shape));
+      setStatus((definition.id==='dimspace'?'DIMSPACE':'DIMADJUST')+' arranged '+dimensions.length+' dimension annotations at '+spacing.toFixed(4)+' m spacing.');return;
+    }
+    if(definition?.id==='dimarc'){
+      const arc=shapesRef.current.find(shape=>selectedIdsRef.current.has(shape.id)&&shape.type==='polyline'&&!shape.closed);
+      if(!arc||arc.points.length<2){setStatus('DIMARC requires a selected arc with sampled geometry.');return;}
+      let length=0;for(let i=1;i<arc.points.length;i++)length+=Math.hypot(arc.points[i].x-arc.points[i-1].x,arc.points[i].y-arc.points[i-1].y);
+      const point=arc.points[Math.floor(arc.points.length/2)],note:Shape={id:'occt-'+crypto.randomUUID(),type:'polyline',points:[point],layer:'DIMENSIONS',annotation:{kind:'dimension',text:length.toFixed(3)+' m',height:0.003}};
+      if(!layersRef.current.DIMENSIONS)layersRef.current.DIMENSIONS=defaultLayerStyle();publish([...shapesRef.current,note]);setLayerVersion(value=>value+1);setStatus('DIMARC created an arc-length dimension of '+length.toFixed(3)+' m.');return;
+    }
+    if(definition?.id==='dimjogged'){
+      const circle=shapesRef.current.find(shape=>selectedIdsRef.current.has(shape.id)&&shape.type==='circle'&&shape.points[0]);
+      if(!circle){setStatus('DIMJOGGED requires a selected circle.');return;}
+      const center=circle.points[0],radius=circle.radius??0,note:Shape={id:'occt-'+crypto.randomUUID(),type:'polyline',points:[{x:center.x+radius*1.5,y:center.y+radius*1.5}],layer:'DIMENSIONS',annotation:{kind:'dimension',text:'R '+radius.toFixed(3)+' m',height:0.003}};
+      if(!layersRef.current.DIMENSIONS)layersRef.current.DIMENSIONS=defaultLayerStyle();publish([...shapesRef.current,note]);setLayerVersion(value=>value+1);setStatus('DIMJOGGED created a radius callout.');return;
+    }
+    if(definition?.id==='dimordinate'){
+      const source=shapesRef.current.find(shape=>selectedIdsRef.current.has(shape.id)),point=source?.points[0],axis=(args[0]??'X').toUpperCase();
+      if(!point||!['X','Y'].includes(axis)){setStatus('DIMORDINATE syntax: select an entity and specify X or Y.');return;}
+      const value=axis==='X'?point.x:point.y,note:Shape={id:'occt-'+crypto.randomUUID(),type:'polyline',points:[{x:point.x+0.01,y:point.y+0.01}],layer:'DIMENSIONS',annotation:{kind:'dimension',text:axis+' '+value.toFixed(3)+' m',height:0.003}};
+      if(!layersRef.current.DIMENSIONS)layersRef.current.DIMENSIONS=defaultLayerStyle();publish([...shapesRef.current,note]);setLayerVersion(value=>value+1);setStatus('DIMORDINATE created '+axis+' ordinate '+value.toFixed(3)+' m.');return;
+    }
+    if(definition?.id==='qdim'){
+      const selected=shapesRef.current.filter(shape=>selectedIdsRef.current.has(shape.id)&&shape.points.length>0);
+      if(!selected.length){setStatus('QDIM requires selected drawing entities.');return;}
+      const notes:Shape[]=selected.map(shape=>{
+        const first=shape.points[0],last=shape.points[shape.points.length-1],measure=shape.type==='circle'?'R '+(shape.radius??0).toFixed(3)+' m':shape.closed?(calculateDraftArea(shape)??0).toFixed(3)+' m²':Math.hypot(last.x-first.x,last.y-first.y).toFixed(3)+' m';
+        const anchor={x:(first.x+last.x)/2,y:(first.y+last.y)/2+0.01};
+        return{id:'occt-'+crypto.randomUUID(),type:'polyline' as const,points:[anchor],layer:'DIMENSIONS',annotation:{kind:'dimension' as const,text:measure,height:0.003}};
+      });
+      if(!layersRef.current.DIMENSIONS)layersRef.current.DIMENSIONS=defaultLayerStyle();publish([...shapesRef.current,...notes]);setLayerVersion(value=>value+1);setStatus('QDIM created '+notes.length+' quick measurement annotation(s).');return;
+    }
+    if(definition?.id==='document'){
+      const action=(args[0]??'INFO').toUpperCase(),settings=documentStoreRef.current.settings??{};
+      if(action==='INFO'||action==='LIST'){
+        const services=documentStoreRef.current.services??EMPTY_CAD_DOCUMENT_SERVICES;
+        setStatus('DOCUMENT: '+shapesRef.current.length+' entities · '+Object.keys(layersRef.current).length+' layers · '+services.layouts.length+' layouts · '+services.xrefs.length+' external references · '+(services.units?.displayUnits??'m')+' units.');
+      }else if(action==='SET'){
+        const key=args[1],raw=args.slice(2).join(' ');if(!key||!raw){setStatus('DOCUMENT SET syntax: DOCUMENT SET setting value.');return;}
+        const numeric=Number(raw),value=raw==='true'?true:raw==='false'?false:Number.isFinite(numeric)&&raw.trim()!==''?numeric:raw;
+        documentStoreRef.current={...documentStoreRef.current,settings:{...settings,[key]:value}};onSave(documentStoreRef.current);setStatus('DOCUMENT setting '+key+' saved.');
+      }else{setStatus('DOCUMENT supports INFO, LIST and SET key value.');}
+      return;
+    }
+    if(definition?.id==='parameter'){
+      const action=(args[0]??'LIST').toUpperCase(),name=args[1],value=Number(args[2]),settings=documentStoreRef.current.settings??{},parameters=Object.fromEntries(Object.entries(settings).filter(([key])=>key.startsWith('parameter:')));
+      if(action==='LIST'){setStatus(Object.keys(parameters).length?'PARAMETER: '+Object.entries(parameters).map(([key,item])=>key.slice(10)+'='+item).join(' · '):'PARAMETER: no named block parameters are defined.');return;}
+      if(action==='DELETE'){if(!name){setStatus('PARAMETER DELETE requires a parameter name.');return;}const next={...settings};delete next['parameter:'+name];documentStoreRef.current={...documentStoreRef.current,settings:next};onSave(documentStoreRef.current);setStatus('PARAMETER '+name+' deleted.');return;}
+      if(action==='SET'){if(!name||!Number.isFinite(value)){setStatus('PARAMETER SET syntax: PARAMETER SET name numeric-value.');return;}documentStoreRef.current={...documentStoreRef.current,settings:{...settings,['parameter:'+name]:value}};onSave(documentStoreRef.current);setStatus('PARAMETER '+name+'='+value+' saved to the active drawing.');return;}
+      setStatus('PARAMETER supports LIST, SET name value and DELETE name.');return;
+    }
+    if(definition?.id==='bedit'){
+      const action=(args[0]??'LIST').toUpperCase(),name=args.slice(1).join(' '),blocks=documentStoreRef.current.blocks??{};
+      if(action==='LIST'){setStatus(Object.keys(blocks).length?'BEDIT: '+Object.keys(blocks).join(' · '):'BEDIT: no block definitions exist. Use BLOCK to create one.');return;}
+      if(action==='EDIT'){if(!name||!blocks[name]){setStatus('BEDIT EDIT requires an existing block name.');return;}documentStoreRef.current={...documentStoreRef.current,settings:{...(documentStoreRef.current.settings??{}),activeBlock:name}};onSave(documentStoreRef.current);setStatus('BEDIT: '+name+' selected as the active block definition.');return;}
+      if(action==='CLOSE'){const next={...(documentStoreRef.current.settings??{})};delete next.activeBlock;documentStoreRef.current={...documentStoreRef.current,settings:next};onSave(documentStoreRef.current);setStatus('BEDIT: block editor closed.');return;}
+      if(action==='TEST'){setStatus('BEDIT TEST: '+(name||String(documentStoreRef.current.settings?.activeBlock??'No active block'))+'; '+(blocks[name]??[]).length+' stored entities.');return;}
+      setStatus('BEDIT supports LIST, EDIT block-name, TEST block-name and CLOSE.');return;
+    }
+    if(definition?.id==='script'){
+      const script=args.join(' ').trim();
+      if(!script){setStatus('SCRIPT syntax: SCRIPT command1; command2; command3. Only registered OCCT commands are accepted.');return;}
+      const lines=script.split(';').map(line=>line.trim()).filter(Boolean);
+      const definitions=lines.map(line=>resolveAquaCadCommand(line.split(/\s+/,1)[0]));
+      const allowed=new Set(['move','copy','rotate','mirror','scale','erase','delete','pedit','boundary','region','wipeout','table','blend','overkill','draworder','group','ungroup','groupedit','groupmanager','selectsimilar','qselect','copyclip','cut','paste','pasteblock','pasteoriginal','hatchedit','xline','layer','layerstate','units','dimstyle','constraint','document','parameter','purge','laytrans','find','centermark','centerline','dimbaseline','dimcontinue','dimupdate','dimoverride','dimspace','dimadjust','dimreassociate','dimbreak','tolerance','inspect','markup','tablestyle','model','pagesetup','viewport','plot','export','compare']);
+      const invalid=lines.filter((line,index)=>!definitions[index]||definitions[index]!.steps.length>0||!allowed.has(definitions[index]!.id));
+      if(invalid.length){setStatus('SCRIPT rejected interactive or unregistered command(s): '+invalid.join(', '));return;}
+      documentStoreRef.current={...documentStoreRef.current,settings:{...(documentStoreRef.current.settings??{}),lastScript:script,lastScriptCommandCount:lines.length}};onSave(documentStoreRef.current);
+      lines.forEach(line=>execute(line));
+      setStatus('SCRIPT executed '+lines.length+' registered OCCT command(s).');return;
+    }
+    if(definition?.id==='purge'){
+      const usedLayers=new Set(shapesRef.current.map(shape=>shape.layer)),usedBlocks=new Set(shapesRef.current.map(shape=>shape.blockDefinitionId).filter((value):value is string=>!!value));
+      const blocks=documentStoreRef.current.blocks??{},nextBlocks=Object.fromEntries(Object.entries(blocks).filter(([name])=>usedBlocks.has(name)));
+      const nextLayers={...layersRef.current};let removedLayers=0,removedBlocks=0;
+      for(const name of Object.keys(nextLayers)){if(name!=='0'&&!usedLayers.has(name)){delete nextLayers[name];removedLayers++;}}
+      removedBlocks=Object.keys(blocks).length-Object.keys(nextBlocks).length;layersRef.current=nextLayers;setLayerVersion(value=>value+1);
+      const services=documentStoreRef.current.services??EMPTY_CAD_DOCUMENT_SERVICES,available=new Set(shapesRef.current.map(shape=>shape.id));
+      const constraints=services.constraints.filter(item=>constraintPointReferences(item).every(reference=>available.has(reference.entityId)));
+      documentStoreRef.current={...documentStoreRef.current,blocks:nextBlocks,services:{...services,constraints}};onSave(documentStoreRef.current);
+      setStatus('PURGE removed '+removedLayers+' unused layer(s), '+removedBlocks+' unreferenced block definition(s) and '+(services.constraints.length-constraints.length)+' orphaned constraint(s).');return;
+    }
+    if(definition?.id==='laytrans'){
+      const source=args[0],target=args[1];if(!source||!target){setStatus('LAYTRANS syntax: LAYTRANS source-layer target-layer.');return;}
+      if(!layersRef.current[source]){setStatus('LAYTRANS source layer not found: '+source);return;}
+      if(layersRef.current[target]){setStatus('LAYTRANS target layer already exists: '+target);return;}
+      layersRef.current[target]=layersRef.current[source];delete layersRef.current[source];
+      publish(shapesRef.current.map(shape=>shape.layer===source?{...shape,layer:target}:shape));setLayerVersion(value=>value+1);
+      setStatus('LAYTRANS moved '+source+' to '+target+' and updated all referencing OCCT entities.');return;
+    }
+    if(definition?.id==='find'){
+      const query=args.join(' ').toLowerCase();if(!query){setStatus('FIND syntax: FIND text-to-search.');return;}
+      const matches=shapesRef.current.filter(shape=>shape.annotation?.text.toLowerCase().includes(query)).map(shape=>shape.id);
+      selectedIdsRef.current=new Set(matches);setSelectionVersion(value=>value+1);window.parent.postMessage({type:'AQUACAD_SELECTION_SYNC',selectedIds:matches},window.location.origin);
+      setStatus('FIND selected '+matches.length+' text annotation(s) containing "'+query+'".');return;
+    }
+    if(definition?.id==='centermark'){
+      const selected=shapesRef.current.filter(shape=>selectedIdsRef.current.has(shape.id)&&shape.type==='circle'&&shape.points[0]&&shape.radius);
+      if(!selected.length){setStatus('CENTERMARK requires one or more selected circles.');return;}
+      const lines:Shape[]=[];for(const circle of selected){const c=circle.points[0],r=(circle.radius??0)*1.25;lines.push({id:'occt-'+crypto.randomUUID(),type:'line',points:[{x:c.x-r,y:c.y},{x:c.x+r,y:c.y}],layer:'CENTERLINES'},{id:'occt-'+crypto.randomUUID(),type:'line',points:[{x:c.x,y:c.y-r},{x:c.x,y:c.y+r}],layer:'CENTERLINES'});}
+      if(!layersRef.current.CENTERLINES)layersRef.current.CENTERLINES={...defaultLayerStyle(),color:'#C4A35A',lineType:'CENTER'};publish([...shapesRef.current,...lines]);setLayerVersion(value=>value+1);setStatus('CENTERMARK created '+selected.length+' center mark(s).');return;
+    }
+    if(definition?.id==='centerline'){
+      const selected=shapesRef.current.filter(shape=>selectedIdsRef.current.has(shape.id)&&shape.type==='line'&&shape.points.length>=2);
+      if(selected.length!==2){setStatus('CENTERLINE requires exactly two selected line entities.');return;}
+      const mid=(shape:Shape)=>({x:(shape.points[0].x+shape.points[1].x)/2,y:(shape.points[0].y+shape.points[1].y)/2}),a=mid(selected[0]),b=mid(selected[1]);
+      const line:Shape={id:'occt-'+crypto.randomUUID(),type:'line',points:[a,b],layer:'CENTERLINES'};
+      if(!layersRef.current.CENTERLINES)layersRef.current.CENTERLINES={...defaultLayerStyle(),color:'#C4A35A',lineType:'CENTER'};publish([...shapesRef.current,line]);setLayerVersion(value=>value+1);setStatus('CENTERLINE created between the selected line midpoints.');return;
+    }
+    if(definition?.id==='dimoverride'){
+      const ids=new Set(selectedIdsRef.current),text=args.join(' ');if(!text){setStatus('DIMOVERRIDE syntax: DIMOVERRIDE replacement-text.');return;}
+      const dimensions=shapesRef.current.filter(shape=>ids.has(shape.id)&&shape.annotation?.kind==='dimension');
+      if(!dimensions.length){setStatus('DIMOVERRIDE requires a selected dimension.');return;}
+      publish(shapesRef.current.map(shape=>ids.has(shape.id)&&shape.annotation?.kind==='dimension'?{...shape,annotation:{...shape.annotation,text,textOverride:true}}:shape));
+      setStatus('DIMOVERRIDE updated '+dimensions.length+' dimension annotation(s).');return;
+    }
+    if(definition?.id==='dimbaseline'||definition?.id==='dimcontinue'){
+      const source=shapesRef.current.find(shape=>selectedIdsRef.current.has(shape.id)&&shape.annotation?.kind==='dimension');
+      if(!source||source.points.length<2){setStatus(definition.id.toUpperCase()+' requires a selected linear dimension.');return;}
+      const offset=Number(args[0]??0.01),dx=source.points[source.points.length-1].x-source.points[0].x,dy=source.points[source.points.length-1].y-source.points[0].y,length=Math.hypot(dx,dy)||1,nx=-dy/length,ny=dx/length;
+      const associationOffset=source.annotation?.associationOffset??{x:0,y:0};const clone={...source,id:'occt-'+crypto.randomUUID(),points:source.points.map(point=>({x:point.x+nx*offset,y:point.y+ny*offset})),...(source.annotation?{annotation:{...source.annotation,associationOffset:{x:associationOffset.x+nx*offset,y:associationOffset.y+ny*offset}}}:{})};
+      publish([...shapesRef.current,clone]);setStatus(definition.id.toUpperCase()+' created a parallel dimension at '+offset+' m offset.');return;
+    }
+    if(['dimspace','dimadjust'].includes(definition?.id??'')){
+      const ids=new Set(selectedIdsRef.current),dimensions=shapesRef.current.filter(shape=>ids.has(shape.id)&&shape.annotation?.kind==='dimension');
+      if(dimensions.length<2){setStatus(definition!.id.toUpperCase()+' requires at least two selected dimensions.');return;}
+      const offset=Number(args[0]??0.01),base=dimensions[0].points[0],updated=shapesRef.current.map(shape=>{
+        if(!ids.has(shape.id)||shape.annotation?.kind!=='dimension')return shape;
+        const i=dimensions.indexOf(shape),delta=definition!.id==='dimspace'?i*offset-(shape.points[0].y-base.y):base.y-shape.points[0].y;
+        return {...shape,points:shape.points.map(point=>({x:point.x,y:point.y+delta})),...(shape.annotation?{annotation:{...shape.annotation,associationOffset:{x:(shape.annotation.associationOffset?.x??0),y:(shape.annotation.associationOffset?.y??0)+delta}}}:{})};
+      });
+      publish(updated);setStatus(definition!.id.toUpperCase()+' adjusted '+dimensions.length+' dimension lines.');return;
+    }
+    if(definition?.id==='dimupdate'||definition?.id==='dimreassociate'){
+      const ids=new Set(selectedIdsRef.current),dimensions=shapesRef.current.filter(shape=>ids.has(shape.id)&&shape.annotation?.kind==='dimension');
+      if(!dimensions.length){setStatus(definition.id.toUpperCase()+' requires selected dimensions.');return;}
+      if(definition.id==='dimupdate'){publish(shapesRef.current);setStatus('DIMUPDATE refreshed '+dimensions.length+' associative dimension(s).');return;}
+      const selectedGeometry=shapesRef.current.filter(shape=>ids.has(shape.id)&&shape.annotation?.kind!=='dimension'&&shape.type!=='circle'&&shape.points.length>0);const geometry=selectedGeometry.length?selectedGeometry:shapesRef.current.filter(shape=>!ids.has(shape.id)&&shape.annotation?.kind!=='dimension'&&shape.type!=='circle'&&shape.points.length>0);
+      if(geometry.length<2){setStatus('DIMREASSOCIATE requires two source geometry entities in addition to the selected dimension.');return;}
+      const updated=shapesRef.current.map(dimension=>{
+        if(!ids.has(dimension.id)||dimension.annotation?.kind!=='dimension'||dimension.points.length<2)return dimension;
+        const nearest=(target:Occt2DPoint):{entity:Shape;index:number;point:Occt2DPoint;distance:number}|null=>{let best:{entity:Shape;index:number;point:Occt2DPoint;distance:number}|null=null;for(const entity of geometry){for(let index=0;index<entity.points.length;index++){const point=entity.points[index],distance=Math.hypot(point.x-target.x,point.y-target.y);if(best===null||distance<best.distance)best={entity,index,point,distance};}}return best;};
+        const a=nearest(dimension.points[0]),b=nearest(dimension.points[dimension.points.length-1]);
+        if(!a||!b||(a.entity.id===b.entity.id&&a.index===b.index))return dimension;
+        return {...dimension,annotation:{...dimension.annotation,associativeRefs:[a.entity.id,b.entity.id] as const,associativeIndices:[a.index,b.index] as const,associationOffset:{x:dimension.points[0].x-a.point.x,y:dimension.points[0].y-a.point.y},textOverride:false}};
+      });
+      publish(updated);setStatus('DIMREASSOCIATE attached '+dimensions.length+' selected dimension(s) to their nearest two source vertices.');return;
+    }
+    if(definition?.id==='tolerance'||definition?.id==='inspect'){
+      const selected=shapesRef.current.filter(shape=>selectedIdsRef.current.has(shape.id)),anchor=selected[0]?.points[0]??screenToWorld(48,48),text=args.join(' ')||(definition.id==='inspect'?'INSPECT':'±0.05');
+      const note:Shape={id:'occt-'+crypto.randomUUID(),type:'polyline',points:[anchor],layer:'ANNOTATIONS',annotation:{kind:'text',text,height:0.003}};
+      if(!layersRef.current.ANNOTATIONS)layersRef.current.ANNOTATIONS=defaultLayerStyle();publish([...shapesRef.current,note]);setLayerVersion(value=>value+1);
+      setStatus(definition.id.toUpperCase()+' annotation created.');return;
+    }
+    if(definition?.id==='dimbreak'){
+      const ids=new Set(selectedIdsRef.current),dimensions=shapesRef.current.filter(shape=>ids.has(shape.id)&&shape.annotation?.kind==='dimension');
+      if(!dimensions.length){setStatus('DIMBREAK requires a selected dimension.');return;}
+      const markers:Shape[]=dimensions.map(shape=>({id:'occt-'+crypto.randomUUID(),type:'polyline',points:[shape.points[0],shape.points[shape.points.length-1]],layer:shape.layer,annotation:{kind:'text',text:'⌁',height:shape.annotation?.height??0.003}}));
+      publish([...shapesRef.current,...markers]);setStatus('DIMBREAK added visible break markers to '+dimensions.length+' selected dimension(s).');return;
+    }
+    if(definition?.id==='tablestyle'){
+      const settings=documentStoreRef.current.settings??{},textHeight=Number(args[0]??2.5),borderWeight=Number(args[1]??0.18);
+      if(!Number.isFinite(textHeight)||textHeight<=0||!Number.isFinite(borderWeight)||borderWeight<0){setStatus('TABLESTYLE syntax: TABLESTYLE text-height-mm border-weight-mm.');return;}
+      documentStoreRef.current={...documentStoreRef.current,settings:{...settings,tableTextHeightMm:textHeight,tableBorderWeightMm:borderWeight}};onSave(documentStoreRef.current);
+      setStatus('TABLESTYLE saved: text '+textHeight+' mm, border '+borderWeight+' mm.');return;
+    }
+    if(definition?.id==='markup'){
+      const selected=shapesRef.current.filter(shape=>selectedIdsRef.current.has(shape.id)),points=selected.flatMap(shape=>shape.points);
+      if(!points.length){setStatus('MARKUP requires selected drawing entities.');return;}
+      const minX=Math.min(...points.map(point=>point.x)),maxX=Math.max(...points.map(point=>point.x)),minY=Math.min(...points.map(point=>point.y)),maxY=Math.max(...points.map(point=>point.y)),pad=Number(args[0]??0.01);
+      const cloud:Shape={id:'occt-'+crypto.randomUUID(),type:'polyline',closed:true,points:[{x:minX-pad,y:minY-pad},{x:maxX+pad,y:minY-pad},{x:maxX+pad,y:maxY+pad},{x:minX-pad,y:maxY+pad}],layer:'MARKUPS',annotation:{kind:'text',text:args.slice(1).join(' ')||'REVISION MARKUP',height:0.003}};
+      if(!layersRef.current.MARKUPS)layersRef.current.MARKUPS={...defaultLayerStyle(),color:'#D97706'};publish([...shapesRef.current,cloud]);setLayerVersion(value=>value+1);setStatus('MARKUP revision boundary created around '+selected.length+' selected entity/entities.');return;
+    }
+    if(definition?.id==='model'){
+      documentStoreRef.current={...documentStoreRef.current,settings:{...(documentStoreRef.current.settings??{}),space:'model'}};
+      onSave(documentStoreRef.current);setStatus('MODEL: active drawing space set to model space.');return;
+    }
+    if(definition?.id==='pagesetup'){
+      const sheet=(args[0]??'A3').toUpperCase() as 'A0'|'A1'|'A2'|'A3'|'A4',orientation: 'portrait'|'landscape'=(args[1]??'LANDSCAPE').toLowerCase()==='portrait'?'portrait':'landscape',margin=Number(args[2]??10);
+      if(!['A4','A3','A2','A1','A0'].includes(sheet)||!Number.isFinite(margin)||margin<0){setStatus('PAGESETUP syntax: PAGESETUP A4|A3|A2|A1|A0 PORTRAIT|LANDSCAPE margin-mm.');return;}
+      const services=documentStoreRef.current.services??EMPTY_CAD_DOCUMENT_SERVICES,base=services.layouts[0]??createDefaultCadPaperLayout('layout-'+crypto.randomUUID(),'Layout',sheet);
+      const width=base.widthMm,height=base.heightMm,nextLayout={...base,sheet,orientation,widthMm:orientation==='landscape'?Math.max(width,height):Math.min(width,height),heightMm:orientation==='landscape'?Math.min(width,height):Math.max(width,height),marginMm:margin};
+      documentStoreRef.current={...documentStoreRef.current,services:upsertPaperLayout(services,nextLayout)};onSave(documentStoreRef.current);
+      setStatus('PAGESETUP saved '+sheet+' '+orientation+' with '+margin+' mm margins.');return;
+    }
+    if(definition?.id==='viewport'){
+      const values=args.map(Number),[xMm=20,yMm=20,widthMm=160,heightMm=100,scale=1]=values;
+      if([xMm,yMm,widthMm,heightMm,scale].some(value=>!Number.isFinite(value))||widthMm<=0||heightMm<=0||scale<=0){setStatus('VIEWPORT syntax: VIEWPORT x-mm y-mm width-mm height-mm scale.');return;}
+      const services=documentStoreRef.current.services??EMPTY_CAD_DOCUMENT_SERVICES,base=services.layouts[0]??createDefaultCadPaperLayout('layout-'+crypto.randomUUID(),'Layout','A3');
+      const viewport={id:'viewport-'+crypto.randomUUID(),name:'Viewport '+(base.viewports.length+1),xMm,yMm,widthMm,heightMm,center:{x:0,y:0},scale,rotationDeg:0,locked:false,visible:true};
+      const nextLayout={...base,viewports:[...base.viewports,viewport]};
+      documentStoreRef.current={...documentStoreRef.current,services:upsertPaperLayout(services,nextLayout)};onSave(documentStoreRef.current);
+      setStatus('VIEWPORT created in '+base.name+' at '+xMm+','+yMm+' mm with scale 1:'+scale+'.');return;
+    }
+    if(definition?.id==='export'){
+      const format=(args[0]??'PDF').toUpperCase();
+      if(format==='PDF'||format==='SVG'){execute('PLOT '+format+' FIT');return;}
+      if(format!=='DXF'){setStatus('EXPORT supports DXF, PDF and SVG.');return;}
+      const dxfShapes=shapesRef.current.filter(shape=>!shape.id.startsWith('water-')) as DxfShape[];
+      const annotations:DraftAnnotation[]=shapesRef.current.filter(shape=>shape.annotation&&shape.points[0]).map(shape=>{
+        const annotation=shape.annotation!,point=shape.points[0];
+        if(annotation.kind==='leader')return{id:shape.id,kind:'leader',layer:shape.layer,points:shape.points,text:annotation.text,textHeightMm:annotation.height*1000};
+        return{id:shape.id,kind:'text',layer:shape.layer,at:point,text:annotation.text,heightMm:annotation.height*1000,rotationDeg:annotation.rotation??0};
+      });
+      const drawing=createDraftingDocument({annotations}),dxf=exportDraftingDxf(dxfShapes,drawing,1,{cadDocumentSettingsJson:JSON.stringify(documentStoreRef.current.settings??{})});
+      const url=URL.createObjectURL(new Blob([dxf],{type:'application/dxf;charset=utf-8'})),anchor=document.createElement('a');anchor.href=url;anchor.download='aquacad-drawing.dxf';anchor.click();URL.revokeObjectURL(url);
+      setStatus('EXPORT DXF completed with '+dxfShapes.length+' OCCT drawing entities and '+annotations.length+' annotations.');return;
+    }
+    if(definition?.id==='compare'){
+      const previous=documentStoreRef.current.undoStack.at(-1)??[],current=documentStoreRef.current.document.entities,oldIds=new Set(previous.map(entity=>entity.id)),newIds=new Set(current.map(entity=>entity.id));
+      const added=current.filter(entity=>!oldIds.has(entity.id)).length,removed=previous.filter(entity=>!newIds.has(entity.id)).length,changed=current.filter(entity=>oldIds.has(entity.id)&&JSON.stringify(entity.points)!==JSON.stringify(previous.find(item=>item.id===entity.id)?.points)).length;
+      setStatus('COMPARE: '+added+' added · '+removed+' removed · '+changed+' modified since the previous saved drawing state.');return;
+    }
     const command = (definition?.id ?? name).toUpperCase();
+    if(['boundary','region','wipeout'].includes(definition?.id??'')){
+      const mode=definition!.id as 'boundary'|'region'|'wipeout';
+      const ids=[...selectedIdsRef.current].filter(id=>!id.startsWith('water-'));
+      const selected=shapesRef.current.filter(shape=>ids.includes(shape.id));
+      try{
+        if(!selected.length)throw new Error(mode.toUpperCase()+': select one or more closed drawing boundaries first.');
+        const layerName=mode==='wipeout'?'WIPEOUT':mode==='region'?'REGIONS':activeLayerRef.current;
+        if(!layersRef.current[layerName])layersRef.current[layerName]=mode==='wipeout'?{...defaultLayerStyle(),color:'#FFFFFF'}:defaultLayerStyle();
+        const copies=createTopologyCopies(selected,mode,()=> 'occt-'+crypto.randomUUID(),layerName) as Shape[];
+        publish([...shapesRef.current,...copies]);
+        setLayerVersion(value=>value+1);
+        setStatus(mode.toUpperCase()+': created '+copies.length+' native OCCT document boundary object(s).');
+      }catch(error){setStatus(error instanceof Error?error.message:String(error));}
+      return;
+    }
+    if(definition?.id==='table'){
+      try{
+        const ids=[...selectedIdsRef.current].filter(id=>!id.startsWith('water-'));
+        const source=shapesRef.current.filter(shape=>ids.length?ids.includes(shape.id):!shape.annotation&&!shape.wipeout);
+        const origin=screenToWorld(48,48);
+        const table=buildNativeCadTable(source,origin,()=> 'occt-'+crypto.randomUUID(),{name:'DRAWING SCHEDULE'});
+        if(!layersRef.current.TABLES)layersRef.current.TABLES={...defaultLayerStyle(),color:'#202020'};
+        publish([...shapesRef.current,...table as Shape[]]);setLayerVersion(value=>value+1);
+        setStatus('TABLE: created an editable OCCT drawing schedule with '+Math.max(0,source.length)+' entity row(s).');
+      }catch(error){setStatus(error instanceof Error?error.message:String(error));}
+      return;
+    }
+    if(definition?.id==='pedit'){
+      const ids=[...selectedIdsRef.current].filter(id=>!id.startsWith('water-'));
+      const action=(args[0]??'').toLowerCase();
+      try{
+        if(action==='join'){
+          if(ids.length<2)throw new Error('PEDIT JOIN requires at least two selected open lines or polylines.');
+          const joined=joinDraftEntities(shapesRef.current as DraftEntity[],ids,()=> 'occt-'+crypto.randomUUID()) as Shape[];
+          publish(joined);setStatus('PEDIT JOIN combined the selected connected segments into '+joined.length+' polyline(s).');return;
+        }
+        if(ids.length!==1)throw new Error('PEDIT requires exactly one selected polyline (JOIN accepts two or more).');
+        const source=shapesRef.current.find(shape=>shape.id===ids[0]);
+        if(!source){setStatus('PEDIT: selected polyline no longer exists.');return;}
+        if(!['close','open','reverse','add','remove','spline','fit','decurve','width'].includes(action))throw new Error('PEDIT syntax: CLOSE|OPEN|REVERSE|ADD x,y|REMOVE index|JOIN|SPLINE|FIT|DECURVE|WIDTH mm.');
+        let changed:Shape;
+        if(action==='spline'||action==='fit'){
+          if(source.type!=='polyline'||source.points.length<3)throw new Error('PEDIT SPLINE/FIT requires a polyline with at least three vertices.');
+          const generated=buildAquaCadCommandGeometry('spline',{start:source.points[0],fit:source.points.slice(1)},()=>source.id,source.layer)[0] as Shape;
+          changed={...source,points:generated.points,closed:source.closed,controlPoints:source.controlPoints??source.points.map(point=>({...point})),bulges:undefined};
+        }else if(action==='decurve'){
+          if(!source.controlPoints?.length)throw new Error('PEDIT DECURVE requires a polyline previously converted with SPLINE or FIT.');
+          changed={...source,points:source.controlPoints.map(point=>({...point})),controlPoints:undefined,bulges:undefined};
+        }else if(action==='width'){
+          const width=Number(args[1]);if(!Number.isFinite(width)||width<0||width>100)throw new Error('PEDIT WIDTH requires a value between 0 and 100 mm.');
+          changed={...source,widthMm:width};
+        }else{
+          changed=editPolylineTopology(source,action==='add'?'add-vertex':action==='remove'?'remove-vertex':action as 'close'|'open'|'reverse',{
+            ...(action==='add'?{point:(()=>{const [x,y]=String(args[1]??'').split(',').map(Number);return{x,y};})()}:{}),
+            ...(action==='remove'?{index:Number(args[1])}:{}),
+          });
+        }
+        publish(shapesRef.current.map(shape=>shape.id===source.id?changed:shape));
+        setStatus('PEDIT '+action.toUpperCase()+' completed for '+source.id+'.');
+      }catch(error){setStatus(error instanceof Error?error.message:String(error));}
+      return;
+    }
     const editCommand = command;
     const selected = [...selectedIdsRef.current].filter(id => !id.startsWith('water-'));
     const lockedSelected = shapesRef.current.filter(shape => selected.includes(shape.id) && (layersRef.current[shape.layer]?.locked || (documentStoreRef.current.services?.xrefs??[]).some(xref=>xref.locked&&shape.id.startsWith(xref.id+':'))));
@@ -1270,6 +1855,16 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     }
     if (definition?.id === 'select') { panModeRef.current=false; aquaSessionRef.current=null;commandSessionRef.current=null;editSessionRef.current=null;toolRef.current='select';setTool('select');setStatus('SELECT: click an object or drag a window/crossing selection.');return; }
     if (definition?.id === 'pan') { panModeRef.current=true; toolRef.current='select';setTool('select');setStatus('PAN active: drag with the left mouse button or touch. Press Escape to exit.');return; }
+    if (definition?.id === 'zoomextents') {
+      const canvas = canvasRef.current;
+      if (!canvas) { setStatus('ZOOM EXTENTS: drawing viewport is unavailable.'); return; }
+      const visible = shapesRef.current.filter(shape => !shape.construction && !shape.id.startsWith('water-') && layersRef.current[shape.layer]?.visible !== false && !layersRef.current[shape.layer]?.frozen);
+      if (!visible.length) { setStatus('ZOOM EXTENTS: no visible CAD entities to fit.'); return; }
+      viewRef.current = fitViewToShapes(visible as CanvasShape[], canvas.clientWidth || 800, canvas.clientHeight || 600);
+      render();
+      setStatus('ZOOM EXTENTS: fitted ' + visible.length + ' visible CAD entities to model space.');
+      return;
+    }
     if (editCommand === 'JOIN' || editCommand === 'EXPLODE' || editCommand === 'J' || editCommand === 'X') {
       if (lockedSelected.length) { setStatus('Cannot modify entities on locked layer(s): '+[...new Set(lockedSelected.map(shape=>shape.layer))].join(', ')); return; }
       if (editCommand === 'JOIN' || editCommand === 'J') {
@@ -1386,8 +1981,20 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     }
     if (command === 'QSAVE' || command === 'SAVE') { onSave(documentStoreRef.current); setStatus('Project save requested with OCCT document and edit history.'); return; }
     if (command === 'NEW') {
-      publish(shapesRef.current.filter(shape => shape.id.startsWith('water-')));
-      setStatus('New drawing started; linked water-network geometry retained.'); return;
+      const retained = shapesRef.current.filter(shape => shape.id.startsWith('water-'));
+      selectedIdsRef.current.clear();
+      aquaSessionRef.current = null;
+      commandSessionRef.current = null;
+      editSessionRef.current = null;
+      selectionDragRef.current = null;
+      panModeRef.current = false;
+      toolRef.current = 'select';
+      setTool('select');
+      setDynamicEntry('');
+      publish(retained);
+      targetWindow.parent.postMessage({ type: 'AQUACAD_SELECTION_SYNC', selectedIds: [] }, window.location.origin);
+      setStatus('New drawing started; linked water-network geometry and document settings retained.');
+      return;
     }
     if (command === 'ERASE' || command === 'DELETE') {
       publish(shapesRef.current.filter(shape => shape.id.startsWith('water-')));
@@ -1395,7 +2002,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     }
     if (['ZOOM','ZOOMEXTENTS','ZE','ZEXTENTS'].includes(command) && (!args.length||['E','A','EXTENTS'].includes((args[0]||'').toUpperCase()))) {
       const canvas = canvasRef.current;
-      viewRef.current = fitViewToShapes(shapesRef.current as CanvasShape[], canvas?.clientWidth || 800, canvas?.clientHeight || 600);
+      viewRef.current = fitViewToShapes(shapesRef.current.filter(shape=>!shape.construction) as CanvasShape[], canvas?.clientWidth || 800, canvas?.clientHeight || 600);
       setStatus('Zoom extents applied.'); setSelectionVersion(value => value + 1); return;
     }
     if (command === 'POLYGON') {
@@ -1454,8 +2061,12 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     setStatus('Initializing Open CASCADE WebAssembly kernel…');
     void getOcctWorker().then(() => {
       if (!cancelled) {
+        kernelReadyRef.current = true;
         setKernelReady(true);
-        setStatus('OCCT kernel ready; 2D drafting commands are available.');
+        if (!aquaSessionRef.current && !commandSessionRef.current && !editSessionRef.current) {
+          setStatus('OCCT kernel ready; 2D drafting commands are available.');
+        }
+        targetWindow.parent.postMessage({type:'AQUACAD_OCCT_READY'},window.location.origin);
       }
     }).catch(error => {
       if (!cancelled) setStatus('OCCT worker initialization failed: ' + (error instanceof Error ? error.message : String(error)));
@@ -1514,6 +2125,10 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     const listener = (event: MessageEvent) => {
       if (event.origin !== targetWindow.location.origin) return;
       const data = event.data;
+      if(data?.type==='AQUACAD_OCCT_READY_REQUEST'){
+        if(kernelReadyRef.current) targetWindow.parent.postMessage({type:'AQUACAD_OCCT_READY'},window.location.origin);
+        return;
+      }
       if (data?.type === 'AQUACAD_OCCT_COMMAND' || data?.type === 'AQUACAD_CADCRAFT_COMMAND') { const commandText=String(data.text||''); execute(commandText); }
       if (data?.type === 'AQUACAD_ENGINE_SYNC' && Array.isArray(data.shapes)) {
         const incoming = data.shapes as Shape[];
@@ -1587,6 +2202,9 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       }
     };
     targetWindow.addEventListener('message', listener);
+    // The ready handshake is sent only after the OCCT WebAssembly kernel is
+    // initialized; this prevents a ribbon click from being overwritten by the
+    // late kernel-ready status or lost during startup.
     // Listener registration must not reset the active command prompt/status.
     return () => { targetWindow.removeEventListener('message', listener); if(host.__AQUACAD_OCCT_EXECUTE__===executeFromHost) delete host.__AQUACAD_OCCT_EXECUTE__; if(host.__AQUACAD_OCCT_POINTER__===pointerFromHost) delete host.__AQUACAD_OCCT_POINTER__; if(parentHost.__AQUACAD_OCCT_POINTER__===pointerFromHost) delete parentHost.__AQUACAD_OCCT_POINTER__; };
   }, [execute, onShapesChange, targetWindow]);
@@ -1686,11 +2304,11 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       const selected = selectedIdsRef.current.has(shape.id);
       ctx.save();
       ctx.strokeStyle = selected ? '#FFB000' : (layersRef.current[shape.layer]?.color || '#152C3A');
-      ctx.lineWidth = selected ? 2.6 : cadLayerStrokeWidth(layerStyle?.lineWeightMm ?? 0.18);
+      ctx.lineWidth = selected ? 2.6 : shape.widthMm!==undefined?Math.max(1,shape.widthMm*3.78):cadLayerStrokeWidth(layerStyle?.lineWeightMm ?? 0.18);
       ctx.globalAlpha = selected ? 1 : cadLayerOpacity(layerStyle?.transparency ?? 0);
-      ctx.setLineDash(selected ? [] : cadLayerDashPattern(layerStyle?.lineType ?? 'CONTINUOUS',viewRef.current.scale));
+      ctx.setLineDash(shape.construction?[6,4]:selected ? [] : cadLayerDashPattern(layerStyle?.lineType ?? 'CONTINUOUS',viewRef.current.scale));
       ctx.beginPath();
-      if (shape.type === 'circle' && shape.points[0] && Number.isFinite(shape.radius) && (shape.radius ?? 0) > 0) {
+      if(shape.construction&&shape.type==='line'&&shape.points.length>=2){ const a=worldToScreen(shape.points[0],width,height),b=worldToScreen(shape.points[1],width,height),dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy)||1,ux=dx/length,uy=dy/length,extent=Math.hypot(width,height)*2;ctx.moveTo(shape.ray?a.x:a.x-ux*extent,shape.ray?a.y:a.y-uy*extent);ctx.lineTo(a.x+ux*extent,a.y+uy*extent); } else if (shape.type === 'circle' && shape.points[0] && Number.isFinite(shape.radius) && (shape.radius ?? 0) > 0) {
         const center = worldToScreen(shape.points[0], width, height);
         ctx.arc(center.x, center.y, (shape.radius ?? 0) * viewRef.current.scale, 0, Math.PI * 2);
       } else if (shape.type === 'polyline' && shape.ellipse) {
@@ -1712,8 +2330,20 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
         });
         if (shape.type === 'polyline' && shape.closed && points.length > 2) ctx.closePath();
       }
+      if(shape.wipeout&&(shape.type==='circle'||shape.type==='rect'||(shape.type==='polyline'&&shape.closed))){
+        ctx.save();ctx.globalAlpha=1;ctx.fillStyle='#85898D';ctx.fill();ctx.restore();
+      }else if(shape.region&&(shape.type==='circle'||shape.type==='rect'||(shape.type==='polyline'&&shape.closed))){
+        ctx.save();ctx.fillStyle=layerStyle?.color??'#152C3A';ctx.globalAlpha=0.22;ctx.fill();ctx.restore();
+      }
       ctx.stroke();
-      if(shape.hatch&&(shape.type==='circle'||shape.type==='rect'||(shape.type==='polyline'&&shape.closed))){
+      if(shape.annotation&&shape.points[0]){
+        const anchor=shape.annotation.kind==='leader'?shape.points[shape.points.length-1]:shape.annotation.kind==='dimension'&&shape.points.length>1?{x:(shape.points[0].x+shape.points[shape.points.length-1].x)/2,y:(shape.points[0].y+shape.points[shape.points.length-1].y)/2}:shape.points[0];
+        const screen=worldToScreen(anchor,width,height),fontSize=Math.max(8,shape.annotation.height*viewRef.current.scale);
+        ctx.save();ctx.setLineDash([]);ctx.globalAlpha=selected?1:cadLayerOpacity(layerStyle?.transparency??0);ctx.fillStyle=selected?'#FFB000':(layerStyle?.color??'#152C3A');ctx.font=fontSize+'px Arial';ctx.textBaseline='middle';
+        if(shape.annotation.rotation){ctx.translate(screen.x,screen.y);ctx.rotate(-shape.annotation.rotation);ctx.fillText(shape.annotation.text,0,0);}else ctx.fillText(shape.annotation.text,screen.x,screen.y);
+        ctx.restore();
+      }
+      if(shape.hatch&&!shape.wipeout&&(shape.type==='circle'||shape.type==='rect'||(shape.type==='polyline'&&shape.closed))){
         ctx.save();ctx.clip();
         if(shape.hatch.pattern==='SOLID'){ctx.fillStyle=layerStyle?.color??'#152C3A';ctx.globalAlpha=cadLayerOpacity(layerStyle?.transparency??0)*0.28;ctx.fill();}
         else{
@@ -1984,6 +2614,10 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     const canvasPoint = pointerCanvasPoint(event);
     let point = screenToWorld(canvasPoint.x, canvasPoint.y);
     cursorWorldRef.current = point; setCursorReadout(point);
+    // The OCCT canvas is the sole model-space pointer surface. Forward the
+    // resolved world point to host-owned water-network placement before the
+    // drawing interpreter or selection path can consume it.
+    if (onCanvasPoint?.(point)) { render(); return; }
     const drawingSession = aquaSessionRef.current;
     const stepDefinition = drawingSession?.command.steps[drawingSession.stepIndex];
     // Selection stages must use the normal pick/window-selection path. Once
@@ -2303,52 +2937,41 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     if (event.key === 'Escape') { commandSessionRef.current = null; editSessionRef.current = null; selectionDragRef.current = null; toolRef.current='select'; setTool('select'); setStatus('Command cancelled.'); render(); }
   };
 
-  // The OCCT viewport is portalled into the V3 shell's same-origin iframe.
-  // Attach native listeners to that iframe document's canvas so input is not
-  // dependent on React's parent-document event delegation.
+  // OCCT is the sole drawing surface inside the V3 workspace. The legacy
+  // shell canvas is disabled at shell bootstrap, so all drawing input is
+  // delivered directly to this canvas through one native event path.
   const nativeCanvasHandlersRef = useRef({ pointerDown, pointerMove, pointerUp, pointerCancel, wheel, keyDown });
   nativeCanvasHandlersRef.current = { pointerDown, pointerMove, pointerUp, pointerCancel, wheel, keyDown };
   useEffect(() => {
     const canvas=canvasRef.current;
     if(!canvas) return;
-    // Pointer Events already generate compatibility mouse events. Register
-    // exactly one input family so a slow OCCT commit can never turn the same
-    // physical click into a second command/selection click.
-    const supportsPointerEvents='PointerEvent' in targetWindow;
-    const onPointerDown=(event:PointerEvent)=>nativeCanvasHandlersRef.current.pointerDown(event as unknown as ReactPointerEvent<HTMLCanvasElement>);
-    const onPointerMove=(event:PointerEvent)=>nativeCanvasHandlersRef.current.pointerMove(event as unknown as React.PointerEvent<HTMLCanvasElement>);
-    const onPointerUp=(event:PointerEvent)=>nativeCanvasHandlersRef.current.pointerUp(event as unknown as ReactPointerEvent<HTMLCanvasElement>);
-    const onPointerCancel=()=>nativeCanvasHandlersRef.current.pointerCancel();
-    const onMouseDown=(event:MouseEvent)=>nativeCanvasHandlersRef.current.pointerDown(event as unknown as ReactPointerEvent<HTMLCanvasElement>);
-    const onMouseMove=(event:MouseEvent)=>nativeCanvasHandlersRef.current.pointerMove(event as unknown as React.PointerEvent<HTMLCanvasElement>);
-    const onMouseUp=(event:MouseEvent)=>nativeCanvasHandlersRef.current.pointerUp(event as unknown as ReactPointerEvent<HTMLCanvasElement>);
+    const onPointer=(event:PointerEvent)=>{
+      const forwarded={
+        clientX:event.clientX,clientY:event.clientY,button:event.button,
+        pointerId:event.pointerId,currentTarget:canvas,
+        shiftKey:event.shiftKey,ctrlKey:event.ctrlKey,altKey:event.altKey,metaKey:event.metaKey,
+        preventDefault:()=>event.preventDefault(),stopPropagation:()=>event.stopPropagation(),
+      };
+      if(event.type==='pointerdown')nativeCanvasHandlersRef.current.pointerDown(forwarded as unknown as ReactPointerEvent<HTMLCanvasElement>);
+      else if(event.type==='pointermove')nativeCanvasHandlersRef.current.pointerMove(forwarded as unknown as React.PointerEvent<HTMLCanvasElement>);
+      else if(event.type==='pointerup')nativeCanvasHandlersRef.current.pointerUp(forwarded as unknown as ReactPointerEvent<HTMLCanvasElement>);
+      else if(event.type==='pointercancel')nativeCanvasHandlersRef.current.pointerCancel();
+    };
     const onWheel=(event:WheelEvent)=>nativeCanvasHandlersRef.current.wheel(event as unknown as ReactWheelEvent<HTMLCanvasElement>);
     const onKeyDown=(event:KeyboardEvent)=>nativeCanvasHandlersRef.current.keyDown(event as unknown as React.KeyboardEvent<HTMLCanvasElement>);
     const onContextMenu=(event:MouseEvent)=>event.preventDefault();
-    if(supportsPointerEvents){
-      canvas.addEventListener('pointerdown',onPointerDown);
-      canvas.addEventListener('pointermove',onPointerMove);
-      canvas.addEventListener('pointerup',onPointerUp);
-      canvas.addEventListener('pointercancel',onPointerCancel);
-    }else{
-      canvas.addEventListener('mousedown',onMouseDown);
-      canvas.addEventListener('mousemove',onMouseMove);
-      canvas.addEventListener('mouseup',onMouseUp);
-    }
+    canvas.addEventListener('pointerdown',onPointer);
+    canvas.addEventListener('pointermove',onPointer);
+    canvas.addEventListener('pointerup',onPointer);
+    canvas.addEventListener('pointercancel',onPointer);
     canvas.addEventListener('wheel',onWheel,{passive:false});
     canvas.addEventListener('keydown',onKeyDown);
     canvas.addEventListener('contextmenu',onContextMenu);
     return ()=>{
-      if(supportsPointerEvents){
-        canvas.removeEventListener('pointerdown',onPointerDown);
-        canvas.removeEventListener('pointermove',onPointerMove);
-        canvas.removeEventListener('pointerup',onPointerUp);
-        canvas.removeEventListener('pointercancel',onPointerCancel);
-      }else{
-        canvas.removeEventListener('mousedown',onMouseDown);
-        canvas.removeEventListener('mousemove',onMouseMove);
-        canvas.removeEventListener('mouseup',onMouseUp);
-      }
+      canvas.removeEventListener('pointerdown',onPointer);
+      canvas.removeEventListener('pointermove',onPointer);
+      canvas.removeEventListener('pointerup',onPointer);
+      canvas.removeEventListener('pointercancel',onPointer);
       canvas.removeEventListener('wheel',onWheel);
       canvas.removeEventListener('keydown',onKeyDown);
       canvas.removeEventListener('contextmenu',onContextMenu);

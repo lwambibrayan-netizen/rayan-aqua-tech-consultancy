@@ -2,9 +2,14 @@
  * Model lengths are metres; rotations are radians. This is project data, not a display-only tree.
  */
 export type OcctFeatureOperation =
-  | 'box' | 'cylinder' | 'sphere' | 'cone' | 'torus' | 'ellipsoid'
-  | 'import-step' | 'fuse' | 'cut' | 'common' | 'compound' | 'extrude' | 'revolve'
-  | 'translate' | 'rotate' | 'scale' | 'mirror';
+  | 'box' | 'cylinder' | 'sphere' | 'cone' | 'torus' | 'ellipsoid' | 'pyramid' | 'wedge'
+  | 'import-step' | 'import-stl' | 'fuse' | 'cut' | 'common' | 'compound' | 'extrude' | 'revolve'
+  | 'translate' | 'rotate' | 'scale' | 'mirror' | 'section'
+  | 'fillet' | 'chamfer' | 'shell' | 'offset' | 'thicken' | 'draft'
+  | 'loft' | 'sweep' | 'linear-pattern' | 'circular-pattern'
+  | 'planar-surface' | 'convert-solid' | 'sew' | 'align' | 'copy' | 'hole'
+  | 'defeature' | 'reverse' | 'simplify' | 'heal' | 'remove-degenerate-edges'
+  | 'variable-fillet' | 'chamfer-angle' | 'copy-faces' | 'patch' | 'helix' | 'thread';
 export type OcctFeature = Readonly<{
   id: string; name: string; operation: OcctFeatureOperation; inputs: string[];
   parameters: Record<string, number | string | boolean>; suppressed?: boolean;
@@ -22,10 +27,11 @@ export type OcctAssemblyComponent = Readonly<{
 export type OcctParametricDocument = Readonly<{
   schemaVersion:1; revision:number; features:OcctFeature[]; constraints:OcctModelConstraint[];
   assembly:OcctAssemblyComponent[]; activeFeatureId:string|null;
+  assemblyExploded?:boolean; assemblyRestTransforms?:Record<string,OcctAssemblyTransform>;
 }>;
 export type OcctModelIssue = Readonly<{code:string;message:string;entityId?:string}>;
 const finite=(value:unknown):value is number=>typeof value==='number'&&Number.isFinite(value);
-const requiredInputs:Record<OcctFeatureOperation,number>={box:0,cylinder:0,sphere:0,cone:0,torus:0,ellipsoid:0,'import-step':0,fuse:2,cut:2,common:2,compound:-1,extrude:1,revolve:1,translate:1,rotate:1,scale:1,mirror:1};
+const requiredInputs:Record<OcctFeatureOperation,number>={box:0,cylinder:0,sphere:0,cone:0,torus:0,ellipsoid:0,'import-step':0,'import-stl':0,pyramid:0,wedge:0,fuse:2,cut:2,common:2,compound:-1,extrude:1,revolve:1,translate:1,rotate:1,scale:1,mirror:1,section:1,fillet:1,chamfer:1,shell:1,offset:1,thicken:1,draft:1,loft:2,sweep:2,'linear-pattern':1,'circular-pattern':1,'planar-surface':1,'convert-solid':1,sew:2,align:1,copy:1,hole:1,defeature:1,reverse:1,simplify:1,heal:1,'remove-degenerate-edges':1,'variable-fillet':1,'chamfer-angle':1,'copy-faces':1,patch:1,helix:0,thread:1};
 export function createOcctParametricDocument():OcctParametricDocument {
   return {schemaVersion:1,revision:0,features:[],constraints:[],assembly:[],activeFeatureId:null};
 }
