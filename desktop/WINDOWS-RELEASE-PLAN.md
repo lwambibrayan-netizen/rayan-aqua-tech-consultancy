@@ -12,7 +12,7 @@ RayanAqua checks for releases when online and displays an in-app notification. T
 
 ## Data preservation
 - Application files and user data must be stored separately.
-- Back up local database and project metadata before any migration.
+- Back up the local IndexedDB workspace export and per-user GIS data files before any migration.
 - Verify backup readability before applying a migration.
 - Preserve drawings, .INP models, GeoPackages, rasters, vectors, attachments, and custom project files.
 - A failed app update must not delete or reset user data.
@@ -35,6 +35,7 @@ Do not enable the updater in production until signing, backup/restore, interrupt
 The Windows workflow now targets one portable offline package containing:
 - `rayanaqua-desktop.exe`
 - The complete Windows conda-forge PyQGIS/QGIS runtime under `gis-runtime/`
+- The Microsoft-signed WebView2 Evergreen Standalone Runtime installer
 - `install.ps1`, `uninstall.ps1` and `backup-local-data.ps1`
 
 The install script uses the current Windows user's `%LOCALAPPDATA%\\Programs\\RayanAqua` directory and does not touch the separate `%LOCALAPPDATA%\\RayanAqua` data folder. The uninstall script removes only application files and the desktop shortcut. The GIS data backup script copies the persistent GIS data folder to a user-selected location.
