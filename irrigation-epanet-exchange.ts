@@ -58,3 +58,19 @@ export function applyHydraulicDemandExchange<T extends {nodes:Array<{id:string;d
  if(missing.length)throw new Error('Mapped EPANET junction(s) not found: '+missing.join(', '));
  return copy;
 }
+
+export type ScheduledIrrigationZone={zoneId:string;zoneName:string;areaHa:number;priority?:number};
+/** Distribute one advanced schedule event across mapped irrigation zones by their measured areas. */
+export function buildScheduledZoneDemands(
+ zones:ScheduledIrrigationZone[],event:{date:string;grossVolumeM3:number},fieldAreaHa:number,operatingHoursPerDay:number,
+):IrrigationZoneDemand[]{
+ if(!Array.isArray(zones)||!zones.length)throw new Error('At least one irrigation zone is required.');
+ if(!Number.isFinite(fieldAreaHa)||fieldAreaHa<=0)throw new RangeError('Scheduled field area must be greater than zero.');
+ if(!event?.date||!Number.isFinite(event.grossVolumeM3)||event.grossVolumeM3<=0)throw new RangeError('A dated positive irrigation schedule event is required.');
+ if(!Number.isFinite(operatingHoursPerDay)||operatingHoursPerDay<=0||operatingHoursPerDay>24)throw new RangeError('Operating hours must be greater than zero and no more than 24.');
+ const zoneArea=zones.reduce((sum,z)=>sum+z.areaHa,0);
+ if(zones.some(z=>!z.zoneId?.trim()||!z.zoneName?.trim()||!Number.isFinite(z.areaHa)||z.areaHa<=0))throw new Error('Every irrigation zone requires an ID, name and positive measured area.');
+ if(zoneArea>fieldAreaHa+Math.max(.001,fieldAreaHa*.001))throw new Error('The sum of irrigation-zone areas exceeds the measured field area.');
+ return zones.map(z=>({zoneId:z.zoneId,zoneName:z.zoneName,dailyVolumeM3:event.grossVolumeM3*z.areaHa/fieldAreaHa,
+  operatingHoursPerDay,priority:z.priority}));
+}
