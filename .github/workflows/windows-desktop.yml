@@ -89,6 +89,20 @@ jobs:
       - name: Run existing application tests
         run: npm test
 
+      - name: Validate Windows PowerShell scripts
+        shell: pwsh
+        run: |
+          $files = @(
+            Get-ChildItem "desktop/install" -Filter "*.ps1" -File
+            Get-ChildItem "desktop/gis-runtime" -Filter "*.ps1" -File
+          )
+          foreach ($file in $files) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count -gt 0) { throw "PowerShell syntax errors in $($file.Name): $($errors -join '; ')" }
+          }
+
       - name: Build Cloudflare invitation portal
         run: npm --prefix desktop/invitation-portal run build
       - name: Syntax-check invitation portal scripts
