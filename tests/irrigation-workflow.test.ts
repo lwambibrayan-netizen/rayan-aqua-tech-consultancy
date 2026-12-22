@@ -36,6 +36,14 @@ describe('integrated AquaIrrigation workflow',()=>{
   const water=[...base.rainfallRunoffIrrigation];water[1]={...water[1],day:water[0].day};
   expect(()=>calculateIrrigationWorkflow({...base,climate:repeated,rainfallRunoffIrrigation:water})).toThrow(/consecutive calendar dates/);
  });
+ it('requires daily source-allocation data to align with the climate series',()=>{
+  const source={days:[
+   {day:'2026-06-01',availableSupplyM3:100,environmentalReserveM3:10,irrigationDemandM3:20},
+   {day:'2026-06-03',availableSupplyM3:100,environmentalReserveM3:10,irrigationDemandM3:20},
+  ],storage:{usableCapacityM3:100,initialStorageM3:50}};
+  expect(()=>calculateIrrigationWorkflow({...base,source})).toThrow(/source-allocation dates must match/);
+  expect(()=>calculateIrrigationWorkflow({...base,source:{...source,days:source.days.slice(0,1)}})).toThrow(/cover exactly the same dates/);
+ });
  it('rejects dates before planting and incomplete equipment basis',()=>{
   expect(()=>calculateIrrigationWorkflow({...base,plantingDate:'2026-06-03'})).toThrow(/precedes/);
   expect(()=>calculateIrrigationWorkflow({...base,equipment:{method:'other',designBasis:' '}})).toThrow(/design basis/);
