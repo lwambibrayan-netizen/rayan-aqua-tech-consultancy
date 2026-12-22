@@ -135,7 +135,10 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
     crop:profile,
     climate:imported.length?imported.map(r=>r.climate):[{date,tminC:number(tmin),tmaxC:number(tmax),relativeHumidityMeanPct:number(rh),windSpeed2mMs:number(wind),solarRadiationMjM2Day:number(solar),extraterrestrialRadiationMjM2Day:number(ra),elevationM:number(elevation)}],
     rainfallRunoffIrrigation:imported.length?imported.map(r=>r.water):[{day:date,rainfallMm:number(rain),runoffMm:number(runoff),irrigationGrossMm:number(irrigation)}],
-    ...(pumpFlow!==''&&pumpTdh!==''&&pumpEff!==''&&motorEff!==''&&pumpHours!==''?{pumping:{flowM3h:number(pumpFlow),totalDynamicHeadM:number(pumpTdh),pumpEfficiencyPct:number(pumpEff),motorEfficiencyPct:number(motorEff),operatingHoursPerDay:number(pumpHours),...(tariff===''?{}:{energyTariffPerKwh:number(tariff)})}}:{})};
+   };
+   const pumpValues=[pumpFlow,pumpTdh,pumpEff,motorEff,pumpHours];
+   if(pumpValues.some(v=>v!=='')&&!pumpValues.every(v=>v!==''))throw new Error('Complete pump flow, total dynamic head, pump efficiency, motor efficiency and operating hours together, or leave the pump section blank.');
+   if(pumpValues.every(v=>v!==''))input.pumping={flowM3h:number(pumpFlow),totalDynamicHeadM:number(pumpTdh),pumpEfficiencyPct:number(pumpEff),motorEfficiencyPct:number(motorEff),operatingHoursPerDay:number(pumpHours),...(tariff===''?{}:{energyTariffPerKwh:number(tariff)})};
    const qualityValues=[wqSampleDate,wqSource,wqLab,wqReport,wqPh,wqEc,wqTss,wqIron,wqManganese,wqBicarbonate,wqHardness,wqPhMin,wqPhMax,wqEcMax,wqTssMax,wqIronMax,wqManganeseMax,wqBicarbonateMax,wqHardnessMax,filterFlow,filterLoading,filterArea,emitterPassage,filterRating,filterRatio];
    if(qualityValues.some(v=>v.trim()!=='')){
     if(qualityValues.some(v=>v.trim()===''))throw new Error('Complete all water-quality sample, project criteria and filtration fields, or leave the entire water-quality section blank.');
