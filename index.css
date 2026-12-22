@@ -2252,3 +2252,38 @@ button:disabled {
   .team-member-main { flex-basis:calc(100% - 54px); }
   .team-member-row select { flex:1; max-width:none; }
 }
+
+
+/* AquaIrrigation: sharpen the engineering workstation hierarchy and field controls. */
+.irrigation-topbar{background:linear-gradient(112deg,#062b55 0%,#084d83 62%,#0b5b75 100%);border:1px solid #164e78;box-shadow:0 10px 28px rgba(5,37,72,.18)}
+.irrigation-module-tabs{position:sticky;top:0;z-index:30;box-shadow:0 4px 14px rgba(9,38,67,.06)}
+.irrigation-module-tabs button.active{background:#0877d7;box-shadow:inset 0 -3px 0 #54d99b,0 3px 10px rgba(8,119,215,.18)}
+.irrigation-link-strip{background:linear-gradient(90deg,#eaf7f0,#eef6fb);border-color:#cce6d8;box-shadow:inset 3px 0 0 #22a76c}
+.irrigation-dashboard-grid{gap:14px;align-items:stretch}
+.irrigation-input-panel,.irrigation-results-panel{box-shadow:0 8px 22px rgba(12,43,68,.055)}
+.irrigation-input-group{background:linear-gradient(145deg,#f5f9fc,#f4faf6);border-color:#dce8ec}
+.irrigation-map-panel{box-shadow:0 10px 28px rgba(8,41,68,.09);border-color:#cbdbe5}
+.irrigation-map-heading{background:#f7fafc;border-bottom:1px solid #e1eaf0;flex-wrap:wrap}
+.irrigation-map-heading .irrigation-report-actions{margin-left:auto}
+.irrigation-zones-panel{box-shadow:0 8px 22px rgba(12,43,68,.055);border-top:3px solid #22a76c}
+.irrigation-detail-view{background:#f4f7fa;border-color:#d3e0e9;box-shadow:0 10px 28px rgba(8,41,68,.06);gap:15px}
+.irrigation-detail-heading{padding:13px 15px;background:linear-gradient(105deg,#082d52,#104d73);border-left:4px solid #36c985;border-radius:9px;color:#77dfad;box-shadow:0 5px 14px rgba(7,43,77,.12)}
+.irrigation-detail-heading h2,.irrigation-detail-heading h3{color:#fff}
+.irrigation-detail-heading span{color:#b9d3e5}
+.irrigation-detail-inputs{gap:12px}
+.irrigation-detail-inputs>.irrigation-field{padding:10px 11px;background:#fff;border:1px solid #d9e4eb;border-radius:8px;box-shadow:0 2px 6px rgba(16,54,79,.025)}
+.irrigation-detail-inputs>.irrigation-field:focus-within{border-color:#4b9fca;box-shadow:0 0 0 3px rgba(35,139,190,.10)}
+.irrigation-detail-inputs .irrigation-field input,.irrigation-detail-inputs .irrigation-field select{background:#fbfdff;border-color:#d5e0e8}
+.irrigation-detail-metrics .irrigation-result-row{background:#fff;border-color:#dbe6ed;box-shadow:0 3px 10px rgba(15,51,78,.035)}
+.irrigation-caution{border-color:#d9e5ed;border-left:3px solid #3c91b5;background:#f8fbfd;color:#496274}
+.irrigation-warning{border-left:4px solid #d18b2e}
+.irrigation-report-actions .primary-button{background:#078a56}
+.irrigation-report-actions .primary-button:hover{background:#066c46}
+.irrigation-field select:focus,.irrigation-field input:focus{outline:2px solid rgba(19,128,180,.22);border-color:#2185b7}
+.irrigation-map-layer-control{border-top:3px solid #26a96d}
+@media(max-width:760px){
+ .irrigation-detail-view{padding:14px;gap:12px}
+ .irrigation-detail-heading{align-items:flex-start;padding:12px}
+ .irrigation-map-heading .irrigation-report-actions{margin-left:0;width:100%}
+ .irrigation-map-heading .irrigation-report-actions button{flex:1}
+}
