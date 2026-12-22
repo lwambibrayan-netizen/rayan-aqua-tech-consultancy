@@ -1,0 +1,13 @@
+import {describe,expect,it} from 'vitest';
+import {buildIrrigationCadPipe} from '../irrigation-cad-bridge';
+describe('AquaIrrigation CAD pipe bridge',()=>{
+ it('creates a water-CAD pipe using explicitly supplied project coordinates',()=>{
+  const p=buildIrrigationCadPipe({id:'IR-M01',description:'Irrigation main',material:'HDPE',nominalDiameterMm:110,pressureClass:'PN16',start:{x:0,y:0,z:10},end:{x:30,y:40,z:9},designFlowM3h:12});
+  expect(p.kind).toBe('pipe');expect(p.properties.hydraulicLengthM).toBe(50);expect(p.properties.service).toBe('IRRIGATION');expect(p.geometry[1].z).toBe(9);
+ });
+ it('rejects missing or zero-length surveyed geometry and invalid design data',()=>{
+  const base={id:'P1',description:'Pipe',material:'HDPE' as const,nominalDiameterMm:90,pressureClass:'PN10',start:{x:1,y:1},end:{x:1,y:1}};
+  expect(()=>buildIrrigationCadPipe(base)).toThrow(/non-zero/);
+  expect(()=>buildIrrigationCadPipe({...base,end:{x:2,y:2},nominalDiameterMm:0})).toThrow(/diameter/);
+ });
+});
