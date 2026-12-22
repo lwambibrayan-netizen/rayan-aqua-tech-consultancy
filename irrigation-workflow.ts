@@ -56,6 +56,14 @@ function validateContinuousDailySeries(input:IrrigationWorkflowInput):void {
    throw new Error('Daily simulation requires unique, consecutive calendar dates. A missing, duplicate or out-of-order day was found at row '+(i+1)+'. Import a complete daily series before running the continuous soil-water balance.');
   previous=climateDate;
  }
+ if(input.source){
+  if(input.source.days.length!==input.climate.length)
+   throw new Error('Daily source-allocation records must cover exactly the same dates as the climate and soil-water series.');
+  input.source.days.forEach((day,i)=>{
+   if(parseDateOnly(day.day,'Source-allocation date at row '+(i+1))!==parseDateOnly(input.climate[i].date,'Climate date at row '+(i+1)))
+    throw new Error('Source-allocation dates must match climate dates row by row.');
+  });
+ }
 }
 export function calculateIrrigationWorkflow(input:IrrigationWorkflowInput):IrrigationWorkflowResult {
  if(!input.climate.length) throw new Error('At least one climate observation is required.');
