@@ -8,7 +8,7 @@ import {calculateIrrigationBoq,type IrrigationBoqResult} from './irrigation-boq'
 import {buildIrrigationCadPipe,extractIrrigationPipeRuns} from './irrigation-cad-bridge';
 import type {WaterCadComponent} from './water-cad';
 
-const initial:Omit<IrrigationWorkflowInput,'crop'|'climate'|'rainfallRunoffIrrigation'|'climateEvidence'|'soilEvidence'|'soil'>={
+const initial:Omit<IrrigationWorkflowInput,'crop'|'climate'|'rainfallRunoffIrrigation'|'climateEvidence'|'soilEvidence'|'soil'|'fieldAreaHa'|'fieldAreaBasis'>={
  plantingDate:'2026-06-01',
  equipment:{method:'other',designBasis:'User-supplied method; detailed equipment schedule pending.'},
 };
