@@ -43,10 +43,21 @@ async function withStore<T>(name: string, mode: IDBTransactionMode, work: (store
   return new Promise((resolve, reject) => {
     const tx = db.transaction(name, mode);
     const request = work(tx.objectStore(name));
-    request.onsuccess = () => resolve(request.result);
+    let result: T;
+    request.onsuccess = () => { result = request.result; };
     request.onerror = () => reject(request.error ?? new Error('Local workspace storage operation failed.'));
-    tx.oncomplete = () => db.close();
-    tx.onerror = () => reject(tx.error ?? new Error('Local workspace transaction failed.'));
+    tx.oncomplete = () => {
+      db.close();
+      resolve(result);
+    };
+    tx.onerror = () => {
+      db.close();
+      reject(tx.error ?? new Error('Local workspace transaction failed.'));
+    };
+    tx.onabort = () => {
+      db.close();
+      reject(tx.error ?? new Error('Local workspace transaction was aborted.'));
+    };
   });
 }
 
@@ -150,20 +161,37 @@ export async function handleLocalWorkspaceRequest<T>(
 
 export async function cacheCloudWorkspaceResponse(userId: string, method: string, path: string, data: unknown): Promise<void> {
   const normalized = path.split('?')[0].replace(/\\/$/, '');
-  if (normalized === '/api/projects' && method === 'GET' && data && typeof data === 'object' && Array.isArray((data as { projects?: unknown }).projects)) {
-    await writeLocalRecord(keyFor(userId, 'projects', 'all'), (data as { projects: LocalProject[] }).projects);
+  const projectsKey = keyFor(userId, 'projects', 'all');
+  if (normalized === '/api/projects') {
+    const current = await readLocalRecord<LocalProject[]>(projectsKey) ?? [];
+    if (method === 'GET' && data && typeof data === 'object' && Array.isArray((data as { projects?: unknown }).projects)) {
+      await writeLocalRecord(projectsKey, (data as { projects: LocalProject[] }).projects);
+    } else if (method === 'POST' && data && typeof data === 'object' && (data as { project?: LocalProject }).project) {
+      const project = (data as { project: LocalProject }).project;
+      await writeLocalRecord(projectsKey, [project, ...current.filter(item => item.id !== project.id)]);
+    }
     return;
   }
   const match = normalized.match(/^\\/api\\/projects\\/([^/]+)(?:\\/(.*))?$/);
   if (!match) return;
   const [, rawProjectId, suffix = ''] = match;
   const projectId = decodeURIComponent(rawProjectId);
-  if (suffix === 'gis-drafts' && method === 'GET' && data && typeof data === 'object' && Array.isArray((data as { drafts?: unknown }).drafts)) {
+  if (!suffix && method === 'DELETE') {
+    await writeLocalRecord(projectsKey, (await readLocalRecord<LocalProject[]>(projectsKey) ?? []).filter(item => item.id !== projectId));
+    return;
+  }
+  if (!suffix && method === 'PUT' && data && typeof data === 'object' && (data as { project?: LocalProject }).project) {
+    const project = (data as { project: LocalProject }).project;
+    const projects = await readLocalRecord<LocalProject[]>(projectsKey) ?? [];
+    await writeLocalRecord(projectsKey, projects.map(item => item.id === project.id ? project : item));
+    return;
+  }
+  if (suffix === 'gis-drafts' && (method === 'GET' || method === 'POST') && data && typeof data === 'object' && Array.isArray((data as { drafts?: unknown }).drafts)) {
     await writeLocalRecord(keyFor(userId, `gis-drafts:${projectId}`, 'all'), (data as { drafts: unknown[] }).drafts);
     return;
   }
   const docMatch = suffix.match(/^docs\\/([^/]+)$/);
-  if (docMatch && method === 'GET' && data && typeof data === 'object') {
+  if (docMatch && (method === 'GET' || method === 'POST') && data && typeof data === 'object') {
     const document = (data as { document?: { data: unknown; version: number } | null }).document;
     if (document) await writeLocalRecord(keyFor(userId, `doc:${projectId}`, docMatch[1]), document);
   }
