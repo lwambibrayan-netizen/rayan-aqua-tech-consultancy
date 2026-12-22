@@ -29,12 +29,12 @@ describe('integrated AquaIrrigation workflow',()=>{
   expect(withLeaching.schedule.totalGrossVolumeM3).toBeGreaterThan(without.schedule.totalGrossVolumeM3);
  });
  it('integrates solar PV and battery sizing with calculated pump energy',()=>{
-  const result=calculateIrrigationWorkflow({...base,pumping:{flowM3h:36,totalDynamicHeadM:30,pumpEfficiencyPct:75,motorEfficiencyPct:90,operatingHoursPerDay:8},solarDesign:{peakSunHoursPerDay:5,pvPerformanceRatio:.78,inverterEfficiencyPct:92,designReserveFraction:.15,batteryAutonomyDays:1,batteryDepthOfDischargePct:80,batteryRoundTripEfficiencyPct:90}});
+  const result=calculateIrrigationWorkflow({...base,pumping:{flowM3h:36,totalDynamicHeadM:30,pumpEfficiencyPct:75,motorEfficiencyPct:90,operatingHoursPerDay:8},solarDesign:{peakSunHoursPerDay:5,pvPerformanceRatio:.78,inverterEfficiencyPct:92,designReserveFraction:.15,batteryAutonomyDays:1,batteryDepthOfDischargePct:80,batteryRoundTripEfficiencyPct:90,gridContributionFraction:0}});
   expect(result.solar?.pvArrayCapacityKwp).toBeGreaterThan(0);
   expect(result.solar?.batteryNominalCapacityKwh).toBeGreaterThan(0);
  });
  it('requires a complete pump duty before solar sizing',()=>{
-  expect(()=>calculateIrrigationWorkflow({...base,solarDesign:{peakSunHoursPerDay:5,pvPerformanceRatio:.78,inverterEfficiencyPct:92,designReserveFraction:.15,batteryAutonomyDays:1,batteryDepthOfDischargePct:80,batteryRoundTripEfficiencyPct:90}})).toThrow(/complete pump duty/);
+  expect(()=>calculateIrrigationWorkflow({...base,solarDesign:{peakSunHoursPerDay:5,pvPerformanceRatio:.78,inverterEfficiencyPct:92,designReserveFraction:.15,batteryAutonomyDays:1,batteryDepthOfDischargePct:80,batteryRoundTripEfficiencyPct:90,gridContributionFraction:0}})).toThrow(/complete pump duty/);
  });
  it('uses saved GIS terrain profile evidence to check pump static rise',()=>{
   const terrainEvidence={routeId:'R-1',routeName:'Mainline route',demSource:'Copernicus DEM',resolutionM:30,crs:'EPSG:32737',startElevationM:100,endElevationM:112,minimumElevationM:99,maximumElevationM:113,totalAscentM:15,totalDescentM:3,profileSampleCount:12,routeLengthM:900};
