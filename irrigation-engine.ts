@@ -16,13 +16,14 @@ export type IrrigationResults = {
 const positive=(n:number)=>Number.isFinite(n)&&n>=0?n:0;
 export function calculateIrrigation(input:IrrigationInputs):IrrigationResults {
  const area=positive(input.areaHa), eto=positive(input.etoMmDay), kc=positive(input.cropCoefficient);
- const efficiency=Math.min(100,Math.max(1,positive(input.applicationEfficiencyPct)))/100;
+ const efficiencyValid=Number.isFinite(input.applicationEfficiencyPct)&&input.applicationEfficiencyPct>0&&input.applicationEfficiencyPct<=100;
+ const efficiency=efficiencyValid?input.applicationEfficiencyPct/100:1;
  const depletion=Math.min(100,Math.max(0,positive(input.allowableDepletionPct)))/100;
  const etc=eto*kc, daily=Math.max(0,etc-positive(input.effectiveRainMmDay));
  const netDepth=positive(input.availableWaterMmPerM)*positive(input.rootDepthM)*depletion;
  const interval=daily>0?netDepth/daily:Infinity;
- const grossDepth=netDepth/efficiency;
- const grossVolume=daily*area*10/efficiency;
+ const grossDepth=efficiencyValid?netDepth/efficiency:0;
+ const grossVolume=efficiencyValid?daily*area*10/efficiency:0;
  // 1 L/s spread over 1 ha is 0.36 mm/h (3.6 m³/h ÷ 10,000 m²).
  // The previous 3.6/area conversion overstated application rate tenfold and
  // understated irrigation runtime by the same factor.
@@ -40,16 +41,17 @@ export function calculateIrrigation(input:IrrigationInputs):IrrigationResults {
  const pressureHead=positive(input.operatingPressureBar)*10.197;
  const tdh=positive(input.staticHeadM)+pressureHead+frictionHeadloss+minorHeadloss;
  const hydraulicPower=1000*9.80665*q*tdh/1000;
- const pumpEfficiency=Math.min(100,Math.max(1,positive(input.pumpEfficiencyPct)))/100;
+ const pumpEfficiencyValid=Number.isFinite(input.pumpEfficiencyPct)&&input.pumpEfficiencyPct>0&&input.pumpEfficiencyPct<=100;
+ const pumpEfficiency=pumpEfficiencyValid?input.pumpEfficiencyPct/100:1;
  const warnings:string[]=[];
  if(!area)warnings.push('Field area is missing; no project volume can be established.');
  if(!eto)warnings.push('Reference evapotranspiration (ETo) is missing; crop water demand is not established.');
  if(!kc)warnings.push('Crop coefficient is missing; enter a source-backed Kc for the current crop stage.');
- if(input.applicationEfficiencyPct<=0||input.applicationEfficiencyPct>100)warnings.push('Application efficiency must be entered from the selected system design and manufacturer evidence (0–100%).');
+ if(!efficiencyValid)warnings.push('Application efficiency must be entered from the selected system design and manufacturer evidence (0–100%); gross demand and runtime are withheld.');
  if(!positive(input.availableWaterMmPerM)||!positive(input.rootDepthM))warnings.push('Available soil water and effective root depth are required from soil investigation or an explicitly labelled estimate.');
  if(input.allowableDepletionPct<=0||input.allowableDepletionPct>100)warnings.push('Allowable depletion must be entered from crop and soil design criteria (0–100%).');
  if(!input.flowLps||!input.pipeDiameterMm)warnings.push('Enter design flow and pipe diameter to calculate lateral/mainline hydraulics.');
- if(input.pumpEfficiencyPct<=0||input.pumpEfficiencyPct>100)warnings.push('Pump efficiency is missing or outside 0–100%; obtain the pump curve and duty-point efficiency.');
+ if(!pumpEfficiencyValid)warnings.push('Pump efficiency is missing or outside 0–100%; shaft power is withheld until the pump curve and duty-point efficiency are supplied.');
  if(input.distributionUniformityPct<=0||input.distributionUniformityPct>100)warnings.push('Distribution uniformity must be entered from manufacturer data or field testing (0–100%).');
  if(input.emitterK<=0||input.emitterExponent<0||input.emitterExponent>1)warnings.push('Enter a valid manufacturer emitter discharge coefficient and pressure exponent.');
  if(input.distributionUniformityPct<85)warnings.push('Distribution-uniformity target is below 85%; review emitter spacing, pressure variation and filtration.');
@@ -61,7 +63,7 @@ export function calculateIrrigation(input:IrrigationInputs):IrrigationResults {
  irrigationIntervalDays:interval,grossDailyVolumeM3:grossVolume,annualGrossVolumeM3:grossVolume*365,
  applicationRateMmHour:applicationRate,runtimeHours:runtime,velocityMs:velocity,reynolds,frictionFactor:f,
  frictionHeadlossM:frictionHeadloss,minorHeadlossM:minorHeadloss,totalDynamicHeadM:tdh,
- hydraulicPowerKw:hydraulicPower,shaftPowerKw:hydraulicPower/pumpEfficiency,
+ hydraulicPowerKw:hydraulicPower,shaftPowerKw:pumpEfficiencyValid?hydraulicPower/pumpEfficiency:0,
  emitterDischargeLph:positive(input.emitterK)*Math.pow(positive(input.operatingPressureBar),Math.max(0,input.emitterExponent)),
  distributionUniformityPct:Math.min(100,positive(input.distributionUniformityPct)),warnings};
 }
