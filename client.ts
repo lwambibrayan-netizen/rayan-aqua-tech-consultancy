@@ -110,6 +110,16 @@ async function clearOfflineIdentity(): Promise<void> {
   }
 }
 
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number, message: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = window.setTimeout(() => reject(Object.assign(new Error(message), { name: 'AuthRetryableFetchError' })), timeoutMs);
+    promise.then(
+      value => { window.clearTimeout(timer); resolve(value); },
+      error => { window.clearTimeout(timer); reject(error); },
+    );
+  });
+}
+
 function isNetworkFailure(error: unknown): boolean {
   if (error instanceof TypeError) return true;
   if (!error || typeof error !== 'object') return false;
@@ -134,10 +144,9 @@ export const auth = {
     }
     try {
       const onlineUserRequest = supabase.auth.getUser();
-      const timeout = isDesktopRuntime()
-        ? new Promise<never>((_, reject) => setTimeout(() => reject(Object.assign(new Error('The online identity check timed out.'), { name: 'AuthRetryableFetchError' })), 5000))
-        : new Promise<never>(() => undefined);
-      const { data, error } = await Promise.race([onlineUserRequest, timeout]);
+      const { data, error } = await (isDesktopRuntime()
+        ? withTimeout(onlineUserRequest, 5000, 'The online identity check timed out.')
+        : onlineUserRequest);
       if (!error || error.name === 'AuthSessionMissingError') {
         const user = asWorkspaceUser(data.user);
         if (user) {
@@ -212,7 +221,7 @@ async function request<T = any>(method: string, path: string, body?: unknown): P
     '/api/gis/crs/transform': '/crs/transform',
   };
   if (isDesktop && method === 'POST' && localGisPaths[path] && window.__TAURI__?.core?.invoke) {
-    const sessionResult = supabase ? await supabase.auth.getSession().catch(() => null) : null;
+    const sessionResult = supabase && navigator.onLine ? await withTimeout(supabase.auth.getSession(), 5000, 'The online session check timed out.').catch(() => null) : null;
     const userId = sessionResult?.data.session?.user.id ?? offlineIdentity?.userId;
     const projectId = String((body as { projectId?: unknown } | undefined)?.projectId ?? '');
     if (!userId) throw new Error('A valid offline desktop session is required for local GIS processing.');
@@ -256,7 +265,9 @@ async function request<T = any>(method: string, path: string, body?: unknown): P
   }
   let session: Session | null = null;
   try {
-    const sessionResult = await supabase.auth.getSession();
+    const sessionResult = isDesktop
+      ? await withTimeout(supabase.auth.getSession(), 5000, 'The online session check timed out.')
+      : await supabase.auth.getSession();
     session = sessionResult.data.session;
   } catch (error) {
     if (offlineIdentity && isDesktop && isNetworkFailure(error)) {
