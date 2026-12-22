@@ -206,7 +206,7 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
  async function save(){
   if(!result||!onSave)return;
   setSaving(true);setError('');
-  try{await onSave({schemaVersion:3,engine:'AquaIrrigation integrated workflow',input:lastInput,result,boq:boqResult,boqInput,updatedAt:new Date().toISOString()});}
+  try{await onSave({schemaVersion:4,engine:'AquaIrrigation integrated workflow',input:lastInput,result,boq:boqResult,boqInput,updatedAt:new Date().toISOString()});}
   catch(e){setError(e instanceof Error?e.message:'Unable to save the engineering calculation.');}
   finally{setSaving(false);}
  }
