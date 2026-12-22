@@ -48,7 +48,7 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
  useEffect(()=>{const saved=initialData;if(saved){
   if(saved.result)setResult(saved.result);if(saved.input)setLastInput(saved.input);if(saved.boq)setBoqResult(saved.boq);
   const input=saved.input;if(input){
-   setPlantingDate(input.plantingDate);setCropName(input.crop.name);setRegion(input.crop.region);setFieldAreaHa(String(input.fieldAreaHa));setFieldAreaBasis(input.fieldAreaBasis);
+   setPlantingDate(input.plantingDate);setCropName(input.crop.name);setRegion(input.crop.region);setFieldAreaHa(String(input.fieldAreaHa??''));setFieldAreaBasis(input.fieldAreaBasis??'');
    if(input.climateEvidence){setClimateSource(input.climateEvidence.source);setClimateStation(input.climateEvidence.station);setClimateVersion(input.climateEvidence.datasetVersion);setClimateStatus(input.climateEvidence.status);}
    if(input.soilEvidence){setSoilSource(input.soilEvidence.source);setSoilSampleDate(input.soilEvidence.sampleDate);setSoilSampleDepth(String(input.soilEvidence.sampleDepthM));setSoilStatus(input.soilEvidence.status);}
    setSource(input.crop.provenance.source);setVersion(input.crop.provenance.sourceVersion);
@@ -155,7 +155,7 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
  async function save(){
   if(!result||!onSave)return;
   setSaving(true);setError('');
-  try{await onSave({schemaVersion:2,engine:'AquaIrrigation integrated workflow',input:lastInput,result,boq:boqResult,updatedAt:new Date().toISOString()});}
+  try{await onSave({schemaVersion:3,engine:'AquaIrrigation integrated workflow',input:lastInput,result,boq:boqResult,updatedAt:new Date().toISOString()});}
   catch(e){setError(e instanceof Error?e.message:'Unable to save the engineering calculation.');}
   finally{setSaving(false);}
  }
