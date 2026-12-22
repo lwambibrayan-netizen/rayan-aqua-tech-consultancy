@@ -45,8 +45,6 @@ function isInvalidRefreshToken(error: unknown): boolean {
     || (message.includes('invalid refresh token') && message.includes('not found'));
 }
 
-const OFFLINE_SESSION_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
-
 function isDesktopRuntime(): boolean {
   return typeof window !== 'undefined'
     && (window.location.protocol === 'tauri:' || '__TAURI_INTERNALS__' in window);
@@ -56,7 +54,7 @@ type OfflineIdentity = WorkspaceUser & {
   version: 1;
   deviceId: string;
   lastOnlineValidation: string;
-  offlineUntil: number;
+  offlineUntil: number | null;
 };
 
 async function readOfflineIdentity(): Promise<WorkspaceUser | null> {
@@ -66,7 +64,7 @@ async function readOfflineIdentity(): Promise<WorkspaceUser | null> {
     if (!stored) return null;
     const identity = JSON.parse(stored) as OfflineIdentity;
     if (identity.version !== 1 || !identity.userId || !identity.deviceId
-      || !Number.isFinite(identity.offlineUntil) || identity.offlineUntil <= Date.now()) {
+      || (identity.offlineUntil !== null && (!Number.isFinite(identity.offlineUntil) || identity.offlineUntil <= Date.now()))) {
       await window.__TAURI__.core.invoke('clear_offline_grant').catch(() => undefined);
       return null;
     }
@@ -101,7 +99,7 @@ async function saveOfflineIdentity(user: WorkspaceUser): Promise<void> {
     version: 1,
     deviceId,
     lastOnlineValidation: new Date().toISOString(),
-    offlineUntil: Date.now() + OFFLINE_SESSION_GRACE_MS,
+    offlineUntil: null,
   };
   await window.__TAURI__.core.invoke('save_offline_grant', { grant: JSON.stringify(identity) });
 }
