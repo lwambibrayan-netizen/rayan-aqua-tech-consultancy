@@ -50,6 +50,9 @@ jobs:
       - name: Install independent DXF test reference
         run: python -m pip install --disable-pip-version-check -r requirements-test.txt
 
+      - name: Check Python worker syntax
+        run: python -m py_compile app.py desktop/gis-runtime/worker.py
+
       - name: Run existing application tests
         run: npm test
 
