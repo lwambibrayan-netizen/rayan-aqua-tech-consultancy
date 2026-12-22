@@ -137,6 +137,8 @@ export function calculateIrrigationWorkflow(input:IrrigationWorkflowInput):Irrig
   throw new Error('Describe the design basis for the selected irrigation method.');
  const source=input.source?simulateSourceAndStorage(input.source.days,input.source.storage):undefined;
  const pumping=input.pumping?calculatePumpingEnergy(input.pumping):undefined;
+ if(input.solarDesign&&!pumping)throw new Error('Solar pump sizing requires a complete pump duty and energy calculation.');
+ const solar=input.solarDesign&&pumping?designSolarPumpSystem({...input.solarDesign,dailyEnergyKwh:pumping.dailyEnergyKwh,peakElectricalLoadKw:pumping.electricalInputKw}):undefined;
  const checks:string[]=[];
  if(pumping)checks.push(...pumping.warnings);
  if(solar)checks.push(...solar.warnings);
