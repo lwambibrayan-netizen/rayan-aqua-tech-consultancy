@@ -98,7 +98,7 @@ export function calculateIrrigationWorkflow(input:IrrigationWorkflowInput):Irrig
   throw new RangeError('A target refill fraction must be supplied and be lower than the allowable depletion fraction.');
  if(input.terrainEvidence){
   const t=input.terrainEvidence;
-  if(!t.routeId.trim()||!t.routeName.trim()||!t.demSource.trim()||!t.crs.trim()||![t.resolutionM,t.startElevationM,t.endElevationM,t.minimumElevationM,t.maximumElevationM,t.totalAscentM,t.totalDescentM,t.routeLengthM].every(Number.isFinite)||t.resolutionM<=0||t.profileSampleCount<2||t.routeLengthM<=0||t.maximumElevationM<t.minimumElevationM)
+  if(!t.routeId.trim()||!t.routeName.trim()||!t.demSource.trim()||!t.crs.trim()||![t.resolutionM,t.startElevationM,t.endElevationM,t.minimumElevationM,t.maximumElevationM,t.totalAscentM,t.totalDescentM,t.routeLengthM,t.profileSampleCount].every(Number.isFinite)||t.resolutionM<=0||!Number.isInteger(t.profileSampleCount)||t.profileSampleCount<2||t.routeLengthM<=0||t.totalAscentM<0||t.totalDescentM<0||t.maximumElevationM<t.minimumElevationM)
    throw new Error('Selected terrain route profile is incomplete or has invalid units/metadata.');
  }
  if(!input.climate.length) throw new Error('At least one climate observation is required.');
