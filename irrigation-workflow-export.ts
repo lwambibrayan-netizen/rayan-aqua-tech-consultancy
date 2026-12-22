@@ -63,7 +63,9 @@ export function irrigationWorkflowCsv(result:IrrigationWorkflowResult,projectNam
  if(result.pumping){
   rows.push([],['Pumping energy'],['Hydraulic power (kW)',result.pumping.hydraulicPowerKw],
    ['Electrical input (kW)',result.pumping.electricalInputKw],['Daily energy (kWh)',result.pumping.dailyEnergyKwh],
-   ['Daily energy cost',result.pumping.dailyEnergyCost??'not supplied']);
+   ['Daily energy cost',result.pumping.dailyEnergyCost??'not supplied'],
+   ['NPSH margin (m)',result.pumping.npshMarginM??'not supplied'],['NPSH margin pass',result.pumping.npshPass??'not checked'],
+   ...result.pumping.warnings.map(w=>['Pump warning',w]));
  }
  if(result.evidence.sourceName){
   rows.push([],['Water-source reliability evidence'],['Water source',result.evidence.sourceName],
