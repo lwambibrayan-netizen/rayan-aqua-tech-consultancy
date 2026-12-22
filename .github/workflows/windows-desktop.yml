@@ -15,7 +15,12 @@ on:
       - feature/windows-desktop-offline-foundation
     paths:
       - "src-tauri/**"
-      - "desktop/**"
+      - "desktop/*.tsx"
+      - "desktop/*.ts"
+      - "desktop/gis-runtime/**"
+      - "desktop/install/**"
+      - "desktop/release/**"
+      - "desktop/invitation-portal/**"
       - "package.json"
       - "vite.config.ts"
       - "main.tsx"
