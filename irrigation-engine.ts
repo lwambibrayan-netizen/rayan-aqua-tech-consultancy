@@ -42,9 +42,16 @@ export function calculateIrrigation(input:IrrigationInputs):IrrigationResults {
  const hydraulicPower=1000*9.80665*q*tdh/1000;
  const pumpEfficiency=Math.min(100,Math.max(1,positive(input.pumpEfficiencyPct)))/100;
  const warnings:string[]=[];
- if(!area)warnings.push('Enter a field area greater than zero.');
- if(!eto)warnings.push('Enter a reference evapotranspiration (ETo) value for the design period.');
+ if(!area)warnings.push('Field area is missing; no project volume can be established.');
+ if(!eto)warnings.push('Reference evapotranspiration (ETo) is missing; crop water demand is not established.');
+ if(!kc)warnings.push('Crop coefficient is missing; enter a source-backed Kc for the current crop stage.');
+ if(input.applicationEfficiencyPct<=0||input.applicationEfficiencyPct>100)warnings.push('Application efficiency must be entered from the selected system design and manufacturer evidence (0–100%).');
+ if(!positive(input.availableWaterMmPerM)||!positive(input.rootDepthM))warnings.push('Available soil water and effective root depth are required from soil investigation or an explicitly labelled estimate.');
+ if(input.allowableDepletionPct<=0||input.allowableDepletionPct>100)warnings.push('Allowable depletion must be entered from crop and soil design criteria (0–100%).');
  if(!input.flowLps||!input.pipeDiameterMm)warnings.push('Enter design flow and pipe diameter to calculate lateral/mainline hydraulics.');
+ if(input.pumpEfficiencyPct<=0||input.pumpEfficiencyPct>100)warnings.push('Pump efficiency is missing or outside 0–100%; obtain the pump curve and duty-point efficiency.');
+ if(input.distributionUniformityPct<=0||input.distributionUniformityPct>100)warnings.push('Distribution uniformity must be entered from manufacturer data or field testing (0–100%).');
+ if(input.emitterK<=0||input.emitterExponent<0||input.emitterExponent>1)warnings.push('Enter a valid manufacturer emitter discharge coefficient and pressure exponent.');
  if(input.distributionUniformityPct<85)warnings.push('Distribution-uniformity target is below 85%; review emitter spacing, pressure variation and filtration.');
  if(interval!==Infinity&&interval>0&&interval<1)warnings.push('Calculated allowable-depletion interval is less than one day; review daily irrigation scheduling.');
  if(velocity>2)warnings.push('Pipe velocity exceeds 2.0 m/s; review pipe diameter and operating flow.');
