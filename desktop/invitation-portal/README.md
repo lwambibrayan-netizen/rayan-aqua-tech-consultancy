@@ -34,3 +34,20 @@ The invitation API must set `redirectTo` to the deployed Cloudflare Pages URL. S
 6. Invitee installs RayanAqua and signs in with the same email and password.
 7. The desktop app stores a Windows Credential Manager-protected offline identity after successful online validation.
 This page only handles invitation activation and download guidance. It does not run engineering tools; those are bundled in the Windows desktop package.
+
+
+## Automated preview deployment
+
+The repository workflow `.github/workflows/cloudflare-invitation-portal.yml` builds the static site on changes to this folder. It uploads a reviewable build artifact on every run. It deploys only when all required preview settings are present.
+
+Configure these GitHub repository Actions secrets:
+- `CLOUDFLARE_API_TOKEN`: Cloudflare API token with permission to manage Pages projects/deployments for the target account.
+- `CLOUDFLARE_ACCOUNT_ID`: the Cloudflare account ID.
+- `RAYANAQUA_PREVIEW_SUPABASE_URL`: the isolated preview Supabase URL.
+- `RAYANAQUA_PREVIEW_SUPABASE_PUBLISHABLE_KEY`: the matching public publishable key.
+
+Configure these GitHub Actions variables:
+- `RAYANAQUA_DESKTOP_PREVIEW_DOWNLOAD_URL`: exact published preview ZIP asset URL. Leave unset until a verified desktop package is published; deployment will remain skipped.
+- `RAYANAQUA_PREVIEW_API_BASE_URL`: the existing stable Vercel preview alias, not a one-off deployment URL.
+
+The workflow creates/uses the separate Pages project `rayanaqua-invitations` and deploys its `preview` branch. It does not deploy or modify the RayanAqua production website, production Supabase project, or production invitation settings. After the Pages URL is known, configure `INVITATION_PORTAL_URL` only in Vercel Preview and add that exact URL to the preview Supabase Auth redirect allowlist. Production remains unchanged.
