@@ -1,0 +1,73 @@
+/**
+ * Integrated AquaIrrigation calculation workflow.
+ * Connects traceable crop coefficients, daily climate, soil-water balance,
+ * equipment checks, source/storage reliability and pumping-energy estimates.
+ * Missing evidence remains missing: the workflow never manufactures defaults.
+ */
+import {calculateDailyCropEvapotranspiration,type DailyClimateInput} from './irrigation-climate-engine';
+import type {CropProfile} from './irrigation-crop-library';
+import {simulateDailySoilWaterBalance,type SoilWaterBalanceConfig,type DailyWaterBalanceInput} from './irrigation-soil-water-balance';
+import {designDripLateral,designSprinklerSet,type DripDesignInput,type SprinklerDesignInput} from './irrigation-equipment-design';
+import {simulateSourceAndStorage,type SourceDay,type StorageConfig,calculatePumpingEnergy,type PumpEnergyInput} from './irrigation-source-energy';
+
+export type IrrigationWorkflowInput={
+ crop:CropProfile;
+ plantingDate:string;
+ climate:DailyClimateInput[];
+ soil:SoilWaterBalanceConfig;
+ rainfallRunoffIrrigation:Omit<DailyWaterBalanceInput,'etcMm'>[];
+ equipment:
+  | {method:'drip';input:DripDesignInput}
+  | {method:'sprinkler';input:SprinklerDesignInput}
+  | {method:'other';designBasis:string};
+ source?:{days:SourceDay[];storage:StorageConfig};
+ pumping?:PumpEnergyInput;
+};
+export type IrrigationWorkflowResult={
+ cropEt:Array<{date:string;dayAfterPlanting:number;etoMmDay:number;kc:number;etcMmDay:number;kcStageFrom:string;kcStageTo:string}>;
+ soilWater:ReturnType<typeof simulateDailySoilWaterBalance>;
+ equipment:ReturnType<typeof designDripLateral>|ReturnType<typeof designSprinklerSet>|{method:'other';designBasis:string};
+ source?:ReturnType<typeof simulateSourceAndStorage>;
+ pumping?:ReturnType<typeof calculatePumpingEnergy>;
+ designChecks:string[];
+ evidence:{cropStatus:string;cropSource:string;cropSourceVersion:string;climateRecordCount:number;soilInputs:'user-supplied';equipmentBasis:string};
+};
+function dayNumber(plantingDate:string,date:string):number {
+ const start=Date.parse(plantingDate+'T00:00:00Z'),current=Date.parse(date+'T00:00:00Z');
+ if(!Number.isFinite(start)||!Number.isFinite(current)) throw new Error('Planting and climate dates must be valid ISO dates.');
+ const days=Math.round((current-start)/86400000);
+ if(days<0) throw new RangeError('Climate record precedes the planting date.');
+ return days;
+}
+export function calculateIrrigationWorkflow(input:IrrigationWorkflowInput):IrrigationWorkflowResult {
+ if(!input.climate.length) throw new Error('At least one climate observation is required.');
+ if(input.climate.length!==input.rainfallRunoffIrrigation.length)
+  throw new Error('Climate and daily rainfall/irrigation records must have matching lengths.');
+ const cropEt=input.climate.map(c=>{
+  const d=dayNumber(input.plantingDate,c.date);
+  const r=calculateDailyCropEvapotranspiration(c,input.crop,d);
+  return {date:r.date,dayAfterPlanting:d,etoMmDay:r.etoMmDay,kc:r.kc,etcMmDay:r.etcMmDay,
+   kcStageFrom:r.kcStageFrom,kcStageTo:r.kcStageTo};
+ });
+ const daily=input.rainfallRunoffIrrigation.map((d,i)=>({...d,etcMm:cropEt[i].etcMmDay}));
+ const soilWater=simulateDailySoilWaterBalance(input.soil,daily);
+ const equipment=input.equipment.method==='drip'
+  ?designDripLateral(input.equipment.input)
+  :input.equipment.method==='sprinkler'
+   ?designSprinklerSet(input.equipment.input)
+   :{method:'other' as const,designBasis:input.equipment.designBasis};
+ if(input.equipment.method==='other'&&!input.equipment.designBasis.trim())
+  throw new Error('Describe the design basis for the selected irrigation method.');
+ const source=input.source?simulateSourceAndStorage(input.source.days,input.source.storage):undefined;
+ const pumping=input.pumping?calculatePumpingEnergy(input.pumping):undefined;
+ const checks:string[]=[];
+ if(soilWater.some(r=>r.stressed)) checks.push('Crop water stress occurs on one or more simulated days.');
+ if(soilWater.some(r=>Math.abs(r.waterBalanceResidualMm)>1e-7)) checks.push('Daily soil-water balance residual exceeds numerical tolerance.');
+ if('warnings' in equipment) checks.push(...equipment.warnings);
+ if(source&&source.totalDeficitM3>1e-6) checks.push('Available source and storage do not meet the full irrigation demand series.');
+ checks.push('Verify crop profile, weather station representativeness, soil sampling depth, infiltration, water rights and equipment manufacturer data before issue for construction.');
+ return {cropEt,soilWater,equipment,source,pumping,designChecks:checks,
+  evidence:{cropStatus:input.crop.provenance.status,cropSource:input.crop.provenance.source,
+   cropSourceVersion:input.crop.provenance.sourceVersion,climateRecordCount:input.climate.length,
+   soilInputs:'user-supplied',equipmentBasis:input.equipment.method}};
+}
