@@ -220,7 +220,7 @@ async function request<T = any>(method: string, path: string, body?: unknown): P
   if (isDesktop && method === 'GET' && path === '/api/gis/status' && window.__TAURI__?.core?.invoke) {
     const report = await window.__TAURI__.core.invoke<string>('gis_runtime_health');
     const health = JSON.parse(report) as { available: boolean; error?: string; qgisVersion?: string; gdalVersion?: string };
-    return { data: { connected: health.available, projectReady: health.available, local: true, ...health } as T };
+    return { data: { configured: health.available, connected: health.available, projectReady: health.available, local: true, wmsLayers: [], wfsLayers: [], message: health.available ? 'Local PyQGIS processing engine is ready.' : (health.error ?? 'Local PyQGIS runtime is unavailable.'), ...health } as T };
   }
   const offlineIdentity = isDesktop ? await readOfflineIdentity() : null;
   if (!supabase) {
@@ -253,7 +253,7 @@ async function request<T = any>(method: string, path: string, body?: unknown): P
     // Mirror successful reads into the device workspace so previously opened projects
     // and engineering documents remain available when the connection is lost.
     if (window.location.protocol === 'tauri:' || '__TAURI_INTERNALS__' in window) {
-      await cacheCloudWorkspaceResponse(session.user.id, method, path, payload).catch(() => undefined);
+      await cacheCloudWorkspaceResponse(session.user.id, method, path, payload, body).catch(() => undefined);
     }
     return { data: payload as T };
   } catch (error) {
