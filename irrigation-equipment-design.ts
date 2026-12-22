@@ -85,3 +85,33 @@ export function designSprinklerSet(input:SprinklerDesignInput):SprinklerDesignRe
  return {grossApplicationRateMmHour:grossRate,netApplicationRateMmHour:netRate,grossDepthPerSetMm:grossDepth,
   netDepthPerSetMm:netDepth,infiltrationExceedanceMmHour:exceedance,warnings};
 }
+
+export type MechanizedIrrigationInput={
+ method:'centre-pivot'|'linear-move';designFlowM3h:number;irrigatedAreaHa:number;
+ travelSpeedMPerHour:number;wettedWidthM:number;targetNetDepthMm:number;
+ applicationEfficiencyPct:number;soilInfiltrationRateMmHour:number;
+};
+export type MechanizedIrrigationResult={
+ method:'centre-pivot'|'linear-move';averageApplicationRateMmHour:number;
+ instantaneousApplicationRateMmHour:number;grossDepthMm:number;netDepthMm:number;
+ operatingHoursForTarget:number;infiltrationExceedanceMmHour:number;warnings:string[];
+};
+/** Preliminary moving-system capacity check; sprinkler package and field uniformity remain manufacturer/field-test inputs. */
+export function designMechanizedIrrigation(input:MechanizedIrrigationInput):MechanizedIrrigationResult{
+ requirePositive({designFlowM3h:input.designFlowM3h,irrigatedAreaHa:input.irrigatedAreaHa,
+  travelSpeedMPerHour:input.travelSpeedMPerHour,wettedWidthM:input.wettedWidthM,
+  targetNetDepthMm:input.targetNetDepthMm,applicationEfficiencyPct:input.applicationEfficiencyPct,
+  soilInfiltrationRateMmHour:input.soilInfiltrationRateMmHour});
+ if(input.applicationEfficiencyPct>100)throw new RangeError('Mechanized-system application efficiency cannot exceed 100%.');
+ const average=input.designFlowM3h/(10*input.irrigatedAreaHa);
+ const instantaneous=input.designFlowM3h*1000/(input.wettedWidthM*input.travelSpeedMPerHour);
+ const gross=input.targetNetDepthMm/(input.applicationEfficiencyPct/100);
+ const hours=average>0?gross/average:0;
+ const exceedance=Math.max(0,instantaneous-input.soilInfiltrationRateMmHour);
+ const warnings:string[]=[];
+ if(exceedance>0)warnings.push('Moving-system instantaneous application rate exceeds the entered soil infiltration rate; runoff risk requires review.');
+ warnings.push('Verify sprinkler package, nozzle discharge, operating pressure, wetted width, travel speed, wind drift, overlap and catch-can uniformity with manufacturer data and field tests.');
+ return {method:input.method,averageApplicationRateMmHour:average,instantaneousApplicationRateMmHour:instantaneous,
+  grossDepthMm:gross,netDepthMm:input.targetNetDepthMm,operatingHoursForTarget:hours,
+  infiltrationExceedanceMmHour:exceedance,warnings};
+}
