@@ -12,7 +12,7 @@ export type LocalProject = {
 };
 
 type StoredRecord<T = unknown> = { key: string; value: T; updatedAt: string };
-type OutboxEntry = { id?: number; userId: string; method: string; path: string; body?: unknown; createdAt: string };
+export type PendingLocalMutation = { id?: number; userId: string; method: string; path: string; body?: unknown; createdAt: string };
 
 const DB_NAME = 'rayanaqua-local-workspace';
 const DB_VERSION = 1;
@@ -73,7 +73,7 @@ export async function writeLocalRecord<T>(key: string, value: T): Promise<void> 
   await withStore<IDBValidKey>(RECORDS, 'readwrite', store => store.put({ key, value, updatedAt: now() } satisfies StoredRecord<T>));
 }
 
-export async function queueLocalMutation(entry: Omit<OutboxEntry, 'id' | 'createdAt'>): Promise<void> {
+export async function queueLocalMutation(entry: Omit<PendingLocalMutation, 'id' | 'createdAt'>): Promise<void> {
   await withStore<IDBValidKey>(OUTBOX, 'readwrite', store => store.add({ ...entry, createdAt: now() }));
 }
 
@@ -106,7 +106,7 @@ export async function handleLocalWorkspaceRequest<T>(
     };
     const projects = await readLocalRecord<LocalProject[]>(keyFor(userId, 'projects', 'all')) ?? [];
     await writeLocalRecord(keyFor(userId, 'projects', 'all'), [project, ...projects]);
-    await queueLocalMutation({ userId, method, path, body });
+    await queueLocalMutation({ userId, method, path, body: { ...input, id: project.id } });
     return { data: { project } as T };
   }
 
@@ -125,7 +125,7 @@ export async function handleLocalWorkspaceRequest<T>(
       return { data: { project: updated } as T };
     }
     if (!suffix && method === 'DELETE') {
-      await writeLocalRecord(projectsKey, projects.filter(item => item.id !== projectId));
+      await writeLocalRecord(projectsKey, projects.filter(item => item.id !== decodeURIComponent(projectId)));
       await queueLocalMutation({ userId, method, path });
       return { data: { success: true } as T };
     }
@@ -289,4 +289,13 @@ export async function restoreLocalWorkspaceBackup(
   }).finally(() => db.close());
 
   return { restoredRecords: recordsToWrite.length, restoredMutations: mutationsToWrite.length };
+}
+
+export async function listPendingLocalMutations(userId: string): Promise<PendingLocalMutation[]> {
+  const entries = await withStore<PendingLocalMutation[]>(OUTBOX, 'readonly', store => store.getAll());
+  return entries.filter(entry => entry.userId === userId).sort((a, b) => (a.id ?? 0) - (b.id ?? 0));
+}
+
+export async function removePendingLocalMutation(id: number): Promise<void> {
+  await withStore<undefined>(OUTBOX, 'readwrite', store => store.delete(id));
 }
