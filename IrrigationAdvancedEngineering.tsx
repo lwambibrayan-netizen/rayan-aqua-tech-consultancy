@@ -8,9 +8,8 @@ import {calculateIrrigationBoq,type IrrigationBoqResult} from './irrigation-boq'
 import {buildIrrigationCadPipe,extractIrrigationPipeRuns} from './irrigation-cad-bridge';
 import type {WaterCadComponent} from './water-cad';
 
-const initial:Omit<IrrigationWorkflowInput,'crop'|'climate'|'rainfallRunoffIrrigation'|'climateEvidence'|'soilEvidence'>={
+const initial:Omit<IrrigationWorkflowInput,'crop'|'climate'|'rainfallRunoffIrrigation'|'climateEvidence'|'soilEvidence'|'soil'>={
  plantingDate:'2026-06-01',
- soil:{fieldCapacityPct:30,wiltingPointPct:15,rootDepthM:.6,allowableDepletionFraction:.5,applicationEfficiencyFraction:.9},
  equipment:{method:'other',designBasis:'User-supplied method; detailed equipment schedule pending.'},
 };
 const number=(v:string)=>v===''?0:Number(v);
