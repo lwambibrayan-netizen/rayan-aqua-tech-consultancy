@@ -49,6 +49,10 @@ export function irrigationWorkflowCsv(result:IrrigationWorkflowResult,projectNam
    ['Project bicarbonate maximum (mg/L)',q.criteria.bicarbonateMaximumMgL],
    ['Project hardness maximum (mg/L)',q.criteria.hardnessMaximumMgLAsCaCO3],
    ['Within project water-quality criteria',q.withinProjectCriteria],
+   ['Filter design flow (m3/h)',q.filtration.designFlowM3h],
+   ['Allowable filtration loading (m3/h/m2)',q.filtration.allowableFiltrationRateM3hM2],
+   ['Emitter passage (micron)',q.filtration.emitterPassageMicron],['Filter rating (micron)',q.filtration.filterRatingMicron],
+   ['Maximum filter/passage ratio',q.filtration.maximumFilterToPassageRatio],
    ['Required filter area (m2)',q.requiredFilterAreaM2],['Installed filter area (m2)',q.providedFilterAreaM2],
    ['Filter area capacity pass',q.filtrationCapacityPass],['Filter/emitter-passage ratio',q.filterToPassageRatio],
    ['Filter rating pass',q.filtrationRatingPass]);
