@@ -268,12 +268,14 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
         setActiveDraftId(latest.draftId);
         setFeatures(fromGeoJSON(latestData));
         setRasterLayers(Array.isArray(latestData?.rasterLayers) ? latestData.rasterLayers : []);
+        setTerrainResults(latestData?.terrainResults??null);onTerrainResultsChange?.(latestData?.terrainResults??null);
         setDraftMetadata(latestData?.epanetMetadata || null);
         lastSavedDataRef.current = JSON.stringify(latestData);
         setMessage((latest.localOnly ? 'Opened device-only GIS draft: ' : latest.localBackup ? 'Recovered a newer device backup: ' : 'Opened most recently saved GIS draft: ') + latest.name);
       } else if (initialData) {
         setFeatures(fromGeoJSON(initialData));
         setRasterLayers(Array.isArray(initialData?.rasterLayers) ? initialData.rasterLayers : []);
+        setTerrainResults(initialData?.terrainResults??null);onTerrainResultsChange?.(initialData?.terrainResults??null);
       } else {
         setFeatures([]);
         setRasterLayers([]);
@@ -289,6 +291,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
           setActiveDraftId(latest.draftId);
           setFeatures(fromGeoJSON(latest.data));
           setRasterLayers(Array.isArray(latest.data?.rasterLayers) ? latest.data.rasterLayers : []);
+          setTerrainResults(latest.data?.terrainResults??null);onTerrainResultsChange?.(latest.data?.terrainResults??null);
           setDraftMetadata(latest.data?.epanetMetadata || null);
           lastSavedDataRef.current = JSON.stringify(latest.data);
           setMessage('Restored a local GIS backup because cloud drafts could not be reached: ' + latest.name + '.');
