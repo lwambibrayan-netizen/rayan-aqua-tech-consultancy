@@ -25,6 +25,16 @@ describe('integrated AquaIrrigation workflow',()=>{
   expect(()=>calculateIrrigationWorkflow({...base,soilEvidence:{...base.soilEvidence,sampleDate:'2026-02-30'}})).toThrow(/real calendar date/);
   expect(()=>calculateIrrigationWorkflow({...base,soilEvidence:{...base.soilEvidence,sampleDepthM:0}})).toThrow(/sample depth/);
  });
+ it('scales scheduled gross water volume to the measured GIS field area',()=>{
+  const one=calculateIrrigationWorkflow({...base,fieldAreaHa:1,soil:{...base.soil,initialDepletionMm:50}});
+  const two=calculateIrrigationWorkflow({...base,fieldAreaHa:2,soil:{...base.soil,initialDepletionMm:50}});
+  expect(one.schedule.totalGrossVolumeM3).toBeGreaterThan(0);
+  expect(two.schedule.totalGrossVolumeM3).toBeCloseTo(one.schedule.totalGrossVolumeM3*2);
+ });
+ it('rejects missing field area or boundary provenance',()=>{
+  expect(()=>calculateIrrigationWorkflow({...base,fieldAreaHa:0})).toThrow(/positive field area/);
+  expect(()=>calculateIrrigationWorkflow({...base,fieldAreaBasis:''})).toThrow(/positive field area/);
+ });
  it('connects crop ET to the daily soil-water simulation with traceable provenance',()=>{
   const r=calculateIrrigationWorkflow(base);
   expect(r.cropEt).toHaveLength(2);expect(r.soilWater).toHaveLength(2);
