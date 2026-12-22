@@ -69,10 +69,11 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
  const canRun=useMemo(()=>{
   const common=Boolean(cropName.trim()&&region.trim()&&source.trim()&&version.trim()&&kcStart!==''&&kcMid!==''&&kcEnd!==''&&initialDays!==''&&developmentDays!==''&&midDays!==''&&lateDays!==''&&[kcStart,kcMid,kcEnd,initialDays,developmentDays,midDays,lateDays].every(v=>Number.isFinite(Number(v))&&Number(v)>=0)&&[initialDays,developmentDays,midDays,lateDays].every(v=>Number(v)>0));
   const climateReady=imported.length>0||(tmin!==''&&tmax!==''&&rh!==''&&wind!==''&&solar!==''&&ra!==''&&elevation!=='');
+  const evidenceReady=Boolean(climateSource.trim()&&climateStation.trim()&&climateVersion.trim()&&soilSource.trim()&&soilSampleDate&&soilSampleDepth!==''&&Number(soilSampleDepth)>0);
   const dripReady=equipmentMethod!=='drip'||[emitterK,emitterX,minPressure,maxPressure,emittersPerPlant,plantSpacing,lateralLength,lateralFlow].every(v=>v!=='');
   const sprinklerReady=equipmentMethod!=='sprinkler'||[sprinklerFlow,sprinklerSpacing,lateralSpacing,infiltration,setHours].every(v=>v!=='');
-  return common&&climateReady&&dripReady&&sprinklerReady;
- },[cropName,region,source,version,kcStart,kcMid,kcEnd,initialDays,developmentDays,midDays,lateDays,tmin,tmax,rh,wind,solar,ra,elevation,imported.length,equipmentMethod,emitterK,emitterX,minPressure,maxPressure,emittersPerPlant,plantSpacing,lateralLength,lateralFlow,sprinklerFlow,sprinklerSpacing,lateralSpacing,infiltration,setHours]);
+  return common&&climateReady&&evidenceReady&&dripReady&&sprinklerReady;
+ },[cropName,region,source,version,kcStart,kcMid,kcEnd,initialDays,developmentDays,midDays,lateDays,tmin,tmax,rh,wind,solar,ra,elevation,imported.length,equipmentMethod,emitterK,emitterX,minPressure,maxPressure,emittersPerPlant,plantSpacing,lateralLength,lateralFlow,sprinklerFlow,sprinklerSpacing,lateralSpacing,infiltration,setHours,climateSource,climateStation,climateVersion,soilSource,soilSampleDate,soilSampleDepth]);
  function downloadBoq(){
   if(!boqResult)return;
   const rows=[['Item','Description','Unit','Quantity','Unit rate','Amount','Basis'],...boqResult.lines.map(x=>[x.item,x.description,x.unit,x.quantity,x.unitRate??'',x.amount??(x.unitRate===undefined?'':x.unitRate*x.quantity),x.basis])];
