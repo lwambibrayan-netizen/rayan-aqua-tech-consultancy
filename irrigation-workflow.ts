@@ -50,6 +50,7 @@ export type IrrigationWorkflowResult={
  equipment:ReturnType<typeof designDripLateral>|ReturnType<typeof designSprinklerSet>|ReturnType<typeof designSubsurfaceDrip>|ReturnType<typeof designMicroSprinklerSet>|ReturnType<typeof designMechanizedIrrigation>|ReturnType<typeof designOpenChannel>|ReturnType<typeof designFurrowIrrigation>|{method:'other';designBasis:string};
  source?:ReturnType<typeof simulateSourceAndStorage>;
  pumping?:ReturnType<typeof calculatePumpingEnergy>;
+ solar?:SolarPumpDesignResult;
  waterQuality?:ReturnType<typeof assessIrrigationWaterQuality>;
  designChecks:string[];
  evidence:{cropStatus:string;cropSource:string;cropSourceVersion:string;climateRecordCount:number;
