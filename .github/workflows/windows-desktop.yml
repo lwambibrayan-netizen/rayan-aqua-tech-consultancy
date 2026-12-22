@@ -100,6 +100,7 @@ jobs:
           VITE_SUPABASE_URL: https://sbzrpljxglyftzuqtokl.supabase.co
           VITE_SUPABASE_ANON_KEY: sb_publishable_LL9hE5n9WPw-a-m6vYMx9A_uOwdHKmA
           VITE_API_BASE_URL: https://rayan-aqua-tech-consultancy-git-feature-epa-e17488-mshahara-now.vercel.app
+          VITE_AUTH_REDIRECT_URL: https://rayan-aqua-tech-consultancy-git-feature-epa-e17488-mshahara-now.vercel.app
         run: npm run desktop:build
 
       - name: Assemble portable offline install package
