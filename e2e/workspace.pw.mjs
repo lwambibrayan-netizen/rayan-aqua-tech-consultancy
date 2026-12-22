@@ -2380,3 +2380,42 @@ test('AquaIrrigation calculates, displays shared GIS geometry and saves without 
   expect(workspace.getSavedDocument('calculations').demand).toEqual(existingCalculations.demand);
   expect(workspace.getSavedDocument('calculations').tank).toEqual(existingCalculations.tank);
 });
+
+
+test('AquaIrrigation crop selection updates crop coefficient, calculated ETc and saved project state', async ({ page }) => {
+  test.setTimeout(120_000);
+  const workspace = await prepareWorkspace(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: /Projects/ }).first().click();
+  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
+  await page.getByRole('button', { name: /AquaIrrigation design workspace/ }).click();
+
+  const irrigation = page.locator('.irrigation-workspace');
+  await expect(irrigation).toBeVisible();
+  const cropSelect = irrigation.getByLabel('Crop type');
+  const kcInput = irrigation.getByLabel('Reference mid-season Kc');
+  const etoInput = irrigation.getByLabel('Reference ETo');
+
+  await expect(cropSelect).toBeVisible();
+  await expect(cropSelect.locator('option')).toHaveCount(25);
+  await cropSelect.selectOption({ label: 'Maize — grain' });
+  await expect(cropSelect).toHaveValue('Maize — grain');
+  await expect(kcInput).toHaveValue('1.15');
+
+  // A crop choice must affect the live water-demand calculation, not just its label.
+  await etoInput.fill('5');
+  await expect(irrigation.locator('.irrigation-results-panel')).toContainText('5.75');
+
+  // The chosen crop and its coefficient must survive project save.
+  await irrigation.getByRole('button', { name: /Save irrigation design/ }).first().click();
+  await expect.poll(() => workspace.getSavedDocument('calculations')?.irrigation?.crop).toBe('Maize — grain');
+  await expect.poll(() => workspace.getSavedDocument('calculations')?.irrigation?.inputs?.cropCoefficient).toBe(1.15);
+
+  // Switching crop must update the coefficient and calculated ETc again.
+  await cropSelect.selectOption({ label: 'Tomato' });
+  await expect(kcInput).toHaveValue('1.15');
+  await expect(cropSelect).toHaveValue('Tomato');
+  await cropSelect.selectOption({ label: 'Bean — dry' });
+  await expect(kcInput).toHaveValue('1.1');
+  await expect(cropSelect).toHaveValue('Bean — dry');
+});
