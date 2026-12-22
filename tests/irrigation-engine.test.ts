@@ -8,5 +8,11 @@ describe('AquaIrrigation engineering calculations',()=>{
  it('scales application rate inversely with irrigated area',()=>{const r=calculateIrrigation({...base,areaHa:2});expect(r.applicationRateMmHour).toBeCloseTo(0.36);});
  it('calculates Darcy-Weisbach pipe losses and pump duty with physical units',()=>{const r=calculateIrrigation(base);expect(r.velocityMs).toBeGreaterThan(0);expect(r.frictionHeadlossM).toBeGreaterThan(0);expect(r.totalDynamicHeadM).toBeGreaterThan(10+2*10.197);expect(r.shaftPowerKw).toBeGreaterThan(r.hydraulicPowerKw);});
  it('flags zero-flow, excessive velocity and low uniformity rather than hiding them',()=>{const r=calculateIrrigation({...base,flowLps:0,distributionUniformityPct:70});expect(r.warnings.some(x=>x.includes('flow'))).toBe(true);expect(r.warnings.some(x=>x.includes('uniformity'))).toBe(true);});
+ it('withholds gross demand and shaft power when efficiencies are missing',()=>{
+  const r=calculateIrrigation({...base,applicationEfficiencyPct:0,pumpEfficiencyPct:0});
+  expect(r.grossDailyVolumeM3).toBe(0);expect(r.grossApplicationDepthMm).toBe(0);expect(r.runtimeHours).toBe(0);expect(r.shaftPowerKw).toBe(0);
+  expect(r.warnings.some(x=>x.includes('gross demand and runtime are withheld'))).toBe(true);
+  expect(r.warnings.some(x=>x.includes('shaft power is withheld'))).toBe(true);
+ });
  it('exports a traceable CSV register',()=>{const csv=irrigationCsv(base,calculateIrrigation(base),'Test farm');expect(csv).toContain('"Test farm"');expect(csv).toContain('"Gross daily volume"');expect(csv).toContain('"Mainline pipe"');});
 });
