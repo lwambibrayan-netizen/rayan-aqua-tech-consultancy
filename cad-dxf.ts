@@ -355,7 +355,7 @@ export function exportDraftingDxf(shapes:DxfShape[], drafting:DraftingDocument, 
     const appendEngineeringXData=()=>{
       const metadata={...(shape.engineeringData||{}),...(shape.blockDefinitionId?{__cadBlockDefinitionId:shape.blockDefinitionId}:{}),...(shape.blockInstanceId?{__cadBlockInstanceId:shape.blockInstanceId}:{}),...(shape.blockName?{__cadBlockName:shape.blockName}:{}),__cadSourceEntityId:shape.id,...(shapeIndex===0&&documentMetadata?{__cadDocumentMetadata:JSON.stringify(documentMetadata)}:{})};
       if(!Object.keys(metadata).length)return;
-      const serialized=JSON.stringify(metadata);
+      const serialized=JSON.stringify(metadata).replace(/[^\\x00-\\x7F]/g,character=>'\\\\u'+character.charCodeAt(0).toString(16).padStart(4,'0'));
       const encoder=new TextEncoder();
       if(encoder.encode(serialized).length>16000)throw new Error('Engineering metadata for '+shape.id+' exceeds the DXF XDATA limit.');
       out.push('1001','RAYANAQUA_WATER');
