@@ -54,6 +54,10 @@ describe('integrated AquaIrrigation workflow',()=>{
   const linear=calculateIrrigationWorkflow({...base,equipment:{method:'mechanized',input:{...mechanized.input,method:'linear-move'}}});
   expect('operatingHoursForTarget' in linear.equipment).toBe(true);
  });
+ it('integrates open-channel capacity checks into the irrigation workflow',()=>{
+  const result=calculateIrrigationWorkflow({...base,equipment:{method:'open-channel',input:{requiredFlowM3s:.5,bottomWidthM:1,waterDepthM:.6,sideSlopeHorizontalToVertical:1,bedSlopeFraction:.001,manningN:.025,freeboardM:.3,maximumVelocityMs:2}}});
+  expect('flowCapacityM3s' in result.equipment).toBe(true);
+ });
  it('rejects mismatched daily climate and water-balance series',()=>{
   expect(()=>calculateIrrigationWorkflow({...base,rainfallRunoffIrrigation:[]})).toThrow(/matching lengths/);
  });
