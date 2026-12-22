@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import {
   Activity, ArrowRight, Box, CheckCircle2, Cloud, Database, Gauge,
@@ -33,6 +33,15 @@ export default function DesktopWelcomePage(props: Props) {
   const isInvite = props.authMode === 'invite';
   const isSignup = props.authMode === 'signup';
   const isDesktop = '__TAURI_INTERNALS__' in window;
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine);
+    window.addEventListener('online', update);
+    window.addEventListener('offline', update);
+    return () => {
+      window.removeEventListener('online', update);
+      window.removeEventListener('offline', update);
+    };
+  }, []);
 
   return (
     <main className="ra-desktop-welcome">
