@@ -9,6 +9,7 @@ import type {CropProfile} from './irrigation-crop-library';
 import {simulateDailySoilWaterBalance,type SoilWaterBalanceConfig,type DailyWaterBalanceInput} from './irrigation-soil-water-balance';
 import {designDripLateral,designSprinklerSet,type DripDesignInput,type SprinklerDesignInput} from './irrigation-equipment-design';
 import {simulateSourceAndStorage,type SourceDay,type StorageConfig,calculatePumpingEnergy,type PumpEnergyInput} from './irrigation-source-energy';
+import {buildIrrigationSchedule} from './irrigation-scheduling';
 
 export type IrrigationWorkflowInput={
  crop:CropProfile;
@@ -26,6 +27,7 @@ export type IrrigationWorkflowInput={
 export type IrrigationWorkflowResult={
  cropEt:Array<{date:string;dayAfterPlanting:number;etoMmDay:number;kc:number;etcMmDay:number;kcStageFrom:string;kcStageTo:string;qualityFlags:string[]}>;
  soilWater:ReturnType<typeof simulateDailySoilWaterBalance>;
+ schedule:ReturnType<typeof buildIrrigationSchedule>;
  equipment:ReturnType<typeof designDripLateral>|ReturnType<typeof designSprinklerSet>|{method:'other';designBasis:string};
  source?:ReturnType<typeof simulateSourceAndStorage>;
  pumping?:ReturnType<typeof calculatePumpingEnergy>;
@@ -51,6 +53,7 @@ export function calculateIrrigationWorkflow(input:IrrigationWorkflowInput):Irrig
  });
  const daily=input.rainfallRunoffIrrigation.map((d,i)=>({...d,etcMm:cropEt[i].etcMmDay}));
  const soilWater=simulateDailySoilWaterBalance(input.soil,daily);
+ const schedule=buildIrrigationSchedule({days:cropEt.map((row,i)=>({date:row.date,etcMm:row.etcMm,rainfallMm:input.rainfallRunoffIrrigation[i].rainfallMm,runoffMm:input.rainfallRunoffIrrigation[i].runoffMm})),fieldCapacityPct:input.soil.fieldCapacityPct,wiltingPointPct:input.soil.wiltingPointPct,rootDepthM:input.soil.rootDepthM,allowableDepletionFraction:input.soil.allowableDepletionFraction,applicationEfficiencyFraction:input.soil.applicationEfficiencyFraction});
  const equipment=input.equipment.method==='drip'
   ?designDripLateral(input.equipment.input)
   :input.equipment.method==='sprinkler'
@@ -66,8 +69,9 @@ export function calculateIrrigationWorkflow(input:IrrigationWorkflowInput):Irrig
  if(soilWater.some(r=>Math.abs(r.waterBalanceResidualMm)>1e-7)) checks.push('Daily soil-water balance residual exceeds numerical tolerance.');
  if('warnings' in equipment) checks.push(...equipment.warnings);
  if(source&&source.totalDeficitM3>1e-6) checks.push('Available source and storage do not meet the full irrigation demand series.');
+ checks.push(...schedule.warnings);
  checks.push('Verify crop profile, weather station representativeness, soil sampling depth, infiltration, water rights and equipment manufacturer data before issue for construction.');
- return {cropEt,soilWater,equipment,source,pumping,designChecks:checks,
+ return {cropEt,soilWater,schedule,equipment,source,pumping,designChecks:checks,
   evidence:{cropStatus:input.crop.provenance.status,cropSource:input.crop.provenance.source,
    cropSourceVersion:input.crop.provenance.sourceVersion,climateRecordCount:input.climate.length,
    soilInputs:'user-supplied',equipmentBasis:input.equipment.method}};
