@@ -5,8 +5,8 @@ const activateButton = document.getElementById('activate-button');
 const downloadSection = document.getElementById('download-section');
 const downloadLink = document.getElementById('download-link');
 const downloadNote = document.getElementById('download-note');
-let accessToken = '';
-let invitationEmail = '';
+let accessToken = sessionStorage.getItem('rayanaqua-invite-access') || '';
+let invitationEmail = sessionStorage.getItem('rayanaqua-invite-email') || '';
 
 function showStatus(message, kind = 'info') {
   statusNode.textContent = message;
@@ -20,6 +20,11 @@ function setBusy(busy) {
 }
 
 async function verifyInvitation() {
+  if (accessToken) {
+    form.hidden = false;
+    showStatus(invitationEmail ? `Invitation verified for ${invitationEmail}. Create your password to activate your account.` : 'Invitation verified. Create your password to activate your account.', 'success');
+    return;
+  }
   if (!config.supabaseUrl || !config.supabasePublishableKey) {
     showStatus('Invitation activation is not configured yet. Please contact your workspace administrator.', 'error');
     return;
@@ -31,6 +36,7 @@ async function verifyInvitation() {
     showStatus('Open the invitation link from your RayanAqua team email to continue.', 'error');
     return;
   }
+  window.history.replaceState({}, document.title, window.location.pathname);
   try {
     const response = await fetch(`${config.supabaseUrl.replace(/\/$/, '')}/auth/v1/verify`, {
       method: 'POST',
@@ -43,7 +49,8 @@ async function verifyInvitation() {
     }
     accessToken = result.access_token;
     invitationEmail = result.user?.email || '';
-    window.history.replaceState({}, document.title, window.location.pathname);
+    sessionStorage.setItem('rayanaqua-invite-access', accessToken);
+    sessionStorage.setItem('rayanaqua-invite-email', invitationEmail);
     form.hidden = false;
     showStatus(invitationEmail ? `Invitation verified for ${invitationEmail}. Create your password to activate your account.` : 'Invitation verified. Create your password to activate your account.', 'success');
   } catch (error) {
@@ -91,6 +98,8 @@ form.addEventListener('submit', async event => {
       downloadNote.textContent = 'The desktop download is not published yet. Your account is activated; your administrator will provide the Windows package when it is ready.';
     }
     accessToken = '';
+    sessionStorage.removeItem('rayanaqua-invite-access');
+    sessionStorage.removeItem('rayanaqua-invite-email');
   } catch (error) {
     showStatus(error instanceof Error ? error.message : 'Account activation failed.', 'error');
   } finally {
