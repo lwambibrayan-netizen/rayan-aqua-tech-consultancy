@@ -1,37 +1,31 @@
 # Offline account activation and access contract
 
 ## Security invariants
-- Passwords are never stored by the desktop application.
-- Supabase access and refresh tokens are not treated as permanent offline credentials.
-- The Windows Credential Manager stores only an opaque, server-issued offline grant.
-- The grant is signed by a server-held private key. The corresponding public verification key is embedded in the application.
-- The desktop verifies signature, issuer, audience, subject, device binding, issue time, expiry and offline grace before allowing offline access.
-- A grant is scoped to one user, one registered device and a permission snapshot. Team membership changes and revocation are enforced at the next successful online validation.
-- No service-role key, signing private key, invitation token or reusable password is included in the installer.
+- Users accept invitations and set their password online through the existing Supabase Auth flow.
+- Passwords and Supabase refresh tokens are never copied into the desktop's offline credential record.
+- After a successful online user validation, the Windows desktop stores a minimal identity snapshot in Windows Credential Manager (Windows user-scoped protected storage).
+- The snapshot contains the Supabase user UUID, display details, a generated device identifier, the last online validation time and an offline expiry.
+- Offline access is limited to seven days from the last successful online validation. A successful online validation refreshes that window.
+- Local project permissions come from the last successfully cached project list. The server remains authoritative: every synchronised mutation is checked again against current membership and role policies.
+- Team invitations, membership changes, account deletion and other privileged cloud actions require a live connection.
+- No service-role key, invitation secret or password is included in the installer.
 
-## Grant payload contract
-Required signed claims:
-- `iss`: RayanAqua identity issuer.
-- `aud`: `rayanaqua-desktop`.
-- `sub`: Supabase user UUID.
-- `device_id`: registered desktop device UUID.
-- `team_memberships`: project/team IDs and server-authorized roles, derived from trusted server-side membership records, never from user-editable `user_metadata`.
-- `iat` and `online_validated_at`: issuance and last online validation timestamps.
-- `offline_until`: server-selected end of offline grace.
-- `jti`: unique grant ID for revocation/audit.
-- `schema_version`: permission payload version.
+## Offline session behavior
+1. User accepts an invitation or signs in online and establishes their account.
+2. Supabase validates the account; the desktop stores a minimal device-local identity snapshot in Windows Credential Manager.
+3. Project lists, project documents and GIS drafts are cached in the local workspace, scoped by Supabase user UUID.
+4. On a network failure, the desktop may restore the cached identity for up to seven days and use locally cached project roles for local work.
+5. Offline changes are written locally and queued in order.
+6. When a live Supabase session returns, queued changes are replayed in order. The server rechecks project access; rejected changes remain queued for recovery/export.
+7. If the offline window expires, the user must reconnect and authenticate again.
 
-The production issuer must use a dedicated asymmetric signing key stored only as a server secret. The desktop must reject unknown signing key IDs, malformed claims, expired grants, a mismatched device ID, or unsupported schema versions.
-
-## Activation sequence
-1. User accepts the email invitation online and sets their Supabase password.
-2. Desktop completes Supabase authentication and registers the device.
-3. A server endpoint validates the user's current project/team memberships using trusted database records and issues the signed grant.
-4. Desktop verifies the grant before storing it in Windows Credential Manager.
-5. Offline startup retrieves the grant from Credential Manager and verifies it natively before loading the account's local workspace.
-6. On reconnect, desktop refreshes membership and grant state. Revoked or expired grants block offline access after the configured grace period.
+## Important limitation
+This is a Windows-user-protected offline identity cache, not a server-signed offline authorization token. A Windows account administrator or compromised local user profile is inside the local trust boundary. Membership revocation cannot be enforced while the device is disconnected; it takes effect when the user reconnects. A future device-registration and asymmetric signed-grant mechanism can strengthen this model.
 
 ## Implementation status
-- Native Windows Credential Manager save/read/delete commands are present.
-- The signed grant issuer, asymmetric signature verifier, device registration, revocation endpoint and offline sign-in UI are not yet connected.
-- Offline authentication must remain disabled until those parts are implemented and security-tested. Do not replace this with a locally cached user profile or a plaintext password.
+- Windows Credential Manager save/read/delete commands are implemented.
+- Online Supabase user validation refreshes the device-local identity record.
+- Desktop startup can restore the identity during a network failure, subject to the seven-day expiry.
+- Local project/document/GIS-draft cache and ordered offline mutation queue are implemented.
+- Server-side idempotent project and GIS-draft creation supports safe replay after a lost response.
+- Device registration, server-side revocation, and cryptographically signed grants remain future hardening work.
