@@ -90,17 +90,18 @@ async fn ensure_gis_worker(app: &AppHandle, state: &AppState) -> Result<(u16, St
     let existing = {
         let mut guard = state.gis_worker.lock()
             .map_err(|_| "The local GIS worker state is unavailable.".to_string())?;
-        match guard.as_mut() {
-            Some(worker) if worker.child.try_wait()
-                .map_err(|error| error.to_string())?.is_none() =>
-            {
-                Some((worker.port, worker.api_key.clone()))
-            }
-            Some(_) => {
-                *guard = None;
-                None
-            }
-            None => None,
+        // Child::try_wait requires a mutable borrow and cannot run in a Rust
+        // match guard. Check liveness first, then borrow the stored metadata.
+        let worker_running = match guard.as_mut() {
+            Some(worker) => worker.child.try_wait()
+                .map_err(|error| error.to_string())?.is_none(),
+            None => false,
+        };
+        if worker_running {
+            guard.as_ref().map(|worker| (worker.port, worker.api_key.clone()))
+        } else {
+            *guard = None;
+            None
         }
     };
     if let Some(existing) = existing {
@@ -272,7 +273,7 @@ async fn gis_runtime_request(
     let (port, api_key) = ensure_gis_worker(&app, state.inner()).await?;
     let client = reqwest::Client::new();
     let url = format!("http://127.0.0.1:{port}{path}");
-    let mut request = if method == "GET" { client.get(url) } else {
+    let request = if method == "GET" { client.get(url) } else {
         client.post(url).header("Content-Type", "application/json").body(body)
     };
     let response = request
