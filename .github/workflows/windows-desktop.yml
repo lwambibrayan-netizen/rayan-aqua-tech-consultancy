@@ -119,11 +119,12 @@ jobs:
           Copy-Item "desktop/install/backup-local-data.ps1" (Join-Path $package "backup-local-data.ps1") -Force
           $readme = @("RayanAqua Windows x64 offline package", "1. Extract this entire folder.", "2. Keep rayanaqua-desktop.exe and the gis-runtime folder together.", "3. Run install.ps1 with PowerShell.", "4. The installer creates a per-user desktop shortcut.", "Local projects and GIS data are stored separately and are preserved by app updates and uninstall.")
           $readme | Set-Content (Join-Path $package "README-FIRST.txt") -Encoding UTF8
+          Compress-Archive -Path (Join-Path $package "*") -DestinationPath (Join-Path $env:GITHUB_WORKSPACE "artifacts/RayanAqua-Windows-x64.zip") -CompressionLevel Optimal
 
       - name: Upload complete offline Windows package
         uses: actions/upload-artifact@v4
         with:
           name: rayanaqua-windows-x64-offline-package
-          path: artifacts/RayanAqua-Windows-x64/**
+          path: artifacts/RayanAqua-Windows-x64.zip
           if-no-files-found: error
           retention-days: 7
