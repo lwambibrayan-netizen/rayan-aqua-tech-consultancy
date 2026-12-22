@@ -101,7 +101,7 @@ export default function LocalDataPanel({ userId }: { userId: string }) {
       <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={event => { setSelectedFile(event.target.files?.[0] ?? null); setMessage(''); setError(''); }} />
       <div className="notice-panel">
         <ShieldCheck size={18} />
-        <div><strong>Data safety</strong><p>Keep a copy of backups outside the application folder. This backup is a recovery file, not cloud synchronisation. Pending offline changes still need a safe sync workflow before they can be uploaded to the team workspace.</p></div>
+        <div><strong>Data safety</strong><p>Keep a copy of backups outside the application folder. This JSON backup is not cloud synchronisation and does not include large raw GIS files. Run backup-local-data.ps1 from the install package to copy local GIS processing files and datasets as well.</p></div>
       </div>
       {message && <p role="status" className="success-message">{message}</p>}
       {error && <p role="alert" className="error-message">{error}</p>}
