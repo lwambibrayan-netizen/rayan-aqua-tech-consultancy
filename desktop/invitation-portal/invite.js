@@ -7,6 +7,7 @@ const downloadLink = document.getElementById('download-link');
 const downloadNote = document.getElementById('download-note');
 let accessToken = sessionStorage.getItem('rayanaqua-invite-access') || '';
 let invitationEmail = sessionStorage.getItem('rayanaqua-invite-email') || '';
+let invitedProjectId = sessionStorage.getItem('rayanaqua-invite-project') || '';
 
 function showStatus(message, kind = 'info') {
   statusNode.textContent = message;
@@ -49,8 +50,10 @@ async function verifyInvitation() {
       if (!response.ok || !user.id) throw new Error('The verified invitation session is invalid or expired.');
       accessToken = hashAccessToken;
       invitationEmail = user.email || '';
+      invitedProjectId = user.user_metadata?.invited_to_project || '';
       sessionStorage.setItem('rayanaqua-invite-access', accessToken);
       sessionStorage.setItem('rayanaqua-invite-email', invitationEmail);
+      sessionStorage.setItem('rayanaqua-invite-project', invitedProjectId);
       form.hidden = false;
       showStatus(invitationEmail ? `Invitation verified for ${invitationEmail}. Create your password to activate your account.` : 'Invitation verified. Create your password to activate your account.', 'success');
       return;
@@ -76,8 +79,10 @@ async function verifyInvitation() {
     }
     accessToken = result.access_token;
     invitationEmail = result.user?.email || '';
+    invitedProjectId = result.user?.user_metadata?.invited_to_project || '';
     sessionStorage.setItem('rayanaqua-invite-access', accessToken);
     sessionStorage.setItem('rayanaqua-invite-email', invitationEmail);
+    sessionStorage.setItem('rayanaqua-invite-project', invitedProjectId);
     form.hidden = false;
     showStatus(invitationEmail ? `Invitation verified for ${invitationEmail}. Create your password to activate your account.` : 'Invitation verified. Create your password to activate your account.', 'success');
   } catch (error) {
@@ -114,19 +119,35 @@ form.addEventListener('submit', async event => {
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(result.msg || result.message || result.error_description || 'Password could not be saved.');
+    let membershipNotice = '';
+    if (invitedProjectId && config.apiBaseUrl) {
+      try {
+        const membershipResponse = await fetch(`${config.apiBaseUrl.replace(/\/$/, '')}/api/projects/${encodeURIComponent(invitedProjectId)}`, {
+          headers: {
+            apikey: config.supabasePublishableKey,
+            Authorization: `Bearer ${accessToken}`,
+            'x-supabase-url': config.supabaseUrl,
+          },
+        });
+        if (!membershipResponse.ok) membershipNotice = ' Your account is activated; project access will be rechecked when you sign in to RayanAqua online.';
+      } catch {
+        membershipNotice = ' Your account is activated; project access will be rechecked when you sign in to RayanAqua online.';
+      }
+    }
     form.hidden = true;
     statusNode.hidden = true;
     downloadSection.hidden = false;
     if (config.desktopDownloadUrl) {
       downloadLink.href = config.desktopDownloadUrl;
       downloadLink.hidden = false;
-      downloadNote.textContent = 'Keep the downloaded package together, run install.ps1, then sign in with your invitation email and new password.';
+      downloadNote.textContent = 'Keep the downloaded package together, run install.cmd, then sign in with your invitation email and new password.' + membershipNotice;
     } else {
-      downloadNote.textContent = 'The desktop download is not published yet. Your account is activated; your administrator will provide the Windows package when it is ready.';
+      downloadNote.textContent = 'The desktop download is not published yet. Your account is activated; your administrator will provide the Windows package when it is ready.' + membershipNotice;
     }
     accessToken = '';
     sessionStorage.removeItem('rayanaqua-invite-access');
     sessionStorage.removeItem('rayanaqua-invite-email');
+    sessionStorage.removeItem('rayanaqua-invite-project');
   } catch (error) {
     showStatus(error instanceof Error ? error.message : 'Account activation failed.', 'error');
   } finally {
