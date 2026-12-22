@@ -5,6 +5,8 @@ import type {IrrigationWorkflowInput} from './irrigation-workflow';
 import {parseIrrigationClimateCsv,IRRIGATION_CLIMATE_CSV_TEMPLATE,type ImportedDailyRecord} from './irrigation-climate-import';
 import {irrigationWorkflowCsv} from './irrigation-workflow-export';
 import {calculateIrrigationBoq,type IrrigationBoqResult} from './irrigation-boq';
+import {buildIrrigationCadPipe} from './irrigation-cad-bridge';
+import type {WaterCadComponent} from './water-cad';
 
 const initial:Omit<IrrigationWorkflowInput,'crop'|'climate'|'rainfallRunoffIrrigation'>={
  plantingDate:'2026-06-01',
@@ -12,7 +14,7 @@ const initial:Omit<IrrigationWorkflowInput,'crop'|'climate'|'rainfallRunoffIrrig
  equipment:{method:'other',designBasis:'User-supplied method; detailed equipment schedule pending.'},
 };
 const number=(v:string)=>v===''?0:Number(v);
-export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,initialData,initialBoq}:{onSave?:(data:any)=>Promise<void>;onSaveBoq?:(data:any)=>Promise<void>;initialData?:any;initialBoq?:any}) {
+export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCad,initialData,initialBoq}:{onSave?:(data:any)=>Promise<void>;onSaveBoq?:(data:any)=>Promise<void>;onSaveCad?:(component:WaterCadComponent)=>Promise<void>;initialData?:any;initialBoq?:any}) {
  const [cropName,setCropName]=useState('');const [region,setRegion]=useState('');const [source,setSource]=useState('');
  const [version,setVersion]=useState('');const [kcStart,setKcStart]=useState('');const [kcMid,setKcMid]=useState('');const [kcEnd,setKcEnd]=useState('');const [initialDays,setInitialDays]=useState('20');const [developmentDays,setDevelopmentDays]=useState('30');const [midDays,setMidDays]=useState('40');const [lateDays,setLateDays]=useState('30');
  const [plantingDate,setPlantingDate]=useState(initial.plantingDate);
@@ -32,6 +34,7 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,initialD
  const [storageCapacity,setStorageCapacity]=useState('');const [initialStorage,setInitialStorage]=useState('');const [minimumStorage,setMinimumStorage]=useState('0');
  const [boqCurrency,setBoqCurrency]=useState('KES');const [boqPipeId,setBoqPipeId]=useState('MAIN-01');const [boqPipeDesc,setBoqPipeDesc]=useState('Irrigation mainline');const [boqMaterial,setBoqMaterial]=useState('HDPE PE100');const [boqDiameter,setBoqDiameter]=useState('110');const [boqLength,setBoqLength]=useState('');const [boqRate,setBoqRate]=useState('');
  const [trenchWidth,setTrenchWidth]=useState('0.6');const [trenchDepth,setTrenchDepth]=useState('1');const [bedding,setBedding]=useState('0.15');const [boqResult,setBoqResult]=useState<IrrigationBoqResult|null>(null);
+ const [cadStartX,setCadStartX]=useState('0');const [cadStartY,setCadStartY]=useState('0');const [cadEndX,setCadEndX]=useState('');const [cadEndY,setCadEndY]=useState('');const [cadStartZ,setCadStartZ]=useState('');const [cadEndZ,setCadEndZ]=useState('');const [cadFlow,setCadFlow]=useState('');const [cadPressure,setCadPressure]=useState('');const [cadBusy,setCadBusy]=useState(false);
  useEffect(()=>{const saved=initialData;if(saved){
   if(saved.result)setResult(saved.result);if(saved.input)setLastInput(saved.input);if(saved.boq)setBoqResult(saved.boq);
   const input=saved.input;if(input){
@@ -154,6 +157,13 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,initialD
   <div className="irrigation-detail-inputs">{field('Usable storage capacity',storageCapacity,setStorageCapacity,'m³')}{field('Initial storage',initialStorage,setInitialStorage,'m³')}{field('Minimum operating storage',minimumStorage,setMinimumStorage,'m³')}</div>
   <p className="irrigation-caution">For source simulation, include all four optional CSV columns: availableSupplyM3, environmentalReserveM3, irrigationDemandM3 and otherCommittedDemandM3. The model will not infer sustainable borehole or river yield.</p>
   <div className="irrigation-detail-heading"><FileText/><div><span>CAD / CONSTRUCTION OUTPUT</span><h3>Irrigation pipework and civil quantity take-off</h3></div></div>
+  <p className="irrigation-caution">CAD transfer requires surveyed or deliberately designed project-local metre coordinates. A route length alone is not converted into invented geometry.</p>
+  <div className="irrigation-detail-inputs">
+   {field('Start X',cadStartX,setCadStartX,'m')}{field('Start Y',cadStartY,setCadStartY,'m')}{field('Start elevation (optional)',cadStartZ,setCadStartZ,'m')}
+   {field('End X',cadEndX,setCadEndX,'m')}{field('End Y',cadEndY,setCadEndY,'m')}{field('End elevation (optional)',cadEndZ,setCadEndZ,'m')}
+   {field('Design flow (optional)',cadFlow,setCadFlow,'m³/h')}{field('Design pressure (optional)',cadPressure,setCadPressure,'bar')}
+  </div>
+  <button className="secondary-button" disabled={!onSaveCad||!cadEndX.trim()||!cadEndY.trim()||cadBusy} onClick={async()=>{setCadBusy(true);setError('');try{const component=buildIrrigationCadPipe({id:boqPipeId,description:boqPipeDesc,material:boqMaterial.toLowerCase().includes('hdpe')?'HDPE':boqMaterial.toLowerCase().includes('upvc')?'uPVC':boqMaterial.toLowerCase().includes('steel')?'steel':'other',nominalDiameterMm:number(boqDiameter),pressureClass:boqMaterial.includes('PN')?boqMaterial.match(/PN\\s*\\d+/i)?.[0]||'Not specified':'Not specified',start:{x:number(cadStartX),y:number(cadStartY),...(cadStartZ===''?{}:{z:number(cadStartZ)})},end:{x:number(cadEndX),y:number(cadEndY),...(cadEndZ===''?{}:{z:number(cadEndZ)})},...(cadFlow===''?{}:{designFlowM3h:number(cadFlow)}),...(cadPressure===''?{}:{designPressureBar:number(cadPressure)})});await onSaveCad(component);}catch(e){setError(e instanceof Error?e.message:'Pipe could not be sent to AquaCAD.');}finally{setCadBusy(false);}}}>{cadBusy?'Saving to AquaCAD…':'Send pipe centreline to AquaCAD'}</button>
   <div className="irrigation-detail-inputs">
    <label className="irrigation-field"><span>Currency</span><input value={boqCurrency} onChange={e=>setBoqCurrency(e.target.value)}/></label>
    <label className="irrigation-field"><span>Pipe run ID</span><input value={boqPipeId} onChange={e=>setBoqPipeId(e.target.value)}/></label>
