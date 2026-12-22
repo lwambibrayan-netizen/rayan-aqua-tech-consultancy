@@ -24,7 +24,7 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
  const [rh,setRh]=useState('');const [wind,setWind]=useState('');const [solar,setSolar]=useState('');
  const [ra,setRa]=useState('');const [elevation,setElevation]=useState('');
  const [rain,setRain]=useState('0');const [runoff,setRunoff]=useState('0');const [irrigation,setIrrigation]=useState('0');
- const [fc,setFc]=useState('30');const [wp,setWp]=useState('15');const [root,setRoot]=useState('0.6');
+ const [fc,setFc]=useState('');const [wp,setWp]=useState('');const [root,setRoot]=useState('');const [initialDepletion,setInitialDepletion]=useState('');
  const [depletion,setDepletion]=useState('0.5');const [efficiency,setEfficiency]=useState('0.9');
  const [result,setResult]=useState<IrrigationWorkflowResult|null>(null);const [lastInput,setLastInput]=useState<IrrigationWorkflowInput|null>(null);const [error,setError]=useState('');
  const [saving,setSaving]=useState(false);const [imported,setImported]=useState<ImportedDailyRecord[]>([]);const [importWarnings,setImportWarnings]=useState<string[]>([]);
@@ -49,7 +49,7 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
    if(input.soilEvidence){setSoilSource(input.soilEvidence.source);setSoilSampleDate(input.soilEvidence.sampleDate);setSoilSampleDepth(String(input.soilEvidence.sampleDepthM));setSoilStatus(input.soilEvidence.status);}
    setSource(input.crop.provenance.source);setVersion(input.crop.provenance.sourceVersion);
    setKcStart(String(input.crop.stages[0]?.kc??''));setKcMid(String(input.crop.stages[Math.min(2,input.crop.stages.length-1)]?.kc??''));setKcEnd(String(input.crop.stages[input.crop.stages.length-1]?.kc??''));if(input.crop.stages.length>=5){setInitialDays(String(input.crop.stages[1].day));setDevelopmentDays(String(input.crop.stages[2].day-input.crop.stages[1].day));setMidDays(String(input.crop.stages[3].day-input.crop.stages[2].day));setLateDays(String(input.crop.stages[4].day-input.crop.stages[3].day));}
-   setFc(String(input.soil.fieldCapacityPct));setWp(String(input.soil.wiltingPointPct));setRoot(String(input.soil.rootDepthM));
+   setFc(String(input.soil.fieldCapacityPct));setWp(String(input.soil.wiltingPointPct));setRoot(String(input.soil.rootDepthM));setInitialDepletion(String(input.soil.initialDepletionMm??''));
    setDepletion(String(input.soil.allowableDepletionFraction));setEfficiency(String(input.soil.applicationEfficiencyFraction));
    if(input.climate.length===1){const d=input.climate[0];setDate(d.date);setTmin(String(d.tminC));setTmax(String(d.tmaxC));setRh(String(d.relativeHumidityMeanPct));setWind(String(d.windSpeed2mMs));setSolar(String(d.solarRadiationMjM2Day));setRa(String(d.extraterrestrialRadiationMjM2Day));setElevation(String(d.elevationM));}
    if(input.climate.length>1){setImported(input.climate.map((climate,i)=>({climate,water:input.rainfallRunoffIrrigation[i],...(input.source?.days[i]?{source:input.source.days[i]}:{})})));}
@@ -69,11 +69,11 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
  const canRun=useMemo(()=>{
   const common=Boolean(cropName.trim()&&region.trim()&&source.trim()&&version.trim()&&kcStart!==''&&kcMid!==''&&kcEnd!==''&&initialDays!==''&&developmentDays!==''&&midDays!==''&&lateDays!==''&&[kcStart,kcMid,kcEnd,initialDays,developmentDays,midDays,lateDays].every(v=>Number.isFinite(Number(v))&&Number(v)>=0)&&[initialDays,developmentDays,midDays,lateDays].every(v=>Number(v)>0));
   const climateReady=imported.length>0||(tmin!==''&&tmax!==''&&rh!==''&&wind!==''&&solar!==''&&ra!==''&&elevation!=='');
-  const evidenceReady=Boolean(climateSource.trim()&&climateStation.trim()&&climateVersion.trim()&&soilSource.trim()&&soilSampleDate&&soilSampleDepth!==''&&Number(soilSampleDepth)>0);
+  const evidenceReady=Boolean(climateSource.trim()&&climateStation.trim()&&climateVersion.trim()&&soilSource.trim()&&soilSampleDate&&soilSampleDepth!==''&&Number(soilSampleDepth)>0&&initialDepletion!=='');
   const dripReady=equipmentMethod!=='drip'||[emitterK,emitterX,minPressure,maxPressure,emittersPerPlant,plantSpacing,lateralLength,lateralFlow].every(v=>v!=='');
   const sprinklerReady=equipmentMethod!=='sprinkler'||[sprinklerFlow,sprinklerSpacing,lateralSpacing,infiltration,setHours].every(v=>v!=='');
   return common&&climateReady&&evidenceReady&&dripReady&&sprinklerReady;
- },[cropName,region,source,version,kcStart,kcMid,kcEnd,initialDays,developmentDays,midDays,lateDays,tmin,tmax,rh,wind,solar,ra,elevation,imported.length,equipmentMethod,emitterK,emitterX,minPressure,maxPressure,emittersPerPlant,plantSpacing,lateralLength,lateralFlow,sprinklerFlow,sprinklerSpacing,lateralSpacing,infiltration,setHours,climateSource,climateStation,climateVersion,soilSource,soilSampleDate,soilSampleDepth]);
+ },[cropName,region,source,version,kcStart,kcMid,kcEnd,initialDays,developmentDays,midDays,lateDays,tmin,tmax,rh,wind,solar,ra,elevation,imported.length,equipmentMethod,emitterK,emitterX,minPressure,maxPressure,emittersPerPlant,plantSpacing,lateralLength,lateralFlow,sprinklerFlow,sprinklerSpacing,lateralSpacing,infiltration,setHours,climateSource,climateStation,climateVersion,soilSource,soilSampleDate,soilSampleDepth,initialDepletion]);
  function downloadBoq(){
   if(!boqResult)return;
   const rows=[['Item','Description','Unit','Quantity','Unit rate','Amount','Basis'],...boqResult.lines.map(x=>[x.item,x.description,x.unit,x.quantity,x.unitRate??'',x.amount??(x.unitRate===undefined?'':x.unitRate*x.quantity),x.basis])];
@@ -112,7 +112,7 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
    const input:IrrigationWorkflowInput={...initial,plantingDate,
     climateEvidence:{source:climateSource,station:climateStation,datasetVersion:climateVersion,status:climateStatus},
     soilEvidence:{source:soilSource,sampleDate:soilSampleDate,sampleDepthM:number(soilSampleDepth),status:soilStatus},
-    soil:{fieldCapacityPct:number(fc),wiltingPointPct:number(wp),rootDepthM:number(root),allowableDepletionFraction:number(depletion),applicationEfficiencyFraction:number(efficiency)},
+    soil:{fieldCapacityPct:number(fc),wiltingPointPct:number(wp),rootDepthM:number(root),allowableDepletionFraction:number(depletion),applicationEfficiencyFraction:number(efficiency),initialDepletionMm:number(initialDepletion)},
     crop:profile,
     climate:imported.length?imported.map(r=>r.climate):[{date,tminC:number(tmin),tmaxC:number(tmax),relativeHumidityMeanPct:number(rh),windSpeed2mMs:number(wind),solarRadiationMjM2Day:number(solar),extraterrestrialRadiationMjM2Day:number(ra),elevationM:number(elevation)}],
     rainfallRunoffIrrigation:imported.length?imported.map(r=>r.water):[{day:date,rainfallMm:number(rain),runoffMm:number(runoff),irrigationGrossMm:number(irrigation)}],
@@ -241,7 +241,7 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
   <div className="irrigation-detail-heading"><ShieldCheck/><div><span>SOIL & DAILY WATER INPUTS</span><h3>Root-zone balance</h3></div></div>
   <div className="irrigation-detail-inputs">
    {field('Field capacity',fc,setFc,'% vol')}{field('Wilting point',wp,setWp,'% vol')}
-   {field('Effective root depth',root,setRoot,'m')}{field('Allowable depletion',depletion,setDepletion,'fraction')}
+   {field('Effective root depth',root,setRoot,'m')}{field('Initial root-zone depletion',initialDepletion,setInitialDepletion,'mm')}{field('Allowable depletion',depletion,setDepletion,'fraction')}
    {field('Application efficiency',efficiency,setEfficiency,'fraction')}
    {field('Rainfall',rain,setRain,'mm/day')}{field('Runoff',runoff,setRunoff,'mm/day')}
    {field('Gross irrigation applied',irrigation,setIrrigation,'mm/day')}
