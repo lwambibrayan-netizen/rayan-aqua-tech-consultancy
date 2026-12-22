@@ -85,6 +85,8 @@ export default function DesktopUpdateNotice() {
 
   async function installUpdate() {
     if (!release || !window.__TAURI__?.core?.invoke) return;
+    const approved = window.confirm('Save your project work and close any active engineering operations before installing this update. RayanAqua will close and restart. Continue?');
+    if (!approved) return;
     setBusy(true);
     setError('');
     try {
