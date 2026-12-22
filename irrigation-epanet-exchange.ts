@@ -4,8 +4,8 @@
  * represents a field zone. Flow is converted from daily m3 to L/s over
  * stated irrigation operating hours.
  */
-export type IrrigationZoneDemand={zoneId:string;zoneName:string;dailyVolumeM3:number;operatingHoursPerDay:number;priority?:number};
-export type HydraulicNodeDemand={nodeId:string;zoneId:string;zoneName:string;dailyVolumeM3:number;operatingHoursPerDay:number;averageFlowLps:number;peakFlowLps:number};
+export type IrrigationZoneDemand={zoneId:string;zoneName:string;dailyVolumeM3:number;operatingHoursPerDay:number;priority?:number;startTime?:string;endTime?:string;endDayOffset?:number};
+export type HydraulicNodeDemand={nodeId:string;zoneId:string;zoneName:string;dailyVolumeM3:number;operatingHoursPerDay:number;averageFlowLps:number;peakFlowLps:number;startTime?:string;endTime?:string;endDayOffset?:number};
 export type HydraulicDemandExchange={schemaVersion:1;source:'AquaIrrigation';target:'AquaEPANET';units:'L/s';demands:HydraulicNodeDemand[];unmappedZoneIds:string[];warnings:string[];basis?:{kind:'advanced-schedule-event'|'quick-calculator';eventDate?:string;grossVolumeM3:number;fieldAreaHa:number;sourceDescription:string}};
 export function buildHydraulicDemandExchange(zones:IrrigationZoneDemand[],mapping:Record<string,string>,peakFactor=1):HydraulicDemandExchange{
  if(!Array.isArray(zones))throw new Error('Irrigation zones must be supplied as an array.');
@@ -21,7 +21,8 @@ export function buildHydraulicDemandExchange(zones:IrrigationZoneDemand[],mappin
   if(!/^[A-Za-z0-9_.-]{1,31}$/.test(nodeId))throw new Error('EPANET node IDs must be 1–31 characters using letters, digits, underscore, period or hyphen.');
   const average=zone.dailyVolumeM3*1000/(zone.operatingHoursPerDay*3600);
   demands.push({nodeId,zoneId:zone.zoneId,zoneName:zone.zoneName,dailyVolumeM3:zone.dailyVolumeM3,
-   operatingHoursPerDay:zone.operatingHoursPerDay,averageFlowLps:average,peakFlowLps:average*peakFactor});
+   operatingHoursPerDay:zone.operatingHoursPerDay,averageFlowLps:average,peakFlowLps:average*peakFactor,
+   ...(zone.startTime?{startTime:zone.startTime}:{}),...(zone.endTime?{endTime:zone.endTime}:{}),...(zone.endDayOffset===undefined?{}:{endDayOffset:zone.endDayOffset})});
  }
  if(unmapped.length)warnings.push('Map every irrigation zone to an existing EPANET junction before applying this exchange.');
  if(demands.some(d=>d.dailyVolumeM3===0))warnings.push('One or more mapped zones have zero daily irrigation volume.');
@@ -62,7 +63,7 @@ export function applyHydraulicDemandExchange<T extends {nodes:Array<{id:string;d
 export type ScheduledIrrigationZone={zoneId:string;zoneName:string;areaHa:number;priority?:number};
 /** Distribute one advanced schedule event across mapped irrigation zones by their measured areas. */
 export function buildScheduledZoneDemands(
- zones:ScheduledIrrigationZone[],event:{date:string;grossVolumeM3:number},fieldAreaHa:number,operatingHoursPerDay?:number,operatingHoursByZone?:Record<string,number>,
+ zones:ScheduledIrrigationZone[],event:{date:string;grossVolumeM3:number},fieldAreaHa:number,operatingHoursPerDay?:number,operatingHoursByZone?:Record<string,number>,scheduleByZone?:Record<string,{startTime:string;endTime:string;endDayOffset:number}>,
 ):IrrigationZoneDemand[]{
  if(!Array.isArray(zones)||!zones.length)throw new Error('At least one irrigation zone is required.');
  if(!Number.isFinite(fieldAreaHa)||fieldAreaHa<=0)throw new RangeError('Scheduled field area must be greater than zero.');
@@ -76,6 +77,6 @@ export function buildScheduledZoneDemands(
   const hours=operatingHoursByZone?.[z.zoneId]??operatingHoursPerDay;
   if(!Number.isFinite(hours)||hours!<=0||hours!>24)throw new RangeError('Zone '+z.zoneName+' requires operating hours greater than zero and no more than 24.');
   return {zoneId:z.zoneId,zoneName:z.zoneName,dailyVolumeM3:event.grossVolumeM3*z.areaHa/fieldAreaHa,
-   operatingHoursPerDay:hours!,priority:z.priority};
+   operatingHoursPerDay:hours!,priority:z.priority,...(scheduleByZone?.[z.zoneId]??{})};
  });
 }
