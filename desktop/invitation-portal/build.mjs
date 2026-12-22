@@ -21,6 +21,9 @@ await writeFile(path.join(output, 'config.js'), `window.RAYANAQUA_PORTAL_CONFIG 
 if (!config.supabaseUrl || !config.supabasePublishableKey) {
   console.warn('SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY must be configured in Cloudflare Pages before accepting invitations.');
 }
+if (!config.apiBaseUrl) {
+  console.warn('API_BASE_URL must be configured so accepted invitations can activate their project membership.');
+}
 if (!config.desktopDownloadUrl) {
   console.warn('DESKTOP_DOWNLOAD_URL is not configured; the download button will remain disabled.');
 }
