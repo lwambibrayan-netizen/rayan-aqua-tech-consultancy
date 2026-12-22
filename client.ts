@@ -22,7 +22,15 @@ const desktopSecureAuthStorage = {
     if (isDesktopRuntime()) {
       const invoke = window.__TAURI__?.core?.invoke;
       if (!invoke) throw new Error('The Windows secure credential service is unavailable.');
-      return invoke<string | null>('read_auth_storage', { key });
+      const secureValue = await invoke<string | null>('read_auth_storage', { key });
+      if (secureValue !== null) return secureValue;
+      const legacyValue = window.localStorage.getItem(key);
+      if (legacyValue !== null) {
+        await invoke('save_auth_storage', { key, value: legacyValue });
+        window.localStorage.removeItem(key);
+        return legacyValue;
+      }
+      return null;
     }
     return window.localStorage.getItem(key);
   },
@@ -40,6 +48,7 @@ const desktopSecureAuthStorage = {
       const invoke = window.__TAURI__?.core?.invoke;
       if (!invoke) throw new Error('The Windows secure credential service is unavailable.');
       await invoke('clear_auth_storage', { key });
+      window.localStorage.removeItem(key);
       return;
     }
     window.localStorage.removeItem(key);
