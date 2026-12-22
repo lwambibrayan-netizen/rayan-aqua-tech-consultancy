@@ -2118,6 +2118,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     const listener = (event: MessageEvent) => {
       if (event.origin !== targetWindow.location.origin) return;
       const data = event.data;
+      if(data?.type==='AQUACAD_OCCT_READY_REQUEST'){targetWindow.parent.postMessage({type:'AQUACAD_OCCT_READY'},window.location.origin);return;}
       if (data?.type === 'AQUACAD_OCCT_COMMAND' || data?.type === 'AQUACAD_CADCRAFT_COMMAND') { const commandText=String(data.text||''); execute(commandText); }
       if (data?.type === 'AQUACAD_ENGINE_SYNC' && Array.isArray(data.shapes)) {
         const incoming = data.shapes as Shape[];
@@ -2191,6 +2192,7 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       }
     };
     targetWindow.addEventListener('message', listener);
+    targetWindow.parent.postMessage({type:'AQUACAD_OCCT_READY'},window.location.origin);
     // Listener registration must not reset the active command prompt/status.
     return () => { targetWindow.removeEventListener('message', listener); if(host.__AQUACAD_OCCT_EXECUTE__===executeFromHost) delete host.__AQUACAD_OCCT_EXECUTE__; if(host.__AQUACAD_OCCT_POINTER__===pointerFromHost) delete host.__AQUACAD_OCCT_POINTER__; if(parentHost.__AQUACAD_OCCT_POINTER__===pointerFromHost) delete parentHost.__AQUACAD_OCCT_POINTER__; };
   }, [execute, onShapesChange, targetWindow]);
