@@ -15,7 +15,8 @@ if (-not (Test-Path $sourceExe) -or
     -not (Test-Path (Join-Path $sourceRuntime "app.py")) -or
     -not (Test-Path (Join-Path $sourceRuntime "worker.py")) -or
     -not (Test-Path $webviewInstaller) -or
-    -not (Test-Path (Join-Path $packageRoot "watch-update.ps1"))) {
+    -not (Test-Path (Join-Path $packageRoot "watch-update.ps1")) -or
+    -not (Test-Path (Join-Path $packageRoot "build-metadata.json"))) {
   throw "The offline package is incomplete. Keep the executable and complete gis-runtime folder together."
 }
 
@@ -130,11 +131,21 @@ if ($hadPreviousInstall) {
   Copy-Item (Join-Path $packageRoot "watch-update.ps1") $watcherPath -Force
   $markerPath = Join-Path $dataRoot "update-pending.json"
   $metadata = Get-Content (Join-Path $packageRoot "build-metadata.json") -Raw | ConvertFrom-Json
-  @{ version = $metadata.version; startedAt = (Get-Date).ToUniversalTime().ToString("o") } |
-    ConvertTo-Json | Set-Content -Path $markerPath -Encoding UTF8
-  Start-Process (Join-Path $installRoot "rayanaqua-desktop.exe")
-  $watchArgs = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -InstallRoot "{1}" -PreviousRoot "{2}" -DataRoot "{3}"' -f $watcherPath, $installRoot, $previousRoot, $dataRoot
-  Start-Process -FilePath "powershell.exe" -WindowStyle Hidden -ArgumentList $watchArgs
+  @{ version = $metadata.version; commitSha = $metadata.commitSha; startedAt = (Get-Date).ToUniversalTime().ToString("o") } |
+    ConvertTo-Json -Compress | Set-Content -Path $markerPath -Encoding UTF8
+  $watchArgs = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -InstallRoot "{1}" -PreviousRoot "{2}" -DataRoot "{3}" -TimeoutSeconds 120' -f $watcherPath, $installRoot, $previousRoot, $dataRoot
+  try {
+    Start-Process -FilePath "powershell.exe" -WindowStyle Hidden -ArgumentList $watchArgs | Out-Null
+    Start-Process (Join-Path $installRoot "rayanaqua-desktop.exe")
+  } catch {
+    Remove-Item $markerPath -Force -ErrorAction SilentlyContinue
+    $running = Get-Process -Name "rayanaqua-desktop" -ErrorAction SilentlyContinue
+    if ($running) { $running | Stop-Process -Force -ErrorAction SilentlyContinue }
+    $failedRoot = "$installRoot.failed-launch"
+    if (Test-Path $installRoot) { Move-Item $installRoot $failedRoot -Force }
+    if (Test-Path $previousRoot) { Move-Item $previousRoot $installRoot -Force }
+    throw "The updated app could not be started. The previous version was restored: $($_.Exception.Message)"
+  }
 } else {
   Write-Host "Start RayanAqua from the desktop shortcut."
 }
