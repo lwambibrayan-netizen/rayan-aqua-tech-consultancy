@@ -86,7 +86,7 @@ async function readOfflineIdentity(): Promise<WorkspaceUser | null> {
 
 async function saveOfflineIdentity(user: WorkspaceUser): Promise<void> {
   if (!isDesktopRuntime() || !window.__TAURI__?.core?.invoke) return;
-  let deviceId = crypto.randomUUID();
+  let deviceId: string = crypto.randomUUID();
   try {
     const stored = await window.__TAURI__.core.invoke<string | null>('read_offline_grant');
     if (stored) {
@@ -199,6 +199,7 @@ export const auth = {
 type ApiResponse<T = any> = { data: T };
 async function request<T = any>(method: string, path: string, body?: unknown): Promise<ApiResponse<T>> {
   const isDesktop = window.location.protocol === 'tauri:' || '__TAURI_INTERNALS__' in window;
+  const offlineIdentity = isDesktop ? await readOfflineIdentity() : null;
   const localGisPaths: Record<string, string> = {
     '/api/gis/import': '/gis/import',
     '/api/gis/export': '/gis/export',
@@ -224,7 +225,6 @@ async function request<T = any>(method: string, path: string, body?: unknown): P
     const health = JSON.parse(report) as { available: boolean; error?: string; qgisVersion?: string; gdalVersion?: string };
     return { data: { configured: health.available, connected: health.available, projectReady: health.available, local: true, wmsLayers: [], wfsLayers: [], message: health.available ? 'Local PyQGIS processing engine is ready.' : (health.error ?? 'Local PyQGIS runtime is unavailable.'), ...health } as T };
   }
-  const offlineIdentity = isDesktop ? await readOfflineIdentity() : null;
   const terrainMatch = path.match(/^\/api\/projects\/([^/]+)\/gis-terrain\/(outputs|status|grid|least-cost|profile|compare|contours|slope|analyze)$/);
   if (isDesktop && terrainMatch && window.__TAURI__?.core?.invoke) {
     const sessionResult = supabase ? await supabase.auth.getSession().catch(() => null) : null;
