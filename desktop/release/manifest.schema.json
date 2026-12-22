@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RayanAqua desktop release manifest",
+  "type": "object",
+  "required": ["productId", "channel", "platform", "version", "available", "artifactUrl", "sha256", "size", "publishedAt", "commitSha"],
+  "properties": {
+    "productId": { "const": "com.rayanaqua.desktop" },
+    "channel": { "enum": ["preview", "stable", "emergency"] },
+    "platform": { "const": "windows-x64" },
+    "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+    "available": { "type": "boolean" },
+    "minimumVersion": { "type": "string" },
+    "artifactUrl": { "type": "string", "format": "uri", "pattern": "^https://github\\.com/" },
+    "sha256": { "type": "string", "pattern": "^[a-fA-F0-9]{64}$" },
+    "size": { "type": "integer", "minimum": 1, "maximum": 2000000000 },
+    "releaseNotes": { "type": "string", "maxLength": 4000 },
+    "publishedAt": { "type": "string", "format": "date-time" },
+    "commitSha": { "type": "string", "minLength": 7 }
+  },
+  "additionalProperties": false
+}
