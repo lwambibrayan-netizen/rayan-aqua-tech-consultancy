@@ -291,6 +291,7 @@ async fn download_and_install_update(
         archive_file.write_all(&chunk).map_err(|error| error.to_string())?;
     }
     archive_file.sync_all().map_err(|error| error.to_string())?;
+    drop(archive_file);
     if downloaded != size {
         return Err("The downloaded update is incomplete.".to_string());
     }
