@@ -134,7 +134,7 @@ export function calculateIrrigationWorkflow(input:IrrigationWorkflowInput):Irrig
  if(input.soilEvidence.sampleDepthM<input.soil.rootDepthM)checks.push('Soil sample depth is shallower than the modelled effective root depth; confirm that the field-capacity and wilting-point values represent the full active root zone.');
  if(input.terrainEvidence&&pumping){
   const terrainRise=input.terrainEvidence.endElevationM-input.terrainEvidence.startElevationM;
-  if(terrainRise>0&&pumping.totalDynamicHeadM<terrainRise)checks.push('Entered pump total dynamic head is below the positive terrain-profile elevation rise; include static lift, required delivery pressure and all losses.');
+  if(terrainRise>0&&input.pumping!.totalDynamicHeadM<terrainRise)checks.push('Entered pump total dynamic head is below the positive terrain-profile elevation rise; include static lift, required delivery pressure and all losses.');
  }
  cropEt.forEach(row=>row.qualityFlags.forEach(flag=>checks.push(row.date+': '+flag)));
  if(soilWater.some(r=>r.stressed)) checks.push('Crop water stress occurs on one or more simulated days.');
