@@ -25,7 +25,7 @@ This is a Windows-user-protected offline identity cache, not a server-signed off
 ## Implementation status
 - Windows Credential Manager save/read/delete commands are implemented.
 - Online Supabase user validation refreshes the device-local identity record.
-- Desktop startup can restore the identity during a network failure, subject to the seven-day expiry.
+- Desktop startup can restore the identity during a network failure, subject to the no time-based expiry by default.
 - Local project/document/GIS-draft cache and ordered offline mutation queue are implemented.
 - Server-side idempotent project and GIS-draft creation supports safe replay after a lost response.
 - Device registration, server-side revocation, and cryptographically signed grants remain future hardening work.
