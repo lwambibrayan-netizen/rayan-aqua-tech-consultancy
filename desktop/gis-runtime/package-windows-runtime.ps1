@@ -24,7 +24,11 @@ Copy-Item $apiFile (Join-Path $runtimeTarget "app.py") -Force
 $env:QGIS_PREFIX_PATH = Join-Path $runtimeTarget "Library\apps\qgis"
 $env:GDAL_DATA = Join-Path $runtimeTarget "Library\share\gdal"
 $env:PROJ_LIB = Join-Path $runtimeTarget "Library\share\proj"
-$env:QT_PLUGIN_PATH = Join-Path $runtimeTarget "Library\plugins"
+$env:QT_PLUGIN_PATH = "$(Join-Path $runtimeTarget "Library\qtplugins");$(Join-Path $runtimeTarget "Library\plugins")"
+$env:GDAL_DRIVER_PATH = Join-Path $runtimeTarget "Library\lib\gdalplugins"
+$env:GEOTIFF_CSV = Join-Path $runtimeTarget "Library\share\epsg_csv"
+$env:PROJ_DATA = Join-Path $runtimeTarget "Library\share\proj"
+$env:PYTHONPATH = "$(Join-Path $runtimeTarget "Library\python");$(Join-Path $runtimeTarget "Library\python\plugins")"
 $env:QT_QPA_PLATFORM = "offscreen"
 $env:PATH = @(
   $runtimeTarget,
