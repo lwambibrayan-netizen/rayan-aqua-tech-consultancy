@@ -1,0 +1,90 @@
+import {useMemo,useState} from 'react';
+import {Activity,CloudSun,Leaf,Play,ShieldCheck,TriangleAlert} from 'lucide-react';
+import {calculateIrrigationWorkflow,type IrrigationWorkflowResult} from './irrigation-workflow';
+import type {IrrigationWorkflowInput} from './irrigation-workflow';
+
+const initial:Omit<IrrigationWorkflowInput,'crop'|'climate'|'rainfallRunoffIrrigation'>={
+ plantingDate:'2026-06-01',
+ soil:{fieldCapacityPct:30,wiltingPointPct:15,rootDepthM:.6,allowableDepletionFraction:.5,applicationEfficiencyFraction:.9},
+ equipment:{method:'other',designBasis:'User-supplied method; detailed equipment schedule pending.'},
+};
+const number=(v:string)=>v===''?0:Number(v);
+export default function IrrigationAdvancedEngineering({onSave}:{onSave?:(data:any)=>Promise<void>}) {
+ const [cropName,setCropName]=useState('');const [region,setRegion]=useState('');const [source,setSource]=useState('');
+ const [version,setVersion]=useState('');const [kcStart,setKcStart]=useState('');const [kcEnd,setKcEnd]=useState('');
+ const [plantingDate,setPlantingDate]=useState(initial.plantingDate);
+ const [date,setDate]=useState('2026-06-01');const [tmin,setTmin]=useState('');const [tmax,setTmax]=useState('');
+ const [rh,setRh]=useState('');const [wind,setWind]=useState('');const [solar,setSolar]=useState('');
+ const [ra,setRa]=useState('');const [elevation,setElevation]=useState('');
+ const [rain,setRain]=useState('0');const [runoff,setRunoff]=useState('0');const [irrigation,setIrrigation]=useState('0');
+ const [fc,setFc]=useState('30');const [wp,setWp]=useState('15');const [root,setRoot]=useState('0.6');
+ const [depletion,setDepletion]=useState('0.5');const [efficiency,setEfficiency]=useState('0.9');
+ const [result,setResult]=useState<IrrigationWorkflowResult|null>(null);const [error,setError]=useState('');
+ const [saving,setSaving]=useState(false);
+ const canRun=useMemo(()=>Boolean(cropName.trim()&&region.trim()&&source.trim()&&version.trim()&&kcStart!==''&&kcEnd!==''&&tmin!==''&&tmax!==''&&rh!==''&&wind!==''&&solar!==''&&ra!==''&&elevation!==''),[cropName,region,source,version,kcStart,kcEnd,tmin,tmax,rh,wind,solar,ra,elevation]);
+ function run(){
+  setError('');setResult(null);
+  try{
+   const profile={id:cropName.toLowerCase().replace(/[^a-z0-9]+/g,'-'),name:cropName,region,
+    stages:[{day:0,kc:number(kcStart),label:'Initial / start'},{day:30,kc:number(kcEnd),label:'User-entered later stage'}],
+    provenance:{source,sourceVersion:version,retrievedAt:new Date().toISOString(),status:'provisional' as const,confidence:'low' as const,notes:'User-entered stage values; confirm crop stage dates and source before engineering issue.'}};
+   const input:IrrigationWorkflowInput={...initial,plantingDate,
+    soil:{fieldCapacityPct:number(fc),wiltingPointPct:number(wp),rootDepthM:number(root),allowableDepletionFraction:number(depletion),applicationEfficiencyFraction:number(efficiency)},
+    crop:profile,
+    climate:[{date,tminC:number(tmin),tmaxC:number(tmax),relativeHumidityMeanPct:number(rh),windSpeed2mMs:number(wind),solarRadiationMjM2Day:number(solar),extraterrestrialRadiationMjM2Day:number(ra),elevationM:number(elevation)}],
+    rainfallRunoffIrrigation:[{day:date,rainfallMm:number(rain),runoffMm:number(runoff),irrigationGrossMm:number(irrigation)}]};
+   setResult(calculateIrrigationWorkflow(input));
+  }catch(e){setError(e instanceof Error?e.message:'The integrated calculation could not be completed.');}
+ }
+ async function save(){
+  if(!result||!onSave)return;
+  setSaving(true);setError('');
+  try{await onSave({schemaVersion:2,engine:'AquaIrrigation integrated workflow',result,updatedAt:new Date().toISOString()});}
+  catch(e){setError(e instanceof Error?e.message:'Unable to save the engineering calculation.');}
+  finally{setSaving(false);}
+ }
+ const field=(label:string,value:string,set:(v:string)=>void,unit:string,step='any')=><label className="irrigation-field"><span>{label}</span><div><input type="number" step={step} value={value} onChange={e=>set(e.target.value)}/><small>{unit}</small></div></label>;
+ return <section className="irrigation-detail-view">
+  <div className="irrigation-detail-heading"><Activity/><div><span>INTEGRATED ENGINEERING MODEL</span><h2>Crop, climate & daily soil-water calculation</h2></div></div>
+  <p className="irrigation-caution">This input screen currently evaluates one dated daily record. Enter source-backed crop data and weather observations. It is not a seasonal forecast or a substitute for a complete weather series.</p>
+  <div className="irrigation-detail-heading"><Leaf/><div><span>CROP PROFILE & PROVENANCE</span><h3>Crop coefficient data</h3></div></div>
+  <div className="irrigation-detail-inputs">
+   <label className="irrigation-field"><span>Crop name</span><input value={cropName} onChange={e=>setCropName(e.target.value)} placeholder="Enter crop"/></label>
+   <label className="irrigation-field"><span>Region / agroecological zone</span><input value={region} onChange={e=>setRegion(e.target.value)} placeholder="Enter region"/></label>
+   <label className="irrigation-field"><span>Kc data source</span><input value={source} onChange={e=>setSource(e.target.value)} placeholder="Publication / dataset"/></label>
+   <label className="irrigation-field"><span>Source edition / version</span><input value={version} onChange={e=>setVersion(e.target.value)} placeholder="Edition / year"/></label>
+   {field('Initial-stage Kc',kcStart,setKcStart,'—','0.01')}{field('Later-stage Kc',kcEnd,setKcEnd,'—','0.01')}
+   <label className="irrigation-field"><span>Planting date</span><input type="date" value={plantingDate} onChange={e=>setPlantingDate(e.target.value)}/></label>
+  </div>
+  <div className="irrigation-detail-heading"><CloudSun/><div><span>DAILY CLIMATE OBSERVATION</span><h3>FAO-56 reference evapotranspiration inputs</h3></div></div>
+  <div className="irrigation-detail-inputs">
+   <label className="irrigation-field"><span>Observation date</span><input type="date" value={date} onChange={e=>setDate(e.target.value)}/></label>
+   {field('Minimum temperature',tmin,setTmin,'°C')}{field('Maximum temperature',tmax,setTmax,'°C')}
+   {field('Mean relative humidity',rh,setRh,'%')}{field('Wind at 2 m',wind,setWind,'m/s')}
+   {field('Solar radiation',solar,setSolar,'MJ/m²/day')}{field('Extraterrestrial radiation',ra,setRa,'MJ/m²/day')}
+   {field('Station elevation',elevation,setElevation,'m')}
+  </div>
+  <div className="irrigation-detail-heading"><ShieldCheck/><div><span>SOIL & DAILY WATER INPUTS</span><h3>Root-zone balance</h3></div></div>
+  <div className="irrigation-detail-inputs">
+   {field('Field capacity',fc,setFc,'% vol')}{field('Wilting point',wp,setWp,'% vol')}
+   {field('Effective root depth',root,setRoot,'m')}{field('Allowable depletion',depletion,setDepletion,'fraction')}
+   {field('Application efficiency',efficiency,setEfficiency,'fraction')}
+   {field('Rainfall',rain,setRain,'mm/day')}{field('Runoff',runoff,setRunoff,'mm/day')}
+   {field('Gross irrigation applied',irrigation,setIrrigation,'mm/day')}
+  </div>
+  <div className="irrigation-report-actions"><button className="primary-button" onClick={run} disabled={!canRun}><Play size={16}/> Calculate integrated daily model</button>{result&&onSave&&<button className="secondary-button" onClick={save} disabled={saving}>{saving?'Saving…':'Save calculation'}</button>}</div>
+  {error&&<div className="irrigation-warning" role="alert"><TriangleAlert size={17}/>{error}</div>}
+  {result&&<><div className="irrigation-detail-heading"><Activity/><div><span>CALCULATED DAILY RESULTS</span><h3>{result.cropEt[0].date}</h3></div></div>
+   <div className="irrigation-detail-metrics">
+    <div className="irrigation-result-row"><span>Reference ETo</span><strong>{result.cropEt[0].etoMmDay.toFixed(2)}</strong><small>mm/day</small></div>
+    <div className="irrigation-result-row"><span>Crop coefficient</span><strong>{result.cropEt[0].kc.toFixed(3)}</strong><small>Kc</small></div>
+    <div className="irrigation-result-row"><span>Crop ET</span><strong>{result.cropEt[0].etcMmDay.toFixed(2)}</strong><small>mm/day</small></div>
+    <div className="irrigation-result-row"><span>Root-zone depletion</span><strong>{result.soilWater[0].depletionEndMm.toFixed(2)}</strong><small>mm</small></div>
+    <div className="irrigation-result-row"><span>Crop stress coefficient</span><strong>{result.soilWater[0].cropStressCoefficient.toFixed(3)}</strong><small>Ks</small></div>
+    <div className="irrigation-result-row"><span>Deep percolation</span><strong>{result.soilWater[0].deepPercolationMm.toFixed(2)}</strong><small>mm</small></div>
+   </div>
+   <p className="irrigation-caution">Crop data status: provisional. Source: {result.evidence.cropSource} ({result.evidence.cropSourceVersion}). One-day result only; verify station, soil and crop inputs before design use.</p>
+   {result.designChecks.map((check,i)=><p className="irrigation-caution" key={i}>• {check}</p>)}
+  </>}
+ </section>;
+}
