@@ -1,0 +1,87 @@
+/**
+ * Preliminary drip and sprinkler equipment design checks.
+ * All product coefficients and spacing values are manufacturer/project inputs.
+ * This module does not invent emitter or sprinkler catalogue specifications.
+ */
+export type DripDesignInput = {
+  emitterCoefficientLphBarX:number;
+  pressureExponent:number;
+  minimumEmitterPressureBar:number;
+  maximumEmitterPressureBar:number;
+  emittersPerPlant:number;
+  plantSpacingM:number;
+  lateralLengthM:number;
+  lateralFlowLps:number;
+  targetEmissionUniformityPct:number;
+};
+export type DripDesignResult = {
+  minimumEmitterDischargeLph:number;
+  maximumEmitterDischargeLph:number;
+  dischargeVariationPct:number;
+  estimatedEmissionUniformityPct:number;
+  emitterCountPerLateral:number;
+  averageEmitterSpacingM:number;
+  inletFlowLph:number;
+  targetMet:boolean;
+  warnings:string[];
+};
+export type SprinklerDesignInput = {
+  sprinklerFlowM3h:number;
+  sprinklerSpacingAlongM:number;
+  lateralSpacingM:number;
+  applicationEfficiencyPct:number;
+  soilInfiltrationRateMmHour:number;
+  operatingHoursPerSet:number;
+};
+export type SprinklerDesignResult = {
+  grossApplicationRateMmHour:number;
+  netApplicationRateMmHour:number;
+  grossDepthPerSetMm:number;
+  netDepthPerSetMm:number;
+  infiltrationExceedanceMmHour:number;
+  warnings:string[];
+};
+const finite=(v:number)=>Number.isFinite(v);
+function requirePositive(values:Record<string,number>,allowZero:string[]=[]):void {
+ for(const [name,value] of Object.entries(values))
+  if(!finite(value)||(allowZero.includes(name)?value<0:value<=0)) throw new RangeError(name+' must be '+(allowZero.includes(name)?'finite and non-negative.':'finite and greater than zero.'));
+}
+export function designDripLateral(input:DripDesignInput):DripDesignResult {
+ requirePositive({emitterCoefficientLphBarX:input.emitterCoefficientLphBarX,pressureExponent:input.pressureExponent,
+  minimumEmitterPressureBar:input.minimumEmitterPressureBar,maximumEmitterPressureBar:input.maximumEmitterPressureBar,
+  emittersPerPlant:input.emittersPerPlant,plantSpacingM:input.plantSpacingM,lateralLengthM:input.lateralLengthM,
+  lateralFlowLps:input.lateralFlowLps,targetEmissionUniformityPct:input.targetEmissionUniformityPct});
+ if(input.maximumEmitterPressureBar<input.minimumEmitterPressureBar) throw new RangeError('Maximum pressure must not be below minimum pressure.');
+ if(input.pressureExponent>1||input.pressureExponent<0) throw new RangeError('Emitter pressure exponent must be between zero and one.');
+ if(input.targetEmissionUniformityPct>100) throw new RangeError('Target emission uniformity cannot exceed 100%.');
+ const qmin=input.emitterCoefficientLphBarX*Math.pow(input.minimumEmitterPressureBar,input.pressureExponent);
+ const qmax=input.emitterCoefficientLphBarX*Math.pow(input.maximumEmitterPressureBar,input.pressureExponent);
+ const variation=qmin>0?(qmax-qmin)/qmax*100:0;
+ // Pressure-only approximation: assumes identical emitters and no manufacturing CV.
+ const eu=qmax>0?qmin/qmax*100:0;
+ const count=Math.max(1,Math.floor(input.lateralLengthM/input.plantSpacingM)*input.emittersPerPlant);
+ const warnings:string[]=[];
+ if(eu<input.targetEmissionUniformityPct) warnings.push('Pressure-induced emission uniformity is below the target; review lateral diameter, length, slope and pressure regulation.');
+ if(input.lateralFlowLps*60*60<count*qmax) warnings.push('Specified lateral inlet flow is below the summed emitter discharge at maximum pressure; verify the lateral flow model and emitter count.');
+ warnings.push('Uniformity is a pressure-only estimate; manufacturing coefficient of variation, clogging, filtration and emitter spacing are not included.');
+ return {minimumEmitterDischargeLph:qmin,maximumEmitterDischargeLph:qmax,dischargeVariationPct:variation,
+  estimatedEmissionUniformityPct:eu,emitterCountPerLateral:count,averageEmitterSpacingM:input.lateralLengthM/count,
+  inletFlowLph:input.lateralFlowLps*3600,targetMet:eu>=input.targetEmissionUniformityPct,warnings};
+}
+export function designSprinklerSet(input:SprinklerDesignInput):SprinklerDesignResult {
+ requirePositive({sprinklerFlowM3h:input.sprinklerFlowM3h,sprinklerSpacingAlongM:input.sprinklerSpacingAlongM,
+  lateralSpacingM:input.lateralSpacingM,applicationEfficiencyPct:input.applicationEfficiencyPct,
+  soilInfiltrationRateMmHour:input.soilInfiltrationRateMmHour,operatingHoursPerSet:input.operatingHoursPerSet});
+ if(input.applicationEfficiencyPct>100) throw new RangeError('Application efficiency cannot exceed 100%.');
+ const area=input.sprinklerSpacingAlongM*input.lateralSpacingM;
+ const grossRate=input.sprinklerFlowM3h*1000/area;
+ const netRate=grossRate*input.applicationEfficiencyPct/100;
+ const grossDepth=grossRate*input.operatingHoursPerSet;
+ const netDepth=netRate*input.operatingHoursPerSet;
+ const exceedance=Math.max(0,grossRate-input.soilInfiltrationRateMmHour);
+ const warnings:string[]=[];
+ if(exceedance>0) warnings.push('Gross sprinkler application rate exceeds the entered soil infiltration rate; runoff risk requires review.');
+ warnings.push('Overlap, wind drift, catch-can uniformity, nozzle trajectory and pressure variation require manufacturer data and field testing.');
+ return {grossApplicationRateMmHour:grossRate,netApplicationRateMmHour:netRate,grossDepthPerSetMm:grossDepth,
+  netDepthPerSetMm:netDepth,infiltrationExceedanceMmHour:exceedance,warnings};
+}
