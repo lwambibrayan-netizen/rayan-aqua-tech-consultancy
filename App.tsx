@@ -510,6 +510,23 @@ function App() {
     }
   }
 
+  async function saveIrrigationBoq(data: any) {
+    if (!activeProject) throw new Error('Choose a project before saving irrigation quantities.');
+    try {
+      const latest = await api.get('/api/projects/' + activeProject.id + '/docs/boq');
+      const latestData = latest.data.document?.data ?? boqDoc?.data ?? {};
+      const response = await api.post('/api/projects/' + activeProject.id + '/docs/boq', {
+        data: { ...latestData, irrigation: data }
+      });
+      setBoqDoc(response.data.document);
+      setNotice('Irrigation quantity take-off saved to the project BOQ.');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Irrigation BOQ could not be saved.';
+      setErrorMessage(message);
+      throw new Error(message);
+    }
+  }
+
   async function saveDocument(
     kind: 'hydraulic' | 'boq' | 'report' | 'gis' | 'calculations' | 'drawing',
     data: unknown
@@ -1102,7 +1119,7 @@ function App() {
               {!activeProject ? <ChooseProject projects={projects} onChoose={openProject} /> : <>
                 <div className="active-project-strip"><span><Sprout size={17}/> {activeProject.title}</span><span className="status-pill">{calculationDoc?.data?.irrigation ? 'Saved with project calculations · v' + calculationDoc.version : 'New irrigation design'}</span></div>
                 <Suspense fallback={<EngineeringModuleLoading label="AquaIrrigation engineering engine" />}>
-                  <IrrigationEnginePanel projectId={activeProject.id} projectTitle={activeProject.title} initialData={calculationDoc?.data?.irrigation} gisFeatures={gisDoc?.data?.featureCollection?.features ?? []} hydraulicNetwork={hydraulicDoc?.data?.network} drawingData={drawingDoc?.data} onSave={saveIrrigationDocument} />
+                  <IrrigationEnginePanel projectId={activeProject.id} projectTitle={activeProject.title} initialData={calculationDoc?.data?.irrigation} gisFeatures={gisDoc?.data?.featureCollection?.features ?? []} hydraulicNetwork={hydraulicDoc?.data?.network} drawingData={drawingDoc?.data} onSave={saveIrrigationDocument} onSaveBoq={saveIrrigationBoq} />
                 </Suspense>
               </>}
             </div>
