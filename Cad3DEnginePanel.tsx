@@ -2526,11 +2526,14 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         }
         const frame = v3FrameRef.current?.contentWindow;
         if (!frame) { setMessage('AquaCAD OCCT viewport is not ready; command was not started.'); return; }
-        frame.postMessage({ type: 'AQUACAD_OCCT_COMMAND', text: command }, window.location.origin);
+        const commands=[command];
         if (action === 'draw-circle') {
           const circleOption = label.includes('2-POINT') ? '2P' : label.includes('3-POINT') ? '3P' : label.includes('CENTER DIAMETER') ? 'D' : '';
-          if (circleOption) frame.postMessage({ type: 'AQUACAD_OCCT_COMMAND', text: circleOption }, window.location.origin);
+          if (circleOption) commands.push(circleOption);
         }
+        const execute=(frame as Window & {__AQUACAD_OCCT_EXECUTE__?:(value:string)=>void}).__AQUACAD_OCCT_EXECUTE__;
+        if(typeof execute==='function')commands.forEach(value=>execute(value));
+        else pendingOcctCommandsRef.current.push(...commands);
         setMessage('OCCT ' + command + ' command sent to the active drawing.');
         return;
       }
