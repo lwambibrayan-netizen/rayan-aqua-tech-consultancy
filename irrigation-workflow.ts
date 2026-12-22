@@ -158,6 +158,8 @@ export function calculateIrrigationWorkflow(input:IrrigationWorkflowInput):Irrig
  if(pumping)checks.push(...pumping.warnings);
  if(solar)checks.push(...solar.warnings);
  if(input.soilEvidence.sampleDepthM<input.soil.rootDepthM)checks.push('Soil sample depth is shallower than the modelled effective root depth; confirm that the field-capacity and wilting-point values represent the full active root zone.');
+ if('applicationEfficiencyPct' in equipment&&input.equipment.method==='furrow'&&Math.abs(equipment.applicationEfficiencyPct/100-input.soil.applicationEfficiencyFraction)>.05)
+  checks.push('Calculated furrow application efficiency differs from the root-zone scheduling efficiency by more than five percentage points; reconcile the two before issuing the irrigation schedule.');
  if(input.terrainEvidence&&pumping){
   const terrainRise=input.terrainEvidence.endElevationM-input.terrainEvidence.startElevationM;
   if(terrainRise>0&&input.pumping!.totalDynamicHeadM<terrainRise)checks.push('Entered pump total dynamic head is below the positive terrain-profile elevation rise; include static lift, required delivery pressure and all losses.');
