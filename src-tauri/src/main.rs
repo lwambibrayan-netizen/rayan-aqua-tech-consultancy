@@ -158,18 +158,26 @@ async fn gis_runtime_request(
     method: String,
     body: String,
 ) -> Result<String, String> {
-    if !matches!(path.as_str(), "/gis/import" | "/gis/export" | "/crs/transform") {
+    let route = path.split('?').next().unwrap_or("");
+    let method = method.to_uppercase();
+    let allowed_post = matches!(route,
+        "/gis/import" | "/gis/export" | "/crs/transform" |
+        "/terrain/status" | "/terrain/grid" | "/terrain/least-cost" |
+        "/terrain/profile" | "/terrain/compare" | "/terrain/contours" |
+        "/terrain/slope" | "/terrain/analyze"
+    );
+    let allowed_get = route == "/terrain/outputs" || route.starts_with("/terrain/outputs/");
+    if !((method == "POST" && allowed_post) || (method == "GET" && allowed_get)) {
         return Err("The requested local GIS operation is not allowed.".to_string());
     }
-    if method.to_uppercase() != "POST" {
-        return Err("Local GIS processing requests must use POST.".to_string());
-    }
     let (port, api_key) = ensure_gis_worker(&app, state.inner()).await?;
-    let response = reqwest::Client::new()
-        .post(format!("http://127.0.0.1:{port}{path}"))
+    let client = reqwest::Client::new();
+    let url = format!("http://127.0.0.1:{port}{path}");
+    let mut request = if method == "GET" { client.get(url) } else {
+        client.post(url).header("Content-Type", "application/json").body(body)
+    };
+    let response = request
         .header("Authorization", format!("Bearer {api_key}"))
-        .header("Content-Type", "application/json")
-        .body(body)
         .send()
         .await
         .map_err(|error| format!("Could not reach the local PyQGIS worker: {error}"))?;
