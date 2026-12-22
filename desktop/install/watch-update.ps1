@@ -30,6 +30,10 @@ if ($running) {
   $running = Get-Process -Name "rayanaqua-desktop" -ErrorAction SilentlyContinue
   if ($running) { $running | Stop-Process -Force }
 }
+$workerScript = Join-Path $InstallRoot "gis-runtime\app.py"
+$workers = Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction SilentlyContinue |
+  Where-Object { $_.CommandLine -and $_.CommandLine.Contains($workerScript) }
+foreach ($worker in $workers) { Stop-Process -Id $worker.ProcessId -Force -ErrorAction SilentlyContinue }
 $failedRoot = "$InstallRoot.failed-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
 if (Test-Path $InstallRoot) { Move-Item $InstallRoot $failedRoot }
 try {
