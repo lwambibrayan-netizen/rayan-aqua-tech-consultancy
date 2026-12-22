@@ -1,7 +1,7 @@
 # RayanAqua Windows Desktop — Architecture
 
 ## Status
-Foundation planning and isolated desktop branch. This is not yet a distributable or an approved release.
+A Windows x64 development preview ZIP (0.1.0) has been published from the isolated desktop branch. It is not yet a conventional MSI/EXE installer, a stable release, or an approved production release.
 
 ## Goals
 - Deliver a Windows 10/11 desktop application built from the existing RayanAqua React/Vite workspace.
@@ -36,8 +36,8 @@ Foundation planning and isolated desktop branch. This is not yet a distributable
 2. The invitation callback opens the installed application through a registered deep link (or a short-lived one-time activation code if safer).
 3. The application exchanges the one-time credential online, validates the account and team membership, and registers the device.
 4. A protected local credential is stored using Windows-native secure storage.
-5. Offline unlock uses a Windows Credential Manager-protected identity snapshot, valid without a time-based expiry after first successful online validation; it is not an offline reimplementation of Supabase password authentication.
-6. Offline access has a documented maximum grace period and permission snapshot. Revocation and membership changes take effect when the device reconnects. The UI must show the last successful online validation time.
+5. Offline unlock uses a Windows Credential Manager-protected identity snapshot, with no time-based expiry by default after first successful online validation; it is not an offline reimplementation of Supabase password authentication.
+6. The local permission snapshot is the last successfully cached project membership. Revocation and membership changes cannot reach a disconnected device and take effect when it reconnects. The UI must show the last successful online validation time.
 7. Never place Supabase service-role keys, signing private keys, or invitation secrets in the installer.
 
 ## Data safety and updates
@@ -63,7 +63,7 @@ Promotion requires testing the exact artifact that will be published. Production
 - Windows 10/11 x64 is the first target; ARM64 is not included until separately tested.
 - Build on GitHub Actions Windows runners, not on a developer's local machine.
 - Package WebView2 bootstrapper/runtime strategy, VC++ runtime requirements, QGIS runtime, native DLLs, PROJ/GDAL data, and required plugins explicitly.
-- Produce an installer, checksums, software bill of materials, release notes, and signed update metadata.
+- Produce a conventional Windows installer (MSI or EXE), checksums, software bill of materials, release notes, and signed update metadata. The current 0.1.0 delivery is a portable ZIP containing the executable, PyQGIS runtime, WebView2 installer and PowerShell install/backup/rollback scripts.
 - Code signing certificate availability and cost must be decided before public distribution. Unsigned internal builds must be clearly marked and Windows SmartScreen warnings disclosed.
 - Do not claim offline completeness until tested on a clean Windows VM with network disabled after activation.
 
@@ -81,7 +81,8 @@ Promotion requires testing the exact artifact that will be published. Production
 4. Secure invitation activation and offline account unlock.
 5. Local project storage, backup/restore and migrations.
 6. Signed in-app updater with preview/stable channels and rollback.
-7. Clean-machine offline acceptance suite and user-approved release.
+7. Build and verify a conventional Windows installer.
+8. Clean-machine offline acceptance suite and user-approved release.
 
 
 ## Local engineering services now wired in the desktop branch
