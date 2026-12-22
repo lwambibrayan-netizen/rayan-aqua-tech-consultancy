@@ -94,3 +94,7 @@ Promotion requires testing the exact artifact that will be published. Production
 - A static Cloudflare Pages portal source now exists at `desktop/invitation-portal`. It verifies Supabase invitation token hashes, lets invitees set a password, and then presents the Windows download link.
 - The portal build uses only public Supabase URL/publishable-key configuration. It never contains a service-role key. The short-lived invite access token is held in tab-scoped session storage and cleared after password activation.
 - Cloudflare Pages deployment, its final public URL, the preview-only `INVITATION_PORTAL_URL` setting, Supabase preview redirect allowlisting, and the invitation email template change to `{{ .TokenHash }}` are still pending. The existing invite redirect is not changed until the portal is live.
+
+
+### Windows conda-forge QGIS runtime layout
+The Windows QGIS prefix is the conda environment's `Library` directory, with Python bindings under `Library/python` and plugins under `Library/python/plugins`. The runtime explicitly sets `QGIS_PREFIX_PATH`, `PYTHONPATH`, `GDAL_DATA`, `GDAL_DRIVER_PATH`, `GEOTIFF_CSV`, `PROJ_LIB/PROJ_DATA`, `QT_PLUGIN_PATH` and the DLL search path. Do not use `Library/apps/qgis` as the conda-forge prefix.
