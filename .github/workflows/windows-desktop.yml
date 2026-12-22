@@ -222,6 +222,7 @@ jobs:
           Copy-Item "desktop/install/backup-local-data.cmd" (Join-Path $package "backup-local-data.cmd") -Force
           Copy-Item "desktop/install/rollback.ps1" (Join-Path $package "rollback.ps1") -Force
           Copy-Item "desktop/install/rollback.cmd" (Join-Path $package "rollback.cmd") -Force
+          Copy-Item "desktop/install/watch-update.ps1" (Join-Path $package "watch-update.ps1") -Force
           $publicKeyFingerprint = ""
           if (-not [string]::IsNullOrWhiteSpace($env:RAYANAQUA_UPDATE_PUBLIC_KEY)) {
             $publicKeyBytes = [Convert]::FromBase64String($env:RAYANAQUA_UPDATE_PUBLIC_KEY)
