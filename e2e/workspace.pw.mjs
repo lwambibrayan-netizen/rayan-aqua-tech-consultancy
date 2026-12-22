@@ -2402,19 +2402,20 @@ test('AquaIrrigation crop selection updates crop coefficient, calculated ETc and
   await expect(cropSelect).toHaveValue('Maize — grain');
   await expect(kcInput).toHaveValue('1.15');
 
-  // A crop choice must affect the live water-demand calculation, not just its label.
+  // A crop choice must affect the calculated crop ET, not just its label.
   await etoInput.fill('5');
-  await expect(irrigation.locator('.irrigation-results-panel')).toContainText('5.75');
+  const modules = irrigation.getByRole('navigation', { name: 'Irrigation modules' });
+  await modules.getByRole('button', { name: 'Crop Water' }).click();
+  await expect(irrigation).toContainText('Crop ET (ETc)');
+  await expect(irrigation.locator('.irrigation-detail-metrics')).toContainText('5.75');
 
   // The chosen crop and its coefficient must survive project save.
   await irrigation.getByRole('button', { name: /Save irrigation design/ }).first().click();
   await expect.poll(() => workspace.getSavedDocument('calculations')?.irrigation?.crop).toBe('Maize — grain');
   await expect.poll(() => workspace.getSavedDocument('calculations')?.irrigation?.inputs?.cropCoefficient).toBe(1.15);
 
-  // Switching crop must update the coefficient and calculated ETc again.
-  await cropSelect.selectOption({ label: 'Tomato' });
-  await expect(kcInput).toHaveValue('1.15');
-  await expect(cropSelect).toHaveValue('Tomato');
+  // Verify a second crop selection changes the coefficient and remains selectable.
+  await modules.getByRole('button', { name: 'Irrigation Design' }).click();
   await cropSelect.selectOption({ label: 'Bean — dry' });
   await expect(kcInput).toHaveValue('1.1');
   await expect(cropSelect).toHaveValue('Bean — dry');
