@@ -4,6 +4,7 @@ const base:IrrigationWorkflowInput={
  crop:{id:'test',name:'Test crop',region:'Synthetic fixture',stages:[{day:0,kc:.5,label:'Initial'},{day:30,kc:1,label:'Mid'}],
   provenance:{source:'Synthetic test only',sourceVersion:'1',retrievedAt:'2026-12-22T00:00:00Z',status:'provisional',confidence:'low'}},
  plantingDate:'2026-06-01',
+ fieldAreaHa:2,fieldAreaBasis:'Synthetic surveyed polygon fixture',
  climateEvidence:{source:'Synthetic climate fixture',station:'TEST-01',datasetVersion:'1',status:'provisional'},
  soilEvidence:{source:'Synthetic soil fixture',sampleDate:'2026-05-20',sampleDepthM:.6,status:'provisional'},
  climate:[{date:'2026-06-01',tminC:18,tmaxC:30,relativeHumidityMeanPct:55,windSpeed2mMs:2,solarRadiationMjM2Day:20,extraterrestrialRadiationMjM2Day:35,elevationM:100},
