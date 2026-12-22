@@ -49,16 +49,23 @@ export function simulateSourceAndStorage(days:SourceDay[],config:StorageConfig):
   daysWithDeficit:rows.filter(r=>r.irrigationDeficitM3>1e-9).length,
   maximumStorageM3:Math.max(config.initialStorageM3,...rows.map(r=>r.storageEndM3))};
 }
-export type PumpEnergyInput={flowM3h:number;totalDynamicHeadM:number;pumpEfficiencyPct:number;motorEfficiencyPct:number;operatingHoursPerDay:number;energyTariffPerKwh?:number};
-export type PumpEnergyResult={hydraulicPowerKw:number;electricalInputKw:number;dailyEnergyKwh:number;dailyEnergyCost?:number};
+export type PumpEnergyInput={flowM3h:number;totalDynamicHeadM:number;pumpEfficiencyPct:number;motorEfficiencyPct:number;operatingHoursPerDay:number;energyTariffPerKwh?:number;npshAvailableM?:number;npshRequiredM?:number;minimumNpshMarginM?:number};
+export type PumpEnergyResult={hydraulicPowerKw:number;electricalInputKw:number;dailyEnergyKwh:number;dailyEnergyCost?:number;npshMarginM?:number;npshPass?:boolean;warnings:string[]};
 export function calculatePumpingEnergy(input:PumpEnergyInput):PumpEnergyResult {
  for(const [k,v] of Object.entries(input)) if(v!==undefined&&(!finite(v)||v<0)) throw new RangeError(k+' must be finite and non-negative.');
  if(input.pumpEfficiencyPct<=0||input.pumpEfficiencyPct>100||input.motorEfficiencyPct<=0||input.motorEfficiencyPct>100)
   throw new RangeError('Pump and motor efficiencies must be greater than zero and no more than 100%.');
+ const npshValues=[input.npshAvailableM,input.npshRequiredM,input.minimumNpshMarginM];
+ const npshProvided=npshValues.some(v=>v!==undefined);
+ if(npshProvided&&npshValues.some(v=>v===undefined||!finite(v)||v<0))throw new RangeError('Provide available NPSH, required NPSH and minimum design margin together as non-negative values.');
+ const npshMargin=npshProvided?input.npshAvailableM!-input.npshRequiredM!:undefined;
+ const npshPass=npshProvided?npshMargin!>=input.minimumNpshMarginM!:undefined;
+ const warnings:string[]=[];
+ if(npshProvided&&!npshPass)warnings.push('Available NPSH does not meet the entered minimum margin above manufacturer NPSHr; review suction losses, source level, water temperature and pump selection.');
  const q=input.flowM3h/3600;
  const hydraulic=1000*9.80665*q*input.totalDynamicHeadM/1000;
  const electrical=hydraulic/((input.pumpEfficiencyPct/100)*(input.motorEfficiencyPct/100));
  const energy=electrical*input.operatingHoursPerDay;
  return {hydraulicPowerKw:hydraulic,electricalInputKw:electrical,dailyEnergyKwh:energy,
-  ...(input.energyTariffPerKwh===undefined?{}:{dailyEnergyCost:energy*input.energyTariffPerKwh})};
+  ...(input.energyTariffPerKwh===undefined?{}:{dailyEnergyCost:energy*input.energyTariffPerKwh}),...(npshProvided?{npshMarginM:npshMargin,npshPass}:{}),warnings};
 }
