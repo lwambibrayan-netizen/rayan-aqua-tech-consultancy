@@ -1,0 +1,31 @@
+# Windows Desktop Release and Update Contract
+
+## User experience
+RayanAqua checks for releases when online and displays an in-app notification. The user can open Release Centre, review release notes, choose Download, and install immediately or later. Downloading can occur in the background. The app must ask the user to save/close active work before applying an update.
+
+## Update integrity
+- Only accept update manifests from the configured HTTPS release origin.
+- Verify the manifest signature using a public key embedded in the installed application.
+- Verify every downloaded artifact against its signed SHA-256 digest and expected version/platform.
+- Never embed the private signing key in source code, GitHub artifacts, or the installer.
+- Reject downgrade or cross-channel updates unless an explicit supported recovery action is used.
+
+## Data preservation
+- Application files and user data must be stored separately.
+- Back up local database and project metadata before any migration.
+- Verify backup readability before applying a migration.
+- Preserve drawings, .INP models, GeoPackages, rasters, vectors, attachments, and custom project files.
+- A failed app update must not delete or reset user data.
+- A failed database migration must restore the verified pre-migration backup or leave the original data untouched.
+- Rollback must restore a compatible application/runtime set; never silently roll back data schema without a tested reverse migration.
+
+## Release promotion
+- CI builds a versioned Windows artifact from a specific Git commit.
+- CI runs unit, integration, packaging, signature, and clean-install smoke tests.
+- Preview publishes to a preview manifest only after CI passes.
+- Stable publishing requires explicit release approval and promotes the exact tested artifact; it must not rebuild different bits during promotion.
+- Production website and Supabase production configuration remain untouched unless separately approved.
+- Keep release notes, commit SHA, artifact hashes, SBOM, and test evidence for every published version.
+
+## Initial implementation rule
+Do not enable the updater in production until signing, backup/restore, interrupted-download recovery, failed-install rollback, offline behavior, and clean Windows upgrade tests all pass.
