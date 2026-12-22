@@ -159,9 +159,10 @@ export async function handleLocalWorkspaceRequest<T>(
       if (project!.accessRole === 'viewer') throw new Error('View-only project members cannot modify project documents.');
       const kind = docsMatch[1];
       const previous = await readLocalRecord<{ data: unknown; version: number }>(keyFor(userId, `doc:${projectId}`, kind));
-      const next = { data: (body as { data?: unknown } | undefined)?.data ?? body, version: (previous?.version ?? 0) + 1 };
+      const expectedVersion = previous?.version ?? 0;
+      const next = { data: (body as { data?: unknown } | undefined)?.data ?? body, version: expectedVersion + 1 };
       await writeLocalRecord(keyFor(userId, `doc:${projectId}`, kind), next);
-      await queueLocalMutation({ userId, method, path, body });
+      await queueLocalMutation({ userId, method, path, body: { ...(body as Record<string, unknown>), expectedVersion } });
       return { data: { document: next } as T };
     }
     if (suffix === 'gis-drafts' && method === 'GET') {
@@ -198,11 +199,14 @@ export async function handleLocalWorkspaceRequest<T>(
       if (project!.accessRole === 'viewer') throw new Error('View-only project members cannot edit GIS drafts.');
       const draftId = decodeURIComponent(draftMatch[1]);
       const drafts = await readLocalRecord<any[]>(keyFor(userId, `gis-drafts:${projectId}`, 'all')) ?? [];
+      const existingDraft = drafts.find(item => item.draftId === draftId || item.id === draftId);
+      if (!existingDraft) throw new Error('This GIS draft is not cached on this device. Open it online once before editing offline.');
+      const expectedVersion = Number(existingDraft.version ?? 0);
       const updated = drafts.map(item => item.draftId === draftId || item.id === draftId
-        ? { ...item, ...(body as object), data: (body as { data?: unknown }).data ?? item.data, version: (item.version ?? 0) + 1, updatedAt: now() }
+        ? { ...item, ...(body as object), data: (body as { data?: unknown }).data ?? item.data, version: expectedVersion + 1, updatedAt: now() }
         : item);
       await writeLocalRecord(keyFor(userId, `gis-drafts:${projectId}`, 'all'), updated);
-      await queueLocalMutation({ userId, method, path, body });
+      await queueLocalMutation({ userId, method, path, body: { ...(body as Record<string, unknown>), expectedVersion } });
       return { data: { draft: updated.find(item => item.draftId === draftId || item.id === draftId) } as T };
     }
   }
