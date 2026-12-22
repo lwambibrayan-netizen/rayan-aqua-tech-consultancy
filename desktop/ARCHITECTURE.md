@@ -19,7 +19,7 @@ Foundation planning and isolated desktop branch. This is not yet a distributable
 - GIS: package a Windows QGIS/PyQGIS runtime and its native dependencies as a separately versioned local worker. Do not assume `pip install pyqgis` is a valid Windows deployment strategy. Verify QGIS licensing, runtime discovery, PROJ/GDAL data paths, plugins, and subprocess startup on a clean Windows machine.
 - Local project metadata and engineering documents: account-scoped IndexedDB in the desktop WebView2 profile, with explicit JSON backup/restore and a pending-change outbox. Spatial datasets and PyQGIS processing outputs: ordinary files and GeoPackage-compatible data under the per-user RayanAqua data directory. Preserve original source files and version the local record format; a native SQLite migration is not part of the current foundation.
 - Authentication and team membership: existing Supabase project, RLS, invitation flow and user identity. No service-role key in the desktop client.
-- Local credential protection: Windows DPAPI / Windows Credential Manager through a reviewed native implementation. Never store plaintext passwords or reusable Supabase secrets.
+- Local credential protection: Supabase session/refresh tokens and the separate offline identity snapshot are stored in Windows Credential Manager through native Tauri commands. The desktop auth-storage adapter does not persist Supabase tokens in WebView2 localStorage. Never store plaintext passwords or reusable Supabase service-role/signing secrets.
 - Release distribution: signed Windows installer and signed update artifacts, with a release manifest hosted separately from application APIs.
 
 ## Offline account model
