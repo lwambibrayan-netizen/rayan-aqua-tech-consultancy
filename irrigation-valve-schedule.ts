@@ -20,6 +20,7 @@ export function buildIrrigationValveSchedule(input:IrrigationValveScheduleInput)
  if(!input.event?.date||!Number.isFinite(input.event.grossVolumeM3)||input.event.grossVolumeM3<=0)throw new RangeError('A dated positive irrigation event is required.');
  if(!Number.isFinite(input.fieldAreaHa)||input.fieldAreaHa<=0)throw new RangeError('Field area must be greater than zero.');
  if(!Number.isFinite(input.availableWindowHours)||input.availableWindowHours<=0||input.availableWindowHours>24)throw new RangeError('Available irrigation window must be greater than zero and no more than 24 hours.');
+ if(input.mode!=='sequential'&&input.mode!=='simultaneous')throw new Error('Select sequential or simultaneous valve operation mode.');
  const start=parseTime(input.startTime);
  const ids=new Set<string>();
  for(const z of input.zones){
