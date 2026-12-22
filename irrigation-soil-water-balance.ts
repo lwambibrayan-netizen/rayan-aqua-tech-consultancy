@@ -18,7 +18,7 @@ export type SoilWaterBalanceConfig = {
   rootDepthM: number;
   allowableDepletionFraction: number;
   applicationEfficiencyFraction: number;
-  initialDepletionMm?: number;
+  initialDepletionMm: number;
 };
 export type DailyWaterBalanceRow = {
   day: string;
