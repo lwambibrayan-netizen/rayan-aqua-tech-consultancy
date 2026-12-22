@@ -54,7 +54,7 @@ import {
   X,
 } from 'lucide-react';
 
-type User = { userId: string; name?: string; email?: string; picture?: string; invitedProjectId?: string };
+type User = { userId: string; name?: string; email?: string; picture?: string; invitedProjectId?: string; offlineMode?: boolean; lastOnlineValidation?: string };
 type Project = {
   id: string;
   title: string;
@@ -104,6 +104,7 @@ const money = (value: number) =>
 
 function App() {
   const [user, setUser] = useState<User | null>(null);
+  const [networkAvailable, setNetworkAvailable] = useState(() => navigator.onLine);
   const [authReady, setAuthReady] = useState(false);
   const [capabilityStatus, setCapabilityStatus] = useState({ epanet: 'Checking…', qgis: 'Checking…' });
   const [authMode, setAuthMode] = useState<'signin' | 'signup' | 'invite'>(() => {
@@ -162,6 +163,16 @@ function App() {
     client: '',
     description: '',
   });
+
+  useEffect(() => {
+    const updateNetworkState = () => setNetworkAvailable(navigator.onLine);
+    window.addEventListener('online', updateNetworkState);
+    window.addEventListener('offline', updateNetworkState);
+    return () => {
+      window.removeEventListener('online', updateNetworkState);
+      window.removeEventListener('offline', updateNetworkState);
+    };
+  }, []);
 
   useEffect(()=>{setGisTerrainResults(gisDoc?.data?.terrainResults??null);},[gisDoc]);
   const activeProject = projects.find(p => p.id === openedId) ?? null;
@@ -850,8 +861,9 @@ function App() {
             </div>
           </div>
           <div className="top-actions">
-            <span className="cloud-status">
-              <span className="live-dot" /> Cloud workspace
+            <span className="cloud-status" title={user?.lastOnlineValidation ? `Last online validation: ${new Date(user.lastOnlineValidation).toLocaleString()}` : undefined}>
+              <span className={user?.offlineMode || !networkAvailable ? 'offline-dot' : 'live-dot'} />
+              {user?.offlineMode || !networkAvailable ? 'Offline · Local workspace' : 'Cloud workspace'}
             </span>
             {activeProject && <button className="secondary-button small" onClick={closeProject}><LogOut size={15} /> Close project</button>}
             <button
