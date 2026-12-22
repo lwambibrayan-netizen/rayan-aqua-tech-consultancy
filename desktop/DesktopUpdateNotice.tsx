@@ -71,6 +71,7 @@ export default function DesktopUpdateNotice() {
         sha256: release.sha256,
         size: release.size,
         version: release.version,
+        channel: release.channel,
       });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'The update could not be installed.');
