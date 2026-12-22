@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {designDripLateral,designSprinklerSet,designMechanizedIrrigation} from '../irrigation-equipment-design';
+import {designDripLateral,designSprinklerSet,designMechanizedIrrigation,designOpenChannel} from '../irrigation-equipment-design';
 describe('drip and sprinkler equipment design checks',()=>{
  it('calculates pressure-dependent emitter flow and flags uniformity shortfall',()=>{
   const r=designDripLateral({emitterCoefficientLphBarX:2.3,pressureExponent:.5,minimumEmitterPressureBar:0.8,
@@ -19,6 +19,11 @@ describe('drip and sprinkler equipment design checks',()=>{
   expect(r.instantaneousApplicationRateMmHour).toBeCloseTo(40);
   expect(r.operatingHoursForTarget).toBeGreaterThan(0);
   expect(r.infiltrationExceedanceMmHour).toBeGreaterThan(0);
+ });
+ it('calculates trapezoidal open-channel capacity, velocity and Froude number',()=>{
+  const r=designOpenChannel({requiredFlowM3s:.2,bottomWidthM:1,waterDepthM:.5,sideSlopeHorizontalToVertical:1,bedSlopeFraction:.001,manningN:.025,freeboardM:.3,maximumVelocityMs:2});
+  expect(r.flowCapacityM3s).toBeGreaterThan(0);expect(r.hydraulicRadiusM).toBeGreaterThan(0);
+  expect(r.froudeNumber).toBeGreaterThan(0);expect(r.capacityPass).toBe(true);
  });
  it('rejects invalid pressure, exponent, spacing and efficiency inputs',()=>{
   expect(()=>designDripLateral({emitterCoefficientLphBarX:1,pressureExponent:1.5,minimumEmitterPressureBar:1,
