@@ -12,6 +12,7 @@ on:
       - "vite.config.ts"
       - "main.tsx"
       - "App.tsx"
+      - "GisEnginePanel.tsx"
       - "client.ts"
       - "cad-dxf.ts"
       - "app.py"
