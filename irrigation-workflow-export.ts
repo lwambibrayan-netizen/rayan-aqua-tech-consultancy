@@ -65,6 +65,12 @@ export function irrigationWorkflowCsv(result:IrrigationWorkflowResult,projectNam
    ['Electrical input (kW)',result.pumping.electricalInputKw],['Daily energy (kWh)',result.pumping.dailyEnergyKwh],
    ['Daily energy cost',result.pumping.dailyEnergyCost??'not supplied']);
  }
+ if(result.evidence.terrainRouteName){
+  rows.push([],['GIS terrain profile'],['Route',result.evidence.terrainRouteName],
+   ['DEM source',result.evidence.terrainDemSource??''],['DEM resolution (m)',result.evidence.terrainResolutionM??''],
+   ['DEM CRS',result.evidence.terrainCrs??''],['Route start elevation (m)',result.evidence.terrainStartElevationM??''],
+   ['Route end elevation (m)',result.evidence.terrainEndElevationM??''],['Route length (m)',result.evidence.terrainRouteLengthM??'']);
+ }
  if(result.waterQuality){
   const q=result.waterQuality;
   rows.push([],['Water quality and filtration'],['Sample date',q.sampleDate],['Water source',q.sourceDescription],
