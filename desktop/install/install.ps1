@@ -79,6 +79,11 @@ if ($running) {
   if ($running) { $running | Stop-Process -Force }
 }
 
+$workerScript = Join-Path $installRoot "gis-runtime\app.py"
+$workers = Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction SilentlyContinue |
+  Where-Object { $_.CommandLine -and $_.CommandLine.Contains($workerScript) }
+foreach ($worker in $workers) { Stop-Process -Id $worker.ProcessId -Force -ErrorAction SilentlyContinue }
+
 if (Test-Path $stagingRoot) { Remove-Item $stagingRoot -Recurse -Force }
 New-Item -ItemType Directory -Path $stagingRoot -Force | Out-Null
 Copy-Item $sourceExe (Join-Path $stagingRoot "rayanaqua-desktop.exe") -Force
