@@ -1,5 +1,5 @@
 import {useMemo,useState} from 'react';
-import {Activity,CloudSun,Leaf,Play,ShieldCheck,TriangleAlert} from 'lucide-react';
+import {Activity,CloudSun,FileText,Leaf,Play,ShieldCheck,TriangleAlert} from 'lucide-react';
 import {calculateIrrigationWorkflow,type IrrigationWorkflowResult} from './irrigation-workflow';
 import type {IrrigationWorkflowInput} from './irrigation-workflow';
 import {parseIrrigationClimateCsv,IRRIGATION_CLIMATE_CSV_TEMPLATE,type ImportedDailyRecord} from './irrigation-climate-import';
@@ -39,6 +39,12 @@ export default function IrrigationAdvancedEngineering({onSave}:{onSave?:(data:an
   const sprinklerReady=equipmentMethod!=='sprinkler'||[sprinklerFlow,sprinklerSpacing,lateralSpacing,infiltration,setHours].every(v=>v!=='');
   return common&&climateReady&&dripReady&&sprinklerReady;
  },[cropName,region,source,version,kcStart,kcEnd,tmin,tmax,rh,wind,solar,ra,elevation,imported.length,equipmentMethod,emitterK,emitterX,minPressure,maxPressure,emittersPerPlant,plantSpacing,lateralLength,lateralFlow,sprinklerFlow,sprinklerSpacing,lateralSpacing,infiltration,setHours]);
+ function downloadBoq(){
+  if(!boqResult)return;
+  const rows=[['Item','Description','Unit','Quantity','Unit rate','Amount','Basis'],...boqResult.lines.map(x=>[x.item,x.description,x.unit,x.quantity,x.unitRate??'',x.amount??(x.unitRate===undefined?'':x.unitRate*x.quantity),x.basis])];
+  const csv=rows.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\\r\\n');
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='aquairrigation-preliminary-boq.csv';a.click();URL.revokeObjectURL(url);
+ }
  function downloadReport(){
   if(!result)return;
   const blob=new Blob([irrigationWorkflowCsv(result,cropName)],{type:'text/csv;charset=utf-8'});
@@ -139,7 +145,7 @@ export default function IrrigationAdvancedEngineering({onSave}:{onSave?:(data:an
    {field('Trench depth',trenchDepth,setTrenchDepth,'m')}{field('Bedding thickness',bedding,setBedding,'m')}
   </div>
   <button className="secondary-button" onClick={calculateBoq} disabled={!boqLength.trim()}>Calculate preliminary BOQ</button>
-  {boqResult&&<><div className="irrigation-detail-metrics"><div className="irrigation-result-row"><span>Pipe length</span><strong>{boqResult.totalPipeLengthM.toFixed(2)}</strong><small>m</small></div><div className="irrigation-result-row"><span>Trench excavation</span><strong>{boqResult.excavationVolumeM3.toFixed(2)}</strong><small>m³</small></div><div className="irrigation-result-row"><span>Pipe bedding</span><strong>{boqResult.beddingVolumeM3.toFixed(2)}</strong><small>m³</small></div><div className="irrigation-result-row"><span>Backfill</span><strong>{boqResult.backfillVolumeM3.toFixed(2)}</strong><small>m³</small></div>{boqResult.subtotal!==undefined&&<div className="irrigation-result-row"><span>Priced subtotal</span><strong>{boqResult.subtotal.toFixed(2)}</strong><small>{boqResult.currency}</small></div>}</div><p className="irrigation-caution">{boqResult.warnings[0]}</p></>}
+  {boqResult&&<><div className="irrigation-detail-metrics"><div className="irrigation-result-row"><span>Pipe length</span><strong>{boqResult.totalPipeLengthM.toFixed(2)}</strong><small>m</small></div><div className="irrigation-result-row"><span>Trench excavation</span><strong>{boqResult.excavationVolumeM3.toFixed(2)}</strong><small>m³</small></div><div className="irrigation-result-row"><span>Pipe bedding</span><strong>{boqResult.beddingVolumeM3.toFixed(2)}</strong><small>m³</small></div><div className="irrigation-result-row"><span>Backfill</span><strong>{boqResult.backfillVolumeM3.toFixed(2)}</strong><small>m³</small></div>{boqResult.subtotal!==undefined&&<div className="irrigation-result-row"><span>Priced subtotal</span><strong>{boqResult.subtotal.toFixed(2)}</strong><small>{boqResult.currency}</small></div>}</div><button className="secondary-button" onClick={downloadBoq}>Export preliminary BOQ CSV</button><p className="irrigation-caution">{boqResult.warnings[0]}</p></>}
   <div className="irrigation-detail-heading"><Activity/><div><span>PUMP & ENERGY</span><h3>Operating duty and energy estimate (optional)</h3></div></div>
   <div className="irrigation-detail-inputs">
    {field('Pump flow',pumpFlow,setPumpFlow,'m³/h')}{field('Total dynamic head',pumpTdh,setPumpTdh,'m')}
