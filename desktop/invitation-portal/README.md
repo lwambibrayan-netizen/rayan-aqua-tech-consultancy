@@ -19,7 +19,7 @@ Configure the invitation email link to send the invite token hash to the portal:
 ```html
 <a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=invite">Accept invitation</a>
 ```
-The invitation API must set `redirectTo` to the deployed Cloudflare Pages URL. Do not enable this redirect until the Pages site is deployed and the preview URL is added to Supabase Auth's allowed redirect URLs.
+The invitation API must set `redirectTo` to the deployed Cloudflare Pages URL. Set `INVITATION_PORTAL_URL` in the Vercel **Preview** environment to that URL, then add the URL to the preview Supabase Auth allowed redirect URLs. Do not change the Production environment. Do not enable this redirect until the Pages site is deployed.
 
 ## Invitee flow
 1. Invitee opens the one-time invitation link.
