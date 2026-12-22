@@ -193,3 +193,19 @@ export function designFurrowIrrigation(input:FurrowIrrigationInput):FurrowIrriga
   infiltratedVolumeM3:infiltrated,runoffVolumeM3:runoff,deepPercolationDepthMm:Math.max(0,netDepth-input.targetNetDepthMm),
   targetDepthMet:netDepth>=input.targetNetDepthMm,warnings};
 }
+
+export type SubsurfaceDripInput=DripDesignInput&{installationDepthM:number;flushVelocityMs:number;minimumFlushVelocityMs:number};
+export type SubsurfaceDripResult=ReturnType<typeof designDripLateral>&{method:'subsurface-drip';installationDepthM:number;flushVelocityPass:boolean};
+export function designSubsurfaceDrip(input:SubsurfaceDripInput):SubsurfaceDripResult{
+ requirePositive({installationDepthM:input.installationDepthM,flushVelocityMs:input.flushVelocityMs,minimumFlushVelocityMs:input.minimumFlushVelocityMs});
+ const base=designDripLateral(input),flushVelocityPass=input.flushVelocityMs>=input.minimumFlushVelocityMs;
+ const warnings=[...base.warnings];
+ if(!flushVelocityPass)warnings.push('Entered flushing velocity is below the project minimum; assess lateral flushing and sediment removal.');
+ warnings.push('Verify burial depth, soil texture, root intrusion risk, filtration, chemical compatibility, flushing manifolds and manufacturer warranty.');
+ return {...base,method:'subsurface-drip',installationDepthM:input.installationDepthM,flushVelocityPass,warnings};
+}
+export type MicroSprinklerResult=ReturnType<typeof designSprinklerSet>&{method:'micro-sprinkler'};
+export function designMicroSprinklerSet(input:SprinklerDesignInput):MicroSprinklerResult{
+ const base=designSprinklerSet(input);
+ return {...base,method:'micro-sprinkler',warnings:[...base.warnings,'Verify micro-sprinkler droplet size, wetted diameter, wind sensitivity, filtration and manufacturer spacing charts.']};
+}
