@@ -1257,7 +1257,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
         </aside>
         <div className="gis-map-wrap">
           <MapContainer center={defaultCenter} zoom={10} scrollWheelZoom style={{height: '100%', minHeight: 440, width: '100%'}}>
-            {networkAvailable ? (showSatellite ? <TileLayer attribution='Tiles &copy; Esri' url='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'/> : <TileLayer attribution='&copy; OpenStreetMap contributors' url='https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'/>) : <OfflineEngineeringGrid/>}
+            {networkAvailable ? (showSatellite ? <TileLayer attribution='Tiles &copy; Esri' url='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}' eventHandlers={{tileerror:()=>setNetworkAvailable(false)}}/> : <TileLayer attribution='&copy; OpenStreetMap contributors' url='https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png' eventHandlers={{tileerror:()=>setNetworkAvailable(false)}}/>) : <OfflineEngineeringGrid/>}
             {rasterLayers.map(layer => <ImageOverlay key={layer.id} url={layer.imageDataUrl} bounds={layer.bounds} opacity={0.72} />)}\n            {showQgisWms && serverStatus.projectReady && serverStatus.wmsUrl && selectedWmsLayer && <WMSTileLayer key={selectedWmsLayer} url={serverStatus.wmsUrl} layers={selectedWmsLayer} format="image/png" transparent={true} version="1.3.0" attribution="QGIS Server"/>}
             <MapClick mode={mode} onPoint={addPoint} onLinePoint={addLinePoint} onPolygonPoint={addPolygonPoint}/>
             <RefitMap features={features} rasterLayers={rasterLayers}/>
