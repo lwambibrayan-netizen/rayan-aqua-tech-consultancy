@@ -29,16 +29,26 @@ export function buildHydraulicDemandExchange(zones:IrrigationZoneDemand[],mappin
  return {schemaVersion:1,source:'AquaIrrigation',target:'AquaEPANET',units:'L/s',demands,unmappedZoneIds:unmapped,warnings};
 }
 export function applyHydraulicDemandExchange<T extends {nodes:Array<{id:string;demand:number;demandCategories?:Array<{baseDemandLps:number;category?:string}>}>}>(network:T,exchange:HydraulicDemandExchange):T{
+ if(!network||!Array.isArray(network.nodes))throw new Error('A valid EPANET network with a node list is required.');
+ if(!exchange||exchange.source!=='AquaIrrigation'||exchange.target!=='AquaEPANET'||!Array.isArray(exchange.demands))throw new Error('A valid AquaIrrigation demand exchange is required.');
  const copy=structuredClone(network);
  const missing:string[]=[];
+ const irrigationByNode=new Map<string,number>();
  for(const d of exchange.demands){
-  const node=copy.nodes.find(n=>n.id===d.nodeId);
-  if(!node){missing.push(d.nodeId);continue;}
-  const categories=(node.demandCategories||[]).filter(x=>x.category!=='AquaIrrigation').map(x=>({...x}));
-  const categoryTotal=categories.reduce((sum,x)=>sum+(Number.isFinite(x.baseDemandLps)?x.baseDemandLps:0),0);
+  if(!d.nodeId||!Number.isFinite(d.averageFlowLps)||d.averageFlowLps<0)throw new Error('Every exchanged demand requires a node ID and a non-negative finite average flow.');
+  irrigationByNode.set(d.nodeId,(irrigationByNode.get(d.nodeId)||0)+d.averageFlowLps);
+ }
+ for(const [nodeId,irrigationFlow] of irrigationByNode){
+  const node=copy.nodes.find(n=>n.id===nodeId);
+  if(!node){missing.push(nodeId);continue;}
+  if(!Number.isFinite(node.demand)||node.demand<0)throw new Error('EPANET node '+nodeId+' has an invalid existing base demand.');
+  const existing=node.demandCategories||[];
+  if(existing.some(x=>!Number.isFinite(x.baseDemandLps)||x.baseDemandLps<0))throw new Error('EPANET node '+nodeId+' has an invalid demand category.');
+  const categories=existing.filter(x=>x.category!=='AquaIrrigation').map(x=>({...x}));
+  const categoryTotal=categories.reduce((sum,x)=>sum+x.baseDemandLps,0);
   const unclassifiedBase=Math.max(0,node.demand-categoryTotal);
   if(unclassifiedBase>1e-9)categories.push({baseDemandLps:unclassifiedBase,category:'Existing / unclassified'});
-  categories.push({baseDemandLps:d.averageFlowLps,category:'AquaIrrigation'});
+  categories.push({baseDemandLps:irrigationFlow,category:'AquaIrrigation'});
   node.demandCategories=categories;
   node.demand=categories.reduce((sum,x)=>sum+x.baseDemandLps,0);
  }
