@@ -14,6 +14,7 @@ declare global {
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') ?? '';
+const authRedirectUrl = (import.meta.env.VITE_AUTH_REDIRECT_URL as string | undefined) || (typeof window !== 'undefined' ? window.location.origin : '');
 const resolveApiUrl = (path: string) => /^https?:\/\//i.test(path) ? path : apiBaseUrl + path;
 
 export const supabase = url && anonKey
@@ -168,7 +169,7 @@ export const auth = {
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
-      options: { emailRedirectTo: window.location.origin },
+      options: { emailRedirectTo: authRedirectUrl },
     });
     if (error) throw error;
     return !data.session;
@@ -179,6 +180,7 @@ export const auth = {
     if (error) throw error;
   },
   async signInWithGoogle(): Promise<void> {
+    if (isDesktopRuntime()) throw new Error('For the Windows desktop app, sign in with the email and password you set after accepting your invitation. Google sign-in is currently available in the browser workspace.');
     if (!supabase) throw new Error('Authentication is not configured. Set the Supabase public URL and anon key.');
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
