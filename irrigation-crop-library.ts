@@ -44,6 +44,7 @@ export function validateCropProfile(profile: CropProfile): CropProfileIssue[] {
   if (typeof profile.region !== 'string' || !profile.region.trim()) issues.push({ field: 'region', message: 'A region or agroecological scope is required.' });
   if (!Array.isArray(profile.stages)) return [...issues, { field: 'stages', message: 'Crop Kc stages must be supplied as an array.' }];
   if (profile.stages.length < 2) issues.push({ field: 'stages', message: 'At least two Kc stages are required for interpolation.' });
+  if (profile.stages.length && profile.stages[0].day !== 0) issues.push({ field: 'stages[0].day', message: 'The first crop-coefficient stage must begin at day zero; do not extrapolate an unrecorded establishment period.' });
 
   let previousDay = -Infinity;
   profile.stages.forEach((stage, index) => {
@@ -62,6 +63,8 @@ export function validateCropProfile(profile: CropProfile): CropProfileIssue[] {
   if (!profile.provenance || typeof profile.provenance !== 'object') return [...issues, { field: 'provenance', message: 'Source provenance is mandatory.' }];
   if (typeof profile.provenance.source !== 'string' || !profile.provenance.source.trim()) issues.push({ field: 'provenance.source', message: 'A source is required; do not use an unattributed default.' });
   if (typeof profile.provenance.sourceVersion !== 'string' || !profile.provenance.sourceVersion.trim()) issues.push({ field: 'provenance.sourceVersion', message: 'Record the source edition, dataset version or revision.' });
+  if (!['verified','provisional','user-measured'].includes(profile.provenance.status)) issues.push({ field: 'provenance.status', message: 'Crop data status must be verified, provisional or user-measured.' });
+  if (!['high','medium','low'].includes(profile.provenance.confidence)) issues.push({ field: 'provenance.confidence', message: 'Crop data confidence must be high, medium or low.' });
   if (typeof profile.provenance.retrievedAt !== 'string' || !profile.provenance.retrievedAt.trim() || !finite(Date.parse(profile.provenance.retrievedAt))) {
     issues.push({ field: 'provenance.retrievedAt', message: 'A valid retrieval date is required.' });
   }
