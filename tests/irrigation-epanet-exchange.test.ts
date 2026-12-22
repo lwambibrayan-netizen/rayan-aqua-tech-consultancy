@@ -38,7 +38,7 @@ describe('AquaIrrigation to AquaEPANET demand exchange',()=>{
    {zoneId:'z1',zoneName:'North block',dailyVolumeM3:36,operatingHoursPerDay:10},
    {zoneId:'z2',zoneName:'South block',dailyVolumeM3:72,operatingHoursPerDay:10},
   ],{z1:'J1',z2:'J1'});
-  const network:{nodes:Array<{id:string;demand:number;demandCategories?:Array<{baseDemandLps:number;category?:string}>}>}={nodes:[{id:'J1',kind:'J',demand:2}]};
+  const network:{nodes:Array<{id:string;kind:string;demand:number;demandCategories?:Array<{baseDemandLps:number;category?:string}>}>}={nodes:[{id:'J1',kind:'J',demand:2}]};
   const result=applyHydraulicDemandExchange(network,exchange);
   expect(result.nodes[0].demandCategories?.filter(x=>x.category==='AquaIrrigation')).toHaveLength(1);
   expect(result.nodes[0].demandCategories?.find(x=>x.category==='AquaIrrigation')?.baseDemandLps).toBeCloseTo(3);
