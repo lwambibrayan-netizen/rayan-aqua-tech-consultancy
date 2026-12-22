@@ -30,3 +30,9 @@ A release manifest must include product ID, channel, semantic version, minimum s
 - Automatic schema migration and automatic health-check rollback are not yet connected. Keep the previous application folder and user-data backups until those controls are implemented and verified.
 
 No release should be called stable until the update path, signing, migration, rollback and clean-machine tests pass.
+
+
+## Windows runtime and rollback
+The offline package includes the QGIS/Python runtime, any native DLLs emitted beside the Tauri executable, the Tauri resource directory when present, and Microsoft's x64 Evergreen Standalone WebView2 Runtime installer. The installer verifies Microsoft's Authenticode signature and runs WebView2 silently only when the runtime is not already installed. The shared WebView2 runtime is left installed when RayanAqua is uninstalled.
+
+The update installer keeps the previous application directory as `%LOCALAPPDATA%\\Programs\\RayanAqua.previous`. If the new application fails to start, `rollback.cmd` restores that previous application directory. This rollback preserves user data because project and GIS data live outside the application installation folder. Automatic health-check rollback remains a later hardening task.
