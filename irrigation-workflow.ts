@@ -24,7 +24,7 @@ export type IrrigationWorkflowInput={
  pumping?:PumpEnergyInput;
 };
 export type IrrigationWorkflowResult={
- cropEt:Array<{date:string;dayAfterPlanting:number;etoMmDay:number;kc:number;etcMmDay:number;kcStageFrom:string;kcStageTo:string}>;
+ cropEt:Array<{date:string;dayAfterPlanting:number;etoMmDay:number;kc:number;etcMmDay:number;kcStageFrom:string;kcStageTo:string;qualityFlags:string[]}>;
  soilWater:ReturnType<typeof simulateDailySoilWaterBalance>;
  equipment:ReturnType<typeof designDripLateral>|ReturnType<typeof designSprinklerSet>|{method:'other';designBasis:string};
  source?:ReturnType<typeof simulateSourceAndStorage>;
@@ -47,7 +47,7 @@ export function calculateIrrigationWorkflow(input:IrrigationWorkflowInput):Irrig
   const d=dayNumber(input.plantingDate,c.date);
   const r=calculateDailyCropEvapotranspiration(c,input.crop,d);
   return {date:r.date,dayAfterPlanting:d,etoMmDay:r.etoMmDay,kc:r.kc,etcMmDay:r.etcMmDay,
-   kcStageFrom:r.kcStageFrom,kcStageTo:r.kcStageTo};
+   kcStageFrom:r.kcStageFrom,kcStageTo:r.kcStageTo,qualityFlags:r.qualityFlags};
  });
  const daily=input.rainfallRunoffIrrigation.map((d,i)=>({...d,etcMm:cropEt[i].etcMmDay}));
  const soilWater=simulateDailySoilWaterBalance(input.soil,daily);
@@ -61,6 +61,7 @@ export function calculateIrrigationWorkflow(input:IrrigationWorkflowInput):Irrig
  const source=input.source?simulateSourceAndStorage(input.source.days,input.source.storage):undefined;
  const pumping=input.pumping?calculatePumpingEnergy(input.pumping):undefined;
  const checks:string[]=[];
+ cropEt.forEach(row=>row.qualityFlags.forEach(flag=>checks.push(row.date+': '+flag)));
  if(soilWater.some(r=>r.stressed)) checks.push('Crop water stress occurs on one or more simulated days.');
  if(soilWater.some(r=>Math.abs(r.waterBalanceResidualMm)>1e-7)) checks.push('Daily soil-water balance residual exceeds numerical tolerance.');
  if('warnings' in equipment) checks.push(...equipment.warnings);
