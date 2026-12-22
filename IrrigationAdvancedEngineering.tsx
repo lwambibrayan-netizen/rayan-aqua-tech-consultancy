@@ -143,7 +143,26 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
   const blob=new Blob([irrigationWorkflowCsv(result,cropName)],{type:'text/csv;charset=utf-8'});
   const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='aquairrigation-engineering-register.csv';a.click();URL.revokeObjectURL(url);
  }
- function downloadTemplate(){
+  function sendCadNetworkToEpanet(){
+  setError('');
+  try{
+   if(!onSendCadToEpanet)throw new Error('The project CAD-to-EPANET handoff is not connected.');
+   const cadDocument=drawingData?.waterCad as WaterCadDocument|undefined;
+   if(!cadDocument||!Array.isArray(cadDocument.components)||!cadDocument.components.length)throw new Error('This project has no saved AquaCAD water-engineering components.');
+   const irrigationPipes=cadDocument.components.filter(component=>component.kind==='pipe'&&component.properties?.service==='IRRIGATION');
+   if(!irrigationPipes.length)throw new Error('No tagged AquaIrrigation pipes are saved in AquaCAD yet. Create and save irrigation pipe centrelines first.');
+   const exported=exportWaterNetworkToEpanet({...cadDocument,connections:cadDocument.connections??[]});
+   const pipeSection=exported.input.split(/\\[PIPES\\]/i)[1]?.split(/\\n\\s*\\[/)[0]??'';
+   const exportedPipeIds=new Set(pipeSection.split(/\\r?\\n/).map(line=>line.trim()).filter(line=>line&&!line.startsWith(';')).map(line=>line.split(/\\s+/)[0]));
+   const safeId=(id:string)=>id.replace(/[^A-Za-z0-9_.-]/g,'_').slice(0,31)||'N';
+   const missing=irrigationPipes.filter(pipe=>!exportedPipeIds.has(safeId(pipe.id)));
+   if(missing.length)throw new Error('AquaCAD irrigation pipe(s) '+missing.map(pipe=>pipe.properties.tag||pipe.id).join(', ')+' are not in the EPANET export. Connect both pipe ends to valid CAD junctions/nodes, confirm internal diameter and hydraulic length, then retry. No partial transfer was sent.');
+   if(!exported.input.includes('[JUNCTIONS]'))throw new Error('The CAD drawing does not contain a valid hydraulic junction network.');
+   onSendCadToEpanet(exported.input,exported.idMap);
+   setError(exported.warnings.length?'CAD → EPANET transfer opened with review warnings: '+exported.warnings.join(' '):'CAD → EPANET network transfer opened. Review the imported network and save it in AquaEPANET.');
+  }catch(e){setError(e instanceof Error?e.message:'AquaCAD network could not be transferred to EPANET.');}
+ }
+function downloadTemplate(){
   const blob=new Blob([IRRIGATION_CLIMATE_CSV_TEMPLATE],{type:'text/csv;charset=utf-8'});
   const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='aquairrigation-daily-climate-template.csv';a.click();URL.revokeObjectURL(url);
  }
@@ -328,6 +347,8 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
    {field('Design flow (optional)',cadFlow,setCadFlow,'m³/h')}{field('Design pressure (optional)',cadPressure,setCadPressure,'bar')}{field('Pressure class',cadPressureClass,setCadPressureClass,'e.g. PN16')}
   </div>
   <button className="secondary-button" disabled={!onSaveCad||!cadStartX.trim()||!cadStartY.trim()||!cadEndX.trim()||!cadEndY.trim()||!cadPressureClass.trim()||!boqPipeId.trim()||!boqPipeDesc.trim()||!boqMaterial.trim()||!boqDiameter.trim()||cadBusy} onClick={async()=>{setCadBusy(true);setError('');try{const component=buildIrrigationCadPipe({id:boqPipeId,description:boqPipeDesc,material:boqMaterial.toLowerCase().includes('hdpe')?'HDPE':boqMaterial.toLowerCase().includes('upvc')?'uPVC':boqMaterial.toLowerCase().includes('steel')?'steel':'other',nominalDiameterMm:number(boqDiameter),pressureClass:cadPressureClass,start:{x:number(cadStartX),y:number(cadStartY),...(cadStartZ===''?{}:{z:number(cadStartZ)})},end:{x:number(cadEndX),y:number(cadEndY),...(cadEndZ===''?{}:{z:number(cadEndZ)})},...(cadFlow===''?{}:{designFlowM3h:number(cadFlow)}),...(cadPressure===''?{}:{designPressureBar:number(cadPressure)})});if(!onSaveCad)throw new Error('AquaCAD project save is unavailable.');await onSaveCad(component);}catch(e){setError(e instanceof Error?e.message:'Pipe could not be sent to AquaCAD.');}finally{setCadBusy(false);}}}>{cadBusy?'Saving to AquaCAD…':'Send pipe centreline to AquaCAD'}</button>
+  <button className="primary-button" disabled={!onSendCadToEpanet||!cadPipeRuns.pipeRuns.length||cadBusy} onClick={sendCadNetworkToEpanet}>Send connected AquaCAD irrigation network to EPANET</button>
+  <p className="irrigation-caution">CAD-to-EPANET transfer includes saved connected nodes and links. Any irrigation pipe omitted because it lacks connected endpoints, internal diameter or hydraulic length blocks the transfer. After opening EPANET, review elevations, roughness, demand patterns and run a hydraulic simulation before accepting the network.</p>
   <div className="irrigation-detail-inputs">
    <label className="irrigation-field"><span>Currency</span><input value={boqCurrency} onChange={e=>setBoqCurrency(e.target.value)}/></label>
    <label className="irrigation-field"><span>Pipe run ID</span><input value={boqPipeId} onChange={e=>setBoqPipeId(e.target.value)}/></label>
