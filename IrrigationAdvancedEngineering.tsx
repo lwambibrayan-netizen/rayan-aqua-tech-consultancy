@@ -4,6 +4,7 @@ import {calculateIrrigationWorkflow,type IrrigationWorkflowResult} from './irrig
 import type {IrrigationWorkflowInput} from './irrigation-workflow';
 import {parseIrrigationClimateCsv,IRRIGATION_CLIMATE_CSV_TEMPLATE,type ImportedDailyRecord} from './irrigation-climate-import';
 import {irrigationWorkflowCsv} from './irrigation-workflow-export';
+import {calculateIrrigationBoq,type IrrigationBoqResult} from './irrigation-boq';
 
 const initial:Omit<IrrigationWorkflowInput,'crop'|'climate'|'rainfallRunoffIrrigation'>={
  plantingDate:'2026-06-01',
@@ -29,6 +30,8 @@ export default function IrrigationAdvancedEngineering({onSave}:{onSave?:(data:an
  const [sprinklerFlow,setSprinklerFlow]=useState('');const [sprinklerSpacing,setSprinklerSpacing]=useState('');const [lateralSpacing,setLateralSpacing]=useState('');const [infiltration,setInfiltration]=useState('');const [setHours,setSetHours]=useState('');
  const [pumpFlow,setPumpFlow]=useState('');const [pumpTdh,setPumpTdh]=useState('');const [pumpEff,setPumpEff]=useState('');const [motorEff,setMotorEff]=useState('');const [pumpHours,setPumpHours]=useState('');const [tariff,setTariff]=useState('');
  const [storageCapacity,setStorageCapacity]=useState('');const [initialStorage,setInitialStorage]=useState('');const [minimumStorage,setMinimumStorage]=useState('0');
+ const [boqCurrency,setBoqCurrency]=useState('KES');const [boqPipeId,setBoqPipeId]=useState('MAIN-01');const [boqPipeDesc,setBoqPipeDesc]=useState('Irrigation mainline');const [boqMaterial,setBoqMaterial]=useState('HDPE PE100');const [boqDiameter,setBoqDiameter]=useState('110');const [boqLength,setBoqLength]=useState('');const [boqRate,setBoqRate]=useState('');
+ const [trenchWidth,setTrenchWidth]=useState('0.6');const [trenchDepth,setTrenchDepth]=useState('1');const [bedding,setBedding]=useState('0.15');const [boqResult,setBoqResult]=useState<IrrigationBoqResult|null>(null);
  const canRun=useMemo(()=>{
   const common=Boolean(cropName.trim()&&region.trim()&&source.trim()&&version.trim()&&kcStart!==''&&kcEnd!=='');
   const climateReady=imported.length>0||(tmin!==''&&tmax!==''&&rh!==''&&wind!==''&&solar!==''&&ra!==''&&elevation!=='');
@@ -53,6 +56,11 @@ export default function IrrigationAdvancedEngineering({onSave}:{onSave?:(data:an
   reader.onerror=()=>setError('Unable to read the selected climate CSV file.');
   reader.readAsText(file);
  }
+ function calculateBoq(){
+  setError('');
+  try{setBoqResult(calculateIrrigationBoq({currency:boqCurrency,pipeRuns:[{id:boqPipeId,description:boqPipeDesc,material:boqMaterial,nominalDiameterMm:number(boqDiameter),lengthM:number(boqLength),...(boqRate===''?{}:{unitRate:number(boqRate)})}],trenchWidthM:number(trenchWidth),trenchDepthM:number(trenchDepth),beddingThicknessM:number(bedding),fittings:[],equipment:[]}));}
+  catch(e){setBoqResult(null);setError(e instanceof Error?e.message:'BOQ calculation failed.');}
+ }
  function run(){
   setError('');setResult(null);
   try{
@@ -76,7 +84,7 @@ export default function IrrigationAdvancedEngineering({onSave}:{onSave?:(data:an
  async function save(){
   if(!result||!onSave)return;
   setSaving(true);setError('');
-  try{await onSave({schemaVersion:2,engine:'AquaIrrigation integrated workflow',result,updatedAt:new Date().toISOString()});}
+  try{await onSave({schemaVersion:2,engine:'AquaIrrigation integrated workflow',result,boq:boqResult,updatedAt:new Date().toISOString()});}
   catch(e){setError(e instanceof Error?e.message:'Unable to save the engineering calculation.');}
   finally{setSaving(false);}
  }
@@ -120,6 +128,18 @@ export default function IrrigationAdvancedEngineering({onSave}:{onSave?:(data:an
   <div className="irrigation-detail-heading"><ShieldCheck/><div><span>WATER SOURCE & STORAGE</span><h3>Daily supply reliability (CSV source columns required)</h3></div></div>
   <div className="irrigation-detail-inputs">{field('Usable storage capacity',storageCapacity,setStorageCapacity,'m³')}{field('Initial storage',initialStorage,setInitialStorage,'m³')}{field('Minimum operating storage',minimumStorage,setMinimumStorage,'m³')}</div>
   <p className="irrigation-caution">For source simulation, include all four optional CSV columns: availableSupplyM3, environmentalReserveM3, irrigationDemandM3 and otherCommittedDemandM3. The model will not infer sustainable borehole or river yield.</p>
+  <div className="irrigation-detail-heading"><FileText/><div><span>CAD / CONSTRUCTION OUTPUT</span><h3>Irrigation pipework and civil quantity take-off</h3></div></div>
+  <div className="irrigation-detail-inputs">
+   <label className="irrigation-field"><span>Currency</span><input value={boqCurrency} onChange={e=>setBoqCurrency(e.target.value)}/></label>
+   <label className="irrigation-field"><span>Pipe run ID</span><input value={boqPipeId} onChange={e=>setBoqPipeId(e.target.value)}/></label>
+   <label className="irrigation-field"><span>Pipe description</span><input value={boqPipeDesc} onChange={e=>setBoqPipeDesc(e.target.value)}/></label>
+   <label className="irrigation-field"><span>Pipe material / class</span><input value={boqMaterial} onChange={e=>setBoqMaterial(e.target.value)}/></label>
+   {field('Nominal diameter',boqDiameter,setBoqDiameter,'mm')}{field('Measured route length',boqLength,setBoqLength,'m')}
+   {field('Unit rate (optional)',boqRate,setBoqRate,'currency/m')}{field('Trench width',trenchWidth,setTrenchWidth,'m')}
+   {field('Trench depth',trenchDepth,setTrenchDepth,'m')}{field('Bedding thickness',bedding,setBedding,'m')}
+  </div>
+  <button className="secondary-button" onClick={calculateBoq} disabled={!boqLength.trim()}>Calculate preliminary BOQ</button>
+  {boqResult&&<><div className="irrigation-detail-metrics"><div className="irrigation-result-row"><span>Pipe length</span><strong>{boqResult.totalPipeLengthM.toFixed(2)}</strong><small>m</small></div><div className="irrigation-result-row"><span>Trench excavation</span><strong>{boqResult.excavationVolumeM3.toFixed(2)}</strong><small>m³</small></div><div className="irrigation-result-row"><span>Pipe bedding</span><strong>{boqResult.beddingVolumeM3.toFixed(2)}</strong><small>m³</small></div><div className="irrigation-result-row"><span>Backfill</span><strong>{boqResult.backfillVolumeM3.toFixed(2)}</strong><small>m³</small></div>{boqResult.subtotal!==undefined&&<div className="irrigation-result-row"><span>Priced subtotal</span><strong>{boqResult.subtotal.toFixed(2)}</strong><small>{boqResult.currency}</small></div>}</div><p className="irrigation-caution">{boqResult.warnings[0]}</p></>}
   <div className="irrigation-detail-heading"><Activity/><div><span>PUMP & ENERGY</span><h3>Operating duty and energy estimate (optional)</h3></div></div>
   <div className="irrigation-detail-inputs">
    {field('Pump flow',pumpFlow,setPumpFlow,'m³/h')}{field('Total dynamic head',pumpTdh,setPumpTdh,'m')}
