@@ -153,7 +153,7 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
   <p className="irrigation-caution">This input screen currently evaluates one dated daily record. Enter source-backed crop data and weather observations. It is not a seasonal forecast or a substitute for a complete weather series.</p>
   <div className="irrigation-detail-heading"><MapPin/><div><span>GIS FIELD / BLOCK AREA</span><h3>Measured irrigated area</h3></div></div>
   <div className="irrigation-detail-inputs">
-   {field('Irrigated area',fieldAreaHa,setFieldAreaHa,'ha')}
+   {field('Irrigated area',fieldAreaHa,v=>{setFieldAreaHa(v);setFieldAreaBasis('User-adjusted measured area; provide the survey or measurement reference.');},'ha')}
    <label className="irrigation-field"><span>Use a saved AquaGIS field polygon</span><select defaultValue="" onChange={e=>{const selected=gisFieldMeasurements.measurements.find(x=>String(x.id)===e.target.value);if(selected){setFieldAreaHa(String(selected.measurement.areaHa));setFieldAreaBasis('AquaGIS feature '+String(selected.id)+' — '+selected.name+' (WGS84 boundary measurement)');}}}><option value="">Select a measured polygon</option>{gisFieldMeasurements.measurements.map(item=><option key={String(item.id)} value={String(item.id)}>{item.name} · {item.measurement.areaHa.toFixed(3)} ha</option>)}</select></label>
    <label className="irrigation-field"><span>Area source / boundary reference</span><input value={fieldAreaBasis} onChange={e=>setFieldAreaBasis(e.target.value)} placeholder="GIS feature, survey drawing or field measurement"/></label>
   </div>
