@@ -115,7 +115,7 @@ describe('integrated AquaIrrigation workflow',()=>{
    {day:'2026-06-03',availableSupplyM3:100,environmentalReserveM3:10,irrigationDemandM3:20},
   ],storage:{usableCapacityM3:100,initialStorageM3:50}};
   const sourceEvidence={sourceName:'Test borehole',assessmentReference:'Pumping test PT-01',assessmentDate:'2026-05-01',status:'provisional' as const};
-  expect(()=>calculateIrrigationWorkflow({...base,source,sourceEvidence})).toThrow(/source-allocation dates must match/);
+  expect(()=>calculateIrrigationWorkflow({...base,source,sourceEvidence})).toThrow(/Source-allocation dates must match/);
   expect(()=>calculateIrrigationWorkflow({...base,source:{...source,days:source.days.slice(0,1)},sourceEvidence})).toThrow(/cover exactly the same dates/);
  });
  it('rejects dates before planting and incomplete equipment basis',()=>{
