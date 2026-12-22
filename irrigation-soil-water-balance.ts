@@ -54,8 +54,13 @@ export function validateSoilWaterBalanceConfig(config: SoilWaterBalanceConfig): 
     issues.push({ field: 'allowableDepletionFraction', message: 'Allowable depletion fraction must be greater than zero and no more than one.' });
   if (!finite(config.applicationEfficiencyFraction) || config.applicationEfficiencyFraction <= 0 || config.applicationEfficiencyFraction > 1)
     issues.push({ field: 'applicationEfficiencyFraction', message: 'Application efficiency must be greater than zero and no more than one.' });
-  if (config.initialDepletionMm !== undefined && (!finite(config.initialDepletionMm) || config.initialDepletionMm < 0))
-    issues.push({ field: 'initialDepletionMm', message: 'Initial depletion must be a finite non-negative depth.' });
+  if (config.initialDepletionMm === undefined || !finite(config.initialDepletionMm) || config.initialDepletionMm < 0)
+    issues.push({ field: 'initialDepletionMm', message: 'Initial root-zone depletion must be explicitly supplied as a finite non-negative depth.' });
+  if (finite(config.fieldCapacityPct) && finite(config.wiltingPointPct) && finite(config.rootDepthM) &&
+      config.fieldCapacityPct > config.wiltingPointPct && config.rootDepthM > 0 &&
+      finite(config.initialDepletionMm ?? NaN) &&
+      config.initialDepletionMm! > (config.fieldCapacityPct-config.wiltingPointPct)/100*1000*config.rootDepthM)
+    issues.push({ field: 'initialDepletionMm', message: 'Initial depletion cannot exceed total available root-zone water.' });
   return issues;
 }
 
