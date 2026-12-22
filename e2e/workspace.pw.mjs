@@ -2422,3 +2422,107 @@ test('AquaIrrigation crop selection updates crop coefficient, calculated ETc and
   await expect(kcInput).toHaveValue('1.1');
   await expect(cropSelect).toHaveValue('Bean — dry');
 });
+
+
+test('M6 field calibration matches CSV observations and runs solver-backed parameter candidates', async ({ page }) => {
+  test.setTimeout(240_000);
+  await prepareWorkspace(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: /Projects/ }).first().click();
+  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
+  await page.getByRole('button', { name: /Engineering tools/ }).click();
+
+  const inp = [
+    '[TITLE]', 'M6 field calibration browser model',
+    '[JUNCTIONS]', 'J1 0 10',
+    '[RESERVOIRS]', 'R1 100',
+    '[PIPES]', 'P1 R1 J1 1000 150 130 0 OPEN',
+    '[OPTIONS]', 'UNITS LPS', 'HEADLOSS H-W',
+    '[TIMES]', 'DURATION 1:00', 'HYDRAULIC TIMESTEP 1:00', 'REPORT TIMESTEP 1:00',
+    '[END]', ''
+  ].join('\\n');
+  await page.locator('input[type="file"][accept*=".inp"]').setInputFiles({
+    name: 'm6-field-calibration.inp', mimeType: 'text/plain', buffer: Buffer.from(inp)
+  });
+
+  const epanet = page.locator('.ra-epanet-workspace');
+  await epanet.getByRole('tab', { name: 'Home' }).click();
+  await epanet.getByRole('button', { name: 'Run', exact: true }).click();
+  await expect(epanet.locator('[data-epanet-region="results"]')).toHaveCount(1, { timeout: 90_000 });
+  await epanet.getByRole('tab', { name: 'Calibration' }).click();
+  await epanet.getByRole('button', { name: 'Field calibration' }).click();
+
+  const advanced = epanet.locator('[data-epanet-region="advanced-engineering"]').first();
+  await expect(advanced).toBeVisible();
+  await advanced.locator('input[type="file"]').setInputFiles({
+    name: 'field-observations.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('timestamp,element_id,metric,value,unit\\n2026-01-01T00:00:00+03:00,J1,pressureM,30,m\\n')
+  });
+  await expect(advanced).toContainText('Imported 1 observation(s)');
+  await advanced.getByLabel('Simulation start date and time').fill('2026-01-01T00:00');
+  await advanced.getByRole('button', { name: 'Compare field observations with EPANET' }).click();
+  await expect(advanced).toContainText('Matched 1', { timeout: 30_000 });
+  await expect(advanced).toContainText('RMSE');
+
+  await advanced.getByLabel('Candidate multipliers').fill('0.8,1,1.2');
+  await advanced.getByRole('button', { name: 'Run EPANET calibration sweep' }).click();
+  await expect(advanced).toContainText('Recommended multiplier:', { timeout: 120_000 });
+  await expect(advanced).toContainText('EPANET', { timeout: 30_000 });
+  await expect(advanced).toContainText('RMSE');
+});
+
+test('M8 acceptance reporting distinguishes incomplete evidence and saves a traceable twelve-gate report', async ({ page }) => {
+  test.setTimeout(180_000);
+  const workspace = await prepareWorkspace(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: /Projects/ }).first().click();
+  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
+  await page.getByRole('button', { name: /Engineering tools/ }).click();
+
+  const inp = [
+    '[TITLE]', 'M8 acceptance report browser model',
+    '[JUNCTIONS]', 'J1 0 10',
+    '[RESERVOIRS]', 'R1 100',
+    '[PIPES]', 'P1 R1 J1 1000 150 130 0 OPEN',
+    '[OPTIONS]', 'UNITS LPS', 'HEADLOSS H-W',
+    '[TIMES]', 'DURATION 1:00', 'HYDRAULIC TIMESTEP 1:00', 'REPORT TIMESTEP 1:00',
+    '[END]', ''
+  ].join('\\n');
+  await page.locator('input[type="file"][accept*=".inp"]').setInputFiles({
+    name: 'm8-acceptance-report.inp', mimeType: 'text/plain', buffer: Buffer.from(inp)
+  });
+
+  const epanet = page.locator('.ra-epanet-workspace');
+  await epanet.getByRole('tab', { name: 'Home' }).click();
+  await epanet.getByRole('button', { name: 'Run', exact: true }).click();
+  await expect(epanet.locator('[data-epanet-region="results"]')).toHaveCount(1, { timeout: 90_000 });
+
+  const report = epanet.locator('[data-epanet-region="acceptance-report"]');
+  await expect(report).toBeVisible();
+  await report.getByRole('button', { name: 'Insert all required gates as NOT RUN' }).click();
+  await report.getByRole('button', { name: 'Validate and build report' }).click();
+  await expect(report).toContainText('Acceptance status: INCOMPLETE');
+  await expect(report).toContainText('Missing passed gates: 12');
+
+  const categories = [
+    'hydraulic_reference', 'network_validation', 'hydraulic_compliance', 'water_quality',
+    'pump_optimisation', 'field_calibration', 'gis_cad_alignment', 'inp_roundtrip',
+    'browser_acceptance', 'mobile_acceptance', 'account_isolation', 'performance'
+  ];
+  const evidence = categories.map((category, index) => ({
+    id: 'browser-gate-' + (index + 1),
+    category,
+    title: category + ' verification',
+    status: 'passed',
+    source: 'Playwright acceptance evidence fixture',
+    recordedAt: '2026-12-23T00:00:00.000Z',
+    details: 'Synthetic evidence used to verify report assembly and persistence only.'
+  }));
+  await report.locator('textarea').fill(JSON.stringify(evidence, null, 2));
+  await report.getByRole('button', { name: 'Validate and build report' }).click();
+  await expect(report).toContainText('Acceptance status: PASS');
+  await expect(report).toContainText('Passed: 12 · Failed: 0 · Not run: 0');
+  await expect(report).toContainText('Engineering sign-off remains required.');
+  await expect.poll(() => workspace.getSavedDocument('hydraulic')?.network?.acceptanceReport?.status, { timeout: 30_000 }).toBe('PASS');
+});
