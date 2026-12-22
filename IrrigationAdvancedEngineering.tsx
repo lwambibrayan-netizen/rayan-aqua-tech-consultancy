@@ -32,6 +32,10 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
  const [sprinklerFlow,setSprinklerFlow]=useState('');const [sprinklerSpacing,setSprinklerSpacing]=useState('');const [lateralSpacing,setLateralSpacing]=useState('');const [infiltration,setInfiltration]=useState('');const [setHours,setSetHours]=useState('');
  const [pumpFlow,setPumpFlow]=useState('');const [pumpTdh,setPumpTdh]=useState('');const [pumpEff,setPumpEff]=useState('');const [motorEff,setMotorEff]=useState('');const [pumpHours,setPumpHours]=useState('');const [tariff,setTariff]=useState('');
  const [storageCapacity,setStorageCapacity]=useState('');const [initialStorage,setInitialStorage]=useState('');const [minimumStorage,setMinimumStorage]=useState('0');
+ const [wqSampleDate,setWqSampleDate]=useState('');const [wqSource,setWqSource]=useState('');const [wqLab,setWqLab]=useState('');const [wqReport,setWqReport]=useState('');
+ const [wqPh,setWqPh]=useState('');const [wqEc,setWqEc]=useState('');const [wqTss,setWqTss]=useState('');const [wqIron,setWqIron]=useState('');const [wqManganese,setWqManganese]=useState('');const [wqBicarbonate,setWqBicarbonate]=useState('');const [wqHardness,setWqHardness]=useState('');
+ const [wqPhMin,setWqPhMin]=useState('');const [wqPhMax,setWqPhMax]=useState('');const [wqEcMax,setWqEcMax]=useState('');const [wqTssMax,setWqTssMax]=useState('');const [wqIronMax,setWqIronMax]=useState('');const [wqManganeseMax,setWqManganeseMax]=useState('');const [wqBicarbonateMax,setWqBicarbonateMax]=useState('');const [wqHardnessMax,setWqHardnessMax]=useState('');
+ const [filterFlow,setFilterFlow]=useState('');const [filterLoading,setFilterLoading]=useState('');const [filterArea,setFilterArea]=useState('');const [emitterPassage,setEmitterPassage]=useState('');const [filterRating,setFilterRating]=useState('');const [filterRatio,setFilterRatio]=useState('');
  const [boqCurrency,setBoqCurrency]=useState('KES');const [boqPipeId,setBoqPipeId]=useState('MAIN-01');const [boqPipeDesc,setBoqPipeDesc]=useState('Irrigation mainline');const [boqMaterial,setBoqMaterial]=useState('HDPE PE100');const [boqDiameter,setBoqDiameter]=useState('110');const [boqLength,setBoqLength]=useState('');const [boqRate,setBoqRate]=useState('');
  const [trenchWidth,setTrenchWidth]=useState('0.6');const [trenchDepth,setTrenchDepth]=useState('1');const [bedding,setBedding]=useState('0.15');const [boqResult,setBoqResult]=useState<IrrigationBoqResult|null>(null);
  const [cadPressureClass,setCadPressureClass]=useState('PN16');const [cadStartX,setCadStartX]=useState('0');const [cadStartY,setCadStartY]=useState('0');const [cadEndX,setCadEndX]=useState('');const [cadEndY,setCadEndY]=useState('');const [cadStartZ,setCadStartZ]=useState('');const [cadEndZ,setCadEndZ]=useState('');const [cadFlow,setCadFlow]=useState('');const [cadPressure,setCadPressure]=useState('');const [cadBusy,setCadBusy]=useState(false);
@@ -49,6 +53,12 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
    if(input.equipment.method==='sprinkler'){setEquipmentMethod('sprinkler');const d=input.equipment.input;setSprinklerFlow(String(d.sprinklerFlowM3h));setSprinklerSpacing(String(d.sprinklerSpacingAlongM));setLateralSpacing(String(d.lateralSpacingM));setInfiltration(String(d.soilInfiltrationRateMmHour));setSetHours(String(d.operatingHoursPerSet));}
    if(input.pumping){setPumpFlow(String(input.pumping.flowM3h));setPumpTdh(String(input.pumping.totalDynamicHeadM));setPumpEff(String(input.pumping.pumpEfficiencyPct));setMotorEff(String(input.pumping.motorEfficiencyPct));setPumpHours(String(input.pumping.operatingHoursPerDay));}
    if(input.source){setStorageCapacity(String(input.source.storage.usableCapacityM3));setInitialStorage(String(input.source.storage.initialStorageM3));setMinimumStorage(String(input.source.storage.minimumOperatingStorageM3??0));}
+   if(input.waterQuality){const q=input.waterQuality;const s=q.sample,k=q.criteria,f=q.filtration;
+    setWqSampleDate(s.sampleDate);setWqSource(s.sourceDescription);setWqLab(s.laboratory);setWqReport(s.reportReference);
+    setWqPh(String(s.pH));setWqEc(String(s.electricalConductivityDsM));setWqTss(String(s.totalSuspendedSolidsMgL));setWqIron(String(s.ironMgL));setWqManganese(String(s.manganeseMgL));setWqBicarbonate(String(s.bicarbonateMgL));setWqHardness(String(s.hardnessMgLAsCaCO3));
+    setWqPhMin(String(k.pHMinimum));setWqPhMax(String(k.pHMaximum));setWqEcMax(String(k.electricalConductivityMaximumDsM));setWqTssMax(String(k.totalSuspendedSolidsMaximumMgL));setWqIronMax(String(k.ironMaximumMgL));setWqManganeseMax(String(k.manganeseMaximumMgL));setWqBicarbonateMax(String(k.bicarbonateMaximumMgL));setWqHardnessMax(String(k.hardnessMaximumMgLAsCaCO3));
+    setFilterFlow(String(f.designFlowM3h));setFilterLoading(String(f.allowableFiltrationRateM3hM2));setFilterArea(String(f.providedFilterAreaM2));setEmitterPassage(String(f.emitterPassageMicron));setFilterRating(String(f.filterRatingMicron));setFilterRatio(String(f.maximumFilterToPassageRatio));
+   }
   }
   }if(initialBoq?.result)setBoqResult(initialBoq.result);
  },[initialData,initialBoq]);
@@ -100,6 +110,15 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
     climate:imported.length?imported.map(r=>r.climate):[{date,tminC:number(tmin),tmaxC:number(tmax),relativeHumidityMeanPct:number(rh),windSpeed2mMs:number(wind),solarRadiationMjM2Day:number(solar),extraterrestrialRadiationMjM2Day:number(ra),elevationM:number(elevation)}],
     rainfallRunoffIrrigation:imported.length?imported.map(r=>r.water):[{day:date,rainfallMm:number(rain),runoffMm:number(runoff),irrigationGrossMm:number(irrigation)}],
     ...(pumpFlow!==''&&pumpTdh!==''&&pumpEff!==''&&motorEff!==''&&pumpHours!==''?{pumping:{flowM3h:number(pumpFlow),totalDynamicHeadM:number(pumpTdh),pumpEfficiencyPct:number(pumpEff),motorEfficiencyPct:number(motorEff),operatingHoursPerDay:number(pumpHours),...(tariff===''?{}:{energyTariffPerKwh:number(tariff)})}}:{})};
+   const qualityValues=[wqSampleDate,wqSource,wqLab,wqReport,wqPh,wqEc,wqTss,wqIron,wqManganese,wqBicarbonate,wqHardness,wqPhMin,wqPhMax,wqEcMax,wqTssMax,wqIronMax,wqManganeseMax,wqBicarbonateMax,wqHardnessMax,filterFlow,filterLoading,filterArea,emitterPassage,filterRating,filterRatio];
+   if(qualityValues.some(v=>v.trim()!=='')){
+    if(qualityValues.some(v=>v.trim()===''))throw new Error('Complete all water-quality sample, project criteria and filtration fields, or leave the entire water-quality section blank.');
+    input.waterQuality={
+     sample:{sampleDate:wqSampleDate,sourceDescription:wqSource,laboratory:wqLab,reportReference:wqReport,pH:number(wqPh),electricalConductivityDsM:number(wqEc),totalSuspendedSolidsMgL:number(wqTss),ironMgL:number(wqIron),manganeseMgL:number(wqManganese),bicarbonateMgL:number(wqBicarbonate),hardnessMgLAsCaCO3:number(wqHardness)},
+     criteria:{pHMinimum:number(wqPhMin),pHMaximum:number(wqPhMax),electricalConductivityMaximumDsM:number(wqEcMax),totalSuspendedSolidsMaximumMgL:number(wqTssMax),ironMaximumMgL:number(wqIronMax),manganeseMaximumMgL:number(wqManganeseMax),bicarbonateMaximumMgL:number(wqBicarbonateMax),hardnessMaximumMgLAsCaCO3:number(wqHardnessMax)},
+     filtration:{designFlowM3h:number(filterFlow),allowableFiltrationRateM3hM2:number(filterLoading),providedFilterAreaM2:number(filterArea),emitterPassageMicron:number(emitterPassage),filterRatingMicron:number(filterRating),maximumFilterToPassageRatio:number(filterRatio)}
+    };
+   }
    if(imported.some(r=>r.source)){
     if(!imported.every(r=>r.source)&&imported.some(r=>r.source))throw new Error('Source data must be supplied for every imported day.');
     if(storageCapacity===''||initialStorage==='')throw new Error('Enter usable storage capacity and initial storage for source reliability simulation.');
@@ -181,6 +200,23 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
    {field('Pump efficiency',pumpEff,setPumpEff,'%')}{field('Motor efficiency',motorEff,setMotorEff,'%')}
    {field('Operating hours per day',pumpHours,setPumpHours,'h')}{field('Energy tariff',tariff,setTariff,'currency/kWh')}
   </div>
+  <div className="irrigation-detail-heading"><ShieldCheck/><div><span>WATER QUALITY & FILTRATION</span><h3>Laboratory sample and project-specific acceptance criteria</h3></div></div>
+  <p className="irrigation-caution">Optional. Enter a traceable laboratory report and the limits adopted by this project. The tool does not assume universal irrigation-water limits or prescribe chemical treatment.</p>
+  <div className="irrigation-detail-inputs">
+   <label className="irrigation-field"><span>Sample date</span><input type="date" value={wqSampleDate} onChange={e=>setWqSampleDate(e.target.value)}/></label>
+   <label className="irrigation-field"><span>Water source description</span><input value={wqSource} onChange={e=>setWqSource(e.target.value)} placeholder="Borehole / river / reservoir"/></label>
+   <label className="irrigation-field"><span>Laboratory</span><input value={wqLab} onChange={e=>setWqLab(e.target.value)}/></label>
+   <label className="irrigation-field"><span>Laboratory report reference</span><input value={wqReport} onChange={e=>setWqReport(e.target.value)}/></label>
+   {field('Measured pH',wqPh,setWqPh,'—')}{field('EC',wqEc,setWqEc,'dS/m')}{field('Total suspended solids',wqTss,setWqTss,'mg/L')}{field('Iron',wqIron,setWqIron,'mg/L')}{field('Manganese',wqManganese,setWqManganese,'mg/L')}{field('Bicarbonate',wqBicarbonate,setWqBicarbonate,'mg/L')}{field('Hardness as CaCO₃',wqHardness,setWqHardness,'mg/L')}
+  </div>
+  <p className="irrigation-caution">Project acceptance criteria — these are design inputs, not built-in regulatory limits.</p>
+  <div className="irrigation-detail-inputs">
+   {field('Minimum pH',wqPhMin,setWqPhMin,'—')}{field('Maximum pH',wqPhMax,setWqPhMax,'—')}{field('Maximum EC',wqEcMax,setWqEcMax,'dS/m')}{field('Maximum TSS',wqTssMax,setWqTssMax,'mg/L')}{field('Maximum iron',wqIronMax,setWqIronMax,'mg/L')}{field('Maximum manganese',wqManganeseMax,setWqManganeseMax,'mg/L')}{field('Maximum bicarbonate',wqBicarbonateMax,setWqBicarbonateMax,'mg/L')}{field('Maximum hardness as CaCO₃',wqHardnessMax,setWqHardnessMax,'mg/L')}
+  </div>
+  <p className="irrigation-caution">Filtration sizing — provide manufacturer/project loading rate, installed area and emitter passage criteria.</p>
+  <div className="irrigation-detail-inputs">
+   {field('Design filtration flow',filterFlow,setFilterFlow,'m³/h')}{field('Allowable filtration loading',filterLoading,setFilterLoading,'m³/h/m²')}{field('Installed filter area',filterArea,setFilterArea,'m²')}{field('Emitter passage',emitterPassage,setEmitterPassage,'micron')}{field('Filter rating',filterRating,setFilterRating,'micron')}{field('Maximum filter/passage ratio',filterRatio,setFilterRatio,'—')}
+  </div>
   <div className="irrigation-detail-heading"><ShieldCheck/><div><span>SOIL & DAILY WATER INPUTS</span><h3>Root-zone balance</h3></div></div>
   <div className="irrigation-detail-inputs">
    {field('Field capacity',fc,setFc,'% vol')}{field('Wilting point',wp,setWp,'% vol')}
@@ -197,6 +233,7 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
     {'grossApplicationRateMmHour' in result.equipment&&<><div className="irrigation-result-row"><span>Sprinkler gross application rate</span><strong>{result.equipment.grossApplicationRateMmHour.toFixed(2)}</strong><small>mm/h</small></div><div className="irrigation-result-row"><span>Net depth per set</span><strong>{result.equipment.netDepthPerSetMm.toFixed(2)}</strong><small>mm</small></div></>}
     {result.source&&<><div className="irrigation-result-row"><span>Source reliability</span><strong>{result.source.irrigationReliabilityPct.toFixed(1)}</strong><small>%</small></div><div className="irrigation-result-row"><span>Unmet irrigation demand</span><strong>{result.source.totalDeficitM3.toFixed(2)}</strong><small>m³</small></div></>}
     {result.pumping&&<><div className="irrigation-result-row"><span>Electrical pump input</span><strong>{result.pumping.electricalInputKw.toFixed(2)}</strong><small>kW</small></div><div className="irrigation-result-row"><span>Daily energy</span><strong>{result.pumping.dailyEnergyKwh.toFixed(2)}</strong><small>kWh/day</small></div></>}
+    {result.waterQuality&&<><div className="irrigation-result-row"><span>Water-quality criteria</span><strong>{result.waterQuality.withinProjectCriteria?'Pass':'Review'}</strong><small>{result.waterQuality.exceedances.length} exceedance(s)</small></div><div className="irrigation-result-row"><span>Required filter area</span><strong>{result.waterQuality.requiredFilterAreaM2.toFixed(3)}</strong><small>m²</small></div><div className="irrigation-result-row"><span>Installed filter area</span><strong>{result.waterQuality.providedFilterAreaM2.toFixed(3)}</strong><small>{result.waterQuality.filtrationCapacityPass?'Capacity pass':'Insufficient'}</small></div></>}
     <div className="irrigation-result-row"><span>Reference ETo (first day)</span><strong>{result.cropEt[0].etoMmDay.toFixed(2)}</strong><small>mm/day</small></div>
     <div className="irrigation-result-row"><span>Crop coefficient</span><strong>{result.cropEt[0].kc.toFixed(3)}</strong><small>Kc</small></div>
     <div className="irrigation-result-row"><span>Crop ET</span><strong>{result.cropEt[0].etcMmDay.toFixed(2)}</strong><small>mm/day</small></div>
