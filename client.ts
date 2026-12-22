@@ -128,8 +128,16 @@ export const auth = {
       if (offline) return offline;
       throw new Error('Authentication is not configured. Set the Supabase public URL and anon key.');
     }
+    if (isDesktopRuntime() && !navigator.onLine) {
+      const offline = await readOfflineIdentity();
+      if (offline) return offline;
+    }
     try {
-      const { data, error } = await supabase.auth.getUser();
+      const onlineUserRequest = supabase.auth.getUser();
+      const timeout = isDesktopRuntime()
+        ? new Promise<never>((_, reject) => setTimeout(() => reject(Object.assign(new Error('The online identity check timed out.'), { name: 'AuthRetryableFetchError' })), 5000))
+        : new Promise<never>(() => undefined);
+      const { data, error } = await Promise.race([onlineUserRequest, timeout]);
       if (!error || error.name === 'AuthSessionMissingError') {
         const user = asWorkspaceUser(data.user);
         if (user) {
