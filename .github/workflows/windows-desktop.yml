@@ -9,7 +9,6 @@ on:
         type: choice
         options:
           - preview
-          - stable
         default: preview
   push:
     branches:
