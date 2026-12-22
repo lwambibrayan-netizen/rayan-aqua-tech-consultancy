@@ -83,7 +83,7 @@ export async function handleLocalWorkspaceRequest<T>(
   path: string,
   body?: unknown,
 ): Promise<{ data: T }> {
-  const normalized = path.split('?')[0].replace(/\\/$/, '');
+  const normalized = path.split('?')[0].replace(/\/$/, '');
   const projectCollection = normalized === '/api/projects';
   if (projectCollection && method === 'GET') {
     const projects = await readLocalRecord<LocalProject[]>(keyFor(userId, 'projects', 'all')) ?? [];
@@ -110,7 +110,7 @@ export async function handleLocalWorkspaceRequest<T>(
     return { data: { project } as T };
   }
 
-  const projectMatch = normalized.match(/^\\/api\\/projects\\/([^/]+)(?:\\/(.*))?$/);
+  const projectMatch = normalized.match(/^\/api\/projects\/([^/]+)(?:\/(.*))?$/);
   if (projectMatch) {
     const [, projectId, suffix = ''] = projectMatch;
     const projectsKey = keyFor(userId, 'projects', 'all');
@@ -130,7 +130,7 @@ export async function handleLocalWorkspaceRequest<T>(
       return { data: { success: true } as T };
     }
 
-    const docsMatch = suffix.match(/^docs\\/([^/]+)$/);
+    const docsMatch = suffix.match(/^docs\/([^/]+)$/);
     if (docsMatch && method === 'GET') {
       const doc = await readLocalRecord<{ data: unknown; version: number }>(keyFor(userId, `doc:${projectId}`, docsMatch[1]));
       return { data: { document: doc } as T };
@@ -160,7 +160,7 @@ export async function handleLocalWorkspaceRequest<T>(
 }
 
 export async function cacheCloudWorkspaceResponse(userId: string, method: string, path: string, data: unknown): Promise<void> {
-  const normalized = path.split('?')[0].replace(/\\/$/, '');
+  const normalized = path.split('?')[0].replace(/\/$/, '');
   const projectsKey = keyFor(userId, 'projects', 'all');
   if (normalized === '/api/projects') {
     const current = await readLocalRecord<LocalProject[]>(projectsKey) ?? [];
@@ -172,7 +172,7 @@ export async function cacheCloudWorkspaceResponse(userId: string, method: string
     }
     return;
   }
-  const match = normalized.match(/^\\/api\\/projects\\/([^/]+)(?:\\/(.*))?$/);
+  const match = normalized.match(/^\/api\/projects\/([^/]+)(?:\/(.*))?$/);
   if (!match) return;
   const [, rawProjectId, suffix = ''] = match;
   const projectId = decodeURIComponent(rawProjectId);
@@ -190,7 +190,7 @@ export async function cacheCloudWorkspaceResponse(userId: string, method: string
     await writeLocalRecord(keyFor(userId, `gis-drafts:${projectId}`, 'all'), (data as { drafts: unknown[] }).drafts);
     return;
   }
-  const docMatch = suffix.match(/^docs\\/([^/]+)$/);
+  const docMatch = suffix.match(/^docs\/([^/]+)$/);
   if (docMatch && (method === 'GET' || method === 'POST') && data && typeof data === 'object') {
     const document = (data as { document?: { data: unknown; version: number } | null }).document;
     if (document) await writeLocalRecord(keyFor(userId, `doc:${projectId}`, docMatch[1]), document);
