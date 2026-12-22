@@ -51,16 +51,25 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           BUILD_RUN_ID: ${{ inputs.build_run_id }}
-          VERSION: ${{ steps.source.outputs.version }}
+          VERSION: ${{ inputs.version }}
           RELEASE_NOTES_INPUT: ${{ inputs.release_notes }}
           UPDATE_PUBLIC_KEY: ${{ vars.RAYANAQUA_UPDATE_PUBLIC_KEY }}
           UPDATE_KEY_ID: ${{ vars.RAYANAQUA_UPDATE_KEY_ID }}
           RAYANAQUA_UPDATE_PRIVATE_KEY: ${{ secrets.RAYANAQUA_UPDATE_PRIVATE_KEY }}
         run: |
+          if ($env:GITHUB_EVENT_NAME -eq "push") {
+            $request = Get-Content "desktop/release/publish-preview.json" -Raw | ConvertFrom-Json
+            $env:BUILD_RUN_ID = [string]$request.buildRunId
+            $env:VERSION = [string]$request.version
+            $env:RELEASE_NOTES_INPUT = [string]$request.releaseNotes
+          }
           if ($env:VERSION -notmatch '^\d+\.\d+\.\d+$') { throw "Version must use numeric semantic version format, for example 0.1.1." }
+          if ([string]::IsNullOrWhiteSpace($env:BUILD_RUN_ID) -or [string]::IsNullOrWhiteSpace($env:RELEASE_NOTES_INPUT)) {
+            throw "A successful build run ID, version and release notes are required."
+          }
           if ([string]::IsNullOrWhiteSpace($env:UPDATE_PUBLIC_KEY) -or
               [string]::IsNullOrWhiteSpace($env:UPDATE_KEY_ID) -or
-              [string]::IsNullOrWhiteSpace($env:UPDATE_PRIVATE_KEY)) {
+              [string]::IsNullOrWhiteSpace($env:RAYANAQUA_UPDATE_PRIVATE_KEY)) {
             throw "The Ed25519 public key, key ID and private-key secret must be configured before publishing."
           }
           $run = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:BUILD_RUN_ID" | ConvertFrom-Json
@@ -89,13 +98,15 @@ jobs:
         id: package
         shell: pwsh
         env:
-          VERSION: ${{ inputs.version }}
+          VERSION: ${{ steps.source.outputs.version }}
           UPDATE_PUBLIC_KEY: ${{ vars.RAYANAQUA_UPDATE_PUBLIC_KEY }}
           UPDATE_KEY_ID: ${{ vars.RAYANAQUA_UPDATE_KEY_ID }}
           EXPECTED_COMMIT: ${{ steps.source.outputs.head_sha }}
         run: |
           $zip = Get-ChildItem "artifacts" -Filter "RayanAqua-Windows-x64.zip" -File | Select-Object -First 1
           if (-not $zip) { throw "The selected build artifact does not contain RayanAqua-Windows-x64.zip." }
+          $size = (Get-Item $zip.FullName).Length
+          if ($size -le 0 -or $size -gt 2000000000) { throw "The package size is outside the supported GitHub release/update limit." }
           $expanded = Join-Path $env:RUNNER_TEMP "rayanaqua-preview-package"
           Expand-Archive -Path $zip.FullName -DestinationPath $expanded -Force
           $metadataPath = Join-Path $expanded "build-metadata.json"
@@ -116,11 +127,13 @@ jobs:
           if (-not (Test-Path (Join-Path $expanded "rayanaqua-desktop.exe")) -or
               -not (Test-Path (Join-Path $expanded "gis-runtime\python.exe")) -or
               -not (Test-Path (Join-Path $expanded "gis-runtime\app.py")) -or
-              -not (Test-Path (Join-Path $expanded "install.ps1"))) {
-            throw "The selected package is missing required offline application or GIS runtime files."
+              -not (Test-Path (Join-Path $expanded "install.ps1")) -or
+              -not (Test-Path (Join-Path $expanded "watch-update.ps1")) -or
+              -not (Test-Path (Join-Path $expanded "build-metadata.json")) -or
+              -not (Test-Path (Join-Path $expanded "MicrosoftEdgeWebView2RuntimeInstallerX64.exe"))) {
+            throw "The selected package is missing required offline application, GIS runtime, WebView2 or watchdog files."
           }
           $digest = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-          $size = (Get-Item $zip.FullName).Length
           "zip_path=$($zip.FullName)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "sha256=$digest" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "size=$size" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
@@ -128,7 +141,7 @@ jobs:
       - name: Create and sign immutable preview release payload
         shell: pwsh
         env:
-          VERSION: ${{ inputs.version }}
+          VERSION: ${{ steps.source.outputs.version }}
           RELEASE_NOTES_B64: ${{ steps.source.outputs.release_notes_b64 }}
           COMMIT_SHA: ${{ steps.source.outputs.head_sha }}
           ARTIFACT_SHA256: ${{ steps.package.outputs.sha256 }}
@@ -162,8 +175,8 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ inputs.version }}
-          RELEASE_NOTES: ${{ inputs.release_notes }}
+          VERSION: ${{ steps.source.outputs.version }}
+          RELEASE_NOTES_B64: ${{ steps.source.outputs.release_notes_b64 }}
           ZIP_PATH: ${{ steps.package.outputs.zip_path }}
           COMMIT_SHA: ${{ steps.source.outputs.head_sha }}
         run: |
@@ -175,7 +188,7 @@ jobs:
       - name: Publish signed preview manifest to the development branch
         shell: pwsh
         env:
-          VERSION: ${{ inputs.version }}
+          VERSION: ${{ steps.source.outputs.version }}
         run: |
           Copy-Item "desktop/release/signed-preview-envelope.json" "desktop/release/latest-windows-x64.json" -Force
           Remove-Item "desktop/release/preview-payload.json" -Force
