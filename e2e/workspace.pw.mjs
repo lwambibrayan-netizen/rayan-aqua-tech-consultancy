@@ -2500,6 +2500,12 @@ test('M8 acceptance reporting distinguishes incomplete evidence and saves a trac
 
   const report = epanet.locator('[data-epanet-region="acceptance-report"]');
   await expect(report).toBeVisible();
+  await report.getByLabel('Project ID').fill('E2E-M8');
+  await report.getByLabel('Project name').fill('M8 acceptance browser project');
+  await report.getByLabel('Model version').fill('test-model-v1');
+  await report.getByLabel('Model fingerprint / checksum').fill('sha256:e2e-fixture');
+  await report.getByLabel('Source commit SHA').fill('abcdef1234567890');
+  await report.getByLabel('EPANET engine version').fill('OWA-EPANET 2.2');
   await report.getByRole('button', { name: 'Insert all required gates as NOT RUN' }).click();
   await report.getByRole('button', { name: 'Validate and build report' }).click();
   await expect(report).toContainText('Acceptance status: INCOMPLETE');
