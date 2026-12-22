@@ -20,6 +20,22 @@ describe('integrated AquaIrrigation workflow',()=>{
  it('rejects mismatched daily climate and water-balance series',()=>{
   expect(()=>calculateIrrigationWorkflow({...base,rainfallRunoffIrrigation:[]})).toThrow(/matching lengths/);
  });
+ it('rejects missing calendar days before running a continuous daily balance',()=>{
+  const climate=[...base.climate];climate[1]={...climate[1],date:'2026-06-03'};
+  const water=[...base.rainfallRunoffIrrigation];water[1]={...water[1],day:'2026-06-03'};
+  expect(()=>calculateIrrigationWorkflow({...base,climate,rainfallRunoffIrrigation:water})).toThrow(/consecutive calendar dates/);
+ });
+ it('requires climate and water-balance dates to match row by row',()=>{
+  const water=[...base.rainfallRunoffIrrigation];water[1]={...water[1],day:'2026-06-04'};
+  expect(()=>calculateIrrigationWorkflow({...base,rainfallRunoffIrrigation:water})).toThrow(/dates must match/);
+ });
+ it('rejects impossible dates and duplicate daily observations',()=>{
+  const climate=[...base.climate];climate[0]={...climate[0],date:'2026-02-30'};
+  expect(()=>calculateIrrigationWorkflow({...base,climate})).toThrow(/real calendar date/);
+  const repeated=[...base.climate];repeated[1]={...repeated[1],date:repeated[0].date};
+  const water=[...base.rainfallRunoffIrrigation];water[1]={...water[1],day:water[0].day};
+  expect(()=>calculateIrrigationWorkflow({...base,climate:repeated,rainfallRunoffIrrigation:water})).toThrow(/consecutive calendar dates/);
+ });
  it('rejects dates before planting and incomplete equipment basis',()=>{
   expect(()=>calculateIrrigationWorkflow({...base,plantingDate:'2026-06-03'})).toThrow(/precedes/);
   expect(()=>calculateIrrigationWorkflow({...base,equipment:{method:'other',designBasis:' '}})).toThrow(/design basis/);
