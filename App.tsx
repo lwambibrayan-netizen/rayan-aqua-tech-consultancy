@@ -104,6 +104,12 @@ const money = (value: number) =>
   }).format(Number.isFinite(value) ? value : 0);
 
 function App() {
+  useEffect(() => {
+    if ('__TAURI_INTERNALS__' in window && window.__TAURI__?.core?.invoke) {
+      void window.__TAURI__.core.invoke('mark_update_healthy').catch(() => undefined);
+    }
+  }, []);
+
   const [user, setUser] = useState<User | null>(null);
   const [networkAvailable, setNetworkAvailable] = useState(() => navigator.onLine);
   const [authReady, setAuthReady] = useState(false);
