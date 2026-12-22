@@ -1,0 +1,75 @@
+# RayanAqua Windows Desktop — Architecture
+
+## Status
+Foundation planning and isolated desktop branch. This is not yet a distributable or an approved release.
+
+## Goals
+- Deliver a Windows 10/11 desktop application built from the existing RayanAqua React/Vite workspace.
+- Preserve the existing web application and production deployments.
+- Run engineering workflows locally wherever the underlying engine supports it.
+- Require internet for invitation acceptance, first account activation, release checks, and optional cloud sync; support offline work after activation.
+- Provide in-app, signed updates with backup, health checks, and rollback.
+- Keep user project data separate from application binaries and updateable runtime components.
+
+## Initial technology direction
+- Desktop shell: Tauri 2 (Rust host, WebView2 on Windows).
+- UI: reuse the existing React/Vite application; do not fork or redesign its engineering modules as a first step.
+- Existing EPANET: retain the existing client-side `epanet-js` engine initially and verify offline operation.
+- Existing CAD: retain the existing OCCT WebAssembly engine initially and verify WebAssembly assets load from the packaged application.
+- GIS: package a Windows QGIS/PyQGIS runtime and its native dependencies as a separately versioned local worker. Do not assume `pip install pyqgis` is a valid Windows deployment strategy. Verify QGIS licensing, runtime discovery, PROJ/GDAL data paths, plugins, and subprocess startup on a clean Windows machine.
+- Local project metadata: SQLite; spatial datasets: GeoPackage and ordinary project files. Preserve original source files and use explicit migrations.
+- Authentication and team membership: existing Supabase project, RLS, invitation flow and user identity. No service-role key in the desktop client.
+- Local credential protection: Windows DPAPI / Windows Credential Manager through a reviewed native implementation. Never store plaintext passwords or reusable Supabase secrets.
+- Release distribution: signed Windows installer and signed update artifacts, with a release manifest hosted separately from application APIs.
+
+## Offline account model
+1. An invited user accepts the invitation and establishes their Supabase password while online.
+2. The invitation callback opens the installed application through a registered deep link (or a short-lived one-time activation code if safer).
+3. The application exchanges the one-time credential online, validates the account and team membership, and registers the device.
+4. A protected local credential is stored using Windows-native secure storage.
+5. Offline unlock uses a local device-bound credential; it is not an offline reimplementation of Supabase password authentication.
+6. Offline access has a documented maximum grace period and permission snapshot. Revocation and membership changes take effect when the device reconnects. The UI must show the last successful online validation time.
+7. Never place Supabase service-role keys, signing private keys, or invitation secrets in the installer.
+
+## Data safety and updates
+- Store user data outside the install directory, under a per-user application-data directory.
+- Keep application binaries, GIS runtime, cache, and user projects in separate directories.
+- Before schema migration or runtime replacement: close active work, create a verified backup, and record the current application/data schema versions.
+- Verify backup integrity before migration.
+- Use forward migrations with explicit compatibility metadata; never silently downgrade a project schema.
+- Install updates side-by-side or through an atomic staged replacement. Do not overwrite a running executable.
+- Verify publisher signature and artifact hash before installation.
+- Run post-update startup and local-data checks. If verification fails, restore the previous application version and retain the pre-migration backup.
+- Keep user confirmation for ordinary updates; security-critical update policy must be explicit and documented.
+- Offline users continue using the installed version and are notified when they reconnect.
+
+## Release channels
+- Development: internal engineering builds.
+- Preview: controlled acceptance builds, not production.
+- Stable: user-approved releases.
+- Emergency: signed security/reliability releases.
+Promotion requires testing the exact artifact that will be published. Production web hosting and Supabase production schema are not changed by desktop preview builds.
+
+## Windows packaging requirements
+- Windows 10/11 x64 is the first target; ARM64 is not included until separately tested.
+- Build on GitHub Actions Windows runners, not on a developer's local machine.
+- Package WebView2 bootstrapper/runtime strategy, VC++ runtime requirements, QGIS runtime, native DLLs, PROJ/GDAL data, and required plugins explicitly.
+- Produce an installer, checksums, software bill of materials, release notes, and signed update metadata.
+- Code signing certificate availability and cost must be decided before public distribution. Unsigned internal builds must be clearly marked and Windows SmartScreen warnings disclosed.
+- Do not claim offline completeness until tested on a clean Windows VM with network disabled after activation.
+
+## Non-goals for the first milestone
+- No production promotion.
+- No Railway downgrade, deletion, or migration.
+- No replacement of Supabase authentication or existing RLS.
+- No claim that all PyQGIS tools work offline until the packaged runtime passes Windows acceptance tests.
+- No removal of the current web app.
+
+## Milestones
+1. Desktop shell compiles and opens the existing UI on Windows.
+2. Existing CAD and EPANET modules work inside the packaged shell.
+3. Local PyQGIS worker starts with all native dependencies and passes GIS smoke tests.
+4. Secure invitation activation and offline account unlock.
+5. Local project storage, backup/restore and migrations.
+6. Signed in-app updater with preview/stable channels and rollback.
+7. Clean-machine offline acceptance suite and user-approved release.
