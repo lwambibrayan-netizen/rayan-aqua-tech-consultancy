@@ -91,6 +91,8 @@ export function irrigationWorkflowCsv(result:IrrigationWorkflowResult,projectNam
    ['Project iron maximum (mg/L)',q.criteria.ironMaximumMgL],['Project manganese maximum (mg/L)',q.criteria.manganeseMaximumMgL],
    ['Project bicarbonate maximum (mg/L)',q.criteria.bicarbonateMaximumMgL],
    ['Project hardness maximum (mg/L)',q.criteria.hardnessMaximumMgLAsCaCO3],
+   ['Crop soil salinity threshold ECe (dS/m)',q.criteria.cropSoilSalinityThresholdDsM??'not supplied'],
+   ['Calculated leaching requirement fraction',q.leachingRequirementFraction??'not calculated'],
    ['Within project water-quality criteria',q.withinProjectCriteria],
    ['Filter design flow (m3/h)',q.filtration.designFlowM3h],
    ['Allowable filtration loading (m3/h/m2)',q.filtration.allowableFiltrationRateM3hM2],
