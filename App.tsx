@@ -510,6 +510,19 @@ function App() {
     }
   }
 
+  async function saveIrrigationCadPipe(component: any) {
+    if (!activeProject) throw new Error('Choose a project before sending irrigation geometry to AquaCAD.');
+    const latest = await api.get('/api/projects/' + activeProject.id + '/docs/drawing');
+    const latestData = latest.data.document?.data ?? drawingDoc?.data ?? {};
+    const waterCad = latestData.waterCad ?? { schemaVersion: 1, units: 'm', verticalDatum: 'Project datum - confirm before design', horizontalCrs: 'LOCAL_METRIC', horizontalUnits: 'm', components: [] };
+    const components = Array.isArray(waterCad.components) ? waterCad.components : [];
+    const next = { ...component, id: component.id + '-' + Date.now() };
+    const updated = { ...latestData, waterCad: { ...waterCad, components: [...components.filter((item: any) => item.id !== next.id), next] }, updatedAt: new Date().toISOString() };
+    const response = await api.post('/api/projects/' + activeProject.id + '/docs/drawing', { data: updated });
+    setDrawingDoc(response.data.document);
+    setNotice('Irrigation pipe centreline saved into the project AquaCAD water network.');
+  }
+
   async function saveIrrigationBoq(data: any) {
     if (!activeProject) throw new Error('Choose a project before saving irrigation quantities.');
     try {
@@ -1119,7 +1132,7 @@ function App() {
               {!activeProject ? <ChooseProject projects={projects} onChoose={openProject} /> : <>
                 <div className="active-project-strip"><span><Sprout size={17}/> {activeProject.title}</span><span className="status-pill">{calculationDoc?.data?.irrigation ? 'Saved with project calculations · v' + calculationDoc.version : 'New irrigation design'}</span></div>
                 <Suspense fallback={<EngineeringModuleLoading label="AquaIrrigation engineering engine" />}>
-                  <IrrigationEnginePanel projectId={activeProject.id} projectTitle={activeProject.title} initialData={calculationDoc?.data?.irrigation} gisFeatures={gisDoc?.data?.featureCollection?.features ?? []} hydraulicNetwork={hydraulicDoc?.data?.network} drawingData={drawingDoc?.data} boqData={boqDoc?.data?.irrigation} onSave={saveIrrigationDocument} onSaveBoq={saveIrrigationBoq} />
+                  <IrrigationEnginePanel projectId={activeProject.id} projectTitle={activeProject.title} initialData={calculationDoc?.data?.irrigation} gisFeatures={gisDoc?.data?.featureCollection?.features ?? []} hydraulicNetwork={hydraulicDoc?.data?.network} drawingData={drawingDoc?.data} boqData={boqDoc?.data?.irrigation} onSave={saveIrrigationDocument} onSaveBoq={saveIrrigationBoq} onSaveCad={saveIrrigationCadPipe} />
                 </Suspense>
               </>}
             </div>
