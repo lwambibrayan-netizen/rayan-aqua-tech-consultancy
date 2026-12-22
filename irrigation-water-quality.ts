@@ -11,7 +11,7 @@ export type IrrigationWaterQualitySample={
 export type IrrigationWaterQualityCriteria={
  pHMinimum:number;pHMaximum:number;electricalConductivityMaximumDsM:number;
  totalSuspendedSolidsMaximumMgL:number;ironMaximumMgL:number;manganeseMaximumMgL:number;
- bicarbonateMaximumMgL:number;hardnessMaximumMgLAsCaCO3:number;
+ bicarbonateMaximumMgL:number;hardnessMaximumMgLAsCaCO3:number;cropSoilSalinityThresholdDsM?:number;
 };
 export type IrrigationFiltrationInput={
  designFlowM3h:number;allowableFiltrationRateM3hM2:number;providedFilterAreaM2:number;
