@@ -10,6 +10,11 @@ describe('AquaIrrigation trigger scheduling',()=>{
   const r=buildIrrigationSchedule({...base,days:[{date:'2026-06-01',etcMm:1,rainfallMm:20}]});
   expect(r.events).toHaveLength(0);
  });
+ it('uses the measured initial depletion rather than assuming a full root zone',()=>{
+  const r=buildIrrigationSchedule({...base,initialDepletionMm:50,days:[{date:'2026-06-01',etcMm:0,rainfallMm:0}]});
+  expect(r.events).toHaveLength(1);
+  expect(()=>buildIrrigationSchedule({...base,initialDepletionMm:91,days:[{date:'2026-06-01',etcMm:0,rainfallMm:0}]})).toThrow(/Initial depletion/);
+ });
  it('rejects missing days, invalid dates and invalid refill efficiency',()=>{
   expect(()=>buildIrrigationSchedule({...base,days:[]})).toThrow(/records/);
   expect(()=>buildIrrigationSchedule({...base,days:[{date:'2026-02-31',etcMm:1,rainfallMm:0}]})).toThrow(/Invalid daily/);
