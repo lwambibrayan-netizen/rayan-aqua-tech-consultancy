@@ -20,7 +20,7 @@ export const supabase = url && anonKey
     })
   : null;
 
-export type WorkspaceUser = { userId: string; name?: string; email?: string; picture?: string; invitedProjectId?: string };
+export type WorkspaceUser = { userId: string; name?: string; email?: string; picture?: string; invitedProjectId?: string; offlineMode?: boolean; lastOnlineValidation?: string };
 function asWorkspaceUser(user: SupabaseUser | null): WorkspaceUser | null {
   if (!user) return null;
   const metadata = user.user_metadata ?? {};
@@ -73,6 +73,8 @@ async function readOfflineIdentity(): Promise<WorkspaceUser | null> {
       name: identity.name,
       picture: identity.picture,
       invitedProjectId: identity.invitedProjectId,
+      offlineMode: true,
+      lastOnlineValidation: identity.lastOnlineValidation,
     };
   } catch {
     return null;
@@ -129,8 +131,12 @@ export const auth = {
       const { data, error } = await supabase.auth.getUser();
       if (!error || error.name === 'AuthSessionMissingError') {
         const user = asWorkspaceUser(data.user);
-        if (user) await saveOfflineIdentity(user).catch(() => undefined);
-        return user;
+        if (user) {
+          await saveOfflineIdentity(user).catch(() => undefined);
+          return user;
+        }
+        if (isDesktopRuntime()) return await readOfflineIdentity();
+        return null;
       }
       if (isInvalidRefreshToken(error)) {
         await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
