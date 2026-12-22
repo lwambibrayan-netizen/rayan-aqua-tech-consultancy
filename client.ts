@@ -223,6 +223,25 @@ async function request<T = any>(method: string, path: string, body?: unknown): P
     return { data: { configured: health.available, connected: health.available, projectReady: health.available, local: true, wmsLayers: [], wfsLayers: [], message: health.available ? 'Local PyQGIS processing engine is ready.' : (health.error ?? 'Local PyQGIS runtime is unavailable.'), ...health } as T };
   }
   const offlineIdentity = isDesktop ? await readOfflineIdentity() : null;
+  const terrainMatch = path.match(/^\\/api\\/projects\\/([^/]+)\\/gis-terrain\\/(outputs|status|grid|least-cost|profile|compare|contours|slope|analyze)$/);
+  if (isDesktop && terrainMatch && window.__TAURI__?.core?.invoke) {
+    const sessionResult = supabase ? await supabase.auth.getSession().catch(() => null) : null;
+    const userId = sessionResult?.data.session?.user.id ?? offlineIdentity?.userId;
+    const projectId = decodeURIComponent(terrainMatch[1]);
+    const operation = terrainMatch[2];
+    if (!userId) throw new Error('A valid offline desktop session is required for local terrain processing.');
+    if (method === 'POST' && operation !== 'status') await assertLocalProjectWriteAccess(userId, projectId);
+    const localPath = method === 'GET'
+      ? `/terrain/outputs?userId=${encodeURIComponent(userId)}&projectId=${encodeURIComponent(projectId)}`
+      : `/terrain/${operation}`;
+    const localBody = method === 'GET' ? '' : JSON.stringify({ ...(body as Record<string, unknown>), userId, projectId });
+    const result = await window.__TAURI__.core.invoke<string>('gis_runtime_request', {
+      path: localPath,
+      method,
+      body: localBody,
+    });
+    return { data: JSON.parse(result) as T };
+  }
   if (!supabase) {
     if (offlineIdentity) return handleLocalWorkspaceRequest<T>(offlineIdentity.userId, method, path, body);
     throw new Error('Backend is not configured. Set the Supabase public URL and anon key.');
