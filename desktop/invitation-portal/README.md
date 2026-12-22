@@ -27,10 +27,10 @@ The invitation API must set `redirectTo` to the deployed Cloudflare Pages URL. S
 
 ## Invitee flow
 1. Invitee opens the one-time invitation link.
-2. The portal verifies the invite token with Supabase Auth.
-3. Invitee sets a password; the portal does not persist the access token or password.
+2. The portal verifies the Supabase invitation, supporting both the default confirmation redirect and the token-hash format.
+3. Invitee sets a password. The portal holds the short-lived access token only in tab-scoped sessionStorage while the password form is open, then clears it after activation or when the tab closes. The password is never stored.
+4. The portal calls the preview API to activate the exact invited project membership for the authenticated user.
 5. The portal shows the Windows package download link.
 6. Invitee installs RayanAqua and signs in with the same email and password.
 7. The desktop app stores a Windows Credential Manager-protected offline identity after successful online validation.
-
 This page only handles invitation activation and download guidance. It does not run engineering tools; those are bundled in the Windows desktop package.
