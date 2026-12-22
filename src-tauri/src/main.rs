@@ -222,6 +222,7 @@ async fn download_and_install_update(
     sha256: String,
     size: u64,
     version: String,
+    channel: String,
 ) -> Result<(), String> {
     if !url.starts_with("https://github.com/") {
         return Err("Desktop updates must be downloaded from the approved RayanAqua GitHub release host.".to_string());
@@ -234,6 +235,9 @@ async fn download_and_install_update(
     }
     if version.split('.').count() != 3 || !version.split('.').all(|part| part.parse::<u64>().is_ok()) {
         return Err("The update version is not a valid numeric semantic version.".to_string());
+    }
+    if !matches!(channel.as_str(), "preview" | "stable" | "emergency") {
+        return Err("The update channel is not supported.".to_string());
     }
 
     let client = reqwest::Client::builder()
@@ -300,6 +304,21 @@ async fn download_and_install_update(
     }
     let package_root = find_update_package_root(&extraction)
         .ok_or_else(|| "The update package is missing the desktop executable, GIS runtime or installer script.".to_string())?;
+    if !package_root.join("gis-runtime").join("app.py").is_file()
+        || !package_root.join("gis-runtime").join("worker.py").is_file()
+    {
+        return Err("The update package is missing required PyQGIS worker files.".to_string());
+    }
+    let metadata_text = fs::read_to_string(package_root.join("build-metadata.json"))
+        .map_err(|error| format!("The update package has no build metadata: {error}"))?;
+    let metadata: serde_json::Value = serde_json::from_str(&metadata_text)
+        .map_err(|error| format!("The update package build metadata is invalid: {error}"))?;
+    if metadata.get("productId").and_then(|value| value.as_str()) != Some("com.rayanaqua.desktop")
+        || metadata.get("version").and_then(|value| value.as_str()) != Some(version.as_str())
+        || metadata.get("channel").and_then(|value| value.as_str()) != Some(channel.as_str())
+    {
+        return Err("The update package identity, version or channel does not match its release manifest.".to_string());
+    }
 
     #[cfg(target_os = "windows")]
     {
