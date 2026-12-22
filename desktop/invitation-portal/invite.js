@@ -30,8 +30,35 @@ async function verifyInvitation() {
     return;
   }
   const query = new URLSearchParams(window.location.search);
+  const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
   const tokenHash = query.get('token_hash');
-  const type = query.get('type');
+  const type = query.get('type') || hash.get('type');
+  const hashAccessToken = hash.get('access_token');
+  if (hash.get('error_description')) {
+    showStatus(hash.get('error_description'), 'error');
+    window.history.replaceState({}, document.title, window.location.pathname);
+    return;
+  }
+  if (!tokenHash && hashAccessToken && type === 'invite') {
+    window.history.replaceState({}, document.title, window.location.pathname);
+    try {
+      const response = await fetch(`${config.supabaseUrl.replace(/\/$/, '')}/auth/v1/user`, {
+        headers: { apikey: config.supabasePublishableKey, Authorization: `Bearer ${hashAccessToken}` },
+      });
+      const user = await response.json().catch(() => ({}));
+      if (!response.ok || !user.id) throw new Error('The verified invitation session is invalid or expired.');
+      accessToken = hashAccessToken;
+      invitationEmail = user.email || '';
+      sessionStorage.setItem('rayanaqua-invite-access', accessToken);
+      sessionStorage.setItem('rayanaqua-invite-email', invitationEmail);
+      form.hidden = false;
+      showStatus(invitationEmail ? `Invitation verified for ${invitationEmail}. Create your password to activate your account.` : 'Invitation verified. Create your password to activate your account.', 'success');
+      return;
+    } catch (error) {
+      showStatus(error instanceof Error ? error.message : 'Invitation verification failed.', 'error');
+      return;
+    }
+  }
   if (!tokenHash || type !== 'invite') {
     showStatus('Open the invitation link from your RayanAqua team email to continue.', 'error');
     return;
