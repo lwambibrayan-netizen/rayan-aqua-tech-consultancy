@@ -16,6 +16,7 @@ import { api, auth, syncPendingLocalChanges } from './client';
 import LocalDataPanel from './desktop/LocalDataPanel';
 import DesktopUpdateNotice from './desktop/DesktopUpdateNotice';
 import LandingPage from './LandingPage';
+import DesktopWelcomePage from './DesktopWelcomePage';
 import { mergeIrrigationCadPipe } from './irrigation-cad-bridge';
 import {
   Activity,
@@ -759,21 +760,22 @@ function App() {
   }
 
   if (!user) {
-    return (
-      <LandingPage
-        authMode={authMode}
-        setAuthMode={setAuthMode}
-        authEmail={authEmail}
-        setAuthEmail={setAuthEmail}
-        authPassword={authPassword}
-        setAuthPassword={setAuthPassword}
-        authBusy={authBusy}
-        onSubmitAuth={submitEmailAuth}
-        onGoogleSignIn={signIn}
-        errorMessage={errorMessage}
-        notice={notice}
-      />
-    );
+    const authProps = {
+      authMode,
+      setAuthMode,
+      authEmail,
+      setAuthEmail,
+      authPassword,
+      setAuthPassword,
+      authBusy,
+      onSubmitAuth: submitEmailAuth,
+      onGoogleSignIn: signIn,
+      errorMessage,
+      notice,
+    };
+    return '__TAURI_INTERNALS__' in window
+      ? <DesktopWelcomePage {...authProps} />
+      : <LandingPage {...authProps} />;
   }
 
   if (section === 'CAD & 3D workspace') {
