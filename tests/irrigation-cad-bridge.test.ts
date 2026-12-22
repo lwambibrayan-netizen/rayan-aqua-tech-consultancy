@@ -16,6 +16,11 @@ describe('AquaIrrigation CAD pipe bridge',()=>{
   expect(merged).toHaveLength(2);expect(merged.find(x=>x.properties.tag==='IR-M01')?.properties.nominalDiameterMm).toBe(160);
   expect(merged.some(x=>x.id==='domestic-1')).toBe(true);
  });
+ it('does not overwrite an unrelated CAD entity when an irrigation ID collides',()=>{
+  const irrigation=buildIrrigationCadPipe({id:'IR-03',description:'Irrigation',material:'HDPE',nominalDiameterMm:90,pressureClass:'PN10',start:{x:0,y:0},end:{x:5,y:0}});
+  const unrelated={...irrigation,properties:{...irrigation.properties,service:'DOMESTIC'}};
+  expect(()=>mergeIrrigationCadPipe([unrelated],irrigation)).toThrow(/already used/);
+ });
  it('extracts only complete irrigation pipe records for the project BOQ',()=>{
   const first=buildIrrigationCadPipe({id:'IR-01',description:'Main line',material:'HDPE',nominalDiameterMm:110,pressureClass:'PN16',start:{x:0,y:0},end:{x:30,y:40}});
   const second=buildIrrigationCadPipe({id:'IR-02',description:'Submain',material:'uPVC',nominalDiameterMm:90,pressureClass:'PN10',start:{x:0,y:0},end:{x:0,y:25}});
