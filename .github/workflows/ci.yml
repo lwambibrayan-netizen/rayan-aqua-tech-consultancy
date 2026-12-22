@@ -92,7 +92,7 @@ jobs:
       - name: Record browser runner capacity
         run: df -h
       - name: Install application dependencies
-        run: npm ci --no-audit --no-fund
+        run: npm install --no-audit --no-fund
       - name: Install Playwright test runner
         run: npm install --no-save --package-lock=false --no-audit --no-fund @playwright/test
       - name: Install Chromium
