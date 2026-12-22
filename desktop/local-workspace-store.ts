@@ -14,6 +14,7 @@ export type LocalProject = {
 type StoredRecord<T = unknown> = { key: string; value: T; updatedAt: string };
 export type PendingLocalMutation = { id?: number; userId: string; method: string; path: string; body?: unknown; createdAt: string };
 
+// Rebuild the desktop binary after update-signing key configuration changes.
 const DB_NAME = 'rayanaqua-local-workspace';
 const DB_VERSION = 1;
 const RECORDS = 'records';
