@@ -40,3 +40,7 @@ The Windows workflow now targets one portable offline package containing:
 The install script uses the current Windows user's `%LOCALAPPDATA%\\Programs\\RayanAqua` directory and does not touch the separate `%LOCALAPPDATA%\\RayanAqua` data folder. The uninstall script removes only application files and the desktop shortcut. The GIS data backup script copies the persistent GIS data folder to a user-selected location.
 
 This is a portable offline package, not yet a signed MSI/NSIS installer. The in-app signed updater, immutable release manifest, code-signing configuration and rollback orchestration remain unimplemented. The GitHub Actions artifact is an internal build artifact, not a public stable release.
+
+
+## Preview/production boundary
+The current Windows workflow exposes only the preview channel and embeds the isolated preview Supabase project plus the existing stable preview API alias. A stable desktop build is deliberately not offered yet: it must wait until the production backend, migrations, RLS, invitation/auth redirects and API compatibility have been compared and explicitly approved. The reserved stable manifest is not used by current builds.
