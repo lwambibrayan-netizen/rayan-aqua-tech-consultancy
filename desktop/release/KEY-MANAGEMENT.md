@@ -27,7 +27,7 @@ Every desktop binary must be built after the public key and key ID variables are
 
 ## Sign a release payload
 
-Prepare a JSON payload containing the release fields documented in `manifest.schema.json` (inside the signed payload). Set `available: true` only after the exact ZIP has been published and its byte size and SHA-256 have been computed.
+Prepare a JSON payload containing the release fields documented in `release-payload.schema.json` (inside the signed payload). Set `available: true` only after the exact ZIP has been published and its byte size and SHA-256 have been computed.
 
 Then run:
 
