@@ -191,6 +191,8 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
   const migratedLegacyProject = useRef('');
   const lastSavedDataRef = useRef('');
   const pendingImportedFeaturesRef = useRef<Feature[]>([]);
+  const pendingImportProjectRef = useRef(projectId);
+  if(pendingImportProjectRef.current!==projectId){pendingImportedFeaturesRef.current=[];pendingImportProjectRef.current=projectId;}
   function appendImportedFeatures(imported:Feature[]){
     if(!draftsLoaded)pendingImportedFeaturesRef.current.push(...imported);
     setFeatures(rows=>[...rows,...imported]);
@@ -259,7 +261,6 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
 
   useEffect(() => {
     let cancelled = false;
-    pendingImportedFeaturesRef.current=[];
     setDraftsLoaded(false);
     setDrafts([]);
     setActiveDraftId('');
