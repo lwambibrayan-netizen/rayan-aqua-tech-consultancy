@@ -84,6 +84,15 @@ export async function handleLocalWorkspaceRequest<T>(
   body?: unknown,
 ): Promise<{ data: T }> {
   const normalized = path.split('?')[0].replace(/\/$/, '');
+  if (normalized === '/api/gis/ogc/features' && method === 'POST') {
+    const input = (body ?? {}) as { projectId?: string; typeName?: string };
+    const projectId = String(input.projectId ?? '');
+    const typeName = String(input.typeName ?? '');
+    if (!projectId || !typeName) throw new Error('A project and WFS layer are required for offline lookup.');
+    const cached = await readLocalRecord<T>(keyFor(userId, `ogc:${projectId}`, typeName));
+    if (!cached) throw new Error('This QGIS WFS layer has not been cached on this device. Connect once and import it before working offline.');
+    return { data: cached };
+  }
   const projectCollection = normalized === '/api/projects';
   if (projectCollection && method === 'GET') {
     const projects = await readLocalRecord<LocalProject[]>(keyFor(userId, 'projects', 'all')) ?? [];
@@ -192,8 +201,15 @@ export async function handleLocalWorkspaceRequest<T>(
   throw new Error(`The ${method} ${normalized} operation is not yet supported by local desktop storage.`);
 }
 
-export async function cacheCloudWorkspaceResponse(userId: string, method: string, path: string, data: unknown): Promise<void> {
+export async function cacheCloudWorkspaceResponse(userId: string, method: string, path: string, data: unknown, body?: unknown): Promise<void> {
   const normalized = path.split('?')[0].replace(/\/$/, '');
+  if (normalized === '/api/gis/ogc/features' && method === 'POST' && data && typeof data === 'object') {
+    const input = (body ?? {}) as { projectId?: string; typeName?: string };
+    if (input.projectId && input.typeName) {
+      await writeLocalRecord(keyFor(userId, `ogc:${input.projectId}`, input.typeName), data);
+    }
+    return;
+  }
   const projectsKey = keyFor(userId, 'projects', 'all');
   if (normalized === '/api/projects') {
     const current = await readLocalRecord<LocalProject[]>(projectsKey) ?? [];
