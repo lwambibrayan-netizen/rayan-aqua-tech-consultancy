@@ -58,6 +58,10 @@ describe('integrated AquaIrrigation workflow',()=>{
   const result=calculateIrrigationWorkflow({...base,equipment:{method:'open-channel',input:{requiredFlowM3s:.5,bottomWidthM:1,waterDepthM:.6,sideSlopeHorizontalToVertical:1,bedSlopeFraction:.001,manningN:.025,freeboardM:.3,maximumVelocityMs:2}}});
   expect('flowCapacityM3s' in result.equipment).toBe(true);
  });
+ it('integrates furrow irrigation screening into the workflow',()=>{
+  const result=calculateIrrigationWorkflow({...base,equipment:{method:'furrow',input:{furrowLengthM:100,furrowSpacingM:.75,wettedWidthM:.5,inflowLps:1,advanceTimeMin:20,cutoffTimeMin:90,kostiakovCoefficientMmMinA:2,kostiakovExponent:.5,basicInfiltrationMmMin:0,targetNetDepthMm:25}}});
+  expect('applicationEfficiencyPct' in result.equipment).toBe(true);
+ });
  it('rejects mismatched daily climate and water-balance series',()=>{
   expect(()=>calculateIrrigationWorkflow({...base,rainfallRunoffIrrigation:[]})).toThrow(/matching lengths/);
  });
