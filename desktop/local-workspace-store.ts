@@ -119,12 +119,14 @@ export async function handleLocalWorkspaceRequest<T>(
     if (!project && suffix !== 'gis/status') throw new Error('This project is not available in this device’s local workspace.');
 
     if (!suffix && method === 'PUT') {
+      if (project!.accessRole === 'viewer') throw new Error('View-only project members cannot change project settings.');
       const updated = { ...project!, ...(body as Partial<LocalProject>), updatedAt: now() };
       await writeLocalRecord(projectsKey, projects.map(item => item.id === updated.id ? updated : item));
       await queueLocalMutation({ userId, method, path, body });
       return { data: { project: updated } as T };
     }
     if (!suffix && method === 'DELETE') {
+      if (project!.accessRole !== 'owner') throw new Error('Only the project owner can delete this project.');
       await writeLocalRecord(projectsKey, projects.filter(item => item.id !== decodeURIComponent(projectId)));
       await queueLocalMutation({ userId, method, path });
       return { data: { success: true } as T };
@@ -136,6 +138,7 @@ export async function handleLocalWorkspaceRequest<T>(
       return { data: { document: doc } as T };
     }
     if (docsMatch && method === 'POST') {
+      if (project!.accessRole === 'viewer') throw new Error('View-only project members cannot modify project documents.');
       const kind = docsMatch[1];
       const previous = await readLocalRecord<{ data: unknown; version: number }>(keyFor(userId, `doc:${projectId}`, kind));
       const next = { data: (body as { data?: unknown } | undefined)?.data ?? body, version: (previous?.version ?? 0) + 1 };
@@ -148,6 +151,7 @@ export async function handleLocalWorkspaceRequest<T>(
       return { data: { drafts } as T };
     }
     if (suffix === 'gis-drafts' && method === 'POST') {
+      if (project!.accessRole === 'viewer') throw new Error('View-only project members cannot create GIS drafts.');
       const input = (body ?? {}) as { id?: string; name?: string; data?: unknown };
       const draftId = input.id ?? crypto.randomUUID();
       const timestamp = now();
@@ -165,6 +169,7 @@ export async function handleLocalWorkspaceRequest<T>(
     }
     const draftMatch = suffix.match(/^gis-drafts\/([^/]+)$/);
     if (draftMatch && method === 'DELETE') {
+      if (project!.accessRole === 'viewer') throw new Error('View-only project members cannot delete GIS drafts.');
       const draftId = decodeURIComponent(draftMatch[1]);
       const drafts = await readLocalRecord<any[]>(keyFor(userId, `gis-drafts:${projectId}`, 'all')) ?? [];
       await writeLocalRecord(keyFor(userId, `gis-drafts:${projectId}`, 'all'), drafts.filter(item => item.draftId !== draftId && item.id !== draftId));
@@ -172,6 +177,7 @@ export async function handleLocalWorkspaceRequest<T>(
       return { data: { deleted: true, draftId } as T };
     }
     if (draftMatch && method === 'PUT') {
+      if (project!.accessRole === 'viewer') throw new Error('View-only project members cannot edit GIS drafts.');
       const draftId = decodeURIComponent(draftMatch[1]);
       const drafts = await readLocalRecord<any[]>(keyFor(userId, `gis-drafts:${projectId}`, 'all')) ?? [];
       const updated = drafts.map(item => item.draftId === draftId || item.id === draftId
