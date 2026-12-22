@@ -27,12 +27,13 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,onSaveCa
   const valid=profile.filter((point:any)=>Number.isFinite(point.chainage_m)&&Number.isFinite(point.elevation_m));
   if(valid.length<2)return undefined;
   const first=valid[0],last=valid[valid.length-1],summary=selectedTerrainRoute.profile_result,dem=terrainResults?.dem??{};
-  return {routeId:String(selectedTerrainRoute.id),routeName:String(selectedTerrainRoute.name??selectedTerrainRoute.id),
+  const evidence={routeId:String(selectedTerrainRoute.id),routeName:String(selectedTerrainRoute.name??selectedTerrainRoute.id),
    demSource:String(dem.source??''),resolutionM:Number(dem.resolution_m),crs:String(dem.crs??''),
    startElevationM:Number(first.elevation_m),endElevationM:Number(last.elevation_m),
    minimumElevationM:Number(summary.minimum_elevation_m),maximumElevationM:Number(summary.maximum_elevation_m),
    totalAscentM:Number(summary.total_ascent_m),totalDescentM:Number(summary.total_descent_m),
    profileSampleCount:valid.length,routeLengthM:Number(summary.length_m)};
+  return evidence.demSource&&evidence.crs&&[evidence.resolutionM,evidence.startElevationM,evidence.endElevationM,evidence.minimumElevationM,evidence.maximumElevationM,evidence.totalAscentM,evidence.totalDescentM,evidence.routeLengthM].every(Number.isFinite)&&evidence.resolutionM>0&&evidence.routeLengthM>0?evidence:undefined;
  },[selectedTerrainRoute,terrainResults]);
  const [climateSource,setClimateSource]=useState('');const [climateStation,setClimateStation]=useState('');const [climateVersion,setClimateVersion]=useState('');const [climateStatus,setClimateStatus]=useState<'verified'|'provisional'|'user-measured'|''>('');
  const [soilSource,setSoilSource]=useState('');const [soilSampleDate,setSoilSampleDate]=useState('');const [soilSampleDepth,setSoilSampleDepth]=useState('');const [soilStatus,setSoilStatus]=useState<'verified'|'provisional'|'user-measured'>('user-measured');
