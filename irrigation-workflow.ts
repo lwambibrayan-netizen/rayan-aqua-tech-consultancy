@@ -38,6 +38,7 @@ export type IrrigationWorkflowInput={
  source?:{days:SourceDay[];storage:StorageConfig};
  sourceEvidence?:IrrigationSourceEvidence;
  pumping?:PumpEnergyInput;
+ solarDesign?:Omit<SolarPumpDesignInput,'dailyEnergyKwh'|'peakElectricalLoadKw'>;
  waterQuality?:{sample:IrrigationWaterQualitySample;criteria:IrrigationWaterQualityCriteria;filtration:IrrigationFiltrationInput};
 };
 export type IrrigationWorkflowResult={
@@ -138,6 +139,7 @@ export function calculateIrrigationWorkflow(input:IrrigationWorkflowInput):Irrig
  const pumping=input.pumping?calculatePumpingEnergy(input.pumping):undefined;
  const checks:string[]=[];
  if(pumping)checks.push(...pumping.warnings);
+ if(solar)checks.push(...solar.warnings);
  if(input.soilEvidence.sampleDepthM<input.soil.rootDepthM)checks.push('Soil sample depth is shallower than the modelled effective root depth; confirm that the field-capacity and wilting-point values represent the full active root zone.');
  if(input.terrainEvidence&&pumping){
   const terrainRise=input.terrainEvidence.endElevationM-input.terrainEvidence.startElevationM;
