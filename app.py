@@ -68,6 +68,32 @@ def utm(lon,lat):
  return (32700 if lat<0 else 32600)+zone
 def dem_for(b,folder):
  w,s,e,n=check_bbox(b)
+ epsg=utm((w+e)/2,(s+n)/2)
+ tr=QgsCoordinateTransform(QgsCoordinateReferenceSystem("EPSG:4326"),QgsCoordinateReferenceSystem("EPSG:"+str(epsg)),QgsProject.instance())
+ r=tr.transformBoundingBox(QgsRectangle(w,s,e,n))
+ dataset_dir=os.path.join(folder,"datasets")
+ if os.path.isdir(dataset_dir):
+  for name in sorted(os.listdir(dataset_dir)):
+   if not name.lower().endswith((".tif",".tiff")):continue
+   source_path=os.path.join(dataset_dir,name)
+   source=gdal.Open(source_path,gdal.GA_ReadOnly)
+   if source is None or not source.GetProjection():continue
+   source_gt=source.GetGeoTransform()
+   source_srs=osr.SpatialReference(); source_srs.ImportFromWkt(source.GetProjection())
+   unit_factor=source_srs.GetLinearUnits() if source_srs.IsProjected() else 111000
+   source_resolution=max(1.0,min(90.0,min(abs(source_gt[1]),abs(source_gt[5]))*unit_factor))
+   local_path=os.path.join(folder,"dem_local_"+uuid.uuid4().hex+".tif")
+   local=gdal.Warp(local_path,source,dstSRS="EPSG:"+str(epsg),outputBounds=(r.xMinimum(),r.yMinimum(),r.xMaximum(),r.yMaximum()),outputBoundsSRS="EPSG:"+str(epsg),xRes=source_resolution,yRes=source_resolution,resampleAlg="bilinear",outputType=gdal.GDT_Float32,dstNodata=-9999,multithread=True)
+   source=None
+   if local is not None and local.RasterXSize>=2 and local.RasterYSize>=2:
+    band=local.GetRasterBand(1); values=band.ReadAsArray(); nodata=band.GetNoDataValue()
+    valid=np.isfinite(values)
+    if nodata is not None:valid &= values!=nodata
+    valid_count=int(valid.sum())
+    local=None
+    if valid_count>=4:return local_path,source_resolution,epsg
+   else:local=None
+   if os.path.exists(local_path):os.remove(local_path)
  tiles=[(y,x) for y in range(math.floor(s),math.floor(n)+1) for x in range(math.floor(w),math.floor(e)+1)]
  if len(tiles)>9:raise ValueError("Split this analysis into smaller terrain areas.")
  sources=[]; res=30
@@ -77,9 +103,6 @@ def dem_for(b,folder):
    u=tile_url(y,x,90); res=90
    if not exists(u):raise RuntimeError("No public Copernicus DEM tile for "+str((y,x))+". Upload a local GeoTIFF DEM for this area.")
   sources.append("/vsicurl/"+u)
- epsg=utm((w+e)/2,(s+n)/2)
- tr=QgsCoordinateTransform(QgsCoordinateReferenceSystem("EPSG:4326"),QgsCoordinateReferenceSystem("EPSG:"+str(epsg)),QgsProject.instance())
- r=tr.transformBoundingBox(QgsRectangle(w,s,e,n))
  vrtpath="/vsimem/ra_"+uuid.uuid4().hex+".vrt"; vrt=gdal.BuildVRT(vrtpath,sources)
  if vrt is None:raise RuntimeError("GDAL could not read the Copernicus DEM tiles.")
  path=os.path.join(folder,"dem_"+uuid.uuid4().hex+".tif")
@@ -439,6 +462,9 @@ class Handler(BaseHTTPRequestHandler):
      import_path=path
      path=os.path.join(temp,filename)
      shutil.copyfile(import_path,path)
+     dataset_dir=os.path.join(folder,"datasets"); os.makedirs(dataset_dir,exist_ok=True)
+     persistent_dataset=os.path.join(dataset_dir,filename)
+     shutil.copyfile(path,persistent_dataset)
      if extension in (".tif",".tiff"):
       ds=gdal.Open(path,gdal.GA_ReadOnly)
       if ds is None: raise ValueError("GDAL could not open this GeoTIFF.")
