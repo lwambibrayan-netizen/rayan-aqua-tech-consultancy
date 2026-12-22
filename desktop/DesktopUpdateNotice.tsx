@@ -13,7 +13,10 @@ type DesktopRelease = {
   releaseNotes?: string;
   publishedAt: string;
   commitSha: string;
+  manifestPayload: string;
+  manifestSignature: string;
 };
+type SignedManifestEnvelope = { keyId: string; payload: string; signature: string };
 
 function isNewerVersion(candidate: string, current: string): boolean {
   const left = candidate.split('.').map(Number);
@@ -29,17 +32,28 @@ export default function DesktopUpdateNotice() {
   const manifestUrl = import.meta.env.VITE_DESKTOP_UPDATE_MANIFEST_URL as string | undefined;
   const currentVersion = (import.meta.env.VITE_DESKTOP_VERSION as string | undefined) || '0.1.0';
   const channel = (import.meta.env.VITE_DESKTOP_UPDATE_CHANNEL as string | undefined) || 'preview';
+  const expectedKeyId = import.meta.env.VITE_DESKTOP_UPDATE_KEY_ID as string | undefined;
   const [release, setRelease] = useState<DesktopRelease | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   const checkForUpdates = useCallback(async () => {
     const isDesktop = window.location.protocol === 'tauri:' || '__TAURI_INTERNALS__' in window;
-    if (!isDesktop || !manifestUrl || !navigator.onLine) return;
+    const invoke = window.__TAURI__?.core?.invoke;
+    if (!isDesktop || !manifestUrl || !navigator.onLine || !expectedKeyId || !invoke) return;
     try {
       const response = await fetch(manifestUrl, { cache: 'no-store' });
       if (!response.ok) return;
-      const value = await response.json() as DesktopRelease;
+      const envelope = await response.json() as SignedManifestEnvelope;
+      if (envelope.keyId !== expectedKeyId || typeof envelope.payload !== 'string' || typeof envelope.signature !== 'string') {
+        setRelease(null);
+        return;
+      }
+      const verifiedPayload = await invoke<string>('verify_update_manifest', {
+        payload: envelope.payload,
+        signature: envelope.signature,
+      });
+      const value = JSON.parse(verifiedPayload) as Omit<DesktopRelease, 'manifestPayload' | 'manifestSignature'>;
       if (value.productId !== 'com.rayanaqua.desktop' || value.channel !== channel
         || value.platform !== 'windows-x64' || value.available !== true
         || !isNewerVersion(value.version, currentVersion)
@@ -50,11 +64,11 @@ export default function DesktopUpdateNotice() {
         setRelease(null);
         return;
       }
-      setRelease(value);
+      setRelease({ ...value, manifestPayload: envelope.payload, manifestSignature: envelope.signature });
     } catch {
-      // A missing manifest or temporary connection failure must not interrupt offline work.
+      // An unavailable or invalid manifest must never interrupt offline engineering work.
     }
-  }, [channel, currentVersion, manifestUrl]);
+  }, [channel, currentVersion, expectedKeyId, manifestUrl]);
 
   useEffect(() => {
     void checkForUpdates();
@@ -80,7 +94,8 @@ export default function DesktopUpdateNotice() {
         version: release.version,
         channel: release.channel,
         commitSha: release.commitSha,
-        manifestJson: JSON.stringify(release),
+        manifestPayload: release.manifestPayload,
+        manifestSignature: release.manifestSignature,
       });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'The update could not be installed.');
