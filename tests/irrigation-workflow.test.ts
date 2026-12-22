@@ -11,6 +11,12 @@ const base:IrrigationWorkflowInput={
  equipment:{method:'other',designBasis:'Test fixture only'},
 };
 describe('integrated AquaIrrigation workflow',()=>{
+ it('includes traceable water-quality and filtration checks in the integrated result',()=>{
+  const waterQuality={sample:{sampleDate:'2026-06-01',sourceDescription:'Test source',laboratory:'Test lab',reportReference:'LAB-1',pH:7,electricalConductivityDsM:.8,totalSuspendedSolidsMgL:5,ironMgL:.1,manganeseMgL:.02,bicarbonateMgL:100,hardnessMgLAsCaCO3:100},criteria:{pHMinimum:6,pHMaximum:8.5,electricalConductivityMaximumDsM:1.5,totalSuspendedSolidsMaximumMgL:20,ironMaximumMgL:.3,manganeseMaximumMgL:.1,bicarbonateMaximumMgL:200,hardnessMaximumMgLAsCaCO3:250},filtration:{designFlowM3h:10,allowableFiltrationRateM3hM2:25,providedFilterAreaM2:.5,emitterPassageMicron:120,filterRatingMicron:80,maximumFilterToPassageRatio:.8}};
+  const result=calculateIrrigationWorkflow({...base,waterQuality});
+  expect(result.waterQuality?.withinProjectCriteria).toBe(true);
+  expect(result.waterQuality?.filtrationCapacityPass).toBe(true);
+ });
  it('connects crop ET to the daily soil-water simulation with traceable provenance',()=>{
   const r=calculateIrrigationWorkflow(base);
   expect(r.cropEt).toHaveLength(2);expect(r.soilWater).toHaveLength(2);
