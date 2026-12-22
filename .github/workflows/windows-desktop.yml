@@ -23,7 +23,8 @@ on:
       - "desktop/*.ts"
       - "desktop/gis-runtime/**"
       - "desktop/install/**"
-      - "desktop/release/**"
+      - "desktop/release/sign-manifest.mjs"
+      - "desktop/release/*.schema.json"
       - "desktop/invitation-portal/**"
       - "package.json"
       - "vite.config.ts"
@@ -71,6 +72,8 @@ jobs:
           $channel = "${{ inputs.channel || 'preview' }}"
           "VITE_DESKTOP_VERSION=$($config.version)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "VITE_DESKTOP_UPDATE_CHANNEL=$channel" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "VITE_DESKTOP_UPDATE_KEY_ID=${{ vars.RAYANAQUA_UPDATE_KEY_ID }}" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "RAYANAQUA_UPDATE_PUBLIC_KEY=${{ vars.RAYANAQUA_UPDATE_PUBLIC_KEY }}" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Typecheck frontend
         run: npm run typecheck
@@ -219,7 +222,12 @@ jobs:
           Copy-Item "desktop/install/backup-local-data.cmd" (Join-Path $package "backup-local-data.cmd") -Force
           Copy-Item "desktop/install/rollback.ps1" (Join-Path $package "rollback.ps1") -Force
           Copy-Item "desktop/install/rollback.cmd" (Join-Path $package "rollback.cmd") -Force
-          $metadata = @{ productId = "com.rayanaqua.desktop"; version = $env:VITE_DESKTOP_VERSION; channel = $env:VITE_DESKTOP_UPDATE_CHANNEL; commitSha = $env:GITHUB_SHA; builtAt = (Get-Date).ToUniversalTime().ToString("o") }
+          $publicKeyFingerprint = ""
+          if (-not [string]::IsNullOrWhiteSpace($env:RAYANAQUA_UPDATE_PUBLIC_KEY)) {
+            $publicKeyBytes = [Convert]::FromBase64String($env:RAYANAQUA_UPDATE_PUBLIC_KEY)
+            $publicKeyFingerprint = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($publicKeyBytes)).ToLowerInvariant()
+          }
+          $metadata = @{ productId = "com.rayanaqua.desktop"; version = $env:VITE_DESKTOP_VERSION; channel = $env:VITE_DESKTOP_UPDATE_CHANNEL; commitSha = $env:GITHUB_SHA; updateKeyId = $env:VITE_DESKTOP_UPDATE_KEY_ID; updatePublicKeySha256 = $publicKeyFingerprint; builtAt = (Get-Date).ToUniversalTime().ToString("o") }
           $metadata | ConvertTo-Json | Set-Content (Join-Path $package "build-metadata.json") -Encoding UTF8
           $readme = @("RayanAqua Windows x64 offline package", "1. Extract this entire folder.", "2. Keep rayanaqua-desktop.exe and the gis-runtime folder together.", "3. Double-click install.cmd to install for the current Windows user.", "4. The installer creates a per-user desktop shortcut.", "The Microsoft-signed offline WebView2 runtime installer is included and runs only if Windows does not already have the runtime.", "Use backup-local-data.cmd to back up large GIS datasets and processing files.", "If an update fails to start, run rollback.cmd from this extracted package folder to restore the previous application version.", "Keep this extracted package folder until the update has been verified.", "After the first successful online sign-in, this Windows user profile can continue working offline without an automatic expiry. Team revocation and permission changes apply when the device reconnects.", "Local projects and GIS data are stored separately and are preserved by app updates and uninstall.", "This internal build is not code-signed. Windows SmartScreen may warn on first launch; only run packages obtained from the official RayanAqua release.")
           $readme | Set-Content (Join-Path $package "README-FIRST.txt") -Encoding UTF8
