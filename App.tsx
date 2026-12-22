@@ -1184,7 +1184,7 @@ function App() {
                   <ProjectTeamPanel projectId={activeProject.id} projectTitle={activeProject.title} />
                 </Suspense>
               )}
-              {user && <LocalDataPanel userId={user.userId} />}
+              {user && <LocalDataPanel userId={user.userId} offlineMode={user.offlineMode} lastOnlineValidation={user.lastOnlineValidation} />}
             </div>
           )}
 
