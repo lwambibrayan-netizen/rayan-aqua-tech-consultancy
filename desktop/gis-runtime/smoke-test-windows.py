@@ -24,21 +24,25 @@ def main() -> int:
 
     api_key = "desktop-runtime-smoke-test"
     env = os.environ.copy()
-    qgis_prefix = runtime / "Library" / "apps" / "qgis"
+    qgis_prefix = runtime / "Library"
     env.update({
         "PORT": str(port),
         "PYQGIS_API_KEY": api_key,
         "RAYANAQUA_LOCAL_WORKER": "1",
         "QGIS_PREFIX_PATH": str(qgis_prefix),
-        "GDAL_DATA": str(runtime / "Library" / "share" / "gdal"),
-        "PROJ_LIB": str(runtime / "Library" / "share" / "proj"),
-        "QT_PLUGIN_PATH": str(runtime / "Library" / "plugins"),
+        "GDAL_DATA": str(qgis_prefix / "share" / "gdal"),
+        "PROJ_LIB": str(qgis_prefix / "share" / "proj"),
+        "PROJ_DATA": str(qgis_prefix / "share" / "proj"),
+        "GDAL_DRIVER_PATH": str(qgis_prefix / "lib" / "gdalplugins"),
+        "GEOTIFF_CSV": str(qgis_prefix / "share" / "epsg_csv"),
+        "QT_PLUGIN_PATH": os.pathsep.join([str(qgis_prefix / "qtplugins"), str(qgis_prefix / "plugins")]),
+        "PYTHONPATH": os.pathsep.join([str(qgis_prefix / "python"), str(qgis_prefix / "python" / "plugins")]),
         "QT_QPA_PLATFORM": "offscreen",
         "PATH": os.pathsep.join([
             str(runtime),
             str(runtime / "Scripts"),
             str(runtime / "Library" / "bin"),
-            str(qgis_prefix / "bin"),
+            
             env.get("PATH", ""),
         ]),
     })
