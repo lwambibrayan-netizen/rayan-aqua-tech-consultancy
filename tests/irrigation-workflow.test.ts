@@ -20,6 +20,14 @@ describe('integrated AquaIrrigation workflow',()=>{
   expect(result.waterQuality?.withinProjectCriteria).toBe(true);
   expect(result.waterQuality?.filtrationCapacityPass).toBe(true);
  });
+ it('feeds a calculated leaching requirement into the integrated schedule',()=>{
+  const waterQuality={sample:{sampleDate:'2026-06-01',sourceDescription:'Test source',laboratory:'Test lab',reportReference:'LAB-1',pH:7,electricalConductivityDsM:1,totalSuspendedSolidsMgL:5,ironMgL:.1,manganeseMgL:.02,bicarbonateMgL:100,hardnessMgLAsCaCO3:100},criteria:{pHMinimum:6,pHMaximum:8.5,electricalConductivityMaximumDsM:1.5,totalSuspendedSolidsMaximumMgL:20,ironMaximumMgL:.3,manganeseMaximumMgL:.1,bicarbonateMaximumMgL:200,hardnessMaximumMgLAsCaCO3:250,cropSoilSalinityThresholdDsM:2},filtration:{designFlowM3h:10,allowableFiltrationRateM3hM2:25,providedFilterAreaM2:.5,emitterPassageMicron:120,filterRatingMicron:80,maximumFilterToPassageRatio:.8}};
+  const soil={...base.soil,initialDepletionMm:50};
+  const without=calculateIrrigationWorkflow({...base,soil});
+  const withLeaching=calculateIrrigationWorkflow({...base,soil,waterQuality});
+  expect(withLeaching.waterQuality?.leachingRequirementFraction).toBeCloseTo(1/9);
+  expect(withLeaching.schedule.totalGrossVolumeM3).toBeGreaterThan(without.schedule.totalGrossVolumeM3);
+ });
  it('uses saved GIS terrain profile evidence to check pump static rise',()=>{
   const terrainEvidence={routeId:'R-1',routeName:'Mainline route',demSource:'Copernicus DEM',resolutionM:30,crs:'EPSG:32737',startElevationM:100,endElevationM:112,minimumElevationM:99,maximumElevationM:113,totalAscentM:15,totalDescentM:3,profileSampleCount:12,routeLengthM:900};
   const result=calculateIrrigationWorkflow({...base,terrainEvidence,pumping:{flowM3h:10,totalDynamicHeadM:8,pumpEfficiencyPct:70,motorEfficiencyPct:90,operatingHoursPerDay:8}});
