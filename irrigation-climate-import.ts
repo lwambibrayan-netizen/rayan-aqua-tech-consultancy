@@ -36,7 +36,8 @@ export function parseIrrigationClimateCsv(csv:string):ClimateImportResult {
   const value=(name:string)=>cells[index(name)];
   const number=(name:string)=>{const n=Number(value(name));if(value(name)===''||!Number.isFinite(n))throw new Error('CSV row '+(rowIndex+2)+': '+name+' must be numeric.');return n;};
   const date=value('date');
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date+'T00:00:00Z'))) throw new Error('CSV row '+(rowIndex+2)+': date must use YYYY-MM-DD.');
+  const parsedDate=/^\d{4}-\d{2}-\d{2}$/.test(date)?Date.parse(date+'T00:00:00Z'):NaN;
+  if(!Number.isFinite(parsedDate)||new Date(parsedDate).toISOString().slice(0,10)!==date) throw new Error('CSV row '+(rowIndex+2)+': date must be a real calendar date in YYYY-MM-DD format.');
   const climate:DailyClimateInput={date,tminC:number('tminC'),tmaxC:number('tmaxC'),
    relativeHumidityMeanPct:number('relativeHumidityMeanPct'),windSpeed2mMs:number('windSpeed2mMs'),
    solarRadiationMjM2Day:number('solarRadiationMjM2Day'),extraterrestrialRadiationMjM2Day:number('extraterrestrialRadiationMjM2Day'),
