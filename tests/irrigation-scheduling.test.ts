@@ -3,7 +3,7 @@ import {buildIrrigationSchedule} from '../irrigation-scheduling';
 describe('AquaIrrigation trigger scheduling',()=>{
  const base={fieldCapacityPct:30,wiltingPointPct:15,rootDepthM:.6,allowableDepletionFraction:.5,applicationEfficiencyFraction:.9,fieldAreaHa:2};
  it('triggers refill when depletion reaches readily available water and computes gross volume',()=>{
-  const r=buildIrrigationSchedule({...base,days:[{date:'2026-06-01',etcMm:3,rainfallMm:0},{date:'2026-06-02',etcMm:3,rainfallMm:0},{date:'2026-06-03',etcMm:3,rainfallMm:0},{date:'2026-06-04',etcMm:3,rainfallMm:0},{date:'2026-06-05',etcMm:3,rainfallMm:0}]});
+  const r=buildIrrigationSchedule({...base,days:Array.from({length:20},(_,i)=>({date:new Date(Date.UTC(2026,5,1+i)).toISOString().slice(0,10),etcMm:3,rainfallMm:0}))});
   expect(r.events.length).toBeGreaterThan(0);expect(r.totalGrossVolumeM3).toBeGreaterThan(0);
  });
  it('does not trigger where effective rainfall replenishes the root zone',()=>{
