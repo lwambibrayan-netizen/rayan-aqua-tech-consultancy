@@ -361,7 +361,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
     }
     setWfsBusy(true);
     try {
-      const response = await api.post('/api/gis/ogc/features', { typeName: selectedWfsLayer, limit: 5000 });
+      const response = await api.post('/api/gis/ogc/features', { projectId, typeName: selectedWfsLayer, limit: 5000 });
       const imported = fromGeoJSON(response.data.featureCollection);
       if (!imported.length) {
         setMessage('QGIS WFS connection is working, but this published layer currently contains zero features. Add or publish data to the QGIS project before importing.');
