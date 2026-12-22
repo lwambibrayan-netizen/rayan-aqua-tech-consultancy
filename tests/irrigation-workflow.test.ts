@@ -8,7 +8,7 @@ const base:IrrigationWorkflowInput={
  soilEvidence:{source:'Synthetic soil fixture',sampleDate:'2026-05-20',sampleDepthM:.6,status:'provisional'},
  climate:[{date:'2026-06-01',tminC:18,tmaxC:30,relativeHumidityMeanPct:55,windSpeed2mMs:2,solarRadiationMjM2Day:20,extraterrestrialRadiationMjM2Day:35,elevationM:100},
   {date:'2026-06-02',tminC:19,tmaxC:31,relativeHumidityMeanPct:50,windSpeed2mMs:2,solarRadiationMjM2Day:21,extraterrestrialRadiationMjM2Day:35,elevationM:100}],
- soil:{fieldCapacityPct:30,wiltingPointPct:15,rootDepthM:.6,allowableDepletionFraction:.5,applicationEfficiencyFraction:.9},
+ soil:{fieldCapacityPct:30,wiltingPointPct:15,rootDepthM:.6,allowableDepletionFraction:.5,applicationEfficiencyFraction:.9,initialDepletionMm:0},
  rainfallRunoffIrrigation:[{day:'2026-06-01',rainfallMm:0,irrigationGrossMm:0},{day:'2026-06-02',rainfallMm:2,runoffMm:0,irrigationGrossMm:5}],
  equipment:{method:'other',designBasis:'Test fixture only'},
 };
