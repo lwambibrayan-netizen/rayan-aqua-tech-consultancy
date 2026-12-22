@@ -67,6 +67,13 @@ export function irrigationWorkflowCsv(result:IrrigationWorkflowResult,projectNam
    ['NPSH margin (m)',result.pumping.npshMarginM??'not supplied'],['NPSH margin pass',result.pumping.npshPass??'not checked'],
    ...result.pumping.warnings.map(w=>['Pump warning',w]));
  }
+ if(result.solar){
+  rows.push([],['Solar pump system sizing'],['PV array capacity (kWp)',result.solar.pvArrayCapacityKwp],
+   ['Inverter output rating (kW)',result.solar.inverterOutputRatingKw],
+   ['Battery nominal capacity (kWh)',result.solar.batteryNominalCapacityKwh],
+   ['Daily solar generation target (kWh)',result.solar.dailySolarGenerationTargetKwh],
+   ...result.solar.warnings.map(w=>['Solar design warning',w]));
+ }
  if(result.evidence.sourceName){
   rows.push([],['Water-source reliability evidence'],['Water source',result.evidence.sourceName],
    ['Yield assessment reference',result.evidence.sourceAssessmentReference??''],
