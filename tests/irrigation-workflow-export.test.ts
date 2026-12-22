@@ -13,6 +13,12 @@ describe('integrated irrigation report export',()=>{
   expect(csv).toContain('"Required filter area (m2)",0.4');expect(csv).toContain('"Measured TSS (mg/L)",30');expect(csv).toContain('"Field area (ha)",2');expect(csv).toContain('"Field area source / boundary","Synthetic surveyed polygon fixture"');
   expect(csv).toContain('"Water-quality exceedance","Iron exceeds project limit."');
  });
+ it('exports open-channel and mechanized equipment engineering results',()=>{
+  const canal={flowCapacityM3s:.5,requiredFlowM3s:.2,capacityPass:true,velocityMs:.4,capacityVelocityMs:.8,hydraulicRadiusM:.3,froudeNumber:.25,topWidthM:2,freeboardM:.3,velocityPass:true,warnings:[]};
+  const csv=irrigationWorkflowCsv({...result,equipment:canal},'Canal Farm');
+  expect(csv).toContain('"Equipment method","Open channel"');
+  expect(csv).toContain('"Calculated capacity (m3/s)",0.5');
+ });
  it('exports daily calculation values with provenance and checks',()=>{
   const csv=irrigationWorkflowCsv(result,'Farm "A"');
   expect(csv).toContain('"Farm ""A"""');expect(csv).toContain('"Crop data source","test source"');
