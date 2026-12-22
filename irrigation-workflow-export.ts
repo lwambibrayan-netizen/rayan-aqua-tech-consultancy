@@ -31,5 +31,16 @@ export function irrigationWorkflowCsv(result:IrrigationWorkflowResult,projectNam
    ['Electrical input (kW)',result.pumping.electricalInputKw],['Daily energy (kWh)',result.pumping.dailyEnergyKwh],
    ['Daily energy cost',result.pumping.dailyEnergyCost??'not supplied']);
  }
+ if(result.waterQuality){
+  const q=result.waterQuality;
+  rows.push([],['Water quality and filtration'],['Sample date',q.sampleDate],['Water source',q.sourceDescription],
+   ['Laboratory',q.laboratory],['Laboratory report reference',q.reportReference],
+   ['Within project water-quality criteria',q.withinProjectCriteria],
+   ['Required filter area (m2)',q.requiredFilterAreaM2],['Installed filter area (m2)',q.providedFilterAreaM2],
+   ['Filter area capacity pass',q.filtrationCapacityPass],['Filter/emitter-passage ratio',q.filterToPassageRatio],
+   ['Filter rating pass',q.filtrationRatingPass]);
+  q.exceedances.forEach(issue=>rows.push(['Water-quality exceedance',issue]));
+  q.warnings.forEach(warning=>rows.push(['Filtration / treatment review',warning]));
+ }
  return rows.map(row=>row.map(csvCell).join(',')).join('\r\n');
 }
