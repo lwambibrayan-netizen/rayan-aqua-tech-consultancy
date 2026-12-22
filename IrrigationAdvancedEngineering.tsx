@@ -50,7 +50,7 @@ export default function IrrigationAdvancedEngineering({onSave,onSaveBoq,initialD
   }if(initialBoq?.result)setBoqResult(initialBoq.result);
  },[initialData,initialBoq]);
  const canRun=useMemo(()=>{
-  const common=Boolean(cropName.trim()&&region.trim()&&source.trim()&&version.trim()&&kcStart!==''&&kcMid!==''&&kcEnd!==''&&initialDays!==''&&developmentDays!==''&&midDays!==''&&lateDays!==''&&[kcStart,kcMid,kcEnd,initialDays,developmentDays,midDays,lateDays].every(v=>Number.isFinite(Number(v))&&Number(v)>=0));
+  const common=Boolean(cropName.trim()&&region.trim()&&source.trim()&&version.trim()&&kcStart!==''&&kcMid!==''&&kcEnd!==''&&initialDays!==''&&developmentDays!==''&&midDays!==''&&lateDays!==''&&[kcStart,kcMid,kcEnd,initialDays,developmentDays,midDays,lateDays].every(v=>Number.isFinite(Number(v))&&Number(v)>=0)&&[initialDays,developmentDays,midDays,lateDays].every(v=>Number(v)>0));
   const climateReady=imported.length>0||(tmin!==''&&tmax!==''&&rh!==''&&wind!==''&&solar!==''&&ra!==''&&elevation!=='');
   const dripReady=equipmentMethod!=='drip'||[emitterK,emitterX,minPressure,maxPressure,emittersPerPlant,plantSpacing,lateralLength,lateralFlow].every(v=>v!=='');
   const sprinklerReady=equipmentMethod!=='sprinkler'||[sprinklerFlow,sprinklerSpacing,lateralSpacing,infiltration,setHours].every(v=>v!=='');
