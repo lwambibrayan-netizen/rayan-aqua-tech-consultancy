@@ -2,7 +2,7 @@ import {useMemo,useState} from 'react';
 import {Activity,CloudSun,Leaf,Play,ShieldCheck,TriangleAlert} from 'lucide-react';
 import {calculateIrrigationWorkflow,type IrrigationWorkflowResult} from './irrigation-workflow';
 import type {IrrigationWorkflowInput} from './irrigation-workflow';
-import {parseIrrigationClimateCsv,type ImportedDailyRecord} from './irrigation-climate-import';
+import {parseIrrigationClimateCsv,IRRIGATION_CLIMATE_CSV_TEMPLATE,type ImportedDailyRecord} from './irrigation-climate-import';
 
 const initial:Omit<IrrigationWorkflowInput,'crop'|'climate'|'rainfallRunoffIrrigation'>={
  plantingDate:'2026-06-01',
@@ -22,7 +22,11 @@ export default function IrrigationAdvancedEngineering({onSave}:{onSave?:(data:an
  const [depletion,setDepletion]=useState('0.5');const [efficiency,setEfficiency]=useState('0.9');
  const [result,setResult]=useState<IrrigationWorkflowResult|null>(null);const [error,setError]=useState('');
  const [saving,setSaving]=useState(false);const [imported,setImported]=useState<ImportedDailyRecord[]>([]);const [importWarnings,setImportWarnings]=useState<string[]>([]);
- const canRun=useMemo(()=>Boolean(cropName.trim()&&region.trim()&&source.trim()&&version.trim()&&kcStart!==''&&kcEnd!==''&&tmin!==''&&tmax!==''&&rh!==''&&wind!==''&&solar!==''&&ra!==''&&elevation!==''),[cropName,region,source,version,kcStart,kcEnd,tmin,tmax,rh,wind,solar,ra,elevation]);
+ const canRun=useMemo(()=>Boolean(cropName.trim()&&region.trim()&&source.trim()&&version.trim()&&kcStart!==''&&kcEnd!==''&&(imported.length>0||(tmin!==''&&tmax!==''&&rh!==''&&wind!==''&&solar!==''&&ra!==''&&elevation!==''))),[cropName,region,source,version,kcStart,kcEnd,tmin,tmax,rh,wind,solar,ra,elevation,imported.length]);
+ function downloadTemplate(){
+  const blob=new Blob([IRRIGATION_CLIMATE_CSV_TEMPLATE],{type:'text/csv;charset=utf-8'});
+  const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='aquairrigation-daily-climate-template.csv';a.click();URL.revokeObjectURL(url);
+ }
  function importCsv(file?:File){
   if(!file)return;
   const reader=new FileReader();
@@ -66,7 +70,7 @@ export default function IrrigationAdvancedEngineering({onSave}:{onSave?:(data:an
    <label className="irrigation-field"><span>Planting date</span><input type="date" value={plantingDate} onChange={e=>setPlantingDate(e.target.value)}/></label>
   </div>
   <div className="irrigation-detail-heading"><CloudSun/><div><span>DAILY CLIMATE OBSERVATION</span><h3>FAO-56 reference evapotranspiration inputs</h3></div></div>
-  <label className="irrigation-field"><span>Import multi-day climate / irrigation CSV</span><input type="file" accept=".csv,text/csv" onChange={e=>importCsv(e.target.files?.[0])}/><small>{imported.length?imported.length+' daily records loaded':'Use the required column names shown in the CSV template.'}</small></label>
+  <div className="irrigation-report-actions"><label className="irrigation-field"><span>Import multi-day climate / irrigation CSV</span><input type="file" accept=".csv,text/csv" onChange={e=>importCsv(e.target.files?.[0])}/><small>{imported.length?imported.length+' daily records loaded':'Use the required column names shown in the CSV template.'}</small></label><button className="secondary-button" onClick={downloadTemplate}>Download CSV template</button></div>
   {importWarnings.map((w,i)=><p className="irrigation-caution" key={i}>{w}</p>)}
   <div className="irrigation-detail-inputs">
    <label className="irrigation-field"><span>Observation date</span><input type="date" value={date} onChange={e=>setDate(e.target.value)}/></label>
@@ -87,7 +91,7 @@ export default function IrrigationAdvancedEngineering({onSave}:{onSave?:(data:an
   {error&&<div className="irrigation-warning" role="alert"><TriangleAlert size={17}/>{error}</div>}
   {result&&<><div className="irrigation-detail-heading"><Activity/><div><span>CALCULATED DAILY RESULTS</span><h3>{result.cropEt[0].date}</h3></div></div>
    <div className="irrigation-detail-metrics">
-    <div className="irrigation-result-row"><span>Reference ETo</span><strong>{result.cropEt[0].etoMmDay.toFixed(2)}</strong><small>mm/day</small></div>
+    <div className="irrigation-result-row"><span>Reference ETo (first day)</span><strong>{result.cropEt[0].etoMmDay.toFixed(2)}</strong><small>mm/day</small></div>
     <div className="irrigation-result-row"><span>Crop coefficient</span><strong>{result.cropEt[0].kc.toFixed(3)}</strong><small>Kc</small></div>
     <div className="irrigation-result-row"><span>Crop ET</span><strong>{result.cropEt[0].etcMmDay.toFixed(2)}</strong><small>mm/day</small></div>
     <div className="irrigation-result-row"><span>Root-zone depletion</span><strong>{result.soilWater[0].depletionEndMm.toFixed(2)}</strong><small>mm</small></div>
@@ -95,6 +99,7 @@ export default function IrrigationAdvancedEngineering({onSave}:{onSave?:(data:an
     <div className="irrigation-result-row"><span>Deep percolation</span><strong>{result.soilWater[0].deepPercolationMm.toFixed(2)}</strong><small>mm</small></div>
    </div>
    <p className="irrigation-caution">Crop data status: provisional. Source: {result.evidence.cropSource} ({result.evidence.cropSourceVersion}). {result.evidence.climateRecordCount} daily record(s) simulated; verify station, soil and crop inputs before design use.</p>
+   <div className="irrigation-zone-table-wrap"><table className="irrigation-zone-table"><thead><tr><th>Date</th><th>ETo</th><th>Kc</th><th>ETc</th><th>Ks</th><th>Depletion</th><th>Deep percolation</th><th>Balance residual</th></tr></thead><tbody>{result.cropEt.map((row,i)=><tr key={row.date}><td>{row.date}</td><td>{row.etoMmDay.toFixed(2)}</td><td>{row.kc.toFixed(3)}</td><td>{row.etcMmDay.toFixed(2)}</td><td>{result.soilWater[i].cropStressCoefficient.toFixed(3)}</td><td>{result.soilWater[i].depletionEndMm.toFixed(2)} mm</td><td>{result.soilWater[i].deepPercolationMm.toFixed(2)} mm</td><td>{result.soilWater[i].waterBalanceResidualMm.toExponential(2)} mm</td></tr>)}</tbody></table></div>
    {result.designChecks.map((check,i)=><p className="irrigation-caution" key={i}>• {check}</p>)}
   </>}
  </section>;
