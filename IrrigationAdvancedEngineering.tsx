@@ -23,6 +23,11 @@ export default function IrrigationAdvancedEngineering({onSave}:{onSave?:(data:an
  const [depletion,setDepletion]=useState('0.5');const [efficiency,setEfficiency]=useState('0.9');
  const [result,setResult]=useState<IrrigationWorkflowResult|null>(null);const [error,setError]=useState('');
  const [saving,setSaving]=useState(false);const [imported,setImported]=useState<ImportedDailyRecord[]>([]);const [importWarnings,setImportWarnings]=useState<string[]>([]);
+ const [equipmentMethod,setEquipmentMethod]=useState<'drip'|'sprinkler'|'other'>('other');
+ const [emitterK,setEmitterK]=useState('');const [emitterX,setEmitterX]=useState('0.5');const [minPressure,setMinPressure]=useState('');const [maxPressure,setMaxPressure]=useState('');
+ const [emittersPerPlant,setEmittersPerPlant]=useState('');const [plantSpacing,setPlantSpacing]=useState('');const [lateralLength,setLateralLength]=useState('');const [lateralFlow,setLateralFlow]=useState('');const [targetEu,setTargetEu]=useState('90');
+ const [sprinklerFlow,setSprinklerFlow]=useState('');const [sprinklerSpacing,setSprinklerSpacing]=useState('');const [lateralSpacing,setLateralSpacing]=useState('');const [infiltration,setInfiltration]=useState('');const [setHours,setSetHours]=useState('');
+ const [pumpFlow,setPumpFlow]=useState('');const [pumpTdh,setPumpTdh]=useState('');const [pumpEff,setPumpEff]=useState('');const [motorEff,setMotorEff]=useState('');const [pumpHours,setPumpHours]=useState('');const [tariff,setTariff]=useState('');
  const canRun=useMemo(()=>Boolean(cropName.trim()&&region.trim()&&source.trim()&&version.trim()&&kcStart!==''&&kcEnd!==''&&(imported.length>0||(tmin!==''&&tmax!==''&&rh!==''&&wind!==''&&solar!==''&&ra!==''&&elevation!==''))),[cropName,region,source,version,kcStart,kcEnd,tmin,tmax,rh,wind,solar,ra,elevation,imported.length]);
  function downloadReport(){
   if(!result)return;
@@ -51,7 +56,8 @@ export default function IrrigationAdvancedEngineering({onSave}:{onSave?:(data:an
     soil:{fieldCapacityPct:number(fc),wiltingPointPct:number(wp),rootDepthM:number(root),allowableDepletionFraction:number(depletion),applicationEfficiencyFraction:number(efficiency)},
     crop:profile,
     climate:imported.length?imported.map(r=>r.climate):[{date,tminC:number(tmin),tmaxC:number(tmax),relativeHumidityMeanPct:number(rh),windSpeed2mMs:number(wind),solarRadiationMjM2Day:number(solar),extraterrestrialRadiationMjM2Day:number(ra),elevationM:number(elevation)}],
-    rainfallRunoffIrrigation:imported.length?imported.map(r=>r.water):[{day:date,rainfallMm:number(rain),runoffMm:number(runoff),irrigationGrossMm:number(irrigation)}]};
+    rainfallRunoffIrrigation:imported.length?imported.map(r=>r.water):[{day:date,rainfallMm:number(rain),runoffMm:number(runoff),irrigationGrossMm:number(irrigation)}],
+    ...(pumpFlow!==''&&pumpTdh!==''&&pumpEff!==''&&motorEff!==''&&pumpHours!==''?{pumping:{flowM3h:number(pumpFlow),totalDynamicHeadM:number(pumpTdh),pumpEfficiencyPct:number(pumpEff),motorEfficiencyPct:number(motorEff),operatingHoursPerDay:number(pumpHours),...(tariff===''?{}:{energyTariffPerKwh:number(tariff)})}}:{})};
    setResult(calculateIrrigationWorkflow(input));
   }catch(e){setError(e instanceof Error?e.message:'The integrated calculation could not be completed.');}
  }
@@ -85,6 +91,26 @@ export default function IrrigationAdvancedEngineering({onSave}:{onSave?:(data:an
    {field('Solar radiation',solar,setSolar,'MJ/m²/day')}{field('Extraterrestrial radiation',ra,setRa,'MJ/m²/day')}
    {field('Station elevation',elevation,setElevation,'m')}
   </div>
+  <div className="irrigation-detail-heading"><ShieldCheck/><div><span>EQUIPMENT SELECTION</span><h3>Drip / sprinkler design inputs</h3></div></div>
+  <label className="irrigation-field"><span>Irrigation equipment type</span><select value={equipmentMethod} onChange={e=>setEquipmentMethod(e.target.value as 'drip'|'sprinkler'|'other')}><option value="other">Other / not yet specified</option><option value="drip">Drip lateral</option><option value="sprinkler">Sprinkler set</option></select></label>
+  {equipmentMethod==='drip'&&<div className="irrigation-detail-inputs">
+   {field('Emitter coefficient k',emitterK,setEmitterK,'L/h/barˣ')}{field('Emitter pressure exponent',emitterX,setEmitterX,'—')}
+   {field('Minimum emitter pressure',minPressure,setMinPressure,'bar')}{field('Maximum emitter pressure',maxPressure,setMaxPressure,'bar')}
+   {field('Emitters per plant',emittersPerPlant,setEmittersPerPlant,'count')}{field('Plant spacing',plantSpacing,setPlantSpacing,'m')}
+   {field('Lateral length',lateralLength,setLateralLength,'m')}{field('Lateral inlet flow',lateralFlow,setLateralFlow,'L/s')}
+   {field('Target emission uniformity',targetEu,setTargetEu,'%')}
+  </div>}
+  {equipmentMethod==='sprinkler'&&<div className="irrigation-detail-inputs">
+   {field('Sprinkler discharge',sprinklerFlow,setSprinklerFlow,'m³/h')}{field('Sprinkler spacing along lateral',sprinklerSpacing,setSprinklerSpacing,'m')}
+   {field('Lateral spacing',lateralSpacing,setLateralSpacing,'m')}{field('Soil infiltration rate',infiltration,setInfiltration,'mm/h')}
+   {field('Operating hours per set',setHours,setSetHours,'h')}
+  </div>}
+  <div className="irrigation-detail-heading"><Activity/><div><span>PUMP & ENERGY</span><h3>Operating duty and energy estimate (optional)</h3></div></div>
+  <div className="irrigation-detail-inputs">
+   {field('Pump flow',pumpFlow,setPumpFlow,'m³/h')}{field('Total dynamic head',pumpTdh,setPumpTdh,'m')}
+   {field('Pump efficiency',pumpEff,setPumpEff,'%')}{field('Motor efficiency',motorEff,setMotorEff,'%')}
+   {field('Operating hours per day',pumpHours,setPumpHours,'h')}{field('Energy tariff',tariff,setTariff,'currency/kWh')}
+  </div>
   <div className="irrigation-detail-heading"><ShieldCheck/><div><span>SOIL & DAILY WATER INPUTS</span><h3>Root-zone balance</h3></div></div>
   <div className="irrigation-detail-inputs">
    {field('Field capacity',fc,setFc,'% vol')}{field('Wilting point',wp,setWp,'% vol')}
@@ -97,6 +123,7 @@ export default function IrrigationAdvancedEngineering({onSave}:{onSave?:(data:an
   {error&&<div className="irrigation-warning" role="alert"><TriangleAlert size={17}/>{error}</div>}
   {result&&<><div className="irrigation-detail-heading"><Activity/><div><span>CALCULATED DAILY RESULTS</span><h3>{result.cropEt[0].date}</h3></div></div>
    <div className="irrigation-detail-metrics">
+    {result.pumping&&<><div className="irrigation-result-row"><span>Electrical pump input</span><strong>{result.pumping.electricalInputKw.toFixed(2)}</strong><small>kW</small></div><div className="irrigation-result-row"><span>Daily energy</span><strong>{result.pumping.dailyEnergyKwh.toFixed(2)}</strong><small>kWh/day</small></div></>}
     <div className="irrigation-result-row"><span>Reference ETo (first day)</span><strong>{result.cropEt[0].etoMmDay.toFixed(2)}</strong><small>mm/day</small></div>
     <div className="irrigation-result-row"><span>Crop coefficient</span><strong>{result.cropEt[0].kc.toFixed(3)}</strong><small>Kc</small></div>
     <div className="irrigation-result-row"><span>Crop ET</span><strong>{result.cropEt[0].etcMmDay.toFixed(2)}</strong><small>mm/day</small></div>
