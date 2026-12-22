@@ -1,3 +1,4 @@
+import { cacheCloudWorkspaceResponse, handleLocalWorkspaceRequest } from './desktop/local-workspace-store';
 import { createClient, type User as SupabaseUser } from '@supabase/supabase-js';
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
@@ -86,14 +87,28 @@ async function request<T = any>(method: string, path: string, body?: unknown): P
   if (!supabase) throw new Error('Backend is not configured. Set the Supabase public URL and anon key.');
   const { data: { session } } = await supabase.auth.getSession();
   if (!session?.access_token) throw new Error('Your sign-in session has expired. Please sign in again.');
-  const response = await fetch(path, {
-    method,
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}`, apikey: anonKey!, 'x-supabase-url': url! },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  });
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(typeof payload.error === 'string' ? payload.error : `Request failed (${response.status}).`);
-  return { data: payload as T };
+  const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}`, apikey: anonKey!, 'x-supabase-url': url! };
+  try {
+    const response = await fetch(path, {
+      method,
+      headers,
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(typeof payload.error === 'string' ? payload.error : `Request failed (${response.status}).`);
+    // Mirror successful reads into the device workspace so previously opened projects
+    // and engineering documents remain available when the connection is lost.
+    if (window.location.protocol === 'tauri:' || '__TAURI_INTERNALS__' in window) {
+      await cacheCloudWorkspaceResponse(session.user.id, method, path, payload).catch(() => undefined);
+    }
+    return { data: payload as T };
+  } catch (error) {
+    const isNetworkFailure = error instanceof TypeError
+      || (error instanceof Error && /network|fetch failed|failed to fetch|load failed/i.test(error.message));
+    const isDesktop = window.location.protocol === 'tauri:' || '__TAURI_INTERNALS__' in window;
+    if (!isDesktop || !isNetworkFailure) throw error;
+    return handleLocalWorkspaceRequest<T>(session.user.id, method, path, body);
+  }
 }
 async function downloadFile(path: string): Promise<{ blob: Blob; filename: string }> {
   if (!supabase) throw new Error('Backend is not configured. Set the Supabase public URL and anon key.');
