@@ -1,0 +1,55 @@
+name: RayanAqua Windows Desktop Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/windows-desktop-offline-foundation
+    paths:
+      - "src-tauri/**"
+      - "desktop/**"
+      - "package.json"
+      - "vite.config.ts"
+      - "main.tsx"
+      - "App.tsx"
+      - ".github/workflows/windows-desktop.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  windows-x64:
+    name: Build Windows x64 desktop executable
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up stable Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Install frontend dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Typecheck frontend
+        run: npm run typecheck
+
+      - name: Build Tauri desktop executable
+        run: npm run desktop:build
+
+      - name: Upload internal Windows executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: rayanaqua-windows-x64-internal
+          path: src-tauri/target/release/rayanaqua-desktop.exe
+          if-no-files-found: error
+          retention-days: 7
