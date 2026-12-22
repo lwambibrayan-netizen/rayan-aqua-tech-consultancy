@@ -147,3 +147,24 @@ export async function handleLocalWorkspaceRequest<T>(
 
   throw new Error(`The ${method} ${normalized} operation is not yet supported by local desktop storage.`);
 }
+
+export async function cacheCloudWorkspaceResponse(userId: string, method: string, path: string, data: unknown): Promise<void> {
+  const normalized = path.split('?')[0].replace(/\\/$/, '');
+  if (normalized === '/api/projects' && method === 'GET' && data && typeof data === 'object' && Array.isArray((data as { projects?: unknown }).projects)) {
+    await writeLocalRecord(keyFor(userId, 'projects', 'all'), (data as { projects: LocalProject[] }).projects);
+    return;
+  }
+  const match = normalized.match(/^\\/api\\/projects\\/([^/]+)(?:\\/(.*))?$/);
+  if (!match) return;
+  const [, rawProjectId, suffix = ''] = match;
+  const projectId = decodeURIComponent(rawProjectId);
+  if (suffix === 'gis-drafts' && method === 'GET' && data && typeof data === 'object' && Array.isArray((data as { drafts?: unknown }).drafts)) {
+    await writeLocalRecord(keyFor(userId, `gis-drafts:${projectId}`, 'all'), (data as { drafts: unknown[] }).drafts);
+    return;
+  }
+  const docMatch = suffix.match(/^docs\\/([^/]+)$/);
+  if (docMatch && method === 'GET' && data && typeof data === 'object') {
+    const document = (data as { document?: { data: unknown; version: number } | null }).document;
+    if (document) await writeLocalRecord(keyFor(userId, `doc:${projectId}`, docMatch[1]), document);
+  }
+}
