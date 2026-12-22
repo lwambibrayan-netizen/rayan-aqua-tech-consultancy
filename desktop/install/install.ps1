@@ -30,6 +30,77 @@ if ($running) {
   if ($running) { $running | Stop-Process -Force }
 }
 
+function Test-WebView2Runtime {
+  $roots = @(
+    (Join-Path ${env:ProgramFiles(x86)} "Microsoft\EdgeWebView\Application"),
+    (Join-Path $env:ProgramFiles "Microsoft\EdgeWebView\Application"),
+    (Join-Path $env:LOCALAPPDATA "Microsoft\EdgeWebView\Application")
+  ) | Where-Object { $_ }
+  foreach ($root in $roots) {
+    if (-not (Test-Path $root)) { continue }
+    foreach ($version in (Get-ChildItem -Path $root -Directory -ErrorAction SilentlyContinue)) {
+      if ($version.Name -match '^\d+(\.\d+){2,3}
+New-Item -ItemType Directory -Path $stagingRoot -Force | Out-Null
+Copy-Item $sourceExe (Join-Path $stagingRoot "rayanaqua-desktop.exe") -Force
+Copy-Item $sourceRuntime (Join-Path $stagingRoot "gis-runtime") -Recurse -Force
+
+if (Test-Path $previousRoot) { Remove-Item $previousRoot -Recurse -Force }
+if (Test-Path $installRoot) { Move-Item $installRoot $previousRoot }
+try {
+  Move-Item $stagingRoot $installRoot
+} catch {
+  if (Test-Path $installRoot) { Remove-Item $installRoot -Recurse -Force }
+  if (Test-Path $previousRoot) { Move-Item $previousRoot $installRoot }
+  throw
+}
+
+$desktopShell = New-Object -ComObject WScript.Shell
+$shortcut = $desktopShell.CreateShortcut($shortcutPath)
+$shortcut.TargetPath = Join-Path $installRoot "rayanaqua-desktop.exe"
+$shortcut.WorkingDirectory = $installRoot
+$shortcut.IconLocation = "$($shortcut.TargetPath),0"
+$shortcut.Description = "RayanAqua Engineering Workspace"
+$shortcut.Save()
+
+Write-Host "RayanAqua installed to $installRoot"
+Write-Host "Your projects and GIS data under %LOCALAPPDATA%\RayanAqua were not changed."
+Write-Host "Start RayanAqua from the desktop shortcut."
+if ($LaunchedFromUpdater) { Start-Process (Join-Path $installRoot "rayanaqua-desktop.exe") }
+ -and (Test-Path (Join-Path $version.FullName "msedgewebview2.exe"))) {
+        return $true
+      }
+    }
+  }
+  $clientKeys = @(
+    "HKLM:\SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}",
+    "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}",
+    "HKCU:\SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+  )
+  foreach ($key in $clientKeys) {
+    $version = (Get-ItemProperty -Path $key -Name "pv" -ErrorAction SilentlyContinue).pv
+    if ($version -and $version -ne "0.0.0.0") { return $true }
+  }
+  return $false
+}
+
+if (-not (Test-WebView2Runtime)) {
+  $webviewInstaller = Join-Path $packageRoot "MicrosoftEdgeWebView2RuntimeInstallerX64.exe"
+  if (-not (Test-Path $webviewInstaller)) {
+    throw "Microsoft WebView2 Runtime is missing and its offline installer is not in this package."
+  }
+  $webviewSignature = Get-AuthenticodeSignature $webviewInstaller
+  if ($webviewSignature.Status -ne "Valid" -or $webviewSignature.SignerCertificate.Subject -notmatch "Microsoft Corporation") {
+    throw "The bundled WebView2 installer failed Microsoft Authenticode verification."
+  }
+  $webviewProcess = Start-Process -FilePath $webviewInstaller -ArgumentList "/silent /install" -Wait -PassThru
+  if ($webviewProcess.ExitCode -notin @(0, 3010)) {
+    throw "Microsoft WebView2 Runtime installation failed with exit code $($webviewProcess.ExitCode)."
+  }
+  if (-not (Test-WebView2Runtime)) {
+    throw "Microsoft WebView2 Runtime installation did not complete successfully."
+  }
+}
+
 if (Test-Path $stagingRoot) { Remove-Item $stagingRoot -Recurse -Force }
 New-Item -ItemType Directory -Path $stagingRoot -Force | Out-Null
 Copy-Item $sourceExe (Join-Path $stagingRoot "rayanaqua-desktop.exe") -Force
