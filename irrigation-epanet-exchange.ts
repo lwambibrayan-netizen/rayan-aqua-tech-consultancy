@@ -45,9 +45,11 @@ export function applyHydraulicDemandExchange<T extends {nodes:Array<{id:string;d
   if(!Number.isFinite(node.demand)||node.demand<0)throw new Error('EPANET node '+nodeId+' has an invalid existing base demand.');
   const existing=node.demandCategories||[];
   if(existing.some(x=>!Number.isFinite(x.baseDemandLps)||x.baseDemandLps<0))throw new Error('EPANET node '+nodeId+' has an invalid demand category.');
+  const previousIrrigationTotal=existing.filter(x=>x.category==='AquaIrrigation').reduce((sum,x)=>sum+x.baseDemandLps,0);
   const categories=existing.filter(x=>x.category!=='AquaIrrigation').map(x=>({...x}));
   const categoryTotal=categories.reduce((sum,x)=>sum+x.baseDemandLps,0);
-  const unclassifiedBase=Math.max(0,node.demand-categoryTotal);
+  const baseDemandExcludingPreviousIrrigation=Math.max(0,node.demand-previousIrrigationTotal);
+  const unclassifiedBase=Math.max(0,baseDemandExcludingPreviousIrrigation-categoryTotal);
   if(unclassifiedBase>1e-9)categories.push({baseDemandLps:unclassifiedBase,category:'Existing / unclassified'});
   categories.push({baseDemandLps:irrigationFlow,category:'AquaIrrigation'});
   node.demandCategories=categories;
