@@ -102,6 +102,9 @@ jobs:
           VITE_SUPABASE_ANON_KEY: sb_publishable_LL9hE5n9WPw-a-m6vYMx9A_uOwdHKmA
           VITE_API_BASE_URL: https://rayan-aqua-tech-consultancy-git-feature-epa-e17488-mshahara-now.vercel.app
           VITE_AUTH_REDIRECT_URL: https://rayan-aqua-tech-consultancy-git-feature-epa-e17488-mshahara-now.vercel.app
+          VITE_DESKTOP_VERSION: 0.1.0
+          VITE_DESKTOP_UPDATE_CHANNEL: preview
+          VITE_DESKTOP_UPDATE_MANIFEST_URL: https://raw.githubusercontent.com/lwambibrayan-netizen/rayan-aqua-tech-consultancy/feature/windows-desktop-offline-foundation/desktop/release/latest-windows-x64.json
         run: npm run desktop:build
 
       - name: Assemble portable offline install package
