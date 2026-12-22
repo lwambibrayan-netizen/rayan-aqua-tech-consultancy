@@ -24,5 +24,6 @@ try {
   if (Test-Path $failedRoot) { Move-Item $failedRoot $installRoot }
   throw
 }
+Remove-Item (Join-Path $env:LOCALAPPDATA "RayanAqua\update-pending.json") -Force -ErrorAction SilentlyContinue
 Write-Host "The previous RayanAqua version has been restored. Your local project and GIS data were not changed."
 Start-Process (Join-Path $installRoot "rayanaqua-desktop.exe")
