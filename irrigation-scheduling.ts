@@ -16,7 +16,7 @@ export function buildIrrigationSchedule(input:IrrigationScheduleInput):Irrigatio
  let depletion=0,totalGross=0,totalNet=0,without=0;const events:IrrigationScheduleEvent[]=[];
  const seen=new Set<string>();let previous='';
  for(const [i,d] of input.days.entries()){
-  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(d.date)||!finite(Date.parse(d.date+'T00:00:00Z'))||!finite(d.etcMm)||d.etcMm<0||!finite(d.rainfallMm)||d.rainfallMm<0||!finite(d.runoffMm??0)||(d.runoffMm??0)<0||(d.runoffMm??0)>d.rainfallMm)throw new Error('Invalid daily schedule input at row '+(i+1)+'.');
+  const parsed=new Date(d.date+'T00:00:00Z');if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(d.date)||!finite(parsed.getTime())||parsed.toISOString().slice(0,10)!==d.date||!finite(d.etcMm)||d.etcMm<0||!finite(d.rainfallMm)||d.rainfallMm<0||!finite(d.runoffMm??0)||(d.runoffMm??0)<0||(d.runoffMm??0)>d.rainfallMm)throw new Error('Invalid daily schedule input at row '+(i+1)+'.');
   if(seen.has(d.date)|| (previous&&d.date<=previous))throw new Error('Schedule dates must be unique and in ascending order.');
   seen.add(d.date);previous=d.date;
   depletion=Math.max(0,depletion-(d.rainfallMm-(d.runoffMm??0)));
