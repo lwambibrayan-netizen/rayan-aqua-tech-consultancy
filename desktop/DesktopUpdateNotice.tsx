@@ -43,8 +43,9 @@ export default function DesktopUpdateNotice() {
       if (value.productId !== 'com.rayanaqua.desktop' || value.channel !== channel
         || value.platform !== 'windows-x64' || value.available !== true
         || !isNewerVersion(value.version, currentVersion)
-        || !/^https:\/\/github\.com\//i.test(value.artifactUrl)
+        || !/^https:\/\/github\.com\/lwambibrayan-netizen\/rayan-aqua-tech-consultancy\/releases\/download\//i.test(value.artifactUrl)
         || !/^[a-f0-9]{64}$/i.test(value.sha256)
+        || !/^[a-f0-9]{40}$/i.test(value.commitSha)
         || !Number.isSafeInteger(value.size) || value.size <= 0 || value.size > 2_000_000_000) {
         setRelease(null);
         return;
