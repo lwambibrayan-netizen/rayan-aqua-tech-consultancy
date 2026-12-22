@@ -16,12 +16,27 @@ from pathlib import Path
 
 def configure_qgis_environment() -> Path:
     runtime = Path(__file__).resolve().parent
+    qgis_prefix = runtime / "Library" / "apps" / "qgis"
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    os.environ.setdefault("QGIS_PREFIX_PATH", str(runtime))
+    os.environ.setdefault("QGIS_PREFIX_PATH", str(qgis_prefix))
     os.environ.setdefault("PROJ_LIB", str(runtime / "Library" / "share" / "proj"))
     os.environ.setdefault("GDAL_DATA", str(runtime / "Library" / "share" / "gdal"))
     os.environ.setdefault("QT_PLUGIN_PATH", str(runtime / "Library" / "plugins"))
+    os.environ["PATH"] = os.pathsep.join([
+        str(runtime), str(runtime / "Scripts"), str(runtime / "Library" / "bin"),
+        str(qgis_prefix / "bin"), os.environ.get("PATH", ""),
+    ])
+    for folder in (runtime, runtime / "Library" / "bin", qgis_prefix / "bin", runtime / "Library" / "plugins"):
+        if folder.is_dir() and hasattr(os, "add_dll_directory"):
+            try:
+                _DLL_HANDLES.append(os.add_dll_directory(str(folder)))
+            except OSError:
+                pass
+    if str(qgis_prefix / "python") not in sys.path:
+        sys.path.extend([str(qgis_prefix / "python"), str(qgis_prefix / "python" / "plugins")])
     return runtime
+
+_DLL_HANDLES = []
 
 
 def inspect_runtime() -> dict:
