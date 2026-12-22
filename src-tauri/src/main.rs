@@ -85,20 +85,33 @@ fn gis_runtime_root(app: &AppHandle) -> Result<PathBuf, String> {
 }
 
 async fn ensure_gis_worker(app: &AppHandle, state: &AppState) -> Result<(u16, String), String> {
-    let mut guard = state.gis_worker.lock().map_err(|_| "The local GIS worker state is unavailable.".to_string())?;
-    if let Some(worker) = guard.as_mut() {
-        if worker.child.try_wait().map_err(|error| error.to_string())?.is_none() {
-            let result = (worker.port, worker.api_key.clone());
-            drop(guard);
-            return Ok(result);
+    // Never retain a std::sync::MutexGuard across an await point: Tauri commands
+    // require Send futures. Keep every worker-state access in a short sync block.
+    let existing = {
+        let mut guard = state.gis_worker.lock()
+            .map_err(|_| "The local GIS worker state is unavailable.".to_string())?;
+        match guard.as_mut() {
+            Some(worker) if worker.child.try_wait()
+                .map_err(|error| error.to_string())?.is_none() =>
+            {
+                Some((worker.port, worker.api_key.clone()))
+            }
+            Some(_) => {
+                *guard = None;
+                None
+            }
+            None => None,
         }
-        *guard = None;
+    };
+    if let Some(existing) = existing {
+        return Ok(existing);
     }
 
     let root = gis_runtime_root(app)?;
     let python = root.join("python.exe");
     let server = root.join("app.py");
-    let listener = TcpListener::bind(("127.0.0.1", 0)).map_err(|error| format!("Could not reserve a local GIS port: {error}"))?;
+    let listener = TcpListener::bind(("127.0.0.1", 0))
+        .map_err(|error| format!("Could not reserve a local GIS port: {error}"))?;
     let port = listener.local_addr().map_err(|error| error.to_string())?.port();
     drop(listener);
     let api_key = uuid::Uuid::new_v4().to_string();
@@ -113,11 +126,7 @@ async fn ensure_gis_worker(app: &AppHandle, state: &AppState) -> Result<(u16, St
     let qt_plugins = std::env::join_paths(qt_plugin_paths).map_err(|error| error.to_string())?;
     let python_path = std::env::join_paths(python_paths).map_err(|error| error.to_string())?;
 
-    let mut path_entries = vec![
-        root.clone(),
-        root.join("Scripts"),
-        library.join("bin"),
-    ];
+    let mut path_entries = vec![root.clone(), root.join("Scripts"), library.join("bin")];
     if let Some(existing) = std::env::var_os("PATH") {
         path_entries.extend(std::env::split_paths(&existing));
     }
@@ -128,7 +137,8 @@ async fn ensure_gis_worker(app: &AppHandle, state: &AppState) -> Result<(u16, St
         .unwrap_or_else(std::env::temp_dir)
         .join("RayanAqua")
         .join("logs");
-    fs::create_dir_all(&log_root).map_err(|error| format!("Could not create the local GIS log folder: {error}"))?;
+    fs::create_dir_all(&log_root)
+        .map_err(|error| format!("Could not create the local GIS log folder: {error}"))?;
     let log_file = OpenOptions::new().create(true).append(true)
         .open(log_root.join("gis-worker.log"))
         .map_err(|error| format!("Could not open the local GIS worker log: {error}"))?;
@@ -156,8 +166,39 @@ async fn ensure_gis_worker(app: &AppHandle, state: &AppState) -> Result<(u16, St
         .spawn()
         .map_err(|error| format!("Could not start the packaged PyQGIS runtime: {error}"))?;
 
-    *guard = Some(GisWorkerProcess { child, port, api_key: api_key.clone() });
-    drop(guard);
+    // Another concurrent command may have started the worker while this one
+    // was spawning. Keep one process and terminate the redundant child.
+    let mut child = Some(child);
+    let selected = {
+        let mut guard = state.gis_worker.lock()
+            .map_err(|_| "The local GIS worker state is unavailable.".to_string())?;
+        if let Some(worker) = guard.as_mut() {
+            if worker.child.try_wait().map_err(|error| error.to_string())?.is_none() {
+                Some((worker.port, worker.api_key.clone()))
+            } else {
+                *guard = Some(GisWorkerProcess {
+                    child: child.take().expect("new GIS worker child is available"),
+                    port,
+                    api_key: api_key.clone(),
+                });
+                None
+            }
+        } else {
+            *guard = Some(GisWorkerProcess {
+                child: child.take().expect("new GIS worker child is available"),
+                port,
+                api_key: api_key.clone(),
+            });
+            None
+        }
+    };
+    if let Some(mut redundant) = child {
+        let _ = redundant.kill();
+        let _ = redundant.wait();
+    }
+    if let Some(existing) = selected {
+        return Ok(existing);
+    }
 
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(1))
@@ -166,7 +207,8 @@ async fn ensure_gis_worker(app: &AppHandle, state: &AppState) -> Result<(u16, St
     let health_url = format!("http://127.0.0.1:{port}/health");
     for _ in 0..60 {
         let alive = {
-            let mut guard = state.gis_worker.lock().map_err(|_| "The local GIS worker state is unavailable.".to_string())?;
+            let mut guard = state.gis_worker.lock()
+                .map_err(|_| "The local GIS worker state is unavailable.".to_string())?;
             if let Some(worker) = guard.as_mut() {
                 worker.child.try_wait().map_err(|error| error.to_string())?.is_none()
             } else {
@@ -185,7 +227,7 @@ async fn ensure_gis_worker(app: &AppHandle, state: &AppState) -> Result<(u16, St
                 return Ok((port, api_key));
             }
         }
-        std::thread::sleep(Duration::from_millis(500));
+        tokio::time::sleep(Duration::from_millis(500)).await;
     }
     Err("The local PyQGIS worker did not become ready within 30 seconds.".to_string())
 }
