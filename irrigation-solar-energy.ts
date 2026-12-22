@@ -17,7 +17,7 @@ export function designSolarPumpSystem(input:SolarPumpDesignInput):SolarPumpDesig
  positive('Inverter efficiency',input.inverterEfficiencyPct);positive('Design reserve',input.designReserveFraction,true);
  positive('Battery autonomy',input.batteryAutonomyDays);positive('Battery depth of discharge',input.batteryDepthOfDischargePct);
  positive('Battery round-trip efficiency',input.batteryRoundTripEfficiencyPct);
- if(input.pvPerformanceRatio>1||input.inverterEfficiencyPct>100||input.batteryDepthOfDischargePct>100||input.batteryRoundTripEfficiencyPct>100)
+ if(input.pvPerformanceRatio>1||input.peakSunHoursPerDay>24||input.designReserveFraction>1||input.inverterEfficiencyPct>100||input.batteryDepthOfDischargePct>100||input.batteryRoundTripEfficiencyPct>100)
   throw new RangeError('PV performance ratio and percentage efficiencies must not exceed their physical limits.');
  const inverter=input.inverterEfficiencyPct/100, dod=input.batteryDepthOfDischargePct/100, batteryEfficiency=input.batteryRoundTripEfficiencyPct/100;
  const reserve=1+input.designReserveFraction;
