@@ -88,11 +88,11 @@ export default function IrrigationEnginePanel({projectId,projectTitle,initialDat
    if(!valveSchedule.windowPass||valveSchedule.pumpCapacityPass===false)throw new Error('Valve schedule failed its operating-window or pump-capacity check; correct the schedule before EPANET export.');
    const hoursByZone=Object.fromEntries(valveSchedule.rows.map(row=>[row.zoneId,row.runtimeHours]));
    const timingByZone=Object.fromEntries(valveSchedule.rows.map(row=>[row.zoneId,{startTime:row.startTime,endTime:row.endTime,endDayOffset:row.endDayOffset}]));
-   demand=buildScheduledZoneDemands(zones.map(z=>({zoneId:z.id,zoneName:z.name,areaHa:Number(z.areaHa)})),selectedScheduleEvent,totalArea,undefined,hoursByZone,timingByZone);
+   demand=buildScheduledZoneDemands(zones.map(z=>({zoneId:z.id,zoneName:z.name,areaHa:Number(z.areaHa),designFlowLps:Number(z.flowLps)})),selectedScheduleEvent,totalArea,undefined,hoursByZone,timingByZone);
   }else if(advancedWorkflowResult){
    demand=buildScheduledZoneDemands(zones.map(z=>({zoneId:z.id,zoneName:z.name,areaHa:Number(z.areaHa)})),selectedScheduleEvent,totalArea,Number(hydraulicHours));
   }else{
-   demand=zones.map(z=>({zoneId:z.id,zoneName:z.name,dailyVolumeM3:totalVolume*Number(z.areaHa)/totalArea,operatingHoursPerDay:Number(hydraulicHours)}));
+   demand=zones.map(z=>({zoneId:z.id,zoneName:z.name,dailyVolumeM3:totalVolume*Number(z.areaHa)/totalArea,operatingHoursPerDay:Number(hydraulicHours),designFlowLps:Number(z.flowLps)}));
   }
   const exchange=buildHydraulicDemandExchange(demand,hydraulicMapping,Number(hydraulicPeak));
   if(exchange.unmappedZoneIds.length)throw new Error('Map all irrigation zones before exporting. Unmapped: '+exchange.unmappedZoneIds.join(', '));
