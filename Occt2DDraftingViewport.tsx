@@ -229,6 +229,9 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
   const [tool, setTool] = useState<Tool>('select');
   const [geometryReady, setGeometryReady] = useState(false);
   const [kernelReady, setKernelReady] = useState(false);
+  // The host must not dispatch drawing commands until the WebAssembly kernel is
+  // actually initialized. A mounted canvas is not yet a ready OCCT viewport.
+  const kernelReadyRef = useRef(false);
   const [gridVisible, setGridVisible] = useState(documentStoreRef.current.services?.drafting?.gridVisible ?? DEFAULT_CAD_DRAFTING_SETTINGS.gridVisible);
   const [objectSnapEnabled, setObjectSnapEnabled] = useState(documentStoreRef.current.services?.drafting?.objectSnapEnabled ?? DEFAULT_CAD_DRAFTING_SETTINGS.objectSnapEnabled);
   const [gridSnapEnabled, setGridSnapEnabled] = useState(documentStoreRef.current.services?.drafting?.gridSnapEnabled ?? DEFAULT_CAD_DRAFTING_SETTINGS.gridSnapEnabled);
@@ -2058,8 +2061,12 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     setStatus('Initializing Open CASCADE WebAssembly kernel…');
     void getOcctWorker().then(() => {
       if (!cancelled) {
+        kernelReadyRef.current = true;
         setKernelReady(true);
-        setStatus('OCCT kernel ready; 2D drafting commands are available.');
+        if (!aquaSessionRef.current && !commandSessionRef.current && !editSessionRef.current) {
+          setStatus('OCCT kernel ready; 2D drafting commands are available.');
+        }
+        targetWindow.parent.postMessage({type:'AQUACAD_OCCT_READY'},window.location.origin);
       }
     }).catch(error => {
       if (!cancelled) setStatus('OCCT worker initialization failed: ' + (error instanceof Error ? error.message : String(error)));
@@ -2118,7 +2125,10 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
     const listener = (event: MessageEvent) => {
       if (event.origin !== targetWindow.location.origin) return;
       const data = event.data;
-      if(data?.type==='AQUACAD_OCCT_READY_REQUEST'){targetWindow.parent.postMessage({type:'AQUACAD_OCCT_READY'},window.location.origin);return;}
+      if(data?.type==='AQUACAD_OCCT_READY_REQUEST'){
+        if(kernelReadyRef.current) targetWindow.parent.postMessage({type:'AQUACAD_OCCT_READY'},window.location.origin);
+        return;
+      }
       if (data?.type === 'AQUACAD_OCCT_COMMAND' || data?.type === 'AQUACAD_CADCRAFT_COMMAND') { const commandText=String(data.text||''); execute(commandText); }
       if (data?.type === 'AQUACAD_ENGINE_SYNC' && Array.isArray(data.shapes)) {
         const incoming = data.shapes as Shape[];
@@ -2192,7 +2202,9 @@ export default function Occt2DDraftingViewport({ targetWindow, initialShapes, in
       }
     };
     targetWindow.addEventListener('message', listener);
-    targetWindow.parent.postMessage({type:'AQUACAD_OCCT_READY'},window.location.origin);
+    // The ready handshake is sent only after the OCCT WebAssembly kernel is
+    // initialized; this prevents a ribbon click from being overwritten by the
+    // late kernel-ready status or lost during startup.
     // Listener registration must not reset the active command prompt/status.
     return () => { targetWindow.removeEventListener('message', listener); if(host.__AQUACAD_OCCT_EXECUTE__===executeFromHost) delete host.__AQUACAD_OCCT_EXECUTE__; if(host.__AQUACAD_OCCT_POINTER__===pointerFromHost) delete host.__AQUACAD_OCCT_POINTER__; if(parentHost.__AQUACAD_OCCT_POINTER__===pointerFromHost) delete parentHost.__AQUACAD_OCCT_POINTER__; };
   }, [execute, onShapesChange, targetWindow]);
