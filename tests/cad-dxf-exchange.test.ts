@@ -639,4 +639,17 @@ print(stream.getvalue(), end='')
     expect(editedExport).toContain('0\nLWPOLYLINE');
   });
 
+  it('preserves the CAD project-local GIS reference through DXF exchange metadata', () => {
+    const reference = {
+      schemaVersion: 1, sourceCrs: 'EPSG:4326', targetCrs: 'EPSG:32737',
+      originEastingM: 500000, originNorthingM: 9600000,
+      originLongitude: 38.5, originLatitude: -3.2, units: 'm',
+    };
+    const exported = exportDraftingDxf([
+      { id: 'GIS-LINE-1', type: 'line', points: [{ x: 0, y: 0 }, { x: 125, y: 40 }], layer: 'GIS_PIPELINE' },
+    ], createDraftingDocument(), 1, { cadGisReferenceJson: JSON.stringify(reference) });
+    const imported = importDraftingDxf(exported);
+    expect(JSON.parse(String(imported.documentMetadata?.cadGisReferenceJson))).toEqual(reference);
+  });
+
 });
