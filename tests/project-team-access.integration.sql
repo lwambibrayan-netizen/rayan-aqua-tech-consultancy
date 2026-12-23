@@ -81,4 +81,45 @@ $$;
 insert into public.gis_drafts(user_id,project_id,name,data)
 values ('10000000-0000-4000-8000-000000000003','20000000-0000-4000-8000-000000000001','editor allowed','{}');
 
+do $
+begin
+  if has_function_privilege('anon', 'public.project_access_role(uuid)', 'EXECUTE') then
+    raise exception 'Anonymous users must not execute project access helpers';
+  end if;
+  if has_function_privilege('anon', 'public.store_gis_draft_chunk(uuid, uuid, integer, integer, bigint, text)', 'EXECUTE') then
+    raise exception 'Anonymous users must not upload GIS draft chunks';
+  end if;
+  if has_function_privilege('anon', 'public.complete_gis_draft_revision(uuid, uuid, integer, bigint, text)', 'EXECUTE') then
+    raise exception 'Anonymous users must not complete GIS draft revisions';
+  end if;
+  if has_function_privilege('authenticated', 'public.enforce_project_member_limit()', 'EXECUTE') then
+    raise exception 'Trigger-only member limit function must not be directly executable';
+  end if;
+  if not has_function_privilege('authenticated', 'public.store_gis_draft_chunk(uuid, uuid, integer, integer, bigint, text)', 'EXECUTE') then
+    raise exception 'Authenticated project editors must retain GIS chunk upload access';
+  end if;
+end;
+$;
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+do $
+begin
+  if public.project_owner_user_id('20000000-0000-4000-8000-000000000001') is not null then
+    raise exception 'Viewer must not receive the project owner identity';
+  end if;
+end;
+$;
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
+do $
+begin
+  if public.project_owner_user_id('20000000-0000-4000-8000-000000000001') <> '10000000-0000-4000-8000-000000000001'::uuid then
+    raise exception 'Project editor must be able to validate the owner identity for permitted project updates';
+  end if;
+end;
+$;
+
 rollback;
