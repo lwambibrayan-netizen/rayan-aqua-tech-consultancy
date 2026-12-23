@@ -382,7 +382,7 @@ jobs:
       - name: Upload complete offline Windows package and MSI installer
         uses: actions/upload-artifact@v4
         with:
-          name: rayanaqua-windows-x64-offline-release
+          name: rayanaqua-windows-x64-offline-package
           path: |
             artifacts/RayanAqua-Windows-x64.zip
             artifacts/RayanAqua-Tool-Windows-x64.msi
