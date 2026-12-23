@@ -190,6 +190,7 @@ export default function GisEnginePanel({ userId, projectId, projectTitle, initia
   const [draftNameInput, setDraftNameInput] = useState('GIS draft 1');
   const [draftsLoaded, setDraftsLoaded] = useState(false);
   const migratedLegacyProject = useRef('');
+  const localGisSyncInProgress = useRef(false);
   const lastSavedDataRef = useRef('');
   const pendingImportedFeaturesRef = useRef<Feature[]>([]);
   const pendingImportProjectRef = useRef(projectId);
@@ -318,7 +319,7 @@ export default function GisEnginePanel({ userId, projectId, projectTitle, initia
       setDraftsLoaded(true);
     });
     return () => { cancelled = true; };
-  }, [projectId]);
+  }, [projectId, userId]);
 
   useEffect(() => {
     if (!draftsLoaded || drafts.length || !initialData || migratedLegacyProject.current === projectId) return;
@@ -895,6 +896,44 @@ export default function GisEnginePanel({ userId, projectId, projectTitle, initia
       throw error;
     }
   }
+  useEffect(() => {
+    if (!draftsLoaded || !userId || !projectId) return;
+    let cancelled = false;
+    const syncLocalOnlyDrafts = async () => {
+      if (cancelled || !navigator.onLine || localGisSyncInProgress.current) return;
+      localGisSyncInProgress.current = true;
+      try {
+        try { await api.get('/api/health'); }
+        catch { return; }
+        const localRows = (await listLocalGisDrafts(userId, projectId)).filter(row => row.draftId.startsWith('local-'));
+        for (const local of localRows) {
+          if (cancelled) break;
+          try {
+            const saved = await persistCloudDraft(local.name, local.data);
+            const cloudDraftId = String(saved?.draftId || saved?.id || '');
+            if (!cloudDraftId) throw new Error('The cloud service did not return a saved GIS draft ID.');
+            await deleteLocalGisDraft(userId, projectId, local.draftId);
+            setDrafts(rows => [{ ...saved, draftId: cloudDraftId }, ...rows.filter(row => row.draftId !== local.draftId)]);
+            setActiveDraftId(current => current === local.draftId ? cloudDraftId : current);
+            setMessage('Device-only GIS draft synchronized: ' + local.name);
+          } catch {
+            // Keep the device copy. A future reconnect or explicit Save can retry it.
+            setMessage('A device-only GIS draft is still safely stored locally; cloud sync will retry when available.');
+          }
+        }
+      } finally {
+        localGisSyncInProgress.current = false;
+      }
+    };
+    const onOnline = () => { void syncLocalOnlyDrafts(); };
+    window.addEventListener('online', onOnline);
+    if (navigator.onLine) void syncLocalOnlyDrafts();
+    return () => {
+      cancelled = true;
+      window.removeEventListener('online', onOnline);
+    };
+  }, [draftsLoaded, userId, projectId]);
+
   async function createDraft(copyCurrent = false) {
     const draftName = draftNameInput.trim() || 'GIS draft ' + (drafts.length + 1);
     setDraftBusy(true);
