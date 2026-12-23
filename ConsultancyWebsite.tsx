@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { ArrowUpRight, Download, Mail, MessageCircle, X } from 'lucide-react';
+import { X } from 'lucide-react';
 
 type Props = {
   authMode: 'signin' | 'signup' | 'invite';
@@ -123,12 +123,10 @@ export default function ConsultancyWebsite(props: Props) {
     <header className="ra5-header">
       <nav className="ra5-wrap ra5-nav">
         <Brand />
-        <div className="ra5-links">
-          <a href="#index" aria-current={page === 'index' ? 'page' : undefined}>Home</a>
-          <a href="#services" aria-current={page === 'services' ? 'page' : undefined}>Services</a>
-          <a href="#app" aria-current={page === 'app' ? 'page' : undefined}>RayanAqua Tool</a>
-          <a href="#contact" aria-current={page === 'contact' ? 'page' : undefined}>Contact</a>
-        </div>
+        <a href="#index" aria-current={page === 'index' ? 'page' : undefined}>Home</a>
+        <a href="#services" aria-current={page === 'services' ? 'page' : undefined}>Services</a>
+        <a href="#app" aria-current={page === 'app' ? 'page' : undefined}>RayanAqua Tool</a>
+        <a href="#contact" aria-current={page === 'contact' ? 'page' : undefined}>Contact</a>
       </nav>
     </header>
 
@@ -192,9 +190,7 @@ export default function ConsultancyWebsite(props: Props) {
         <div className="ra5-wrap">
           <h1>RayanAqua Tool</h1>
           <p>Integrated Engineering. Smarter Water Solutions.</p>
-          <a className="ra5-button" href={downloadUrl} target="_blank" rel="noreferrer">
-            <Download size={17} /> Download for Windows <ArrowUpRight size={15} />
-          </a>
+          <a className="ra5-button" href={downloadUrl} target="_blank" rel="noreferrer">Download for Windows</a>
         </div>
       </div>
       <div className="ra5-wrap ra5-section">
@@ -215,9 +211,9 @@ export default function ConsultancyWebsite(props: Props) {
         <div className="ra5-wrap">
           <h1>Talk to our team</h1>
           <p>Tell us where your site is and what you need.</p>
-          <a className="ra5-button" href={'https://wa.me/' + phone} target="_blank" rel="noreferrer"><MessageCircle size={17} /> WhatsApp</a>
-          <a className="ra5-button" href={'https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(email)} target="_blank" rel="noreferrer"><Mail size={17} /> Gmail</a>
-          <a className="ra5-button" href={'mailto:' + email}><Mail size={17} /> Other email</a>
+          <a className="ra5-button" href={'https://wa.me/' + phone} target="_blank" rel="noreferrer">WhatsApp</a>
+          <a className="ra5-button" href={'https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(email)} target="_blank" rel="noreferrer">Gmail</a>
+          <a className="ra5-button" href={'mailto:' + email}>Other email</a>
         </div>
       </div>
     </section>
