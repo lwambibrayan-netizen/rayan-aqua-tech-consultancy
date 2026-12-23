@@ -15,7 +15,6 @@ function EngineeringModuleLoading({ label }: { label: string }) {
 import { api, auth, syncPendingLocalChanges } from './client';
 import LocalDataPanel from './desktop/LocalDataPanel';
 import DesktopUpdateNotice from './desktop/DesktopUpdateNotice';
-import LandingPage from './LandingPage';
 import DesktopWelcomePage from './DesktopWelcomePage';
 import { mergeIrrigationCadPipe } from './irrigation-cad-bridge';
 import {
@@ -783,9 +782,7 @@ function App() {
       errorMessage,
       notice,
     };
-    return '__TAURI_INTERNALS__' in window
-      ? <DesktopWelcomePage {...authProps} />
-      : <LandingPage {...authProps} />;
+    return <DesktopWelcomePage {...authProps} />;
   }
 
   if (section === 'CAD & 3D workspace') {
