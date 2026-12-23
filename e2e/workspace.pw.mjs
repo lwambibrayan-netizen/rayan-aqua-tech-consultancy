@@ -2647,3 +2647,107 @@ LINKS ALL
   expect(result.otherAccountProjectCount).toBe(0);
   expect(result.wrongAccountRestoreError).toMatch(/different account/);
 });
+
+
+test('project owner can invite, change permissions, disable, re-enable and remove a collaborator', async ({ page }) => {
+  test.setTimeout(120_000);
+  await prepareWorkspace(page);
+  const members = [];
+  await page.route('**/api/projects/*/members', async route => {
+    const request = route.request();
+    if (request.method() === 'GET') {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ canManage: true, members }) });
+      return;
+    }
+    if (request.method() === 'POST') {
+      const body = request.postDataJSON();
+      const member = {
+        id: 'member-e2e-1',
+        invited_email: body.email,
+        user_id: null,
+        role: body.role,
+        status: 'invited',
+        created_at: new Date().toISOString(),
+      };
+      members.push(member);
+      await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ member, invitationSent: true }) });
+      return;
+    }
+    await route.fulfill({ status: 405, contentType: 'application/json', body: JSON.stringify({ error: 'Method not allowed' }) });
+  });
+  await page.route('**/api/projects/*/members/*', async route => {
+    const request = route.request();
+    const memberId = new URL(request.url()).pathname.split('/').pop();
+    const index = members.findIndex(member => member.id === memberId);
+    if (index < 0) {
+      await route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'Member not found' }) });
+      return;
+    }
+    if (request.method() === 'PUT') {
+      members[index] = { ...members[index], ...request.postDataJSON() };
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ member: members[index] }) });
+      return;
+    }
+    if (request.method() === 'DELETE') {
+      members.splice(index, 1);
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ deleted: true, authAccountDeleted: false, accountRetainedReason: 'The test account is retained.' }) });
+      return;
+    }
+    await route.fulfill({ status: 405, contentType: 'application/json', body: JSON.stringify({ error: 'Method not allowed' }) });
+  });
+
+  await page.goto('/?cadEngine=occt');
+  await page.getByRole('button', { name: /Projects/ }).first().click();
+  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
+  await page.getByRole('button', { name: 'Team & access', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Team & access' })).toBeVisible();
+  await expect(page.getByText('No invited members yet. Invite up to four collaborators.')).toBeVisible();
+
+  await page.getByLabel('Email address').fill('editor@example.test');
+  await page.locator('.team-invite-form').getByLabel('Permission').selectOption('editor');
+  await page.getByRole('button', { name: 'Send invitation' }).click();
+  await expect(page.getByRole('status')).toContainText('Invitation email sent.');
+  await expect(page.getByText('2 / 5 seats')).toBeVisible();
+  await expect(page.getByLabel('Permission for editor@example.test')).toHaveValue('editor');
+
+  await page.getByLabel('Permission for editor@example.test').selectOption('viewer');
+  await expect(page.getByRole('status')).toContainText('Project membership updated.');
+  await expect(page.getByLabel('Permission for editor@example.test')).toHaveValue('viewer');
+
+  await page.getByRole('button', { name: 'Disable access' }).click();
+  await expect(page.getByRole('button', { name: 'Enable access' })).toBeVisible();
+  await expect(page.getByLabel('Permission for editor@example.test')).toBeDisabled();
+  await page.getByRole('button', { name: 'Enable access' }).click();
+  await expect(page.getByRole('button', { name: 'Disable access' })).toBeVisible();
+
+  page.on('dialog', dialog => dialog.accept());
+  await page.getByRole('button', { name: 'Remove editor@example.test' }).click();
+  await expect(page.getByText('editor@example.test')).toHaveCount(0);
+  await expect(page.getByText('1 / 5 seats')).toBeVisible();
+});
+
+test('view-only project members cannot invite, change permissions or remove collaborators', async ({ page }) => {
+  test.setTimeout(120_000);
+  await prepareWorkspace(page);
+  const members = [{
+    id: 'member-viewer-e2e',
+    invited_email: 'viewer@example.test',
+    user_id: '00000000-0000-4000-8000-000000000002',
+    role: 'viewer',
+    status: 'active',
+    created_at: new Date().toISOString(),
+  }];
+  await page.route('**/api/projects/*/members', async route => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ canManage: false, members }) });
+  });
+
+  await page.goto('/?cadEngine=occt');
+  await page.getByRole('button', { name: /Projects/ }).first().click();
+  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
+  await page.getByRole('button', { name: 'Team & access', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Team & access' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Invite a collaborator' })).toHaveCount(0);
+  await expect(page.getByLabel('Permission for viewer@example.test')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Remove viewer@example.test' })).toHaveCount(0);
+  await expect(page.locator('.team-member-row').filter({ hasText: 'viewer@example.test' })).toContainText('View only');
+});
