@@ -1510,6 +1510,18 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         const sheetJson = imported.documentMetadata?.cadSheetJson;
         const sheetsJson = imported.documentMetadata?.cadSheetsJson;
         const standardValue = imported.documentMetadata?.cadDraftingStandard;
+        const gisReferenceJson = imported.documentMetadata?.cadGisReferenceJson;
+        if (typeof gisReferenceJson === 'string') {
+          try {
+            const parsed = JSON.parse(gisReferenceJson) as CadGisReference;
+            if (parsed?.schemaVersion === 1 && typeof parsed.targetCrs === 'string' && Number.isFinite(parsed.originEastingM) && Number.isFinite(parsed.originNorthingM)) {
+              setCadGisReference(parsed);
+              setCalibratedMetresPerUnit(1);
+              setUnits('m');
+              setWaterCad(current => ({ ...current, horizontalCrs: 'LOCAL_METRIC', horizontalUnits: 'm' }));
+            }
+          } catch { /* Ignore invalid optional georeference metadata; retain imported drawing geometry. */ }
+        }
         if (typeof dimensionStyleJson === 'string') importedDraftingMetadata.dimensionStyle = JSON.parse(dimensionStyleJson) as DimensionStyle;
         if (typeof sheetJson === 'string') importedDraftingMetadata.sheet = JSON.parse(sheetJson) as DraftingDocument['sheet'];
         if (typeof sheetsJson === 'string') importedDraftingMetadata.sheets = JSON.parse(sheetsJson) as DraftingDocument['sheets'];
@@ -2457,7 +2469,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
     });
     const exportDocument={...drafting,annotations:[...drafting.annotations,...occtAnnotations]};
     const blockInterop=resolveOcctBlockInterop(occtDocumentStoreRef.current,blockDefinitions,blockInstances);
-    const dxf = exportDraftingDxf([...shapes, ...waterDrawing], exportDocument, metresPerUnit, { cadBlockDefinitionsJson: JSON.stringify(blockInterop.definitions), cadBlockInstancesJson: JSON.stringify(blockInterop.instances), cadXrefsJson:JSON.stringify(occtDocumentStoreRef.current?.services?.xrefs??[]), cadDimensionStyleJson: JSON.stringify(drafting.dimensionStyle ?? null), cadSheetJson: JSON.stringify(drafting.sheet), cadSheetsJson: JSON.stringify(drafting.sheets), cadDraftingStandard: drafting.standard });
+    const dxf = exportDraftingDxf([...shapes, ...waterDrawing], exportDocument, metresPerUnit, { cadBlockDefinitionsJson: JSON.stringify(blockInterop.definitions), cadBlockInstancesJson: JSON.stringify(blockInterop.instances), cadXrefsJson:JSON.stringify(occtDocumentStoreRef.current?.services?.xrefs??[]), cadDimensionStyleJson: JSON.stringify(drafting.dimensionStyle ?? null), cadSheetJson: JSON.stringify(drafting.sheet), cadSheetsJson: JSON.stringify(drafting.sheets), cadDraftingStandard: drafting.standard, cadGisReferenceJson: JSON.stringify(cadGisReference) });
     const url = URL.createObjectURL(new Blob([dxf], { type: 'application/dxf' }));
     const anchor = document.createElement('a');
     anchor.href = url;
