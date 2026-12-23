@@ -49,7 +49,11 @@ export default function ConsultancyWebsite(props: Props) {
   const [release, setRelease] = useState<{url:string;version:string;channel:'stable'|'preview';size:number}|null>(null);
   const [releaseChecked, setReleaseChecked] = useState(false);
 
-  useEffect(() => {\n    if (props.authMode === 'invite') window.location.hash = 'workspace-login';\n  }, [props.authMode]);\n\n  useEffect(() => {
+  useEffect(() => {
+    if (props.authMode === 'invite') window.location.hash = 'workspace-login';
+  }, [props.authMode]);
+
+  useEffect(() => {
     let active = true;
     const load = async () => {
       for (const [file, channel] of [['latest-windows-x64-stable.json','stable'], ['latest-windows-x64.json','preview']] as const) {
@@ -73,7 +77,8 @@ export default function ConsultancyWebsite(props: Props) {
 
   const sendEnquiry = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const body = ['RayanAqua Tech Consultancy enquiry', 'Name: ' + contact.name, 'Project location: ' + contact.address, 'Service: ' + contact.service, 'Project details: ' + contact.details].join('\n');
+    const body = ['RayanAqua Tech Consultancy enquiry', 'Name: ' + contact.name, 'Project location: ' + contact.address, 'Service: ' + contact.service, 'Project details: ' + contact.details].join('
+');
     window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(body), '_blank', 'noopener,noreferrer');
   };
 
