@@ -2818,14 +2818,15 @@ test('public consultancy website shows services, contacts and the current Window
   await expect(page.locator('section').filter({ has: page.getByRole('heading', { name: 'RayanAqua Tool' }) }).getByRole('heading', { name: 'RayanAqua Tool' })).toBeVisible();
   const download = page.getByRole('link', { name: /Download for Windows/ });
   await expect(download).toHaveAttribute('href', previewUrl);
-  for (const moduleName of ['AquaCAD', 'AquaGIS', 'AquaEPANET', 'AquaIrrigation', 'Project Workspace', 'Calculations and Reports']) {
+  for (const moduleName of ['AquaCAD: Engineering Design', 'AquaGIS: Geographic Information', 'AquaEPANET: Network Analysis', 'AquaIrrigation: Irrigation Design', 'Project Workspace', 'Calculations and Reports']) {
     await expect(page.getByRole('heading', { name: moduleName, exact: true })).toBeVisible();
   }
+  await page.getByRole('link', { name: 'Services' }).click();
+  await expect(page.getByRole('heading', { name: 'Water Resources Assessment' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Pumping and Mechanical Systems' })).toBeVisible();
   await page.getByRole('link', { name: 'Contact' }).click();
   await expect(page.getByRole('link', { name: 'WhatsApp' })).toHaveAttribute('href', 'https://wa.me/254716450981');
   await expect(page.getByRole('link', { name: 'Gmail' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Water Resources Assessment' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Pumping and Mechanical Systems' })).toBeVisible();
 });
 
 test('public website automatically prefers the approved stable desktop manifest when available', async ({ page }) => {
