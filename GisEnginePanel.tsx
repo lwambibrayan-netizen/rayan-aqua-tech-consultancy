@@ -910,6 +910,7 @@ export default function GisEnginePanel({ userId, projectId, projectTitle, initia
           if (cancelled) break;
           try {
             const saved = await persistCloudDraft(local.name, local.data);
+            if (cancelled) break;
             const cloudDraftId = String(saved?.draftId || saved?.id || '');
             if (!cloudDraftId) throw new Error('The cloud service did not return a saved GIS draft ID.');
             await deleteLocalGisDraft(userId, projectId, local.draftId);
