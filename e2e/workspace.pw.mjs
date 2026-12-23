@@ -1288,7 +1288,7 @@ test('AquaCAD fillet and chamfer commands modify the selected polyline corner',a
 
 test('AquaCAD join, explode and erase commands update selected drawing entities',async({page})=>{
   test.setTimeout(180_000);
-  await prepareWorkspace(page);
+  const workspace=await prepareWorkspace(page);
   await page.goto('/?cadEngine=occt');
   await page.getByRole('button',{name:/Projects/}).first().click();
   await page.getByRole('button',{name:/Voi Water Supply E2E/}).click();
@@ -1325,29 +1325,45 @@ test('AquaCAD join, explode and erase commands update selected drawing entities'
     await canvas.click({position:{x:168,y:144},modifiers:['Shift']});
     await expect(viewport).toContainText('2 selected');
   };
+  const beforeJoin=workspace.getSavedDocument('drawing')?.shapes??[];
+  const sourceLines=beforeJoin.filter(shape=>shape.type==='line').slice(-3);
+  expect(sourceLines,'the test drawing must contain the two connected lines and one unrelated line').toHaveLength(3);
+  const joinedSourceIds=sourceLines.slice(0,2).map(shape=>shape.id);
+  const unrelatedLineId=sourceLines[2].id;
   await selectBothLines();
   await command.fill('JOIN');await command.press('Enter');
-  // JOIN operates on the preselected set and completes synchronously; it does not open a dynamic-input prompt.
+  // Verify the document transaction, not a brittle absolute entity count that
+  // can vary with pre-existing project geometry.
   await expect(viewport).toContainText('JOIN completed',{timeout:15_000});
-  await expect(viewport).toContainText('2 entities');
-  await expect(viewport).toContainText('JOIN completed');
+  await command.fill('QSAVE');await command.press('Enter');
+  await expect.poll(()=>workspace.getSavedDocument('drawing')?.shapes?.some(shape=>shape.type==='polyline'&&shape.points.length===3)??false,{timeout:30_000}).toBe(true);
+  const afterJoin=workspace.getSavedDocument('drawing')?.shapes??[];
+  expect(afterJoin.some(shape=>joinedSourceIds.includes(shape.id))).toBe(false);
+  expect(afterJoin.some(shape=>shape.id===unrelatedLineId)).toBe(true);
+  const joined=afterJoin.find(shape=>!beforeJoin.some(previous=>previous.id===shape.id)&&shape.type==='polyline'&&shape.points.length===3);
+  expect(joined,'JOIN must replace the two source lines with one connected polyline').toBeTruthy();
 
   await command.fill('DESELECT');await command.press('Enter');
   await command.fill('SELECT');await command.press('Enter');
   await canvas.click({position:{x:144,y:120}});
   await expect(viewport).toContainText('1 selected');
   await command.fill('EXPLODE');await command.press('Enter');
-  // EXPLODE also consumes the preselected entity immediately.
   await expect(viewport).toContainText('EXPLODE completed',{timeout:15_000});
-  await expect(viewport).toContainText('3 entities');
-  await expect(viewport).toContainText('EXPLODE completed');
+  await command.fill('QSAVE');await command.press('Enter');
+  const afterExplode=workspace.getSavedDocument('drawing')?.shapes??[];
+  expect(afterExplode.some(shape=>shape.id===joined.id)).toBe(false);
+  const explodedParts=afterExplode.filter(shape=>!afterJoin.some(previous=>previous.id===shape.id));
+  expect(explodedParts).toHaveLength(2);
+  expect(explodedParts.every(shape=>shape.type==='line')).toBe(true);
+  const explodedIds=explodedParts.map(shape=>shape.id);
 
   await selectBothLines();
   await command.fill('ERASE');await command.press('Enter');
-  // ERASE consumes the preselected set immediately; verify the remaining unrelated entity.
   await expect(viewport).toContainText('ERASE completed',{timeout:15_000});
-  await expect(viewport).toContainText('1 entities');
-  await expect(viewport).toContainText('ERASE completed');
+  await command.fill('QSAVE');await command.press('Enter');
+  const afterErase=workspace.getSavedDocument('drawing')?.shapes??[];
+  expect(afterErase.some(shape=>explodedIds.includes(shape.id))).toBe(false);
+  expect(afterErase.some(shape=>shape.id===unrelatedLineId)).toBe(true);
 });
 
 
