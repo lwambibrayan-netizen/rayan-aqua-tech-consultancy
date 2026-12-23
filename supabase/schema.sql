@@ -308,8 +308,8 @@ begin
 end;
 $$;
 
-revoke all on function public.store_gis_draft_chunk(uuid, uuid, integer, integer, bigint, text) from public;
-revoke all on function public.complete_gis_draft_revision(uuid, uuid, integer, bigint, text) from public;
+revoke all on function public.store_gis_draft_chunk(uuid, uuid, integer, integer, bigint, text) from public, anon;
+revoke all on function public.complete_gis_draft_revision(uuid, uuid, integer, bigint, text) from public, anon;
 grant execute on function public.store_gis_draft_chunk(uuid, uuid, integer, integer, bigint, text) to authenticated;
 grant execute on function public.complete_gis_draft_revision(uuid, uuid, integer, bigint, text) to authenticated;
 
