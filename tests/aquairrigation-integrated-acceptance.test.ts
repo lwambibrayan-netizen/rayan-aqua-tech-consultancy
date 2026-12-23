@@ -4,6 +4,7 @@ import {measureWgs84FieldGeometry} from '../irrigation-gis-spatial';
 import {buildIrrigationCadPipe,extractIrrigationPipeRuns} from '../irrigation-cad-bridge';
 import {calculateIrrigationBoq} from '../irrigation-boq';
 import {buildHydraulicDemandExchange,buildScheduledZoneDemands,applyHydraulicDemandExchange} from '../irrigation-epanet-exchange';
+import {fromInp,toInp} from '../EpanetEnginePanel';
 import {buildIrrigationValveSchedule} from '../irrigation-valve-schedule';
 
 describe('AquaIrrigation integrated engineering acceptance',()=>{
@@ -75,5 +76,26 @@ describe('AquaIrrigation integrated engineering acceptance',()=>{
   expect(second.settings.patternStep).toBeCloseTo(5/60);
   expect(second.inpExtras.PATTERNS.some(line=>line.startsWith('CUSTOM '))).toBe(true);
   expect(second.inpExtras.PATTERNS.filter(line=>line.startsWith(exchange.patterns[0].id+' '))).toHaveLength(24);
+ });
+ it('round-trips scheduled zone patterns and their demand-category links through EPANET INP',()=>{
+  const zone=buildScheduledZoneDemands([{zoneId:'BLOCK-B',zoneName:'Block B',areaHa:1}],{date:'2026-06-01',grossVolumeM3:48},1,undefined,{ 'BLOCK-B':2 },{ 'BLOCK-B':{startTime:'22:00',endTime:'00:00',endDayOffset:1} });
+  const exchange=buildHydraulicDemandExchange(zone,{ 'BLOCK-B':'J1' });
+  const model:any={
+   nodes:[
+    {id:'R1',kind:'R',x:0,y:0,elevation:0,demand:0,head:110,initialLevel:0,minLevel:0,maxLevel:0,diameter:0,minVolume:0},
+    {id:'J1',kind:'J',x:100,y:0,elevation:95,demand:5,head:0,initialLevel:0,minLevel:0,maxLevel:0,diameter:0,minVolume:0}
+   ],
+   links:[{id:'P1',kind:'pipe',from:'R1',to:'J1',length:100,diameter:150,roughness:130,minorLoss:0,status:'Open',valveType:'PRV',setting:30,pumpCurve:'20:55'}],
+   settings:{duration:24,step:1,patternStep:1,reportStep:1,reportStart:0,patternStart:0,demandPattern:'',minPressure:15,maxPressure:60,minVelocity:.3,maxVelocity:2,headloss:'H-W',demandModel:'DDA',minimumPressure:0,requiredPressure:20,pressureExponent:.5,pumpEfficiency:75,energyTariff:30,operatingHoursPerDay:12,qualityMode:'none',qualityUnits:'Chlorine',qualityStepMinutes:5,emitterExponent:.5,qualityBulkReaction:0,qualityWallReaction:0,qualityBulkOrder:1,qualityWallOrder:1,qualityTankOrder:1,tankControls:[],timeControls:[],ruleControls:[]},
+   inpExtras:{}
+  };
+  const applied=applyHydraulicDemandExchange(model,exchange);
+  const inp=toInp(applied);
+  expect(inp).toContain('PATTERN TIMESTEP 0:05');
+  const reopened=fromInp(inp);
+  const category=reopened.nodes.find(node=>node.id==='J1')?.demandCategories?.find(item=>item.category==='AquaIrrigation');
+  expect(category?.patternId).toBe(exchange.patterns[0].id);
+  expect(reopened.inpExtras?.PATTERNS?.join(' ')).toContain(exchange.patterns[0].id);
+  expect(reopened.settings.patternStep).toBeCloseTo(5/60);
  });
 });
