@@ -108,9 +108,17 @@ jobs:
           $releaseMetadataFile = Get-ChildItem "artifacts" -Filter "release-metadata.json" -File | Select-Object -First 1
           if (-not $zip -or -not $msi -or -not $releaseMetadataFile) { throw "The selected build artifact must contain the offline ZIP, MSI installer and release metadata." }
           $releaseMetadata = Get-Content $releaseMetadataFile.FullName -Raw | ConvertFrom-Json
-          if ($releaseMetadata.msiAuthenticodeSigned -ne $true) { throw "The MSI is not Authenticode-signed. Configure RAYANAQUA_WINDOWS_SIGNING_CERTIFICATE and RAYANAQUA_WINDOWS_SIGNING_CERTIFICATE_PASSWORD before publishing a downloadable release." }
           $msiSignature = Get-AuthenticodeSignature $msi.FullName
-          if ($msiSignature.Status -ne "Valid") { throw "The MSI Authenticode signature is invalid: $($msiSignature.Status)" }
+          if ($releaseMetadata.msiAuthenticodeSigned -eq $true) {
+            if ($msiSignature.Status -ne "Valid") { throw "The MSI is marked as signed but its Authenticode signature is invalid: $($msiSignature.Status)" }
+            $msiSigningStatus = "Authenticode-signed and verified"
+          } elseif ($releaseMetadata.msiAuthenticodeSigned -eq $false) {
+            if ($msiSignature.Status -notin @("NotSigned", "UnknownError")) { throw "The MSI metadata says unsigned, but Windows reports an unexpected signature state: $($msiSignature.Status)" }
+            $msiSigningStatus = "UNSIGNED — Windows may display an unknown-publisher or SmartScreen warning"
+            Write-Warning "Publishing the MSI as explicitly unsigned. No paid certificate is required to run the application."
+          } else {
+            throw "Release metadata must explicitly declare whether the MSI is Authenticode-signed."
+          }
           $size = (Get-Item $zip.FullName).Length
           if ($size -le 0 -or $size -gt 2000000000) { throw "The package size is outside the supported GitHub release/update limit." }
           $expanded = Join-Path $env:RUNNER_TEMP "rayanaqua-preview-package"
@@ -143,6 +151,7 @@ jobs:
           $digest = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
           "zip_path=$($zip.FullName)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "msi_path=$($msi.FullName)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "msi_signing_status=$msiSigningStatus" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "sha256=$digest" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "size=$size" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
@@ -188,10 +197,12 @@ jobs:
           ZIP_PATH: ${{ steps.package.outputs.zip_path }}
           MSI_PATH: ${{ steps.package.outputs.msi_path }}
           COMMIT_SHA: ${{ steps.source.outputs.head_sha }}
+          MSI_SIGNING_STATUS: ${{ steps.package.outputs.msi_signing_status }}
         run: |
           $env:RELEASE_NOTES = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:RELEASE_NOTES_B64))
           $tag = "rayanaqua-desktop-preview-v$env:VERSION"
-          gh release create $tag $env:ZIP_PATH $env:MSI_PATH --repo $env:GITHUB_REPOSITORY --title "RayanAqua Desktop Preview $env:VERSION" --notes $env:RELEASE_NOTES --target $env:COMMIT_SHA --prerelease
+          $releaseNotes = "$env:RELEASE_NOTES`n`nWindows installer signing: $env:MSI_SIGNING_STATUS"
+          gh release create $tag $env:ZIP_PATH $env:MSI_PATH --repo $env:GITHUB_REPOSITORY --title "RayanAqua Desktop Preview $env:VERSION" --notes $releaseNotes --target $env:COMMIT_SHA --prerelease
           if ($LASTEXITCODE -ne 0) { throw "GitHub preview release creation failed; the channel manifest was not changed." }
 
       - name: Publish signed preview manifest to the development branch
