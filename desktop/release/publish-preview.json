@@ -1,5 +1,5 @@
 {
   "buildRunId": "51436331766",
   "version": "0.1.2",
-  "releaseNotes": "RayanAqua Tool Windows x64 offline preview 0.1.2. Includes the verified approximately 2.7 GB offline package, bundled local PyQGIS runtime, offline WebView2 installer, and chunked signed update delivery. Windows build, clean-profile installation, MSI install/uninstall, and local project data preservation checks passed. Preview release only; production remains unchanged."
+  "releaseNotes": "RayanAqua Tool Windows x64 offline preview 0.1.2. Includes the verified approximately 2.7 GB offline package, bundled local PyQGIS runtime, offline WebView2 installer, and chunked signed update delivery. Windows build, clean-profile installation, MSI install/uninstall, and local project data preservation checks passed. Preview release only; production remains unchanged. Automated Preview publisher retry uses the corrected chunk-size validation."
 }
