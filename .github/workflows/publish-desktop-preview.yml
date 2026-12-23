@@ -132,7 +132,7 @@ jobs:
             throw "Release metadata must explicitly declare whether the MSI is Authenticode-signed."
           }
           $size = (Get-Item $zip.FullName).Length
-          if ($size -le 2000000000 -or $size -gt 8000000000) { throw "Expected a package larger than 2 GB and no larger than 8 GB for chunked Preview delivery." }
+          if ($size -le 900000000 -or $size -gt 8000000000) { throw "Expected a package larger than one 900 MB chunk and no larger than 8 GB for chunked Preview delivery." }
           $expanded = Join-Path $env:RUNNER_TEMP "rayanaqua-preview-package"
           Expand-Archive -Path $zip.FullName -DestinationPath $expanded -Force
           $metadataPath = Join-Path $expanded "build-metadata.json"
