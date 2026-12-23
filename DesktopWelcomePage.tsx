@@ -30,6 +30,7 @@ const modules = [
 
 export default function DesktopWelcomePage(props: Props) {
   const [online, setOnline] = useState(() => navigator.onLine);
+  const isDesktopRuntime = '__TAURI_INTERNALS__' in window;
   const isInvite = props.authMode === 'invite';
   const isSignup = props.authMode === 'signup';
   useEffect(() => {
@@ -100,6 +101,16 @@ export default function DesktopWelcomePage(props: Props) {
           <div className="ra-tool-security"><LockKeyhole size={14}/> Account-protected · Project-level access controls</div>
         </aside>
       </section>
+      {!isDesktopRuntime && <section aria-label="Windows desktop download" style={{maxWidth: 1180, margin: '0 auto', padding: '0 28px 34px'}}>
+        <div style={{display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 18, padding: '22px 24px', border: '1px solid rgba(116,166,190,.28)', borderRadius: 18, background: 'rgba(12,48,75,.42)'}}>
+          <div style={{minWidth: 220, flex: '1 1 360px'}}>
+            <span className="ra-tool-kicker">WINDOWS DESKTOP · PREVIEW CHANNEL</span>
+            <h2 style={{margin: '8px 0', fontSize: 22}}>Get RayanAqua Tool</h2>
+            <p style={{margin: 0, opacity: .78, lineHeight: 1.6}}>Download the current evaluation installer. This is a preview build for testing, not the approved stable client release.</p>
+          </div>
+          <a href="https://github.com/lwambibrayan-netizen/rayan-aqua-tech-consultancy/releases/download/rayanaqua-desktop-preview-v0.1.1/RayanAqua-Windows-x64.zip" target="_blank" rel="noreferrer" style={{display: 'inline-flex', alignItems: 'center', gap: 10, padding: '13px 18px', borderRadius: 10, background: '#28a56b', color: '#fff', fontWeight: 700, textDecoration: 'none'}}>Download Windows preview <ArrowRight size={17}/></a>
+        </div>
+      </section>}
       <footer className="ra-tool-footer">
         <span>RayanAqua Tool <i/> Water engineering design environment</span>
         <span>Build · Model · Analyse · Document</span>
