@@ -143,7 +143,7 @@ begin
     raise exception 'GIS chunk completion RPC must execute under caller RLS';
   end if;
 end;
-$;
+$$;
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
