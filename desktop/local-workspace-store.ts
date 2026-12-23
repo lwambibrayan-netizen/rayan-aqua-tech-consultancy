@@ -299,12 +299,17 @@ export type LocalWorkspaceBackup = {
 };
 
 export function assertBackupAccountScope(
-  records: Array<{ key: string }>,
+  records: Array<{ key: string; value?: unknown }>,
   pendingMutations: Array<{ userId: string }>,
   expectedUserId: string,
 ): void {
   const prefix = `${expectedUserId}:`;
-  if (records.some(record => !record || typeof record.key !== 'string' || !record.key.startsWith(prefix))) {
+  if (records.some(record => {
+    if (!record || typeof record.key !== 'string' || !record.key.startsWith(prefix)) return true;
+    const value = record.value;
+    return !!value && typeof value === 'object' && 'userId' in value
+      && (value as { userId?: unknown }).userId !== expectedUserId;
+  })) {
     throw new Error('The backup contains local records belonging to a different account. No local data was changed.');
   }
   if (pendingMutations.some(entry => !entry || entry.userId !== expectedUserId)) {
