@@ -2395,7 +2395,7 @@ test('AquaIrrigation calculates, displays shared GIS geometry and saves without 
   const irrigation = page.locator('.irrigation-workspace');
   await expect(irrigation).toBeVisible();
   await expect(irrigation).toContainText('GIS layers: 1');
-  await expect(irrigation).toContainText('EPANET: Connected');
+  await expect(irrigation).toContainText('AquaNet: Connected');
   await expect(irrigation).toContainText('CAD: Connected');
 
   // The field map belongs to the Irrigation Design tab; module navigation
@@ -2810,17 +2810,17 @@ test('public consultancy website shows services, contacts and the current Window
   await page.route('**/latest-windows-x64.json', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(previewEnvelope) }));
 
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Integrated water engineering and digital infrastructure solutions.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Engineering Water Solutions Through Technology, Innovation and Expertise/ })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'RayanAqua Tool' })).toBeVisible();
   const download = page.getByRole('link', { name: /Download Windows preview/ });
   await expect(download).toHaveAttribute('href', previewUrl);
-  await expect(page.getByText('1.12 GB')).toBeVisible();
-  await expect(page.getByText('The website download updates automatically')).toBeVisible();
-  await expect(page.getByText('Existing clients receive in-app update notices')).toBeVisible();
+  await expect(page.getByText('Development preview for evaluation')).toBeVisible();
+  await expect(page.getByText('Designed for offline engineering')).toBeVisible();
+  await expect(page.getByText(/Initial account activation and team invitation require an internet connection/)).toBeVisible();
   await expect(page.getByRole('link', { name: /rayanaquatech@gmail.com/ })).toHaveAttribute('href', 'mailto:rayanaquatech@gmail.com');
   await expect(page.getByRole('link', { name: /\+254 716 450 981/ })).toHaveAttribute('href', 'https://wa.me/254716450981');
-  await expect(page.getByRole('heading', { name: 'Storage & dam engineering' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Stormwater & flood control' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Water Resources Assessment' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Pumping and Mechanical Systems' })).toBeVisible();
 });
 
 test('public website automatically prefers the approved stable desktop manifest when available', async ({ page }) => {
@@ -2841,9 +2841,9 @@ test('public website automatically prefers the approved stable desktop manifest 
   await page.route('**/latest-windows-x64.json', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(envelope(previewPayload)) }));
 
   await page.goto('/');
-  const download = page.getByRole('link', { name: /Download stable version/ });
+  const download = page.getByRole('link', { name: /Download for Windows/ });
   await expect(download).toHaveAttribute('href', stableUrl);
-  await expect(page.getByText('STABLE RELEASE')).toBeVisible();
+  await expect(page.getByText('Approved stable release')).toBeVisible();
   await expect(page.getByText('1.0.0', { exact: true })).toBeVisible();
 });
 
@@ -2884,8 +2884,8 @@ test('AquaIrrigation sends a scheduled crop-zone demand into AquaNet and invalid
 
   const crop = page.getByLabel('Crop type');
   await expect(crop).toBeVisible();
-  await crop.selectOption({ label: 'Maize' });
-  await expect(crop).toHaveValue('Maize');
+  await crop.selectOption({ label: 'Maize — grain' });
+  await expect(crop).toHaveValue('Maize — grain');
 
   await page.getByRole('button', { name: 'AquaNet Link' }).click();
   await expect(page.getByText(/Latest AquaNet run:/)).toBeVisible();
