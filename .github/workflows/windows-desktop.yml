@@ -394,6 +394,48 @@ jobs:
           }
           $releaseInfo | ConvertTo-Json | Set-Content "artifacts/release-metadata.json" -Encoding UTF8
 
+      - name: Install and uninstall MSI while preserving local project data
+        shell: pwsh
+        run: |
+          $profileRoot = Join-Path $env:RUNNER_TEMP "rayanaqua-msi-clean-profile"
+          $env:LOCALAPPDATA = Join-Path $profileRoot "LocalAppData"
+          $env:APPDATA = Join-Path $profileRoot "Roaming"
+          New-Item -ItemType Directory -Path $env:LOCALAPPDATA,$env:APPDATA -Force | Out-Null
+          $dataRoot = Join-Path $env:LOCALAPPDATA "RayanAqua"
+          $projectData = Join-Path $dataRoot "projects/msi-preserve.json"
+          New-Item -ItemType Directory -Path (Split-Path -Parent $projectData) -Force | Out-Null
+          Set-Content -Path $projectData -Value '{"projectId":"msi-preserve","saved":true}'
+
+          $msi = Join-Path $env:GITHUB_WORKSPACE "artifacts/RayanAqua-Tool-Windows-x64.msi"
+          $installLog = Join-Path $env:RUNNER_TEMP "rayanaqua-msi-install.log"
+          $install = Start-Process -FilePath "msiexec.exe" -ArgumentList @("/i", "`"$msi`"", "/qn", "/norestart", "/l*v", "`"$installLog`"") -Wait -PassThru
+          if ($install.ExitCode -notin @(0,3010)) {
+            Get-Content $installLog -Tail 80
+            throw "The Windows MSI installer failed with exit code $($install.ExitCode)."
+          }
+
+          $exeCandidates = @(
+            (Join-Path $env:LOCALAPPDATA "Programs/RayanAqua Tool/rayanaqua-desktop.exe"),
+            (Join-Path $env:ProgramFiles "RayanAqua Tool/rayanaqua-desktop.exe"),
+            (Join-Path ${env:ProgramFiles(x86)} "RayanAqua Tool/rayanaqua-desktop.exe")
+          )
+          $installedExe = $exeCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $installedExe) {
+            Get-Content $installLog -Tail 80
+            throw "MSI installation completed but the RayanAqua desktop executable was not found."
+          }
+
+          $uninstallLog = Join-Path $env:RUNNER_TEMP "rayanaqua-msi-uninstall.log"
+          $uninstall = Start-Process -FilePath "msiexec.exe" -ArgumentList @("/x", "`"$msi`"", "/qn", "/norestart", "/l*v", "`"$uninstallLog`"") -Wait -PassThru
+          if ($uninstall.ExitCode -notin @(0,3010)) {
+            Get-Content $uninstallLog -Tail 80
+            throw "The Windows MSI uninstaller failed with exit code $($uninstall.ExitCode)."
+          }
+          if ((Test-Path $installedExe) -or -not (Test-Path $projectData)) {
+            throw "MSI uninstall failed to remove the app or changed local project data."
+          }
+          Write-Host "MSI install and uninstall passed; the local project data sentinel survived."
+ 
       - name: Upload complete offline Windows package and MSI installer
         uses: actions/upload-artifact@v4
         with:
