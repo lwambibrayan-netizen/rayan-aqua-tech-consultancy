@@ -26,6 +26,14 @@ describe('offline workspace backup account isolation', () => {
     )).toThrow(/different account/);
   });
 
+  it('rejects a record whose payload claims a different account even when its key is scoped', () => {
+    expect(() => assertBackupAccountScope(
+      [{ key: 'user-a:gis-local-draft:p1:d1', value: { userId: 'user-b', draftId: 'd1' } }],
+      [],
+      'user-a',
+    )).toThrow(/different account/);
+  });
+
   it('rejects unscoped record keys instead of importing them into the workspace', () => {
     expect(() => assertBackupAccountScope(
       [{ key: 'projects:all' }],
