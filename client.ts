@@ -18,41 +18,62 @@ const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.re
 const authRedirectUrl = (import.meta.env.VITE_AUTH_REDIRECT_URL as string | undefined) || (typeof window !== 'undefined' ? window.location.origin : '');
 const resolveApiUrl = (path: string) => /^https?:\/\//i.test(path) ? path : apiBaseUrl + path;
 
+function getBrowserWindow(): Window | undefined {
+  return (globalThis as typeof globalThis & { window?: Window }).window;
+}
+
+function getBrowserLocalStorage(): Storage | null {
+  try {
+    return getBrowserWindow()?.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+// Supabase initializes its auth storage as soon as the client is created.
+// Tests and other non-browser runtimes have no window/localStorage, so use
+// process-local memory there instead of allowing auth initialization to crash.
+const memoryAuthStorage = new Map<string, string>();
+
 const desktopSecureAuthStorage = {
   async getItem(key: string): Promise<string | null> {
     if (isDesktopRuntime()) {
-      const invoke = window.__TAURI__?.core?.invoke;
+      const invoke = getBrowserWindow()?.__TAURI__?.core?.invoke;
       if (!invoke) throw new Error('The Windows secure credential service is unavailable.');
       const secureValue = await invoke<string | null>('read_auth_storage', { key });
       if (secureValue !== null) return secureValue;
-      const legacyValue = window.localStorage.getItem(key);
+      const browserStorage = getBrowserLocalStorage();
+      const legacyValue = browserStorage?.getItem(key) ?? null;
       if (legacyValue !== null) {
         await invoke('save_auth_storage', { key, value: legacyValue });
-        window.localStorage.removeItem(key);
+        browserStorage?.removeItem(key);
         return legacyValue;
       }
       return null;
     }
-    return typeof window !== 'undefined' ? window.localStorage.getItem(key) : null;
+    return getBrowserLocalStorage()?.getItem(key) ?? memoryAuthStorage.get(key) ?? null;
   },
   async setItem(key: string, value: string): Promise<void> {
     if (isDesktopRuntime()) {
-      const invoke = window.__TAURI__?.core?.invoke;
+      const invoke = getBrowserWindow()?.__TAURI__?.core?.invoke;
       if (!invoke) throw new Error('The Windows secure credential service is unavailable.');
       await invoke('save_auth_storage', { key, value });
       return;
     }
-    if (typeof window !== 'undefined') window.localStorage.setItem(key, value);
+    const browserStorage = getBrowserLocalStorage();
+    if (browserStorage) browserStorage.setItem(key, value);
+    else memoryAuthStorage.set(key, value);
   },
   async removeItem(key: string): Promise<void> {
     if (isDesktopRuntime()) {
-      const invoke = window.__TAURI__?.core?.invoke;
+      const invoke = getBrowserWindow()?.__TAURI__?.core?.invoke;
       if (!invoke) throw new Error('The Windows secure credential service is unavailable.');
       await invoke('clear_auth_storage', { key });
-      window.localStorage.removeItem(key);
+      getBrowserLocalStorage()?.removeItem(key);
       return;
     }
-    if (typeof window !== 'undefined') window.localStorage.removeItem(key);
+    getBrowserLocalStorage()?.removeItem(key);
+    memoryAuthStorage.delete(key);
   },
 };
 
