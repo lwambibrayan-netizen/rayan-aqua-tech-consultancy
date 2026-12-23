@@ -11,7 +11,7 @@ const corsHeaders = {
 };
 
 const respond = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: corsHeaders }));
+  new Response(JSON.stringify(body), { status, headers: corsHeaders });
 
 const cleanEmail = (value: unknown) => String(value ?? "").trim().toLowerCase();
 const validEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) && value.length <= 254;
@@ -161,4 +161,4 @@ Deno.serve(withSupabase({ auth: "user" }, async (request: Request, context) => {
   }
 
   return respond({ error: "Unsupported project-team action." }, 400);
-});
+}));
