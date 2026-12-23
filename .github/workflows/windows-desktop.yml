@@ -373,7 +373,7 @@ jobs:
 
           # Uninstall must remove application files only, never local project or GIS data.
           & (Join-Path $env:GITHUB_WORKSPACE "artifacts/RayanAqua-Windows-x64/uninstall.ps1")
-          if (Test-Path $installed -or -not (Test-Path $projectData) -or
+          if ((Test-Path $installed) -or -not (Test-Path $projectData) -or
               -not (Test-Path (Join-Path $gisData "backup-smoke-test.gpkg"))) {
             throw "Uninstall did not cleanly remove the app while preserving local project and GIS data."
           }
