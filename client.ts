@@ -33,7 +33,7 @@ const desktopSecureAuthStorage = {
       }
       return null;
     }
-    return window.localStorage.getItem(key);
+    return typeof window !== 'undefined' ? window.localStorage.getItem(key) : null;
   },
   async setItem(key: string, value: string): Promise<void> {
     if (isDesktopRuntime()) {
@@ -42,7 +42,7 @@ const desktopSecureAuthStorage = {
       await invoke('save_auth_storage', { key, value });
       return;
     }
-    window.localStorage.setItem(key, value);
+    if (typeof window !== 'undefined') window.localStorage.setItem(key, value);
   },
   async removeItem(key: string): Promise<void> {
     if (isDesktopRuntime()) {
@@ -52,7 +52,7 @@ const desktopSecureAuthStorage = {
       window.localStorage.removeItem(key);
       return;
     }
-    window.localStorage.removeItem(key);
+    if (typeof window !== 'undefined') window.localStorage.removeItem(key);
   },
 };
 
