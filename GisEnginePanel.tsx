@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CircleMarker, ImageOverlay, MapContainer, Polygon, Polyline, TileLayer, WMSTileLayer, useMap, useMapEvents } from 'react-leaflet';
+import OfflineEngineeringGrid from './desktop/OfflineEngineeringGrid';
 import L from 'leaflet';
 import * as turf from '@turf/turf';
 import 'leaflet/dist/leaflet.css';
@@ -176,8 +177,8 @@ async function findLeastCostRoute(start: number[], end: number[], obstacles: Fea
   return {coordinates:path,cost:dist[target],length_m:path.slice(1).reduce((sum,p,i)=>sum+Math.hypot((p[0]-path[i][0])*111320*latScale,(p[1]-path[i][1])*111320),0),maxSlope_percent:maxSlope};
 }
 
-export default function GisEnginePanel({ projectId, projectTitle, initialData, hydraulicNetwork, hydraulicSimulation, hydraulicVersion = 0, onSave, onSendToEpanet, onTerrainResultsChange }: {
-  projectId: string; projectTitle?: string; initialData?: any; hydraulicNetwork?: any; hydraulicSimulation?: any; hydraulicVersion?: number;
+export default function GisEnginePanel({ userId, projectId, projectTitle, initialData, hydraulicNetwork, hydraulicSimulation, hydraulicVersion = 0, onSave, onSendToEpanet, onTerrainResultsChange }: {
+  userId: string; projectId: string; projectTitle?: string; initialData?: any; hydraulicNetwork?: any; hydraulicSimulation?: any; hydraulicVersion?: number;
   onSave: (data: any) => void | Promise<void>; onSendToEpanet?: (features: any[], metadata?: any) => void; onTerrainResultsChange?: (results:any)=>void;
 }) {
   const [features, setFeatures] = useState<Feature[]>([]);
@@ -189,6 +190,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
   const [draftNameInput, setDraftNameInput] = useState('GIS draft 1');
   const [draftsLoaded, setDraftsLoaded] = useState(false);
   const migratedLegacyProject = useRef('');
+  const localGisSyncInProgress = useRef(false);
   const lastSavedDataRef = useRef('');
   const pendingImportedFeaturesRef = useRef<Feature[]>([]);
   const pendingImportProjectRef = useRef(projectId);
@@ -221,6 +223,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
   const [profileSpacing, setProfileSpacing] = useState('30');
   const [routeStartId,setRouteStartId]=useState(''); const [routeEndId,setRouteEndId]=useState(''); const [routeBusy,setRouteBusy]=useState(false); const [routeSlopeWeight,setRouteSlopeWeight]=useState('8');
   const [showSatellite, setShowSatellite] = useState(false);
+  const [networkAvailable, setNetworkAvailable] = useState(() => navigator.onLine);
   const [overlayMetric, setOverlayMetric] = useState<'compliance'|'pressure'|'flow'|'velocity'|'headloss'|'quality'|'tankLevel'>('compliance');
   const [overlayStep, setOverlayStep] = useState(-1);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -264,59 +267,85 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
     setDraftsLoaded(false);
     setDrafts([]);
     setActiveDraftId('');
-    api.get('/api/projects/' + projectId + '/gis-drafts').then(async response => {
-      if (cancelled) return;
-      const cloudRows = (response.data.drafts || []) as any[];
-      let localRows: any[] = [];
-      try { localRows = await listLocalGisDrafts(projectId); } catch { /* Cloud drafts remain available when browser storage is unavailable. */ }
+
+    const mergeLocalDraftRows = (current: any[], localRows: any[]) => {
       const localById = new Map(localRows.map(row => [row.draftId, row]));
-      const recoveredCloudRows = cloudRows.map(row => {
+      const currentIds = new Set(current.map(row => row.draftId));
+      const recovered = current.map(row => {
         const local = localById.get(row.draftId);
-        return local && local.updatedAt > row.updatedAt ? { ...row, data: local.data, updatedAt: local.updatedAt, localBackup: true } : row;
+        return local && local.updatedAt > row.updatedAt
+          ? { ...row, data: local.data, updatedAt: local.updatedAt, localBackup: true }
+          : row;
       });
-      const localOnlyRows = localRows.filter(row => row.draftId.startsWith('local-')).map(row => ({ ...row, localOnly: true }));
-      const rows = [...recoveredCloudRows, ...localOnlyRows].sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
-      setDrafts(rows);
-      if (rows.length) {
-        const latest = rows[0];
-        const latestData = await loadCloudDraftData(latest);
-        setActiveDraftId(latest.draftId);
-        setFeatures(fromGeoJSON(latestData));
-        setRasterLayers(Array.isArray(latestData?.rasterLayers) ? latestData.rasterLayers : []);
-        setTerrainResults(latestData?.terrainResults??null);onTerrainResultsChange?.(latestData?.terrainResults??null);
-        setDraftMetadata(latestData?.epanetMetadata || null);
-        lastSavedDataRef.current = JSON.stringify(latestData);
-        setMessage((latest.localOnly ? 'Opened device-only GIS draft: ' : latest.localBackup ? 'Recovered a newer device backup: ' : 'Opened most recently saved GIS draft: ') + latest.name);
-      } else if (initialData) {
-        setFeatures(fromGeoJSON(initialData));
-        setRasterLayers(Array.isArray(initialData?.rasterLayers) ? initialData.rasterLayers : []);
-        setTerrainResults(initialData?.terrainResults??null);onTerrainResultsChange?.(initialData?.terrainResults??null);
-      } else {
-        setFeatures([]);
-        setRasterLayers([]);
-      }
-      setDraftsLoaded(true);
-    }).catch(async error => {
-      if (cancelled) return;
+      const additional = localRows
+        .filter(row => !currentIds.has(row.draftId))
+        .map(row => row.draftId.startsWith('local-')
+          ? { ...row, localOnly: true }
+          : { ...row, localBackup: true });
+      return [...recovered, ...additional].sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
+    };
+
+    const loadDrafts = async () => {
       try {
-        const localRows = await listLocalGisDrafts(projectId);
-        if (localRows.length) {
-          const rows = localRows.map(row => ({ ...row, localOnly: row.draftId.startsWith('local-'), localBackup: !row.draftId.startsWith('local-') }));
-          setDrafts(rows);
-          const latest = rows[0];
-          setActiveDraftId(latest.draftId);
-          setFeatures(fromGeoJSON(latest.data));
-          setRasterLayers(Array.isArray(latest.data?.rasterLayers) ? latest.data.rasterLayers : []);
-          setTerrainResults(latest.data?.terrainResults??null);onTerrainResultsChange?.(latest.data?.terrainResults??null);
-          setDraftMetadata(latest.data?.epanetMetadata || null);
-          lastSavedDataRef.current = JSON.stringify(latest.data);
-          setMessage('Restored a local GIS backup because cloud drafts could not be reached: ' + latest.name + '.');
-        } else setMessage(error instanceof Error ? error.message : 'Saved GIS drafts could not be loaded.');
-      } catch { setMessage(error instanceof Error ? error.message : 'Saved GIS drafts could not be loaded.'); }
-      setDraftsLoaded(true);
-    });
+        const response = await api.get('/api/projects/' + projectId + '/gis-drafts');
+        if (cancelled) return;
+        const cloudRows = (response.data.drafts || []) as any[];
+        setDrafts(cloudRows);
+        // Restore the latest cloud draft before enabling edits. Optional device-only
+        // IndexedDB recovery runs afterward and never blocks GIS import or EPANET transfer.
+        if (cloudRows.length) {
+          const latest = cloudRows[0];
+          try {
+            const latestData = await loadCloudDraftData(latest);
+            if (cancelled) return;
+            setActiveDraftId(latest.draftId);
+            setFeatures(fromGeoJSON(latestData));
+            setRasterLayers(Array.isArray(latestData?.rasterLayers) ? latestData.rasterLayers : []);
+            setTerrainResults(latestData?.terrainResults ?? null);
+            onTerrainResultsChange?.(latestData?.terrainResults ?? null);
+            setDraftMetadata(latestData?.epanetMetadata || null);
+            lastSavedDataRef.current = JSON.stringify(latestData);
+            setMessage('Opened most recently saved GIS draft: ' + latest.name);
+          } catch (error) {
+            if (!cancelled) setMessage(error instanceof Error ? error.message : 'The latest saved GIS draft could not be opened.');
+          }
+        } else if (initialData) {
+          setFeatures(fromGeoJSON(initialData));
+          setRasterLayers(Array.isArray(initialData?.rasterLayers) ? initialData.rasterLayers : []);
+          setTerrainResults(initialData?.terrainResults ?? null);
+          onTerrainResultsChange?.(initialData?.terrainResults ?? null);
+        } else {
+          setFeatures([]);
+          setRasterLayers([]);
+        }
+        setDraftsLoaded(true);
+
+        // Merge device backups and local-only drafts in the background. They remain
+        // visible and reopenable, but their optional lookup never blocks the workspace.
+        void listLocalGisDrafts(userId, projectId).then(localRows => {
+          if (cancelled) return;
+          setDrafts(current => mergeLocalDraftRows(current, localRows));
+        }).catch(() => undefined);
+      } catch (error) {
+        if (cancelled) return;
+        setDraftsLoaded(true);
+        if (initialData) {
+          setFeatures(fromGeoJSON(initialData));
+          setRasterLayers(Array.isArray(initialData?.rasterLayers) ? initialData.rasterLayers : []);
+          setTerrainResults(initialData?.terrainResults ?? null);
+          onTerrainResultsChange?.(initialData?.terrainResults ?? null);
+        }
+        setMessage(error instanceof Error ? error.message : 'Saved GIS drafts could not be loaded.');
+        void listLocalGisDrafts(userId, projectId).then(localRows => {
+          if (cancelled || !localRows.length) return;
+          setDrafts(current => mergeLocalDraftRows(current, localRows));
+        }).catch(() => undefined);
+      }
+    };
+
+    void loadDrafts();
     return () => { cancelled = true; };
-  }, [projectId]);
+  }, [projectId, userId]);
 
   useEffect(() => {
     if (!draftsLoaded || drafts.length || !initialData || migratedLegacyProject.current === projectId) return;
@@ -351,6 +380,16 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
   }, []);
 
   useEffect(() => {
+    const updateNetwork = () => setNetworkAvailable(navigator.onLine);
+    window.addEventListener('online', updateNetwork);
+    window.addEventListener('offline', updateNetwork);
+    return () => {
+      window.removeEventListener('online', updateNetwork);
+      window.removeEventListener('offline', updateNetwork);
+    };
+  }, []);
+
+  useEffect(() => {
     void refreshServerStatus();
   }, [refreshServerStatus]);
 
@@ -361,7 +400,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
     }
     setWfsBusy(true);
     try {
-      const response = await api.post('/api/gis/ogc/features', { typeName: selectedWfsLayer, limit: 5000 });
+      const response = await api.post('/api/gis/ogc/features', { projectId, typeName: selectedWfsLayer, limit: 5000 });
       const imported = fromGeoJSON(response.data.featureCollection);
       if (!imported.length) {
         setMessage('QGIS WFS connection is working, but this published layer currently contains zero features. Add or publish data to the QGIS project before importing.');
@@ -883,6 +922,45 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
       throw error;
     }
   }
+  useEffect(() => {
+    if (!draftsLoaded || !userId || !projectId) return;
+    let cancelled = false;
+    const syncLocalOnlyDrafts = async () => {
+      if (cancelled || !navigator.onLine || localGisSyncInProgress.current) return;
+      localGisSyncInProgress.current = true;
+      try {
+        try { await api.get('/api/health'); }
+        catch { return; }
+        const localRows = (await listLocalGisDrafts(userId, projectId)).filter(row => row.draftId.startsWith('local-'));
+        for (const local of localRows) {
+          if (cancelled) break;
+          try {
+            const saved = await persistCloudDraft(local.name, local.data);
+            if (cancelled) break;
+            const cloudDraftId = String(saved?.draftId || saved?.id || '');
+            if (!cloudDraftId) throw new Error('The cloud service did not return a saved GIS draft ID.');
+            await deleteLocalGisDraft(userId, projectId, local.draftId);
+            setDrafts(rows => [{ ...saved, draftId: cloudDraftId }, ...rows.filter(row => row.draftId !== local.draftId)]);
+            setActiveDraftId(current => current === local.draftId ? cloudDraftId : current);
+            setMessage('Device-only GIS draft synchronized: ' + local.name);
+          } catch {
+            // Keep the device copy. A future reconnect or explicit Save can retry it.
+            setMessage('A device-only GIS draft is still safely stored locally; cloud sync will retry when available.');
+          }
+        }
+      } finally {
+        localGisSyncInProgress.current = false;
+      }
+    };
+    const onOnline = () => { void syncLocalOnlyDrafts(); };
+    window.addEventListener('online', onOnline);
+    if (navigator.onLine) void syncLocalOnlyDrafts();
+    return () => {
+      cancelled = true;
+      window.removeEventListener('online', onOnline);
+    };
+  }, [draftsLoaded, userId, projectId]);
+
   async function createDraft(copyCurrent = false) {
     const draftName = draftNameInput.trim() || 'GIS draft ' + (drafts.length + 1);
     setDraftBusy(true);
@@ -895,7 +973,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
         created = await persistCloudDraft(draftName.trim(), data);
       } catch {
         const localId = 'local-' + crypto.randomUUID();
-        const local = await saveLocalGisDraft(projectId, localId, draftName.trim(), data);
+        const local = await saveLocalGisDraft(userId, projectId, localId, draftName.trim(), data);
         created = { ...local, draftId: localId, localOnly: true, updatedAt: local.updatedAt };
       }
       setDrafts(rows => [created, ...rows]);
@@ -916,7 +994,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
     setDraftBusy(true);
     try {
       if (draft.localOnly) {
-        const local = await listLocalGisDrafts(projectId);
+        const local = await listLocalGisDrafts(userId, projectId);
         const latest = local.find(row => row.draftId === draft.draftId);
         if (!latest) throw new Error('That device-only GIS backup could not be found.');
         setActiveDraftId(latest.draftId);
@@ -931,7 +1009,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
       let latest = (response.data.drafts || []).find((row: any) => row.draftId === draft.draftId);
       if (!latest) throw new Error('That saved draft could not be found. Refresh the draft list.');
       try {
-        const local = await getLocalGisDraft(projectId, latest.draftId);
+        const local = await getLocalGisDraft(userId, projectId, latest.draftId);
         if (local && local.updatedAt > latest.updatedAt) latest = { ...latest, data: local.data, updatedAt: local.updatedAt, localBackup: true };
       } catch { /* Continue with the cloud copy if local storage is unavailable. */ }
       const latestData = await loadCloudDraftData(latest);
@@ -952,7 +1030,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
     setDraftBusy(true);
     try {
       if (activeDraftId && activeDraftId.startsWith('local-')) {
-        const local = await saveLocalGisDraft(projectId, activeDraftId, drafts.find(row => row.draftId === activeDraftId)?.name || draftNameInput, data);
+        const local = await saveLocalGisDraft(userId, projectId, activeDraftId, drafts.find(row => row.draftId === activeDraftId)?.name || draftNameInput, data);
         setDrafts(rows => rows.map(row => row.draftId === activeDraftId ? { ...row, ...local, localOnly: true } : row));
         lastSavedDataRef.current = JSON.stringify(data);
         try { await onSave(data); } catch { /* Local GIS backup remains available if the secondary document is over its size cap. */ }
@@ -960,7 +1038,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
         return;
       }
       if (activeDraftId) {
-        try { await saveLocalGisDraft(projectId, activeDraftId, drafts.find(row => row.draftId === activeDraftId)?.name || draftNameInput, data); }
+        try { await saveLocalGisDraft(userId, projectId, activeDraftId, drafts.find(row => row.draftId === activeDraftId)?.name || draftNameInput, data); }
         catch { setMessage('Browser backup is unavailable; attempting the cloud save directly.'); }
         const updated = await persistCloudDraft(drafts.find(row => row.draftId === activeDraftId)?.name || draftNameInput, data, activeDraftId);
         setDrafts(rows => rows.map(row => row.draftId === activeDraftId ? updated : row).sort((a,b) => String(b.updatedAt).localeCompare(String(a.updatedAt))));
@@ -980,10 +1058,10 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
     if (!window.confirm('Permanently delete the saved GIS draft "' + draft.name + '"? This cannot be undone.')) return;
     setDraftBusy(true);
     try {
-      if (draft.localOnly) await deleteLocalGisDraft(projectId, draft.draftId);
+      if (draft.localOnly) await deleteLocalGisDraft(userId, projectId, draft.draftId);
       else {
         await api.delete('/api/projects/' + projectId + '/gis-drafts/' + draft.draftId);
-        await deleteLocalGisDraft(projectId, draft.draftId).catch(() => undefined);
+        await deleteLocalGisDraft(userId, projectId, draft.draftId).catch(() => undefined);
       }
       setDrafts(rows => rows.filter(row => row.draftId !== draft.draftId));
       if (activeDraftId === draft.draftId) setActiveDraftId('');
@@ -1010,7 +1088,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
     const timer = window.setTimeout(async () => {
       try {
         let local: any = null;
-        try { local = await saveLocalGisDraft(projectId, activeDraftId, drafts.find(row => row.draftId === activeDraftId)?.name || draftNameInput, data); }
+        try { local = await saveLocalGisDraft(userId, projectId, activeDraftId, drafts.find(row => row.draftId === activeDraftId)?.name || draftNameInput, data); }
         catch (storageError) {
           if (activeDraftId.startsWith('local-')) throw storageError;
           setMessage('Browser backup is unavailable; attempting cloud auto-save.');
@@ -1246,7 +1324,7 @@ export default function GisEnginePanel({ projectId, projectTitle, initialData, h
         </aside>
         <div className="gis-map-wrap">
           <MapContainer center={defaultCenter} zoom={10} scrollWheelZoom style={{height: '100%', minHeight: 440, width: '100%'}}>
-            {showSatellite ? <TileLayer attribution='Tiles &copy; Esri' url='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'/> : <TileLayer attribution='&copy; OpenStreetMap contributors' url='https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'/>}
+            {networkAvailable ? (showSatellite ? <TileLayer attribution='Tiles &copy; Esri' url='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}' eventHandlers={{tileerror:()=>setNetworkAvailable(false)}}/> : <TileLayer attribution='&copy; OpenStreetMap contributors' url='https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png' eventHandlers={{tileerror:()=>setNetworkAvailable(false)}}/>) : <OfflineEngineeringGrid/>}
             {rasterLayers.map(layer => <ImageOverlay key={layer.id} url={layer.imageDataUrl} bounds={layer.bounds} opacity={0.72} />)}\n            {showQgisWms && serverStatus.projectReady && serverStatus.wmsUrl && selectedWmsLayer && <WMSTileLayer key={selectedWmsLayer} url={serverStatus.wmsUrl} layers={selectedWmsLayer} format="image/png" transparent={true} version="1.3.0" attribution="QGIS Server"/>}
             <MapClick mode={mode} onPoint={addPoint} onLinePoint={addLinePoint} onPolygonPoint={addPolygonPoint}/>
             <RefitMap features={features} rasterLayers={rasterLayers}/>

@@ -22,4 +22,5 @@ SQL
 
 psql -v ON_ERROR_STOP=1 -f supabase/schema.sql
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210001_project_team_access.sql
+psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223003748_harden_project_team_rpc_privileges.sql
 psql -v ON_ERROR_STOP=1 -f tests/project-team-access.integration.sql

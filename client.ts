@@ -1,15 +1,73 @@
-import { createClient, type User as SupabaseUser } from '@supabase/supabase-js';
+import { cacheCloudWorkspaceResponse, handleLocalWorkspaceRequest, listPendingLocalMutations, removePendingLocalMutation, assertLocalProjectWriteAccess, readLocalRecord } from './desktop/local-workspace-store';
+import { matchesAlreadyAppliedLocalMutation } from './desktop/local-sync-reconciliation';
+import { createClient, type Session, type User as SupabaseUser } from '@supabase/supabase-js';
+
+declare global {
+  interface Window {
+    __TAURI__?: {
+      core?: {
+        invoke<T>(command: string, args?: Record<string, unknown>): Promise<T>;
+      };
+    };
+  }
+}
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') ?? '';
+const authRedirectUrl = (import.meta.env.VITE_AUTH_REDIRECT_URL as string | undefined) || (typeof window !== 'undefined' ? window.location.origin : '');
+const resolveApiUrl = (path: string) => /^https?:\/\//i.test(path) ? path : apiBaseUrl + path;
+
+const desktopSecureAuthStorage = {
+  async getItem(key: string): Promise<string | null> {
+    if (isDesktopRuntime()) {
+      const invoke = window.__TAURI__?.core?.invoke;
+      if (!invoke) throw new Error('The Windows secure credential service is unavailable.');
+      const secureValue = await invoke<string | null>('read_auth_storage', { key });
+      if (secureValue !== null) return secureValue;
+      const legacyValue = window.localStorage.getItem(key);
+      if (legacyValue !== null) {
+        await invoke('save_auth_storage', { key, value: legacyValue });
+        window.localStorage.removeItem(key);
+        return legacyValue;
+      }
+      return null;
+    }
+    return window.localStorage.getItem(key);
+  },
+  async setItem(key: string, value: string): Promise<void> {
+    if (isDesktopRuntime()) {
+      const invoke = window.__TAURI__?.core?.invoke;
+      if (!invoke) throw new Error('The Windows secure credential service is unavailable.');
+      await invoke('save_auth_storage', { key, value });
+      return;
+    }
+    window.localStorage.setItem(key, value);
+  },
+  async removeItem(key: string): Promise<void> {
+    if (isDesktopRuntime()) {
+      const invoke = window.__TAURI__?.core?.invoke;
+      if (!invoke) throw new Error('The Windows secure credential service is unavailable.');
+      await invoke('clear_auth_storage', { key });
+      window.localStorage.removeItem(key);
+      return;
+    }
+    window.localStorage.removeItem(key);
+  },
+};
 
 export const supabase = url && anonKey
   ? createClient(url, anonKey, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true,
+        storage: desktopSecureAuthStorage,
+      },
     })
   : null;
 
-export type WorkspaceUser = { userId: string; name?: string; email?: string; picture?: string; invitedProjectId?: string };
+export type WorkspaceUser = { userId: string; name?: string; email?: string; picture?: string; invitedProjectId?: string; offlineMode?: boolean; lastOnlineValidation?: string };
 function asWorkspaceUser(user: SupabaseUser | null): WorkspaceUser | null {
   if (!user) return null;
   const metadata = user.user_metadata ?? {};
@@ -31,20 +89,134 @@ function isInvalidRefreshToken(error: unknown): boolean {
     || (message.includes('invalid refresh token') && message.includes('not found'));
 }
 
-export const auth = {
-  async getUser(): Promise<WorkspaceUser | null> {
-    if (!supabase) throw new Error('Authentication is not configured. Set the Supabase public URL and anon key.');
-    const { data, error } = await supabase.auth.getUser();
-    if (!error || error.name === 'AuthSessionMissingError') {
-      return asWorkspaceUser(data.user);
-    }
-    if (isInvalidRefreshToken(error)) {
-      // A revoked or rotated refresh token cannot restore this browser session.
-      // Clear only this browser's stale local session; do not revoke other sessions.
-      await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+function isDesktopRuntime(): boolean {
+  return typeof window !== 'undefined'
+    && (window.location.protocol === 'tauri:' || '__TAURI_INTERNALS__' in window);
+}
+
+type OfflineIdentity = WorkspaceUser & {
+  version: 1;
+  deviceId: string;
+  lastOnlineValidation: string;
+  offlineUntil: number | null;
+};
+
+async function readOfflineIdentity(): Promise<WorkspaceUser | null> {
+  if (!isDesktopRuntime() || !window.__TAURI__?.core?.invoke) return null;
+  try {
+    const stored = await window.__TAURI__.core.invoke<string | null>('read_offline_grant');
+    if (!stored) return null;
+    const identity = JSON.parse(stored) as OfflineIdentity;
+    if (identity.version !== 1 || !identity.userId || !identity.deviceId
+      || (identity.offlineUntil !== null && (!Number.isFinite(identity.offlineUntil) || identity.offlineUntil <= Date.now()))) {
+      await window.__TAURI__.core.invoke('clear_offline_grant').catch(() => undefined);
       return null;
     }
-    throw error;
+    return {
+      userId: identity.userId,
+      email: identity.email,
+      name: identity.name,
+      picture: identity.picture,
+      invitedProjectId: identity.invitedProjectId,
+      offlineMode: true,
+      lastOnlineValidation: identity.lastOnlineValidation,
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function saveOfflineIdentity(user: WorkspaceUser): Promise<void> {
+  if (!isDesktopRuntime() || !window.__TAURI__?.core?.invoke) return;
+  let deviceId: string = crypto.randomUUID();
+  try {
+    const stored = await window.__TAURI__.core.invoke<string | null>('read_offline_grant');
+    if (stored) {
+      const previous = JSON.parse(stored) as Partial<OfflineIdentity>;
+      if (typeof previous.deviceId === 'string' && previous.deviceId) deviceId = previous.deviceId;
+    }
+  } catch {
+    // A fresh device identity is created if no previous protected record exists.
+  }
+  const identity: OfflineIdentity = {
+    ...user,
+    version: 1,
+    deviceId,
+    lastOnlineValidation: new Date().toISOString(),
+    offlineUntil: null,
+  };
+  await window.__TAURI__.core.invoke('save_offline_grant', { grant: JSON.stringify(identity) });
+}
+
+async function clearOfflineIdentity(): Promise<void> {
+  if (isDesktopRuntime() && window.__TAURI__?.core?.invoke) {
+    await window.__TAURI__.core.invoke('clear_offline_grant').catch(() => undefined);
+  }
+}
+
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number, message: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = window.setTimeout(() => reject(Object.assign(new Error(message), { name: 'AuthRetryableFetchError' })), timeoutMs);
+    promise.then(
+      value => { window.clearTimeout(timer); resolve(value); },
+      error => { window.clearTimeout(timer); reject(error); },
+    );
+  });
+}
+
+function isNetworkFailure(error: unknown): boolean {
+  if (error instanceof TypeError) return true;
+  if (!error || typeof error !== 'object') return false;
+  const value = error as { name?: unknown; message?: unknown; code?: unknown };
+  const name = typeof value.name === 'string' ? value.name.toLowerCase() : '';
+  const message = typeof value.message === 'string' ? value.message.toLowerCase() : '';
+  const code = typeof value.code === 'string' ? value.code.toLowerCase() : '';
+  return name.includes('retryablefetch') || code === 'fetch_error'
+    || /network|fetch failed|failed to fetch|load failed|offline/i.test(message);
+}
+
+export const auth = {
+  async getUser(): Promise<WorkspaceUser | null> {
+    if (!supabase) {
+      const offline = await readOfflineIdentity();
+      if (offline) return offline;
+      throw new Error('Authentication is not configured. Set the Supabase public URL and anon key.');
+    }
+    if (isDesktopRuntime() && !navigator.onLine) {
+      const offline = await readOfflineIdentity();
+      if (offline) return offline;
+    }
+    try {
+      const onlineUserRequest = supabase.auth.getUser();
+      const { data, error } = await (isDesktopRuntime()
+        ? withTimeout(onlineUserRequest, 5000, 'The online identity check timed out.')
+        : onlineUserRequest);
+      if (!error || error.name === 'AuthSessionMissingError') {
+        const user = asWorkspaceUser(data.user);
+        if (user) {
+          await saveOfflineIdentity(user).catch(() => undefined);
+          return user;
+        }
+        if (isDesktopRuntime()) return await readOfflineIdentity();
+        return null;
+      }
+      if (isInvalidRefreshToken(error)) {
+        await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+        await clearOfflineIdentity();
+        return null;
+      }
+      if (isDesktopRuntime() && isNetworkFailure(error)) {
+        const offline = await readOfflineIdentity();
+        if (offline) return offline;
+      }
+      throw error;
+    } catch (error) {
+      if (isDesktopRuntime() && isNetworkFailure(error)) {
+        const offline = await readOfflineIdentity();
+        if (offline) return offline;
+      }
+      throw error;
+    }
   },
   async signInWithPassword(email: string, password: string): Promise<void> {
     if (!supabase) throw new Error('Authentication is not configured. Set the Supabase public URL and publishable key.');
@@ -52,22 +224,23 @@ export const auth = {
     if (error) throw error;
   },
   async signUpWithPassword(email: string, password: string): Promise<boolean> {
-    if (!supabase) throw new Error('Authentication is not configured. Set the Supabase public URL and publishable key.');
+    if (!supabase) throw new Error('Authentication is not configured. Set the Supabase public URL and anon key.');
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
-      options: { emailRedirectTo: window.location.origin },
+      options: { emailRedirectTo: authRedirectUrl },
     });
     if (error) throw error;
     return !data.session;
   },
   async setPassword(password: string): Promise<void> {
-    if (!supabase) throw new Error('Authentication is not configured. Set the Supabase public URL and publishable key.');
+    if (!supabase) throw new Error('Authentication is not configured. Set the Supabase public URL and anon key.');
     const { error } = await supabase.auth.updateUser({ password });
     if (error) throw error;
   },
   async signInWithGoogle(): Promise<void> {
-    if (!supabase) throw new Error('Authentication is not configured. Set the Supabase public URL and publishable key.');
+    if (isDesktopRuntime()) throw new Error('For the Windows desktop app, sign in with the email and password you set after accepting your invitation. Google sign-in is currently available in the browser workspace.');
+    if (!supabase) throw new Error('Authentication is not configured. Set the Supabase public URL and anon key.');
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: { redirectTo: window.location.origin },
@@ -75,31 +248,235 @@ export const auth = {
     if (error) throw error;
   },
   async signOut(): Promise<void> {
+    await clearOfflineIdentity();
     if (!supabase) return;
-    const { error } = await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut({ scope: 'local' });
     if (error) throw error;
   },
 };
 
 type ApiResponse<T = any> = { data: T };
 async function request<T = any>(method: string, path: string, body?: unknown): Promise<ApiResponse<T>> {
-  if (!supabase) throw new Error('Backend is not configured. Set the Supabase public URL and anon key.');
-  const { data: { session } } = await supabase.auth.getSession();
-  if (!session?.access_token) throw new Error('Your sign-in session has expired. Please sign in again.');
-  const response = await fetch(path, {
-    method,
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}`, apikey: anonKey!, 'x-supabase-url': url! },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  });
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(typeof payload.error === 'string' ? payload.error : `Request failed (${response.status}).`);
-  return { data: payload as T };
+  const isDesktop = window.location.protocol === 'tauri:' || '__TAURI_INTERNALS__' in window;
+  const offlineIdentity = isDesktop ? await readOfflineIdentity() : null;
+  const localGisPaths: Record<string, string> = {
+    '/api/gis/import': '/gis/import',
+    '/api/gis/export': '/gis/export',
+    '/api/gis/crs/transform': '/crs/transform',
+  };
+  if (isDesktop && method === 'POST' && localGisPaths[path] && window.__TAURI__?.core?.invoke) {
+    const sessionResult = supabase && navigator.onLine ? await withTimeout(supabase.auth.getSession(), 5000, 'The online session check timed out.').catch(() => null) : null;
+    const userId = sessionResult?.data.session?.user.id ?? offlineIdentity?.userId;
+    const projectId = String((body as { projectId?: unknown } | undefined)?.projectId ?? '');
+    if (!userId) throw new Error('A valid offline desktop session is required for local GIS processing.');
+    if (!projectId) throw new Error('Select a project before running local GIS processing.');
+    await assertLocalProjectWriteAccess(userId, projectId);
+    const localBody = { ...(body as Record<string, unknown>), userId };
+    const result = await window.__TAURI__.core.invoke<string>('gis_runtime_request', {
+      path: localGisPaths[path],
+      method,
+      body: JSON.stringify(localBody),
+    });
+    return { data: JSON.parse(result) as T };
+  }
+  if (isDesktop && method === 'GET' && path === '/api/gis/status' && window.__TAURI__?.core?.invoke) {
+    const report = await window.__TAURI__.core.invoke<string>('gis_runtime_health');
+    const health = JSON.parse(report) as { status?: string; available?: boolean; error?: string; qgisVersion?: string; gdalVersion?: string };
+    const available = health.available === true || health.status === 'ok';
+    return { data: { configured: available, connected: available, projectReady: available, local: true, wmsLayers: [], wfsLayers: [], message: available ? 'Local PyQGIS processing engine is ready.' : (health.error ?? 'Local PyQGIS runtime is unavailable.'), ...health, available } as T };
+  }
+  const terrainMatch = path.match(/^\/api\/projects\/([^/]+)\/gis-terrain\/(outputs|status|grid|least-cost|profile|compare|contours|slope|analyze)$/);
+  if (isDesktop && terrainMatch && window.__TAURI__?.core?.invoke) {
+    const sessionResult = supabase ? await supabase.auth.getSession().catch(() => null) : null;
+    const userId = sessionResult?.data.session?.user.id ?? offlineIdentity?.userId;
+    const projectId = decodeURIComponent(terrainMatch[1]);
+    const operation = terrainMatch[2];
+    if (!userId) throw new Error('A valid offline desktop session is required for local terrain processing.');
+    if (method === 'POST' && operation !== 'status') await assertLocalProjectWriteAccess(userId, projectId);
+    const localPath = method === 'GET'
+      ? `/terrain/outputs?userId=${encodeURIComponent(userId)}&projectId=${encodeURIComponent(projectId)}`
+      : `/terrain/${operation}`;
+    const localBody = method === 'GET' ? '' : JSON.stringify({ ...(body as Record<string, unknown>), userId, projectId });
+    const result = await window.__TAURI__.core.invoke<string>('gis_runtime_request', {
+      path: localPath,
+      method,
+      body: localBody,
+    });
+    return { data: JSON.parse(result) as T };
+  }
+  if (!supabase) {
+    if (offlineIdentity) return handleLocalWorkspaceRequest<T>(offlineIdentity.userId, method, path, body);
+    throw new Error('Backend is not configured. Set the Supabase public URL and anon key.');
+  }
+  let session: Session | null = null;
+  try {
+    const sessionResult = isDesktop
+      ? await withTimeout(supabase.auth.getSession(), 5000, 'The online session check timed out.')
+      : await supabase.auth.getSession();
+    session = sessionResult.data.session;
+  } catch (error) {
+    if (offlineIdentity && isDesktop && isNetworkFailure(error)) {
+      return handleLocalWorkspaceRequest<T>(offlineIdentity.userId, method, path, body);
+    }
+    throw error;
+  }
+  if (!session?.access_token) {
+    if (offlineIdentity) return handleLocalWorkspaceRequest<T>(offlineIdentity.userId, method, path, body);
+    throw new Error('Your sign-in session has expired. Please sign in again.');
+  }
+  const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}`, apikey: anonKey!, 'x-supabase-url': url! };
+  let outgoingBody = body;
+  if (isDesktop && body && typeof body === 'object' && method === 'POST') {
+    const documentMatch = path.match(/^\/api\/projects\/([^/]+)\/docs\/([^/]+)$/);
+    if (documentMatch) {
+      const projectId = decodeURIComponent(documentMatch[1]);
+      const kind = decodeURIComponent(documentMatch[2]);
+      const cached = await readLocalRecord<{ data: unknown; version: number }>(`${session.user.id}:doc:${projectId}:${kind}`).catch(() => null);
+      outgoingBody = { ...(body as Record<string, unknown>), expectedVersion: cached?.version ?? 0 };
+    }
+  }
+  if (isDesktop && body && typeof body === 'object' && method === 'PUT') {
+    const draftMatch = path.match(/^\/api\/projects\/([^/]+)\/gis-drafts\/([^/]+)$/);
+    if (draftMatch) {
+      const projectId = decodeURIComponent(draftMatch[1]);
+      const draftId = decodeURIComponent(draftMatch[2]);
+      const drafts = await readLocalRecord<any[]>(`${session.user.id}:gis-drafts:${projectId}:all`).catch(() => null) ?? [];
+      const cachedDraft = drafts.find(item => item.draftId === draftId || item.id === draftId);
+      if (!cachedDraft) throw new Error('This GIS draft is not cached on this device. Open it online once before editing.');
+      outgoingBody = { ...(body as Record<string, unknown>), expectedVersion: Number(cachedDraft.version ?? 0) };
+    }
+  }
+  const controller = isDesktop ? new AbortController() : null;
+  const requestTimeout = controller ? window.setTimeout(() => controller.abort(), 10000) : undefined;
+  try {
+    const response = await fetch(resolveApiUrl(path), {
+      method,
+      headers,
+      ...(outgoingBody === undefined ? {} : { body: JSON.stringify(outgoingBody) }),
+      ...(controller ? { signal: controller.signal } : {}),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const conflictPath = /^\/api\/projects\/[^/]+\/docs\/[^/]+$/.test(path)
+        || /^\/api\/projects\/[^/]+\/gis-drafts\/[^/]+$/.test(path);
+      if (response.status === 409 && isDesktop && conflictPath) {
+        await handleLocalWorkspaceRequest(session.user.id, method, path, body);
+        const message = typeof payload.error === 'string' ? payload.error : 'The cloud record changed on another device.';
+        throw new Error(`${message} Your edit has been preserved in this device’s local workspace and remains pending reconciliation.`);
+      }
+      throw new Error(typeof payload.error === 'string' ? payload.error : `Request failed (${response.status}).`);
+    }
+    // Mirror successful reads into the device workspace so previously opened projects
+    // and engineering documents remain available when the connection is lost.
+    if (window.location.protocol === 'tauri:' || '__TAURI_INTERNALS__' in window) {
+      await cacheCloudWorkspaceResponse(session.user.id, method, path, payload, body).catch(() => undefined);
+    }
+    return { data: payload as T };
+  } catch (error) {
+    const isNetworkFailure = error instanceof TypeError
+      || (error instanceof Error && (error.name === 'AbortError' || /network|fetch failed|failed to fetch|load failed/i.test(error.message)));
+    if (!isDesktop || !isNetworkFailure) throw error;
+    const userId = session.user.id || offlineIdentity?.userId;
+    if (!userId) throw error;
+    return handleLocalWorkspaceRequest<T>(userId, method, path, body);
+  } finally {
+    if (requestTimeout !== undefined) window.clearTimeout(requestTimeout);
+  }
 }
+
+async function reconcileAlreadyAppliedMutation(
+  mutation: Awaited<ReturnType<typeof listPendingLocalMutations>>[number],
+  headers: Record<string, string>,
+): Promise<boolean> {
+  const path = mutation.path.split('?')[0];
+  let readPath: string | null = null;
+  if ((mutation.method === 'POST' || mutation.method === 'PUT') && /^\/api\/projects\/[^/]+\/docs\/[^/]+$/.test(path)) {
+    readPath = path;
+  } else if (mutation.method === 'PUT') {
+    const match = path.match(/^\/api\/projects\/([^/]+)\/gis-drafts\/[^/]+$/);
+    if (match) readPath = '/api/projects/' + match[1] + '/gis-drafts';
+  }
+  if (!readPath) return false;
+  const response = await fetch(resolveApiUrl(readPath), { method: 'GET', headers });
+  if (!response.ok) return false;
+  const payload = await response.json().catch(() => null);
+  return matchesAlreadyAppliedLocalMutation(mutation, payload);
+}
+
+async function performPendingLocalSync(): Promise<{ synced: number; pending: number; error?: string }> {
+  const isDesktop = typeof window !== 'undefined'
+    && (window.location.protocol === 'tauri:' || '__TAURI_INTERNALS__' in window);
+  if (!isDesktop || !supabase) return { synced: 0, pending: 0 };
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session?.access_token) return { synced: 0, pending: 0 };
+  const pending = await listPendingLocalMutations(session.user.id);
+  let synced = 0;
+  let lastError: string | undefined;
+  for (const mutation of pending) {
+    if (mutation.id === undefined) continue;
+    try {
+      const requestHeaders = {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${session.access_token}`,
+        apikey: anonKey!,
+        'x-supabase-url': url!,
+        'x-rayanaqua-mutation-id': String(mutation.id),
+      };
+      const response = await fetch(resolveApiUrl(mutation.path), {
+        method: mutation.method,
+        headers: requestHeaders,
+        ...(mutation.body === undefined ? {} : { body: JSON.stringify(mutation.body) }),
+      });
+      if (!response.ok && !(mutation.method === 'DELETE' && response.status === 404)) {
+        if (response.status === 409 && await reconcileAlreadyAppliedMutation(mutation, requestHeaders)) {
+          await removePendingLocalMutation(mutation.id);
+          synced += 1;
+          continue;
+        }
+        const payload = await response.json().catch(() => ({}));
+        lastError = typeof payload.error === 'string' ? payload.error : `Sync stopped at HTTP ${response.status}.`;
+        break;
+      }
+      await removePendingLocalMutation(mutation.id);
+      synced += 1;
+    } catch (error) {
+      lastError = error instanceof Error ? error.message : 'The connection was lost during synchronisation.';
+      break;
+    }
+  }
+  const remaining = await listPendingLocalMutations(session.user.id);
+  return { synced, pending: remaining.length, ...(lastError ? { error: lastError } : {}) };
+}
+
+let pendingLocalSync: Promise<{ synced: number; pending: number; error?: string }> | null = null;
+
+export function syncPendingLocalChanges(): Promise<{ synced: number; pending: number; error?: string }> {
+  if (pendingLocalSync) return pendingLocalSync;
+  pendingLocalSync = performPendingLocalSync().finally(() => { pendingLocalSync = null; });
+  return pendingLocalSync;
+}
+
 async function downloadFile(path: string): Promise<{ blob: Blob; filename: string }> {
+  const isDesktop = isDesktopRuntime();
+  const outputMatch = path.match(/^\/api\/projects\/([^/]+)\/gis-terrain\/outputs\/([^/]+)$/);
+  if (isDesktop && outputMatch && window.__TAURI__?.core?.invoke) {
+    const sessionResult = supabase ? await supabase.auth.getSession().catch(() => null) : null;
+    const userId = sessionResult?.data.session?.user.id ?? (await readOfflineIdentity())?.userId;
+    if (!userId) throw new Error('A valid offline desktop session is required to download this terrain output.');
+    const projectId = decodeURIComponent(outputMatch[1]);
+    const outputId = decodeURIComponent(outputMatch[2]);
+    const localPath = `/terrain/outputs/${outputId}?userId=${encodeURIComponent(userId)}&projectId=${encodeURIComponent(projectId)}`;
+    const result = await window.__TAURI__.core.invoke<string>('gis_runtime_download', { path: localPath });
+    const payload = JSON.parse(result) as { fileBase64: string; filename: string; mimeType: string };
+    const binary = atob(payload.fileBase64);
+    const bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+    return { blob: new Blob([bytes], { type: payload.mimeType }), filename: payload.filename };
+  }
   if (!supabase) throw new Error('Backend is not configured. Set the Supabase public URL and anon key.');
   const { data: { session } } = await supabase.auth.getSession();
   if (!session?.access_token) throw new Error('Your sign-in session has expired. Please sign in again.');
-  const response = await fetch(path, { headers: { Authorization: `Bearer ${session.access_token}`, apikey: anonKey!, 'x-supabase-url': url! } });
+  const response = await fetch(resolveApiUrl(path), { headers: { Authorization: `Bearer ${session.access_token}`, apikey: anonKey!, 'x-supabase-url': url! } });
   if (!response.ok) {
     const payload = await response.json().catch(() => ({}));
     throw new Error(typeof payload.error === 'string' ? payload.error : `Download failed (${response.status}).`);

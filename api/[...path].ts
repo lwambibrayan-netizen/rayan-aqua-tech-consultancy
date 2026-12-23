@@ -286,12 +286,32 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
           if (accessRole === 'viewer') return fail('View-only members cannot modify project documents.', 403);
           const input = await bodyOf(request); if (input.data === undefined) return fail('Document data is required.');
           if (exceedsProjectDocumentLimit(input.data)) return fail('This document exceeds the 900 KB storage limit.', 413);
+          const expectedVersion = input.expectedVersion === undefined ? null : Number(input.expectedVersion);
+          if (expectedVersion !== null && (!Number.isInteger(expectedVersion) || expectedVersion < 0)) return fail('The document version supplied by this desktop is invalid.');
           const { data: current, error: readError } = await supabase.from('project_documents').select('version').eq('project_id', projectId).eq('kind', kind).maybeSingle();
           if (readError) throw readError;
-          const nextVersion = (current?.version ?? 0) + 1;
-          const { data, error } = await supabase.from('project_documents').upsert({ user_id: userId, project_id: projectId, kind, data: input.data, version: nextVersion, updated_at: new Date().toISOString() }, { onConflict: 'project_id,kind' }).select('data, version, updated_at').single();
-          if (error) throw error;
-          return json({ document: { data: data.data, version: data.version, updatedAt: data.updated_at } });
+          const currentVersion = current?.version ?? 0;
+          if (expectedVersion !== null && expectedVersion !== currentVersion) return fail('This document changed on another device. Your local edit was kept; refresh the document and reconcile the changes before saving again.', 409);
+          const updatedAt = new Date().toISOString();
+          let saved: any;
+          if (current) {
+            const { data, error } = await supabase.from('project_documents')
+              .update({ data: input.data, version: currentVersion + 1, updated_at: updatedAt })
+              .eq('project_id', projectId).eq('kind', kind).eq('version', currentVersion)
+              .select('data, version, updated_at').maybeSingle();
+            if (error) throw error;
+            if (!data) return fail('This document was updated by another session while you were saving. Your local edit was kept; refresh and reconcile before retrying.', 409);
+            saved = data;
+          } else {
+            const { data, error } = await supabase.from('project_documents')
+              .insert({ user_id: userId, project_id: projectId, kind, data: input.data, version: 1, updated_at: updatedAt })
+              .select('data, version, updated_at').maybeSingle();
+            if (error?.code === '23505') return fail('This document was created by another session. Your local edit was kept; refresh and reconcile before retrying.', 409);
+            if (error) throw error;
+            if (!data) return fail('The document could not be saved. Your local edit was kept.', 409);
+            saved = data;
+          }
+          return json({ document: { data: saved.data, version: saved.version, updatedAt: saved.updated_at } });
         }
       }
       if (path[2] === 'gis-drafts' && path.length === 3) {
@@ -391,8 +411,13 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
           const { data: current, error: readError } = await supabase.from('gis_drafts').select('version, data').eq('id', draftId).eq('project_id', projectId).maybeSingle();
           if (readError) throw readError;
           if (!current) return fail('GIS draft not found.', 404);
-          const { data, error } = await supabase.from('gis_drafts').update({ ...patch, version: current.version + 1 }).eq('id', draftId).eq('project_id', projectId).select('*').single();
+          const expectedVersion = input.expectedVersion === undefined ? null : Number(input.expectedVersion);
+          if (expectedVersion !== null && (!Number.isInteger(expectedVersion) || expectedVersion < 0)) return fail('The GIS draft version supplied by this desktop is invalid.');
+          if (expectedVersion !== null && expectedVersion !== current.version) return fail('This GIS draft changed on another device. Your local edit was kept; refresh and reconcile the draft before saving again.', 409);
+          const { data, error } = await supabase.from('gis_drafts').update({ ...patch, version: current.version + 1 })
+            .eq('id', draftId).eq('project_id', projectId).eq('version', current.version).select('*').maybeSingle();
           if (error) throw error;
+          if (!data) return fail('This GIS draft was updated by another session while you were saving. Your local edit was kept; refresh and reconcile before retrying.', 409);
           if (current.data?.__gisStorage === 'chunked-v1') {
             const { error: cleanupError } = await supabase.from('gis_draft_chunks').delete().eq('draft_id', draftId).eq('project_id', projectId);
             if (cleanupError) console.error('GIS chunk cleanup failed after replacing a chunked draft:', cleanupError.message);

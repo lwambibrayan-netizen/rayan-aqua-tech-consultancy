@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RayanAqua signed desktop release envelope",
+  "type": "object",
+  "required": ["keyId", "payload", "signature"],
+  "properties": {
+    "keyId": { "type": "string", "minLength": 1, "maxLength": 100 },
+    "payload": { "type": "string", "contentEncoding": "base64", "minLength": 1 },
+    "signature": { "type": "string", "contentEncoding": "base64", "minLength": 1 }
+  },
+  "additionalProperties": false
+}

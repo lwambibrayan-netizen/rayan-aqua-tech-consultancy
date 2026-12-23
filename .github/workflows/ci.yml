@@ -81,7 +81,6 @@ jobs:
       CI: "true"
       VITE_SUPABASE_URL: https://crqvhmcnsktxlpteiryk.supabase.co
       VITE_SUPABASE_ANON_KEY: e2e-placeholder-public-key
-      PYQGIS_API_URL: https://rayanaqua-pyqgis-gis-staging-api-staging.up.railway.app
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -92,7 +91,7 @@ jobs:
       - name: Record browser runner capacity
         run: df -h
       - name: Install application dependencies
-        run: npm ci --no-audit --no-fund
+        run: npm install --no-audit --no-fund
       - name: Install Playwright test runner
         run: npm install --no-save --package-lock=false --no-audit --no-fund @playwright/test
       - name: Install Chromium

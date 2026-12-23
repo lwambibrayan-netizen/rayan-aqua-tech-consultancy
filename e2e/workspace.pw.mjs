@@ -683,7 +683,8 @@ test('Piping and Aqua workspaces expose water-network design and hydraulic tools
 });
 
 test('PyQGIS service exposes a healthy processor and passing self-test', async ({ request }) => {
-  const base = process.env.PYQGIS_API_URL || 'https://rayanaqua-pyqgis-processing-api-production.up.railway.app';
+  const base = process.env.PYQGIS_API_URL;
+  test.skip(!base, 'Remote PyQGIS integration checks run only when an explicit staging API URL is configured. The Windows desktop workflow verifies its bundled local runtime.');
   const health = await request.get(base + '/health');
   expect(health.ok()).toBeTruthy();
   const healthBody = await health.json();
@@ -754,7 +755,9 @@ test('GIS sends an interconnected crossing water network into EPANET as split li
   });
   await expect(gis).toContainText('Imported and plotted 6 GEOJSON feature(s)', { timeout: 30_000 });
   await gis.getByRole('button', { name: 'EPANET', exact: true }).click();
-  await gis.getByRole('button', { name: /Open EPANET/ }).first().click();
+  const openEpanet = gis.getByRole('button', { name: /Open EPANET/ }).first();
+  await expect(openEpanet).toBeEnabled({ timeout: 30_000 });
+  await openEpanet.click();
 
   const epanet = page.locator('.ra-epanet-engine');
   await expect(epanet).toContainText('GIS changes synchronized into the saved EPANET model: 5 nodes and 4 links', { timeout: 60_000 });
@@ -788,7 +791,8 @@ test('GIS imports KML and KMZ placemarks into the project map', async ({ page })
 });
 
 test('PyQGIS DEM-to-CAD endpoint is registered and requires authentication', async ({ request }) => {
-  const base = process.env.PYQGIS_API_URL || 'https://rayanaqua-pyqgis-processing-api-production.up.railway.app';
+  const base = process.env.PYQGIS_API_URL;
+  test.skip(!base, 'Remote PyQGIS integration checks run only when an explicit staging API URL is configured. The Windows desktop workflow verifies its bundled local runtime.');
   const response = await request.post(base + '/terrain/grid', {
     data: { userId: 'e2e-user', projectId: 'e2e-project', bbox: { west: 38.5, south: -3.4, east: 38.51, north: -3.39 }, maxDimension: 32 },
   });
@@ -2419,4 +2423,198 @@ test('AquaIrrigation crop selection updates crop coefficient, calculated ETc and
   await cropSelect.selectOption({ label: 'Bean — dry' });
   await expect(kcInput).toHaveValue('1.1');
   await expect(cropSelect).toHaveValue('Bean — dry');
+});
+
+
+test('M6 field calibration matches CSV observations and runs solver-backed parameter candidates', async ({ page }) => {
+  test.setTimeout(240_000);
+  await prepareWorkspace(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: /Projects/ }).first().click();
+  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
+  await page.getByRole('button', { name: /Engineering tools/ }).click();
+
+  const simulationStartDate = new Date();
+  simulationStartDate.setSeconds(0, 0);
+  const pad = (value) => String(value).padStart(2, '0');
+  const simulationStartLocal = simulationStartDate.getFullYear() + '-' + pad(simulationStartDate.getMonth() + 1) + '-' + pad(simulationStartDate.getDate()) + 'T' + pad(simulationStartDate.getHours()) + ':' + pad(simulationStartDate.getMinutes());
+  const observationTimestamp = simulationStartDate.toISOString();
+  const inp = [
+    '[TITLE]', 'M6 field calibration browser model',
+    '[JUNCTIONS]', 'J1 0 10',
+    '[RESERVOIRS]', 'R1 100',
+    '[PIPES]', 'P1 R1 J1 1000 150 130 0 OPEN',
+    '[OPTIONS]', 'UNITS LPS', 'HEADLOSS H-W',
+    '[TIMES]', 'DURATION 1:00', 'HYDRAULIC TIMESTEP 1:00', 'REPORT TIMESTEP 1:00',
+    '[END]', ''
+  ].join('\n');
+  await page.locator('input[type="file"][accept*=".inp"]').setInputFiles({
+    name: 'm6-field-calibration.inp', mimeType: 'text/plain', buffer: Buffer.from(inp)
+  });
+
+  const epanet = page.locator('.ra-epanet-workspace');
+  await epanet.getByRole('tab', { name: 'Home' }).click();
+  await epanet.getByRole('button', { name: 'Run', exact: true }).click();
+  await expect(epanet.locator('[data-epanet-region="results"]')).toHaveCount(1, { timeout: 90_000 });
+  await epanet.getByRole('tab', { name: 'Calibration' }).click();
+  await epanet.getByRole('button', { name: 'Field calibration' }).click();
+
+  const advanced = epanet.locator('[data-epanet-region="advanced-engineering"]').first();
+  await expect(advanced).toBeVisible();
+  await advanced.locator('input[type="file"]').setInputFiles({
+    name: 'field-observations.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('timestamp,element_id,metric,value,unit\n' + observationTimestamp + ',J1,pressureM,30,m\n')
+  });
+  await expect(advanced).toContainText('Imported 1 observation(s)');
+  await advanced.getByLabel('Simulation start date and time').fill(simulationStartLocal);
+  await advanced.getByLabel('Maximum time mismatch (minutes)').fill('120');
+  await advanced.getByRole('button', { name: 'Compare field observations with EPANET' }).click();
+  await expect(advanced).toContainText('Matched 1', { timeout: 30_000 });
+  await expect(advanced).toContainText('RMSE');
+
+  await advanced.getByLabel('Candidate multipliers').fill('0.8,1,1.2');
+  await advanced.getByRole('button', { name: 'Run EPANET calibration sweep' }).click();
+  await expect(advanced).toContainText('Recommended multiplier:', { timeout: 120_000 });
+  await expect(advanced).toContainText('EPANET', { timeout: 30_000 });
+  await expect(advanced).toContainText('RMSE');
+});
+
+test('M8 acceptance reporting distinguishes incomplete evidence and saves a traceable twelve-gate report', async ({ page }) => {
+  test.setTimeout(180_000);
+  const workspace = await prepareWorkspace(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: /Projects/ }).first().click();
+  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
+  await page.getByRole('button', { name: /Engineering tools/ }).click();
+
+  const inp = [
+    '[TITLE]', 'M8 acceptance report browser model',
+    '[JUNCTIONS]', 'J1 0 10',
+    '[RESERVOIRS]', 'R1 100',
+    '[PIPES]', 'P1 R1 J1 1000 150 130 0 OPEN',
+    '[OPTIONS]', 'UNITS LPS', 'HEADLOSS H-W',
+    '[TIMES]', 'DURATION 1:00', 'HYDRAULIC TIMESTEP 1:00', 'REPORT TIMESTEP 1:00',
+    '[END]', ''
+  ].join('\n');
+  await page.locator('input[type="file"][accept*=".inp"]').setInputFiles({
+    name: 'm8-acceptance-report.inp', mimeType: 'text/plain', buffer: Buffer.from(inp)
+  });
+
+  const epanet = page.locator('.ra-epanet-workspace');
+  await epanet.getByRole('tab', { name: 'Home' }).click();
+  await epanet.getByRole('button', { name: 'Run', exact: true }).click();
+  await expect(epanet.locator('[data-epanet-region="results"]')).toHaveCount(1, { timeout: 90_000 });
+
+  await epanet.getByRole('tab', { name: 'Reporting' }).click();
+  await epanet.getByRole('button', { name: 'Acceptance report' }).click();
+  const report = epanet.locator('[data-epanet-region="acceptance-report"]');
+  await expect(report).toBeVisible();
+  await report.getByLabel('Project ID').fill('E2E-M8');
+  await report.getByLabel('Project name').fill('M8 acceptance browser project');
+  await report.getByLabel('Model version').fill('test-model-v1');
+  await report.getByLabel('Model fingerprint / checksum').fill('sha256:e2e-fixture');
+  await report.getByLabel('Source commit SHA').fill('abcdef1234567890');
+  await report.getByLabel('EPANET engine version').fill('OWA-EPANET 2.2');
+  await report.getByRole('button', { name: 'Insert all required gates as NOT RUN' }).click();
+  await report.getByRole('button', { name: 'Validate and build report' }).click();
+  await expect(report).toContainText('Acceptance status: INCOMPLETE');
+  await expect(report).toContainText('Missing passed gates: 12');
+
+  const categories = [
+    'hydraulic_reference', 'network_validation', 'hydraulic_compliance', 'water_quality',
+    'pump_optimisation', 'field_calibration', 'gis_cad_alignment', 'inp_roundtrip',
+    'browser_acceptance', 'mobile_acceptance', 'account_isolation', 'performance'
+  ];
+  const evidence = categories.map((category, index) => ({
+    id: 'browser-gate-' + (index + 1),
+    category,
+    title: category + ' verification',
+    status: 'passed',
+    source: 'Playwright acceptance evidence fixture',
+    recordedAt: '2026-12-23T00:00:00.000Z',
+    details: 'Synthetic evidence used to verify report assembly and persistence only.'
+  }));
+  await report.locator('textarea').fill(JSON.stringify(evidence, null, 2));
+  await report.getByRole('button', { name: 'Validate and build report' }).click();
+  await expect(report).toContainText('Acceptance status: PASS');
+  await expect(report).toContainText('Passed: 12 · Failed: 0 · Not run: 0');
+  await expect(report).toContainText('Engineering sign-off remains required.');
+  await expect.poll(() => workspace.getSavedDocument('hydraulic')?.network?.acceptanceReport?.status, { timeout: 30_000 }).toBe('PASS');
+});
+
+
+test('offline desktop workspace creates, saves, reopens and restores projects, hydraulic documents and GIS drafts per account', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto('/');
+  const result = await page.evaluate(async () => {
+    const store = await import('/desktop/local-workspace-store.ts');
+    const userA = 'offline-e2e-user-a';
+    const userB = 'offline-e2e-user-b';
+
+    const created = await store.handleLocalWorkspaceRequest(userA, 'POST', '/api/projects', {
+      title: 'Offline water supply project', location: 'Voi', projectType: 'Water supply'
+    });
+    const projectId = created.data.project.id;
+    await store.handleLocalWorkspaceRequest(userA, 'POST', '/api/projects/' + projectId + '/docs/hydraulic', {
+      data: { network: { nodes: [{ id: 'J1' }, { id: 'J2' }], links: [{ id: 'P1' }] }, revision: 'original' }
+    });
+    await store.handleLocalWorkspaceRequest(userA, 'POST', '/api/projects/' + projectId + '/gis-drafts', {
+      name: 'Offline route survey', data: { features: [{ id: 'GIS-1', type: 'Point', properties: { diameterMm: 110 } }] }
+    });
+
+    const localGis = await import('/gis-local-store.ts');
+    await localGis.saveLocalGisDraft(userA, projectId, 'large-local-draft', 'Large local terrain draft', { features: [{ id: 'LOCAL-A' }] });
+    await localGis.saveLocalGisDraft(userB, projectId, 'large-local-draft', 'Other engineer terrain draft', { features: [{ id: 'LOCAL-B' }] });
+
+    const backup = await store.createLocalWorkspaceBackup(userA);
+    const backupData = JSON.parse(backup);
+    await store.handleLocalWorkspaceRequest(userA, 'POST', '/api/projects/' + projectId + '/docs/hydraulic', {
+      data: { network: { nodes: [{ id: 'J1' }], links: [] }, revision: 'changed-after-backup' }
+    });
+
+    let wrongAccountRestoreError = '';
+    try { await store.restoreLocalWorkspaceBackup(backup, userB, 'replace'); }
+    catch (error) { wrongAccountRestoreError = error instanceof Error ? error.message : String(error); }
+
+    const beforeRestoreForB = await store.handleLocalWorkspaceRequest(userB, 'GET', '/api/projects');
+    await store.restoreLocalWorkspaceBackup(backup, userA, 'replace');
+    const projects = await store.handleLocalWorkspaceRequest(userA, 'GET', '/api/projects');
+    const hydraulic = await store.handleLocalWorkspaceRequest(userA, 'GET', '/api/projects/' + projectId + '/docs/hydraulic');
+    const drafts = await store.handleLocalWorkspaceRequest(userA, 'GET', '/api/projects/' + projectId + '/gis-drafts');
+    const pending = await store.listPendingLocalMutations(userA);
+    const localGisForA = await localGis.listLocalGisDrafts(userA, projectId);
+    const localGisForB = await localGis.listLocalGisDrafts(userB, projectId);
+
+    return {
+      projectId,
+      projectCount: projects.data.projects.length,
+      projectTitle: projects.data.projects[0]?.title,
+      hydraulicRevision: hydraulic.data.document?.data?.revision,
+      hydraulicNodeCount: hydraulic.data.document?.data?.network?.nodes?.length,
+      draftName: drafts.data.drafts[0]?.name,
+      draftFeatureId: drafts.data.drafts[0]?.data?.features?.[0]?.id,
+      localGisDraftA: localGisForA[0]?.data?.features?.[0]?.id,
+      localGisDraftB: localGisForB[0]?.data?.features?.[0]?.id,
+      backupRecordCount: backupData.records.length,
+      backupMutationCount: backupData.pendingMutations.length,
+      pendingMutationCount: pending.length,
+      otherAccountProjectCount: beforeRestoreForB.data.projects.length,
+      wrongAccountRestoreError
+    };
+  });
+
+  expect(result.projectCount).toBe(1);
+  expect(result.projectTitle).toBe('Offline water supply project');
+  expect(result.hydraulicRevision).toBe('original');
+  expect(result.hydraulicNodeCount).toBe(2);
+  expect(result.draftName).toBe('Offline route survey');
+  expect(result.draftFeatureId).toBe('GIS-1');
+  expect(result.localGisDraftA).toBe('LOCAL-A');
+  expect(result.localGisDraftB).toBe('LOCAL-B');
+  expect(result.backupRecordCount).toBe(4);
+  expect(result.backupMutationCount).toBe(3);
+  expect(result.pendingMutationCount).toBe(3);
+  expect(result.otherAccountProjectCount).toBe(0);
+  expect(result.wrongAccountRestoreError).toMatch(/different account/);
 });

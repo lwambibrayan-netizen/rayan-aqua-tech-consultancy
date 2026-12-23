@@ -258,7 +258,8 @@ export function exportDraftingDxf(shapes:DxfShape[], drafting:DraftingDocument, 
   const emitEntity=(kind:string,values:(string|number)[])=>entity(kind,values,(nextEntityHandle++).toString(16).toUpperCase());
   const model = (p:{x:number;y:number})=>({x:p.x/metresPerDrawingUnit,y:p.y/metresPerDrawingUnit});
   const xdataPairs=(metadata:DxfEngineeringData)=>{
-    const serialized=JSON.stringify(metadata),encoder=new TextEncoder();
+    const serialized=JSON.stringify(metadata).replace(/[^\x00-\x7F]/g,character=>'\\u'+character.charCodeAt(0).toString(16).padStart(4,'0'));
+    const encoder=new TextEncoder();
     if(encoder.encode(serialized).length>16000)throw new Error('DXF annotation metadata exceeds the XDATA limit.');
     const pairs=['1001','RAYANAQUA_WATER'];let chunk='';
     for(const character of serialized){if(encoder.encode(chunk+character).length>240){pairs.push('1000',chunk);chunk=character;}else chunk+=character;}
@@ -355,7 +356,7 @@ export function exportDraftingDxf(shapes:DxfShape[], drafting:DraftingDocument, 
     const appendEngineeringXData=()=>{
       const metadata={...(shape.engineeringData||{}),...(shape.blockDefinitionId?{__cadBlockDefinitionId:shape.blockDefinitionId}:{}),...(shape.blockInstanceId?{__cadBlockInstanceId:shape.blockInstanceId}:{}),...(shape.blockName?{__cadBlockName:shape.blockName}:{}),__cadSourceEntityId:shape.id,...(shapeIndex===0&&documentMetadata?{__cadDocumentMetadata:JSON.stringify(documentMetadata)}:{})};
       if(!Object.keys(metadata).length)return;
-      const serialized=JSON.stringify(metadata);
+    const serialized=JSON.stringify(metadata).replace(/[^\x00-\x7F]/g,character=>'\\u'+character.charCodeAt(0).toString(16).padStart(4,'0'));
       const encoder=new TextEncoder();
       if(encoder.encode(serialized).length>16000)throw new Error('Engineering metadata for '+shape.id+' exceeds the DXF XDATA limit.');
       out.push('1001','RAYANAQUA_WATER');

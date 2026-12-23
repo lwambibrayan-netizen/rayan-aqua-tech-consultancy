@@ -1,5 +1,8 @@
 -- Project Team & Access Management
 -- Apply only to an isolated preview Supabase project after review.
+-- New public-schema functions default to no API access; grant only the roles used below.
+alter default privileges for role postgres in schema public
+  revoke execute on functions from public, anon, authenticated;
 create table if not exists public.project_members (
   id uuid primary key default gen_random_uuid(),
   project_id uuid not null references public.projects(id) on delete cascade,
@@ -53,7 +56,10 @@ $$;
 create or replace function public.project_owner_user_id(p_project_id uuid)
 returns uuid language sql stable security definer set search_path = public, auth
 as $$
-  select p.user_id from public.projects p where p.id = p_project_id;
+  select p.user_id from public.projects p
+  where p.id = p_project_id
+    and auth.uid() is not null
+    and public.project_access_role(p_project_id) in ('owner', 'editor');
 $$;
 create or replace function public.project_can_edit(p_project_id uuid)
 returns boolean language sql stable security definer set search_path = public, auth
@@ -61,6 +67,11 @@ as $$
   select coalesce(public.project_access_role(p_project_id) in ('owner','editor'), false);
 $$;
 
+revoke all on function public.enforce_project_member_limit() from public, anon, authenticated, service_role;
+revoke all on function public.project_access_role(uuid) from public, anon;
+revoke all on function public.project_is_owner(uuid) from public, anon;
+revoke all on function public.project_owner_user_id(uuid) from public, anon;
+revoke all on function public.project_can_edit(uuid) from public, anon;
 grant execute on function public.project_access_role(uuid) to authenticated;
 grant execute on function public.project_is_owner(uuid) to authenticated;
 grant execute on function public.project_owner_user_id(uuid) to authenticated;
@@ -202,6 +213,9 @@ begin
 end;
 $function$;
 
+revoke all on function public.store_gis_draft_chunk(uuid, uuid, integer, integer, bigint, text) from public, anon;
+grant execute on function public.store_gis_draft_chunk(uuid, uuid, integer, integer, bigint, text) to authenticated;
+
 create or replace function public.complete_gis_draft_revision(
   p_draft_id uuid, p_revision_id uuid, p_chunk_count integer,
   p_total_bytes bigint, p_name text default null
@@ -232,3 +246,6 @@ begin
   return next;
 end;
 $function$;
+
+revoke all on function public.complete_gis_draft_revision(uuid, uuid, integer, bigint, text) from public, anon;
+grant execute on function public.complete_gis_draft_revision(uuid, uuid, integer, bigint, text) to authenticated;

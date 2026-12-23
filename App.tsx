@@ -12,8 +12,11 @@ const ProjectTeamPanel = lazy(() => import('./ProjectTeamPanel'));
 function EngineeringModuleLoading({ label }: { label: string }) {
   return <div className="panel" role="status" aria-live="polite">Loading {label}…</div>;
 }
-import { api, auth } from './client';
+import { api, auth, syncPendingLocalChanges } from './client';
+import LocalDataPanel from './desktop/LocalDataPanel';
+import DesktopUpdateNotice from './desktop/DesktopUpdateNotice';
 import LandingPage from './LandingPage';
+import DesktopWelcomePage from './DesktopWelcomePage';
 import { mergeIrrigationCadPipe } from './irrigation-cad-bridge';
 import {
   Activity,
@@ -53,7 +56,7 @@ import {
   X,
 } from 'lucide-react';
 
-type User = { userId: string; name?: string; email?: string; picture?: string; invitedProjectId?: string };
+type User = { userId: string; name?: string; email?: string; picture?: string; invitedProjectId?: string; offlineMode?: boolean; lastOnlineValidation?: string };
 type Project = {
   id: string;
   title: string;
@@ -102,7 +105,24 @@ const money = (value: number) =>
   }).format(Number.isFinite(value) ? value : 0);
 
 function App() {
+  const isDesktopShell = '__TAURI_INTERNALS__' in window;
+
+  useEffect(() => {
+    if (isDesktopShell) {
+      document.title = 'RayanAqua Tool — Water Engineering Workspace';
+      const description = document.querySelector('meta[name="description"]');
+      description?.setAttribute('content', 'RayanAqua Tool is an integrated desktop workspace for water engineering design, hydraulic modelling, CAD, GIS, terrain analysis and irrigation planning.');
+    }
+  }, [isDesktopShell]);
+
+  useEffect(() => {
+    if ('__TAURI_INTERNALS__' in window && window.__TAURI__?.core?.invoke) {
+      void window.__TAURI__.core.invoke('mark_update_healthy').catch(() => undefined);
+    }
+  }, []);
+
   const [user, setUser] = useState<User | null>(null);
+  const [networkAvailable, setNetworkAvailable] = useState(() => navigator.onLine);
   const [authReady, setAuthReady] = useState(false);
   const [capabilityStatus, setCapabilityStatus] = useState({ epanet: 'Checking…', qgis: 'Checking…' });
   const [authMode, setAuthMode] = useState<'signin' | 'signup' | 'invite'>(() => {
@@ -162,6 +182,16 @@ function App() {
     description: '',
   });
 
+  useEffect(() => {
+    const updateNetworkState = () => setNetworkAvailable(navigator.onLine);
+    window.addEventListener('online', updateNetworkState);
+    window.addEventListener('offline', updateNetworkState);
+    return () => {
+      window.removeEventListener('online', updateNetworkState);
+      window.removeEventListener('offline', updateNetworkState);
+    };
+  }, []);
+
   useEffect(()=>{setGisTerrainResults(gisDoc?.data?.terrainResults??null);},[gisDoc]);
   const activeProject = projects.find(p => p.id === openedId) ?? null;
   const selectedProject = projects.find(p => p.id === activeId) ?? null;
@@ -196,6 +226,7 @@ function App() {
     setLoading(true);
     setErrorMessage('');
     try {
+      await syncPendingLocalChanges();
       const response = await api.get('/api/projects');
       const rows = (response.data.projects ?? []) as Project[];
       setProjects(rows);
@@ -219,6 +250,31 @@ function App() {
   }
 
   useEffect(() => {
+    if (!user || user.offlineMode || !navigator.onLine) return;
+    void syncPendingLocalChanges();
+  }, [user?.userId, user?.offlineMode]);
+
+  useEffect(() => {
+    if (!user) return;
+    const handleReconnect = () => {
+      void (async () => {
+        try {
+          const current = await auth.getUser();
+          if (current) {
+            setUser(current);
+            if (!current.offlineMode) await syncPendingLocalChanges();
+          }
+        } catch {
+          // Keep the protected offline identity visible if cloud revalidation is unavailable.
+        }
+        await loadProjects();
+      })();
+    };
+    window.addEventListener('online', handleReconnect);
+    return () => window.removeEventListener('online', handleReconnect);
+  }, [user?.userId]);
+
+  useEffect(() => {
     if (!user) return;
     let active = true;
     setCapabilityStatus({ epanet: 'Checking…', qgis: 'Checking…' });
@@ -229,17 +285,22 @@ function App() {
     }).catch(() => {
       if (active) setCapabilityStatus(current => ({ ...current, epanet: 'Unavailable · engine failed to load' }));
     });
-    api.get('/api/gis/status').then(({ data }) => {
-      if (!active) return;
-      const status = data?.connected && data?.projectReady
-        ? 'Available · QGIS layers responding'
-        : data?.connected
-          ? 'Connected · project layers need attention'
-          : 'Unavailable · QGIS service not responding';
-      setCapabilityStatus(current => ({ ...current, qgis: status }));
-    }).catch(() => {
-      if (active) setCapabilityStatus(current => ({ ...current, qgis: 'Unavailable · status check failed' }));
-    });
+    const isDesktop = window.location.protocol === 'tauri:' || '__TAURI_INTERNALS__' in window;
+    if (isDesktop) {
+      setCapabilityStatus(current => ({ ...current, qgis: 'Local PyQGIS engine · starts when GIS opens' }));
+    } else {
+      api.get('/api/gis/status').then(({ data }) => {
+        if (!active) return;
+        const status = data?.connected && data?.projectReady
+          ? 'Available · QGIS layers responding'
+          : data?.connected
+            ? 'Connected · project layers need attention'
+            : 'Unavailable · QGIS service not responding';
+        setCapabilityStatus(current => ({ ...current, qgis: status }));
+      }).catch(() => {
+        if (active) setCapabilityStatus(current => ({ ...current, qgis: 'Unavailable · status check failed' }));
+      });
+    }
     return () => { active = false; };
   }, [user?.userId]);
 
@@ -709,21 +770,22 @@ function App() {
   }
 
   if (!user) {
-    return (
-      <LandingPage
-        authMode={authMode}
-        setAuthMode={setAuthMode}
-        authEmail={authEmail}
-        setAuthEmail={setAuthEmail}
-        authPassword={authPassword}
-        setAuthPassword={setAuthPassword}
-        authBusy={authBusy}
-        onSubmitAuth={submitEmailAuth}
-        onGoogleSignIn={signIn}
-        errorMessage={errorMessage}
-        notice={notice}
-      />
-    );
+    const authProps = {
+      authMode,
+      setAuthMode,
+      authEmail,
+      setAuthEmail,
+      authPassword,
+      setAuthPassword,
+      authBusy,
+      onSubmitAuth: submitEmailAuth,
+      onGoogleSignIn: signIn,
+      errorMessage,
+      notice,
+    };
+    return '__TAURI_INTERNALS__' in window
+      ? <DesktopWelcomePage {...authProps} />
+      : <LandingPage {...authProps} />;
   }
 
   if (section === 'CAD & 3D workspace') {
@@ -775,11 +837,11 @@ function App() {
             <Waves size={22} />
           </span>
           <span>
-            RayanAqua<span className="brand-light"> / TECH</span>
+            {isDesktopShell ? <>RayanAqua <span className="brand-light">TOOL</span></> : <>RayanAqua<span className="brand-light"> / TECH</span></>}
           </span>
         </div>
         <div className="workspace-label">
-          ENGINEERING OFFICE <span className="live-dot" />
+          {isDesktopShell ? 'DESKTOP ENGINEERING TOOL' : 'ENGINEERING OFFICE'} <span className="live-dot" />
         </div>
         <div className="side-nav">
           <span className="nav-caption">WORKSPACE</span>
@@ -841,8 +903,9 @@ function App() {
             </div>
           </div>
           <div className="top-actions">
-            <span className="cloud-status">
-              <span className="live-dot" /> Cloud workspace
+            <span className="cloud-status" title={user?.lastOnlineValidation ? `Last online validation: ${new Date(user.lastOnlineValidation).toLocaleString()}` : undefined}>
+              <span className={user?.offlineMode || !networkAvailable ? 'offline-dot' : 'live-dot'} />
+              {user?.offlineMode || !networkAvailable ? 'Offline · Local workspace' : 'Cloud workspace'}
             </span>
             {activeProject && <button className="secondary-button small" onClick={closeProject}><LogOut size={15} /> Close project</button>}
             <button
@@ -854,6 +917,7 @@ function App() {
           </div>
         </header>
 
+        <DesktopUpdateNotice />
         <div className="page-content">
           {errorMessage && (
             <div className="alert error">
@@ -1138,6 +1202,7 @@ function App() {
                   <ProjectTeamPanel projectId={activeProject.id} projectTitle={activeProject.title} />
                 </Suspense>
               )}
+              {user && <LocalDataPanel userId={user.userId} offlineMode={user.offlineMode} lastOnlineValidation={user.lastOnlineValidation} />}
             </div>
           )}
 
@@ -1303,7 +1368,7 @@ function App() {
                     <span className="status-pill">{gisDoc ? 'Saved version ' + gisDoc.version : 'GIS draft'}</span>
                   </div>
                   <Suspense fallback={<EngineeringModuleLoading label="GIS workspace" />}>
-                   <GisEnginePanel projectId={activeProject.id} projectTitle={activeProject.title} initialData={gisDoc?.data} hydraulicNetwork={hydraulicDoc?.data?.network} hydraulicSimulation={hydraulicDoc?.data?.simulation} hydraulicVersion={hydraulicDoc?.version ?? 0} onSave={data => saveDocument('gis', data)} onSendToEpanet={openLinkedEpanet} onTerrainResultsChange={setGisTerrainResults} />
+                   <GisEnginePanel userId={user?.userId ?? ''} projectId={activeProject.id} projectTitle={activeProject.title} initialData={gisDoc?.data} hydraulicNetwork={hydraulicDoc?.data?.network} hydraulicSimulation={hydraulicDoc?.data?.simulation} hydraulicVersion={hydraulicDoc?.version ?? 0} onSave={data => saveDocument('gis', data)} onSendToEpanet={openLinkedEpanet} onTerrainResultsChange={setGisTerrainResults} />
                  </Suspense>
                 </>
               )}

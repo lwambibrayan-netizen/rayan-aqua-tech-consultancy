@@ -2,3 +2,6 @@ node_modules/
 .vitest/
 tests/.benchmark-output/
 dist/
+
+# Rust / Tauri desktop builds
+src-tauri/target/

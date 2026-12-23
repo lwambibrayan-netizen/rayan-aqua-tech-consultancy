@@ -3,12 +3,37 @@ from http.server import BaseHTTPRequestHandler,HTTPServer
 from urllib.parse import urlparse,parse_qs
 os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
 os.environ.setdefault("GDAL_DISABLE_READDIR_ON_OPEN","EMPTY_DIR")
-sys.path.extend(["/usr/share/qgis/python","/usr/share/qgis/python/plugins"])
-from qgis.core import QgsApplication,QgsCoordinateReferenceSystem,QgsCoordinateTransform,QgsPointXY,QgsGeometry,QgsRectangle,QgsProject,QgsDatumTransform
+if os.name == "nt":
+ LIBRARY=os.path.join(sys.prefix,"Library")
+ QGIS_PREFIX=os.environ.get("QGIS_PREFIX_PATH",LIBRARY)
+ os.environ["GDAL_DATA"]=os.path.join(LIBRARY,"share","gdal")
+ os.environ["PROJ_LIB"]=os.path.join(LIBRARY,"share","proj")
+ os.environ["PROJ_DATA"]=os.path.join(LIBRARY,"share","proj")
+ os.environ["GDAL_DRIVER_PATH"]=os.path.join(LIBRARY,"lib","gdalplugins")
+ os.environ["GEOTIFF_CSV"]=os.path.join(LIBRARY,"share","epsg_csv")
+ os.environ["QT_PLUGIN_PATH"]=os.pathsep.join([os.path.join(LIBRARY,"qtplugins"),os.path.join(LIBRARY,"plugins")])
+ PYTHON_PATHS=[os.path.join(LIBRARY,"python"),os.path.join(LIBRARY,"python","plugins")]
+ os.environ["PYTHONPATH"]=os.pathsep.join(PYTHON_PATHS)
+ DLL_HANDLES=[]
+ for dll_dir in (sys.prefix,os.path.join(LIBRARY,"bin"),os.path.join(LIBRARY,"qtplugins"),os.path.join(LIBRARY,"plugins")):
+  if os.path.isdir(dll_dir):
+   try: DLL_HANDLES.append(os.add_dll_directory(dll_dir))
+   except (AttributeError,OSError): pass
+ os.environ["PATH"]=os.pathsep.join([sys.prefix,os.path.join(sys.prefix,"Scripts"),os.path.join(LIBRARY,"bin"),os.environ.get("PATH","")])
+ sys.path.extend([path for path in PYTHON_PATHS if os.path.isdir(path)])
+else:
+ QGIS_PREFIX=os.environ.get("QGIS_PREFIX_PATH","/usr")
+ sys.path.extend(["/usr/share/qgis/python","/usr/share/qgis/python/plugins"])
+from qgis.core import Qgis,QgsApplication,QgsCoordinateReferenceSystem,QgsCoordinateTransform,QgsPointXY,QgsGeometry,QgsRectangle,QgsProject,QgsDatumTransform
 from osgeo import gdal,ogr,osr
 import numpy as np
-ROOT="/io/data/processing"; os.makedirs(ROOT,exist_ok=True)
-QgsApplication.setPrefixPath("/usr",True)
+if os.name == "nt":
+ DATA_ROOT=os.environ.get("LOCALAPPDATA",os.path.expanduser("~"))
+ ROOT=os.path.join(DATA_ROOT,"RayanAqua","GIS","processing")
+else:
+ ROOT=os.environ.get("RAYANAQUA_GIS_DATA_DIR","/io/data/processing")
+os.makedirs(ROOT,exist_ok=True)
+QgsApplication.setPrefixPath(QGIS_PREFIX,True)
 app=QgsApplication([],False); app.initQgis()
 from processing.core.Processing import Processing
 Processing.initialize()
@@ -49,6 +74,32 @@ def utm(lon,lat):
  return (32700 if lat<0 else 32600)+zone
 def dem_for(b,folder):
  w,s,e,n=check_bbox(b)
+ epsg=utm((w+e)/2,(s+n)/2)
+ tr=QgsCoordinateTransform(QgsCoordinateReferenceSystem("EPSG:4326"),QgsCoordinateReferenceSystem("EPSG:"+str(epsg)),QgsProject.instance())
+ r=tr.transformBoundingBox(QgsRectangle(w,s,e,n))
+ dataset_dir=os.path.join(folder,"datasets")
+ if os.path.isdir(dataset_dir):
+  for name in sorted(os.listdir(dataset_dir)):
+   if not name.lower().endswith((".tif",".tiff")):continue
+   source_path=os.path.join(dataset_dir,name)
+   source=gdal.Open(source_path,gdal.GA_ReadOnly)
+   if source is None or not source.GetProjection():continue
+   source_gt=source.GetGeoTransform()
+   source_srs=osr.SpatialReference(); source_srs.ImportFromWkt(source.GetProjection())
+   unit_factor=source_srs.GetLinearUnits() if source_srs.IsProjected() else 111000
+   source_resolution=max(1.0,min(90.0,min(abs(source_gt[1]),abs(source_gt[5]))*unit_factor))
+   local_path=os.path.join(folder,"dem_local_"+uuid.uuid4().hex+".tif")
+   local=gdal.Warp(local_path,source,dstSRS="EPSG:"+str(epsg),outputBounds=(r.xMinimum(),r.yMinimum(),r.xMaximum(),r.yMaximum()),outputBoundsSRS="EPSG:"+str(epsg),xRes=source_resolution,yRes=source_resolution,resampleAlg="bilinear",outputType=gdal.GDT_Float32,dstNodata=-9999,multithread=True)
+   source=None
+   if local is not None and local.RasterXSize>=2 and local.RasterYSize>=2:
+    band=local.GetRasterBand(1); values=band.ReadAsArray(); nodata=band.GetNoDataValue()
+    valid=np.isfinite(values)
+    if nodata is not None:valid &= values!=nodata
+    valid_count=int(valid.sum())
+    local=None
+    if valid_count>=4:return local_path,source_resolution,epsg
+   else:local=None
+   if os.path.exists(local_path):os.remove(local_path)
  tiles=[(y,x) for y in range(math.floor(s),math.floor(n)+1) for x in range(math.floor(w),math.floor(e)+1)]
  if len(tiles)>9:raise ValueError("Split this analysis into smaller terrain areas.")
  sources=[]; res=30
@@ -58,9 +109,6 @@ def dem_for(b,folder):
    u=tile_url(y,x,90); res=90
    if not exists(u):raise RuntimeError("No public Copernicus DEM tile for "+str((y,x))+". Upload a local GeoTIFF DEM for this area.")
   sources.append("/vsicurl/"+u)
- epsg=utm((w+e)/2,(s+n)/2)
- tr=QgsCoordinateTransform(QgsCoordinateReferenceSystem("EPSG:4326"),QgsCoordinateReferenceSystem("EPSG:"+str(epsg)),QgsProject.instance())
- r=tr.transformBoundingBox(QgsRectangle(w,s,e,n))
  vrtpath="/vsimem/ra_"+uuid.uuid4().hex+".vrt"; vrt=gdal.BuildVRT(vrtpath,sources)
  if vrt is None:raise RuntimeError("GDAL could not read the Copernicus DEM tiles.")
  path=os.path.join(folder,"dem_"+uuid.uuid4().hex+".tif")
@@ -267,7 +315,7 @@ class Handler(BaseHTTPRequestHandler):
     raw=open(file_path,"rb").read(); self.send_response(200); self.send_header("Content-Type","image/tiff"); self.send_header("Content-Disposition",'attachment; filename="'+os.path.basename(file_path)+'"'); self.send_header("Content-Length",str(len(raw))); self.end_headers(); self.wfile.write(raw); return
    raw=json.dumps(item,allow_nan=False).encode(); self.send_response(200); self.send_header("Content-Type","application/json"); self.send_header("Content-Disposition",'attachment; filename="rayanaqua-'+item.get("operation","terrain")+'-'+output_id+'.json"'); self.send_header("Content-Length",str(len(raw))); self.end_headers(); self.wfile.write(raw); return
   elif path=="/health":
-   send(self,200,{"status":"ok","service":"RayanAqua PyQGIS Processing API","qgis_version":"QGIS","processing_initialized":True,"dem_source":"Copernicus DEM GLO-30 with GLO-90 fallback"})
+   send(self,200,{"status":"ok","qgisVersion":Qgis.QGIS_VERSION,"gdalVersion":gdal.VersionInfo("--version"),"service":"RayanAqua PyQGIS Processing API","qgis_version":"QGIS","processing_initialized":True,"dem_source":"Copernicus DEM GLO-30 with GLO-90 fallback"})
   elif path=="/dem/check":
    q=parse_qs(urlparse(self.path).query)
    lat=float(q.get("lat",["-3.4"])[0]); lon=float(q.get("lon",["38.5"])[0])
@@ -353,7 +401,27 @@ class Handler(BaseHTTPRequestHandler):
    b=json.loads(self.rfile.read(size)); user=str(b.get("userId","")); project=str(b.get("projectId",""))
    if not user or not project:return send(self,400,{"error":"Authenticated user and project IDs are required."})
    folder=outdir(user,project); op=urlparse(self.path).path.rstrip("/")
-   if op.endswith("/terrain/grid"):
+   if op=="/terrain/status":
+    lat=float(b.get("lat")); lon=float(b.get("lon"))
+    if not math.isfinite(lat+lon) or abs(lat)>85 or abs(lon)>180:raise ValueError("Provide a valid latitude and longitude.")
+    available=None
+    dataset_dir=os.path.join(folder,"datasets")
+    if os.path.isdir(dataset_dir):
+     for name in sorted(os.listdir(dataset_dir)):
+      if not name.lower().endswith((".tif",".tiff")):continue
+      source=gdal.Open(os.path.join(dataset_dir,name),gdal.GA_ReadOnly)
+      if source is None or not source.GetProjection():continue
+      preview=gdal.Warp("",source,format="MEM",dstSRS="EPSG:4326",outputBounds=(lon-0.0001,lat-0.0001,lon+0.0001,lat+0.0001),width=2,height=2,resampleAlg="near")
+      source=None
+      if preview is not None:
+       values=preview.GetRasterBand(1).ReadAsArray(); nodata=preview.GetRasterBand(1).GetNoDataValue()
+       valid=np.isfinite(values)
+       if nodata is not None:valid &= values!=nodata
+       if int(valid.sum())>0:available={"available":True,"source":name,"status":"local_dem_available","message":"A local GeoTIFF DEM covers this location."}; preview=None; break
+       preview=None
+    if available is None:available={"available":False,"source":None,"status":"local_dem_required","message":"Import a local GeoTIFF DEM covering this location to run terrain analysis offline."}
+    send(self,200,available)
+   elif op.endswith("/terrain/grid"):
     w,s,e,n=check_bbox(b.get("bbox",{})); bb={"west":w,"south":s,"east":e,"north":n}
     dem,res,epsg=dem_for(bb,folder); grid=terrain_grid(dem,int(b.get("maxDimension",64)),epsg)
     payload={"grid":grid,"dem":{"source":"Copernicus DEM GLO-"+str(res),"resolution_m":res,"type":"Digital Surface Model","crs":"EPSG:"+str(epsg),"bbox":bb}}
@@ -415,11 +483,14 @@ class Handler(BaseHTTPRequestHandler):
     if os.path.getsize(assembled)>50000000: raise ValueError("GIS uploads are limited to 50 MB per file.")
     path=assembled
     extension=os.path.splitext(filename.lower())[1]
-    if extension not in (".zip",".gpkg",".tif",".tiff"): raise ValueError("Upload a zipped Shapefile (.zip), GeoPackage (.gpkg), or GeoTIFF (.tif/.tiff).")
+    if extension not in (".zip",".gpkg",".tif",".tiff",".kml",".kmz",".geojson",".json"): raise ValueError("Upload a zipped Shapefile, GeoPackage, GeoTIFF, KML/KMZ, or GeoJSON dataset.")
     with tempfile.TemporaryDirectory(prefix="gis-import-",dir=folder) as temp:
      import_path=path
      path=os.path.join(temp,filename)
      shutil.copyfile(import_path,path)
+     dataset_dir=os.path.join(folder,"datasets"); os.makedirs(dataset_dir,exist_ok=True)
+     persistent_dataset=os.path.join(dataset_dir,filename)
+     shutil.copyfile(path,persistent_dataset)
      if extension in (".tif",".tiff"):
       ds=gdal.Open(path,gdal.GA_ReadOnly)
       if ds is None: raise ValueError("GDAL could not open this GeoTIFF.")
@@ -620,5 +691,6 @@ class Handler(BaseHTTPRequestHandler):
    if "upload_dir" in locals(): shutil.rmtree(upload_dir,ignore_errors=True)
    print(traceback.format_exc(),flush=True); send(self,500,{"error":"PyQGIS processing failed: "+str(ex)[:450]})
 port=int(os.environ.get("PORT","8080"))
-print("Starting RayanAqua PyQGIS Processing API on",port,flush=True)
-HTTPServer(("0.0.0.0",port),Handler).serve_forever()
+host="127.0.0.1" if os.environ.get("RAYANAQUA_LOCAL_WORKER")=="1" else "0.0.0.0"
+print("Starting RayanAqua PyQGIS Processing API on",host,port,flush=True)
+HTTPServer((host,port),Handler).serve_forever()

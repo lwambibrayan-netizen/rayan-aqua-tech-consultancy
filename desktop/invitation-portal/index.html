@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102b46">
+  <meta name="description" content="Accept your RayanAqua team invitation and download the offline engineering workspace.">
+  <title>RayanAqua | Team invitation</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./config.js"></script>
+  <script src="./invite.js" defer></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="brand">
+      <div class="brand-mark">RA</div>
+      <div>
+        <strong>RayanAqua</strong>
+        <span>Engineering workspace</span>
+      </div>
+    </header>
+    <section class="panel">
+      <p class="eyebrow">TEAM ACCESS</p>
+      <h1>Accept your invitation</h1>
+      <p class="intro">Activate your account, set your password, then install the Windows desktop workspace. After first sign-in, your engineering tools and saved projects are available offline.</p>
+      <div id="status" class="status" role="status" aria-live="polite">Checking your invitation link…</div>
+      <form id="password-form" hidden>
+        <label for="password">Create a password</label>
+        <input id="password" type="password" autocomplete="new-password" minlength="8" required>
+        <label for="confirm-password">Confirm password</label>
+        <input id="confirm-password" type="password" autocomplete="new-password" minlength="8" required>
+        <button type="submit" id="activate-button">Set password and activate account</button>
+      </form>
+      <section id="download-section" hidden>
+        <div class="success-mark">✓</div>
+        <h2>Account activated</h2>
+        <p>Your password is set. Download and install RayanAqua on your Windows computer, then sign in with this email and password.</p>
+        <a id="download-link" class="download-link" href="#" hidden>Download RayanAqua for Windows</a>
+        <p id="download-note" class="small-note"></p>
+      </section>
+      <p class="privacy-note">Your invitation token is used only to verify this link and set your password. It is removed from the address bar after verification.</p>
+    </section>
+    <footer>RayanAqua Tech Consultancy · Secure team access</footer>
+  </main>
+</body>
+</html>
