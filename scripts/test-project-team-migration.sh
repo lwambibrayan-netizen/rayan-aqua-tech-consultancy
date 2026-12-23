@@ -35,11 +35,11 @@ alter table public.calculations enable row level security;
 grant select, insert, update, delete on public.calculations to authenticated;
 create or replace function public.sync_rayanaqua_project_legacy_fields()
 returns trigger language plpgsql set search_path = ''
-as $
+as $function$
 begin
   return new;
 end;
-$;
+$function$;
 create trigger sync_rayanaqua_project_legacy_fields
 before insert or update on public.projects
 for each row execute function public.sync_rayanaqua_project_legacy_fields();
