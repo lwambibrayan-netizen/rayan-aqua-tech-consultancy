@@ -442,6 +442,28 @@ async function prepareWorkspace(page, initialDrawing = null, initialDocuments = 
       value: {},
       configurable: true,
     });
+    // The desktop auth adapter stores Supabase sessions through Tauri's
+    // credential commands. Browser E2E needs a deterministic in-memory
+    // substitute for those commands; otherwise the shell marker correctly
+    // selects desktop mode but session restoration fails before the workspace
+    // can render. Keep this bridge limited to auth/offline identity storage.
+    const offlineGrantKey = '__e2e_offline_grant';
+    Object.defineProperty(window, '__TAURI__', {
+      configurable: true,
+      value: {
+        core: {
+          invoke: async (command, args = {}) => {
+            if (command === 'read_auth_storage') return localStorage.getItem(args.key) ?? null;
+            if (command === 'save_auth_storage') { localStorage.setItem(args.key, args.value); return null; }
+            if (command === 'clear_auth_storage') { localStorage.removeItem(args.key); return null; }
+            if (command === 'read_offline_grant') return localStorage.getItem(offlineGrantKey);
+            if (command === 'save_offline_grant') { localStorage.setItem(offlineGrantKey, args.grant); return null; }
+            if (command === 'clear_offline_grant') { localStorage.removeItem(offlineGrantKey); return null; }
+            throw new Error('Unmocked Tauri command in browser E2E: ' + command);
+          },
+        },
+      },
+    });
     const now = Math.floor(Date.now() / 1000);
     localStorage.setItem('sb-crqvhmcnsktxlpteiryk-auth-token', JSON.stringify({
       access_token: 'e2e-only-mock-access-token',
