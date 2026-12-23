@@ -2547,9 +2547,8 @@ button:disabled {
 .ra5-header{background:#0a2e45}
 .ra5-nav{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:center;padding-block:18px}
 .ra5-brand{margin-right:auto;color:#fff;font-size:1.2rem;font-weight:700}
-.ra5-links{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:center}
-.ra5-links a{color:#dbe7ee;text-decoration:none;border-bottom:2px solid transparent}
-.ra5-links a:hover,.ra5-links a[aria-current=page]{border-color:#c9a45c;color:#fff}
+.ra5-nav a{color:#dbe7ee;text-decoration:none;border-bottom:2px solid transparent}
+.ra5-nav a:hover,.ra5-nav a[aria-current=page]{border-color:#c9a45c;color:#fff}
 .ra5-site h1,.ra5-site h2,.ra5-site h3{font-family:"Source Serif 4",Georgia,serif;line-height:1.18;color:#0a2e45}
 .ra5-site h1{font-size:clamp(2.2rem,5.5vw,3.8rem)}
 .ra5-site h2{font-size:1.8rem;margin-bottom:14px}
@@ -2557,7 +2556,7 @@ button:disabled {
 .ra5-hero{min-height:480px;display:flex;align-items:center;background-color:#0a2e45;background-position:center;background-size:cover}
 .ra5-hero h1,.ra5-hero p{color:#fff}
 .ra5-hero p{max-width:34em;margin-top:18px}
-.ra5-button{display:inline-flex;align-items:center;justify-content:center;background:#c9a45c;color:#0a2e45;padding:13px 26px;border:0;border-radius:2px;font-weight:600;text-decoration:none;margin:26px 10px 0 0;cursor:pointer}
+.ra5-button{display:inline-block;background:#c9a45c;color:#0a2e45;padding:13px 26px;border:0;border-radius:2px;font-weight:600;text-decoration:none;margin:26px 10px 0 0;cursor:pointer}
 .ra5-button:hover{background:#d8b976}
 .ra5-section{padding-block:64px}
 .ra5-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:28px;margin-top:30px}
