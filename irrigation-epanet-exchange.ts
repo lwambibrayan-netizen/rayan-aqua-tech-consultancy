@@ -85,7 +85,7 @@ export function applyHydraulicDemandExchange<T extends {nodes:Array<{id:string;k
  const currentRows=copy.inpExtras?.PATTERNS||[];
  const preservedRows=currentRows.filter(line=>!generatedIds.has(line.trim().split(/\\s+/)[0]||''));
  const generatedRows=exchange.patterns.flatMap(pattern=>{
-  if(!/^[A-Za-z0-9_.-]{1,31}$/.test(pattern.id)||!Array.isArray(pattern.factors)||pattern.factors.length!==144||pattern.factors.some(v=>!Number.isFinite(v)||v<0))throw new Error('AquaIrrigation supplied an invalid EPANET demand pattern.');
+  if(!/^[A-Za-z0-9_.-]{1,31}$/.test(pattern.id)||!Array.isArray(pattern.factors)||pattern.factors.length!==1440/IRRIGATION_PATTERN_STEP_MINUTES||pattern.factors.some(v=>!Number.isFinite(v)||v<0))throw new Error('AquaIrrigation supplied an invalid EPANET demand pattern.');
   return patternRows(pattern);
  });
  copy.inpExtras={...(copy.inpExtras||{}),...(generatedRows.length?{PATTERNS:[...preservedRows,...generatedRows]}:{})};
