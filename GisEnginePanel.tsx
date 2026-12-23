@@ -291,11 +291,8 @@ export default function GisEnginePanel({ userId, projectId, projectTitle, initia
         if (cancelled) return;
         const cloudRows = (response.data.drafts || []) as any[];
         setDrafts(cloudRows);
-        // Cloud availability unlocks GIS editing and imports. Device-only IndexedDB
-        // recovery is deliberately non-blocking so a slow browser store cannot
-        // leave imported features pending forever or disable GIS → EPANET transfer.
-        setDraftsLoaded(true);
-
+        // Restore the latest cloud draft before enabling edits. Optional device-only
+        // IndexedDB recovery runs afterward and never blocks GIS import or EPANET transfer.
         if (cloudRows.length) {
           const latest = cloudRows[0];
           try {
@@ -321,6 +318,7 @@ export default function GisEnginePanel({ userId, projectId, projectTitle, initia
           setFeatures([]);
           setRasterLayers([]);
         }
+        setDraftsLoaded(true);
 
         // Merge device backups and local-only drafts in the background. They remain
         // visible and reopenable, but their optional lookup never blocks the workspace.
