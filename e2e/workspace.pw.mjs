@@ -1325,6 +1325,13 @@ test('AquaCAD join, explode and erase commands update selected drawing entities'
     await canvas.click({position:{x:168,y:144},modifiers:['Shift']});
     await expect(viewport).toContainText('2 selected');
   };
+  // Force the last drawing transaction to persist before reading the saved document.
+  // The viewport entity count can update before the debounced project save completes.
+  await command.fill('QSAVE');await command.press('Enter');
+  await expect.poll(
+    ()=>workspace.getSavedDocument('drawing')?.shapes?.filter(shape=>shape.type==='line').length??0,
+    {timeout:30_000}
+  ).toBeGreaterThanOrEqual(3);
   const beforeJoin=workspace.getSavedDocument('drawing')?.shapes??[];
   const sourceLines=beforeJoin.filter(shape=>shape.type==='line').slice(-3);
   expect(sourceLines,'the test drawing must contain the two connected lines and one unrelated line').toHaveLength(3);
