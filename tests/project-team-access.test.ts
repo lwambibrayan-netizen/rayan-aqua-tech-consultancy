@@ -108,3 +108,17 @@ describe('project team access controls', () => {
     expect(edge).toContain("action === \"remove\"");
   });
 });
+
+describe('invitation activation isolation migration', () => {
+  it('keeps pending invitees out of project data until activation and keeps RLS helpers private', () => {
+    const migration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261223140000_require_invitation_activation.sql'), 'utf8');
+    const privateHelpers = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261223141000_move_project_rls_helpers_private.sql'), 'utf8');
+    expect(migration).toContain("pm.status = 'active'");
+    expect(migration).toContain("status = 'invited'");
+    expect(migration).toContain('user_id = (select auth.uid())');
+    expect(privateHelpers).toContain('create schema if not exists private');
+    expect(privateHelpers).toContain('alter function public.project_access_role(uuid) set schema private');
+    expect(privateHelpers).toContain('grant execute on function private.project_access_role(uuid) to authenticated');
+    expect(privateHelpers).toContain("set search_path = ''");
+  });
+});
