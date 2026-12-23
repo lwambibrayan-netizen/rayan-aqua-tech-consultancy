@@ -9,7 +9,7 @@ export type HydraulicNodeDemand={nodeId:string;zoneId:string;zoneName:string;dai
 export type HydraulicDemandPattern={id:string;factors:number[]};
 export type HydraulicDemandExchange={schemaVersion:1;source:'AquaIrrigation';target:'AquaEPANET';units:'L/s';demands:HydraulicNodeDemand[];patterns:HydraulicDemandPattern[];patternStepMinutes:number;unmappedZoneIds:string[];warnings:string[];basis?:{kind:'advanced-schedule-event'|'quick-calculator';eventDate?:string;grossVolumeM3:number;fieldAreaHa:number;sourceDescription:string}};
 const IRRIGATION_PATTERN_STEP_MINUTES=5;
-function parseClock(value:string,label:string){const match=/^(\\d{1,2}):(\\d{2})$/.exec(value);if(!match)throw new Error(label+' must use HH:MM time.');const h=Number(match[1]),m=Number(match[2]);if(h<0||h>23||m<0||m>59)throw new RangeError(label+' is outside the 24-hour clock.');return h*60+m;}
+function parseClock(value:string,label:string){const match=/^(\d{1,2}):(\d{2})$/.exec(value);if(!match)throw new Error(label+' must use HH:MM time.');const h=Number(match[1]),m=Number(match[2]);if(h<0||h>23||m<0||m>59)throw new RangeError(label+' is outside the 24-hour clock.');return h*60+m;}
 function makeDailyPattern(zone:IrrigationZoneDemand,id:string):HydraulicDemandPattern|undefined{
  if(!zone.startTime&&!zone.endTime)return undefined;
  if(!zone.startTime||!zone.endTime)throw new Error('Zone '+zone.zoneName+': both scheduled start and end times are required.');
@@ -18,6 +18,7 @@ function makeDailyPattern(zone:IrrigationZoneDemand,id:string):HydraulicDemandPa
  if(!Number.isInteger(dayOffset)||dayOffset<0||dayOffset>1)throw new RangeError('Zone '+zone.zoneName+': end-day offset must be zero or one.');
  const duration=end+dayOffset*1440-start;
  if(duration<=0||duration>1440)throw new RangeError('Zone '+zone.zoneName+': scheduled runtime must be greater than zero and no longer than 24 hours.');
+ if(Math.abs(duration-zone.operatingHoursPerDay*60)>IRRIGATION_PATTERN_STEP_MINUTES)throw new Error('Zone '+zone.zoneName+': scheduled start/end time does not match its operating-hours demand basis. Rebuild the valve schedule before EPANET transfer.');
  const factors=Array.from({length:1440/IRRIGATION_PATTERN_STEP_MINUTES},(_,i)=>{
   const midpoint=i*IRRIGATION_PATTERN_STEP_MINUTES+IRRIGATION_PATTERN_STEP_MINUTES/2;
   const active=dayOffset===1?(midpoint>=start||midpoint<end):(midpoint>=start&&midpoint<end);
@@ -83,7 +84,7 @@ export function applyHydraulicDemandExchange<T extends {nodes:Array<{id:string;k
  if(missing.length)throw new Error('Mapped EPANET junction(s) not found: '+missing.join(', '));
  const generatedIds=new Set(exchange.patterns.map(p=>p.id));
  const currentRows=copy.inpExtras?.PATTERNS||[];
- const preservedRows=currentRows.filter(line=>!generatedIds.has(line.trim().split(/\\s+/)[0]||''));
+ const preservedRows=currentRows.filter(line=>!generatedIds.has(line.trim().split(/\s+/)[0]||''));
  const generatedRows=exchange.patterns.flatMap(pattern=>{
   if(!/^[A-Za-z0-9_.-]{1,31}$/.test(pattern.id)||!Array.isArray(pattern.factors)||pattern.factors.length!==1440/IRRIGATION_PATTERN_STEP_MINUTES||pattern.factors.some(v=>!Number.isFinite(v)||v<0))throw new Error('AquaIrrigation supplied an invalid EPANET demand pattern.');
   return patternRows(pattern);
