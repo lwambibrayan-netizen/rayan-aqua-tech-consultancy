@@ -1,6 +1,6 @@
 [package]
 name = "rayanaqua-desktop"
-version = "0.1.1"
+version = "0.1.2"
 description = "RayanAqua offline-first Windows engineering desktop"
 authors = ["RayanAqua"]
 edition = "2021"
