@@ -19,7 +19,15 @@ as $$
 $$;
 
 -- Trigger-only function: it must not be callable through PostgREST RPC.
-revoke all on function public.enforce_project_member_limit() from public, anon, authenticated, service_role;
+-- Older Production databases may not have received the member-limit trigger yet.
+-- The later reconciliation migration creates it without affecting existing rows.
+do $guard$
+begin
+  if to_regprocedure('public.enforce_project_member_limit()') is not null then
+    execute 'revoke all on function public.enforce_project_member_limit() from public, anon, authenticated, service_role';
+  end if;
+end;
+$guard$;
 
 -- RLS helper functions: allow authenticated calls for policies, deny anonymous/public calls.
 revoke all on function public.project_access_role(uuid) from public, anon;
