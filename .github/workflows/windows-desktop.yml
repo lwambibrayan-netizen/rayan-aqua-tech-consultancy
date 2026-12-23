@@ -30,7 +30,6 @@ on:
       - "app.py"
       - "index.css"
       - "api/**"
-      - "tests/**"
       - "*.tsx"
       - "*.ts"
       - "*.css"
