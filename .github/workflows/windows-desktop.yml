@@ -279,7 +279,43 @@ jobs:
           $env:PATH = "$runtime;$(Join-Path $runtime 'Scripts');$(Join-Path $library 'bin');$env:PATH"
           & (Join-Path $runtime "python.exe") (Join-Path $runtime "worker.py") --health-check
           if ($LASTEXITCODE -ne 0) { throw "The installed PyQGIS runtime failed its health check." }
-          Write-Host "Clean-profile installation and installed GIS runtime verification passed."
+
+          # Verify GIS file backup without opening an interactive folder picker.
+          $dataRoot = Join-Path $env:LOCALAPPDATA "RayanAqua"
+          $gisData = Join-Path $dataRoot "gis-data"
+          New-Item -ItemType Directory -Path $gisData -Force | Out-Null
+          Set-Content -Path (Join-Path $gisData "backup-smoke-test.gpkg") -Value "RayanAqua GIS backup verification"
+          $backupDestination = Join-Path $env:RUNNER_TEMP "rayanaqua-gis-backup-smoke-test"
+          & (Join-Path $env:GITHUB_WORKSPACE "artifacts/RayanAqua-Windows-x64/backup-local-data.ps1") -Destination $backupDestination
+          if (-not (Test-Path (Join-Path $backupDestination "gis-data/backup-smoke-test.gpkg"))) {
+            throw "The installed GIS data backup did not preserve the test dataset."
+          }
+
+          # Failure-inject the 120-second startup watchdog using a one-second test timeout.
+          $previousRoot = "$installed.previous"
+          New-Item -ItemType Directory -Path $previousRoot -Force | Out-Null
+          Copy-Item (Join-Path $installed "rayanaqua-desktop.exe") (Join-Path $previousRoot "rayanaqua-desktop.exe")
+          Set-Content -Path (Join-Path $previousRoot "watchdog-previous-version.txt") -Value "previous"
+          Set-Content -Path (Join-Path $dataRoot "update-pending.json") -Value '{"version":"smoke-test"}'
+          & (Join-Path $env:GITHUB_WORKSPACE "artifacts/RayanAqua-Windows-x64/watch-update.ps1") -InstallRoot $installed -PreviousRoot $previousRoot -DataRoot $dataRoot -TimeoutSeconds 1 -SkipRelaunch
+          if (-not (Test-Path (Join-Path $installed "watchdog-previous-version.txt")) -or
+              (Test-Path (Join-Path $dataRoot "update-pending.json"))) {
+            throw "The startup watchdog did not restore the previous application and clear its pending marker."
+          }
+
+          # Verify the manual rollback script also restores the previous app directory.
+          Start-Sleep -Seconds 1
+          if (Test-Path $previousRoot) { Remove-Item $previousRoot -Recurse -Force }
+          New-Item -ItemType Directory -Path $previousRoot -Force | Out-Null
+          Copy-Item (Join-Path $installed "rayanaqua-desktop.exe") (Join-Path $previousRoot "rayanaqua-desktop.exe")
+          Set-Content -Path (Join-Path $previousRoot "manual-previous-version.txt") -Value "previous"
+          Set-Content -Path (Join-Path $installed "manual-new-version.txt") -Value "new"
+          & (Join-Path $env:GITHUB_WORKSPACE "artifacts/RayanAqua-Windows-x64/rollback.ps1") -SkipRelaunch
+          if (-not (Test-Path (Join-Path $installed "manual-previous-version.txt")) -or
+              (Test-Path (Join-Path $installed "manual-new-version.txt"))) {
+            throw "The manual rollback script did not restore the previous application."
+          }
+          Write-Host "Clean-profile install, PyQGIS health, GIS backup, automatic watchdog rollback and manual rollback all passed."
 
       - name: Upload complete offline Windows package
         uses: actions/upload-artifact@v4
