@@ -796,6 +796,8 @@ function App() {
           <Suspense fallback={<EngineeringModuleLoading label="Rayan aquaCAD workspace" />}>
             <Cad3DEnginePanel
               projectId={activeProject.id}
+              userId={user?.userId ?? ''}
+              gisUpdatedAt={gisDoc?.data?.savedAt ?? ''}
               projectName={activeProject.title}
               initialData={drawingDoc?.data}
               gisFeatures={gisDoc?.data?.featureCollection?.features ?? []}
