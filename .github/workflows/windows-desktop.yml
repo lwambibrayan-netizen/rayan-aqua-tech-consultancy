@@ -254,7 +254,7 @@ jobs:
           $profileRoot = Join-Path $env:RUNNER_TEMP "rayanaqua-clean-windows-profile"
           $env:LOCALAPPDATA = Join-Path $profileRoot "LocalAppData"
           New-Item -ItemType Directory -Path $env:LOCALAPPDATA -Force | Out-Null
-          & (Join-Path $env:GITHUB_WORKSPACE "artifacts/RayanAqua-Windows-x64/install.ps1")
+          & (Join-Path $env:GITHUB_WORKSPACE "artifacts/RayanAqua-Windows-x64/install.ps1") -SkipLaunch -SkipWatchdog
           if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { throw "The clean-profile installer returned exit code $LASTEXITCODE." }
           $installed = Join-Path $env:LOCALAPPDATA "Programs/RayanAqua Tool"
           $required = @(
@@ -285,6 +285,14 @@ jobs:
           & (Join-Path $runtime "python.exe") (Join-Path $runtime "worker.py") --health-check
           if ($LASTEXITCODE -ne 0) { throw "The installed PyQGIS runtime failed its health check." }
 
+          # Run the actual installer a second time to verify upgrade staging and previous-version preservation.
+          Set-Content -Path (Join-Path $installed "upgrade-previous-version.txt") -Value "previous-version"
+          & (Join-Path $env:GITHUB_WORKSPACE "artifacts/RayanAqua-Windows-x64/install.ps1") -SkipLaunch -SkipWatchdog
+          if (-not (Test-Path (Join-Path "$installed.previous" "upgrade-previous-version.txt")) -or
+              (Test-Path (Join-Path $installed "upgrade-previous-version.txt"))) {
+            throw "The update installer did not preserve the previous installation separately."
+          }
+
           # Verify GIS file backup without opening an interactive folder picker.
           $dataRoot = Join-Path $env:LOCALAPPDATA "RayanAqua"
           $gisData = Join-Path $dataRoot "gis-data"
@@ -298,6 +306,7 @@ jobs:
 
           # Failure-inject the 120-second startup watchdog using a one-second test timeout.
           $previousRoot = "$installed.previous"
+          if (Test-Path $previousRoot) { Remove-Item $previousRoot -Recurse -Force }
           New-Item -ItemType Directory -Path $previousRoot -Force | Out-Null
           Copy-Item (Join-Path $installed "rayanaqua-desktop.exe") (Join-Path $previousRoot "rayanaqua-desktop.exe")
           Set-Content -Path (Join-Path $previousRoot "watchdog-previous-version.txt") -Value "previous"
@@ -320,7 +329,7 @@ jobs:
               (Test-Path (Join-Path $installed "manual-new-version.txt"))) {
             throw "The manual rollback script did not restore the previous application."
           }
-          Write-Host "Clean-profile install, PyQGIS health, GIS backup, automatic watchdog rollback and manual rollback all passed."
+          Write-Host "Clean-profile install, actual installer upgrade, PyQGIS health, GIS backup, automatic watchdog rollback and manual rollback all passed."
 
       - name: Upload complete offline Windows package
         uses: actions/upload-artifact@v4
