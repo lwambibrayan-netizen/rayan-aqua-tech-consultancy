@@ -1,10 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import {
   ArrowRight, ArrowUpRight, Activity, CheckCircle2, ChevronDown, Droplets,
   Gauge, Layers3, Mail, MapPinned, Menu, Moon, Network, Ruler, ShieldCheck,
   Sun, Waves, X, MessageCircle, Send, DraftingCompass, Building2, Sprout,
-  Mountain, Workflow, FileText
+  Mountain, Workflow, FileText, Download, Monitor, RefreshCw, HardDrive, Users, Database
 } from 'lucide-react';
 
 type Props = {
@@ -36,12 +36,15 @@ function BrandMark({ size = 44 }: { size?: number }) {
 }
 
 const services = [
-  { icon: Droplets, title: 'Water supply & storage', copy: 'Distribution networks, pumping systems, reservoirs, tanks and transmission pipelines.' },
-  { icon: Mountain, title: 'Groundwater development', copy: 'Borehole planning, pump selection, abstraction layouts and source assessments.' },
-  { icon: Sprout, title: 'Irrigation systems', copy: 'Water conveyance, field distribution, storage and practical irrigation planning.' },
-  { icon: Workflow, title: 'Wastewater & drainage', copy: 'Collection networks, stormwater conveyance, drainage layouts and system assessments.' },
-  { icon: Gauge, title: 'Hydraulic modelling', copy: 'Network simulation, pressure and velocity checks, headloss and design alternatives.' },
-  { icon: MapPinned, title: 'GIS, CAD & planning', copy: 'Spatial analysis, route planning, engineering drawings, terrain profiles and reports.' },
+  { icon: Droplets, title: 'Water supply & distribution', copy: 'Source-to-network planning, transmission mains, distribution systems, pumping and service connections.' },
+  { icon: Building2, title: 'Storage & dam engineering', copy: 'Reservoirs, elevated tanks, storage planning, dam-related water infrastructure and system balancing.' },
+  { icon: Mountain, title: 'Borehole & groundwater', copy: 'Groundwater development planning, borehole systems, pump selection and abstraction layouts.' },
+  { icon: Sprout, title: 'Irrigation engineering', copy: 'Irrigation networks, crop-water planning, field distribution, storage and scheduling.' },
+  { icon: Waves, title: 'Wastewater, sewerage & sanitation', copy: 'Wastewater collection, sewer networks, sanitation infrastructure and system assessment.' },
+  { icon: Workflow, title: 'Stormwater & flood control', copy: 'Drainage design, runoff conveyance, flood mitigation and stormwater infrastructure.' },
+  { icon: MapPinned, title: 'GIS, surveying & mapping', copy: 'Infrastructure mapping, spatial analysis, route planning, terrain context and engineering profiles.' },
+  { icon: Gauge, title: 'Hydraulic modelling, CAD & reports', copy: 'EPANET modelling, network calculations, technical drawings, BOQs, feasibility and project reports.' },
+  { icon: Layers3, title: 'Industrial & specialised water', copy: 'Specialised water systems, process-water infrastructure and engineering support for industrial projects.' },
 ];
 
 export default function LandingPage(props: Props) {
@@ -50,6 +53,47 @@ export default function LandingPage(props: Props) {
   const [mobileMenu, setMobileMenu] = useState(false);
   const [contact, setContact] = useState({ name: '', email: '', service: 'Water supply & storage', message: '' });
   const [contactMethod, setContactMethod] = useState<'whatsapp' | 'email'>('whatsapp');
+  const [stableRelease, setStableRelease] = useState<{ version: string; url: string; size: number; notes: string } | null>(null);
+  const [previewRelease, setPreviewRelease] = useState<{ version: string; url: string; size: number; notes: string } | null>(null);
+  const [releaseLoading, setReleaseLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    const repoBase = 'https://raw.githubusercontent.com/lwambibrayan-netizen/rayan-aqua-tech-consultancy/feature/windows-desktop-offline-foundation/desktop/release/';
+    const readRelease = async (file: string, channel: 'stable' | 'preview') => {
+      try {
+        const response = await fetch(repoBase + file, { cache: 'no-store' });
+        if (!response.ok) return null;
+        const envelope = await response.json();
+        if (!envelope?.payload || !envelope?.signature || !envelope?.keyId || envelope.keyId === 'pending') return null;
+        const payload = JSON.parse(window.atob(envelope.payload));
+        const trustedReleasePrefix = 'https://github.com/lwambibrayan-netizen/rayan-aqua-tech-consultancy/releases/download/';
+        if (payload?.channel !== channel || payload?.platform !== 'windows-x64' || payload?.available !== true) return null;
+        if (typeof payload.artifactUrl !== 'string' || !payload.artifactUrl.startsWith(trustedReleasePrefix)) return null;
+        if (typeof payload.version !== 'string' || !payload.version) return null;
+        return {
+          version: payload.version,
+          url: payload.artifactUrl,
+          size: Number(payload.size) || 0,
+          notes: typeof payload.releaseNotes === 'string' ? payload.releaseNotes : '',
+        };
+      } catch {
+        return null;
+      }
+    };
+    const loadReleases = async () => {
+      const [stable, preview] = await Promise.all([
+        readRelease('latest-windows-x64-stable.json', 'stable'),
+        readRelease('latest-windows-x64.json', 'preview'),
+      ]);
+      if (!active) return;
+      setStableRelease(stable);
+      setPreviewRelease(preview);
+      setReleaseLoading(false);
+    };
+    void loadReleases();
+    return () => { active = false; };
+  }, []);
 
   const hydraulic = useMemo(() => {
     const q = demand / 1000;
@@ -88,7 +132,7 @@ export default function LandingPage(props: Props) {
           <span><strong>Rayan AquaTech</strong><small>TECH CONSULTANCY</small></span>
         </a>
         <nav className={mobileMenu ? 'ra-nav ra-nav-open' : 'ra-nav'} aria-label="Main navigation">
-          <a href="#platform" onClick={() => setMobileMenu(false)}>Engineering tool</a>
+          <a href="#product" onClick={() => setMobileMenu(false)}>RayanAqua Tool</a>
           <a href="#services" onClick={() => setMobileMenu(false)}>Services</a>
           <a href="#contact" onClick={() => setMobileMenu(false)}>Contact</a>
         </nav>
@@ -105,7 +149,7 @@ export default function LandingPage(props: Props) {
           <h1>Integrated water engineering and <em>digital infrastructure</em> solutions.</h1>
           <p>We bring engineering consultancy and connected digital tools together to plan, design and analyse water infrastructure with clarity.</p>
           <div className="ra-hero-buttons">
-            <a className="ra-button ra-button-primary" href="#workspace-access">Explore the Engineering Tool <ArrowRight size={17}/></a>
+            <a className="ra-button ra-button-primary" href="#product">Explore RayanAqua Tool <ArrowRight size={17}/></a>
             <a className="ra-button ra-button-outline" href="#contact">Book a Consultation</a>
           </div>
           <div className="ra-tagline">DESIGN <i/> ANALYSE <i/> INNOVATE <i/> SUSTAIN</div>
@@ -150,7 +194,7 @@ export default function LandingPage(props: Props) {
           <p>A preview of the project workspace that brings hydraulic analysis, spatial context and technical drafting into one workflow.</p>
         </div>
         <div className="ra-workspace">
-          <div className="ra-workspace-top"><div className="ra-window-dots"><i/><i/><i/></div><span>RAYANAQUA / HYDRAULIC MODEL PREVIEW</span><span className="ra-workspace-status"><b/> LIVE PREVIEW</span></div>
+          <div className="ra-workspace-top"><div className="ra-window-dots"><i/><i/><i/></div><span>RAYANAQUA / HYDRAULIC CONCEPT</span><span className="ra-workspace-status"><b/> INTERACTIVE CONCEPT</span></div>
           <div className="ra-workspace-body">
             <aside className="ra-workspace-side"><strong>NETWORK</strong><span className="ra-side-active"><Network size={15}/> Distribution model</span><span><Droplets size={15}/> Reservoir R-01</span><span><Activity size={15}/> Junction J-12</span><span><Workflow size={15}/> Pipe P-104</span><div className="ra-side-legend"><strong>PRESSURE KEY</strong><i/> 15–30 m <i/> 30–45 m <i/> 45+ m</div></aside>
             <div className="ra-model-area">
@@ -184,6 +228,39 @@ export default function LandingPage(props: Props) {
         <div className="ra-tool-access" id="workspace-access"><div><span className="ra-eyebrow">ENGINEER WORKSPACE</span><h3>Ready to work on a project?</h3><p>Sign in to open your private engineering workspace.</p></div><a className="ra-button ra-button-primary" href="#workspace-login">Open Engineering Tool <ArrowRight size={17}/></a></div>
       </section>
 
+      <section className="ra-product" id="product">
+        <div className="ra-section-intro ra-product-intro">
+          <span className="ra-eyebrow">THE RAYANAQUA TOOL · WINDOWS DESKTOP PRODUCT</span>
+          <h2>Water engineering tools, connected in one workspace.</h2>
+          <p>RayanAqua Tool brings drafting, hydraulic modelling, GIS and irrigation planning into a project-centred desktop environment built for practical engineering work.</p>
+        </div>
+        <div className="ra-product-layout">
+          <div className="ra-product-modules">
+            <article className="ra-product-module"><span><DraftingCompass size={21}/></span><div><strong>AquaCAD</strong><p>Water-network drafting, engineering objects, dimensions, layouts and drawing workflows.</p></div></article>
+            <article className="ra-product-module"><span><MapPinned size={21}/></span><div><strong>GIS workspace</strong><p>Spatial data, mapping, terrain context, route planning and engineering layers.</p></div></article>
+            <article className="ra-product-module"><span><Gauge size={21}/></span><div><strong>EPANET hydraulics</strong><p>Network simulation, pressure, flow, velocity, calibration and engineering reports.</p></div></article>
+            <article className="ra-product-module"><span><Sprout size={21}/></span><div><strong>AquaIrrigation</strong><p>Crop selection, crop-water demand and irrigation planning workflows.</p></div></article>
+            <article className="ra-product-module"><span><HardDrive size={21}/></span><div><strong>Offline-first projects</strong><p>Create and work on local projects, save calculations and recover backed-up data.</p></div></article>
+            <article className="ra-product-module"><span><Users size={21}/></span><div><strong>Project collaboration</strong><p>Private project workspaces, team roles and controlled online synchronisation.</p></div></article>
+          </div>
+          <aside className="ra-release-card">
+            <div className="ra-release-top"><span className="ra-product-kicker"><Monitor size={15}/> WINDOWS DESKTOP</span><span className={stableRelease ? 'ra-release-channel stable' : 'ra-release-channel preview'}>{stableRelease ? 'STABLE RELEASE' : 'DEVELOPMENT PREVIEW'}</span></div>
+            <div className="ra-release-brand"><span><Waves size={22}/></span><div><small>RAYAN AQUATECH PRODUCT</small><h3>RayanAqua Tool</h3></div></div>
+            <p className="ra-release-description">A Windows x64 engineering workspace with the desktop application, local GIS runtime and offline installation support.</p>
+            <div className="ra-release-version"><strong>{stableRelease?.version || previewRelease?.version || '0.1.1'}</strong><span>Windows x64 · ZIP install package</span></div>
+            <a className="ra-button ra-button-primary ra-release-download" href={stableRelease?.url || previewRelease?.url || 'https://github.com/lwambibrayan-netizen/rayan-aqua-tech-consultancy/releases/download/rayanaqua-desktop-preview-v0.1.1/RayanAqua-Windows-x64.zip'} target="_blank" rel="noreferrer"><Download size={17}/>{stableRelease ? 'Download stable version' : 'Download Windows preview'} <ArrowUpRight size={16}/></a>
+            <small className="ra-release-size">{releaseLoading ? 'Checking the latest signed release channel…' : stableRelease ? 'Latest approved stable package' : previewRelease ? 'Preview package for evaluation and testing' : 'Latest verified development preview' }{(stableRelease || previewRelease)?.size ? ' · ' + (((stableRelease || previewRelease)!.size / 1_000_000_000).toFixed(2)) + ' GB' : ''}</small>
+            {!stableRelease && <p className="ra-release-preview-note">The stable public release will appear here after final acceptance and approval. The current download is a development preview.</p>}
+            <div className="ra-release-divider"/>
+            <div className="ra-release-instructions"><strong>Installation</strong><span>Extract the ZIP package and run <b>install.cmd</b>. The bundle includes the offline WebView2 installer and PyQGIS runtime.</span></div>
+          </aside>
+        </div>
+        <div className="ra-product-updates">
+          <article><span><RefreshCw size={19}/></span><div><strong>The website download updates automatically</strong><p>The download card reads the latest approved release manifest, so a newly published stable version appears here without rebuilding the website.</p></div></article>
+          <article><span><Database size={19}/></span><div><strong>Existing clients receive in-app update notices</strong><p>Installed copies check the signed update channel and notify engineers when an approved update is available. Clients remain in control of installing it.</p></div></article>
+        </div>
+      </section>
+
       <section className="ra-services" id="services">
         <div className="ra-section-intro"><span className="ra-eyebrow">CONSULTANCY SERVICES</span><h2>Water infrastructure, from source to system.</h2><p>Practical engineering support for planning, design, analysis and project development.</p></div>
         <div className="ra-services-grid">{services.map((service, index) => { const Icon = service.icon; return <article className="ra-service-card" key={service.title}><span className="ra-service-icon"><Icon size={22}/></span><small>0{index + 1}</small><h3>{service.title}</h3><p>{service.copy}</p><a href="#contact" aria-label={'Enquire about ' + service.title}>Discuss this service <ArrowUpRight size={15}/></a></article>; })}</div>
@@ -196,7 +273,7 @@ export default function LandingPage(props: Props) {
         <form className="ra-contact-form" onSubmit={sendContact}><div className="ra-form-heading"><strong>Project enquiry</strong><span>We usually respond as soon as possible.</span></div><label>Your name<input required value={contact.name} onChange={e => setContact({...contact, name:e.target.value})} placeholder="Full name"/></label><label>Email address<input required type="email" value={contact.email} onChange={e => setContact({...contact, email:e.target.value})} placeholder="you@example.com"/></label><label>Service required<select value={contact.service} onChange={e => setContact({...contact, service:e.target.value})}>{services.map(s => <option key={s.title}>{s.title}</option>)}</select></label><label>Project details<textarea required rows={4} value={contact.message} onChange={e => setContact({...contact, message:e.target.value})} placeholder="Briefly describe your project, location and requirements…"/></label><div className="ra-send-row"><div className="ra-send-choice"><button type="button" className={contactMethod === 'whatsapp' ? 'selected' : ''} onClick={() => setContactMethod('whatsapp')}><MessageCircle size={15}/> WhatsApp</button><button type="button" className={contactMethod === 'email' ? 'selected' : ''} onClick={() => setContactMethod('email')}><Mail size={15}/> Email</button></div><button className="ra-button ra-button-primary" type="submit">Send enquiry <Send size={16}/></button></div><small className="ra-form-note">Your message opens in your selected app so you can review and send it.</small></form>
       </section>
 
-      <footer className="ra-footer"><a className="ra-brand" href="#top"><BrandMark size={40}/><span><strong>Rayan AquaTech</strong><small>TECH CONSULTANCY</small></span></a><span>Design · Analyse · Innovate · Sustain</span><span>© {new Date().getFullYear()} Rayan AquaTech Tech Consultancy</span></footer>
+      <footer className="ra-footer"><a className="ra-brand" href="#top"><BrandMark size={40}/><span><strong>Rayan AquaTech</strong><small>TECH CONSULTANCY</small></span></a><span>Design · Analyse · Innovate · Sustain</span><span>© {new Date().getFullYear()} Rayan AquaTech Consultancy</span></footer>
 
       <a className="ra-whatsapp-float" href="https://wa.me/254716450981" target="_blank" rel="noreferrer" aria-label="Chat with Rayan AquaTech on WhatsApp"><MessageCircle size={25}/></a>
 
