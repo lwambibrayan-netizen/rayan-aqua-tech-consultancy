@@ -55,6 +55,27 @@ function supabaseFor(token: string, request: Request): SupabaseClient {
 async function bodyOf(request: Request): Promise<Json> {
   try { return record(await request.json()); } catch { return {}; }
 }
+
+async function callProjectTeamAdmin(request: Request, token: string, payload: Json): Promise<{ ok: boolean; status: number; body: Json }> {
+  const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || request.headers.get('x-supabase-url') || '';
+  const publishableKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || request.headers.get('apikey') || '';
+  if (!supabaseUrl || !publishableKey) throw new Error('Preview project-team administration is not configured.');
+  const endpoint = new URL('/functions/v1/project-team-admin', supabaseUrl);
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      apikey: publishableKey,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(30000),
+  });
+  const raw = await response.text();
+  let body: Json = {};
+  try { body = record(JSON.parse(raw)); } catch { body = { error: raw.slice(0, 500) }; }
+  return { ok: response.ok, status: response.status, body };
+}
 async function upstreamJson(url: URL, init?: RequestInit): Promise<any> {
   const response = await fetch(url, { ...init, signal: AbortSignal.timeout(120000) });
   const text = await response.text();
@@ -97,24 +118,14 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
         throw error;
       }
       if (!member || member.status === 'disabled') return null;
-      // A pending invitation becomes active only after this exact invited user
-      // has authenticated and made an application request (dashboard access).
-      // Use the server-only admin client because members cannot update their
-      // own access-control status through the browser-facing Supabase client.
+      // Activate only the membership belonging to this authenticated user.
+      // The privileged operation runs inside the preview Supabase Edge Function,
+      // where the service-role key is available without exposing it to Vercel.
       if (member.status === 'invited') {
-        const admin = requireAdmin();
-        const { error: activationError } = await admin.from('project_members')
-          .update({ status: 'active', updated_at: new Date().toISOString() })
-          .eq('id', member.id).eq('user_id', userId).eq('status', 'invited');
-        if (activationError) throw activationError;
+        const activation = await callProjectTeamAdmin(request, token, { action: 'activate', projectId: id });
+        if (!activation.ok) throw new Error(String(activation.body.error || 'The project invitation could not be activated.'));
       }
       return member.role;
-    };
-    const requireAdmin = () => {
-      const adminKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-      const adminUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
-      if (!adminKey || !adminUrl) throw new Error('Project invitations are not configured on this preview environment. Add the preview-only Supabase service role secret.');
-      return createClient(adminUrl, adminKey, { auth: { persistSession: false, autoRefreshToken: false } });
     };
 
     if (path[0] === 'projects' && path.length === 1 && method === 'GET') {
@@ -127,20 +138,18 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
       const input = await bodyOf(request); const title = String(input.title ?? '').trim();
       if (!title || title.length > 120) return fail('Project name is required and must be 120 characters or fewer.');
       // The caller is authenticated above and userId comes from Supabase Auth,
-      // not from the request body. Use the server-only admin client for this
-      // owner-scoped insert so preview RLS policy drift cannot block creation.
-      // The service-role secret is never sent to the browser.
-      const admin = requireAdmin();
+      // not from the request body. The owner-create RLS policy is verified on
+      // the isolated preview database, so no service-role key is needed here.
       const clientId = typeof input.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.id)
         ? input.id
         : null;
       if (clientId) {
-        const { data: existing, error: existingError } = await admin.from('projects')
+        const { data: existing, error: existingError } = await supabase.from('projects')
           .select('*').eq('id', clientId).eq('user_id', userId).maybeSingle();
         if (existingError) throw existingError;
         if (existing) return json({ project: projectView(existing) });
       }
-      const { data, error } = await admin.from('projects').insert({
+      const { data, error } = await supabase.from('projects').insert({
         ...(clientId ? { id: clientId } : {}),
         user_id: userId,
         title,
@@ -172,34 +181,8 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
           if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return fail('Enter a valid invitation email address.');
           if (email === String(authData.user.email || '').toLowerCase()) return fail('The project owner already has full access.');
           if (!role) return fail('Choose either View only or Editor access.');
-          if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return fail('Invitation email service is not configured on this preview environment. No invitation was sent.', 503);
-          const admin = requireAdmin();
-          const { data: existing, error: existingError } = await admin.from('project_members').select('id,status').eq('project_id', projectId).eq('invited_email', email).maybeSingle();
-          if (existingError) throw existingError;
-          if (existing) return fail(existing.status === 'disabled' ? 'This email already has a disabled membership. Enable it or delete it first.' : 'This email is already on the project team.', 409);
-          const { count, error: countError } = await admin.from('project_members').select('id', { count: 'exact', head: true }).eq('project_id', projectId);
-          if (countError) throw countError;
-          if ((count ?? 0) >= 4) return fail('This project has reached its five-person limit, including the owner. Delete a membership to free a seat.', 409);
-          let invitedUser: any = null;
-          const appUrl = process.env.INVITATION_PORTAL_URL || process.env.APP_URL || process.env.VITE_APP_URL;
-          const inviteRedirect = appUrl ? new URL('/?auth=invite', appUrl).toString() : undefined;
-          const { data: invited, error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
-            data: { invited_to_project: projectId, project_role: role },
-            ...(inviteRedirect ? { redirectTo: inviteRedirect } : {})
-          });
-          if (inviteError) {
-            const { data: users, error: usersError } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
-            if (usersError) throw inviteError;
-            invitedUser = users.users.find((u: any) => String(u.email || '').toLowerCase() === email) ?? null;
-            if (!invitedUser) throw inviteError;
-          } else invitedUser = invited.user;
-          if (!invitedUser?.id) return fail('Supabase did not return an invited account.', 502);
-          const { data: member, error } = await admin.from('project_members').insert({
-            project_id: projectId, invited_email: email, user_id: invitedUser.id,
-            role, status: inviteError ? 'active' : 'invited', invited_by: userId
-          }).select('id,invited_email,user_id,role,status,created_at').single();
-          if (error) throw error;
-          return json({ member, limit: 5, invitationSent: !inviteError }, 201);
+          const result = await callProjectTeamAdmin(request, token, { action: 'invite', projectId, email, role });
+          return json(result.body, result.status);
         }
       }
       if (path[2] === 'members' && path[3] && path.length === 4) {
@@ -211,51 +194,12 @@ async function handleRequest(request: VercelRequest): Promise<Response> {
           if (input.role === 'editor' || input.role === 'viewer') patch.role = input.role;
           if (input.status === 'active' || input.status === 'disabled') patch.status = input.status;
           if (Object.keys(patch).length === 1) return fail('No valid membership change was supplied.');
-          const admin = requireAdmin();
-          const { data, error } = await admin.from('project_members').update(patch).eq('id', memberId).eq('project_id', projectId).select('id,invited_email,user_id,role,status,created_at').maybeSingle();
-          if (error) throw error;
-          if (!data) return fail('Project member not found.', 404);
-          return json({ member: data });
+          const result = await callProjectTeamAdmin(request, token, { action: 'update', projectId, memberId, ...patch });
+          return json(result.body, result.status);
         }
         if (method === 'DELETE') {
-          const admin = requireAdmin();
-          // Read the linked Auth user before removing this project's membership.
-          const { data: target, error: targetError } = await admin.from('project_members')
-            .select('id,user_id,invited_email').eq('id', memberId).eq('project_id', projectId).maybeSingle();
-          if (targetError) throw targetError;
-          if (!target) return fail('Project member not found.', 404);
-
-          const { error: membershipDeleteError } = await admin.from('project_members')
-            .delete().eq('id', memberId).eq('project_id', projectId);
-          if (membershipDeleteError) throw membershipDeleteError;
-
-          let authAccountDeleted = false;
-          let accountRetainedReason: string | null = null;
-          if (target.user_id) {
-            // Never remove an account that still owns projects or belongs to another project.
-            const [{ count: otherMemberships, error: membershipsError }, { count: ownedProjects, error: projectsError }] = await Promise.all([
-              admin.from('project_members').select('id', { count: 'exact', head: true }).eq('user_id', target.user_id),
-              admin.from('projects').select('id', { count: 'exact', head: true }).eq('user_id', target.user_id)
-            ]);
-            if (membershipsError) throw membershipsError;
-            if (projectsError) throw projectsError;
-
-            if ((otherMemberships ?? 0) === 0 && (ownedProjects ?? 0) === 0) {
-              const { error: authDeleteError } = await admin.auth.admin.deleteUser(target.user_id);
-              if (authDeleteError) {
-                // Membership removal has succeeded; retain the Auth account if Supabase
-                // cannot delete it (for example, because it still owns Storage objects).
-                accountRetainedReason = authDeleteError.message;
-              } else authAccountDeleted = true;
-            } else {
-              accountRetainedReason = (ownedProjects ?? 0) > 0
-                ? 'The account still owns another project.'
-                : 'The account is still a member of another project.';
-            }
-          } else {
-            accountRetainedReason = 'No linked Supabase Auth user was found; only the pending invitation record was removed.';
-          }
-          return json({ deleted: true, memberId, authAccountDeleted, accountRetainedReason });
+          const result = await callProjectTeamAdmin(request, token, { action: 'remove', projectId, memberId });
+          return json(result.body, result.status);
         }
       }
       if (path.length === 2 && method === 'PUT') {
