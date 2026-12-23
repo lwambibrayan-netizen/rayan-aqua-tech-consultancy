@@ -87,7 +87,7 @@ begin
     null;
   end;
 end;
-$$;
+$test$;
 
 
 reset role;
