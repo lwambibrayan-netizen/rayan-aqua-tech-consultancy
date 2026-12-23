@@ -24,9 +24,11 @@ struct AppState {
     gis_worker: Mutex<Option<GisWorkerProcess>>,
 }
 
-fn verify_signed_manifest_payload(payload_b64: &str, signature_b64: &str) -> Result<(Vec<u8>, serde_json::Value), String> {
-    let public_key_b64 = option_env!("RAYANAQUA_UPDATE_PUBLIC_KEY")
-        .ok_or_else(|| "Desktop update signing is not configured in this build. Updates are disabled.".to_string())?;
+fn verify_signed_manifest_payload_with_key(
+    payload_b64: &str,
+    signature_b64: &str,
+    public_key_b64: &str,
+) -> Result<(Vec<u8>, serde_json::Value), String> {
     let public_key_bytes = base64::engine::general_purpose::STANDARD
         .decode(public_key_b64.trim())
         .map_err(|_| "The embedded desktop update public key is invalid.".to_string())?;
@@ -47,6 +49,48 @@ fn verify_signed_manifest_payload(payload_b64: &str, signature_b64: &str) -> Res
     let value: serde_json::Value = serde_json::from_slice(&payload)
         .map_err(|_| "The signed release manifest payload is not valid JSON.".to_string())?;
     Ok((payload, value))
+}
+
+fn verify_signed_manifest_payload(payload_b64: &str, signature_b64: &str) -> Result<(Vec<u8>, serde_json::Value), String> {
+    let public_key_b64 = option_env!("RAYANAQUA_UPDATE_PUBLIC_KEY")
+        .ok_or_else(|| "Desktop update signing is not configured in this build. Updates are disabled.".to_string())?;
+    verify_signed_manifest_payload_with_key(payload_b64, signature_b64, public_key_b64)
+}
+
+#[cfg(test)]
+mod update_signature_tests {
+    use super::verify_signed_manifest_payload_with_key;
+    use base64::Engine;
+    use ed25519_dalek::{Signer, SigningKey};
+
+    #[test]
+    fn accepts_a_valid_ed25519_preview_manifest() {
+        let signing_key = SigningKey::from_bytes(&[42_u8; 32]);
+        let payload = br#"{"productId":"com.rayanaqua.desktop","channel":"preview","version":"0.1.1"}"#;
+        let payload_b64 = base64::engine::general_purpose::STANDARD.encode(payload);
+        let signature = signing_key.sign(payload);
+        let signature_b64 = base64::engine::general_purpose::STANDARD.encode(signature.to_bytes());
+        let public_key_b64 = base64::engine::general_purpose::STANDARD.encode(signing_key.verifying_key().to_bytes());
+
+        let (verified, value) = verify_signed_manifest_payload_with_key(&payload_b64, &signature_b64, &public_key_b64)
+            .expect("a correctly signed manifest should verify");
+        assert_eq!(verified, payload);
+        assert_eq!(value["productId"], "com.rayanaqua.desktop");
+        assert_eq!(value["channel"], "preview");
+    }
+
+    #[test]
+    fn rejects_a_tampered_manifest_payload() {
+        let signing_key = SigningKey::from_bytes(&[42_u8; 32]);
+        let original = br#"{"productId":"com.rayanaqua.desktop","channel":"preview"}"#;
+        let tampered = br#"{"productId":"com.example.other","channel":"preview"}"#;
+        let payload_b64 = base64::engine::general_purpose::STANDARD.encode(tampered);
+        let signature = signing_key.sign(original);
+        let signature_b64 = base64::engine::general_purpose::STANDARD.encode(signature.to_bytes());
+        let public_key_b64 = base64::engine::general_purpose::STANDARD.encode(signing_key.verifying_key().to_bytes());
+
+        assert!(verify_signed_manifest_payload_with_key(&payload_b64, &signature_b64, &public_key_b64).is_err());
+    }
 }
 
 #[tauri::command]
