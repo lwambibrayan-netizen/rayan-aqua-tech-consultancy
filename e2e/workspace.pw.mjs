@@ -2544,11 +2544,14 @@ test('M8 acceptance reporting distinguishes incomplete evidence and saves a trac
 });
 
 
-test('offline desktop workspace creates, saves, reopens and restores projects, hydraulic documents and GIS drafts per account', async ({ page }) => {
+test('offline desktop workspace creates projects, runs EPANET locally, saves calculations and restores account-scoped GIS and hydraulic data', async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto('/');
+  await page.route('**/api/**', route => route.abort());
   const result = await page.evaluate(async () => {
+    Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
     const store = await import('/desktop/local-workspace-store.ts');
+    const { runEpanetHydraulicSimulation } = await import('/water-epanet-runner.ts');
     const userA = 'offline-e2e-user-a';
     const userB = 'offline-e2e-user-b';
 
@@ -2556,8 +2559,26 @@ test('offline desktop workspace creates, saves, reopens and restores projects, h
       title: 'Offline water supply project', location: 'Voi', projectType: 'Water supply'
     });
     const projectId = created.data.project.id;
+    const simulation = await runEpanetHydraulicSimulation(`[TITLE]
+Offline EPANET calculation
+[JUNCTIONS]
+J1 0 1
+[RESERVOIRS]
+R1 100
+[PIPES]
+P1 R1 J1 100 100 130 0 OPEN
+[OPTIONS]
+UNITS LPS
+HEADLOSS H-W
+[TIMES]
+DURATION 0
+HYDRAULIC TIMESTEP 1:00
+[REPORT]
+NODES ALL
+LINKS ALL
+[END]`);
     await store.handleLocalWorkspaceRequest(userA, 'POST', '/api/projects/' + projectId + '/docs/hydraulic', {
-      data: { network: { nodes: [{ id: 'J1' }, { id: 'J2' }], links: [{ id: 'P1' }] }, revision: 'original' }
+      data: { network: { nodes: [{ id: 'J1' }], links: [{ id: 'P1' }] }, revision: 'offline-simulation', simulation }
     });
     await store.handleLocalWorkspaceRequest(userA, 'POST', '/api/projects/' + projectId + '/gis-drafts', {
       name: 'Offline route survey', data: { features: [{ id: 'GIS-1', type: 'Point', properties: { diameterMm: 110 } }] }
@@ -2592,6 +2613,10 @@ test('offline desktop workspace creates, saves, reopens and restores projects, h
       projectTitle: projects.data.projects[0]?.title,
       hydraulicRevision: hydraulic.data.document?.data?.revision,
       hydraulicNodeCount: hydraulic.data.document?.data?.network?.nodes?.length,
+      offline: navigator.onLine === false,
+      simulationEngine: hydraulic.data.document?.data?.simulation?.engine,
+      simulationPressureM: hydraulic.data.document?.data?.simulation?.results?.[0]?.nodes?.find(node => node.id === 'J1')?.pressureM,
+      simulationVelocityMs: hydraulic.data.document?.data?.simulation?.results?.[0]?.links?.find(link => link.id === 'P1')?.velocityMs,
       draftName: drafts.data.drafts[0]?.name,
       draftFeatureId: drafts.data.drafts[0]?.data?.features?.[0]?.id,
       localGisDraftA: localGisForA[0]?.data?.features?.[0]?.id,
@@ -2606,8 +2631,12 @@ test('offline desktop workspace creates, saves, reopens and restores projects, h
 
   expect(result.projectCount).toBe(1);
   expect(result.projectTitle).toBe('Offline water supply project');
-  expect(result.hydraulicRevision).toBe('original');
-  expect(result.hydraulicNodeCount).toBe(2);
+  expect(result.hydraulicRevision).toBe('offline-simulation');
+  expect(result.hydraulicNodeCount).toBe(1);
+  expect(result.offline).toBe(true);
+  expect(result.simulationEngine).toContain('OWA-EPANET');
+  expect(result.simulationPressureM).toBeGreaterThan(0);
+  expect(result.simulationVelocityMs).toBeGreaterThan(0);
   expect(result.draftName).toBe('Offline route survey');
   expect(result.draftFeatureId).toBe('GIS-1');
   expect(result.localGisDraftA).toBe('LOCAL-A');
