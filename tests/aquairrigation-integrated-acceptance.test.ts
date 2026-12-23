@@ -57,4 +57,23 @@ describe('AquaIrrigation integrated engineering acceptance',()=>{
   expect(network.nodes[0].demandCategories?.some(x=>x.category==='AquaIrrigation')).toBe(true);
   expect(network.nodes[0].demandCategories?.find(x=>x.category==='AquaIrrigation')?.baseDemandLps).toBeGreaterThan(0);
  });
+ it('transfers scheduled irrigation runtimes as five-minute EPANET demand patterns and replaces them idempotently',()=>{
+  const zones=buildScheduledZoneDemands([{zoneId:'BLOCK-A',zoneName:'Block A',areaHa:1,designFlowLps:8}],{date:'2026-06-01',grossVolumeM3:40},1,undefined,{ 'BLOCK-A':2 },{ 'BLOCK-A':{startTime:'06:00',endTime:'08:00',endDayOffset:0} });
+  const exchange=buildHydraulicDemandExchange(zones,{ 'BLOCK-A':'J1' },1.2);
+  expect(exchange.patternStepMinutes).toBe(5);
+  expect(exchange.patterns).toHaveLength(1);
+  expect(exchange.patterns[0].factors).toHaveLength(288);
+  expect(exchange.patterns[0].factors.filter(value=>value===1)).toHaveLength(24);
+  expect(exchange.demands[0].patternId).toBe(exchange.patterns[0].id);
+  const base={nodes:[{id:'J1',kind:'J',demand:3,demandCategories:[{baseDemandLps:2,category:'Domestic'}]}],settings:{patternStep:1,patternStart:0},inpExtras:{PATTERNS:['CUSTOM 1 1.2']}};
+  const first=applyHydraulicDemandExchange(base,exchange);
+  const second=applyHydraulicDemandExchange(first,exchange);
+  expect(second.nodes[0].demand).toBe(3);
+  expect(second.nodes[0].demandCategories).toHaveLength(2);
+  expect(second.nodes[0].demandCategories[0]).toEqual({baseDemandLps:2,category:'Domestic'});
+  expect(second.nodes[0].demandCategories[1]).toMatchObject({category:'AquaIrrigation',patternId:exchange.patterns[0].id});
+  expect(second.settings.patternStep).toBeCloseTo(5/60);
+  expect(second.inpExtras.PATTERNS.some(line=>line.startsWith('CUSTOM '))).toBe(true);
+  expect(second.inpExtras.PATTERNS.filter(line=>line.startsWith(exchange.patterns[0].id+' '))).toHaveLength(24);
+ });
 });
