@@ -81,6 +81,17 @@ describe('GIS to EPANET hydraulic topology', () => {
     expect(result.lines.some(line => line.properties?.from_node_id === 'source-offset' || line.properties?.to_node_id === 'source-offset')).toBe(true);
   });
 
+  it('does not snap a mapped source across a broad non-survey distance', () => {
+    const result = buildHydraulicGisTopology(
+      [point('source-offset', [38.501, -3.199], 'R')],
+      [pipe('main', [[38.5, -3.2], [38.502, -3.2]])],
+      5,
+    );
+    expect(result.lines).toHaveLength(1);
+    expect(result.lines[0].properties?.from_node_id).not.toBe('source-offset');
+    expect(result.lines[0].properties?.to_node_id).not.toBe('source-offset');
+  });
+
   it('preserves original pipe attributes on every generated segment', () => {
     const result = buildHydraulicGisTopology(
       [point('source', [38.5, -3.2], 'R')],
