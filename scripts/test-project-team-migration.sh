@@ -45,6 +45,11 @@ before insert or update on public.projects
 for each row execute function public.sync_rayanaqua_project_legacy_fields();
 SQL
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210001_project_team_access.sql
+# Emulate the older Production schema, which predates the five-person trigger.
+psql -v ON_ERROR_STOP=1 <<'SQL'
+drop trigger if exists project_member_limit_before_insert on public.project_members;
+drop function if exists public.enforce_project_member_limit();
+SQL
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223003748_harden_project_team_rpc_privileges.sql
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223090023_require_invitation_activation.sql
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223090101_move_project_rls_helpers_private.sql
