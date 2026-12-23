@@ -77,8 +77,7 @@ export default function ConsultancyWebsite(props: Props) {
 
   const sendEnquiry = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const body = ['RayanAqua Tech Consultancy enquiry', 'Name: ' + contact.name, 'Project location: ' + contact.address, 'Service: ' + contact.service, 'Project details: ' + contact.details].join('
-');
+    const body = ['RayanAqua Tech Consultancy enquiry', 'Name: ' + contact.name, 'Project location: ' + contact.address, 'Service: ' + contact.service, 'Project details: ' + contact.details].join('\\n');
     window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(body), '_blank', 'noopener,noreferrer');
   };
 
