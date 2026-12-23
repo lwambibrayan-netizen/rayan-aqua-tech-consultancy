@@ -66,7 +66,7 @@ describe('AquaIrrigation integrated engineering acceptance',()=>{
   expect(exchange.patterns[0].factors).toHaveLength(288);
   expect(exchange.patterns[0].factors.filter(value=>value===1)).toHaveLength(24);
   expect(exchange.demands[0].patternId).toBe(exchange.patterns[0].id);
-  const base={nodes:[{id:'J1',kind:'J',demand:3,demandCategories:[{baseDemandLps:2,category:'Domestic'}]}],settings:{patternStep:1,patternStart:0},inpExtras:{PATTERNS:['CUSTOM 1 1.2']}};
+  const base={nodes:[{id:'J1',kind:'J',demand:3,demandPattern:'1,2',demandCategories:[{baseDemandLps:2,category:'Domestic'}]}],settings:{patternStep:1,patternStart:0,demandPattern:'1,0.5'},inpExtras:{PATTERNS:['CUSTOM 1 1.2']}};
   const first=applyHydraulicDemandExchange(base,exchange);
   const second=applyHydraulicDemandExchange(first,exchange);
   expect(second.nodes[0].demand).toBe(3);
@@ -74,8 +74,14 @@ describe('AquaIrrigation integrated engineering acceptance',()=>{
   expect(second.nodes[0].demandCategories[0]).toEqual({baseDemandLps:2,category:'Domestic'});
   expect(second.nodes[0].demandCategories[1]).toMatchObject({category:'AquaIrrigation',patternId:exchange.patterns[0].id});
   expect(second.settings.patternStep).toBeCloseTo(5/60);
-  expect(second.inpExtras.PATTERNS.some(line=>line.startsWith('CUSTOM '))).toBe(true);
+  expect(second.inpExtras.PATTERNS.filter(line=>line.startsWith('CUSTOM '))).toHaveLength(2);
+  expect(second.inpExtras.PATTERNS[0].split(/\\s+/).slice(1)).toEqual(Array(12).fill('1'));
+  expect(second.inpExtras.PATTERNS[1].split(/\\s+/).slice(1)).toEqual(Array(12).fill('1.2'));
+  expect(second.nodes[0].demandPattern?.split(/\\s+/)).toHaveLength(24);
+  expect(second.settings.demandPattern.split(/\\s+/)).toHaveLength(24);
   expect(second.inpExtras.PATTERNS.filter(line=>line.startsWith(exchange.patterns[0].id+' '))).toHaveLength(24);
+  const shifted={...base,settings:{...base.settings,patternStart:.25}};
+  expect(()=>applyHydraulicDemandExchange(shifted,exchange)).toThrow(/Pattern Start to 00:00/);
  });
  it('round-trips scheduled zone patterns and their demand-category links through EPANET INP',()=>{
   const zone=buildScheduledZoneDemands([{zoneId:'BLOCK-B',zoneName:'Block B',areaHa:1}],{date:'2026-06-01',grossVolumeM3:48},1,undefined,{ 'BLOCK-B':2 },{ 'BLOCK-B':{startTime:'22:00',endTime:'00:00',endDayOffset:1} });
