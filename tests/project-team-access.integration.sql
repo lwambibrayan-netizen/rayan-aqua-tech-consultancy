@@ -13,6 +13,9 @@ insert into auth.users (id,email) values
 insert into public.projects (id,user_id,title) values
  ('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','Integration test project');
 
+insert into public.calculations (user_id,project_id,data)
+values ('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','{"kind":"owner-seed"}');
+
 insert into public.project_members (project_id,invited_email,user_id,role,status,invited_by) values
  ('20000000-0000-4000-8000-000000000001','viewer@example.test','10000000-0000-4000-8000-000000000002','viewer','active','10000000-0000-4000-8000-000000000001'),
  ('20000000-0000-4000-8000-000000000001','editor@example.test','10000000-0000-4000-8000-000000000003','editor','active','10000000-0000-4000-8000-000000000001'),
@@ -53,7 +56,19 @@ begin
 end;
 $$;
 select count(*) from public.projects where id='20000000-0000-4000-8000-000000000001';
-do $$
+select count(*) from public.calculations where project_id='20000000-0000-4000-8000-000000000001';
+do $
+begin
+  begin
+    insert into public.calculations (user_id,project_id,data)
+    values ('10000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000001','{"kind":"viewer-forbidden"}');
+    raise exception 'Viewer unexpectedly inserted a project calculation';
+  exception when insufficient_privilege then
+    null;
+  end;
+end;
+$;
+do $
 begin
   begin
     insert into public.gis_drafts(user_id,project_id,name,data)
@@ -115,6 +130,22 @@ end;
 $$;
 insert into public.gis_drafts(user_id,project_id,name,data)
 values ('10000000-0000-4000-8000-000000000003','20000000-0000-4000-8000-000000000001','editor allowed','{}');
+insert into public.calculations (user_id,project_id,data)
+values ('10000000-0000-4000-8000-000000000003','20000000-0000-4000-8000-000000000001','{"kind":"editor-allowed"}');
+
+do $
+begin
+  if not exists (select 1 from pg_trigger where tgname='enforce_gis_draft_chunk_quota' and not tgisinternal) then
+    raise exception 'The existing GIS quota trigger must be preserved';
+  end if;
+  if not exists (select 1 from pg_trigger where tgname='sync_rayanaqua_project_legacy_fields' and not tgisinternal) then
+    raise exception 'The existing legacy-field synchronization trigger must be preserved';
+  end if;
+  if not exists (select 1 from pg_trigger where tgname='project_member_limit_before_insert' and not tgisinternal) then
+    raise exception 'The five-person project member limit trigger must exist';
+  end if;
+end;
+$;
 
 do $$
 begin
