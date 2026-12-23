@@ -267,57 +267,85 @@ export default function GisEnginePanel({ userId, projectId, projectTitle, initia
     setDraftsLoaded(false);
     setDrafts([]);
     setActiveDraftId('');
-    api.get('/api/projects/' + projectId + '/gis-drafts').then(async response => {
-      if (cancelled) return;
-      const cloudRows = (response.data.drafts || []) as any[];
-      let localRows: any[] = [];
-      try { localRows = await listLocalGisDrafts(userId, projectId); } catch { /* Cloud drafts remain available when browser storage is unavailable. */ }
+
+    const mergeLocalDraftRows = (current: any[], localRows: any[]) => {
       const localById = new Map(localRows.map(row => [row.draftId, row]));
-      const recoveredCloudRows = cloudRows.map(row => {
+      const currentIds = new Set(current.map(row => row.draftId));
+      const recovered = current.map(row => {
         const local = localById.get(row.draftId);
-        return local && local.updatedAt > row.updatedAt ? { ...row, data: local.data, updatedAt: local.updatedAt, localBackup: true } : row;
+        return local && local.updatedAt > row.updatedAt
+          ? { ...row, data: local.data, updatedAt: local.updatedAt, localBackup: true }
+          : row;
       });
-      const localOnlyRows = localRows.filter(row => row.draftId.startsWith('local-')).map(row => ({ ...row, localOnly: true }));
-      const rows = [...recoveredCloudRows, ...localOnlyRows].sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
-      setDrafts(rows);
-      if (rows.length) {
-        const latest = rows[0];
-        const latestData = await loadCloudDraftData(latest);
-        setActiveDraftId(latest.draftId);
-        setFeatures(fromGeoJSON(latestData));
-        setRasterLayers(Array.isArray(latestData?.rasterLayers) ? latestData.rasterLayers : []);
-        setTerrainResults(latestData?.terrainResults??null);onTerrainResultsChange?.(latestData?.terrainResults??null);
-        setDraftMetadata(latestData?.epanetMetadata || null);
-        lastSavedDataRef.current = JSON.stringify(latestData);
-        setMessage((latest.localOnly ? 'Opened device-only GIS draft: ' : latest.localBackup ? 'Recovered a newer device backup: ' : 'Opened most recently saved GIS draft: ') + latest.name);
-      } else if (initialData) {
-        setFeatures(fromGeoJSON(initialData));
-        setRasterLayers(Array.isArray(initialData?.rasterLayers) ? initialData.rasterLayers : []);
-        setTerrainResults(initialData?.terrainResults??null);onTerrainResultsChange?.(initialData?.terrainResults??null);
-      } else {
-        setFeatures([]);
-        setRasterLayers([]);
-      }
-      setDraftsLoaded(true);
-    }).catch(async error => {
-      if (cancelled) return;
+      const additional = localRows
+        .filter(row => !currentIds.has(row.draftId))
+        .map(row => row.draftId.startsWith('local-')
+          ? { ...row, localOnly: true }
+          : { ...row, localBackup: true });
+      return [...recovered, ...additional].sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
+    };
+
+    const loadDrafts = async () => {
       try {
-        const localRows = await listLocalGisDrafts(userId, projectId);
-        if (localRows.length) {
-          const rows = localRows.map(row => ({ ...row, localOnly: row.draftId.startsWith('local-'), localBackup: !row.draftId.startsWith('local-') }));
-          setDrafts(rows);
-          const latest = rows[0];
-          setActiveDraftId(latest.draftId);
-          setFeatures(fromGeoJSON(latest.data));
-          setRasterLayers(Array.isArray(latest.data?.rasterLayers) ? latest.data.rasterLayers : []);
-          setTerrainResults(latest.data?.terrainResults??null);onTerrainResultsChange?.(latest.data?.terrainResults??null);
-          setDraftMetadata(latest.data?.epanetMetadata || null);
-          lastSavedDataRef.current = JSON.stringify(latest.data);
-          setMessage('Restored a local GIS backup because cloud drafts could not be reached: ' + latest.name + '.');
-        } else setMessage(error instanceof Error ? error.message : 'Saved GIS drafts could not be loaded.');
-      } catch { setMessage(error instanceof Error ? error.message : 'Saved GIS drafts could not be loaded.'); }
-      setDraftsLoaded(true);
-    });
+        const response = await api.get('/api/projects/' + projectId + '/gis-drafts');
+        if (cancelled) return;
+        const cloudRows = (response.data.drafts || []) as any[];
+        setDrafts(cloudRows);
+        // Cloud availability unlocks GIS editing and imports. Device-only IndexedDB
+        // recovery is deliberately non-blocking so a slow browser store cannot
+        // leave imported features pending forever or disable GIS → EPANET transfer.
+        setDraftsLoaded(true);
+
+        if (cloudRows.length) {
+          const latest = cloudRows[0];
+          try {
+            const latestData = await loadCloudDraftData(latest);
+            if (cancelled) return;
+            setActiveDraftId(latest.draftId);
+            setFeatures(fromGeoJSON(latestData));
+            setRasterLayers(Array.isArray(latestData?.rasterLayers) ? latestData.rasterLayers : []);
+            setTerrainResults(latestData?.terrainResults ?? null);
+            onTerrainResultsChange?.(latestData?.terrainResults ?? null);
+            setDraftMetadata(latestData?.epanetMetadata || null);
+            lastSavedDataRef.current = JSON.stringify(latestData);
+            setMessage('Opened most recently saved GIS draft: ' + latest.name);
+          } catch (error) {
+            if (!cancelled) setMessage(error instanceof Error ? error.message : 'The latest saved GIS draft could not be opened.');
+          }
+        } else if (initialData) {
+          setFeatures(fromGeoJSON(initialData));
+          setRasterLayers(Array.isArray(initialData?.rasterLayers) ? initialData.rasterLayers : []);
+          setTerrainResults(initialData?.terrainResults ?? null);
+          onTerrainResultsChange?.(initialData?.terrainResults ?? null);
+        } else {
+          setFeatures([]);
+          setRasterLayers([]);
+        }
+
+        // Merge device backups and local-only drafts in the background. They remain
+        // visible and reopenable, but their optional lookup never blocks the workspace.
+        void listLocalGisDrafts(userId, projectId).then(localRows => {
+          if (cancelled) return;
+          setDrafts(current => mergeLocalDraftRows(current, localRows));
+        }).catch(() => undefined);
+      } catch (error) {
+        if (cancelled) return;
+        setDraftsLoaded(true);
+        if (initialData) {
+          setFeatures(fromGeoJSON(initialData));
+          setRasterLayers(Array.isArray(initialData?.rasterLayers) ? initialData.rasterLayers : []);
+          setTerrainResults(initialData?.terrainResults ?? null);
+          onTerrainResultsChange?.(initialData?.terrainResults ?? null);
+        }
+        setMessage(error instanceof Error ? error.message : 'Saved GIS drafts could not be loaded.');
+        void listLocalGisDrafts(userId, projectId).then(localRows => {
+          if (cancelled || !localRows.length) return;
+          setDrafts(current => mergeLocalDraftRows(current, localRows));
+        }).catch(() => undefined);
+      }
+    };
+
+    void loadDrafts();
     return () => { cancelled = true; };
   }, [projectId, userId]);
 
