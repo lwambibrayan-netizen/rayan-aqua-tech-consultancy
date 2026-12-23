@@ -45,6 +45,99 @@ before insert or update on public.projects
 for each row execute function public.sync_rayanaqua_project_legacy_fields();
 SQL
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210001_project_team_access.sql
+# Recreate the legacy Production RLS policy names and owner-only behaviour.
+psql -v ON_ERROR_STOP=1 <<'SQL'
+drop policy if exists "project members can read projects" on public.projects;
+drop policy if exists "owners create projects" on public.projects;
+drop policy if exists "editors update projects" on public.projects;
+drop policy if exists "owners delete projects" on public.projects;
+create policy "engineers manage own projects" on public.projects
+for all to authenticated using (user_id = (select auth.uid()))
+with check (user_id = (select auth.uid()));
+create policy "editors update projects" on public.projects
+for update to authenticated using (public.project_can_edit(id))
+with check (public.project_can_edit(id) and user_id = public.project_owner_user_id(id));
+
+drop policy if exists "project members read documents" on public.project_documents;
+drop policy if exists "editors write documents" on public.project_documents;
+drop policy if exists "editors update documents" on public.project_documents;
+drop policy if exists "editors delete documents" on public.project_documents;
+create policy "engineers manage own project documents" on public.project_documents
+for all to authenticated using (
+  user_id = (select auth.uid()) and exists (
+    select 1 from public.projects p where p.id = project_id and p.user_id = (select auth.uid())
+  )
+) with check (
+  user_id = (select auth.uid()) and exists (
+    select 1 from public.projects p where p.id = project_id and p.user_id = (select auth.uid())
+  )
+);
+
+drop policy if exists "project members read GIS drafts" on public.gis_drafts;
+drop policy if exists "editors insert GIS drafts" on public.gis_drafts;
+drop policy if exists "editors update GIS drafts" on public.gis_drafts;
+drop policy if exists "editors delete GIS drafts" on public.gis_drafts;
+create policy "engineers manage own GIS drafts" on public.gis_drafts
+for all to authenticated using (
+  user_id = (select auth.uid()) and exists (
+    select 1 from public.projects p where p.id = project_id and p.user_id = (select auth.uid())
+  )
+) with check (
+  user_id = (select auth.uid()) and exists (
+    select 1 from public.projects p where p.id = project_id and p.user_id = (select auth.uid())
+  )
+);
+
+drop policy if exists "project members read GIS chunks" on public.gis_draft_chunks;
+drop policy if exists "editors insert GIS chunks" on public.gis_draft_chunks;
+drop policy if exists "editors update GIS chunks" on public.gis_draft_chunks;
+drop policy if exists "editors delete GIS chunks" on public.gis_draft_chunks;
+create policy "engineers manage own GIS draft chunks" on public.gis_draft_chunks
+for all to authenticated using (
+  user_id = (select auth.uid()) and exists (
+    select 1 from public.gis_drafts d
+    where d.id = gis_draft_chunks.draft_id and d.user_id = (select auth.uid())
+      and d.project_id = gis_draft_chunks.project_id
+  )
+) with check (
+  user_id = (select auth.uid()) and exists (
+    select 1 from public.gis_drafts d
+    where d.id = draft_id and d.user_id = (select auth.uid()) and d.project_id = project_id
+  )
+);
+
+drop policy if exists "project team rows visible to owners active members and invitee" on public.project_members;
+drop policy if exists "project owners insert members" on public.project_members;
+drop policy if exists "project owners update members" on public.project_members;
+drop policy if exists "project owners delete members" on public.project_members;
+create policy "project members visible to owner or member" on public.project_members
+for select to authenticated using (
+  public.project_is_owner(project_id) or public.project_access_role(project_id) is not null
+);
+create policy "project owners manage members" on public.project_members
+for all to authenticated using (public.project_is_owner(project_id))
+with check (public.project_is_owner(project_id));
+
+drop policy if exists "project members read calculations" on public.calculations;
+drop policy if exists "editors insert calculations" on public.calculations;
+drop policy if exists "editors update calculations" on public.calculations;
+drop policy if exists "editors delete calculations" on public.calculations;
+drop policy if exists "users manage standalone calculations" on public.calculations;
+create policy "engineers manage own calculations" on public.calculations
+for all to authenticated using (
+  user_id = (select auth.uid()) and (
+    project_id is null or exists (
+      select 1 from public.projects p where p.id = project_id and p.user_id = (select auth.uid())
+    )
+  )
+) with check (
+  user_id = (select auth.uid()) and (
+    project_id is null or exists (
+      select 1 from public.projects p where p.id = project_id and p.user_id = (select auth.uid())
+    )
+  )
+);
+SQL
 # Emulate the older Production schema, which predates the five-person trigger.
 psql -v ON_ERROR_STOP=1 <<'SQL'
 drop trigger if exists project_member_limit_before_insert on public.project_members;
