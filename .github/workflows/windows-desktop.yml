@@ -268,8 +268,14 @@ jobs:
             if (-not (Test-Path (Join-Path $installed $relative))) { throw "Installed package is missing $relative." }
           }
           $metadata = Get-Content (Join-Path $env:GITHUB_WORKSPACE "artifacts/RayanAqua-Windows-x64/build-metadata.json") -Raw | ConvertFrom-Json
-          if ($metadata.commitSha -ne $env:GITHUB_SHA -or $metadata.previewBackendConfigured -ne $true) {
-            throw "The installed package metadata does not match this configured preview build."
+          if ($metadata.commitSha -ne $env:GITHUB_SHA) {
+            throw "The installed package metadata does not match this exact source commit."
+          }
+          if ($env:PREVIEW_BACKEND_CONFIGURED -eq "true" -and $metadata.previewBackendConfigured -ne $true) {
+            throw "The package metadata does not confirm the configured isolated preview backend."
+          }
+          if ($env:PREVIEW_BACKEND_CONFIGURED -ne "true" -and $metadata.previewBackendConfigured -ne $false) {
+            throw "The compile-check package metadata incorrectly claims that an online preview backend is configured."
           }
           $runtime = Join-Path $installed "gis-runtime"
           $library = Join-Path $runtime "Library"
