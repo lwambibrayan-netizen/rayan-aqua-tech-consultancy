@@ -1,4 +1,4 @@
-param([switch]$LaunchedFromUpdater, [int]$ParentPid = 0)
+param([switch]$LaunchedFromUpdater, [int]$ParentPid = 0, [switch]$SkipLaunch, [switch]$SkipWatchdog)
 $ErrorActionPreference = "Stop"
 
 $packageRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -135,8 +135,12 @@ if ($hadPreviousInstall) {
     ConvertTo-Json -Compress | Set-Content -Path $markerPath -Encoding UTF8
   $watchArgs = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -InstallRoot "{1}" -PreviousRoot "{2}" -DataRoot "{3}" -TimeoutSeconds 120' -f $watcherPath, $installRoot, $previousRoot, $dataRoot
   try {
-    Start-Process -FilePath "powershell.exe" -WindowStyle Hidden -ArgumentList $watchArgs | Out-Null
-    Start-Process (Join-Path $installRoot "rayanaqua-desktop.exe")
+    if (-not $SkipWatchdog) {
+      Start-Process -FilePath "powershell.exe" -WindowStyle Hidden -ArgumentList $watchArgs | Out-Null
+    }
+    if (-not $SkipLaunch) {
+      Start-Process (Join-Path $installRoot "rayanaqua-desktop.exe")
+    }
   } catch {
     Remove-Item $markerPath -Force -ErrorAction SilentlyContinue
     $running = Get-Process -Name "rayanaqua-desktop" -ErrorAction SilentlyContinue
@@ -146,6 +150,8 @@ if ($hadPreviousInstall) {
     if (Test-Path $previousRoot) { Move-Item $previousRoot $installRoot -Force }
     throw "The updated app could not be started. The previous version was restored: $($_.Exception.Message)"
   }
-} else {
+} elseif (-not $SkipLaunch) {
   Write-Host "Start RayanAqua Tool from the desktop shortcut."
+} else {
+  Write-Host "RayanAqua Tool installation completed without launching the application (verification mode)."
 }
