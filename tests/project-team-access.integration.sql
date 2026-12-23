@@ -68,18 +68,18 @@ $$;
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000008',true);
-do $
+do $$
 begin
   if public.project_owner_user_id('20000000-0000-4000-8000-000000000001') is not null then
     raise exception 'An unrelated authenticated user must not receive the project owner identity';
   end if;
 end;
-$;
+$$;
 
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
-do $
+do $$
 begin
   if public.project_access_role('20000000-0000-4000-8000-000000000001') <> 'editor' then
     raise exception 'Editor membership was not resolved';
@@ -92,7 +92,7 @@ $$;
 insert into public.gis_drafts(user_id,project_id,name,data)
 values ('10000000-0000-4000-8000-000000000003','20000000-0000-4000-8000-000000000001','editor allowed','{}');
 
-do $
+do $$
 begin
   if has_function_privilege('anon', 'public.project_access_role(uuid)', 'EXECUTE') then
     raise exception 'Anonymous users must not execute project access helpers';
@@ -113,27 +113,27 @@ begin
     raise exception 'Authenticated project editors must retain GIS chunk upload access';
   end if;
 end;
-$;
+$$;
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
-do $
+do $$
 begin
   if public.project_owner_user_id('20000000-0000-4000-8000-000000000001') is not null then
     raise exception 'Viewer must not receive the project owner identity';
   end if;
 end;
-$;
+$$;
 
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
-do $
+do $$
 begin
   if public.project_owner_user_id('20000000-0000-4000-8000-000000000001') <> '10000000-0000-4000-8000-000000000001'::uuid then
     raise exception 'Project editor must be able to validate the owner identity for permitted project updates';
   end if;
 end;
-$;
+$$;
 
 rollback;
