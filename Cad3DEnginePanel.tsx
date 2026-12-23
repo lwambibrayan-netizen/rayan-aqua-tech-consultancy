@@ -44,6 +44,7 @@ import { importIgesWireframe, exportIgesWireframe } from './cad-iges';
 import { importSvgWireframe } from './cad-svg';
 import { createBlockDefinition, updateBlockDefinitionFromInstance, instantiateBlock, saveLayerState, restoreLayerState, translateLayerEntities, deleteLayerWithMigration, walkLayer, createCadTable, updateCadTableCell, identifyCadPoint, blendPolylineVertex, generateSpoolTakeoff, createOrthogonalRoute, clipLineOutsideBoundary, type CadBlockDefinition, type CadBlockInstance, type CadLayerState, type CadTable } from './cad-advanced-operations';
 import { collectGisCoordinatePairs, inferWgs84UtmEpsg, toCadLocalPoint, type CadGisReference } from './cad-gis-reference';
+import { listLocalGisDrafts } from './gis-local-store';
 
 type Point2D = { x: number; y: number };
 
@@ -69,6 +70,8 @@ type Shape = {
 };
 type Props = {
   projectId: string;
+  userId?: string;
+  gisUpdatedAt?: string;
   projectName?: string;
   initialData?: any;
   gisFeatures?: any[];
@@ -457,7 +460,7 @@ function resolveOcctBlockInterop(store:Occt2DDocumentStore|undefined,fallbackDef
  };
 }
 
-export default function Cad3DEnginePanel({ projectId, projectName, initialData, gisFeatures = [], linkedEpanetInp = '', linkedEpanetSimulation, linkedEpanetIdMap, linkedEpanetUpdatedAt, linkedEpanetForceSync = false, onSendToEpanet, onSave, onExitWorkspace }: Props) {
+export default function Cad3DEnginePanel({ projectId, userId = '', gisUpdatedAt = '', projectName, initialData, gisFeatures = [], linkedEpanetInp = '', linkedEpanetSimulation, linkedEpanetIdMap, linkedEpanetUpdatedAt, linkedEpanetForceSync = false, onSendToEpanet, onSave, onExitWorkspace }: Props) {
   // AquaCAD has one authoritative 2D drafting engine. Legacy URL overrides are ignored.
   const cadEngineMode: string = 'occt';
   const saveDrawingRef = useRef<(documentStore?: Occt2DDocumentStore)=>Promise<void>>(async()=>{});
@@ -1624,8 +1627,19 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
   }
 
   async function importGisDraft() {
-    let sourceFeatures = gisFeatures;
-    if (!sourceFeatures.length) {
+    const candidates: Array<{ features: any[]; updatedAt: string; source: string }> = [];
+    if (gisFeatures.length) candidates.push({ features: gisFeatures, updatedAt: gisUpdatedAt || '', source: 'project GIS document' });
+    let localError = '';
+    if (userId) {
+      try {
+        const localDrafts = await listLocalGisDrafts(userId, projectId);
+        const newestLocal = localDrafts[0];
+        const localFeatures = newestLocal?.data?.featureCollection?.features;
+        if (Array.isArray(localFeatures) && localFeatures.length) candidates.push({ features: localFeatures, updatedAt: newestLocal.updatedAt, source: 'device-only GIS draft' });
+      } catch (error) { localError = error instanceof Error ? error.message : 'Local GIS drafts could not be read.'; }
+    }
+    let cloudError = '';
+    if (navigator.onLine) {
       try {
         const response = await api.get('/api/projects/' + projectId + '/gis-drafts');
         const drafts = response.data.drafts || [];
@@ -1645,14 +1659,19 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
             if (new TextEncoder().encode(serialized).length !== Number(newest.totalBytes)) throw new Error('The saved GIS draft failed its stored-size check.');
             savedData = JSON.parse(serialized);
           }
-          const savedFeatures = savedData?.featureCollection?.features;
-          if (Array.isArray(savedFeatures)) sourceFeatures = savedFeatures;
+          const cloudFeatures = savedData?.featureCollection?.features;
+          if (Array.isArray(cloudFeatures) && cloudFeatures.length) candidates.push({ features: cloudFeatures, updatedAt: String(newest.updatedAt || ''), source: 'cloud GIS draft' });
         }
-      } catch (error) {
-        setMessage(error instanceof Error ? 'Could not load saved GIS draft: ' + error.message : 'Could not load saved GIS draft.');
-        return;
-      }
+      } catch (error) { cloudError = error instanceof Error ? error.message : 'Cloud GIS drafts could not be loaded.'; }
     }
+    candidates.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    const selectedSource = candidates[0];
+    const sourceFeatures = selectedSource?.features || [];
+    if (!sourceFeatures.length) {
+      setMessage('No saved or locally backed-up GIS features were available to import.' + (cloudError ? ' Cloud: ' + cloudError : '') + (localError ? ' Local: ' + localError : ''));
+      return;
+    }
+    setMessage('Using the latest available features from the ' + selectedSource.source + '…');
     const features = sourceFeatures.filter(feature =>
       ['Point', 'MultiPoint', 'LineString', 'MultiLineString', 'Polygon', 'MultiPolygon'].includes(feature.geometry?.type)
     );
