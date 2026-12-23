@@ -2432,6 +2432,11 @@ test('M6 field calibration matches CSV observations and runs solver-backed param
   await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
   await page.getByRole('button', { name: /Engineering tools/ }).click();
 
+  const simulationStartDate = new Date();
+  simulationStartDate.setSeconds(0, 0);
+  const pad = (value) => String(value).padStart(2, '0');
+  const simulationStartLocal = simulationStartDate.getFullYear() + '-' + pad(simulationStartDate.getMonth() + 1) + '-' + pad(simulationStartDate.getDate()) + 'T' + pad(simulationStartDate.getHours()) + ':' + pad(simulationStartDate.getMinutes());
+  const observationTimestamp = simulationStartDate.toISOString();
   const inp = [
     '[TITLE]', 'M6 field calibration browser model',
     '[JUNCTIONS]', 'J1 0 10',
@@ -2457,10 +2462,10 @@ test('M6 field calibration matches CSV observations and runs solver-backed param
   await advanced.locator('input[type="file"]').setInputFiles({
     name: 'field-observations.csv',
     mimeType: 'text/csv',
-    buffer: Buffer.from('timestamp,element_id,metric,value,unit\n2026-01-01T00:00:00Z,J1,pressureM,30,m\n')
+    buffer: Buffer.from('timestamp,element_id,metric,value,unit\n' + observationTimestamp + ',J1,pressureM,30,m\n')
   });
   await expect(advanced).toContainText('Imported 1 observation(s)');
-  await advanced.getByLabel('Simulation start date and time').fill('2026-01-01T00:00');
+  await advanced.getByLabel('Simulation start date and time').fill(simulationStartLocal);
   await advanced.getByLabel('Maximum time mismatch (minutes)').fill('120');
   await advanced.getByRole('button', { name: 'Compare field observations with EPANET' }).click();
   await expect(advanced).toContainText('Matched 1', { timeout: 30_000 });
