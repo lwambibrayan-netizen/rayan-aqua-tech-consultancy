@@ -1607,7 +1607,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         const newest = drafts.slice().sort((a: any, b: any) => String(b.updatedAt).localeCompare(String(a.updatedAt)))[0];
         if (newest) {
           let savedData = newest.data;
-          if (!savedData && newest.storageMode === 'chunked') {
+          if (newest.storageMode === 'chunked') {
             const parts: string[] = [];
             for (let offset = 0; offset < Number(newest.chunkCount); offset += 4) {
               const page = await api.get('/api/projects/' + projectId + '/gis-drafts/' + newest.draftId + '/chunks?revisionId=' + encodeURIComponent(newest.revisionId) + '&offset=' + offset + '&limit=4');
