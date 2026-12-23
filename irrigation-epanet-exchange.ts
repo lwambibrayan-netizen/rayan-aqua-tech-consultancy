@@ -78,7 +78,9 @@ export function applyHydraulicDemandExchange<T extends {nodes:Array<{id:string;k
   // Preserve all non-irrigation demand categories and replace this module's
   // categories atomically, retaining a separate pattern for each scheduled zone.
   const categories=existing.filter(x=>x.category!=='AquaIrrigation').map(x=>({...x}));
-  zoneDemands.forEach(d=>categories.push({baseDemandLps:d.averageFlowLps,category:'AquaIrrigation',...(d.patternId?{patternId:d.patternId}:{})}));
+  const unscheduled=zoneDemands.filter(d=>!d.patternId),scheduled=zoneDemands.filter(d=>Boolean(d.patternId));
+  if(unscheduled.length)categories.push({baseDemandLps:unscheduled.reduce((sum,d)=>sum+d.averageFlowLps,0),category:'AquaIrrigation'});
+  scheduled.forEach(d=>categories.push({baseDemandLps:d.averageFlowLps,category:'AquaIrrigation',patternId:d.patternId}));
   node.demandCategories=categories;
  }
  if(missing.length)throw new Error('Mapped EPANET junction(s) not found: '+missing.join(', '));
