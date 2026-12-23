@@ -2751,3 +2751,67 @@ test('view-only project members cannot invite, change permissions or remove coll
   await expect(page.getByRole('button', { name: 'Remove viewer@example.test' })).toHaveCount(0);
   await expect(page.locator('.team-member-row').filter({ hasText: 'viewer@example.test' })).toContainText('View only');
 });
+
+
+test('public consultancy website shows services, contacts and the current Windows preview download', async ({ page }) => {
+  test.setTimeout(60_000);
+  const previewUrl = 'https://github.com/lwambibrayan-netizen/rayan-aqua-tech-consultancy/releases/download/rayanaqua-desktop-preview-v0.1.1/RayanAqua-Windows-x64.zip';
+  const previewPayload = {
+    productId: 'com.rayanaqua.desktop',
+    channel: 'preview',
+    platform: 'windows-x64',
+    version: '0.1.1',
+    available: true,
+    artifactUrl: previewUrl,
+    size: 1123927468,
+    releaseNotes: 'Preview package for website acceptance testing.',
+  };
+  const previewEnvelope = {
+    keyId: 'website-test-key',
+    payload: Buffer.from(JSON.stringify(previewPayload)).toString('base64'),
+    signature: 'test-signature',
+  };
+  const disabledStableEnvelope = { keyId: 'pending', payload: '', signature: '' };
+
+  await page.addInitScript(() => localStorage.clear());
+  await page.route('**/auth/v1/user**', route => route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ message: 'No session' }) }));
+  await page.route('**/latest-windows-x64-stable.json', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(disabledStableEnvelope) }));
+  await page.route('**/latest-windows-x64.json', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(previewEnvelope) }));
+
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Integrated water engineering and digital infrastructure solutions.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'RayanAqua Tool' })).toBeVisible();
+  const download = page.getByRole('link', { name: /Download Windows preview/ });
+  await expect(download).toHaveAttribute('href', previewUrl);
+  await expect(page.getByText('1.12 GB')).toBeVisible();
+  await expect(page.getByText('The website download updates automatically')).toBeVisible();
+  await expect(page.getByText('Existing clients receive in-app update notices')).toBeVisible();
+  await expect(page.getByRole('link', { name: /rayanaquatech@gmail.com/ })).toHaveAttribute('href', 'mailto:rayanaquatech@gmail.com');
+  await expect(page.getByRole('link', { name: /\+254 716 450 981/ })).toHaveAttribute('href', 'https://wa.me/254716450981');
+  await expect(page.getByRole('heading', { name: 'Storage & dam engineering' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Stormwater & flood control' })).toBeVisible();
+});
+
+test('public website automatically prefers the approved stable desktop manifest when available', async ({ page }) => {
+  test.setTimeout(60_000);
+  const stableUrl = 'https://github.com/lwambibrayan-netizen/rayan-aqua-tech-consultancy/releases/download/rayanaqua-desktop-stable-v1.0.0/RayanAqua-Windows-x64.zip';
+  const previewUrl = 'https://github.com/lwambibrayan-netizen/rayan-aqua-tech-consultancy/releases/download/rayanaqua-desktop-preview-v0.1.1/RayanAqua-Windows-x64.zip';
+  const envelope = (payload) => ({
+    keyId: 'website-test-key',
+    payload: Buffer.from(JSON.stringify(payload)).toString('base64'),
+    signature: 'test-signature',
+  });
+  const stablePayload = { channel: 'stable', platform: 'windows-x64', version: '1.0.0', available: true, artifactUrl: stableUrl, size: 1123927468 };
+  const previewPayload = { channel: 'preview', platform: 'windows-x64', version: '0.1.1', available: true, artifactUrl: previewUrl, size: 1123927468 };
+
+  await page.addInitScript(() => localStorage.clear());
+  await page.route('**/auth/v1/user**', route => route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ message: 'No session' }) }));
+  await page.route('**/latest-windows-x64-stable.json', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(envelope(stablePayload)) }));
+  await page.route('**/latest-windows-x64.json', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(envelope(previewPayload)) }));
+
+  await page.goto('/');
+  const download = page.getByRole('link', { name: /Download stable version/ });
+  await expect(download).toHaveAttribute('href', stableUrl);
+  await expect(page.getByText('STABLE RELEASE')).toBeVisible();
+  await expect(page.getByText('1.0.0', { exact: true })).toBeVisible();
+});
