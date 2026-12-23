@@ -214,12 +214,16 @@ export async function parseGisImportFile(file: File, csvSourceCrs = 'EPSG:4326')
     const declaredCrs = String(parsed?.crs?.properties?.name || source?.crs?.properties?.name || '').trim();
     const epsgMatch = /EPSG/i.test(declaredCrs) ? declaredCrs.match(/(\d{4,6})$/) : null;
     const geoJsonCrs = epsgMatch ? 'EPSG:' + epsgMatch[1] : 'EPSG:4326';
-    return rows.flatMap((item: any) => expandGisGeometry(item?.geometry).map((geometry, partIndex) => ({
-      type: 'Feature' as const,
-      id: expandGisGeometry(item?.geometry).length > 1 ? String(item.id ?? 'feature') + ':part:' + (partIndex + 1) : item.id,
-      geometry,
-      properties: { ...(item.properties || {}), ...(expandGisGeometry(item?.geometry).length > 1 ? { __sourceFeatureId: item.id ?? null, __geometryPart: partIndex + 1 } : {}), ...(geoJsonCrs !== 'EPSG:4326' ? { __sourceCrs: geoJsonCrs } : {}) }
-    })));
+    return rows.flatMap((item: any, rowIndex: number) => {
+      const geometries = expandGisGeometry(item?.geometry);
+      const sourceId = item.id ?? 'feature-' + (rowIndex + 1);
+      return geometries.map((geometry, partIndex) => ({
+        type: 'Feature' as const,
+        id: geometries.length > 1 ? String(sourceId) + ':part:' + (partIndex + 1) : item.id,
+        geometry,
+        properties: { ...(item.properties || {}), ...(geometries.length > 1 ? { __sourceFeatureId: item.id ?? null, __geometryPart: partIndex + 1 } : {}), ...(geoJsonCrs !== 'EPSG:4326' ? { __sourceCrs: geoJsonCrs } : {}) }
+      }));
+    });
   }
   throw new Error('Unsupported GIS file. Supported formats: CSV, KML, KMZ and GeoJSON.');
 }
