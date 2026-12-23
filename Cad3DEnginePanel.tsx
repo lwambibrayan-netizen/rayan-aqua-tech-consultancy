@@ -1098,6 +1098,18 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
     setSelectedShapeIds([]);
   }, [initialData,initialDataIdentity]);
 
+  useEffect(() => {
+    if (!cadGisReference || !shapes.length) return;
+    const frame = v3FrameRef.current?.contentWindow;
+    if (!frame) return;
+    const execute = (frame as Window & { __AQUACAD_OCCT_EXECUTE__?: (command: string) => void }).__AQUACAD_OCCT_EXECUTE__;
+    if (occtViewportReadyRef.current && typeof execute === 'function') execute('ZE');
+    else {
+      pendingOcctCommandsRef.current.push('ZE');
+      frame.postMessage({ type: 'AQUACAD_OCCT_READY_REQUEST' }, window.location.origin);
+    }
+  }, [cadGisReference, shapes.length]);
+
   const counts = useMemo(() => ({
     routes: shapes.filter(shape => shape.type === 'line' || shape.type === 'polyline').length,
     structures: shapes.filter(shape => shape.type === 'rect').length,
@@ -1695,6 +1707,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
       });
       if (!added.length) throw new Error('The saved GIS draft contains no CAD-compatible points or lines.');
       setShapes(current => [...current, ...added]);
+      setView('2d');
       setCadGisReference(reference);
       setCalibratedMetresPerUnit(1);
       setUnits('m');
