@@ -39,7 +39,7 @@
       "msi"
     ],
     "resources": [
-      "resources/gis-runtime/**"
+      "resources/gis-runtime"
     ]
   }
 }
