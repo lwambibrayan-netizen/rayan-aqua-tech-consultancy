@@ -433,6 +433,15 @@ test('EPANET M1–M4 workspace runs full water-quality timesteps and exposes tim
 
 async function prepareWorkspace(page, initialDrawing = null, initialDocuments = {}) {
   await page.addInitScript(() => {
+    // The product is intentionally desktop-only: without Tauri's marker App.tsx
+    // renders the public marketing website iframe instead of the engineering
+    // workspace. Browser E2E runs against Vite, so provide the minimal shell
+    // marker before the React app boots. Native commands remain unmocked unless
+    // a test explicitly supplies a Tauri bridge.
+    Object.defineProperty(window, '__TAURI_INTERNALS__', {
+      value: {},
+      configurable: true,
+    });
     const now = Math.floor(Date.now() / 1000);
     localStorage.setItem('sb-crqvhmcnsktxlpteiryk-auth-token', JSON.stringify({
       access_token: 'e2e-only-mock-access-token',
