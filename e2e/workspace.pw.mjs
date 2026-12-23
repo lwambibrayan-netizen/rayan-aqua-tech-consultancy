@@ -2461,6 +2461,7 @@ test('M6 field calibration matches CSV observations and runs solver-backed param
   });
   await expect(advanced).toContainText('Imported 1 observation(s)');
   await advanced.getByLabel('Simulation start date and time').fill('2026-01-01T00:00');
+  await advanced.getByLabel('Maximum time mismatch (minutes)').fill('120');
   await advanced.getByRole('button', { name: 'Compare field observations with EPANET' }).click();
   await expect(advanced).toContainText('Matched 1', { timeout: 30_000 });
   await expect(advanced).toContainText('RMSE');
