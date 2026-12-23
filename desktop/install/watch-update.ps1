@@ -2,7 +2,8 @@ param(
   [Parameter(Mandatory=$true)][string]$InstallRoot,
   [Parameter(Mandatory=$true)][string]$PreviousRoot,
   [Parameter(Mandatory=$true)][string]$DataRoot,
-  [int]$TimeoutSeconds = 120
+  [int]$TimeoutSeconds = 120,
+  [switch]$SkipRelaunch
 )
 $ErrorActionPreference = "Stop"
 $marker = Join-Path $DataRoot "update-pending.json"
@@ -43,7 +44,7 @@ try {
   Move-Item $PreviousRoot $InstallRoot
   Remove-Item $marker -Force -ErrorAction SilentlyContinue
   Write-WatchLog "Previous desktop version restored. Failed files retained at $failedRoot."
-  Start-Process (Join-Path $InstallRoot "rayanaqua-desktop.exe")
+  if (-not $SkipRelaunch) { Start-Process (Join-Path $InstallRoot "rayanaqua-desktop.exe") }
 } catch {
   if (-not (Test-Path $InstallRoot) -and (Test-Path $failedRoot)) {
     Move-Item $failedRoot $InstallRoot
