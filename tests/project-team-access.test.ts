@@ -12,7 +12,8 @@ describe('project team access controls', () => {
     expect(sql).toContain('project_member_limit_before_insert');
     expect(sql).toContain('v_count >= 4');
     expect(sql).toContain("status text not null default 'invited'");
-    expect(api()).toContain('count ?? 0) >= 4');
+    const edge = readFileSync(resolve(process.cwd(), 'supabase/functions/project-team-admin/index.ts'), 'utf8');
+    expect(edge).toContain('(count ?? 0) >= 4');
   });
 
   it('requires a verified owner and delegates privileged invitation operations to the authenticated Edge Function', () => {
