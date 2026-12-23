@@ -314,6 +314,7 @@ jobs:
           Set-Content -Path (Join-Path $dataRoot "update-pending.json") -Value '{"version":"smoke-test"}'
           & (Join-Path $env:GITHUB_WORKSPACE "artifacts/RayanAqua-Windows-x64/watch-update.ps1") -InstallRoot $installed -PreviousRoot $previousRoot -DataRoot $dataRoot -TimeoutSeconds 1 -SkipRelaunch
           if (-not (Test-Path (Join-Path $installed "watchdog-previous-version.txt")) -or
+              -not (Test-Path (Join-Path $installed "gis-runtime/worker.py")) -or
               (Test-Path (Join-Path $dataRoot "update-pending.json"))) {
             throw "The startup watchdog did not restore the previous application and clear its pending marker."
           }
