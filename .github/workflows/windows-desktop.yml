@@ -253,6 +253,7 @@ jobs:
         run: |
           $profileRoot = Join-Path $env:RUNNER_TEMP "rayanaqua-clean-windows-profile"
           $env:LOCALAPPDATA = Join-Path $profileRoot "LocalAppData"
+          $env:RAYANAQUA_INSTALL_TEST_MODE = "1"
           New-Item -ItemType Directory -Path $env:LOCALAPPDATA -Force | Out-Null
           & (Join-Path $env:GITHUB_WORKSPACE "artifacts/RayanAqua-Windows-x64/install.ps1") -SkipLaunch -SkipWatchdog
           if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { throw "The clean-profile installer returned exit code $LASTEXITCODE." }
