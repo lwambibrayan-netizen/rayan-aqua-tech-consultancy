@@ -121,4 +121,12 @@ describe('invitation activation isolation migration', () => {
     expect(privateHelpers).toContain('grant execute on function private.project_access_role(uuid) to authenticated');
     expect(privateHelpers).toContain("set search_path = ''");
   });
+
+  it('keeps the authenticated GIS chunk RPCs bound to the private project permission helper', () => {
+    const chunkRpc = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261223090249_fix_chunk_rpc_private_helper.sql'), 'utf8');
+    expect(chunkRpc).toContain('private.project_can_edit(v_project_id)');
+    expect(chunkRpc).not.toContain('public.project_can_edit(v_project_id)');
+    expect(chunkRpc).toContain('auth.uid()');
+    expect(chunkRpc).toContain('SECURITY DEFINER');
+  });
 });
