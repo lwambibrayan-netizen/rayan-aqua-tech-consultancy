@@ -55,8 +55,17 @@ begin
   end if;
 end;
 $$;
-select count(*) from public.projects where id='20000000-0000-4000-8000-000000000001';
-select count(*) from public.calculations where project_id='20000000-0000-4000-8000-000000000001';
+do $
+declare project_rows integer; calculation_rows integer;
+begin
+  select count(*) into project_rows from public.projects
+  where id='20000000-0000-4000-8000-000000000001';
+  select count(*) into calculation_rows from public.calculations
+  where project_id='20000000-0000-4000-8000-000000000001';
+  if project_rows <> 1 then raise exception 'Active viewer must read the shared project'; end if;
+  if calculation_rows <> 1 then raise exception 'Active viewer must read shared project calculations'; end if;
+end;
+$;
 do $test$
 begin
   begin
