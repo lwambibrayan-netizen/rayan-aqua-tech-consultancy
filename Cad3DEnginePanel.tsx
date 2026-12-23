@@ -1711,7 +1711,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
       setCadGisReference(reference);
       setCalibratedMetresPerUnit(1);
       setUnits('m');
-      setWaterCad(current => ({ ...current, horizontalCrs: targetCrs, horizontalUnits: 'm' }));
+      setWaterCad(current => ({ ...current, horizontalCrs: 'LOCAL_METRIC', horizontalUnits: 'm' }));
       setMessage('Imported ' + added.length + ' CAD elements in true metre coordinates. GIS CRS: EPSG:4326 → ' + targetCrs + '; CAD origin: E ' + originEastingM.toFixed(3) + ' m, N ' + originNorthingM.toFixed(3) + ' m. The project georeference is saved with the drawing.');
     } catch (error) {
       setMessage(error instanceof Error ? 'GIS-to-CAD import stopped: ' + error.message : 'GIS-to-CAD coordinate transformation failed. No normalized-scale substitute was imported.');
