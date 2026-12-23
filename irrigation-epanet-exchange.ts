@@ -29,7 +29,7 @@ function makeDailyPattern(zone:IrrigationZoneDemand,id:string):HydraulicDemandPa
 function patternRows(pattern:HydraulicDemandPattern){const rows:string[]=[];for(let i=0;i<pattern.factors.length;i+=12)rows.push(pattern.id+' '+pattern.factors.slice(i,i+12).join(' '));return rows;}
 function greatestCommonDivisor(a:number,b:number):number{while(b){const next=a%b;a=b;b=next;}return a;}
 function expandPatternValues(values:number[],repeat:number):number[]{return values.flatMap(value=>Array.from({length:repeat},()=>value));}
-function expandPatternText(value:string,repeat:number):string{const factors=value.split(/[\\s,]+/).filter(Boolean).map(Number);if(!factors.length||factors.some(v=>!Number.isFinite(v)||v<0))throw new Error('An existing EPANET demand pattern contains invalid multipliers and cannot be safely resampled.');return expandPatternValues(factors,repeat).join(' ');}
+function expandPatternText(value:string,repeat:number):string{const factors=value.split(/[\s,]+/).filter(Boolean).map(Number);if(!factors.length||factors.some(v=>!Number.isFinite(v)||v<0))throw new Error('An existing EPANET demand pattern contains invalid multipliers and cannot be safely resampled.');return expandPatternValues(factors,repeat).join(' ');}
 export function buildHydraulicDemandExchange(zones:IrrigationZoneDemand[],mapping:Record<string,string>,peakFactor=1):HydraulicDemandExchange{
  if(!Array.isArray(zones))throw new Error('Irrigation zones must be supplied as an array.');
  if(!Number.isFinite(peakFactor)||peakFactor<1)throw new RangeError('Irrigation peak factor must be at least 1.');
