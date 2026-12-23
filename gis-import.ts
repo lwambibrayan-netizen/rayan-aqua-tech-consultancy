@@ -9,6 +9,30 @@ function feature(name: string, type: ImportedGisFeature['geometry']['type'], coo
   return { type: 'Feature', geometry: { type, coordinates }, properties: { name, ...properties } };
 }
 
+/** Expand GeoJSON multi-geometries and geometry collections into simple editable features.
+ * This keeps the workspace's canonical Point/LineString/Polygon model lossless at the
+ * part level instead of silently dropping common GeoPackage/Shapefile geometries.
+ */
+export function expandGisGeometry(geometry: any): Array<{ type: 'Point' | 'LineString' | 'Polygon'; coordinates: any }> {
+  if (!geometry || typeof geometry !== 'object') return [];
+  if (geometry.type === 'Point' || geometry.type === 'LineString' || geometry.type === 'Polygon') {
+    return [{ type: geometry.type, coordinates: geometry.coordinates }];
+  }
+  if (geometry.type === 'MultiPoint' && Array.isArray(geometry.coordinates)) {
+    return geometry.coordinates.map((coordinates: any) => ({ type: 'Point' as const, coordinates }));
+  }
+  if (geometry.type === 'MultiLineString' && Array.isArray(geometry.coordinates)) {
+    return geometry.coordinates.map((coordinates: any) => ({ type: 'LineString' as const, coordinates }));
+  }
+  if (geometry.type === 'MultiPolygon' && Array.isArray(geometry.coordinates)) {
+    return geometry.coordinates.map((coordinates: any) => ({ type: 'Polygon' as const, coordinates }));
+  }
+  if (geometry.type === 'GeometryCollection' && Array.isArray(geometry.geometries)) {
+    return geometry.geometries.flatMap(expandGisGeometry);
+  }
+  return [];
+}
+
 function csvRows(text: string): string[][] {
   const first = text.split(/\r?\n/, 1)[0] || '';
   const candidates = [',', ';', '\t'];
@@ -190,10 +214,12 @@ export async function parseGisImportFile(file: File, csvSourceCrs = 'EPSG:4326')
     const declaredCrs = String(parsed?.crs?.properties?.name || source?.crs?.properties?.name || '').trim();
     const epsgMatch = /EPSG/i.test(declaredCrs) ? declaredCrs.match(/(\d{4,6})$/) : null;
     const geoJsonCrs = epsgMatch ? 'EPSG:' + epsgMatch[1] : 'EPSG:4326';
-    return rows.filter((item: any) => item?.geometry && ['Point', 'LineString', 'Polygon'].includes(item.geometry.type)).map((item: any) => ({
-      type: 'Feature', id: item.id, geometry: item.geometry,
-      properties: { ...(item.properties || {}), ...(geoJsonCrs !== 'EPSG:4326' ? { __sourceCrs: geoJsonCrs } : {}) }
-    }));
+    return rows.flatMap((item: any) => expandGisGeometry(item?.geometry).map((geometry, partIndex) => ({
+      type: 'Feature' as const,
+      id: expandGisGeometry(item?.geometry).length > 1 ? String(item.id ?? 'feature') + ':part:' + (partIndex + 1) : item.id,
+      geometry,
+      properties: { ...(item.properties || {}), ...(expandGisGeometry(item?.geometry).length > 1 ? { __sourceFeatureId: item.id ?? null, __geometryPart: partIndex + 1 } : {}), ...(geoJsonCrs !== 'EPSG:4326' ? { __sourceCrs: geoJsonCrs } : {}) }
+    })));
   }
   throw new Error('Unsupported GIS file. Supported formats: CSV, KML, KMZ and GeoJSON.');
 }
