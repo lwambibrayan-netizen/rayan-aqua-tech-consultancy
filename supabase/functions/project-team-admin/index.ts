@@ -1,8 +1,5 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { withSupabase } from "npm:@supabase/server";
 
-const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
-const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
-const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const invitationPortalUrl = Deno.env.get("INVITATION_PORTAL_URL")
   ?? "https://rayan-aqua-tech-consultancy-git-feature-epa-e17488-mshahara-now.vercel.app";
 
@@ -14,33 +11,20 @@ const corsHeaders = {
 };
 
 const respond = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: corsHeaders });
+  new Response(JSON.stringify(body), { status, headers: corsHeaders }));
 
 const cleanEmail = (value: unknown) => String(value ?? "").trim().toLowerCase();
 const validEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) && value.length <= 254;
 
-Deno.serve(async (request: Request) => {
+Deno.serve(withSupabase({ auth: "user" }, async (request: Request, context) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (request.method !== "POST") return respond({ error: "Method not allowed." }, 405);
-  if (!supabaseUrl || !anonKey || !serviceRoleKey) {
-    return respond({ error: "Preview project-team administration is not configured." }, 503);
-  }
 
-  const authorization = request.headers.get("Authorization") ?? "";
-  const token = authorization.replace(/^Bearer\s+/i, "");
-  if (!token || token === authorization) return respond({ error: "Authentication required." }, 401);
-
-  const userClient = createClient(supabaseUrl, anonKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-    global: { headers: { Authorization: `Bearer ${token}` } },
-  });
-  const { data: authData, error: authError } = await userClient.auth.getUser(token);
-  if (authError || !authData.user) return respond({ error: "Authentication required." }, 401);
-  const user = authData.user;
-
-  const admin = createClient(supabaseUrl, serviceRoleKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
+  const userClaims = context.userClaims as Record<string, unknown> | undefined;
+  const userId = String(userClaims?.id ?? userClaims?.sub ?? "");
+  if (!userId) return respond({ error: "Authentication required." }, 401);
+  const userEmail = String(userClaims?.email ?? "");
+  const admin = context.supabaseAdmin;
 
   let input: Record<string, unknown>;
   try {
@@ -59,13 +43,13 @@ Deno.serve(async (request: Request) => {
   if (action === "activate") {
     const { data: member, error } = await admin.from("project_members")
       .select("id,invited_email,user_id,role,status,created_at")
-      .eq("project_id", projectId).eq("user_id", user.id).maybeSingle();
+      .eq("project_id", projectId).eq("user_id", userId).maybeSingle();
     if (error) return respond({ error: error.message }, 500);
     if (!member || member.status === "disabled") return respond({ error: "Project invitation not found or disabled." }, 404);
     if (member.status === "invited") {
       const { data: activated, error: updateError } = await admin.from("project_members")
         .update({ status: "active", updated_at: new Date().toISOString() })
-        .eq("id", member.id).eq("user_id", user.id).eq("status", "invited")
+        .eq("id", member.id).eq("user_id", userId).eq("status", "invited")
         .select("id,invited_email,user_id,role,status,created_at").single();
       if (updateError) return respond({ error: updateError.message }, 500);
       return respond({ member: activated, activated: true });
@@ -74,7 +58,7 @@ Deno.serve(async (request: Request) => {
   }
 
   const { data: ownedProject, error: ownerError } = await admin.from("projects")
-    .select("id,user_id").eq("id", projectId).eq("user_id", user.id).maybeSingle();
+    .select("id,user_id").eq("id", projectId).eq("user_id", userId).maybeSingle();
   if (ownerError) return respond({ error: ownerError.message }, 500);
   if (!ownedProject) return respond({ error: "Only the project owner can manage team members." }, 403);
 
@@ -82,7 +66,7 @@ Deno.serve(async (request: Request) => {
     const email = cleanEmail(input.email);
     const role = input.role === "editor" ? "editor" : input.role === "viewer" ? "viewer" : "";
     if (!validEmail(email)) return respond({ error: "Enter a valid invitation email address." }, 400);
-    if (email === String(user.email ?? "").toLowerCase()) return respond({ error: "The project owner already has full access." }, 400);
+    if (email === userEmail.toLowerCase()) return respond({ error: "The project owner already has full access." }, 400);
     if (!role) return respond({ error: "Choose either View only or Editor access." }, 400);
 
     const { data: existing, error: existingError } = await admin.from("project_members")
@@ -118,7 +102,7 @@ Deno.serve(async (request: Request) => {
       user_id: invitedUser.id,
       role,
       status: inviteError ? "active" : "invited",
-      invited_by: user.id,
+      invited_by: userId,
     }).select("id,invited_email,user_id,role,status,created_at").single();
     if (insertError) return respond({ error: insertError.message }, 500);
     return respond({ member, limit: 5, invitationSent: !inviteError }, 201);
