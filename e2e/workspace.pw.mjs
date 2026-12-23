@@ -2814,7 +2814,7 @@ test('public consultancy website shows services, contacts and the current Window
 
   await page.goto('/');
   await expect(page.getByRole('heading', { name: /Engineering Water Solutions Through Technology, Innovation and Expertise/ })).toBeVisible();
-  await page.getByRole('link', { name: 'RayanAqua Tool' }).click();
+  await page.locator('nav').getByRole('link', { name: 'RayanAqua Tool', exact: true }).click();
   await expect(page.locator('section').filter({ has: page.getByRole('heading', { name: 'RayanAqua Tool' }) }).getByRole('heading', { name: 'RayanAqua Tool' })).toBeVisible();
   const download = page.getByRole('link', { name: /Download for Windows/ });
   await expect(download).toHaveAttribute('href', previewUrl);
@@ -2847,7 +2847,7 @@ test('public website automatically prefers the approved stable desktop manifest 
   await page.route('**/latest-windows-x64.json', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(envelope(previewPayload)) }));
 
   await page.goto('/');
-  await page.getByRole('link', { name: 'RayanAqua Tool' }).click();
+  await page.locator('nav').getByRole('link', { name: 'RayanAqua Tool', exact: true }).click();
   const download = page.getByRole('link', { name: /Download for Windows/ });
   await expect(download).toHaveAttribute('href', stableUrl);
 });
