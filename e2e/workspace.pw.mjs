@@ -948,6 +948,9 @@ test('project BOQ reconciles to saved hydraulic network and survives project reo
   await expect(boqPanel.getByRole('row', { name: /TEE/ })).toBeVisible();
   await expect(boqPanel.getByRole('row', { name: /PRV-V1/ })).toBeVisible();
   await boqPanel.getByRole('button', { name: 'Save BOQ to project' }).click();
+  // Saving crosses the async project-document API boundary. Wait for the
+  // mocked project store to receive the completed request before asserting it.
+  await expect.poll(() => workspace.getSavedDocument('boq')?.items?.length ?? 0, { timeout: 15_000 }).toBe(4);
   expect(workspace.getSavedDocument('boq')?.items).toEqual(expect.arrayContaining([
     expect.objectContaining({ unit: 'm', quantity: 175, description: '110 mm pipeline · HDPE · PN16' }),
     expect.objectContaining({ code: 'TEE', quantity: 1 }),
