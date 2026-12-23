@@ -2457,7 +2457,7 @@ test('M6 field calibration matches CSV observations and runs solver-backed param
   await advanced.locator('input[type="file"]').setInputFiles({
     name: 'field-observations.csv',
     mimeType: 'text/csv',
-    buffer: Buffer.from('timestamp,element_id,metric,value,unit\n2026-01-01T00:00:00+03:00,J1,pressureM,30,m\n')
+    buffer: Buffer.from('timestamp,element_id,metric,value,unit\n2026-01-01T00:00:00Z,J1,pressureM,30,m\n')
   });
   await expect(advanced).toContainText('Imported 1 observation(s)');
   await advanced.getByLabel('Simulation start date and time').fill('2026-01-01T00:00');
@@ -2498,6 +2498,8 @@ test('M8 acceptance reporting distinguishes incomplete evidence and saves a trac
   await epanet.getByRole('button', { name: 'Run', exact: true }).click();
   await expect(epanet.locator('[data-epanet-region="results"]')).toHaveCount(1, { timeout: 90_000 });
 
+  await epanet.getByRole('tab', { name: 'Reporting' }).click();
+  await epanet.getByRole('button', { name: 'Acceptance report' }).click();
   const report = epanet.locator('[data-epanet-region="acceptance-report"]');
   await expect(report).toBeVisible();
   await report.getByLabel('Project ID').fill('E2E-M8');
