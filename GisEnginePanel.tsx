@@ -7,7 +7,7 @@ import 'leaflet/dist/leaflet.css';
 import { api } from './client';
 import { deleteLocalGisDraft, getLocalGisDraft, listLocalGisDrafts, saveLocalGisDraft } from './gis-local-store';
 import { GIS_DRAFT_MAX_BYTES, splitGisPayload } from './gis-cloud-storage';
-import { parseGisImportFile } from './gis-import';
+import { expandGisGeometry, parseGisImportFile } from './gis-import';
 import { buildHydraulicGisTopology, normalizeHydraulicGisCategory } from './gis-epanet-topology';
 import { connectLineEndpoint } from './gis-link-connections';
 import { Download, FileUp, Layers3, MapPin, MousePointer2, Pentagon, Route, Save, Trash2, Waves, Ruler, LocateFixed, Mountain, FolderOpen, Plus, Copy } from 'lucide-react';
@@ -87,21 +87,23 @@ function fromGeoJSON(input: any): Feature[] {
     const key = Object.keys(properties).find(item => names.includes(normalizeHydraulicGisCategory(item)));
     return key ? properties[key] : undefined;
   };
-  return rows.filter((f: any) => f?.geometry && ['Point', 'LineString', 'Polygon'].includes(f.geometry.type)).map((f: any) => {
+  return rows.flatMap((f: any) => {
     const properties = f.properties || {};
+    const parts = expandGisGeometry(f.geometry);
     const layerValue = valueFor(properties, ['category','layer','layername','sourcelayer','assettype','featuretype','objecttype','class','type']);
-    const inferred = String(layerValue ?? (f.geometry.type === 'LineString' ? 'Pipeline' : f.geometry.type === 'Polygon' ? 'Boundary' : 'Other')).trim();
+    const inferred = String(layerValue ?? (parts[0]?.type === 'LineString' ? 'Pipeline' : parts[0]?.type === 'Polygon' ? 'Boundary' : 'Other')).trim();
     const categoryAliases: Record<string,string> = { pipe:'Pipeline',pipeline:'Pipeline',road:'Road',river:'River',stream:'River',drain:'Drainage',drainage:'Drainage',tank:'Tank',reservoir:'Reservoir',source:'Water source',watersource:'Water source',junction:'Junction',boundary:'Boundary',plot:'Plot boundary',plotboundary:'Plot boundary',building:'Building' };
     const normalized = normalizeHydraulicGisCategory(inferred);
     const category = categoryAliases[normalized] || inferred || 'Other';
-    return {
-      id: String(f.id || crypto.randomUUID()),
-      type: f.geometry.type,
-      name: String(valueFor(properties, ['name','title','label','assetname']) || f.geometry.type),
+    const baseId = String(f.id || crypto.randomUUID());
+    return parts.map((part, index) => ({
+      id: parts.length > 1 ? baseId + ':part:' + (index + 1) : baseId,
+      type: part.type,
+      name: String(valueFor(properties, ['name','title','label','assetname']) || part.type) + (parts.length > 1 ? ' · ' + (index + 1) : ''),
       category,
-      coordinates: f.geometry.coordinates,
-      properties: { ...properties, category }
-    };
+      coordinates: part.coordinates,
+      properties: { ...properties, category, ...(parts.length > 1 ? { __sourceFeatureId: f.id ?? null, __geometryPart: index + 1 } : {}) }
+    } as Feature));
   });
 }
 function geometryMetrics(feature: Feature) {
@@ -811,7 +813,7 @@ export default function GisEnginePanel({ userId, projectId, projectTitle, initia
       });
       if (!response.data?.fileBase64 || !response.data?.fileName) throw new Error('PyQGIS returned an incomplete GIS export.');
       downloadBase64File(response.data.fileName, response.data.fileBase64, response.data.mimeType || 'application/octet-stream');
-      setMessage('Exported ' + response.data.featureCount + ' features as ' + response.data.fileName + ' in EPSG:4326.');
+      setMessage('Exported ' + response.data.featureCount + ' features as ' + response.data.fileName + ' in ' + selectedExportCrs + '.');
     } catch (error) { setMessage(error instanceof Error ? error.message : 'GIS vector export failed.'); }
   }
 
