@@ -2401,3 +2401,99 @@ button:disabled {
   .ra-tool-access { padding: 23px 19px; }
   .ra-tool-footer { padding: 14px 18px; flex-direction: column; align-items: flex-start; }
 }
+
+
+/* RayanAqua Tool product and release channel on the public consultancy website. */
+.ra-product {
+  padding: 84px max(34px, calc((100vw - 1240px) / 2));
+  background: linear-gradient(180deg, #f4f9fc 0%, #edf5f8 100%);
+  border-top: 1px solid #e4eef3;
+  border-bottom: 1px solid #e2edf2;
+}
+.ra-product-intro { margin-bottom: 38px; }
+.ra-product-layout {
+  width: min(1120px, 100%);
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(340px, .8fr);
+  align-items: stretch;
+  gap: 18px;
+}
+.ra-product-modules {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-content: start;
+}
+.ra-product-module {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 122px;
+  padding: 17px 15px;
+  border: 1px solid #dfeaf0;
+  border-radius: 11px;
+  background: #fff;
+}
+.ra-product-module > span {
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  color: #147bb3;
+  background: #e9f5fa;
+}
+.ra-product-module strong { display: block; margin: 2px 0 6px; color: #173e56; font-size: 12px; }
+.ra-product-module p { margin: 0; color: #718999; font-size: 10px; line-height: 1.7; }
+.ra-release-card {
+  padding: 27px;
+  border: 1px solid #17465f;
+  border-radius: 14px;
+  color: #e9f3f8;
+  background: radial-gradient(circle at 100% 0%, rgba(42, 128, 153, .24), transparent 42%), linear-gradient(145deg, #0c2b40, #102f43 65%, #123d49);
+  box-shadow: 0 22px 55px rgba(13, 48, 74, .14);
+}
+.ra-release-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.ra-product-kicker { display: inline-flex; align-items: center; gap: 7px; color: #a8c9d8; font: 9px 'DM Mono', monospace; letter-spacing: 1.2px; }
+.ra-release-channel { padding: 6px 8px; border: 1px solid rgba(225, 238, 246, .18); border-radius: 5px; color: #f4d49a; background: rgba(170, 119, 40, .13); font: 8px 'DM Mono', monospace; letter-spacing: .8px; }
+.ra-release-channel.stable { color: #9be0bd; background: rgba(55, 143, 105, .14); border-color: rgba(122, 214, 171, .24); }
+.ra-release-brand { display: flex; align-items: center; gap: 12px; margin: 27px 0 14px; }
+.ra-release-brand > span { width: 45px; height: 45px; display: grid; place-items: center; border-radius: 12px; color: #9ce2c3; background: rgba(67, 156, 127, .16); border: 1px solid rgba(141, 220, 188, .2); }
+.ra-release-brand small { display: block; margin-bottom: 4px; color: #8eafbf; font: 8px 'DM Mono', monospace; letter-spacing: 1.1px; }
+.ra-release-brand h3 { margin: 0; color: #f1f7fa; font: 500 25px 'Newsreader', serif; }
+.ra-release-description { margin: 0 0 18px; color: #b2c8d3; font-size: 10px; line-height: 1.75; }
+.ra-release-version { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0; border-top: 1px solid rgba(196, 220, 233, .14); border-bottom: 1px solid rgba(196, 220, 233, .14); }
+.ra-release-version strong { color: #a3e3c4; font: 700 17px 'DM Mono', monospace; }
+.ra-release-version span { color: #9bb4c2; font-size: 9px; text-align: right; }
+.ra-release-download { width: 100%; margin: 18px 0 10px; display: flex; justify-content: center; align-items: center; gap: 9px; }
+.ra-release-size { display: block; color: #91adbc; font-size: 9px; line-height: 1.6; text-align: center; }
+.ra-release-preview-note { margin: 12px 0 0; padding: 10px 11px; border-left: 2px solid #d7a354; color: #c7d5dc; background: rgba(166, 117, 46, .1); font-size: 9px; line-height: 1.6; }
+.ra-release-divider { height: 1px; margin: 18px 0 14px; background: rgba(196, 220, 233, .14); }
+.ra-release-instructions { display: grid; gap: 5px; }
+.ra-release-instructions strong { color: #d8e8ef; font-size: 10px; }
+.ra-release-instructions span { color: #9db5c3; font-size: 9px; line-height: 1.65; }
+.ra-release-instructions b { color: #d7eee4; font-family: 'DM Mono', monospace; }
+.ra-product-updates { width: min(1120px, 100%); margin: 18px auto 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.ra-product-updates article { display: flex; align-items: flex-start; gap: 12px; padding: 16px; border: 1px solid #dfeaf0; border-radius: 10px; background: rgba(255,255,255,.82); }
+.ra-product-updates article > span { flex: 0 0 34px; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 9px; color: #147bb3; background: #e9f5fa; }
+.ra-product-updates strong { display: block; margin: 2px 0 5px; color: #24485d; font-size: 10px; }
+.ra-product-updates p { margin: 0; color: #748c9b; font-size: 9px; line-height: 1.7; }
+.ra-dark .ra-product { background: #0c2638; border-color: #29495c; }
+.ra-dark .ra-product-module, .ra-dark .ra-product-updates article { background: #173b52; border-color: #31546a; }
+.ra-dark .ra-product-module strong, .ra-dark .ra-product-updates strong { color: #e0f0f7; }
+.ra-dark .ra-product-module p, .ra-dark .ra-product-updates p { color: #a5bdca; }
+@media (max-width: 980px) {
+  .ra-product-layout { grid-template-columns: 1fr; }
+  .ra-release-card { max-width: 680px; width: 100%; margin: 0 auto; }
+}
+@media (max-width: 720px) {
+  .ra-product { padding: 60px 18px; }
+  .ra-product-modules, .ra-product-updates { grid-template-columns: 1fr; }
+  .ra-product-module { min-height: unset; padding: 15px; }
+  .ra-release-card { padding: 22px 18px; }
+  .ra-release-top { align-items: flex-start; }
+  .ra-release-version { align-items: flex-start; flex-direction: column; }
+  .ra-release-version span { text-align: left; }
+}
