@@ -174,7 +174,7 @@ jobs:
         env:
           PREVIEW_SUPABASE_URL: ${{ secrets.RAYANAQUA_PREVIEW_SUPABASE_URL }}
           PREVIEW_SUPABASE_KEY: ${{ secrets.RAYANAQUA_PREVIEW_SUPABASE_PUBLISHABLE_KEY }}
-          PREVIEW_API_BASE_URL: ${{ vars.RAYANAQUA_PREVIEW_API_BASE_URL || 'https://rayan-aqua-tech-consultancy-git-feature-epa-e17488-mshahara-now.vercel.app' }}
+          PREVIEW_API_BASE_URL: ${{ vars.RAYANAQUA_PREVIEW_API_BASE_URL || 'https://rayan-aqua-tech-consultancy-git-feature-win-77fd15-mshahara-now.vercel.app' }}
         run: |
           $configured = -not [string]::IsNullOrWhiteSpace($env:PREVIEW_SUPABASE_URL) -and
             -not [string]::IsNullOrWhiteSpace($env:PREVIEW_SUPABASE_KEY) -and
@@ -188,8 +188,8 @@ jobs:
         env:
           VITE_SUPABASE_URL: ${{ secrets.RAYANAQUA_PREVIEW_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.RAYANAQUA_PREVIEW_SUPABASE_PUBLISHABLE_KEY }}
-          VITE_API_BASE_URL: ${{ vars.RAYANAQUA_PREVIEW_API_BASE_URL || 'https://rayan-aqua-tech-consultancy-git-feature-epa-e17488-mshahara-now.vercel.app' }}
-          VITE_AUTH_REDIRECT_URL: ${{ vars.RAYANAQUA_PREVIEW_API_BASE_URL || 'https://rayan-aqua-tech-consultancy-git-feature-epa-e17488-mshahara-now.vercel.app' }}
+          VITE_API_BASE_URL: ${{ vars.RAYANAQUA_PREVIEW_API_BASE_URL || 'https://rayan-aqua-tech-consultancy-git-feature-win-77fd15-mshahara-now.vercel.app' }}
+          VITE_AUTH_REDIRECT_URL: ${{ vars.RAYANAQUA_PREVIEW_API_BASE_URL || 'https://rayan-aqua-tech-consultancy-git-feature-win-77fd15-mshahara-now.vercel.app' }}
           VITE_DESKTOP_UPDATE_MANIFEST_URL: ${{ inputs.channel == 'stable' && 'https://raw.githubusercontent.com/lwambibrayan-netizen/rayan-aqua-tech-consultancy/feature/windows-desktop-offline-foundation/desktop/release/latest-windows-x64-stable.json' || 'https://raw.githubusercontent.com/lwambibrayan-netizen/rayan-aqua-tech-consultancy/feature/windows-desktop-offline-foundation/desktop/release/latest-windows-x64.json' }}
           VITE_DESKTOP_UPDATE_KEY_ID: ${{ vars.RAYANAQUA_UPDATE_KEY_ID }}
           RAYANAQUA_UPDATE_PUBLIC_KEY: ${{ vars.RAYANAQUA_UPDATE_PUBLIC_KEY }}
