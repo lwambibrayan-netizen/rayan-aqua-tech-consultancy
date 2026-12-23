@@ -1600,15 +1600,33 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
 
   async function importGisDraft() {
     let sourceFeatures = gisFeatures;
-    try {
-      const response = await api.get('/api/projects/' + projectId + '/gis-drafts');
-      const drafts = response.data.drafts || [];
-      const newest = drafts.slice().sort((a: any, b: any) => String(b.updatedAt).localeCompare(String(a.updatedAt)))[0];
-      const savedFeatures = newest?.data?.featureCollection?.features;
-      if (Array.isArray(savedFeatures) && savedFeatures.length) sourceFeatures = savedFeatures;
-    } catch (error) {
-      setMessage(error instanceof Error ? 'Could not load saved GIS drafts: ' + error.message : 'Could not load saved GIS drafts.');
-      return;
+    if (!sourceFeatures.length) {
+      try {
+        const response = await api.get('/api/projects/' + projectId + '/gis-drafts');
+        const drafts = response.data.drafts || [];
+        const newest = drafts.slice().sort((a: any, b: any) => String(b.updatedAt).localeCompare(String(a.updatedAt)))[0];
+        if (newest) {
+          let savedData = newest.data;
+          if (!savedData && newest.storageMode === 'chunked') {
+            const parts: string[] = [];
+            for (let offset = 0; offset < Number(newest.chunkCount); offset += 4) {
+              const page = await api.get('/api/projects/' + projectId + '/gis-drafts/' + newest.draftId + '/chunks?revisionId=' + encodeURIComponent(newest.revisionId) + '&offset=' + offset + '&limit=4');
+              const chunks = page.data?.chunks || [];
+              if (!chunks.length && offset < Number(newest.chunkCount)) throw new Error('The saved GIS draft is missing chunk ' + offset + '.');
+              parts.push(...chunks.map((chunk: any) => String(chunk.payload || '')));
+            }
+            if (parts.length !== Number(newest.chunkCount)) throw new Error('The saved GIS draft is missing one or more chunks.');
+            const serialized = parts.join('');
+            if (new TextEncoder().encode(serialized).length !== Number(newest.totalBytes)) throw new Error('The saved GIS draft failed its stored-size check.');
+            savedData = JSON.parse(serialized);
+          }
+          const savedFeatures = savedData?.featureCollection?.features;
+          if (Array.isArray(savedFeatures)) sourceFeatures = savedFeatures;
+        }
+      } catch (error) {
+        setMessage(error instanceof Error ? 'Could not load saved GIS draft: ' + error.message : 'Could not load saved GIS draft.');
+        return;
+      }
     }
     const features = sourceFeatures.filter(feature =>
       ['Point', 'MultiPoint', 'LineString', 'MultiLineString', 'Polygon', 'MultiPolygon'].includes(feature.geometry?.type)
