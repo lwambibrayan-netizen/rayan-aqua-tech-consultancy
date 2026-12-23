@@ -26,4 +26,5 @@ psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223003748_harden_project_tea
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223090023_require_invitation_activation.sql
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223090101_move_project_rls_helpers_private.sql
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223090249_fix_chunk_rpc_private_helper.sql
+psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223090907_run_gis_chunk_rpcs_as_invoker.sql
 psql -v ON_ERROR_STOP=1 -f tests/project-team-access.integration.sql
