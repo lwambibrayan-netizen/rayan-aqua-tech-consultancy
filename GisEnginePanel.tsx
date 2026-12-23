@@ -10,6 +10,7 @@ import { GIS_DRAFT_MAX_BYTES, splitGisPayload } from './gis-cloud-storage';
 import { expandGisGeometry, parseGisImportFile } from './gis-import';
 import { buildHydraulicGisTopology, normalizeHydraulicGisCategory } from './gis-epanet-topology';
 import { connectLineEndpoint } from './gis-link-connections';
+import { gisSegmentIntersectsObstacle } from './gis-routing';
 import { Download, FileUp, Layers3, MapPin, MousePointer2, Pentagon, Route, Save, Trash2, Waves, Ruler, LocateFixed, Mountain, FolderOpen, Plus, Copy } from 'lucide-react';
 
 type GisServerStatus = {
@@ -161,13 +162,14 @@ async function findLeastCostRoute(start: number[], end: number[], obstacles: Fea
   const elevations=await fetchTerrainElevations(nodes.map(n=>({lat:n.lat,lng:n.lng})));
   nodes.forEach((n,i)=>n.z=elevations[i]);
   const at=(r:number,c:number)=>r*nx+c, source=at(Math.floor(ny/2),0), target=at(Math.floor(ny/2),nx-1);
+  const obstaclePolygons = obstacles.filter(feature => feature.type === 'Polygon').map(feature => ({ type: 'Polygon' as const, coordinates: feature.coordinates as number[][][] }));
   const dist=Array(nodes.length).fill(Infinity), prev=Array(nodes.length).fill(-1), used=Array(nodes.length).fill(false); dist[source]=0;
   for(let step=0;step<nodes.length;step++) {
     let u=-1,best=Infinity; for(let i=0;i<nodes.length;i++) if(!used[i]&&dist[i]<best){best=dist[i];u=i;}
     if(u<0||u===target) break; used[u]=true;
     const r=Math.floor(u/nx),c=u%nx;
     for(let rr=Math.max(0,r-1);rr<=Math.min(ny-1,r+1);rr++) for(let cc=Math.max(0,c-1);cc<=Math.min(nx-1,c+1);cc++) {
-      if(rr===r&&cc===c) continue; const v=at(rr,cc),a=nodes[u],b=nodes[v]; if(b.blocked) continue;
+      if(rr===r&&cc===c) continue; const v=at(rr,cc),a=nodes[u],b=nodes[v]; if(b.blocked || gisSegmentIntersectsObstacle([a.lng,a.lat],[b.lng,b.lat],obstaclePolygons)) continue;
       const horizontal=Math.hypot((b.lng-a.lng)*111320*latScale,(b.lat-a.lat)*111320);
       const grade=Math.abs(b.z-a.z)/Math.max(horizontal,0.1);
       const cost=horizontal*(1+slopeWeight*grade*grade);
