@@ -2811,7 +2811,7 @@ test('public consultancy website shows services, contacts and the current Window
 
   await page.goto('/');
   await expect(page.getByRole('heading', { name: /Engineering Water Solutions Through Technology, Innovation and Expertise/ })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'RayanAqua Tool' })).toBeVisible();
+  await expect(page.locator('#tool').getByRole('heading', { name: 'RayanAqua Tool' })).toBeVisible();
   const download = page.getByRole('link', { name: /Download Windows preview/ });
   await expect(download).toHaveAttribute('href', previewUrl);
   await expect(page.getByText('Development preview for evaluation')).toBeVisible();
