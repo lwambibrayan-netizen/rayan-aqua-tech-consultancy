@@ -86,4 +86,19 @@ describe('project team access controls', () => {
     expect(collectionRoute).toContain("../../[...path].js");
     expect(memberRoute).toContain("../../../[...path].js");
   });
+
+  it('keeps privileged team administration in the authenticated preview Edge Function, not in Vercel secrets', () => {
+    const source = api();
+    const edge = readFileSync(resolve(process.cwd(), 'supabase/functions/project-team-admin/index.ts'), 'utf8');
+    expect(source).toContain('callProjectTeamAdmin');
+    expect(source).toContain('/functions/v1/project-team-admin');
+    expect(source).not.toContain('SUPABASE_SERVICE_ROLE_KEY');
+    expect(source).not.toContain('requireAdmin');
+    expect(edge).toContain('auth.getUser(token)');
+    expect(edge).toContain(".eq('user_id', user.id)");
+    expect(edge).toContain('SUPABASE_SERVICE_ROLE_KEY');
+    expect(edge).toContain('inviteUserByEmail');
+    expect(edge).toContain("action === \"activate\"");
+    expect(edge).toContain("action === \"remove\"");
+  });
 });
