@@ -1,7 +1,7 @@
 import { withSupabase } from "npm:@supabase/server";
 
 const invitationPortalUrl = Deno.env.get("INVITATION_PORTAL_URL")
-  ?? "https://rayan-aqua-tech-consultancy-git-feature-epa-e17488-mshahara-now.vercel.app";
+  ?? "https://rayan-aqua-tech-consultancy-git-feature-win-77fd15-mshahara-now.vercel.app";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
