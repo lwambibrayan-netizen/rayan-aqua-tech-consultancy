@@ -110,14 +110,6 @@ drop policy if exists "project team rows visible to owners active members and in
 drop policy if exists "project owners insert members" on public.project_members;
 drop policy if exists "project owners update members" on public.project_members;
 drop policy if exists "project owners delete members" on public.project_members;
-create policy "project members visible to owner or member" on public.project_members
-for select to authenticated using (
-  public.project_is_owner(project_id) or public.project_access_role(project_id) is not null
-);
-create policy "project owners manage members" on public.project_members
-for all to authenticated using (public.project_is_owner(project_id))
-with check (public.project_is_owner(project_id));
-
 drop policy if exists "project members read calculations" on public.calculations;
 drop policy if exists "editors insert calculations" on public.calculations;
 drop policy if exists "editors update calculations" on public.calculations;
