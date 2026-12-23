@@ -76,10 +76,18 @@ begin
   end if;
 end;
 $;
-select count(*) from public.project_members
-where project_id='20000000-0000-4000-8000-000000000001'
-  and user_id='10000000-0000-4000-8000-000000000004';
-select count(*) from public.projects where id='20000000-0000-4000-8000-000000000001';
+do $
+declare member_rows integer; project_rows integer;
+begin
+  select count(*) into member_rows from public.project_members
+  where project_id='20000000-0000-4000-8000-000000000001'
+    and user_id='10000000-0000-4000-8000-000000000004';
+  select count(*) into project_rows from public.projects
+  where id='20000000-0000-4000-8000-000000000001';
+  if member_rows <> 1 then raise exception 'Pending invitee must see only their own invitation row'; end if;
+  if project_rows <> 0 then raise exception 'Pending invitee must not read project data before activation'; end if;
+end;
+$;
 
 reset role;
 set local role authenticated;
