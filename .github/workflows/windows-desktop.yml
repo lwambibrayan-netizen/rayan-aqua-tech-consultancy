@@ -243,6 +243,44 @@ jobs:
           $readme | Set-Content (Join-Path $package "README-FIRST.txt") -Encoding UTF8
           Compress-Archive -Path (Join-Path $package "*") -DestinationPath (Join-Path $env:GITHUB_WORKSPACE "artifacts/RayanAqua-Windows-x64.zip") -CompressionLevel Optimal
 
+      - name: Install and verify package in a clean Windows user profile
+        shell: pwsh
+        run: |
+          $profileRoot = Join-Path $env:RUNNER_TEMP "rayanaqua-clean-windows-profile"
+          $env:LOCALAPPDATA = Join-Path $profileRoot "LocalAppData"
+          New-Item -ItemType Directory -Path $env:LOCALAPPDATA -Force | Out-Null
+          & (Join-Path $env:GITHUB_WORKSPACE "artifacts/RayanAqua-Windows-x64/install.ps1")
+          if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { throw "The clean-profile installer returned exit code $LASTEXITCODE." }
+          $installed = Join-Path $env:LOCALAPPDATA "Programs/RayanAqua Tool"
+          $required = @(
+            "rayanaqua-desktop.exe",
+            "gis-runtime/python.exe",
+            "gis-runtime/app.py",
+            "gis-runtime/worker.py"
+          )
+          foreach ($relative in $required) {
+            if (-not (Test-Path (Join-Path $installed $relative))) { throw "Installed package is missing $relative." }
+          }
+          $metadata = Get-Content (Join-Path $env:GITHUB_WORKSPACE "artifacts/RayanAqua-Windows-x64/build-metadata.json") -Raw | ConvertFrom-Json
+          if ($metadata.commitSha -ne $env:GITHUB_SHA -or $metadata.previewBackendConfigured -ne $true) {
+            throw "The installed package metadata does not match this configured preview build."
+          }
+          $runtime = Join-Path $installed "gis-runtime"
+          $library = Join-Path $runtime "Library"
+          $env:QGIS_PREFIX_PATH = $library
+          $env:GDAL_DATA = Join-Path $library "share/gdal"
+          $env:PROJ_LIB = Join-Path $library "share/proj"
+          $env:PROJ_DATA = Join-Path $library "share/proj"
+          $env:GDAL_DRIVER_PATH = Join-Path $library "lib/gdalplugins"
+          $env:GEOTIFF_CSV = Join-Path $library "share/epsg_csv"
+          $env:QT_PLUGIN_PATH = "$(Join-Path $library 'qtplugins');$(Join-Path $library 'plugins')"
+          $env:PYTHONPATH = "$(Join-Path $library 'python');$(Join-Path $library 'python/plugins')"
+          $env:QT_QPA_PLATFORM = "offscreen"
+          $env:PATH = "$runtime;$(Join-Path $runtime 'Scripts');$(Join-Path $library 'bin');$env:PATH"
+          & (Join-Path $runtime "python.exe") (Join-Path $runtime "worker.py") --health-check
+          if ($LASTEXITCODE -ne 0) { throw "The installed PyQGIS runtime failed its health check." }
+          Write-Host "Clean-profile installation and installed GIS runtime verification passed."
+
       - name: Upload complete offline Windows package
         uses: actions/upload-artifact@v4
         with:
