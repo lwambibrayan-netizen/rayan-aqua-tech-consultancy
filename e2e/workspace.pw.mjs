@@ -2815,3 +2815,60 @@ test('public website automatically prefers the approved stable desktop manifest 
   await expect(page.getByText('STABLE RELEASE')).toBeVisible();
   await expect(page.getByText('1.0.0', { exact: true })).toBeVisible();
 });
+
+
+test('AquaIrrigation sends a scheduled crop-zone demand into AquaNet and invalidates stale hydraulic results', async ({ page }) => {
+  test.setTimeout(180_000);
+  const hydraulicNetwork = {
+    nodes: [
+      { id: 'R1', kind: 'R', x: 0, y: 0, elevation: 0, demand: 0, head: 110, initialLevel: 0, minLevel: 0, maxLevel: 0, diameter: 0, minVolume: 0 },
+      { id: 'J1', kind: 'J', x: 100, y: 0, elevation: 95, demand: 0, head: 0, initialLevel: 0, minLevel: 0, maxLevel: 0, diameter: 0, minVolume: 0 },
+    ],
+    links: [{ id: 'P1', kind: 'pipe', from: 'R1', to: 'J1', length: 100, diameter: 150, roughness: 130, minorLoss: 0, status: 'Open', valveType: 'PRV', setting: 30, pumpCurve: '20:55' }],
+    settings: { duration: 24, step: 1, patternStep: 1, patternStart: 0, demandPattern: '', minPressure: 15, maxPressure: 60, minVelocity: .3, maxVelocity: 2, headloss: 'H-W', demandModel: 'DDA', minimumPressure: 0, requiredPressure: 20, pressureExponent: .5, pumpEfficiency: 75, energyTariff: 30, operatingHoursPerDay: 12, qualityMode: 'none', qualityUnits: 'Chlorine', qualityStepMinutes: 5, emitterExponent: .5, qualityBulkReaction: 0, qualityWallReaction: 0, qualityBulkOrder: 1, qualityWallOrder: 1, qualityTankOrder: 1, tankControls: [], timeControls: [], ruleControls: [] },
+    inpExtras: {},
+  };
+  const irrigation = {
+    crop: 'Custom / source-backed profile',
+    inputs: { areaHa: 1, flowLps: 5 },
+    zones: [{ id: 'ZONE-1', name: 'Zone 1', areaHa: 1, flowLps: 5, method: 'Drip', pressureBar: 1 }],
+    hydraulicDemandExchange: { mapping: { 'ZONE-1': 'J1' }, peakFactor: 1 },
+    advancedEngineering: {
+      input: { fieldAreaHa: 1 },
+      result: { schedule: { events: [{ date: '2026-06-01', grossVolumeM3: 24 }] } },
+    },
+    valveSchedule: {
+      eventDate: '2026-06-01', windowPass: true, pumpCapacityPass: true,
+      rows: [{ zoneId: 'ZONE-1', zoneName: 'Zone 1', volumeM3: 24, flowLps: 5, runtimeHours: 2, startTime: '06:00', endTime: '08:00', endDayOffset: 0 }],
+    },
+  };
+  const workspace = await prepareWorkspace(page, null, {
+    hydraulic: { network: hydraulicNetwork, inp: '[TITLE]\nprevious model\n[END]', simulation: { at: '2026-06-01T09:00:00.000Z', periods: 25, nodes: [{ id: 'J1', pressure: 20 }], links: [] } },
+    calculations: { irrigation },
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: /Projects/ }).first().click();
+  await page.getByRole('button', { name: /Voi Water Supply E2E/ }).click();
+  await page.getByRole('button', { name: /Irrigation workspace/ }).first().click();
+
+  const crop = page.getByLabel('Crop type');
+  await expect(crop).toBeVisible();
+  await crop.selectOption({ label: 'Maize' });
+  await expect(crop).toHaveValue('Maize');
+
+  await page.getByRole('button', { name: 'AquaNet Link' }).click();
+  await expect(page.getByText(/Latest AquaNet run:/)).toBeVisible();
+  await page.getByRole('button', { name: /Apply scheduled demands to AquaNet/ }).click();
+
+  await expect.poll(() => workspace.getSavedDocument('hydraulic')?.simulation).toBeNull();
+  const saved = workspace.getSavedDocument('hydraulic');
+  const junction = saved.network.nodes.find(node => node.id === 'J1');
+  expect(junction.demandCategories).toEqual([
+    expect.objectContaining({ category: 'AquaIrrigation', patternId: expect.stringMatching(/^RAIIRR_/) }),
+  ]);
+  expect(saved.network.settings.patternStep).toBeCloseTo(5 / 60);
+  expect(saved.network.inpExtras.PATTERNS.filter(line => line.startsWith(junction.demandCategories[0].patternId + ' '))).toHaveLength(24);
+  expect(saved.inp).toBeNull();
+  expect(saved.irrigationDemandExchange.demands[0].patternId).toBe(junction.demandCategories[0].patternId);
+  await expect(page.getByText(/No current AquaNet simulation results are available/)).toBeVisible();
+});
