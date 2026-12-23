@@ -54,7 +54,7 @@ jobs:
           CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           SUPABASE_URL: ${{ secrets.RAYANAQUA_PREVIEW_SUPABASE_URL }}
           SUPABASE_KEY: ${{ secrets.RAYANAQUA_PREVIEW_SUPABASE_PUBLISHABLE_KEY }}
-          DOWNLOAD_URL: ${{ vars.RAYANAQUA_DESKTOP_PREVIEW_DOWNLOAD_URL }}
+          DOWNLOAD_URL: ${{ vars.RAYANAQUA_DESKTOP_PREVIEW_DOWNLOAD_URL || 'https://github.com/lwambibrayan-netizen/rayan-aqua-tech-consultancy/releases/download/rayanaqua-desktop-preview-v0.1.1/RayanAqua-Windows-x64.zip' }}
           API_BASE_URL: ${{ vars.RAYANAQUA_PREVIEW_API_BASE_URL || 'https://rayan-aqua-tech-consultancy-git-feature-epa-e17488-mshahara-now.vercel.app' }}
         run: |
           if [[ -n "$CF_API_TOKEN" && -n "$CF_ACCOUNT_ID" && -n "$SUPABASE_URL" && -n "$SUPABASE_KEY" && -n "$DOWNLOAD_URL" && -n "$API_BASE_URL" ]]; then
