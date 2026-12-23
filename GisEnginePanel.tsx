@@ -38,6 +38,8 @@ const palette: Record<string, string> = {
   'Water source': '#1686c7', Reservoir: '#0d7770', Tank: '#d49b37', Junction: '#2d8a50', Pipeline: '#d36d36', Boundary: '#7456a5', Other: '#64748b'
 };
 const defaultCenter: [number, number] = [-3.396, 38.556];
+// Keep hydraulic node snapping survey-scale; broad map snapping can create false EPANET connections.
+const HYDRAULIC_TOPOLOGY_SNAP_TOLERANCE_M = 5;
 
 function MapClick({ mode, onPoint, onLinePoint, onPolygonPoint }: {
   mode: string; onPoint: (lat: number, lng: number) => void;
@@ -683,13 +685,13 @@ export default function GisEnginePanel({ userId, projectId, projectTitle, initia
     const points = sourceFeatures.filter(isHydraulicPoint);
     const lines = sourceFeatures.filter(isPipeline);
     if (!points.length || !lines.length) { if (announce) setMessage('Topology unchanged: add or classify at least one hydraulic node and one pipeline.'); return sourceFeatures; }
-    const topology = buildHydraulicGisTopology(points.map(feature => ({ ...featureToGeoJSON(feature), id: feature.id, type: feature.type, category: feature.category, name: feature.name, coordinates: feature.coordinates })), lines.map(feature => ({ ...featureToGeoJSON(feature), id: feature.id, type: feature.type, category: feature.category, name: feature.name, coordinates: feature.coordinates })), 75);
+    const topology = buildHydraulicGisTopology(points.map(feature => ({ ...featureToGeoJSON(feature), id: feature.id, type: feature.type, category: feature.category, name: feature.name, coordinates: feature.coordinates })), lines.map(feature => ({ ...featureToGeoJSON(feature), id: feature.id, type: feature.type, category: feature.category, name: feature.name, coordinates: feature.coordinates })), HYDRAULIC_TOPOLOGY_SNAP_TOLERANCE_M);
     const originalPoints = new Map(points.map(feature => [feature.id, feature]));
     const topologyPoints: Feature[] = topology.points.map(point => { const id = String(point.id || ''); const original = originalPoints.get(id); const coordinates = point.geometry?.coordinates || point.coordinates; return original ? { ...original, coordinates } : { id, type: 'Point', name: String(point.name || 'Generated junction'), category: 'Junction', coordinates, properties: { ...(point.properties || {}), hydraulicNodeType: 'J', demand_lps: 0 } } as Feature; });
     const topologyLines: Feature[] = topology.lines.map(line => { const id = String(line.id || crypto.randomUUID()); const sourceId = String(line.properties?.__sourceGisFeatureId || id); const original = lines.find(feature => feature.id === sourceId) || lines.find(feature => id.startsWith(feature.id + '-epanet-')); return { ...(original || {}), id, type: 'LineString', name: original?.name || String(line.name || 'Pipeline'), category: 'Pipeline', coordinates: line.geometry?.coordinates || line.coordinates, properties: { ...(original?.properties || {}), ...(line.properties || {}), hydraulicLinkType: 'pipe' } } as Feature; });
     const hydraulicIds = new Set([...points.map(feature => feature.id), ...lines.map(feature => feature.id)]);
     const result = [...sourceFeatures.filter(feature => !hydraulicIds.has(feature.id)), ...topologyPoints, ...topologyLines];
-    if (announce) setMessage('GIS hydraulic topology updated: ' + topologyPoints.length + ' node(s), ' + topologyLines.length + ' pipe segment(s); pipe properties preserved.');
+    if (announce) setMessage('GIS hydraulic topology updated with a ' + HYDRAULIC_TOPOLOGY_SNAP_TOLERANCE_M + ' m connection tolerance: ' + topologyPoints.length + ' node(s), ' + topologyLines.length + ' pipe segment(s); pipe properties preserved.');
     return result;
   }
 
