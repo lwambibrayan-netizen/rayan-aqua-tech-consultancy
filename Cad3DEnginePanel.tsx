@@ -479,6 +479,7 @@ export default function Cad3DEnginePanel({ projectId, userId = '', gisUpdatedAt 
   const occtCommandCounter = useRef(0);
   const pendingOcctCommandsRef = useRef<string[]>([]);
   const occtViewportReadyRef = useRef(false);
+  const cadGisZoomPendingRef = useRef(false);
   // The project document is loaded asynchronously after the workspace can mount.
   // Hydrate the 3D STEP payload when that saved document arrives; useState's
   // initializer alone would leave the workbench permanently empty after reload.
@@ -1103,16 +1104,17 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
   }, [initialData,initialDataIdentity]);
 
   useEffect(() => {
-    if (!cadGisReference || !shapes.length) return;
+    if (!cadGisZoomPendingRef.current || !cadGisReference || !shapes.length) return;
     const frame = v3FrameRef.current?.contentWindow;
     if (!frame) return;
+    cadGisZoomPendingRef.current = false;
     const execute = (frame as Window & { __AQUACAD_OCCT_EXECUTE__?: (command: string) => void }).__AQUACAD_OCCT_EXECUTE__;
     if (occtViewportReadyRef.current && typeof execute === 'function') execute('ZE');
     else {
       pendingOcctCommandsRef.current.push('ZE');
       frame.postMessage({ type: 'AQUACAD_OCCT_READY_REQUEST' }, window.location.origin);
     }
-  }, [cadGisReference, shapes.length]);
+  }, [cadGisReference, shapes.length, view]);
 
   const counts = useMemo(() => ({
     routes: shapes.filter(shape => shape.type === 'line' || shape.type === 'polyline').length,
@@ -1518,6 +1520,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
           try {
             const parsed = JSON.parse(gisReferenceJson) as CadGisReference;
             if (parsed?.schemaVersion === 1 && typeof parsed.targetCrs === 'string' && Number.isFinite(parsed.originEastingM) && Number.isFinite(parsed.originNorthingM)) {
+              cadGisZoomPendingRef.current = true;
               setCadGisReference(parsed);
               setCalibratedMetresPerUnit(1);
               setUnits('m');
@@ -1739,6 +1742,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
       });
       if (!added.length) throw new Error('The saved GIS draft contains no CAD-compatible points or lines.');
       setShapes(current => [...current, ...added]);
+      cadGisZoomPendingRef.current = true;
       setView('2d');
       setCadGisReference(reference);
       setCalibratedMetresPerUnit(1);
