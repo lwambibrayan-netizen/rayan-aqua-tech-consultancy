@@ -95,7 +95,7 @@ describe('project team access controls', () => {
     expect(source).not.toContain('SUPABASE_SERVICE_ROLE_KEY');
     expect(source).not.toContain('requireAdmin');
     expect(edge).toContain('context.userClaims');
-    expect(edge).toContain(".eq('user_id', user.id)");
+    expect(edge).toContain('.eq("user_id", userId)');
     expect(edge).toContain('withSupabase({ auth: "user" }');
     expect(edge).toContain('context.supabaseAdmin');
     expect(edge).not.toContain('SUPABASE_SERVICE_ROLE_KEY');
