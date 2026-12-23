@@ -641,6 +641,16 @@ function App() {
         const latestData = latest.data.document?.data ?? calculationDoc?.data ?? {};
         documentData = { ...latestData, ...(data as any) };
       }
+      if (kind === 'hydraulic') {
+        const latest = await api.get('/api/projects/' + activeProject.id + '/docs/hydraulic');
+        const latestData = latest.data.document?.data ?? hydraulicDoc?.data ?? {};
+        const incoming = data as any;
+        documentData = { ...latestData, ...incoming };
+        if (latestData?.irrigationDemandExchange && !incoming?.irrigationDemandExchange) {
+          const modelChanged = JSON.stringify(latestData.network ?? null) !== JSON.stringify(incoming?.network ?? null);
+          documentData = { ...(documentData as any), irrigationDemandExchange: { ...latestData.irrigationDemandExchange, ...(modelChanged ? { needsReview: true, modelChangedAt: new Date().toISOString() } : {}) } };
+        }
+      }
       const response = await api.post(
         '/api/projects/' + activeProject.id + '/docs/' + kind,
         { data: documentData }
@@ -1215,7 +1225,7 @@ function App() {
               {!activeProject ? <ChooseProject projects={projects} onChoose={openProject} /> : <>
                 <div className="active-project-strip"><span><Sprout size={17}/> {activeProject.title}</span><span className="status-pill">{calculationDoc?.data?.irrigation ? 'Saved with project calculations · v' + calculationDoc.version : 'New irrigation design'}</span></div>
                 <Suspense fallback={<EngineeringModuleLoading label="AquaIrrigation engineering engine" />}>
-                  <IrrigationEnginePanel projectId={activeProject.id} projectTitle={activeProject.title} initialData={calculationDoc?.data?.irrigation} gisFeatures={gisDoc?.data?.featureCollection?.features ?? []} terrainResults={gisTerrainResults??gisDoc?.data?.terrainResults??null} hydraulicNetwork={hydraulicDoc?.data?.network} hydraulicSimulation={hydraulicDoc?.data?.simulation} drawingData={drawingDoc?.data} boqData={boqDoc?.data?.irrigation} onSave={saveIrrigationDocument} onSaveBoq={saveIrrigationBoq} onSaveCad={saveIrrigationCadPipe} onSendCadToEpanet={openEpanetFromCad} onApplyHydraulic={applyIrrigationHydraulicDemand} />
+                  <IrrigationEnginePanel projectId={activeProject.id} projectTitle={activeProject.title} initialData={calculationDoc?.data?.irrigation} gisFeatures={gisDoc?.data?.featureCollection?.features ?? []} terrainResults={gisTerrainResults??gisDoc?.data?.terrainResults??null} hydraulicNetwork={hydraulicDoc?.data?.network} hydraulicSimulation={hydraulicDoc?.data?.simulation} hydraulicExchangeMetadata={hydraulicDoc?.data?.irrigationDemandExchange} drawingData={drawingDoc?.data} boqData={boqDoc?.data?.irrigation} onSave={saveIrrigationDocument} onSaveBoq={saveIrrigationBoq} onSaveCad={saveIrrigationCadPipe} onSendCadToEpanet={openEpanetFromCad} onApplyHydraulic={applyIrrigationHydraulicDemand} />
                 </Suspense>
               </>}
             </div>
