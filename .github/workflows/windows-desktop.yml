@@ -316,6 +316,15 @@ jobs:
           & (Join-Path $runtime "python.exe") (Join-Path $runtime "worker.py") --health-check
           if ($LASTEXITCODE -ne 0) { throw "The installed PyQGIS runtime failed its health check." }
 
+          # Seed user data before upgrade; application updates must never replace or delete it.
+          $dataRoot = Join-Path $env:LOCALAPPDATA "RayanAqua"
+          $projectData = Join-Path $dataRoot "projects/offline-project.json"
+          $gisData = Join-Path $dataRoot "gis-data"
+          New-Item -ItemType Directory -Path (Split-Path -Parent $projectData) -Force | Out-Null
+          New-Item -ItemType Directory -Path $gisData -Force | Out-Null
+          Set-Content -Path $projectData -Value '{"projectId":"offline-project","saved":true}'
+          Set-Content -Path (Join-Path $gisData "backup-smoke-test.gpkg") -Value "RayanAqua GIS backup verification"
+
           # Run the actual installer a second time to verify upgrade staging and previous-version preservation.
           Set-Content -Path (Join-Path $installed "upgrade-previous-version.txt") -Value "previous-version"
           & (Join-Path $env:GITHUB_WORKSPACE "artifacts/RayanAqua-Windows-x64/install.ps1") -SkipLaunch -SkipWatchdog
@@ -323,12 +332,11 @@ jobs:
               (Test-Path (Join-Path $installed "upgrade-previous-version.txt"))) {
             throw "The update installer did not preserve the previous installation separately."
           }
+          if (-not (Test-Path $projectData) -or -not (Test-Path (Join-Path $gisData "backup-smoke-test.gpkg"))) {
+            throw "The application upgrade changed or deleted user project/GIS data."
+          }
 
           # Verify GIS file backup without opening an interactive folder picker.
-          $dataRoot = Join-Path $env:LOCALAPPDATA "RayanAqua"
-          $gisData = Join-Path $dataRoot "gis-data"
-          New-Item -ItemType Directory -Path $gisData -Force | Out-Null
-          Set-Content -Path (Join-Path $gisData "backup-smoke-test.gpkg") -Value "RayanAqua GIS backup verification"
           $backupDestination = Join-Path $env:RUNNER_TEMP "rayanaqua-gis-backup-smoke-test"
           & (Join-Path $env:GITHUB_WORKSPACE "artifacts/RayanAqua-Windows-x64/backup-local-data.ps1") -Destination $backupDestination
           if (-not (Test-Path (Join-Path $backupDestination "gis-data/backup-smoke-test.gpkg"))) {
@@ -362,7 +370,14 @@ jobs:
               (Test-Path (Join-Path $installed "manual-new-version.txt"))) {
             throw "The manual rollback script did not restore the previous application."
           }
-          Write-Host "Clean-profile install, actual installer upgrade, PyQGIS health, GIS backup, automatic watchdog rollback and manual rollback all passed."
+
+          # Uninstall must remove application files only, never local project or GIS data.
+          & (Join-Path $env:GITHUB_WORKSPACE "artifacts/RayanAqua-Windows-x64/uninstall.ps1")
+          if (Test-Path $installed -or -not (Test-Path $projectData) -or
+              -not (Test-Path (Join-Path $gisData "backup-smoke-test.gpkg"))) {
+            throw "Uninstall did not cleanly remove the app while preserving local project and GIS data."
+          }
+          Write-Host "Clean-profile install, upgrade/data preservation, PyQGIS health, GIS backup, automatic watchdog rollback, manual rollback and data-safe uninstall all passed."
 
       - name: Collect MSI installer and release metadata
         shell: pwsh
