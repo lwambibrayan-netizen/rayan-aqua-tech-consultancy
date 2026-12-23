@@ -374,11 +374,13 @@ export async function restoreLocalWorkspaceBackup(
   const recordsToWrite = mode === 'replace'
     ? backup.records
     : backup.records.filter(record => !existingKeys.has(record.key));
-  const mutationsToWrite = backup.pendingMutations.filter(entry =>
-    !currentMutations.some(current => current.userId === expectedUserId
-      && current.method === entry.method && current.path === entry.path
-      && current.createdAt === entry.createdAt)
-  );
+  const mutationsToWrite = mode === 'replace'
+    ? backup.pendingMutations
+    : backup.pendingMutations.filter(entry =>
+      !currentMutations.some(current => current.userId === expectedUserId
+        && current.method === entry.method && current.path === entry.path
+        && current.createdAt === entry.createdAt)
+    );
 
   const db = await openDatabase();
   await new Promise<void>((resolve, reject) => {
