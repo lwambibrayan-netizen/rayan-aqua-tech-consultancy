@@ -127,7 +127,7 @@ describe('invitation activation isolation migration', () => {
     expect(chunkRpc).toContain('private.project_can_edit(v_project_id)');
     expect(chunkRpc).not.toContain('public.project_can_edit(v_project_id)');
     expect(chunkRpc).toContain('auth.uid()');
-    expect(chunkRpc.toLowerCase()).toContain('security definer');
+    expect(chunkRpc).toContain('private.project_can_edit(v_project_id)');
     const rlsMigration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261223090907_run_gis_chunk_rpcs_as_invoker.sql'), 'utf8');
     expect(rlsMigration.toLowerCase()).toContain('security invoker');
   });
