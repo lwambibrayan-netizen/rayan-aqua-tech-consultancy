@@ -1,5 +1,5 @@
 {
-  "buildRunId": "51196082215",
-  "version": "0.1.0",
-  "releaseNotes": "RayanAqua Tool Windows x64 offline preview. Includes the bundled desktop application, offline WebView2 installer, local PyQGIS runtime, and isolated preview-backend configuration. The Windows build and packaging checks passed. This remains a development preview; clean-machine installation, offline authentication, update/rollback, and full engineering acceptance testing are still outstanding."
+  "buildRunId": "51217265594",
+  "version": "0.1.1",
+  "releaseNotes": "RayanAqua Tool Windows x64 offline development preview. Includes the bundled desktop application, offline WebView2 installer, local PyQGIS runtime, and isolated preview-backend configuration. Automated application tests, 49 browser end-to-end workflows, independent hydraulic comparison, 13 CAD acceptance checks, clean Windows user-profile installation, upgrade preservation, GIS backup, startup-watchdog rollback, and manual rollback passed. This is still a development preview; live invitation acceptance on a real client account and final physical-device acceptance remain outstanding. Production is unchanged."
 }
