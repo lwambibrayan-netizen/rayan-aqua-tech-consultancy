@@ -1,6 +1,10 @@
 param([switch]$LaunchedFromUpdater, [int]$ParentPid = 0, [switch]$SkipLaunch, [switch]$SkipWatchdog)
 $ErrorActionPreference = "Stop"
 
+if (($SkipLaunch -or $SkipWatchdog) -and $env:RAYANAQUA_INSTALL_TEST_MODE -ne "1") {
+  throw "Installer verification switches are restricted to the automated Windows test environment."
+}
+
 $packageRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $sourceExe = Join-Path $packageRoot "rayanaqua-desktop.exe"
 $sourceRuntime = Join-Path $packageRoot "gis-runtime"
