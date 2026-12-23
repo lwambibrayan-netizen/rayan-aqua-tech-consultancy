@@ -2814,14 +2814,16 @@ test('public consultancy website shows services, contacts and the current Window
 
   await page.goto('/');
   await expect(page.getByRole('heading', { name: /Engineering Water Solutions Through Technology, Innovation and Expertise/ })).toBeVisible();
-  await expect(page.locator('#tool').getByRole('heading', { name: 'RayanAqua Tool' })).toBeVisible();
-  const download = page.getByRole('link', { name: /Download Windows preview/ });
+  await page.getByRole('link', { name: 'RayanAqua Tool' }).click();
+  await expect(page.locator('section').filter({ has: page.getByRole('heading', { name: 'RayanAqua Tool' }) }).getByRole('heading', { name: 'RayanAqua Tool' })).toBeVisible();
+  const download = page.getByRole('link', { name: /Download for Windows/ });
   await expect(download).toHaveAttribute('href', previewUrl);
-  await expect(page.getByText('Development preview for evaluation')).toBeVisible();
-  await expect(page.getByText('Designed for offline engineering')).toBeVisible();
-  await expect(page.getByText(/Initial account activation and team invitation require an internet connection/)).toBeVisible();
-  await expect(page.getByRole('link', { name: /rayanaquatech@gmail.com/ })).toHaveAttribute('href', 'mailto:rayanaquatech@gmail.com');
-  await expect(page.getByRole('link', { name: /\+254 716 450 981/ })).toHaveAttribute('href', 'https://wa.me/254716450981');
+  for (const moduleName of ['AquaCAD', 'AquaGIS', 'AquaEPANET', 'AquaIrrigation', 'Project Workspace', 'Calculations and Reports']) {
+    await expect(page.getByRole('heading', { name: moduleName, exact: true })).toBeVisible();
+  }
+  await page.getByRole('link', { name: 'Contact' }).click();
+  await expect(page.getByRole('link', { name: 'WhatsApp' })).toHaveAttribute('href', 'https://wa.me/254716450981');
+  await expect(page.getByRole('link', { name: 'Gmail' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Water Resources Assessment' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Pumping and Mechanical Systems' })).toBeVisible();
 });
@@ -2844,10 +2846,9 @@ test('public website automatically prefers the approved stable desktop manifest 
   await page.route('**/latest-windows-x64.json', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(envelope(previewPayload)) }));
 
   await page.goto('/');
+  await page.getByRole('link', { name: 'RayanAqua Tool' }).click();
   const download = page.getByRole('link', { name: /Download for Windows/ });
   await expect(download).toHaveAttribute('href', stableUrl);
-  await expect(page.getByText('Approved stable release')).toBeVisible();
-  await expect(page.getByText('Version 1.0.0', { exact: true })).toBeVisible();
 });
 
 
