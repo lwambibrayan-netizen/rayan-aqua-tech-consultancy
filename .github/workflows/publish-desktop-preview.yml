@@ -6,6 +6,10 @@ on:
       - feature/windows-desktop-offline-foundation
     paths:
       - "desktop/release/publish-preview.json"
+  workflow_run:
+    workflows: ["RayanAqua Windows Desktop Build"]
+    types: [completed]
+    branches: [feature/windows-desktop-offline-foundation]
   workflow_dispatch:
     inputs:
       build_run_id:
@@ -120,7 +124,7 @@ jobs:
             throw "Release metadata must explicitly declare whether the MSI is Authenticode-signed."
           }
           $size = (Get-Item $zip.FullName).Length
-          if ($size -le 0 -or $size -gt 2000000000) { throw "The package size is outside the supported GitHub release/update limit." }
+          if ($size -le 2000000000 -or $size -gt 8000000000) { throw "Expected a package larger than 2 GB and no larger than 8 GB for chunked Preview delivery." }
           $expanded = Join-Path $env:RUNNER_TEMP "rayanaqua-preview-package"
           Expand-Archive -Path $zip.FullName -DestinationPath $expanded -Force
           $metadataPath = Join-Path $expanded "build-metadata.json"
@@ -169,7 +173,32 @@ jobs:
         run: |
           $env:RELEASE_NOTES = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:RELEASE_NOTES_B64))
           $tag = "rayanaqua-desktop-preview-v$env:VERSION"
-          $artifactUrl = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag/RayanAqua-Windows-x64.zip"
+          $zipPath = "${{ steps.package.outputs.zip_path }}"
+          $chunkDir = Join-Path $env:RUNNER_TEMP "rayanaqua-release-chunks"
+          New-Item -ItemType Directory -Path $chunkDir -Force | Out-Null
+          $source = [IO.File]::OpenRead($zipPath)
+          $chunks = @()
+          $index = 0
+          try {
+            while ($source.Position -lt $source.Length) {
+              $index++
+              $remaining = $source.Length - $source.Position
+              $count = [int][Math]::Min(900000000, $remaining)
+              $buffer = New-Object byte[] $count
+              $read = $source.Read($buffer, 0, $count)
+              if ($read -ne $count) { throw "Could not read complete release chunk $index." }
+              $name = "RayanAqua-Windows-x64.part-$('{0:D3}' -f $index).bin"
+              $chunkPath = Join-Path $chunkDir $name
+              [IO.File]::WriteAllBytes($chunkPath, $buffer)
+              $chunks += [ordered]@{
+                url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag/$name"
+                sha256 = (Get-FileHash $chunkPath -Algorithm SHA256).Hash.ToLowerInvariant()
+                size = [long](Get-Item $chunkPath).Length
+              }
+            }
+          } finally { $source.Dispose() }
+          if ($chunks.Count -lt 2) { throw "Chunking did not produce multiple assets." }
+          $chunks | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $chunkDir "chunk-manifest.json") -Encoding utf8
           $payload = [ordered]@{
             productId = "com.rayanaqua.desktop"
             channel = "preview"
@@ -177,13 +206,14 @@ jobs:
             version = $env:VERSION
             available = $true
             minimumVersion = "0.1.0"
-            artifactUrl = $artifactUrl
+            artifactChunks = @($chunks)
             sha256 = $env:ARTIFACT_SHA256
             size = [long]$env:ARTIFACT_SIZE
             releaseNotes = $env:RELEASE_NOTES
             publishedAt = (Get-Date).ToUniversalTime().ToString("o")
             commitSha = $env:COMMIT_SHA
           }
+          "chunk_dir=$chunkDir" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           $payload | ConvertTo-Json -Depth 8 -Compress | Set-Content "desktop/release/preview-payload.json" -Encoding utf8
           node desktop/release/sign-manifest.mjs desktop/release/preview-payload.json desktop/release/signed-preview-envelope.json
           if ($LASTEXITCODE -ne 0) { throw "Ed25519 release manifest signing failed." }
@@ -198,11 +228,13 @@ jobs:
           MSI_PATH: ${{ steps.package.outputs.msi_path }}
           COMMIT_SHA: ${{ steps.source.outputs.head_sha }}
           MSI_SIGNING_STATUS: ${{ steps.package.outputs.msi_signing_status }}
+          CHUNK_DIR: ${{ steps.package.outputs.chunk_dir }}
         run: |
           $env:RELEASE_NOTES = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:RELEASE_NOTES_B64))
           $tag = "rayanaqua-desktop-preview-v$env:VERSION"
           $releaseNotes = "$env:RELEASE_NOTES`n`nWindows installer signing: $env:MSI_SIGNING_STATUS"
-          gh release create $tag $env:ZIP_PATH $env:MSI_PATH --repo $env:GITHUB_REPOSITORY --title "RayanAqua Desktop Preview $env:VERSION" --notes $releaseNotes --target $env:COMMIT_SHA --prerelease
+          $assets = @(Get-ChildItem $env:CHUNK_DIR -Filter "*.bin" -File | ForEach-Object { $_.FullName }) + @($env:MSI_PATH)
+          gh release create $tag @assets --repo $env:GITHUB_REPOSITORY --title "RayanAqua Desktop Preview $env:VERSION" --notes $releaseNotes --target $env:COMMIT_SHA --prerelease
           if ($LASTEXITCODE -ne 0) { throw "GitHub preview release creation failed; the channel manifest was not changed." }
 
       - name: Publish signed preview manifest to the development branch
