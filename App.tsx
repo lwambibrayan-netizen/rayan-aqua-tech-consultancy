@@ -15,7 +15,7 @@ function EngineeringModuleLoading({ label }: { label: string }) {
 import { api, auth, syncPendingLocalChanges } from './client';
 import LocalDataPanel from './desktop/LocalDataPanel';
 import DesktopUpdateNotice from './desktop/DesktopUpdateNotice';
-import DesktopWelcomePage from './DesktopWelcomePage';
+import DesktopWelcomePage from './DesktopWelcomePage';\nimport ConsultancyWebsite from './ConsultancyWebsite';
 import { mergeIrrigationCadPipe } from './irrigation-cad-bridge';
 import {
   Activity,
@@ -782,7 +782,7 @@ function App() {
       errorMessage,
       notice,
     };
-    return <DesktopWelcomePage {...authProps} />;
+    return isDesktopShell ? <DesktopWelcomePage {...authProps} /> : <ConsultancyWebsite {...authProps} />;
   }
 
   if (section === 'CAD & 3D workspace') {
