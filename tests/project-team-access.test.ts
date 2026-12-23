@@ -15,12 +15,14 @@ describe('project team access controls', () => {
     expect(api()).toContain('count ?? 0) >= 4');
   });
 
-  it('requires a verified owner and a server-only service role for invitations and membership administration', () => {
+  it('requires a verified owner and delegates privileged invitation operations to the authenticated Edge Function', () => {
     const source = api();
+    const edge = readFileSync(resolve(process.cwd(), 'supabase/functions/project-team-admin/index.ts'), 'utf8');
     expect(source).toContain("accessRole !== 'owner'");
-    expect(source).toContain('SUPABASE_SERVICE_ROLE_KEY');
-    expect(source).toContain('inviteUserByEmail');
-    expect(source).toContain('Only the project owner can manage team members.');
+    expect(source).toContain('callProjectTeamAdmin');
+    expect(source).not.toContain('SUPABASE_SERVICE_ROLE_KEY');
+    expect(edge).toContain('inviteUserByEmail');
+    expect(edge).toContain('Only the project owner can manage team members.');
     expect(source).not.toContain('password: input.password');
   });
 
@@ -37,12 +39,13 @@ describe('project team access controls', () => {
 
   it('removes unused Auth accounts only after their last project membership and owned project are gone', () => {
     const source = api();
+    const edge = readFileSync(resolve(process.cwd(), 'supabase/functions/project-team-admin/index.ts'), 'utf8');
     expect(source).toContain("input.status === 'disabled'");
     expect(source).toContain("input.status === 'active'");
-    expect(source).toMatch(/admin\.from\('project_members'\)\s*\.delete\(\)/);
-    expect(source).toContain("admin.auth.admin.deleteUser(target.user_id)");
-    expect(source).toContain(".eq('user_id', target.user_id)");
-    expect(source).toContain("authAccountDeleted");
+    expect(edge).toContain('admin.from("project_members")');
+    expect(edge).toContain('admin.auth.admin.deleteUser(target.user_id)');
+    expect(edge).toContain('.eq("user_id", target.user_id)');
+    expect(edge).toContain('authAccountDeleted');
     expect(panel()).toContain("their Supabase account will also be permanently deleted");
     expect(panel()).toContain("r.data.authAccountDeleted");
     expect(panel()).toContain("member.status==='disabled'?'active':'disabled'");
@@ -57,13 +60,13 @@ describe('project team access controls', () => {
     expect(panel()).toContain('Maximum five people');
   });
 
-  it('routes invite links to a dedicated password setup screen and opens the invited project after acceptance', () => {
-    const source = api();
+  it('routes invite links to the configured preview password setup screen and opens the invited project after acceptance', () => {
+    const edge = readFileSync(resolve(process.cwd(), 'supabase/functions/project-team-admin/index.ts'), 'utf8');
     const app = readFileSync(resolve(process.cwd(), 'App.tsx'), 'utf8');
     const client = readFileSync(resolve(process.cwd(), 'client.ts'), 'utf8');
     const landing = readFileSync(resolve(process.cwd(), 'LandingPage.tsx'), 'utf8');
-    expect(source).toContain("new URL('/?auth=invite', appUrl)");
-    expect(source).toContain('redirectTo: inviteRedirect');
+    expect(edge).toContain('new URL("/?auth=invite", invitationPortalUrl)');
+    expect(edge).toContain('redirectTo,');
     expect(app).toContain("query.get('auth') === 'invite'");
     expect(app).toContain("fragment.get('type') === 'invite'");
     expect(app).toContain('await auth.setPassword(authPassword)');
