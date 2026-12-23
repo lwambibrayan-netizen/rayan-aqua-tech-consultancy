@@ -645,24 +645,24 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
     Number.isFinite(initialData?.calibratedMetresPerUnit) && initialData.calibratedMetresPerUnit > 0
       ? initialData.calibratedMetresPerUnit : null
   );
-  const [snapEnabled, setSnapEnabled] = useState(true);
-  const [gridVisible, setGridVisible] = useState(true);
+  const [snapEnabled, setSnapEnabled] = useState(initialData?.cadPreferences?.snapEnabled ?? true);
+  const [gridVisible, setGridVisible] = useState(initialData?.cadPreferences?.gridVisible ?? true);
   const gridVisibleRef = useRef(gridVisible);
   const calibratedMetresPerUnitRef = useRef(calibratedMetresPerUnit);
   gridVisibleRef.current = gridVisible;
   calibratedMetresPerUnitRef.current = calibratedMetresPerUnit;
-  const [annotationsVisible, setAnnotationsVisible] = useState(true);
-  const [showLineweights, setShowLineweights] = useState(true);
-  const [snapModes, setSnapModes] = useState<Record<string, boolean>>(() => Object.fromEntries(RUNNING_SNAP_MODES.map(kind => [kind, true])));
+  const [annotationsVisible, setAnnotationsVisible] = useState(initialData?.cadPreferences?.annotationsVisible ?? true);
+  const [showLineweights, setShowLineweights] = useState(initialData?.cadPreferences?.showLineweights ?? true);
+  const [snapModes, setSnapModes] = useState<Record<string, boolean>>(() => ({ ...Object.fromEntries(RUNNING_SNAP_MODES.map(kind => [kind, true])), ...(initialData?.cadPreferences?.snapModes || {}) }));
   const [snapCycleIndex, setSnapCycleIndex] = useState(0);
   const snapCursorRef = useRef<Point2D | null>(null);
-  const [orthoEnabled, setOrthoEnabled] = useState(false);
-  const [polarEnabled, setPolarEnabled] = useState(false);
-  const [polarIncrement, setPolarIncrement] = useState(15);
-  const [gridSnapEnabled, setGridSnapEnabled] = useState(false);
-  const [isometricEnabled, setIsometricEnabled] = useState(false);
-  const [isoplane, setIsoplane] = useState<IsoPlane>('TOP');
-  const [gridSize, setGridSize] = useState(10);
+  const [orthoEnabled, setOrthoEnabled] = useState(initialData?.cadPreferences?.orthoEnabled ?? false);
+  const [polarEnabled, setPolarEnabled] = useState(initialData?.cadPreferences?.polarEnabled ?? false);
+  const [polarIncrement, setPolarIncrement] = useState(initialData?.cadPreferences?.polarIncrement ?? 15);
+  const [gridSnapEnabled, setGridSnapEnabled] = useState(initialData?.cadPreferences?.gridSnapEnabled ?? false);
+  const [isometricEnabled, setIsometricEnabled] = useState(initialData?.cadPreferences?.isometricEnabled ?? false);
+  const [isoplane, setIsoplane] = useState<IsoPlane>(initialData?.cadPreferences?.isoplane || 'TOP');
+  const [gridSize, setGridSize] = useState(initialData?.cadPreferences?.gridSize ?? 10);
   const [snapMarker, setSnapMarker] = useState<SnapPoint | null>(null);
   const [selectedShapeId, setSelectedShapeId] = useState('');
   const [selectedShapeIds, setSelectedShapeIds] = useState<string[]>([]);
@@ -1065,6 +1065,19 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
     setCadTables(initialData?.cadTables || []);
     setTableStyle(initialData?.tableStyle || {textHeightMm:2.5,borderWeightMm:0.18,headerBold:true});
     setAnnotationStyles(initialData?.annotationStyles || {textHeightMm:2.5,leaderTextHeightMm:2.5,leaderArrowSizeMm:2.5});
+    const preferences = initialData?.cadPreferences || {};
+    setSnapEnabled(preferences.snapEnabled ?? true);
+    setGridVisible(preferences.gridVisible ?? true);
+    setAnnotationsVisible(preferences.annotationsVisible ?? true);
+    setShowLineweights(preferences.showLineweights ?? true);
+    setSnapModes({ ...Object.fromEntries(RUNNING_SNAP_MODES.map(kind => [kind, true])), ...(preferences.snapModes || {}) });
+    setOrthoEnabled(preferences.orthoEnabled ?? false);
+    setPolarEnabled(preferences.polarEnabled ?? false);
+    setPolarIncrement(preferences.polarIncrement ?? 15);
+    setGridSnapEnabled(preferences.gridSnapEnabled ?? false);
+    setIsometricEnabled(preferences.isometricEnabled ?? false);
+    setIsoplane(preferences.isoplane || 'TOP');
+    setGridSize(preferences.gridSize ?? 10);
     setPdfUnderlay(initialData?.pdfUnderlay || null);
     setEngineeringAudit(null);
     setDimensionStyle(initialData?.drafting?.dimensionStyle || DIMENSION_STYLES.ISO);
@@ -2065,6 +2078,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         drafting: { ...drafting, dimensionStyle },
         blockDefinitions:blockInterop.definitions, blockInstances:blockInterop.instances, layerStates, cadTables, tableStyle, annotationStyles, pdfUnderlay,
         paperLayouts,
+        cadPreferences: { snapEnabled, gridVisible, annotationsVisible, showLineweights, snapModes, orthoEnabled, polarEnabled, polarIncrement, gridSnapEnabled, isometricEnabled, isoplane, gridSize },
         units,
         schemaVersion: 1,
         coordinateSystem: calibratedMetresPerUnit ? 'calibrated-local-grid' : 'legacy-unscaled-drawing-units',
