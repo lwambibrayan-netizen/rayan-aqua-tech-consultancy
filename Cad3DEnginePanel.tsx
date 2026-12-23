@@ -2581,12 +2581,12 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
       case 'erase': deleteSelectedShape(); break;
       case 'undo': setHistory(current => undoHistory(current)); setMessage('Undo applied.'); break;
       case 'redo': setHistory(current => redoHistory(current)); setMessage('Redo applied.'); break;
-      case 'pan': setPanMode(value => !value); setMessage(panMode ? 'Pan mode disabled.' : 'Pan mode enabled. Drag the drawing to pan.'); break;
+      case 'pan': setPanMode((value: boolean) => !value); setMessage(panMode ? 'Pan mode disabled.' : 'Pan mode enabled. Drag the drawing to pan.'); break;
       case 'zoom-extents': zoomToDrawingExtents(); break;
-      case 'toggle-osnap': setSnapEnabled(value => !value); setMessage('Object snap toggled.'); break;
-      case 'toggle-grid': setGridSnapEnabled(value => !value); setMessage('Grid snap toggled.'); break;
-      case 'toggle-ortho': setOrthoEnabled(value => !value); setMessage('Ortho toggled.'); break;
-      case 'toggle-polar': setPolarEnabled(value => !value); setMessage('Polar tracking toggled.'); break;
+      case 'toggle-osnap': setSnapEnabled((value: boolean) => !value); setMessage('Object snap toggled.'); break;
+      case 'toggle-grid': setGridSnapEnabled((value: boolean) => !value); setMessage('Grid snap toggled.'); break;
+      case 'toggle-ortho': setOrthoEnabled((value: boolean) => !value); setMessage('Ortho toggled.'); break;
+      case 'toggle-polar': setPolarEnabled((value: boolean) => !value); setMessage('Polar tracking toggled.'); break;
       case 'dimension': {
         const inquiry=toolLabel.trim().toLowerCase();
         if(inquiry==='dimension style'){setRibbonTab('Annotate');setMessage('Dimension Style settings are available in Annotate. New dimensions use the active ISO/BS/ANSI style and precision.');break;}
