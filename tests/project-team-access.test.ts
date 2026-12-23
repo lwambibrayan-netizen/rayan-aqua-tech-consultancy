@@ -111,8 +111,8 @@ describe('project team access controls', () => {
 
 describe('invitation activation isolation migration', () => {
   it('keeps pending invitees out of project data until activation and keeps RLS helpers private', () => {
-    const migration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261223140000_require_invitation_activation.sql'), 'utf8');
-    const privateHelpers = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261223141000_move_project_rls_helpers_private.sql'), 'utf8');
+    const migration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261223090023_require_invitation_activation.sql'), 'utf8');
+    const privateHelpers = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261223090101_move_project_rls_helpers_private.sql'), 'utf8');
     expect(migration).toContain("pm.status = 'active'");
     expect(migration).toContain("status = 'invited'");
     expect(migration).toContain('user_id = (select auth.uid())');
