@@ -306,9 +306,10 @@ jobs:
 
           # Failure-inject the 120-second startup watchdog using a one-second test timeout.
           $previousRoot = "$installed.previous"
-          if (Test-Path $previousRoot) { Remove-Item $previousRoot -Recurse -Force }
-          New-Item -ItemType Directory -Path $previousRoot -Force | Out-Null
-          Copy-Item (Join-Path $installed "rayanaqua-desktop.exe") (Join-Path $previousRoot "rayanaqua-desktop.exe")
+          if (-not (Test-Path (Join-Path $previousRoot "rayanaqua-desktop.exe")) -or
+              -not (Test-Path (Join-Path $previousRoot "gis-runtime/worker.py"))) {
+            throw "The update installer did not retain a complete previous application for watchdog rollback."
+          }
           Set-Content -Path (Join-Path $previousRoot "watchdog-previous-version.txt") -Value "previous"
           Set-Content -Path (Join-Path $dataRoot "update-pending.json") -Value '{"version":"smoke-test"}'
           & (Join-Path $env:GITHUB_WORKSPACE "artifacts/RayanAqua-Windows-x64/watch-update.ps1") -InstallRoot $installed -PreviousRoot $previousRoot -DataRoot $dataRoot -TimeoutSeconds 1 -SkipRelaunch
