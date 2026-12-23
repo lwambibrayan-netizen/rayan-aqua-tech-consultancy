@@ -69,14 +69,14 @@ $$;
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000004',true);
-do $
+do $$
 begin
   if private.project_access_role('20000000-0000-4000-8000-000000000001') is not null then
     raise exception 'Pending invitation must not grant project access before activation';
   end if;
 end;
-$;
-do $
+$$;
+do $$
 declare member_rows integer; project_rows integer;
 begin
   select count(*) into member_rows from public.project_members
@@ -87,7 +87,7 @@ begin
   if member_rows <> 1 then raise exception 'Pending invitee must see only their own invitation row'; end if;
   if project_rows <> 0 then raise exception 'Pending invitee must not read project data before activation'; end if;
 end;
-$;
+$$;
 
 reset role;
 set local role authenticated;
