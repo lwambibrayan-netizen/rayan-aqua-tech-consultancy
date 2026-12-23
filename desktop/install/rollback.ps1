@@ -1,3 +1,4 @@
+param([switch]$SkipRelaunch)
 $ErrorActionPreference = "Stop"
 $installRoot = Join-Path $env:LOCALAPPDATA "Programs\RayanAqua Tool"
 $previousRoot = "$installRoot.previous"
@@ -26,4 +27,4 @@ try {
 }
 Remove-Item (Join-Path $env:LOCALAPPDATA "RayanAqua\update-pending.json") -Force -ErrorAction SilentlyContinue
 Write-Host "The previous RayanAqua Tool version has been restored. Your local project and GIS data were not changed."
-Start-Process (Join-Path $installRoot "rayanaqua-desktop.exe")
+if (-not $SkipRelaunch) { Start-Process (Join-Path $installRoot "rayanaqua-desktop.exe") }
