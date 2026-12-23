@@ -16,7 +16,7 @@ use tauri::{AppHandle, Manager, State};
 #[derive(serde::Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 struct UpdateChunk {
-    chunks: Vec<UpdateChunk>,
+    url: String,
     sha256: String,
     size: u64,
 }
@@ -367,7 +367,7 @@ fn find_update_package_root(root: &Path) -> Option<std::path::PathBuf> {
 #[tauri::command]
 async fn download_and_install_update(
     app: AppHandle,
-    url: String,
+    chunks: Vec<UpdateChunk>,
     sha256: String,
     size: u64,
     version: String,
