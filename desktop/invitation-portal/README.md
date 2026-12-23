@@ -23,7 +23,7 @@ The portal supports both:
 <a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=invite">Accept invitation</a>
 ```
 
-The invitation API must set `redirectTo` to the deployed Cloudflare Pages URL. Set `INVITATION_PORTAL_URL` in the Vercel **Preview** environment to that URL, then add the URL to the preview Supabase Auth allowed redirect URLs. Do not change the Production environment. Do not enable this redirect until the Pages site is deployed.
+The invitation API runs inside the Supabase Edge Function and reads `INVITATION_PORTAL_URL` from that function's own environment. Set it as a **Supabase Edge Function secret** on the isolated preview project (Dashboard → Edge Functions → Secrets, or the Supabase CLI); a Vercel environment variable is not forwarded into the Edge Function. Point it to the exact deployed Cloudflare Pages preview URL only after that site is live. If the secret is unset, the function falls back to the existing stable Vercel Preview alias, which also supports the password-setup route. Add the chosen exact URL to the preview Supabase Auth allowed redirect URLs. Do not change Production.
 
 ## Invitee flow
 1. Invitee opens the one-time invitation link.
