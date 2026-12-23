@@ -34,7 +34,7 @@ $$;
 
 do $$
 begin
-  if public.project_access_role('20000000-0000-4000-8000-000000000001') is not null then
+  if private.project_access_role('20000000-0000-4000-8000-000000000001') is not null then
     raise exception 'Unauthenticated role lookup should not grant access';
   end if;
 end;
@@ -44,10 +44,10 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
 do $$
 begin
-  if public.project_access_role('20000000-0000-4000-8000-000000000001') <> 'viewer' then
+  if private.project_access_role('20000000-0000-4000-8000-000000000001') <> 'viewer' then
     raise exception 'Viewer membership was not resolved';
   end if;
-  if public.project_can_edit('20000000-0000-4000-8000-000000000001') then
+  if private.project_can_edit('20000000-0000-4000-8000-000000000001') then
     raise exception 'Viewer unexpectedly has edit permission';
   end if;
 end;
@@ -65,12 +65,28 @@ begin
 end;
 $$;
 
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000004',true);
+do $
+begin
+  if private.project_access_role('20000000-0000-4000-8000-000000000001') is not null then
+    raise exception 'Pending invitation must not grant project access before activation';
+  end if;
+end;
+$;
+select count(*) from public.project_members
+where project_id='20000000-0000-4000-8000-000000000001'
+  and user_id='10000000-0000-4000-8000-000000000004';
+select count(*) from public.projects where id='20000000-0000-4000-8000-000000000001';
+
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000008',true);
 do $$
 begin
-  if public.project_owner_user_id('20000000-0000-4000-8000-000000000001') is not null then
+  if private.project_owner_user_id('20000000-0000-4000-8000-000000000001') is not null then
     raise exception 'An unrelated authenticated user must not receive the project owner identity';
   end if;
 end;
@@ -81,10 +97,10 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
 do $$
 begin
-  if public.project_access_role('20000000-0000-4000-8000-000000000001') <> 'editor' then
+  if private.project_access_role('20000000-0000-4000-8000-000000000001') <> 'editor' then
     raise exception 'Editor membership was not resolved';
   end if;
-  if not public.project_can_edit('20000000-0000-4000-8000-000000000001') then
+  if not private.project_can_edit('20000000-0000-4000-8000-000000000001') then
     raise exception 'Editor did not receive edit permission';
   end if;
 end;
@@ -94,10 +110,10 @@ values ('10000000-0000-4000-8000-000000000003','20000000-0000-4000-8000-00000000
 
 do $$
 begin
-  if has_function_privilege('anon', 'public.project_access_role(uuid)', 'EXECUTE') then
+  if has_function_privilege('anon', 'private.project_access_role(uuid)', 'EXECUTE') then
     raise exception 'Anonymous users must not execute project access helpers';
   end if;
-  if has_function_privilege('anon', 'public.project_owner_user_id(uuid)', 'EXECUTE') then
+  if has_function_privilege('anon', 'private.project_owner_user_id(uuid)', 'EXECUTE') then
     raise exception 'Anonymous users must not query project owner identities';
   end if;
   if has_function_privilege('anon', 'public.store_gis_draft_chunk(uuid, uuid, integer, integer, bigint, text)', 'EXECUTE') then
@@ -119,7 +135,7 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
 do $$
 begin
-  if public.project_owner_user_id('20000000-0000-4000-8000-000000000001') is not null then
+  if private.project_owner_user_id('20000000-0000-4000-8000-000000000001') is not null then
     raise exception 'Viewer must not receive the project owner identity';
   end if;
 end;
@@ -130,7 +146,7 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
 do $$
 begin
-  if public.project_owner_user_id('20000000-0000-4000-8000-000000000001') <> '10000000-0000-4000-8000-000000000001'::uuid then
+  if private.project_owner_user_id('20000000-0000-4000-8000-000000000001') <> '10000000-0000-4000-8000-000000000001'::uuid then
     raise exception 'Project editor must be able to validate the owner identity for permitted project updates';
   end if;
 end;
