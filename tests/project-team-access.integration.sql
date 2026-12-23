@@ -136,8 +136,14 @@ begin
   if not has_function_privilege('authenticated', 'public.store_gis_draft_chunk(uuid, uuid, integer, integer, bigint, text)', 'EXECUTE') then
     raise exception 'Authenticated project editors must retain GIS chunk upload access';
   end if;
+  if (select prosecdef from pg_proc where oid='public.store_gis_draft_chunk(uuid,uuid,integer,integer,bigint,text)'::regprocedure) then
+    raise exception 'GIS chunk upload RPC must execute under caller RLS';
+  end if;
+  if (select prosecdef from pg_proc where oid='public.complete_gis_draft_revision(uuid,uuid,integer,bigint,text)'::regprocedure) then
+    raise exception 'GIS chunk completion RPC must execute under caller RLS';
+  end if;
 end;
-$$;
+$;
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
