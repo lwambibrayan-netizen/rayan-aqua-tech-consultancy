@@ -2844,7 +2844,7 @@ test('public website automatically prefers the approved stable desktop manifest 
   const download = page.getByRole('link', { name: /Download for Windows/ });
   await expect(download).toHaveAttribute('href', stableUrl);
   await expect(page.getByText('Approved stable release')).toBeVisible();
-  await expect(page.getByText('1.0.0', { exact: true })).toBeVisible();
+  await expect(page.getByText('Version 1.0.0', { exact: true })).toBeVisible();
 });
 
 
