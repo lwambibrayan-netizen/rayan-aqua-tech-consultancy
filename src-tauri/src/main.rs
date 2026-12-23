@@ -13,6 +13,14 @@ use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{AppHandle, Manager, State};
 
+#[derive(serde::Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct UpdateChunk {
+    chunks: Vec<UpdateChunk>,
+    sha256: String,
+    size: u64,
+}
+
 struct GisWorkerProcess {
     child: Child,
     port: u16,
@@ -372,7 +380,7 @@ async fn download_and_install_update(
     if manifest.get("available").and_then(|value| value.as_bool()) != Some(true)
         || manifest.get("productId").and_then(|value| value.as_str()) != Some("com.rayanaqua.desktop")
         || manifest.get("platform").and_then(|value| value.as_str()) != Some("windows-x64")
-        || manifest.get("artifactUrl").and_then(|value| value.as_str()) != Some(url.as_str())
+        || manifest.get("artifactChunks").and_then(|value| serde_json::from_value::<Vec<UpdateChunk>>(value.clone()).ok()).map(|items| items.len()) != Some(chunks.len())
         || manifest.get("sha256").and_then(|value| value.as_str()).map(|value| value.to_lowercase()) != Some(sha256.to_lowercase())
         || manifest.get("size").and_then(|value| value.as_u64()) != Some(size)
         || manifest.get("version").and_then(|value| value.as_str()) != Some(version.as_str())
@@ -382,13 +390,32 @@ async fn download_and_install_update(
     {
         return Err("The requested update details do not match the release manifest.".to_string());
     }
-    if !url.starts_with("https://github.com/lwambibrayan-netizen/rayan-aqua-tech-consultancy/releases/download/") {
-        return Err("Desktop updates must be downloaded from the official RayanAqua GitHub Releases repository.".to_string());
+    if chunks.len() < 2 || chunks.len() > 32 {
+        return Err("The update must contain between 2 and 32 verified package chunks.".to_string());
+    }
+    let manifest_chunks = manifest.get("artifactChunks").and_then(|value| value.as_array())
+        .ok_or_else(|| "The signed manifest has no package chunks.".to_string())?;
+    if manifest_chunks.len() != chunks.len() {
+        return Err("The package chunk list does not match the signed manifest.".to_string());
+    }
+    for (index, chunk) in chunks.iter().enumerate() {
+        let signed = &manifest_chunks[index];
+        if !chunk.url.starts_with("https://github.com/lwambibrayan-netizen/rayan-aqua-tech-consultancy/releases/download/")
+            || signed.get("url").and_then(|v| v.as_str()) != Some(chunk.url.as_str())
+            || signed.get("sha256").and_then(|v| v.as_str()).map(|v| v.to_lowercase()) != Some(chunk.sha256.to_lowercase())
+            || signed.get("size").and_then(|v| v.as_u64()) != Some(chunk.size)
+            || chunk.size == 0 || chunk.size > 1_000_000_000
+            || chunk.sha256.len() != 64 || !chunk.sha256.chars().all(|v| v.is_ascii_hexdigit()) {
+            return Err(format!("Update chunk {} does not match its signed manifest entry.", index + 1));
+        }
+    }
+    if chunks.iter().map(|chunk| chunk.size).sum::<u64>() != size || size > 8_000_000_000 {
+        return Err("The signed update chunk sizes do not match the full package size.".to_string());
     }
     if sha256.len() != 64 || !sha256.chars().all(|character| character.is_ascii_hexdigit()) {
         return Err("The update manifest contains an invalid SHA-256 checksum.".to_string());
     }
-    if size == 0 || size > 2_000_000_000 {
+    if size == 0 || size > 8_000_000_000 {
         return Err("The update package size is outside the supported range.".to_string());
     }
     if version.split('.').count() != 3 || !version.split('.').all(|part| part.parse::<u64>().is_ok()) {
@@ -403,42 +430,44 @@ async fn download_and_install_update(
 
     let client = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::limited(5))
-        .timeout(Duration::from_secs(900))
+        .timeout(Duration::from_secs(1800))
         .build()
         .map_err(|error| error.to_string())?;
-    let mut response = client.get(&url).send().await
-        .map_err(|error| format!("Could not download the RayanAqua update: {error}"))?;
-    if !response.status().is_success() {
-        return Err(format!("The update server returned HTTP {}.", response.status()));
-    }
-    if let Some(content_length) = response.content_length() {
-        if content_length != size {
-            return Err("The update package size does not match the release manifest.".to_string());
-        }
-    }
-
     let staging = std::env::temp_dir().join(format!("rayanaqua-update-{}", uuid::Uuid::new_v4()));
     fs::create_dir_all(&staging).map_err(|error| error.to_string())?;
     let archive_path = staging.join("package.zip");
     let mut archive_file = File::create(&archive_path).map_err(|error| error.to_string())?;
-    let mut hasher = Sha256::new();
+    let mut full_hasher = Sha256::new();
     let mut downloaded = 0_u64;
-    while let Some(chunk) = response.chunk().await.map_err(|error| error.to_string())? {
-        downloaded += chunk.len() as u64;
-        if downloaded > size || downloaded > 2_000_000_000 {
-            return Err("The downloaded update exceeded its declared size.".to_string());
+    for (index, chunk) in chunks.iter().enumerate() {
+        let mut response = client.get(&chunk.url).send().await
+            .map_err(|error| format!("Could not download update chunk {}: {error}", index + 1))?;
+        if !response.status().is_success() {
+            return Err(format!("Update chunk {} returned HTTP {}.", index + 1, response.status()));
         }
-        hasher.update(&chunk);
-        archive_file.write_all(&chunk).map_err(|error| error.to_string())?;
+        if response.content_length().is_some_and(|length| length != chunk.size) {
+            return Err(format!("Update chunk {} has an unexpected content length.", index + 1));
+        }
+        let mut chunk_hasher = Sha256::new();
+        let mut chunk_size = 0_u64;
+        while let Some(bytes) = response.chunk().await.map_err(|error| error.to_string())? {
+            chunk_size += bytes.len() as u64;
+            downloaded += bytes.len() as u64;
+            if chunk_size > chunk.size || downloaded > size {
+                return Err("The downloaded update exceeded its signed size.".to_string());
+            }
+            chunk_hasher.update(&bytes);
+            full_hasher.update(&bytes);
+            archive_file.write_all(&bytes).map_err(|error| error.to_string())?;
+        }
+        if chunk_size != chunk.size || format!("{:x}", chunk_hasher.finalize()).to_lowercase() != chunk.sha256.to_lowercase() {
+            return Err(format!("Update chunk {} failed its size or SHA-256 verification.", index + 1));
+        }
     }
     archive_file.sync_all().map_err(|error| error.to_string())?;
     drop(archive_file);
-    if downloaded != size {
-        return Err("The downloaded update is incomplete.".to_string());
-    }
-    let actual_hash = format!("{:x}", hasher.finalize());
-    if actual_hash.to_lowercase() != sha256.to_lowercase() {
-        return Err("The update checksum did not match. The package was rejected.".to_string());
+    if downloaded != size || format!("{:x}", full_hasher.finalize()).to_lowercase() != sha256.to_lowercase() {
+        return Err("The assembled update package failed its full size or SHA-256 verification.".to_string());
     }
 
     let extraction = staging.join("extracted");
