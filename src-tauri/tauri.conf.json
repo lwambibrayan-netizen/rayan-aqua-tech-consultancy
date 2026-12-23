@@ -28,12 +28,18 @@
     "withGlobalTauri": true
   },
   "bundle": {
-    "active": false,
+    "active": true,
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.ico"
+    ],
+    "targets": [
+      "msi"
+    ],
+    "resources": [
+      "resources/gis-runtime/**"
     ]
   }
 }
