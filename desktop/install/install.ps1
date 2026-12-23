@@ -130,9 +130,11 @@ if ($hadPreviousInstall) {
   $watcherPath = Join-Path $scriptsRoot "watch-update.ps1"
   Copy-Item (Join-Path $packageRoot "watch-update.ps1") $watcherPath -Force
   $markerPath = Join-Path $dataRoot "update-pending.json"
-  $metadata = Get-Content (Join-Path $packageRoot "build-metadata.json") -Raw | ConvertFrom-Json
-  @{ version = $metadata.version; commitSha = $metadata.commitSha; startedAt = (Get-Date).ToUniversalTime().ToString("o") } |
-    ConvertTo-Json -Compress | Set-Content -Path $markerPath -Encoding UTF8
+  if (-not $SkipWatchdog) {
+    $metadata = Get-Content (Join-Path $packageRoot "build-metadata.json") -Raw | ConvertFrom-Json
+    @{ version = $metadata.version; commitSha = $metadata.commitSha; startedAt = (Get-Date).ToUniversalTime().ToString("o") } |
+      ConvertTo-Json -Compress | Set-Content -Path $markerPath -Encoding UTF8
+  }
   $watchArgs = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -InstallRoot "{1}" -PreviousRoot "{2}" -DataRoot "{3}" -TimeoutSeconds 120' -f $watcherPath, $installRoot, $previousRoot, $dataRoot
   try {
     if (-not $SkipWatchdog) {
@@ -142,7 +144,7 @@ if ($hadPreviousInstall) {
       Start-Process (Join-Path $installRoot "rayanaqua-desktop.exe")
     }
   } catch {
-    Remove-Item $markerPath -Force -ErrorAction SilentlyContinue
+    if (-not $SkipWatchdog) { Remove-Item $markerPath -Force -ErrorAction SilentlyContinue }
     $running = Get-Process -Name "rayanaqua-desktop" -ErrorAction SilentlyContinue
     if ($running) { $running | Stop-Process -Force -ErrorAction SilentlyContinue }
     $failedRoot = "$installRoot.failed-launch"
