@@ -195,6 +195,30 @@ jobs:
           RAYANAQUA_UPDATE_PUBLIC_KEY: ${{ vars.RAYANAQUA_UPDATE_PUBLIC_KEY }}
         run: npm run desktop:build
 
+      - name: Authenticode-sign MSI when release certificate is configured
+        shell: pwsh
+        env:
+          WINDOWS_SIGNING_CERTIFICATE: ${{ secrets.RAYANAQUA_WINDOWS_SIGNING_CERTIFICATE }}
+          WINDOWS_SIGNING_CERTIFICATE_PASSWORD: ${{ secrets.RAYANAQUA_WINDOWS_SIGNING_CERTIFICATE_PASSWORD }}
+        run: |
+          $msi = Get-ChildItem "src-tauri/target/release/bundle/msi" -Filter "*.msi" -File | Select-Object -First 1
+          if (-not $msi) { throw "Tauri did not produce the expected Windows MSI installer." }
+          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERTIFICATE) -or
+              [string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERTIFICATE_PASSWORD)) {
+            Write-Warning "No Windows Authenticode certificate is configured. MSI will be retained as an unsigned PREVIEW artifact and must not be distributed as a signed installer."
+            "MSI_AUTHENTICODE_SIGNED=false" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          } else {
+            $pfxPath = Join-Path $env:RUNNER_TEMP "rayanaqua-signing.pfx"
+            [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:WINDOWS_SIGNING_CERTIFICATE))
+            $signtool = (Get-Command signtool.exe -ErrorAction Stop).Source
+            & $signtool sign /fd SHA256 /td SHA256 /tr "http://timestamp.digicert.com" /f $pfxPath /p $env:WINDOWS_SIGNING_CERTIFICATE_PASSWORD $msi.FullName
+            if ($LASTEXITCODE -ne 0) { throw "Authenticode signing of the MSI failed." }
+            $signature = Get-AuthenticodeSignature $msi.FullName
+            if ($signature.Status -ne "Valid") { throw "The MSI Authenticode signature did not verify: $($signature.Status)" }
+            "MSI_AUTHENTICODE_SIGNED=true" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            Remove-Item $pfxPath -Force
+          }
+
       - name: Download and verify offline WebView2 runtime installer
         shell: pwsh
         run: |
@@ -340,10 +364,28 @@ jobs:
           }
           Write-Host "Clean-profile install, actual installer upgrade, PyQGIS health, GIS backup, automatic watchdog rollback and manual rollback all passed."
 
-      - name: Upload complete offline Windows package
+      - name: Collect MSI installer and release metadata
+        shell: pwsh
+        run: |
+          $msi = Get-ChildItem "src-tauri/target/release/bundle/msi" -Filter "*.msi" -File | Select-Object -First 1
+          if (-not $msi) { throw "The Windows MSI installer is missing." }
+          Copy-Item $msi.FullName "artifacts/RayanAqua-Tool-Windows-x64.msi" -Force
+          $releaseInfo = @{
+            version = $env:VITE_DESKTOP_VERSION
+            commitSha = $env:GITHUB_SHA
+            channel = $env:VITE_DESKTOP_UPDATE_CHANNEL
+            msiAuthenticodeSigned = ($env:MSI_AUTHENTICODE_SIGNED -eq "true")
+            previewBackendConfigured = ($env:PREVIEW_BACKEND_CONFIGURED -eq "true")
+          }
+          $releaseInfo | ConvertTo-Json | Set-Content "artifacts/release-metadata.json" -Encoding UTF8
+
+      - name: Upload complete offline Windows package and MSI installer
         uses: actions/upload-artifact@v4
         with:
-          name: rayanaqua-windows-x64-offline-package
-          path: artifacts/RayanAqua-Windows-x64.zip
+          name: rayanaqua-windows-x64-offline-release
+          path: |
+            artifacts/RayanAqua-Windows-x64.zip
+            artifacts/RayanAqua-Tool-Windows-x64.msi
+            artifacts/release-metadata.json
           if-no-files-found: error
           retention-days: 90
