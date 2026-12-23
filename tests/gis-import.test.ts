@@ -108,6 +108,22 @@ describe('GIS file import parsing', () => {
     await expect(parseGisImportFile(file)).rejects.toThrow(/invalid coordinates for EPSG:4326/);
   });
 
+  it('expands GeoJSON multi-geometries and geometry collections into editable features', async () => {
+    const file = new File([JSON.stringify({
+      type: 'FeatureCollection',
+      features: [
+        { type: 'Feature', id: 'multi-line', properties: { name: 'Twin mains', category: 'Pipeline' }, geometry: { type: 'MultiLineString', coordinates: [[[38.5,-3.2],[38.51,-3.2]],[[38.52,-3.2],[38.53,-3.2]]] } },
+        { type: 'Feature', id: 'collection', properties: { name: 'Survey assets' }, geometry: { type: 'GeometryCollection', geometries: [{ type: 'Point', coordinates: [38.6,-3.3] }, { type: 'MultiPoint', coordinates: [[38.61,-3.3],[38.62,-3.3]] }] } }
+      ]
+    })], 'multi.geojson', { type: 'application/geo+json' });
+    const rows = await parseGisImportFile(file);
+    expect(rows).toHaveLength(5);
+    expect(rows.map(row => row.geometry.type)).toEqual(['LineString','LineString','Point','Point','Point']);
+    expect(rows[0].id).toBe('multi-line:part:1');
+    expect(rows[1].properties).toMatchObject({ __sourceFeatureId: 'multi-line', __geometryPart: 2 });
+    expect(rows[4].geometry.coordinates).toEqual([38.62,-3.3]);
+  });
+
   it('reports unsupported formats clearly', async () => {
     const file = new File(['anything'], 'survey.xlsx');
     await expect(parseGisImportFile(file)).rejects.toThrow(/Supported formats: CSV, KML, KMZ and GeoJSON/);
