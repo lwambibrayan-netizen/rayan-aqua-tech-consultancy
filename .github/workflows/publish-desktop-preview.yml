@@ -179,6 +179,7 @@ jobs:
           RAYANAQUA_UPDATE_PRIVATE_KEY: ${{ secrets.RAYANAQUA_UPDATE_PRIVATE_KEY }}
           RAYANAQUA_UPDATE_PUBLIC_KEY: ${{ vars.RAYANAQUA_UPDATE_PUBLIC_KEY }}
           RAYANAQUA_UPDATE_KEY_ID: ${{ vars.RAYANAQUA_UPDATE_KEY_ID }}
+          GH_TOKEN: ${{ secrets.RAYANAQUA_RELEASE_TOKEN }}
         run: |
           if ([string]::IsNullOrWhiteSpace($env:GH_TOKEN)) { throw "Configure the RAYANAQUA_RELEASE_TOKEN Actions secret with repository Contents: Read and write access before publishing GitHub Release assets." }
           $env:RELEASE_NOTES = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:RELEASE_NOTES_B64))
