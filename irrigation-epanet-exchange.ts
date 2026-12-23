@@ -27,6 +27,9 @@ function makeDailyPattern(zone:IrrigationZoneDemand,id:string):HydraulicDemandPa
  return {id,factors};
 }
 function patternRows(pattern:HydraulicDemandPattern){const rows:string[]=[];for(let i=0;i<pattern.factors.length;i+=12)rows.push(pattern.id+' '+pattern.factors.slice(i,i+12).join(' '));return rows;}
+function greatestCommonDivisor(a:number,b:number):number{while(b){const next=a%b;a=b;b=next;}return a;}
+function expandPatternValues(values:number[],repeat:number):number[]{return values.flatMap(value=>Array.from({length:repeat},()=>value));}
+function expandPatternText(value:string,repeat:number):string{const factors=value.split(/[\\s,]+/).filter(Boolean).map(Number);if(!factors.length||factors.some(v=>!Number.isFinite(v)||v<0))throw new Error('An existing EPANET demand pattern contains invalid multipliers and cannot be safely resampled.');return expandPatternValues(factors,repeat).join(' ');}
 export function buildHydraulicDemandExchange(zones:IrrigationZoneDemand[],mapping:Record<string,string>,peakFactor=1):HydraulicDemandExchange{
  if(!Array.isArray(zones))throw new Error('Irrigation zones must be supplied as an array.');
  if(!Number.isFinite(peakFactor)||peakFactor<1)throw new RangeError('Irrigation peak factor must be at least 1.');
@@ -57,7 +60,7 @@ export function buildHydraulicDemandExchange(zones:IrrigationZoneDemand[],mappin
  if(patterns.length)warnings.push('Scheduled zone runtimes are represented as five-minute EPANET demand patterns. Set the EPANET simulation duration to at least 24 hours to assess a complete irrigation day.');
  return {schemaVersion:1,source:'AquaIrrigation',target:'AquaEPANET',units:'L/s',demands,patterns,patternStepMinutes:IRRIGATION_PATTERN_STEP_MINUTES,unmappedZoneIds:unmapped,warnings};
 }
-export function applyHydraulicDemandExchange<T extends {nodes:Array<{id:string;kind:string;demand:number;demandCategories?:Array<{baseDemandLps:number;category?:string;patternId?:string}>}>;settings?:{patternStep?:number;patternStart?:number};inpExtras?:Record<string,string[]>}>(network:T,exchange:HydraulicDemandExchange):T{
+export function applyHydraulicDemandExchange<T extends {nodes:Array<{id:string;kind:string;demand:number;demandPattern?:string;demandCategories?:Array<{baseDemandLps:number;category?:string;patternId?:string}>}>;settings?:{patternStep?:number;patternStart?:number;demandPattern?:string};inpExtras?:Record<string,string[]>}>(network:T,exchange:HydraulicDemandExchange):T{
  if(!network||!Array.isArray(network.nodes))throw new Error('A valid EPANET network with a node list is required.');
  if(!exchange||exchange.source!=='AquaIrrigation'||exchange.target!=='AquaEPANET'||!Array.isArray(exchange.demands))throw new Error('A valid AquaIrrigation demand exchange is required.');
  if(exchange.demands.some(d=>d.flowCapacityPass===false))throw new Error('One or more irrigation zone demands exceed their design-flow capacity; correct the valve runtime before applying the EPANET exchange.');
@@ -84,15 +87,28 @@ export function applyHydraulicDemandExchange<T extends {nodes:Array<{id:string;k
   node.demandCategories=categories;
  }
  if(missing.length)throw new Error('Mapped EPANET junction(s) not found: '+missing.join(', '));
- const generatedIds=new Set(exchange.patterns.map(p=>p.id));
- const currentRows=copy.inpExtras?.PATTERNS||[];
- const preservedRows=currentRows.filter(line=>!generatedIds.has(line.trim().split(/\s+/)[0]||''));
- const generatedRows=exchange.patterns.flatMap(pattern=>{
-  if(!/^[A-Za-z0-9_.-]{1,31}$/.test(pattern.id)||!Array.isArray(pattern.factors)||pattern.factors.length!==1440/IRRIGATION_PATTERN_STEP_MINUTES||pattern.factors.some(v=>!Number.isFinite(v)||v<0))throw new Error('AquaIrrigation supplied an invalid EPANET demand pattern.');
-  return patternRows(pattern);
- });
- copy.inpExtras={...(copy.inpExtras||{}),...(generatedRows.length?{PATTERNS:[...preservedRows,...generatedRows]}:{})};
- if(exchange.patterns.length&&copy.settings){copy.settings={...copy.settings,patternStep:exchange.patternStepMinutes/60,patternStart:0};}
+ const exchangePatterns=Array.isArray(exchange.patterns)?exchange.patterns:[];
+ if(exchangePatterns.length){
+  if(!copy.settings)throw new Error('AquaNet hydraulic settings are required to apply scheduled irrigation patterns.');
+  if((copy.settings.patternStart??0)>1e-9)throw new Error('Set AquaNet Pattern Start to 00:00 before applying clock-based irrigation schedules. Existing pattern-start settings have not been changed.');
+  const exchangeStepSeconds=Math.round(exchange.patternStepMinutes*60),oldStepHours=copy.settings.patternStep??1,oldStepSeconds=Math.round(oldStepHours*3600);
+  if(!Number.isFinite(exchangeStepSeconds)||exchangeStepSeconds<=0||Math.abs(exchangeStepSeconds-exchange.patternStepMinutes*60)>1e-6||!Number.isFinite(oldStepSeconds)||oldStepSeconds<=0||Math.abs(oldStepSeconds-oldStepHours*3600)>1e-6)throw new Error('AquaNet pattern timesteps must be positive whole-second intervals before irrigation schedules can be applied.');
+  const commonStepSeconds=greatestCommonDivisor(exchangeStepSeconds,oldStepSeconds),oldRepeat=oldStepSeconds/commonStepSeconds,exchangeRepeat=exchangeStepSeconds/commonStepSeconds;
+  copy.nodes.forEach(node=>{if(node.demandPattern?.trim())node.demandPattern=expandPatternText(node.demandPattern,oldRepeat);});
+  if(copy.settings.demandPattern?.trim())copy.settings.demandPattern=expandPatternText(copy.settings.demandPattern,oldRepeat);
+  const generatedIds=new Set(exchangePatterns.map(pattern=>pattern.id));
+  const currentRows=copy.inpExtras?.PATTERNS||[];
+  const preservedRows=currentRows.filter(line=>!generatedIds.has(line.trim().split(/\s+/)[0]||''));
+  const existingPatternFactors=new Map<string,number[]>();
+  preservedRows.forEach(line=>{const fields=line.trim().split(/\s+/),id=fields.shift()||'',values=fields.map(Number);if(!id||!values.length||values.some(value=>!Number.isFinite(value)||value<0))throw new Error('An existing EPANET pattern is invalid and cannot be safely resampled for irrigation.');existingPatternFactors.set(id,[...(existingPatternFactors.get(id)||[]),...values]);});
+  const resampledExistingRows=[...existingPatternFactors.entries()].flatMap(([id,factors])=>patternRows({id,factors:expandPatternValues(factors,oldRepeat)}));
+  const generatedRows=exchangePatterns.flatMap(pattern=>{
+   if(!/^[A-Za-z0-9_.-]{1,31}$/.test(pattern.id)||!Array.isArray(pattern.factors)||!Number.isFinite(exchange.patternStepMinutes)||exchange.patternStepMinutes<=0||1440%exchange.patternStepMinutes!==0||pattern.factors.length!==1440/exchange.patternStepMinutes||pattern.factors.some(value=>!Number.isFinite(value)||value<0))throw new Error('AquaIrrigation supplied an invalid EPANET demand pattern.');
+   return patternRows({id:pattern.id,factors:expandPatternValues(pattern.factors,exchangeRepeat)});
+  });
+  copy.inpExtras={...(copy.inpExtras||{}),PATTERNS:[...resampledExistingRows,...generatedRows]};
+  copy.settings={...copy.settings,patternStep:commonStepSeconds/3600};
+ }
  return copy;
 }
 
