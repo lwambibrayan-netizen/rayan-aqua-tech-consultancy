@@ -2541,54 +2541,47 @@ button:disabled {
 @media(max-width:680px){.v5-wrap{width:min(100% - 34px,560px)}.v5-nav{min-height:68px}.v5-menu{display:grid;place-items:center}.v5-links{display:none;position:absolute;top:68px;left:0;right:0;padding:17px;background:#0a2e45;border-top:1px solid #ffffff20;align-items:stretch;gap:0}.v5-links.open{display:grid}.v5-links>a{padding:12px 5px}.v5-links .v5-nav-cta{margin-top:7px;justify-content:center}.v5-hero-inner{grid-template-columns:1fr;padding-top:48px;padding-bottom:48px}.v5-hero h1{font-size:43px}.v5-hero-image{height:245px}.v5-section{padding:54px 0}.v5-grid{grid-template-columns:1fr;gap:15px}.v5-card>img{height:210px}.v5-compare{padding:52px 0}.v5-compare-grid{grid-template-columns:1fr}.v5-compare-grid p{min-height:0}.v5-tool-heading{display:grid}.v5-download{width:100%}.v5-contact{padding:54px 0}.v5-contact-grid{grid-template-columns:1fr;gap:28px}.v5-footer-inner{align-items:flex-start;flex-direction:column}.v5-footer-bottom{align-items:flex-start;flex-direction:column}}
 
 /* Exact supplied RayanAqua V5 consultancy website — isolated from the desktop workspace */
-.ra5-site{--ra5-navy:#0a2e45;--ra5-gold:#c9a45c;--ra5-text:#1b2a33;--ra5-muted:#4b5d69;min-height:100vh;background:#fff;color:var(--ra5-text);font:17px/1.65 "Source Sans 3",system-ui,sans-serif}
-.ra5-site *{box-sizing:border-box}.ra5-site [hidden]{display:none!important}
-.ra5-wrap{width:min(1140px,calc(100% - 48px));margin:0 auto}
-.ra5-header{background:var(--ra5-navy);color:#fff}
-.ra5-nav{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:center;padding-block:18px;min-height:70px}
-.ra5-brand{display:inline-flex;align-items:center;gap:10px;margin-right:auto;color:#fff;text-decoration:none;font-size:19px;font-weight:600;white-space:nowrap}
-.ra5-brand-mark{width:32px;height:32px;display:grid;place-items:center;color:var(--ra5-gold)}
+.ra5-site{min-height:100vh;background:#fff;color:#1b2a33;font:17px/1.65 "Source Sans 3",system-ui,sans-serif}
+.ra5-site *{box-sizing:border-box;margin:0}
+.ra5-wrap{max-width:1140px;margin:auto;padding:0 24px}
+.ra5-header{background:#0a2e45}
+.ra5-nav{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:center;padding-block:18px}
+.ra5-brand{margin-right:auto;color:#fff;font-size:1.2rem;font-weight:700}
 .ra5-links{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:center}
-.ra5-links a{color:#dbe7ee;text-decoration:none;border-bottom:2px solid transparent;font-size:16px}
-.ra5-links a:hover,.ra5-links a[aria-current=page]{border-color:var(--ra5-gold);color:#fff}
-.ra5-menu{display:none;background:transparent;border:1px solid #78909e;color:#fff;padding:7px;border-radius:3px}
-.ra5-hero{min-height:480px;display:flex;align-items:center;background-color:var(--ra5-navy);background-position:center;background-size:cover;padding:55px 0}
+.ra5-links a{color:#dbe7ee;text-decoration:none;border-bottom:2px solid transparent}
+.ra5-links a:hover,.ra5-links a[aria-current=page]{border-color:#c9a45c;color:#fff}
+.ra5-site h1,.ra5-site h2,.ra5-site h3{font-family:"Source Serif 4",Georgia,serif;line-height:1.18;color:#0a2e45}
+.ra5-site h1{font-size:clamp(2.2rem,5.5vw,3.8rem)}
+.ra5-site h2{font-size:1.8rem;margin-bottom:14px}
+.ra5-site h3{font-size:1.25rem;margin:18px 20px 6px}
+.ra5-hero{min-height:480px;display:flex;align-items:center;background-color:#0a2e45;background-position:center;background-size:cover}
 .ra5-hero h1,.ra5-hero p{color:#fff}
-.ra5-hero h1,.ra5-section h2,.ra5-item h3,.ra5-download h2,.ra5-login-card h2{font-family:"Source Serif 4",Georgia,serif;line-height:1.18}
-.ra5-hero h1{font-size:clamp(2.2rem,5.5vw,3.8rem);max-width:850px}
-.ra5-hero p{max-width:34em;margin-top:18px;font-size:17px}
-.ra5-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--ra5-gold);color:var(--ra5-navy);padding:13px 26px;border:0;border-radius:2px;font:600 16px "Source Sans 3",sans-serif;text-decoration:none;margin:26px 10px 0 0;cursor:pointer}
+.ra5-hero p{max-width:34em;margin-top:18px}
+.ra5-button{display:inline-flex;align-items:center;justify-content:center;background:#c9a45c;color:#0a2e45;padding:13px 26px;border:0;border-radius:2px;font-weight:600;text-decoration:none;margin:26px 10px 0 0;cursor:pointer}
 .ra5-button:hover{background:#d8b976}
 .ra5-section{padding-block:64px}
-.ra5-section h2,.ra5-download h2{font-size:1.8rem;margin-bottom:14px;color:var(--ra5-navy)}
 .ra5-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:28px;margin-top:30px}
-.ra5-item{min-width:0;border:1px solid #dde4e8;border-bottom:3px solid var(--ra5-gold);background:#fff}
+.ra5-item{border:1px solid #dde4e8;border-bottom:3px solid #c9a45c;min-width:0}
 .ra5-item img{display:block;width:100%;height:230px;object-fit:cover;background:#dde4e8}
-.ra5-item img[src*=Smd],.ra5-item img[src*=EPANET],.ra5-item img[src*=QGIS]{object-fit:contain;background:#fff}
-.ra5-item small{display:block;margin:6px 20px 0;color:#6a7a85;font-size:13px}
-.ra5-item h3{font-size:1.25rem;color:var(--ra5-navy);margin:18px 20px 6px}
-.ra5-item p{margin:0 20px 22px;color:var(--ra5-muted);font-size:17px}
+.ra5-item img[src*=Smd],.ra5-item img[src*=EPANET]{object-fit:contain;background:#fff}
+.ra5-item small{display:block;margin:6px 20px 0;color:#6a7a85}
+.ra5-item p{margin:0 20px 22px;color:#4b5d69}
 .ra5-comparison{padding-top:0}
 .ra5-comparison table{width:100%;border-collapse:collapse}
 .ra5-comparison th,.ra5-comparison td{border:1px solid #dde4e8;padding:12px;text-align:left;vertical-align:top;width:50%}
-.ra5-comparison th{background:var(--ra5-navy);color:#fff}
-.ra5-download{margin-top:40px;padding:24px;border:1px solid #dde4e8;border-top:3px solid var(--ra5-gold);background:#f8fafb}
-.ra5-download p{color:#4b5d69}
-.ra5-contact-buttons{display:flex;flex-wrap:wrap;gap:10px}
-.ra5-contact-buttons .ra5-button{margin-right:0}
-.ra5-footer{background:var(--ra5-navy);color:#dbe7ee;padding-block:32px;font-size:.85rem}
-.ra5-footer-inner{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}
+.ra5-comparison th{background:#0a2e45;color:#fff}
+.ra5-footer{background:#0a2e45;color:#dbe7ee;padding-block:32px;font-size:.85rem}
 .ra5-footer a{color:#dbe7ee}
-.ra5-credits{padding-left:22px;margin-top:18px}.ra5-credits li{margin:8px 0}.ra5-credits a{color:#886b37}
 .ra5-login-overlay{display:none;position:fixed;inset:0;z-index:100;overflow:auto;padding:24px;background:#071f30e8;align-items:center;justify-content:center}
 .ra5-login-overlay:target{display:flex}
-.ra5-login-card{position:relative;width:min(100%,440px);padding:31px;background:#fff;border-top:4px solid var(--ra5-gold)}
-.ra5-login-card h2{font-size:2rem;color:var(--ra5-navy);margin:12px 0}.ra5-login-card p{color:#62737d;font-size:14px}
+.ra5-login-card{position:relative;width:min(100%,440px);padding:31px;background:#fff;border-top:4px solid #c9a45c}
+.ra5-login-card h2{font-size:2rem;margin:12px 0}
+.ra5-login-card p{color:#62737d;font-size:14px}
 .ra5-login-close{position:absolute;right:17px;top:17px;color:#62737d}
-.ra5-eyebrow{font:11px "Source Sans 3",sans-serif;letter-spacing:1.2px;color:#886b37}
+.ra5-eyebrow{font-size:11px;letter-spacing:1.2px;color:#886b37}
 .ra5-login-card form{display:grid;gap:14px;margin-top:20px}
 .ra5-login-card label{display:grid;gap:6px;color:#4b5d69;font-size:13px}
 .ra5-login-card input{width:100%;min-height:43px;padding:10px;border:1px solid #d8e0e4;background:#fff;color:#243944;font:14px "Source Sans 3",sans-serif}
 .ra5-login-card form .ra5-button{width:100%;margin:0}
-.ra5-message{color:#267653!important;margin-top:14px}.ra5-error{color:#b43e37!important;margin-top:14px}
-@media(max-width:760px){.ra5-wrap{width:calc(100% - 34px)}.ra5-nav{min-height:66px}.ra5-menu{display:grid;place-items:center}.ra5-links{display:none;position:absolute;z-index:35;top:66px;left:0;right:0;padding:14px 22px;background:var(--ra5-navy);border-top:1px solid #ffffff24;align-items:stretch;gap:0}.ra5-links.open{display:grid}.ra5-links a{padding:10px 0}.ra5-hero{min-height:420px;padding:44px 0}.ra5-hero h1{font-size:clamp(2.1rem,9vw,3rem)}.ra5-section{padding-block:48px}.ra5-grid{grid-template-columns:1fr;gap:18px}.ra5-comparison{overflow-x:auto}.ra5-comparison table{min-width:540px}.ra5-footer-inner{align-items:flex-start;flex-direction:column}}
+.ra5-message{color:#267653!important;margin-top:14px}
+.ra5-error{color:#b43e37!important;margin-top:14px}
