@@ -16,6 +16,7 @@ import { api, auth, syncPendingLocalChanges } from './client';
 import LocalDataPanel from './desktop/LocalDataPanel';
 import DesktopUpdateNotice from './desktop/DesktopUpdateNotice';
 import DesktopWelcomePage from './DesktopWelcomePage';
+import ConsultancyWebsite from './ConsultancyWebsite';
 import { mergeIrrigationCadPipe } from './irrigation-cad-bridge';
 import {
   Activity,
@@ -785,7 +786,19 @@ function App() {
   }
 
   if (!isDesktopShell) {
-    return <iframe title="RayanAqua Tech Consultancy website" src="/website/index.html" style={{ display: 'block', width: '100%', height: '100vh', border: 0 }} />;
+    return <ConsultancyWebsite
+      authMode={authMode}
+      setAuthMode={setAuthMode}
+      authEmail={authEmail}
+      setAuthEmail={setAuthEmail}
+      authPassword={authPassword}
+      setAuthPassword={setAuthPassword}
+      authBusy={authBusy}
+      onSubmitAuth={submitEmailAuth}
+      onGoogleSignIn={signIn}
+      errorMessage={errorMessage}
+      notice={notice}
+    />;
   }
 
   if (!user) {
