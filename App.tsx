@@ -15,7 +15,8 @@ function EngineeringModuleLoading({ label }: { label: string }) {
 import { api, auth, syncPendingLocalChanges } from './client';
 import LocalDataPanel from './desktop/LocalDataPanel';
 import DesktopUpdateNotice from './desktop/DesktopUpdateNotice';
-import DesktopWelcomePage from './DesktopWelcomePage';\nimport ConsultancyWebsite from './ConsultancyWebsite';
+import DesktopWelcomePage from './DesktopWelcomePage';
+import ConsultancyWebsite from './ConsultancyWebsite';
 import { mergeIrrigationCadPipe } from './irrigation-cad-bridge';
 import {
   Activity,
