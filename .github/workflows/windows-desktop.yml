@@ -80,6 +80,9 @@ jobs:
       - name: Typecheck frontend
         run: npm run typecheck
 
+      - name: Generate Windows and desktop app icons
+        run: npm run desktop:icons
+
       - name: Run native Ed25519 updater verification tests
         env:
           RAYANAQUA_UPDATE_PUBLIC_KEY: ${{ vars.RAYANAQUA_UPDATE_PUBLIC_KEY }}
@@ -165,9 +168,6 @@ jobs:
         run: |
           python desktop/gis-runtime/smoke-test-windows.py "src-tauri/resources/gis-runtime"
           if ($LASTEXITCODE -ne 0) { throw "The local PyQGIS API smoke test failed." }
-
-      - name: Generate Windows and desktop app icons
-        run: npm run desktop:icons
 
       - name: Detect isolated preview backend configuration
         shell: pwsh
