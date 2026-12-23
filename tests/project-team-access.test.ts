@@ -71,7 +71,10 @@ describe('project team access controls', () => {
     expect(app).toContain("query.get('auth') === 'invite'");
     expect(app).toContain("fragment.get('type') === 'invite'");
     expect(app).toContain('await auth.setPassword(authPassword)');
-    expect(app).toContain('loadProjects(current.invitedProjectId)');
+    const activation = app.indexOf('await api.get(`/api/projects/${encodeURIComponent(current.invitedProjectId)}/members`)');
+    const projectLoad = app.indexOf('loadProjects(current.invitedProjectId)');
+    expect(activation).toBeGreaterThan(-1);
+    expect(projectLoad).toBeGreaterThan(activation);
     expect(app).toContain('Keep the user on the password setup screen');
     expect(client).toContain('supabase.auth.updateUser({ password })');
     expect(client).toContain('metadata.invited_to_project');
