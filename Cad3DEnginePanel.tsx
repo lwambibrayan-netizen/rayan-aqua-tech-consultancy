@@ -545,6 +545,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
             shapes,
             waterCad:merged,
             cadGisReference,
+            cadPreferences: { snapEnabled, gridVisible, annotationsVisible, showLineweights, snapModes, orthoEnabled, polarEnabled, polarIncrement, gridSnapEnabled, isometricEnabled, isoplane, gridSize },
             hydraulicResults:latestResults,
             hydraulicResultSeries:frames,
             hydraulicReport:report,
@@ -1982,7 +1983,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
       sampleTerrainElevation(grid, grid.originX, grid.originY);
       setTerrainGrid(grid);
       await onSave({
-        shapes, waterCad, terrainGrid: grid, cadGisReference, occtStepModels, hydraulicResults, hydraulicResultSeries, hydraulicReport, hydraulicOverlay,
+        shapes, waterCad, terrainGrid: grid, cadGisReference, cadPreferences: { snapEnabled, gridVisible, annotationsVisible, showLineweights, snapModes, orthoEnabled, polarEnabled, polarIncrement, gridSnapEnabled, isometricEnabled, isoplane, gridSize }, occtStepModels, hydraulicResults, hydraulicResultSeries, hydraulicReport, hydraulicOverlay,
         drafting: { ...drafting, dimensionStyle }, blockDefinitions, blockInstances, layerStates, cadTables, tableStyle, annotationStyles, pdfUnderlay, paperLayouts, units, schemaVersion: 1,
         coordinateSystem: calibratedMetresPerUnit ? 'calibrated-local-grid' : 'legacy-unscaled-drawing-units',
         calibratedMetresPerUnit, viewport: viewBox, format: 'RayanAqua CAD v3', updatedAt: new Date().toISOString(),
