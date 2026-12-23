@@ -67,8 +67,19 @@ $$;
 
 reset role;
 set local role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000008',true);
+do $
+begin
+  if public.project_owner_user_id('20000000-0000-4000-8000-000000000001') is not null then
+    raise exception 'An unrelated authenticated user must not receive the project owner identity';
+  end if;
+end;
+$;
+
+reset role;
+set local role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
-do $$
+do $
 begin
   if public.project_access_role('20000000-0000-4000-8000-000000000001') <> 'editor' then
     raise exception 'Editor membership was not resolved';
@@ -85,6 +96,9 @@ do $
 begin
   if has_function_privilege('anon', 'public.project_access_role(uuid)', 'EXECUTE') then
     raise exception 'Anonymous users must not execute project access helpers';
+  end if;
+  if has_function_privilege('anon', 'public.project_owner_user_id(uuid)', 'EXECUTE') then
+    raise exception 'Anonymous users must not query project owner identities';
   end if;
   if has_function_privilege('anon', 'public.store_gis_draft_chunk(uuid, uuid, integer, integer, bigint, text)', 'EXECUTE') then
     raise exception 'Anonymous users must not upload GIS draft chunks';
