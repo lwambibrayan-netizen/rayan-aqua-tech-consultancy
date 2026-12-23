@@ -57,7 +57,7 @@ end;
 $$;
 select count(*) from public.projects where id='20000000-0000-4000-8000-000000000001';
 select count(*) from public.calculations where project_id='20000000-0000-4000-8000-000000000001';
-do $
+do $test$
 begin
   begin
     insert into public.calculations (user_id,project_id,data)
@@ -67,8 +67,8 @@ begin
     null;
   end;
 end;
-$;
-do $
+$test$;
+do $test$
 begin
   begin
     insert into public.gis_drafts(user_id,project_id,name,data)
@@ -133,7 +133,7 @@ values ('10000000-0000-4000-8000-000000000003','20000000-0000-4000-8000-00000000
 insert into public.calculations (user_id,project_id,data)
 values ('10000000-0000-4000-8000-000000000003','20000000-0000-4000-8000-000000000001','{"kind":"editor-allowed"}');
 
-do $
+do $test$
 begin
   if not exists (select 1 from pg_trigger where tgname='enforce_gis_draft_chunk_quota' and not tgisinternal) then
     raise exception 'The existing GIS quota trigger must be preserved';
@@ -145,7 +145,7 @@ begin
     raise exception 'The five-person project member limit trigger must exist';
   end if;
 end;
-$;
+$test$;
 
 do $$
 begin
