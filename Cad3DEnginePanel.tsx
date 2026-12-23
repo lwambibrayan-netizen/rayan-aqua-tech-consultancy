@@ -43,6 +43,7 @@ import { resolveOcct3DCommand } from './occt-3d-command-routing';
 import { importIgesWireframe, exportIgesWireframe } from './cad-iges';
 import { importSvgWireframe } from './cad-svg';
 import { createBlockDefinition, updateBlockDefinitionFromInstance, instantiateBlock, saveLayerState, restoreLayerState, translateLayerEntities, deleteLayerWithMigration, walkLayer, createCadTable, updateCadTableCell, identifyCadPoint, blendPolylineVertex, generateSpoolTakeoff, createOrthogonalRoute, clipLineOutsideBoundary, type CadBlockDefinition, type CadBlockInstance, type CadLayerState, type CadTable } from './cad-advanced-operations';
+import { collectGisCoordinatePairs, inferWgs84UtmEpsg, toCadLocalPoint, type CadGisReference } from './cad-gis-reference';
 
 type Point2D = { x: number; y: number };
 
@@ -469,6 +470,7 @@ export default function Cad3DEnginePanel({ projectId, projectName, initialData, 
   const [history, setHistory] = useState(() => createHistory<Shape[]>(initialData?.shapes || []));
   const [waterCad, setWaterCad] = useState<WaterCadDocument>(() => initialData?.waterCad ? { ...initialData.waterCad, horizontalCrs: initialData.waterCad.horizontalCrs ?? 'LOCAL_METRIC', horizontalUnits: initialData.waterCad.horizontalUnits ?? 'm' } : { schemaVersion: 1, units: 'm', verticalDatum: 'Project datum - confirm before design', horizontalCrs: 'LOCAL_METRIC', horizontalUnits: 'm' as const, components: [] });
   const [terrainGrid, setTerrainGrid] = useState<TerrainGrid | null>(() => initialData?.terrainGrid || null);
+  const [cadGisReference, setCadGisReference] = useState<CadGisReference | null>(() => initialData?.cadGisReference || null);
   const [occtStepModels, setOcctStepModels] = useState<SavedOcctModels>(() => initialData?.occtStepModels || {a:null,b:null,active:'a'});
   const [occtCommandRequest, setOcctCommandRequest] = useState<{name:string;token:number}|null>(null);
   const occtCommandCounter = useRef(0);
@@ -1056,6 +1058,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
       setHydraulicOverlay(initialData?.hydraulicOverlay || null);
     }
     setTerrainGrid(initialData?.terrainGrid || null);
+    setCadGisReference(initialData?.cadGisReference || null);
     setOcctStepModels(initialData?.occtStepModels || {a:null,b:null,active:'a'});
     setDrafting(createDraftingDocument(initialData?.drafting));
     setPaperLayouts(initialData?.paperLayouts || []);
@@ -1613,65 +1616,75 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
       setMessage('No supported saved GIS features were found. Save the GIS draft first, then retry CAD import.');
       return;
     }
-    // GeoJSON geometries are nested to different depths. Flatten coordinates only
-    // for extents, then preserve each line/ring as its own CAD polyline.
-    const coordinatePairs: number[][] = [];
-    const collectPairs = (value: unknown): void => {
-      if (!Array.isArray(value)) return;
-      if (value.length >= 2 && typeof value[0] === 'number' && typeof value[1] === 'number') {
-        if (Number.isFinite(value[0]) && Number.isFinite(value[1])) coordinatePairs.push([value[0], value[1]]);
-        return;
-      }
-      value.forEach(collectPairs);
-    };
-    features.forEach(feature => collectPairs(feature.geometry.coordinates));
-    if (!coordinatePairs.length) {
+    const geographicPairs = features.flatMap(feature => collectGisCoordinatePairs(feature.geometry.coordinates));
+    if (!geographicPairs.length) {
       setMessage('The saved GIS draft contains no valid coordinate pairs to import.');
       return;
     }
-    const minX = Math.min(...coordinatePairs.map(point => point[0]));
-    const maxX = Math.max(...coordinatePairs.map(point => point[0]));
-    const minY = Math.min(...coordinatePairs.map(point => point[1]));
-    const maxY = Math.max(...coordinatePairs.map(point => point[1]));
-    const span = Math.max(maxX - minX, maxY - minY, 0.0001);
-    const convert = (coordinate: number[]) => ({
-      x: 80 + ((coordinate[0] - minX) / span) * 800,
-      y: 570 - ((coordinate[1] - minY) / span) * 500,
-    });
-    const added: Shape[] = [];
-    const layerFor = (feature: any) => String(feature.properties?.category || 'GIS').toUpperCase();
-    const addLine = (coords: unknown, layer: string) => {
-      if (!Array.isArray(coords)) return;
-      const points = coords.filter((point: any) => Array.isArray(point) && point.length >= 2 && Number.isFinite(Number(point[0])) && Number.isFinite(Number(point[1]))).map(convert);
-      if (points.length >= 2) added.push({ id: makeId(), type: 'polyline', points, layer });
-    };
-    features.forEach(feature => {
-      const geometry = feature.geometry;
-      const layer = layerFor(feature);
-      if (geometry.type === 'Point') {
-        added.push({ id: makeId(), type: 'circle', points: [convert(geometry.coordinates)], radius: 5, layer });
-      } else if (geometry.type === 'MultiPoint') {
-        geometry.coordinates.forEach((point: number[]) => added.push({ id: makeId(), type: 'circle', points: [convert(point)], radius: 5, layer }));
-      } else if (geometry.type === 'LineString') {
-        addLine(geometry.coordinates, layer);
-      } else if (geometry.type === 'MultiLineString') {
-        geometry.coordinates.forEach((line: unknown) => addLine(line, layer));
-      } else if (geometry.type === 'Polygon') {
-        geometry.coordinates.forEach((ring: unknown) => addLine(ring, layer));
-      } else if (geometry.type === 'MultiPolygon') {
-        geometry.coordinates.forEach((polygon: unknown) => {
-          if (Array.isArray(polygon)) polygon.forEach((ring: unknown) => addLine(ring, layer));
-        });
-      }
-    });
-    if (!added.length) {
-      setMessage('The saved GIS draft contains no CAD-compatible points or lines.');
-      return;
+    // CAD engineering geometry is metre-based. Reproject WGS 84 GIS features
+    // into a project UTM CRS through the same PyQGIS/PROJ service used by GIS,
+    // then translate them into a persisted local origin to keep coordinates small.
+    const targetCrs = cadGisReference?.targetCrs || inferWgs84UtmEpsg(geographicPairs);
+    setMessage('Reprojecting saved GIS features from EPSG:4326 to ' + targetCrs + ' before CAD import…');
+    try {
+      const transformed = await api.post('/api/gis/crs/transform', {
+        sourceCrs: 'EPSG:4326', targetCrs, projectId,
+        features: features.map(feature => ({ type: feature.geometry.type, coordinates: feature.geometry.coordinates }))
+      });
+      const projectedFeatures = transformed.data?.transformedFeatures;
+      if (!Array.isArray(projectedFeatures) || projectedFeatures.length !== features.length) throw new Error('PyQGIS returned an incomplete GIS-to-CAD coordinate transformation.');
+      const projectedPairs = projectedFeatures.flatMap((feature: any) => collectGisCoordinatePairs(feature.coordinates));
+      if (!projectedPairs.length) throw new Error('The projected GIS dataset contains no valid coordinates.');
+      const minE = Math.min(...projectedPairs.map(point => point[0]));
+      const maxE = Math.max(...projectedPairs.map(point => point[0]));
+      const minN = Math.min(...projectedPairs.map(point => point[1]));
+      const maxN = Math.max(...projectedPairs.map(point => point[1]));
+      const originEastingM = cadGisReference?.originEastingM ?? (minE + maxE) / 2;
+      const originNorthingM = cadGisReference?.originNorthingM ?? (minN + maxN) / 2;
+      const geographicBounds = geographicPairs.reduce((bounds, point) => ({ minLon: Math.min(bounds.minLon, point[0]), maxLon: Math.max(bounds.maxLon, point[0]), minLat: Math.min(bounds.minLat, point[1]), maxLat: Math.max(bounds.maxLat, point[1]) }), { minLon: Infinity, maxLon: -Infinity, minLat: Infinity, maxLat: -Infinity });
+      const reference: CadGisReference = cadGisReference || {
+        schemaVersion: 1, sourceCrs: 'EPSG:4326', targetCrs,
+        originEastingM, originNorthingM,
+        originLongitude: (geographicBounds.minLon + geographicBounds.maxLon) / 2,
+        originLatitude: (geographicBounds.minLat + geographicBounds.maxLat) / 2,
+        units: 'm',
+      };
+      const convert = (coordinate: number[]) => toCadLocalPoint(coordinate, reference);
+      const added: Shape[] = [];
+      const layerFor = (feature: any) => String(feature.properties?.category || 'GIS').toUpperCase().replace(/[^A-Z0-9_ -]/g, '_').slice(0, 64) || 'GIS';
+      const addLine = (coords: unknown, layer: string, closed = false) => {
+        if (!Array.isArray(coords)) return;
+        const points = coords.filter((point: any) => Array.isArray(point) && point.length >= 2 && Number.isFinite(Number(point[0])) && Number.isFinite(Number(point[1]))).map((point: number[]) => convert(point));
+        if (points.length >= 2) added.push({ id: makeId(), type: 'polyline', points, layer, closed });
+      };
+      features.forEach((feature, index) => {
+        const geometry = projectedFeatures[index];
+        const layer = layerFor(feature);
+        if (geometry.type === 'Point') {
+          added.push({ id: makeId(), type: 'circle', points: [convert(geometry.coordinates)], radius: 0.15, layer });
+        } else if (geometry.type === 'MultiPoint') {
+          geometry.coordinates.forEach((point: number[]) => added.push({ id: makeId(), type: 'circle', points: [convert(point)], radius: 0.15, layer }));
+        } else if (geometry.type === 'LineString') {
+          addLine(geometry.coordinates, layer);
+        } else if (geometry.type === 'MultiLineString') {
+          geometry.coordinates.forEach((line: unknown) => addLine(line, layer));
+        } else if (geometry.type === 'Polygon') {
+          geometry.coordinates.forEach((ring: unknown) => addLine(ring, layer, true));
+        } else if (geometry.type === 'MultiPolygon') {
+          geometry.coordinates.forEach((polygon: unknown) => { if (Array.isArray(polygon)) polygon.forEach((ring: unknown) => addLine(ring, layer, true)); });
+        }
+      });
+      if (!added.length) throw new Error('The saved GIS draft contains no CAD-compatible points or lines.');
+      setShapes(current => [...current, ...added]);
+      setCadGisReference(reference);
+      setCalibratedMetresPerUnit(1);
+      setUnits('m');
+      setWaterCad(current => ({ ...current, horizontalCrs: targetCrs, horizontalUnits: 'm' }));
+      setMessage('Imported ' + added.length + ' CAD elements in true metre coordinates. GIS CRS: EPSG:4326 → ' + targetCrs + '; CAD origin: E ' + originEastingM.toFixed(3) + ' m, N ' + originNorthingM.toFixed(3) + ' m. The project georeference is saved with the drawing.');
+    } catch (error) {
+      setMessage(error instanceof Error ? 'GIS-to-CAD import stopped: ' + error.message : 'GIS-to-CAD coordinate transformation failed. No normalized-scale substitute was imported.');
     }
-    setShapes(current => [...current, ...added]);
-    setMessage('Imported ' + added.length + ' CAD elements from the saved GIS draft. Coordinates are normalized drawing space, not survey-control coordinates.');
   }
-
 
   const selectedWaterComponent = waterCad.components.find(component => component.id === selectedWaterId) || null;
   function addWaterComponent(kind: WaterComponentKind) {
@@ -1937,7 +1950,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
       sampleTerrainElevation(grid, grid.originX, grid.originY);
       setTerrainGrid(grid);
       await onSave({
-        shapes, waterCad, terrainGrid: grid, occtStepModels, hydraulicResults, hydraulicResultSeries, hydraulicReport, hydraulicOverlay,
+        shapes, waterCad, terrainGrid: grid, cadGisReference, occtStepModels, hydraulicResults, hydraulicResultSeries, hydraulicReport, hydraulicOverlay,
         drafting: { ...drafting, dimensionStyle }, blockDefinitions, blockInstances, layerStates, cadTables, tableStyle, annotationStyles, pdfUnderlay, paperLayouts, units, schemaVersion: 1,
         coordinateSystem: calibratedMetresPerUnit ? 'calibrated-local-grid' : 'legacy-unscaled-drawing-units',
         calibratedMetresPerUnit, viewport: viewBox, format: 'RayanAqua CAD v3', updatedAt: new Date().toISOString(),
@@ -2069,6 +2082,7 @@ if (data.type === 'AQUACAD_VIEWPORT_RECT') {
         occtDocumentStore: persistedOcctDocumentStore,
         waterCad,
         terrainGrid,
+        cadGisReference,
         occtStepModels,
         hydraulicResults,
         hydraulicResultSeries,
