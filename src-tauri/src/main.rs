@@ -697,3 +697,41 @@ fn main() {
         .run(tauri::generate_context!())
         .expect("RayanAqua desktop runtime failed to start");
 }
+
+
+#[cfg(all(test, target_os = "windows"))]
+mod windows_credential_store_tests {
+    use super::{
+        clear_auth_storage, clear_offline_grant, read_auth_storage, read_offline_grant,
+        save_auth_storage, save_offline_grant,
+    };
+
+    #[test]
+    fn offline_identity_round_trips_through_windows_credential_manager() {
+        let grant = r#"{"version":1,"userId":"offline-test-user","email":"offline-test@example.invalid","deviceId":"offline-test-device","offlineUntil":null}"#;
+        save_offline_grant(grant.to_string()).expect("offline identity should save to Windows Credential Manager");
+        assert_eq!(
+            read_offline_grant().expect("offline identity should be readable"),
+            Some(grant.to_string())
+        );
+        clear_offline_grant().expect("offline identity should be removable");
+        assert_eq!(read_offline_grant().expect("cleared offline identity should be readable"), None);
+    }
+
+    #[test]
+    fn supabase_auth_storage_round_trips_through_windows_credential_manager() {
+        let key = "sb-test-auth-storage";
+        let session = r#"{"access_token":"test-access-token","refresh_token":"test-refresh-token"}"#;
+        save_auth_storage(key.to_string(), session.to_string())
+            .expect("Supabase session should save to Windows Credential Manager");
+        assert_eq!(
+            read_auth_storage(key.to_string()).expect("Supabase session should be readable"),
+            Some(session.to_string())
+        );
+        clear_auth_storage(key.to_string()).expect("Supabase session should be removable");
+        assert_eq!(
+            read_auth_storage(key.to_string()).expect("cleared Supabase session should be readable"),
+            None
+        );
+    }
+}
