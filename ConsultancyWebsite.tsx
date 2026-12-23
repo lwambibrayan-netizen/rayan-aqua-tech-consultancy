@@ -49,7 +49,7 @@ export default function ConsultancyWebsite(props: Props) {
   const [release, setRelease] = useState<{url:string;version:string;channel:'stable'|'preview';size:number}|null>(null);
   const [releaseChecked, setReleaseChecked] = useState(false);
 
-  useEffect(() => {
+  useEffect(() => {\n    if (props.authMode === 'invite') window.location.hash = 'workspace-login';\n  }, [props.authMode]);\n\n  useEffect(() => {
     let active = true;
     const load = async () => {
       for (const [file, channel] of [['latest-windows-x64-stable.json','stable'], ['latest-windows-x64.json','preview']] as const) {
