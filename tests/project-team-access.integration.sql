@@ -55,7 +55,7 @@ begin
   end if;
 end;
 $$;
-do $
+do $test$
 declare project_rows integer; calculation_rows integer;
 begin
   select count(*) into project_rows from public.projects
@@ -65,7 +65,7 @@ begin
   if project_rows <> 1 then raise exception 'Active viewer must read the shared project'; end if;
   if calculation_rows <> 1 then raise exception 'Active viewer must read shared project calculations'; end if;
 end;
-$;
+$test$;
 do $test$
 begin
   begin
