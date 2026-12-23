@@ -61,6 +61,14 @@ jobs:
           UPDATE_KEY_ID: ${{ vars.RAYANAQUA_UPDATE_KEY_ID }}
           RAYANAQUA_UPDATE_PRIVATE_KEY: ${{ secrets.RAYANAQUA_UPDATE_PRIVATE_KEY }}
         run: |
+          if ($env:GITHUB_EVENT_NAME -eq "workflow_run") {
+            $event = Get-Content $env:GITHUB_EVENT_PATH -Raw | ConvertFrom-Json
+            if ($event.workflow_run.conclusion -ne "success") { throw "Windows build did not succeed." }
+            $env:BUILD_RUN_ID = [string]$event.workflow_run.id
+            $config = Get-Content "src-tauri/tauri.conf.json" -Raw | ConvertFrom-Json
+            $env:VERSION = [string]$config.version
+            $env:RELEASE_NOTES_INPUT = "Automatic Preview release from commit $($event.workflow_run.head_sha)."
+          }
           if ($env:GITHUB_EVENT_NAME -eq "push") {
             $request = Get-Content "desktop/release/publish-preview.json" -Raw | ConvertFrom-Json
             $env:BUILD_RUN_ID = [string]$request.buildRunId
@@ -160,6 +168,7 @@ jobs:
           "size=$size" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
       - name: Create and sign immutable preview release payload
+        id: payload
         shell: pwsh
         env:
           VERSION: ${{ steps.source.outputs.version }}
@@ -228,7 +237,7 @@ jobs:
           MSI_PATH: ${{ steps.package.outputs.msi_path }}
           COMMIT_SHA: ${{ steps.source.outputs.head_sha }}
           MSI_SIGNING_STATUS: ${{ steps.package.outputs.msi_signing_status }}
-          CHUNK_DIR: ${{ steps.package.outputs.chunk_dir }}
+          CHUNK_DIR: ${{ steps.payload.outputs.chunk_dir }}
         run: |
           $env:RELEASE_NOTES = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:RELEASE_NOTES_B64))
           $tag = "rayanaqua-desktop-preview-v$env:VERSION"
