@@ -50,6 +50,10 @@ jobs:
     name: Build Windows x64 desktop executable
     runs-on: windows-latest
     timeout-minutes: 90
+    # Tauri's build script can recurse through the bundled PyQGIS resource tree.
+    # Reserve a larger Windows executable stack for Cargo build scripts and test binaries.
+    env:
+      RUSTFLAGS: "-C link-arg=/STACK:8388608"
     steps:
       - name: Check out source
         uses: actions/checkout@v4
