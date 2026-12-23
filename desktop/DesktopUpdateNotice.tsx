@@ -7,7 +7,7 @@ type DesktopRelease = {
   platform: string;
   version: string;
   available: boolean;
-  artifactUrl: string;
+  artifactChunks: Array<{ url: string; sha256: string; size: number }>;
   sha256: string;
   size: number;
   releaseNotes?: string;
@@ -57,10 +57,12 @@ export default function DesktopUpdateNotice() {
       if (value.productId !== 'com.rayanaqua.desktop' || value.channel !== channel
         || value.platform !== 'windows-x64' || value.available !== true
         || !isNewerVersion(value.version, currentVersion)
-        || !/^https:\/\/github\.com\/lwambibrayan-netizen\/rayan-aqua-tech-consultancy\/releases\/download\//i.test(value.artifactUrl)
+        || !Array.isArray(value.artifactChunks) || value.artifactChunks.length < 2 || value.artifactChunks.length > 32
+        || value.artifactChunks.some(chunk => !/^https:\/\/github\.com\/lwambibrayan-netizen\/rayan-aqua-tech-consultancy\/releases\/download\//i.test(chunk.url) || !/^[a-f0-9]{64}$/i.test(chunk.sha256) || !Number.isSafeInteger(chunk.size) || chunk.size <= 0 || chunk.size > 1_000_000_000)
+        || value.artifactChunks.reduce((sum, chunk) => sum + chunk.size, 0) !== value.size
         || !/^[a-f0-9]{64}$/i.test(value.sha256)
         || !/^[a-f0-9]{40}$/i.test(value.commitSha)
-        || !Number.isSafeInteger(value.size) || value.size <= 0 || value.size > 2_000_000_000) {
+        || !Number.isSafeInteger(value.size) || value.size <= 0 || value.size > 8_000_000_000) {
         setRelease(null);
         return;
       }
@@ -88,7 +90,7 @@ export default function DesktopUpdateNotice() {
     setError('');
     try {
       await window.__TAURI__.core.invoke('download_and_install_update', {
-        url: release.artifactUrl,
+        chunks: release.artifactChunks,
         sha256: release.sha256,
         size: release.size,
         version: release.version,
