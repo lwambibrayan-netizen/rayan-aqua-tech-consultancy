@@ -15,7 +15,7 @@ as $$
   from public.projects p
   where p.id = p_project_id
     and auth.uid() is not null
-    and public.project_access_role(p_project_id) is not null;
+    and public.project_access_role(p_project_id) in ('owner', 'editor');
 $$;
 
 -- Trigger-only function: it must not be callable through PostgREST RPC.
