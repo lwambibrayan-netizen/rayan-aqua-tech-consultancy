@@ -8,14 +8,14 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "python3 -m pip install --user --break-system-packages --disable-pip-version-check --quiet -r requirements-test.txt && vitest run --maxWorkers=2 && tsc --noEmit && vite build && node scripts/check-bundle-budget.mjs",
+    "build": "npm run build:web",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --maxWorkers=2",
     "preview": "vite preview",
     "desktop:dev": "tauri dev",
     "desktop:build": "tauri build",
     "desktop:icons": "tauri icon src-tauri/icons/rayanaqua.svg --output src-tauri/icons",
-    "build:web": "tsc --noEmit && vite build"
+    "build:web": "tsc --noEmit && vite build && node scripts/check-bundle-budget.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.4",
