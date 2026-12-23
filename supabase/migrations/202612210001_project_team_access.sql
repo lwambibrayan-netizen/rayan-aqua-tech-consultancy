@@ -55,12 +55,12 @@ as $$
 $$;
 create or replace function public.project_owner_user_id(p_project_id uuid)
 returns uuid language sql stable security definer set search_path = public, auth
-as $
+as $$
   select p.user_id from public.projects p
   where p.id = p_project_id
     and auth.uid() is not null
     and public.project_access_role(p_project_id) in ('owner', 'editor');
-$;
+$$;
 create or replace function public.project_can_edit(p_project_id uuid)
 returns boolean language sql stable security definer set search_path = public, auth
 as $$
