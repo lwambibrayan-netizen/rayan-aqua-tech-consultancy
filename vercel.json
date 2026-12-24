@@ -78,5 +78,12 @@
         }
       ]
     }
+  ],
+  "redirects": [
+    {
+      "source": "/download/windows",
+      "destination": "https://github.com/lwambibrayan-netizen/rayan-aqua-tech-consultancy/releases/download/rayanaqua-desktop-preview-v0.1.2/RayanAqua-Tool-Windows-x64.msi",
+      "permanent": false
+    }
   ]
 }
