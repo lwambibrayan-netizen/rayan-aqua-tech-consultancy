@@ -98,6 +98,35 @@ jobs:
           "version=$($env:VERSION)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "release_notes_b64=$notesB64" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
+      - name: Diagnose release token identity and repository access
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.RAYANAQUA_RELEASE_TOKEN }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:GH_TOKEN)) {
+            throw "RAYANAQUA_RELEASE_TOKEN is missing. No token value will be printed."
+          }
+          try {
+            $identity = gh api user | ConvertFrom-Json
+          } catch {
+            throw "Release token authentication failed at GET /user. Check that RAYANAQUA_RELEASE_TOKEN contains an active token. Token value was not printed."
+          }
+          if ([string]::IsNullOrWhiteSpace($identity.login)) {
+            throw "GitHub did not return an authenticated username for the release token."
+          }
+          Write-Host "Release token authenticated as: $($identity.login)"
+          try {
+            $repository = gh api "repos/$env:GITHUB_REPOSITORY" | ConvertFrom-Json
+          } catch {
+            throw "The authenticated token cannot read repository $env:GITHUB_REPOSITORY. Check token resource owner and selected repository."
+          }
+          $permissions = $repository.permissions
+          Write-Host "Token repository access: admin=$($permissions.admin); maintain=$($permissions.maintain); push=$($permissions.push); triage=$($permissions.triage); pull=$($permissions.pull)"
+          if (-not ($permissions.admin -or $permissions.maintain -or $permissions.push)) {
+            throw "The token identity $($identity.login) does not have write-level repository access. Grant this account Write or Admin access and verify the token's selected repository."
+          }
+          Write-Host "Token identity and write-level repository access verified. GitHub will still enforce the token's Contents permission when creating the release."
+          
       - name: Download exact offline package from selected build
         uses: actions/download-artifact@v4
         with:
