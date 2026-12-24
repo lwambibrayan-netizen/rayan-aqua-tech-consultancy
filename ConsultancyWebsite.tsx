@@ -89,7 +89,7 @@ export default function ConsultancyWebsite(props: Props) {
     }
   }, [props.authMode]);
 
-  const downloadUrl = '/download/windows';
+  const downloadUrl = 'https://github.com/lwambibrayan-netizen/rayan-aqua-tech-consultancy/releases/download/rayanaqua-desktop-preview-v0.1.2/RayanAqua-Tool-Windows-x64.msi';
 
   const isInvite = props.authMode === 'invite';
 
