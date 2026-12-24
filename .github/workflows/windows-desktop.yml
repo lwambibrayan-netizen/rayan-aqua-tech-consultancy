@@ -388,6 +388,9 @@ jobs:
         run: |
           $msi = Get-ChildItem "src-tauri/target/release/bundle/msi" -Filter "*.msi" -File | Select-Object -First 1
           if (-not $msi) { throw "The Windows MSI installer is missing." }
+          if ($msi.Length -lt 850000000) {
+            throw "The MSI is unexpectedly small ($($msi.Length) bytes). The offline WebView2 installer may not be embedded."
+          }
           Copy-Item $msi.FullName "artifacts/RayanAqua-Tool-Windows-x64.msi" -Force
           $releaseInfo = @{
             version = $env:VITE_DESKTOP_VERSION
@@ -427,6 +430,37 @@ jobs:
           if (-not $installedExe) {
             Get-Content $installLog -Tail 80
             throw "MSI installation completed but the RayanAqua desktop executable was not found."
+          }
+
+          # The MSI itself must install the complete local GIS runtime, not only the desktop launcher.
+          $installRoot = Split-Path -Parent $installedExe
+          $runtimeCandidates = @(
+            (Join-Path $installRoot "resources/gis-runtime"),
+            (Join-Path $installRoot "gis-runtime")
+          )
+          $installedRuntime = $runtimeCandidates | Where-Object {
+            (Test-Path (Join-Path $_ "python.exe")) -and
+            (Test-Path (Join-Path $_ "app.py")) -and
+            (Test-Path (Join-Path $_ "worker.py"))
+          } | Select-Object -First 1
+          if (-not $installedRuntime) {
+            Get-Content $installLog -Tail 100
+            throw "MSI installed the launcher but did not install the complete bundled PyQGIS runtime."
+          }
+          $library = Join-Path $installedRuntime "Library"
+          $env:QGIS_PREFIX_PATH = $library
+          $env:GDAL_DATA = Join-Path $library "share/gdal"
+          $env:PROJ_LIB = Join-Path $library "share/proj"
+          $env:PROJ_DATA = Join-Path $library "share/proj"
+          $env:GDAL_DRIVER_PATH = Join-Path $library "lib/gdalplugins"
+          $env:GEOTIFF_CSV = Join-Path $library "share/epsg_csv"
+          $env:QT_PLUGIN_PATH = "$(Join-Path $library 'qtplugins');$(Join-Path $library 'plugins')"
+          $env:PYTHONPATH = "$(Join-Path $library 'python');$(Join-Path $library 'python/plugins')"
+          $env:QT_QPA_PLATFORM = "offscreen"
+          $env:PATH = "$installedRuntime;$(Join-Path $installedRuntime 'Scripts');$(Join-Path $library 'bin');$env:PATH"
+          & (Join-Path $installedRuntime "python.exe") (Join-Path $installedRuntime "worker.py") --health-check
+          if ($LASTEXITCODE -ne 0) {
+            throw "The PyQGIS runtime installed by the MSI failed its offline health check."
           }
 
           $uninstallLog = Join-Path $env:RUNNER_TEMP "rayanaqua-msi-uninstall.log"
