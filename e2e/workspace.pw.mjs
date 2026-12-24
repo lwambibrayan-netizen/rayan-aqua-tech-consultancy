@@ -2839,7 +2839,7 @@ test('public consultancy website shows services, contacts and the current Window
   await expect(page.getByRole('heading', { name: /Engineering Water Solutions Through Technology, Innovation and Expertise/ })).toBeVisible();
   await page.locator('nav').getByRole('link', { name: 'RayanAqua Tool', exact: true }).click();
   await expect(page.locator('section').filter({ has: page.getByRole('heading', { name: 'RayanAqua Tool' }) }).getByRole('heading', { name: 'RayanAqua Tool' })).toBeVisible();
-  const download = page.getByRole('link', { name: /Download for Windows/ });
+  const download = page.getByRole('link', { name: /Install for Windows/ });
   await expect(download).toHaveAttribute('href', previewUrl);
   for (const moduleName of ['AquaCAD: Engineering Design', 'AquaGIS: Geographic Information', 'AquaEPANET: Network Analysis', 'AquaIrrigation: Irrigation Design', 'Project Workspace', 'Calculations and Reports']) {
     await expect(page.getByRole('heading', { name: moduleName, exact: true })).toBeVisible();
@@ -2871,7 +2871,7 @@ test('public website automatically prefers the approved stable desktop manifest 
 
   await page.goto('/');
   await page.locator('nav').getByRole('link', { name: 'RayanAqua Tool', exact: true }).click();
-  const download = page.getByRole('link', { name: /Download for Windows/ });
+  const download = page.getByRole('link', { name: /Install for Windows/ });
   await expect(download).toHaveAttribute('href', stableUrl);
 });
 
