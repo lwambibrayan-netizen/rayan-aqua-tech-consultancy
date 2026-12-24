@@ -89,7 +89,9 @@ export default function ConsultancyWebsite(props: Props) {
     }
   }, [props.authMode]);
 
-  const downloadUrl = 'https://github.com/lwambibrayan-netizen/rayan-aqua-tech-consultancy/releases/download/rayanaqua-desktop-preview-v0.1.2/RayanAqua-Tool-Windows-x64.msi';
+  // Use the first-party download route so the website initiates the installer download
+  // without exposing a GitHub profile or repository page to visitors.
+  const downloadUrl = '/download/windows';
 
   const isInvite = props.authMode === 'invite';
 
@@ -164,7 +166,7 @@ export default function ConsultancyWebsite(props: Props) {
         <div className="ra5-wrap">
           <h1>RayanAqua Tool</h1>
           <p>Integrated Engineering. Smarter Water Solutions.</p>
-          <a className="ra5-button" href={downloadUrl}>Download for Windows</a>
+          <a className="ra5-button" href={downloadUrl}>Install for Windows</a>
         </div>
       </div>
       <div className="ra5-wrap ra5-section">
