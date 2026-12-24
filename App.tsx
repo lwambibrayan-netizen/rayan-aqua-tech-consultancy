@@ -369,8 +369,11 @@ function App() {
       } else {
         await auth.signInWithPassword(authEmail.trim(), authPassword);
         const current = await auth.getUser();
+        if (!current) {
+          throw new Error('Your password was accepted, but the desktop could not restore your secure sign-in session. Please retry. No project data has been changed.');
+        }
         setUser(current);
-        if (current) await loadProjects();
+        await loadProjects();
       }
     } catch (error) {
       setErrorMessage(
