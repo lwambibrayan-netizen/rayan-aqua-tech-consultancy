@@ -19,6 +19,7 @@ on:
       - "desktop/*.ts"
       - "desktop/gis-runtime/**"
       - "desktop/install/**"
+      - "e2e/**"
       - "package.json"
       - "vite.config.ts"
       - "main.tsx"
