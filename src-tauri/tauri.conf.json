@@ -40,6 +40,12 @@
     ],
     "resources": [
       "resources/gis-runtime"
-    ]
+    ],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "offlineInstaller",
+        "silent": true
+      }
+    }
   }
 }
