@@ -582,18 +582,63 @@ fn validate_auth_storage_key(key: &str) -> Result<(), String> {
     Ok(())
 }
 
+// Windows Credential Manager limits each credential blob. Store larger Supabase
+// sessions as bounded chunks, and publish the manifest only after every chunk is
+// safely written. Every chunk remains protected by Windows Credential Manager.
+#[cfg(target_os = "windows")]
+fn auth_credential_entry(username: &str) -> Result<keyring::Entry, String> {
+    keyring::Entry::new("com.rayanaqua.desktop", username).map_err(|error| error.to_string())
+}
+
+#[cfg(target_os = "windows")]
+fn read_auth_credential(username: &str) -> Result<Option<String>, String> {
+    let entry = auth_credential_entry(username)?;
+    match entry.get_password() {
+        Ok(value) => Ok(Some(value)),
+        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(error) => Err(error.to_string()),
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn delete_auth_credential(username: &str) -> Result<(), String> {
+    let entry = auth_credential_entry(username)?;
+    match entry.delete_credential() {
+        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+        Err(error) => Err(error.to_string()),
+    }
+}
+
 #[tauri::command]
 fn save_auth_storage(key: String, value: String) -> Result<(), String> {
     validate_auth_storage_key(&key)?;
-    if value.len() > 2400 {
-        return Err("The Supabase session is too large for the Windows secure credential store.".to_string());
+    if value.len() > 64 * 1024 {
+        return Err("The Supabase session exceeds the supported secure-storage size.".to_string());
     }
     #[cfg(target_os = "windows")]
     {
-        let username = format!("supabase:{key}");
-        let entry = keyring::Entry::new("com.rayanaqua.desktop", &username)
-            .map_err(|error| error.to_string())?;
-        entry.set_password(&value).map_err(|error| error.to_string())?;
+        const CHUNK_BYTES: usize = 1800;
+        let mut chunks: Vec<String> = Vec::new();
+        let mut current = String::new();
+        for character in value.chars() {
+            if current.len() + character.len_utf8() > CHUNK_BYTES {
+                chunks.push(std::mem::take(&mut current));
+            }
+            current.push(character);
+        }
+        if !current.is_empty() || chunks.is_empty() {
+            chunks.push(current);
+        }
+        let generation = uuid::Uuid::new_v4().to_string();
+        for (index, chunk) in chunks.iter().enumerate() {
+            let username = format!("supabase:{key}:v2:{generation}:{index}");
+            auth_credential_entry(&username)?.set_password(chunk)
+                .map_err(|error| format!("Could not securely save Supabase session chunk: {error}"))?;
+        }
+        let manifest = format!("{generation}:{}", chunks.len());
+        auth_credential_entry(&format!("supabase:{key}:manifest"))?.set_password(&manifest)
+            .map_err(|error| format!("Could not finish saving the secure Supabase session: {error}"))?;
+        delete_auth_credential(&format!("supabase:{key}"))?;
         return Ok(());
     }
     #[cfg(not(target_os = "windows"))]
@@ -608,14 +653,28 @@ fn read_auth_storage(key: String) -> Result<Option<String>, String> {
     validate_auth_storage_key(&key)?;
     #[cfg(target_os = "windows")]
     {
-        let username = format!("supabase:{key}");
-        let entry = keyring::Entry::new("com.rayanaqua.desktop", &username)
-            .map_err(|error| error.to_string())?;
-        return match entry.get_password() {
-            Ok(value) => Ok(Some(value)),
-            Err(keyring::Error::NoEntry) => Ok(None),
-            Err(error) => Err(error.to_string()),
-        };
+        if let Some(manifest) = read_auth_credential(&format!("supabase:{key}:manifest"))? {
+            let (generation, count_text) = manifest.split_once(':')
+                .ok_or_else(|| "The secure Supabase session index is invalid.".to_string())?;
+            if generation.len() != 36 || !generation.chars().all(|c| c.is_ascii_hexdigit() || c == '-') {
+                return Err("The secure Supabase session index is invalid.".to_string());
+            }
+            let count: usize = count_text.parse()
+                .map_err(|_| "The secure Supabase session index is invalid.".to_string())?;
+            if count == 0 || count > 64 {
+                return Err("The secure Supabase session index is outside the supported range.".to_string());
+            }
+            let mut value = String::new();
+            for index in 0..count {
+                let username = format!("supabase:{key}:v2:{generation}:{index}");
+                let chunk = read_auth_credential(&username)?
+                    .ok_or_else(|| "A secure Supabase session part is missing. Sign in again.".to_string())?;
+                value.push_str(&chunk);
+            }
+            return Ok(Some(value));
+        }
+        // Read sessions created by the previous MSI version.
+        return read_auth_credential(&format!("supabase:{key}"));
     }
     #[cfg(not(target_os = "windows"))]
     {
@@ -628,20 +687,27 @@ fn clear_auth_storage(key: String) -> Result<(), String> {
     validate_auth_storage_key(&key)?;
     #[cfg(target_os = "windows")]
     {
-        let username = format!("supabase:{key}");
-        let entry = keyring::Entry::new("com.rayanaqua.desktop", &username)
-            .map_err(|error| error.to_string())?;
-        return match entry.delete_credential() {
-            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-            Err(error) => Err(error.to_string()),
-        };
+        let manifest_username = format!("supabase:{key}:manifest");
+        if let Some(manifest) = read_auth_credential(&manifest_username)? {
+            if let Some((generation, count_text)) = manifest.split_once(':') {
+                if let Ok(count) = count_text.parse::<usize>() {
+                    if generation.len() == 36 && count <= 64 {
+                        for index in 0..count {
+                            delete_auth_credential(&format!("supabase:{key}:v2:{generation}:{index}"))?;
+                        }
+                    }
+                }
+            }
+        }
+        delete_auth_credential(&manifest_username)?;
+        delete_auth_credential(&format!("supabase:{key}"))?;
+        return Ok(());
     }
     #[cfg(not(target_os = "windows"))]
     {
         Err("Secure Supabase session storage is currently supported only on Windows.".to_string())
     }
 }
-
 #[tauri::command]
 fn save_offline_grant(grant: String) -> Result<(), String> {
     #[cfg(target_os = "windows")]
@@ -750,12 +816,19 @@ mod windows_credential_store_tests {
     #[test]
     fn supabase_auth_storage_round_trips_through_windows_credential_manager() {
         let key = "sb-test-auth-storage";
-        let session = r#"{"access_token":"test-access-token","refresh_token":"test-refresh-token"}"#;
-        save_auth_storage(key.to_string(), session.to_string())
-            .expect("Supabase session should save to Windows Credential Manager");
+        // Synthetic realistic-size session: no real credentials or user data.
+        let session = format!(
+            r#"{{"access_token":"{}","refresh_token":"{}","user":{{"id":"test-user","email":"desktop-test@example.invalid","user_metadata":{{"full_name":"RayanAqua Desktop Test","profile":"{}"}}}}}}"#,
+            "a".repeat(4200),
+            "r".repeat(320),
+            "m".repeat(2400)
+        );
+        assert!(session.len() > 2400);
+        save_auth_storage(key.to_string(), session.clone())
+            .expect("large Supabase session should save securely in chunks");
         assert_eq!(
             read_auth_storage(key.to_string()).expect("Supabase session should be readable"),
-            Some(session.to_string())
+            Some(session)
         );
         clear_auth_storage(key.to_string()).expect("Supabase session should be removable");
         assert_eq!(
