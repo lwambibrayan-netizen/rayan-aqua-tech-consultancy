@@ -18,9 +18,6 @@ type Props = {
 
 const phone = '254716450981';
 const email = 'rayanaquatech@gmail.com';
-const releaseBase = 'https://raw.githubusercontent.com/lwambibrayan-netizen/rayan-aqua-tech-consultancy/feature/windows-desktop-offline-foundation/desktop/release/';
-const releasePrefix = 'https://github.com/lwambibrayan-netizen/rayan-aqua-tech-consultancy/releases/download/';
-const releasesPage = 'https://github.com/lwambibrayan-netizen/rayan-aqua-tech-consultancy/releases';
 
 const services = [
   ['Water Resources Assessment', 'Water-demand assessment, water-resource evaluation, supply planning and feasibility studies.', 'https://commons.wikimedia.org/wiki/Special:FilePath/Measuring_Boise_River_Streamflow_with_an_ADCP.jpg?width=800'],
@@ -75,7 +72,6 @@ function Brand() {
 
 export default function ConsultancyWebsite(props: Props) {
   const [page, setPage] = useState<Page>(pageFromHash);
-  const [release, setRelease] = useState<{ url: string; version: string; channel: 'stable' | 'preview' } | null>(null);
 
   useEffect(() => {
     const syncPage = () => {
@@ -93,31 +89,9 @@ export default function ConsultancyWebsite(props: Props) {
     }
   }, [props.authMode]);
 
-  useEffect(() => {
-    let active = true;
-    const load = async () => {
-      for (const [file, channel] of [['latest-windows-x64-stable.json', 'stable'], ['latest-windows-x64.json', 'preview']] as const) {
-        try {
-          const response = await fetch(releaseBase + file, { cache: 'no-store' });
-          if (!response.ok) continue;
-          const envelope = await response.json();
-          if (!envelope?.payload || !envelope?.signature || !envelope?.keyId || envelope.keyId === 'pending') continue;
-          const payload = JSON.parse(window.atob(envelope.payload));
-          if (payload?.channel !== channel || payload?.platform !== 'windows-x64' || payload?.available !== true) continue;
-          if (typeof payload.artifactUrl !== 'string' || !payload.artifactUrl.startsWith(releasePrefix) || typeof payload.version !== 'string') continue;
-          if (active) setRelease({ url: payload.artifactUrl, version: payload.version, channel });
-          break;
-        } catch {
-          // Try the next release channel.
-        }
-      }
-    };
-    void load();
-    return () => { active = false; };
-  }, []);
+  const downloadUrl = '/download/windows';
 
   const isInvite = props.authMode === 'invite';
-  const downloadUrl = release?.url ?? releasesPage;
 
   return <main className="ra5-site">
     <header className="ra5-header">
@@ -190,7 +164,7 @@ export default function ConsultancyWebsite(props: Props) {
         <div className="ra5-wrap">
           <h1>RayanAqua Tool</h1>
           <p>Integrated Engineering. Smarter Water Solutions.</p>
-          <a className="ra5-button" href={downloadUrl} target="_blank" rel="noreferrer">Download for Windows</a>
+          <a className="ra5-button" href={downloadUrl}>Download for Windows</a>
         </div>
       </div>
       <div className="ra5-wrap ra5-section">
