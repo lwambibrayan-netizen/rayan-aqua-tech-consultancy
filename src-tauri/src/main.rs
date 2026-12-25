@@ -617,7 +617,7 @@ fn save_auth_storage(key: String, value: String) -> Result<(), String> {
     }
     #[cfg(target_os = "windows")]
     {
-        const CHUNK_BYTES: usize = 1800;
+        const CHUNK_BYTES: usize = 1000;
         let mut chunks: Vec<String> = Vec::new();
         let mut current = String::new();
         for character in value.chars() {
