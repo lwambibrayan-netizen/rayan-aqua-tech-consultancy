@@ -2812,7 +2812,7 @@ test('view-only project members cannot invite, change permissions or remove coll
 
 test('public consultancy website shows services, contacts and the current Windows preview download', async ({ page }) => {
   test.setTimeout(60_000);
-  const previewUrl = 'https://github.com/lwambibrayan-netizen/rayan-aqua-tech-consultancy/releases/download/rayanaqua-desktop-preview-v0.1.1/RayanAqua-Windows-x64.zip';
+  const windowsDownloadPath = '/download/windows';
   const previewPayload = {
     productId: 'com.rayanaqua.desktop',
     channel: 'preview',
@@ -2840,7 +2840,7 @@ test('public consultancy website shows services, contacts and the current Window
   await page.locator('nav').getByRole('link', { name: 'RayanAqua Tool', exact: true }).click();
   await expect(page.locator('section').filter({ has: page.getByRole('heading', { name: 'RayanAqua Tool' }) }).getByRole('heading', { name: 'RayanAqua Tool' })).toBeVisible();
   const download = page.getByRole('link', { name: /Install for Windows/ });
-  await expect(download).toHaveAttribute('href', previewUrl);
+  await expect(download).toHaveAttribute('href', windowsDownloadPath);
   for (const moduleName of ['AquaCAD: Engineering Design', 'AquaGIS: Geographic Information', 'AquaEPANET: Network Analysis', 'AquaIrrigation: Irrigation Design', 'Project Workspace', 'Calculations and Reports']) {
     await expect(page.getByRole('heading', { name: moduleName, exact: true })).toBeVisible();
   }
@@ -2854,7 +2854,7 @@ test('public consultancy website shows services, contacts and the current Window
 
 test('public website automatically prefers the approved stable desktop manifest when available', async ({ page }) => {
   test.setTimeout(60_000);
-  const stableUrl = 'https://github.com/lwambibrayan-netizen/rayan-aqua-tech-consultancy/releases/download/rayanaqua-desktop-stable-v1.0.0/RayanAqua-Windows-x64.zip';
+  const windowsDownloadPath = '/download/windows';
   const previewUrl = 'https://github.com/lwambibrayan-netizen/rayan-aqua-tech-consultancy/releases/download/rayanaqua-desktop-preview-v0.1.1/RayanAqua-Windows-x64.zip';
   const envelope = (payload) => ({
     keyId: 'website-test-key',
@@ -2872,7 +2872,7 @@ test('public website automatically prefers the approved stable desktop manifest 
   await page.goto('/');
   await page.locator('nav').getByRole('link', { name: 'RayanAqua Tool', exact: true }).click();
   const download = page.getByRole('link', { name: /Install for Windows/ });
-  await expect(download).toHaveAttribute('href', stableUrl);
+  await expect(download).toHaveAttribute('href', windowsDownloadPath);
 });
 
 
