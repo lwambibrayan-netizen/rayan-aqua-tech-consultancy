@@ -5,6 +5,15 @@ const email = process.env.RAYANAQUA_TEST_EMAIL;
 const password = process.env.RAYANAQUA_TEST_PASSWORD;
 if (!email || !password) throw new Error('Required GitHub Actions authentication secrets are unavailable.');
 
+const endpoint = 'http://127.0.0.1:9222/json/version';
+const deadline = Date.now() + 60_000;
+while (Date.now() < deadline) {
+  try {
+    const response = await fetch(endpoint);
+    if (response.ok) break;
+  } catch {}
+  await new Promise(resolve => setTimeout(resolve, 500));
+}
 const browser = await chromium.connectOverCDP('http://127.0.0.1:9222', { timeout: 60_000 });
 try {
   const context = browser.contexts()[0];
@@ -52,7 +61,7 @@ try {
   await page.waitForFunction(() => {
     const text = document.body.innerText;
     return text.includes('Account created') || text.includes('Check your email to confirm');
-  }, { timeout: 45_000 });
+  }, null, { timeout: 45_000 });
   const resultText = await page.locator('.ra-tool-notice').innerText().catch(() => '');
   if (!/Account created|Check your email to confirm/i.test(resultText)) {
     throw new Error('The desktop did not confirm successful account creation.');
