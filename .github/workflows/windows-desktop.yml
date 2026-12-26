@@ -13,6 +13,7 @@ on:
   push:
     branches:
       - feature/windows-desktop-offline-foundation
+      - feature/epanet-m1-m4-integrated-upgrade
       - 'fix/**'
     paths:
       - "src-tauri/**"
@@ -405,6 +406,9 @@ jobs:
 
       - name: Install and uninstall MSI while preserving local project data
         shell: pwsh
+        env:
+          RAYANAQUA_TEST_EMAIL: ${{ secrets.RAYANAQUA_TEST_EMAIL }}
+          RAYANAQUA_TEST_PASSWORD: ${{ secrets.RAYANAQUA_TEST_PASSWORD }}
         run: |
           $profileRoot = Join-Path $env:RUNNER_TEMP "rayanaqua-msi-clean-profile"
           $env:LOCALAPPDATA = Join-Path $profileRoot "LocalAppData"
@@ -463,6 +467,29 @@ jobs:
           & (Join-Path $installedRuntime "python.exe") (Join-Path $installedRuntime "worker.py") --health-check
           if ($LASTEXITCODE -ne 0) {
             throw "The PyQGIS runtime installed by the MSI failed its offline health check."
+          }
+
+          if ($env:PREVIEW_BACKEND_CONFIGURED -ne "true") {
+            throw "Desktop authentication testing requires the isolated Preview Supabase backend. The MSI was built without it."
+          }
+          if ([string]::IsNullOrWhiteSpace($env:RAYANAQUA_TEST_EMAIL) -or
+              [string]::IsNullOrWhiteSpace($env:RAYANAQUA_TEST_PASSWORD)) {
+            throw "Desktop authentication test secrets are missing. Configure RAYANAQUA_TEST_EMAIL and RAYANAQUA_TEST_PASSWORD in GitHub Actions Secrets."
+          }
+
+          # Attach Playwright to the installed Tauri app's actual WebView2 process.
+          npm install --no-save --ignore-scripts playwright
+          if ($LASTEXITCODE -ne 0) { throw "Could not install the WebView2 desktop test driver." }
+          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=9222 --remote-allow-origins=*"
+          $appProcess = Start-Process -FilePath $installedExe -PassThru
+          try {
+            node "desktop/install/test-desktop-auth.mjs"
+            if ($LASTEXITCODE -ne 0) { throw "Installed Windows desktop authentication tests failed." }
+          } finally {
+            if ($appProcess -and -not $appProcess.HasExited) {
+              Stop-Process -Id $appProcess.Id -Force -ErrorAction SilentlyContinue
+            }
+            Remove-Item Env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS -ErrorAction SilentlyContinue
           }
 
           $uninstallLog = Join-Path $env:RUNNER_TEMP "rayanaqua-msi-uninstall.log"
