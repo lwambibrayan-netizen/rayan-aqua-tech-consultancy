@@ -501,7 +501,14 @@ jobs:
 
           # Launch through gsudo at Medium integrity. The app and its WebView2 child processes
           # must not inherit the runner's High-integrity token or Runtime 150+ drops CDP flags.
-          $appProcess = Start-Process -FilePath $gsudo -ArgumentList @("--integrity", "Medium", $installedExe) -WorkingDirectory (Split-Path -Parent $installedExe) -PassThru
+          # Start-Process joins ArgumentList into one command-line string, so explicitly
+          # quote the installed executable path (the default install directory contains spaces).
+          # Capture gsudo diagnostics to files so a fast launcher failure is visible in Actions logs.
+          $gsudoStdout = Join-Path $env:RUNNER_TEMP "rayanaqua-gsudo-stdout.log"
+          $gsudoStderr = Join-Path $env:RUNNER_TEMP "rayanaqua-gsudo-stderr.log"
+          $gsudoArguments = '--integrity Medium "' + $installedExe + '"'
+          Write-Host "Launching installed desktop through gsudo at Medium integrity: $installedExe"
+          $appProcess = Start-Process -FilePath $gsudo -ArgumentList $gsudoArguments -WorkingDirectory (Split-Path -Parent $installedExe) -RedirectStandardOutput $gsudoStdout -RedirectStandardError $gsudoStderr -PassThru
           if (-not $appProcess) { throw "Windows could not start the installed RayanAqua desktop application at Medium integrity." }
           try {
             $endpointReady = $false
