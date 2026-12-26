@@ -477,19 +477,14 @@ jobs:
             throw "Desktop authentication test secrets are missing. Configure RAYANAQUA_TEST_EMAIL and RAYANAQUA_TEST_PASSWORD in GitHub Actions Secrets."
           }
 
-          # Install gsudo so the GUI host can be launched at Medium integrity.
-          # GitHub-hosted Windows jobs run elevated; WebView2 150+ ignores environment/HKCU
-          # debugging overrides for elevated host processes. Keep MSI install/uninstall elevated,
-          # but run the installed app itself as the same user at normal integrity.
-          choco install gsudo --yes --no-progress
-          if ($LASTEXITCODE -ne 0) { throw "Could not install gsudo for unelevated desktop testing." }
-          $gsudoCommand = Get-Command gsudo.exe -ErrorAction SilentlyContinue
-          $gsudo = if ($gsudoCommand) { $gsudoCommand.Source } else { Join-Path $env:ProgramData "chocolatey/bin/gsudo.exe" }
-          if (-not (Test-Path $gsudo)) { throw "gsudo was installed but its executable could not be located." }
-
+          # The hosted Windows runner is elevated. WebView2 150+ may ignore
+          # HKCU/environment debugging overrides for elevated hosts. Use the
+          # documented HKLM per-executable policy and launch the installed app
+          # directly; this removes gsudo as an unverified intermediary.
           npm install --no-save --ignore-scripts playwright
           if ($LASTEXITCODE -ne 0) { throw "Could not install the WebView2 desktop test driver." }
-          $policyPath = "HKCU:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
+
+          $policyPath = "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments"
           $policyName = [System.IO.Path]::GetFileName($installedExe)
           $policyKeyExisted = Test-Path $policyPath
           $previousPolicy = $null
@@ -498,53 +493,56 @@ jobs:
           }
           New-Item -Path $policyPath -Force | Out-Null
           New-ItemProperty -Path $policyPath -Name $policyName -Value "--remote-debugging-port=9222 --remote-allow-origins=*" -PropertyType String -Force | Out-Null
+          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=9222 --remote-allow-origins=*"
 
-          # Use .NET ArgumentList so Windows passes the executable path as one
-          # argument. Start-Process -ArgumentList serializes a command-line string;
-          # that previously split "C:\Program Files\..." at the space.
-          Write-Host "Launching installed desktop through gsudo at Medium integrity: $installedExe"
-          $gsudoStart = [System.Diagnostics.ProcessStartInfo]::new()
-          $gsudoStart.FileName = $gsudo
-          $gsudoStart.WorkingDirectory = Split-Path -Parent $installedExe
-          $gsudoStart.UseShellExecute = $false
-          $gsudoStart.CreateNoWindow = $true
-          [void]$gsudoStart.ArgumentList.Add("--integrity")
-          [void]$gsudoStart.ArgumentList.Add("Medium")
-          [void]$gsudoStart.ArgumentList.Add($installedExe)
-          $gsudoProcess = [System.Diagnostics.Process]::Start($gsudoStart)
-          if (-not $gsudoProcess) { throw "Windows could not start the installed RayanAqua desktop application at Medium integrity." }
+          $desktopProcess = $null
+          $launchTime = Get-Date
           try {
+            Write-Host "Launching installed desktop executable directly: $installedExe"
+            $desktopProcess = Start-Process -FilePath $installedExe -WorkingDirectory (Split-Path -Parent $installedExe) -PassThru
+            if (-not $desktopProcess) { throw "Windows did not create the installed desktop process." }
+            Write-Host "Installed desktop process created: PID $($desktopProcess.Id)"
+
             $endpointReady = $false
-            $desktopProcess = $null
             $debugDeadline = (Get-Date).AddSeconds(90)
             while ((Get-Date) -lt $debugDeadline) {
-              $desktopProcess = Get-CimInstance Win32_Process | Where-Object {
-                $_.Name -eq "rayanaqua-desktop.exe" -and $_.ExecutablePath -eq $installedExe
-              } | Select-Object -First 1
+              $runningProcess = Get-Process -Id $desktopProcess.Id -ErrorAction SilentlyContinue
+              if (-not $runningProcess) {
+                Write-Host "Desktop host process exited before WebView2 became available."
+                break
+              }
               try {
                 $probe = Invoke-WebRequest -Uri "http://127.0.0.1:9222/json/version" -TimeoutSec 2 -UseBasicParsing
-                if ($probe.StatusCode -eq 200 -and $desktopProcess) { $endpointReady = $true; break }
+                if ($probe.StatusCode -eq 200) { $endpointReady = $true; break }
               } catch {}
               Start-Sleep -Milliseconds 500
             }
+
             if (-not $endpointReady) {
-              Get-CimInstance Win32_Process | Where-Object { $_.Name -in @("rayanaqua-desktop.exe","msedgewebview2.exe") } | Select-Object ProcessId,ParentProcessId,Name,ExecutablePath,CommandLine | Format-List
-              if (Test-Path $gsudoStdout) { Get-Content $gsudoStdout -Tail 40 }
-              if (Test-Path $gsudoStderr) { Get-Content $gsudoStderr -Tail 40 }
-              throw "The installed desktop process did not expose its WebView2 test endpoint within 90 seconds."
+              $runningProcess = Get-Process -Id $desktopProcess.Id -ErrorAction SilentlyContinue
+              if ($runningProcess) {
+                Write-Host "Desktop host remains running; collecting WebView2 child-process evidence."
+              } else {
+                Write-Host "Desktop host process is no longer running."
+              }
+              Get-CimInstance Win32_Process | Where-Object {
+                $_.Name -in @("rayanaqua-desktop.exe","msedgewebview2.exe")
+              } | Select-Object ProcessId,ParentProcessId,Name,ExecutablePath,CommandLine | Format-List
+              $appErrors = Get-WinEvent -FilterHashtable @{ LogName = "Application"; StartTime = $launchTime } -ErrorAction SilentlyContinue |
+                Where-Object { $_.Level -le 2 -and ($_.Message -match "rayanaqua|WebView2|msedgewebview2") } |
+                Select-Object -First 12 TimeCreated,ProviderName,Id,LevelDisplayName,Message
+              if ($appErrors) { $appErrors | Format-List }
+              throw "The installed desktop did not expose WebView2 CDP. See process and Windows Application event evidence above."
             }
-            Write-Host "Installed desktop process detected: PID $($desktopProcess.ProcessId)"
+
+            Write-Host "WebView2 debugging endpoint is ready; running installed desktop authentication tests."
             node "desktop/install/test-desktop-auth.mjs"
             if ($LASTEXITCODE -ne 0) { throw "Installed Windows desktop authentication tests failed." }
           } finally {
-            Get-CimInstance Win32_Process | Where-Object {
-              $_.Name -eq "rayanaqua-desktop.exe" -and $_.ExecutablePath -eq $installedExe
-            } | ForEach-Object {
-              Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
+            if ($desktopProcess) {
+              Stop-Process -Id $desktopProcess.Id -Force -ErrorAction SilentlyContinue
             }
-            if ($gsudoProcess -and -not $gsudoProcess.HasExited) {
-              Stop-Process -Id $gsudoProcess.Id -Force -ErrorAction SilentlyContinue
-            }
+            Remove-Item Env:\\WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS -ErrorAction SilentlyContinue
             if ($null -eq $previousPolicy) {
               Remove-ItemProperty -Path $policyPath -Name $policyName -ErrorAction SilentlyContinue
             } else {
