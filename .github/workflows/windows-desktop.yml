@@ -21,6 +21,7 @@ on:
       - "desktop/gis-runtime/**"
       - "desktop/install/**"
       - "e2e/**"
+      - "tests/**"
       - "package.json"
       - "vite.config.ts"
       - "main.tsx"
