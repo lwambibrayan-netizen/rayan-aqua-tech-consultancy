@@ -774,6 +774,46 @@ fn clear_offline_grant() -> Result<(), String> {
 
 fn main() {
     tauri::Builder::default()
+        .setup(|app| {
+            // Fit the initial desktop window to the monitor's usable work area.
+            // Monitor sizes are physical pixels, so keep all calculations in that space
+            // to account for Windows display scaling correctly.
+            if let Some(window) = app.get_webview_window("main") {
+                let monitor = window.current_monitor()?.or(window.primary_monitor()?);
+                if let Some(monitor) = monitor {
+                    let work_area = monitor.work_area();
+                    let work_size = work_area.size();
+                    let work_position = work_area.position();
+                    let scale = monitor.scale_factor().max(1.0);
+
+                    let target_width = ((work_size.width as f64) * 0.94)
+                        .min(1440.0 * scale)
+                        .max(1.0) as u32;
+                    let target_height = ((work_size.height as f64) * 0.92)
+                        .min(900.0 * scale)
+                        .max(1.0) as u32;
+                    let minimum_width = ((work_size.width as f64) * 0.65)
+                        .min(900.0 * scale)
+                        .max(1.0) as u32;
+                    let minimum_height = ((work_size.height as f64) * 0.65)
+                        .min(600.0 * scale)
+                        .max(1.0) as u32;
+
+                    window.set_min_size(Some(tauri::PhysicalSize::new(
+                        minimum_width.min(target_width),
+                        minimum_height.min(target_height),
+                    )))?;
+                    window.set_size(tauri::PhysicalSize::new(target_width, target_height))?;
+
+                    let x = work_position.x
+                        + ((work_size.width.saturating_sub(target_width)) / 2) as i32;
+                    let y = work_position.y
+                        + ((work_size.height.saturating_sub(target_height)) / 2) as i32;
+                    window.set_position(tauri::PhysicalPosition::new(x, y))?;
+                }
+            }
+            Ok(())
+        })
         .manage(AppState::default())
         .invoke_handler(tauri::generate_handler![
             gis_runtime_health,
