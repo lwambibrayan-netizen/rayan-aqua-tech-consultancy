@@ -484,7 +484,7 @@ jobs:
           npm install --no-save --ignore-scripts playwright
           if ($LASTEXITCODE -ne 0) { throw "Could not install the WebView2 desktop test driver." }
 
-          $policyPath = "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments"
+          $policyPath = "HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
           $policyName = [System.IO.Path]::GetFileName($installedExe)
           $policyKeyExisted = Test-Path $policyPath
           $previousPolicy = $null
@@ -542,7 +542,7 @@ jobs:
             if ($desktopProcess) {
               Stop-Process -Id $desktopProcess.Id -Force -ErrorAction SilentlyContinue
             }
-            Remove-Item Env:\\WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS -ErrorAction SilentlyContinue
+            Remove-Item Env:\WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS -ErrorAction SilentlyContinue
             if ($null -eq $previousPolicy) {
               Remove-ItemProperty -Path $policyPath -Name $policyName -ErrorAction SilentlyContinue
             } else {
