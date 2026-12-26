@@ -477,18 +477,26 @@ jobs:
             throw "Desktop authentication test secrets are missing. Configure RAYANAQUA_TEST_EMAIL and RAYANAQUA_TEST_PASSWORD in GitHub Actions Secrets."
           }
 
-          # Start the installed app with an isolated WebView2 profile and explicitly
-          # pass DevTools arguments through ProcessStartInfo to the child process.
+          # WebView2 supports an app-specific policy registry value for CDP.
+          # Use that documented loader override instead of relying on inherited environment variables.
           npm install --no-save --ignore-scripts playwright
           if ($LASTEXITCODE -ne 0) { throw "Could not install the WebView2 desktop test driver." }
-          $debugProfile = Join-Path $env:RUNNER_TEMP "rayanaqua-webview2-debug-profile"
-          New-Item -ItemType Directory -Path $debugProfile -Force | Out-Null
+          $policyPath = "HKCU:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
+          $policyName = [System.IO.Path]::GetFileName($installedExe)
+          $policyKeyExisted = Test-Path $policyPath
+          $previousPolicy = $null
+          if ($policyKeyExisted) {
+            $previousPolicy = Get-ItemPropertyValue -Path $policyPath -Name $policyName -ErrorAction SilentlyContinue
+          }
+          New-Item -Path $policyPath -Force | Out-Null
+          New-ItemProperty -Path $policyPath -Name $policyName -Value "--remote-debugging-port=9222 --remote-allow-origins=*" -PropertyType String -Force | Out-Null
           $startInfo = [System.Diagnostics.ProcessStartInfo]::new()
           $startInfo.FileName = $installedExe
           $startInfo.WorkingDirectory = Split-Path -Parent $installedExe
           $startInfo.UseShellExecute = $false
-          $startInfo.Environment["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = "--remote-debugging-port=9222 --remote-allow-origins=*"
-          $startInfo.Environment["WEBVIEW2_USER_DATA_FOLDER"] = $debugProfile
+          # Ensure no stale environment override suppresses the app-specific policy lookup.
+          $startInfo.Environment.Remove("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS")
+          $startInfo.Environment.Remove("WEBVIEW2_USER_DATA_FOLDER")
           $appProcess = [System.Diagnostics.Process]::Start($startInfo)
           if (-not $appProcess) { throw "Windows could not start the installed RayanAqua desktop application." }
           try {
@@ -505,14 +513,23 @@ jobs:
               Start-Sleep -Milliseconds 500
             }
             if (-not $endpointReady) {
-              Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Select-Object Id,ProcessName,Path | Format-Table -AutoSize
-              throw "Installed app stayed running but WebView2 DevTools did not open on port 9222. Check WebView2 runtime/profile startup."
+              Get-CimInstance Win32_Process | Where-Object { $_.Name -eq "msedgewebview2.exe" } | Select-Object ProcessId,CommandLine | Format-List
+              throw "Installed app stayed running but WebView2 DevTools did not open on port 9222 after applying the app-specific policy. Inspect the WebView2 process command lines above."
             }
             node "desktop/install/test-desktop-auth.mjs"
             if ($LASTEXITCODE -ne 0) { throw "Installed Windows desktop authentication tests failed." }
           } finally {
             if ($appProcess -and -not $appProcess.HasExited) {
               Stop-Process -Id $appProcess.Id -Force -ErrorAction SilentlyContinue
+            }
+            if ($null -eq $previousPolicy) {
+              Remove-ItemProperty -Path $policyPath -Name $policyName -ErrorAction SilentlyContinue
+            } else {
+              New-ItemProperty -Path $policyPath -Name $policyName -Value $previousPolicy -PropertyType String -Force | Out-Null
+            }
+            if (-not $policyKeyExisted -and (Test-Path $policyPath)) {
+              $key = Get-Item $policyPath
+              if ($key.ValueCount -eq 0 -and $key.SubKeyCount -eq 0) { Remove-Item $policyPath -Force -ErrorAction SilentlyContinue }
             }
           }
 
