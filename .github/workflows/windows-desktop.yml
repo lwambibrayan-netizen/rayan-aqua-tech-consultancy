@@ -499,42 +499,46 @@ jobs:
           New-Item -Path $policyPath -Force | Out-Null
           New-ItemProperty -Path $policyPath -Name $policyName -Value "--remote-debugging-port=9222 --remote-allow-origins=*" -PropertyType String -Force | Out-Null
 
-          # Launch through gsudo at Medium integrity. The app and its WebView2 child processes
-          # must not inherit the runner's High-integrity token or Runtime 150+ drops CDP flags.
-          # Start-Process joins ArgumentList into one command-line string, so explicitly
-          # quote the installed executable path (the default install directory contains spaces).
-          # Capture gsudo diagnostics to files so a fast launcher failure is visible in Actions logs.
+          # gsudo is a launcher and may exit successfully as soon as the elevated
+          # desktop process has been created. Track the actual installed executable PID,
+          # not the short-lived gsudo wrapper process.
           $gsudoStdout = Join-Path $env:RUNNER_TEMP "rayanaqua-gsudo-stdout.log"
           $gsudoStderr = Join-Path $env:RUNNER_TEMP "rayanaqua-gsudo-stderr.log"
           $gsudoArguments = '--integrity Medium "' + $installedExe + '"'
           Write-Host "Launching installed desktop through gsudo at Medium integrity: $installedExe"
-          $appProcess = Start-Process -FilePath $gsudo -ArgumentList $gsudoArguments -WorkingDirectory (Split-Path -Parent $installedExe) -RedirectStandardOutput $gsudoStdout -RedirectStandardError $gsudoStderr -PassThru
-          if (-not $appProcess) { throw "Windows could not start the installed RayanAqua desktop application at Medium integrity." }
+          $gsudoProcess = Start-Process -FilePath $gsudo -ArgumentList $gsudoArguments -WorkingDirectory (Split-Path -Parent $installedExe) -RedirectStandardOutput $gsudoStdout -RedirectStandardError $gsudoStderr -PassThru
+          if (-not $gsudoProcess) { throw "Windows could not start the installed RayanAqua desktop application at Medium integrity." }
           try {
             $endpointReady = $false
+            $desktopProcess = $null
             $debugDeadline = (Get-Date).AddSeconds(90)
             while ((Get-Date) -lt $debugDeadline) {
-              if ($appProcess.HasExited) {
-                throw "The Medium-integrity desktop launch exited before exposing its WebView2 test endpoint (exit code $($appProcess.ExitCode))."
-              }
+              $desktopProcess = Get-CimInstance Win32_Process | Where-Object {
+                $_.Name -eq "rayanaqua-desktop.exe" -and $_.ExecutablePath -eq $installedExe
+              } | Select-Object -First 1
               try {
                 $probe = Invoke-WebRequest -Uri "http://127.0.0.1:9222/json/version" -TimeoutSec 2 -UseBasicParsing
-                if ($probe.StatusCode -eq 200) { $endpointReady = $true; break }
+                if ($probe.StatusCode -eq 200 -and $desktopProcess) { $endpointReady = $true; break }
               } catch {}
               Start-Sleep -Milliseconds 500
             }
             if (-not $endpointReady) {
-              Get-CimInstance Win32_Process | Where-Object { $_.Name -in @("rayanaqua-desktop.exe","msedgewebview2.exe") } | Select-Object ProcessId,ParentProcessId,Name,CommandLine | Format-List
-              throw "WebView2 DevTools did not open after launching the installed app at Medium integrity. Inspect the app/WebView2 process details above."
+              Get-CimInstance Win32_Process | Where-Object { $_.Name -in @("rayanaqua-desktop.exe","msedgewebview2.exe") } | Select-Object ProcessId,ParentProcessId,Name,ExecutablePath,CommandLine | Format-List
+              if (Test-Path $gsudoStdout) { Get-Content $gsudoStdout -Tail 40 }
+              if (Test-Path $gsudoStderr) { Get-Content $gsudoStderr -Tail 40 }
+              throw "The installed desktop process did not expose its WebView2 test endpoint within 90 seconds."
             }
+            Write-Host "Installed desktop process detected: PID $($desktopProcess.ProcessId)"
             node "desktop/install/test-desktop-auth.mjs"
             if ($LASTEXITCODE -ne 0) { throw "Installed Windows desktop authentication tests failed." }
           } finally {
-            Get-CimInstance Win32_Process | Where-Object { $_.Name -eq "rayanaqua-desktop.exe" } | ForEach-Object {
+            Get-CimInstance Win32_Process | Where-Object {
+              $_.Name -eq "rayanaqua-desktop.exe" -and $_.ExecutablePath -eq $installedExe
+            } | ForEach-Object {
               Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
             }
-            if ($appProcess -and -not $appProcess.HasExited) {
-              Stop-Process -Id $appProcess.Id -Force -ErrorAction SilentlyContinue
+            if ($gsudoProcess -and -not $gsudoProcess.HasExited) {
+              Stop-Process -Id $gsudoProcess.Id -Force -ErrorAction SilentlyContinue
             }
             if ($null -eq $previousPolicy) {
               Remove-ItemProperty -Path $policyPath -Name $policyName -ErrorAction SilentlyContinue
