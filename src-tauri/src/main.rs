@@ -617,7 +617,7 @@ fn save_auth_storage(key: String, value: String) -> Result<(), String> {
     }
     #[cfg(target_os = "windows")]
     {
-        const CHUNK_BYTES: usize = 1000;
+        const CHUNK_BYTES: usize = 512;
         let mut chunks: Vec<String> = Vec::new();
         let mut current = String::new();
         for character in value.chars() {
@@ -661,7 +661,7 @@ fn read_auth_storage(key: String) -> Result<Option<String>, String> {
             }
             let count: usize = count_text.parse()
                 .map_err(|_| "The secure Supabase session index is invalid.".to_string())?;
-            if count == 0 || count > 64 {
+            if count == 0 || count > 128 {
                 return Err("The secure Supabase session index is outside the supported range.".to_string());
             }
             let mut value = String::new();
@@ -691,7 +691,7 @@ fn clear_auth_storage(key: String) -> Result<(), String> {
         if let Some(manifest) = read_auth_credential(&manifest_username)? {
             if let Some((generation, count_text)) = manifest.split_once(':') {
                 if let Ok(count) = count_text.parse::<usize>() {
-                    if generation.len() == 36 && count <= 64 {
+                    if generation.len() == 36 && count <= 128 {
                         for index in 0..count {
                             delete_auth_credential(&format!("supabase:{key}:v2:{generation}:{index}"))?;
                         }
