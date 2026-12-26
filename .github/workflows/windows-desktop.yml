@@ -499,14 +499,19 @@ jobs:
           New-Item -Path $policyPath -Force | Out-Null
           New-ItemProperty -Path $policyPath -Name $policyName -Value "--remote-debugging-port=9222 --remote-allow-origins=*" -PropertyType String -Force | Out-Null
 
-          # gsudo is a launcher and may exit successfully as soon as the elevated
-          # desktop process has been created. Track the actual installed executable PID,
-          # not the short-lived gsudo wrapper process.
-          $gsudoStdout = Join-Path $env:RUNNER_TEMP "rayanaqua-gsudo-stdout.log"
-          $gsudoStderr = Join-Path $env:RUNNER_TEMP "rayanaqua-gsudo-stderr.log"
-          $gsudoArguments = '--integrity Medium "' + $installedExe + '"'
+          # Use .NET ArgumentList so Windows passes the executable path as one
+          # argument. Start-Process -ArgumentList serializes a command-line string;
+          # that previously split "C:\Program Files\..." at the space.
           Write-Host "Launching installed desktop through gsudo at Medium integrity: $installedExe"
-          $gsudoProcess = Start-Process -FilePath $gsudo -ArgumentList $gsudoArguments -WorkingDirectory (Split-Path -Parent $installedExe) -RedirectStandardOutput $gsudoStdout -RedirectStandardError $gsudoStderr -PassThru
+          $gsudoStart = [System.Diagnostics.ProcessStartInfo]::new()
+          $gsudoStart.FileName = $gsudo
+          $gsudoStart.WorkingDirectory = Split-Path -Parent $installedExe
+          $gsudoStart.UseShellExecute = $false
+          $gsudoStart.CreateNoWindow = $true
+          [void]$gsudoStart.ArgumentList.Add("--integrity")
+          [void]$gsudoStart.ArgumentList.Add("Medium")
+          [void]$gsudoStart.ArgumentList.Add($installedExe)
+          $gsudoProcess = [System.Diagnostics.Process]::Start($gsudoStart)
           if (-not $gsudoProcess) { throw "Windows could not start the installed RayanAqua desktop application at Medium integrity." }
           try {
             $endpointReady = $false
