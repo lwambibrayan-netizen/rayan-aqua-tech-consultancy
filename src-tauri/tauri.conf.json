@@ -13,10 +13,10 @@
     "windows": [
       {
         "title": "RayanAqua Tool — Water Engineering Workspace",
-        "width": 1440,
-        "height": 900,
-        "minWidth": 1100,
-        "minHeight": 700,
+        "width": 1280,
+        "height": 800,
+        "minWidth": 700,
+        "minHeight": 450,
         "center": true,
         "resizable": true,
         "fullscreen": false
