@@ -477,19 +477,43 @@ jobs:
             throw "Desktop authentication test secrets are missing. Configure RAYANAQUA_TEST_EMAIL and RAYANAQUA_TEST_PASSWORD in GitHub Actions Secrets."
           }
 
-          # Attach Playwright to the installed Tauri app's actual WebView2 process.
+          # Start the installed app with an isolated WebView2 profile and explicitly
+          # pass DevTools arguments through ProcessStartInfo to the child process.
           npm install --no-save --ignore-scripts playwright
           if ($LASTEXITCODE -ne 0) { throw "Could not install the WebView2 desktop test driver." }
-          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=9222 --remote-allow-origins=*"
-          $appProcess = Start-Process -FilePath $installedExe -PassThru
+          $debugProfile = Join-Path $env:RUNNER_TEMP "rayanaqua-webview2-debug-profile"
+          New-Item -ItemType Directory -Path $debugProfile -Force | Out-Null
+          $startInfo = [System.Diagnostics.ProcessStartInfo]::new()
+          $startInfo.FileName = $installedExe
+          $startInfo.WorkingDirectory = Split-Path -Parent $installedExe
+          $startInfo.UseShellExecute = $false
+          $startInfo.Environment["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = "--remote-debugging-port=9222 --remote-allow-origins=*"
+          $startInfo.Environment["WEBVIEW2_USER_DATA_FOLDER"] = $debugProfile
+          $appProcess = [System.Diagnostics.Process]::Start($startInfo)
+          if (-not $appProcess) { throw "Windows could not start the installed RayanAqua desktop application." }
           try {
+            $endpointReady = $false
+            $debugDeadline = (Get-Date).AddSeconds(90)
+            while ((Get-Date) -lt $debugDeadline) {
+              if ($appProcess.HasExited) {
+                throw "Installed RayanAqua desktop application exited before exposing its WebView2 test endpoint (exit code $($appProcess.ExitCode))."
+              }
+              try {
+                $probe = Invoke-WebRequest -Uri "http://127.0.0.1:9222/json/version" -TimeoutSec 2 -UseBasicParsing
+                if ($probe.StatusCode -eq 200) { $endpointReady = $true; break }
+              } catch {}
+              Start-Sleep -Milliseconds 500
+            }
+            if (-not $endpointReady) {
+              Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Select-Object Id,ProcessName,Path | Format-Table -AutoSize
+              throw "Installed app stayed running but WebView2 DevTools did not open on port 9222. Check WebView2 runtime/profile startup."
+            }
             node "desktop/install/test-desktop-auth.mjs"
             if ($LASTEXITCODE -ne 0) { throw "Installed Windows desktop authentication tests failed." }
           } finally {
             if ($appProcess -and -not $appProcess.HasExited) {
               Stop-Process -Id $appProcess.Id -Force -ErrorAction SilentlyContinue
             }
-            Remove-Item Env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS -ErrorAction SilentlyContinue
           }
 
           $uninstallLog = Join-Path $env:RUNNER_TEMP "rayanaqua-msi-uninstall.log"
