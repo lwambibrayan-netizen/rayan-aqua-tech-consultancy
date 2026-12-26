@@ -782,8 +782,8 @@ fn main() {
                 let monitor = window.current_monitor()?.or(window.primary_monitor()?);
                 if let Some(monitor) = monitor {
                     let work_area = monitor.work_area();
-                    let work_size = work_area.size();
-                    let work_position = work_area.position();
+                    let work_size = work_area.size;
+                    let work_position = work_area.position;
                     let scale = monitor.scale_factor().max(1.0);
 
                     let target_width = ((work_size.width as f64) * 0.94)
