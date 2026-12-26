@@ -226,7 +226,8 @@ function App() {
     setLoading(true);
     setErrorMessage('');
     try {
-      await syncPendingLocalChanges();
+      // Load the signed-in user's workspace immediately. Offline mutation replay is
+      // background work and must never hold the login-to-dashboard transition.
       const response = await api.get('/api/projects');
       const rows = (response.data.projects ?? []) as Project[];
       setProjects(rows);
@@ -240,6 +241,17 @@ function App() {
         setOpenedId(preferred.id);
         setSection('Project workspace');
       }
+      if (navigator.onLine) {
+        void syncPendingLocalChanges().then(async result => {
+          // Refresh the project list only when queued changes actually changed cloud data.
+          if (result.synced > 0) {
+            const refreshed = await api.get('/api/projects');
+            setProjects((refreshed.data.projects ?? []) as Project[]);
+          }
+        }).catch(() => {
+          // Keep the already-open dashboard usable; queued work remains on this device.
+        });
+      }
     } catch (error) {
       setErrorMessage(
         error instanceof Error ? error.message : 'Could not load your projects.'
@@ -251,7 +263,9 @@ function App() {
 
   useEffect(() => {
     if (!user || user.offlineMode || !navigator.onLine) return;
-    void syncPendingLocalChanges();
+    void syncPendingLocalChanges().catch(() => {
+      // Background reconciliation must not block or unmount the signed-in workspace.
+    });
   }, [user?.userId, user?.offlineMode]);
 
   useEffect(() => {
@@ -262,7 +276,6 @@ function App() {
           const current = await auth.getUser();
           if (current) {
             setUser(current);
-            if (!current.offlineMode) await syncPendingLocalChanges();
           }
         } catch {
           // Keep the protected offline identity visible if cloud revalidation is unavailable.
