@@ -7,10 +7,14 @@ on:
       - "scripts/release/**"
   push:
     branches:
-      - feature/unified-release-pipeline
+      - feature/windows-desktop-offline-foundation
     paths:
       - ".github/workflows/**"
       - "scripts/release/**"
+
+concurrency:
+  group: release-workflow-lint-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
