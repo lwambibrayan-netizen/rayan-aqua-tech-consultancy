@@ -28,7 +28,17 @@ select jsonb_build_object(
     'language', l.lanname,
     'volatility', p.provolatile,
     'config', coalesce(array_to_string(p.proconfig, ','), '<none>'),
-    'acl', coalesce(p.proacl::text, '<default>'),
+    'acl', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'grantee', coalesce(r.rolname, 'PUBLIC'),
+        'grantor', g.rolname,
+        'privilege', x.privilege_type,
+        'grantable', x.is_grantable
+      ) order by coalesce(r.rolname, 'PUBLIC'), x.privilege_type, g.rolname)
+      from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) x
+      left join pg_roles r on r.oid=x.grantee
+      left join pg_roles g on g.oid=x.grantor
+    ), '[]'::jsonb),
     'definition_hash', md5(pg_get_functiondef(p.oid))
   ) order by n.nspname, p.proname, pg_get_function_identity_arguments(p.oid)), '[]'::jsonb)
   from pg_proc p join pg_namespace n on n.oid=p.pronamespace
