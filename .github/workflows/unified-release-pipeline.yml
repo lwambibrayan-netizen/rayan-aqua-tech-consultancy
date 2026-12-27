@@ -1,11 +1,11 @@
 name: RayanAqua Unified Release Pipeline
 
 # One controlled path:
-# stable Preview branch -> full Windows release checks -> optional Production build.
+# stable Preview branch -> Windows build/tests -> signed Preview package and manifest -> optional Production build/publish.
 # The desktop currently embeds channel-specific Supabase/API configuration, so the
 # Production package is rebuilt from the EXACT same source commit with Production
 # configuration. It is source-identical, not byte-identical to the Preview MSI.
-# Production MSI signing is mandatory in the reusable build workflow.
+# Production MSI signing is mandatory in both the reusable build and publisher workflows.
 on:
   push:
     branches:
@@ -200,11 +200,11 @@ jobs:
             echo "- Source commit: ${GITHUB_SHA}"
             echo "- Production configuration: applied by the reusable Windows build"
             echo "- Production MSI signing: required; unsigned Production publication is blocked"
-            echo "- Production website/download route: not changed by this workflow"
+            echo "- Production download URL: unchanged; its release asset is updated only after the gates pass"
           } >> "$GITHUB_STEP_SUMMARY"
 
   build-production:
-    name: Build and publish signed Production MSI
+    name: Build signed Production package from exact Preview source
     needs: [validate-source, database-parity, build-preview, promote-production]
     if: ${{ inputs.promote_to_production }}
     uses: ./.github/workflows/windows-desktop.yml
