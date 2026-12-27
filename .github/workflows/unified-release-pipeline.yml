@@ -1,0 +1,90 @@
+name: RayanAqua Unified Release Pipeline
+
+# One controlled path:
+# stable Preview branch -> full Windows release checks -> optional Production build.
+# The desktop currently embeds channel-specific Supabase/API configuration, so the
+# Production package is rebuilt from the EXACT same source commit with Production
+# configuration. It is source-identical, not byte-identical to the Preview MSI.
+# Production MSI signing is mandatory in the reusable build workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      promote_to_production:
+        description: Promote this verified Preview source commit to Production after the Preview build passes
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: rayanaqua-unified-release
+  cancel-in-progress: false
+
+jobs:
+  validate-source:
+    name: Validate approved stable Preview source
+    runs-on: ubuntu-latest
+    outputs:
+      source_sha: ${{ steps.source.outputs.sha }}
+    steps:
+      - name: Require the permanent stable Preview branch
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF_NAME}" != "feature/windows-desktop-offline-foundation" ]]; then
+            echo "::error::Run this pipeline from the permanent stable Preview branch (feature/windows-desktop-offline-foundation)."
+            exit 1
+          fi
+      - name: Check out selected Preview source
+        uses: actions/checkout@v4
+      - name: Record immutable source commit
+        id: source
+        shell: bash
+        run: |
+          SHA="$(git rev-parse HEAD)"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "Selected stable Preview source: $SHA"
+
+  build-preview:
+    name: Build and verify stable Preview
+    needs: validate-source
+    uses: ./.github/workflows/windows-desktop.yml
+    with:
+      channel: preview
+    secrets: inherit
+
+  promote-production:
+    name: Promote verified source to Production
+    needs: [validate-source, build-preview]
+    if: ${{ inputs.promote_to_production }}
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Verify the same immutable source commit
+        shell: bash
+        run: |
+          test "${GITHUB_SHA}" = "${{ needs.validate-source.outputs.source_sha }}"
+          echo "Production build will use the exact source commit that passed the Preview build: ${GITHUB_SHA}"
+          echo "Channel-specific credentials mean the Production MSI is rebuilt from this same commit."
+      - name: Record promotion decision
+        shell: bash
+        run: |
+          {
+            echo "## RayanAqua Production promotion"
+            echo "- Preview validation: passed"
+            echo "- Source commit: ${GITHUB_SHA}"
+            echo "- Production configuration: applied by the reusable Windows build"
+            echo "- Production MSI signing: required; unsigned Production publication is blocked"
+            echo "- Production website/download route: not changed by this workflow"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  build-production:
+    name: Build and publish signed Production MSI
+    needs: [validate-source, build-preview, promote-production]
+    if: ${{ inputs.promote_to_production }}
+    uses: ./.github/workflows/windows-desktop.yml
+    with:
+      channel: production
+    secrets: inherit
