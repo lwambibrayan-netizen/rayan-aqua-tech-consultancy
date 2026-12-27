@@ -202,6 +202,7 @@ jobs:
       - name: Authenticode-sign MSI when release certificate is configured
         shell: pwsh
         env:
+          CHANNEL: ${{ inputs.channel || 'preview' }}
           WINDOWS_SIGNING_CERTIFICATE: ${{ secrets.RAYANAQUA_WINDOWS_SIGNING_CERTIFICATE }}
           WINDOWS_SIGNING_CERTIFICATE_PASSWORD: ${{ secrets.RAYANAQUA_WINDOWS_SIGNING_CERTIFICATE_PASSWORD }}
         run: |
