@@ -32,6 +32,22 @@ BEGIN
 END;
 $$;
 
+CREATE TABLE public.__rls_auto_enable_integration_test (id integer);
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public'
+      AND c.relname = '__rls_auto_enable_integration_test'
+      AND c.relrowsecurity
+  ) THEN
+    RAISE EXCEPTION 'New public tables are not automatically protected by RLS.';
+  END IF;
+END;
+$$;
+DROP TABLE public.__rls_auto_enable_integration_test;
+
 insert into auth.users (id,email) values
  ('10000000-0000-4000-8000-000000000001','owner@example.test'),
  ('10000000-0000-4000-8000-000000000002','viewer@example.test'),
