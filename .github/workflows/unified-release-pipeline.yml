@@ -47,6 +47,47 @@ jobs:
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
           echo "Selected stable Preview source: $SHA"
 
+  database-parity:
+    name: Compare Preview and Production Supabase security/schema state
+    needs: validate-source
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out selected Preview source
+        uses: actions/checkout@v4
+      - name: Require read-only database connection secrets
+        shell: bash
+        env:
+          PREVIEW_DB: ${{ secrets.RAYANAQUA_PREVIEW_DATABASE_URL }}
+          PRODUCTION_DB: ${{ secrets.RAYANAQUA_PRODUCTION_DATABASE_URL }}
+        run: |
+          if [[ -z "$PREVIEW_DB" || -z "$PRODUCTION_DB" ]]; then
+            echo "::error::Configure RAYANAQUA_PREVIEW_DATABASE_URL and RAYANAQUA_PRODUCTION_DATABASE_URL. Database parity is a mandatory fail-closed gate."
+            exit 1
+          fi
+      - name: Snapshot and compare schema, migrations, RLS, functions, triggers and grants
+        shell: bash
+        env:
+          PREVIEW_DB: ${{ secrets.RAYANAQUA_PREVIEW_DATABASE_URL }}
+          PRODUCTION_DB: ${{ secrets.RAYANAQUA_PRODUCTION_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/db-parity"
+          psql "$PREVIEW_DB" -X -v ON_ERROR_STOP=1 -f scripts/release/supabase-parity.sql > "$RUNNER_TEMP/db-parity/preview.json"
+          psql "$PRODUCTION_DB" -X -v ON_ERROR_STOP=1 -f scripts/release/supabase-parity.sql > "$RUNNER_TEMP/db-parity/production.json"
+          python - "$RUNNER_TEMP/db-parity/preview.json" "$RUNNER_TEMP/db-parity/production.json" <<'PY'
+          import json, pathlib, sys
+          preview=json.loads(pathlib.Path(sys.argv[1]).read_text().strip())
+          production=json.loads(pathlib.Path(sys.argv[2]).read_text().strip())
+          if preview != production:
+              keys=sorted(set(preview)|set(production))
+              for key in keys:
+                  if preview.get(key) != production.get(key):
+                      a=preview.get(key,[]); b=production.get(key,[])
+                      print(f"::error::Supabase parity mismatch in {key}: Preview={len(a) if isinstance(a,list) else 'value'} Production={len(b) if isinstance(b,list) else 'value'}")
+              raise SystemExit("Production promotion blocked. Reconcile the Preview and Production migration/schema/security state before release.")
+          print("Supabase schema, migration history, RLS policies, functions, triggers and application-role grants match.")
+          PY
+
   build-preview:
     name: Build and verify stable Preview
     needs: validate-source
@@ -57,7 +98,7 @@ jobs:
 
   promote-production:
     name: Promote verified source to Production
-    needs: [validate-source, build-preview]
+    needs: [validate-source, database-parity, build-preview]
     if: ${{ inputs.promote_to_production }}
     runs-on: ubuntu-latest
     environment: production
@@ -82,7 +123,7 @@ jobs:
 
   build-production:
     name: Build and publish signed Production MSI
-    needs: [validate-source, build-preview, promote-production]
+    needs: [validate-source, database-parity, build-preview, promote-production]
     if: ${{ inputs.promote_to_production }}
     uses: ./.github/workflows/windows-desktop.yml
     with:
