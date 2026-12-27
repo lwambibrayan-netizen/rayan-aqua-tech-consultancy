@@ -288,8 +288,15 @@ jobs:
           VERSION: ${{ steps.package.outputs.version }}
           CHANNEL: ${{ inputs.channel }}
         run: |
-          if ($env:CHANNEL -eq "production") { $manifestPath = "desktop/release/latest-windows-x64-stable.json" }
-          else { $manifestPath = "desktop/release/latest-windows-x64.json" }
+          if ($env:CHANNEL -eq "production") {
+            $manifestPath = "desktop/release/latest-windows-x64-stable.json"
+            $targetBranch = "main"
+            git fetch origin main
+            git checkout -B release-manifest origin/main
+          } else {
+            $manifestPath = "desktop/release/latest-windows-x64.json"
+            $targetBranch = "feature/windows-desktop-offline-foundation"
+          }
           Copy-Item "desktop/release/signed-release-envelope.json" $manifestPath -Force
           Remove-Item "desktop/release/release-payload.json" -Force
           Remove-Item "desktop/release/signed-release-envelope.json" -Force
@@ -297,7 +304,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add $manifestPath
           git commit -m "Publish signed RayanAqua desktop $env:CHANNEL $env:VERSION manifest"
-          git push origin HEAD:feature/windows-desktop-offline-foundation
+          git push origin HEAD:$targetBranch
 
       - name: Update the channel latest MSI download pointer
         shell: pwsh
