@@ -7,6 +7,9 @@ name: RayanAqua Unified Release Pipeline
 # configuration. It is source-identical, not byte-identical to the Preview MSI.
 # Production MSI signing is mandatory in the reusable build workflow.
 on:
+  push:
+    branches:
+      - feature/windows-desktop-offline-foundation
   workflow_dispatch:
     inputs:
       promote_to_production:
