@@ -20,6 +20,15 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'The RLS-on-create event-trigger function is missing or not SECURITY DEFINER.';
   END IF;
+  IF has_function_privilege('anon', 'public.rls_auto_enable()', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.rls_auto_enable()', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.rls_auto_enable()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'RLS event-trigger function execution privileges do not match the secure Production configuration.';
+  END IF;
+  IF NOT has_function_privilege('anon', 'public.sync_rayanaqua_project_legacy_fields()', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'public.sync_rayanaqua_project_legacy_fields()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Project alias trigger function grants are missing for the application roles.';
+  END IF;
 END;
 $$;
 
