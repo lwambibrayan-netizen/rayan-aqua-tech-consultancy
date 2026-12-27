@@ -29,7 +29,7 @@ The only release entry point is `.github/workflows/unified-release-pipeline.yml`
 ## Production promotion sequence
 
 1. Start the unified workflow manually from the stable Preview branch with `promote_to_production=true`.
-2. The pipeline compares Preview and Production migration coverage, columns, RLS state/policies, PostgreSQL event triggers, application functions, table triggers and application-role grants. Only the explicitly documented legacy-column nullability compatibility and reviewed formatting-only function hashes are allowed.
+2. The pipeline compares Preview and Production migration coverage, columns, RLS state/policies, PostgreSQL event triggers, function definitions/owners/security flags/ACLs, table triggers and application-role grants. Only the explicitly documented legacy-column nullability compatibility and reviewed formatting-only function hashes are allowed.
 3. The `production` environment approval gate must pass.
 4. The Production MSI is built from the exact same source commit with Production Supabase/API configuration. This is currently a separate channel-configured build, not byte-identical promotion of the Preview MSI.
 5. Production Authenticode signing is mandatory and independently verified.
