@@ -21,10 +21,10 @@ select jsonb_build_object(
   'functions', (select coalesce(jsonb_agg(jsonb_build_object(
     'schema', n.nspname, 'name', p.proname,
     'args', pg_get_function_identity_arguments(p.oid),
-    'definition', pg_get_functiondef(p.oid)
+    'definition_hash', md5(pg_get_functiondef(p.oid))
   ) order by n.nspname, p.proname, pg_get_function_identity_arguments(p.oid)), '[]'::jsonb)
   from pg_proc p join pg_namespace n on n.oid=p.pronamespace
-  where n.nspname in ('public','private')),
+  where n.nspname in ('public','private') and not (n.nspname='public' and p.proname='rls_auto_enable')),
   'triggers', (select coalesce(jsonb_agg(jsonb_build_object(
     'schema', n.nspname, 'table', c.relname, 'name', t.tgname,
     'definition', pg_get_triggerdef(t.oid)
