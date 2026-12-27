@@ -807,8 +807,15 @@ fn main() {
 
                     let x = work_position.x
                         + ((work_size.width.saturating_sub(target_width)) / 2) as i32;
+                    // Tauri's requested height sizes the WebView content area. On Windows,
+                    // the visible DWM frame also includes the title bar/non-client area
+                    // (about 32 physical pixels at 100% scaling). Offset by half of that
+                    // frame before centering so the *visible* window, not just its content,
+                    // is centered inside the monitor work area.
+                    let vertical_frame_compensation = (16.0 * scale).round() as i32;
                     let y = work_position.y
-                        + ((work_size.height.saturating_sub(target_height)) / 2) as i32;
+                        + ((work_size.height.saturating_sub(target_height)) / 2) as i32
+                        - vertical_frame_compensation;
                     window.set_position(tauri::PhysicalPosition::new(x, y))?;
                 }
             }
