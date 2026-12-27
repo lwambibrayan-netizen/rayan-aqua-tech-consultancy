@@ -58,9 +58,6 @@ jobs:
           RAYANAQUA_UPDATE_PRIVATE_KEY: ${{ secrets.RAYANAQUA_UPDATE_PRIVATE_KEY }}
         run: |
           if ($env:CHANNEL -notin @("preview", "production")) { throw "Release channel must be preview or production." }
-          $config = Get-Content "src-tauri/tauri.conf.json" -Raw | ConvertFrom-Json
-          $env:VERSION = [string]$config.version
-          if ($env:VERSION -notmatch '^\d+\.\d+\.\d+$') { throw "Desktop version must use numeric semantic version format." }
           if ([string]::IsNullOrWhiteSpace($env:BUILD_RUN_ID) -or [string]::IsNullOrWhiteSpace($env:RELEASE_NOTES_INPUT)) {
             throw "A successful unified pipeline run ID and release notes are required."
           }
@@ -80,7 +77,6 @@ jobs:
           $notesB64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($env:RELEASE_NOTES_INPUT))
           "head_sha=$($run.head_sha)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "build_run_id=$($env:BUILD_RUN_ID)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "version=$($env:VERSION)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "release_notes_b64=$notesB64" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
       - name: Diagnose release token identity and repository access
@@ -124,7 +120,6 @@ jobs:
         id: package
         shell: pwsh
         env:
-          VERSION: ${{ steps.source.outputs.version }}
           CHANNEL: ${{ inputs.channel }}
           UPDATE_PUBLIC_KEY: ${{ vars.RAYANAQUA_UPDATE_PUBLIC_KEY }}
           UPDATE_KEY_ID: ${{ vars.RAYANAQUA_UPDATE_KEY_ID }}
@@ -135,6 +130,14 @@ jobs:
           $releaseMetadataFile = Get-ChildItem "artifacts" -Filter "release-metadata.json" -File | Select-Object -First 1
           if (-not $zip -or -not $msi -or -not $releaseMetadataFile) { throw "The selected build artifact must contain the offline ZIP, MSI installer and release metadata." }
           $releaseMetadata = Get-Content $releaseMetadataFile.FullName -Raw | ConvertFrom-Json
+          if ($releaseMetadata.version -notmatch '^\d+\.\d+\.\d+$' -or
+              $releaseMetadata.channel -ne $env:CHANNEL -or
+              $releaseMetadata.commitSha -ne $env:EXPECTED_COMMIT -or
+              $releaseMetadata.backendConfigured -ne $true) {
+            throw "The release metadata does not match the requested channel, source commit or configured backend."
+          }
+          $env:VERSION = [string]$releaseMetadata.version
+          "version=$($env:VERSION)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           $msiSignature = Get-AuthenticodeSignature $msi.FullName
           if ($releaseMetadata.msiAuthenticodeSigned -eq $true) {
             if ($msiSignature.Status -ne "Valid") { throw "The MSI is marked as signed but its Authenticode signature is invalid: $($msiSignature.Status)" }
@@ -186,7 +189,7 @@ jobs:
         id: payload
         shell: pwsh
         env:
-          VERSION: ${{ steps.source.outputs.version }}
+          VERSION: ${{ steps.package.outputs.version }}
           CHANNEL: ${{ inputs.channel }}
           RELEASE_NOTES_B64: ${{ steps.source.outputs.release_notes_b64 }}
           COMMIT_SHA: ${{ steps.source.outputs.head_sha }}
@@ -201,6 +204,8 @@ jobs:
           $env:RELEASE_NOTES = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:RELEASE_NOTES_B64))
           if ($env:CHANNEL -eq "production") { $tag = "rayanaqua-desktop-production-v$env:VERSION" }
           else { $tag = "rayanaqua-desktop-preview-v$env:VERSION" }
+          gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -eq 0) { throw "Immutable release tag $tag already exists. Increment the desktop version before publishing a new artifact." }
           $zipPath = "${{ steps.package.outputs.zip_path }}"
           $chunkDir = Join-Path $env:RUNNER_TEMP "rayanaqua-release-chunks"
           New-Item -ItemType Directory -Path $chunkDir -Force | Out-Null
@@ -250,7 +255,7 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.RAYANAQUA_RELEASE_TOKEN }}
-          VERSION: ${{ steps.source.outputs.version }}
+          VERSION: ${{ steps.package.outputs.version }}
           CHANNEL: ${{ inputs.channel }}
           RELEASE_NOTES_B64: ${{ steps.source.outputs.release_notes_b64 }}
           ZIP_PATH: ${{ steps.package.outputs.zip_path }}
@@ -277,7 +282,7 @@ jobs:
       - name: Publish signed channel manifest to the stable Preview branch
         shell: pwsh
         env:
-          VERSION: ${{ steps.source.outputs.version }}
+          VERSION: ${{ steps.package.outputs.version }}
           CHANNEL: ${{ inputs.channel }}
         run: |
           if ($env:CHANNEL -eq "production") { $manifestPath = "desktop/release/latest-windows-x64-stable.json" }
