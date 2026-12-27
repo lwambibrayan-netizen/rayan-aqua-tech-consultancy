@@ -1,5 +1,3 @@
-\pset tuples_only on
-\pset format unaligned
 select jsonb_build_object(
   'columns', (select coalesce(jsonb_agg(jsonb_build_object(
     'schema', table_schema, 'table', table_name, 'column', column_name,
