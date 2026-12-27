@@ -1,0 +1,29 @@
+name: Validate unified release workflow definitions
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/**"
+      - "scripts/release/**"
+  push:
+    branches:
+      - feature/windows-desktop-offline-foundation
+    paths:
+      - ".github/workflows/**"
+      - "scripts/release/**"
+
+concurrency:
+  group: release-workflow-lint-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  actionlint:
+    name: Lint GitHub Actions workflows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate workflow syntax and reusable workflow contracts
+        uses: rhysd/actionlint@v1.7.7

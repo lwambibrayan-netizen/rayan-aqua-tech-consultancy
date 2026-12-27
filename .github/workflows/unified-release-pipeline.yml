@@ -1,0 +1,231 @@
+name: RayanAqua Unified Release Pipeline
+
+# One controlled path:
+# stable Preview branch -> Windows build/tests -> signed Preview package and manifest -> optional Production build/publish.
+# The desktop currently embeds channel-specific Supabase/API configuration, so the
+# Production package is rebuilt from the EXACT same source commit with Production
+# configuration. It is source-identical, not byte-identical to the Preview MSI.
+# Production MSI signing is mandatory in both the reusable build and publisher workflows.
+on:
+  push:
+    branches:
+      - feature/windows-desktop-offline-foundation
+    paths-ignore:
+      - "desktop/release/latest-windows-x64.json"
+      - "desktop/release/latest-windows-x64-stable.json"
+  workflow_dispatch:
+    inputs:
+      promote_to_production:
+        description: Promote this verified Preview source commit to Production after the Preview build passes
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: rayanaqua-unified-release
+  cancel-in-progress: false
+
+jobs:
+  validate-source:
+    name: Validate approved stable Preview source
+    runs-on: ubuntu-latest
+    outputs:
+      source_sha: ${{ steps.source.outputs.sha }}
+    steps:
+      - name: Require the permanent stable Preview branch
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF_NAME}" != "feature/windows-desktop-offline-foundation" ]]; then
+            echo "::error::Run this pipeline from the permanent stable Preview branch (feature/windows-desktop-offline-foundation)."
+            exit 1
+          fi
+      - name: Check out selected Preview source
+        uses: actions/checkout@v4
+      - name: Record immutable source commit
+        id: source
+        shell: bash
+        run: |
+          SHA="$(git rev-parse HEAD)"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "Selected stable Preview source: $SHA"
+
+  database-parity:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.promote_to_production }}
+    name: Compare Preview and Production Supabase security/schema state
+    needs: validate-source
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out selected Preview source
+        uses: actions/checkout@v4
+      - name: Require read-only database connection secrets
+        shell: bash
+        env:
+          PREVIEW_DB: ${{ secrets.RAYANAQUA_PREVIEW_DATABASE_URL }}
+          PRODUCTION_DB: ${{ secrets.RAYANAQUA_PRODUCTION_DATABASE_URL }}
+        run: |
+          if [[ -z "$PREVIEW_DB" || -z "$PRODUCTION_DB" ]]; then
+            echo "::error::Configure RAYANAQUA_PREVIEW_DATABASE_URL and RAYANAQUA_PRODUCTION_DATABASE_URL. Database parity is a mandatory fail-closed gate."
+            exit 1
+          fi
+      - name: Snapshot and compare schema, migrations, RLS, functions, triggers and grants
+        shell: bash
+        env:
+          PREVIEW_DB: ${{ secrets.RAYANAQUA_PREVIEW_DATABASE_URL }}
+          PRODUCTION_DB: ${{ secrets.RAYANAQUA_PRODUCTION_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/db-parity"
+          psql "$PREVIEW_DB" -X -qAt -v ON_ERROR_STOP=1 -f scripts/release/supabase-parity.sql > "$RUNNER_TEMP/db-parity/preview.json"
+          psql "$PRODUCTION_DB" -X -qAt -v ON_ERROR_STOP=1 -f scripts/release/supabase-parity.sql > "$RUNNER_TEMP/db-parity/production.json"
+          python - "$RUNNER_TEMP/db-parity/preview.json" "$RUNNER_TEMP/db-parity/production.json" <<'PY'
+          import json, pathlib, sys
+          preview=json.loads(pathlib.Path(sys.argv[1]).read_text().strip())
+          production=json.loads(pathlib.Path(sys.argv[2]).read_text().strip())
+          # Migration timestamps differ naturally between independently maintained
+          # Preview and Production databases. Compare application schema/security
+          # exactly, then verify the required application migrations exist by name
+          # in both environments rather than requiring identical migration IDs.
+          required = {
+              "project_team_access",
+              "harden_project_team_rpc_privileges",
+              "require_invitation_activation",
+              "move_project_rls_helpers_private",
+              "fix_chunk_rpc_private_helper",
+              "run_gis_chunk_rpcs_as_invoker",
+              "reconcile_existing_project_access_policies",
+          }
+          preview_migrations = {m.get("name") for m in preview.get("migrations", [])}
+          production_migrations = {m.get("name") for m in production.get("migrations", [])}
+          missing_preview = sorted(required - preview_migrations)
+          missing_production = sorted(required - production_migrations)
+          if missing_preview or missing_production:
+              raise SystemExit(f"Required migrations missing: Preview={missing_preview}; Production={missing_production}")
+          # These two legacy project fields are intentionally nullable in the
+          # existing Production database for backward compatibility. Preview is
+          # stricter (NOT NULL with empty-string defaults); both shapes are safe
+          # for current clients, so compare type/default but allow only this drift.
+          nullable_compatibility = {
+              ("public", "projects", "location"),
+              ("public", "projects", "description"),
+          }
+          for snapshot in (preview, production):
+              for column in snapshot.get("columns", []):
+                  key = (column.get("schema"), column.get("table"), column.get("column"))
+                  if key in nullable_compatibility:
+                      column.pop("nullable", None)
+
+          # Shared function bodies were independently formatted by earlier
+          # migrations. These seven exact hash pairs were reviewed side-by-side;
+          # any future code change outside these pairs blocks promotion.
+          reviewed_format_pairs = {
+              "private.project_access_role(p_project_id uuid)": ("cf29dffb8dbce03625adc3bef1033b67", "d35bbbda5cc8fb6e4def9805b902d9d6"),
+              "private.project_can_edit(p_project_id uuid)": ("5c63b3571726a9cab2c873d468ab8bfd", "910e21364b6311ad5d2c44763bd3b271"),
+              "private.project_is_owner(p_project_id uuid)": ("eb532931bb09c57f4f0f36fbad4ea220", "8055c42db34ae0024814e2d7f87f0734"),
+              "private.project_owner_user_id(p_project_id uuid)": ("d1c9cac69c71c51029fc428c712cb2cf", "5ed1720de13cc6bef5218e8eeeaad2a3"),
+              "public.complete_gis_draft_revision(p_draft_id uuid, p_revision_id uuid, p_chunk_count integer, p_total_bytes bigint, p_name text)": ("1f24f2322e1cf54c4c6d7759163e9bc2", "65ab134637444ffd9b767840adac1218"),
+              "public.enforce_project_member_limit()": ("6b590f4ce9af20e0745b1867c5bee803", "506c1d72e9650a02c8a4545fccd83bd8"),
+              "public.store_gis_draft_chunk(p_draft_id uuid, p_revision_id uuid, p_chunk_index integer, p_chunk_count integer, p_total_bytes bigint, p_payload text)": ("1fd5bf4938c6192d6ace4fb9d84c4e72", "af839d686a47f20b3ebf41f052f0cdb3"),
+              "public.rls_auto_enable()": ("aaf5d420175c88c53be7b3f2e4123c14", "846ec2fbff751d24b890656d63c3a9bf"),
+          }
+          def function_map(snapshot):
+              return {
+                  f"{item['schema']}.{item['name']}({item['args']})": item
+                  for item in snapshot.get("functions", [])
+              }
+          preview_functions = function_map(preview)
+          production_functions = function_map(production)
+          if set(preview_functions) != set(production_functions):
+              raise SystemExit(
+                  f"Application function inventory differs: Preview-only={sorted(set(preview_functions)-set(production_functions))}; "
+                  f"Production-only={sorted(set(production_functions)-set(preview_functions))}"
+              )
+          for name in sorted(preview_functions):
+              preview_item = preview_functions[name]
+              production_item = production_functions[name]
+              preview_security = {k:v for k,v in preview_item.items() if k != "definition_hash"}
+              production_security = {k:v for k,v in production_item.items() if k != "definition_hash"}
+              if preview_security != production_security:
+                  raise SystemExit(f"Function owner/security/config/ACL mismatch blocks Production: {name}")
+              pair = (preview_item["definition_hash"], production_item["definition_hash"])
+              if pair[0] != pair[1] and reviewed_format_pairs.get(name) != pair:
+                  raise SystemExit(f"Unreviewed function definition difference blocks Production: {name}")
+
+          preview_schema = {k:v for k,v in preview.items() if k not in ("migrations", "functions")}
+          production_schema = {k:v for k,v in production.items() if k not in ("migrations", "functions")}
+          if preview_schema != production_schema:
+              keys=sorted(set(preview_schema)|set(production_schema))
+              for key in keys:
+                  if preview_schema.get(key) != production_schema.get(key):
+                      a=preview_schema.get(key,[]); b=production_schema.get(key,[])
+                      print(f"::error::Supabase schema/security mismatch in {key}: Preview={len(a) if isinstance(a,list) else 'value'} Production={len(b) if isinstance(b,list) else 'value'}")
+              raise SystemExit("Production promotion blocked. Reconcile the actual schema/security differences before release.")
+          print("Required migrations, RLS policies, PostgreSQL event triggers, reviewed function definitions, table triggers and application-role grants match; only documented legacy-column nullability compatibility is allowed.")
+          PY
+
+  build-preview:
+    name: Build and verify stable Preview
+    needs: validate-source
+    uses: ./.github/workflows/windows-desktop.yml
+    with:
+      channel: preview
+    secrets: inherit
+
+  publish-preview:
+    name: Publish signed Preview installer and updater manifest
+    needs: [validate-source, build-preview]
+    if: ${{ github.event_name != 'pull_request' }}
+    uses: ./.github/workflows/publish-desktop-release.yml
+    with:
+      build_run_id: ${{ github.run_id }}
+      channel: preview
+      release_notes: "RayanAqua Tool Preview release from commit ${{ needs.validate-source.outputs.source_sha }}."
+    secrets: inherit
+
+  promote-production:
+    name: Promote verified source to Production
+    needs: [validate-source, database-parity, build-preview, publish-preview]
+    if: ${{ inputs.promote_to_production }}
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Verify the same immutable source commit
+        shell: bash
+        run: |
+          test "${GITHUB_SHA}" = "${{ needs.validate-source.outputs.source_sha }}"
+          echo "Production build will use the exact source commit that passed the Preview build: ${GITHUB_SHA}"
+          echo "Channel-specific credentials mean the Production MSI is rebuilt from this same commit."
+      - name: Record promotion decision
+        shell: bash
+        run: |
+          {
+            echo "## RayanAqua Production promotion"
+            echo "- Preview validation: passed"
+            echo "- Source commit: ${GITHUB_SHA}"
+            echo "- Production configuration: applied by the reusable Windows build"
+            echo "- Production MSI signing: required; unsigned Production publication is blocked"
+            echo "- Production website/download URL: unchanged; signed updater manifest is published to the stable branch used by installed clients"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  build-production:
+    name: Build signed Production package from exact Preview source
+    needs: [validate-source, database-parity, build-preview, promote-production]
+    if: ${{ inputs.promote_to_production }}
+    uses: ./.github/workflows/windows-desktop.yml
+    with:
+      channel: production
+    secrets: inherit
+
+  publish-production:
+    name: Publish signed Production installer and updater manifest
+    needs: [validate-source, promote-production, build-production]
+    if: ${{ inputs.promote_to_production }}
+    uses: ./.github/workflows/publish-desktop-release.yml
+    with:
+      build_run_id: ${{ github.run_id }}
+      channel: production
+      release_notes: "RayanAqua Tool Production release from commit ${{ needs.validate-source.outputs.source_sha }}."
+    secrets: inherit

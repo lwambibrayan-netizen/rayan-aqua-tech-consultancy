@@ -1,48 +1,27 @@
 name: RayanAqua Windows Desktop Build
 
 on:
-  workflow_dispatch:
+  workflow_call:
     inputs:
       channel:
         description: Desktop update channel to embed in this build
         required: true
-        type: choice
-        options:
-          - preview
-          - production
-        default: preview
-  push:
-    branches:
-      - feature/windows-desktop-offline-foundation
-      - 'fix/**'
-    paths:
-      - "src-tauri/**"
-      - "desktop/*.tsx"
-      - "desktop/*.ts"
-      - "desktop/gis-runtime/**"
-      - "desktop/install/**"
-      - "e2e/**"
-      - "tests/**"
-      - "package.json"
-      - "vite.config.ts"
-      - "main.tsx"
-      - "App.tsx"
-      - "GisEnginePanel.tsx"
-      - "IrrigationEnginePanel.tsx"
-      - "client.ts"
-      - "cad-dxf.ts"
-      - "app.py"
-      - "index.css"
-      - "api/**"
-      - "*.tsx"
-      - "*.ts"
-      - "*.css"
-      - "index.html"
-      - "requirements-test.txt"
-      - ".github/workflows/windows-desktop.yml"
-
+        type: string
+    secrets:
+      RAYANAQUA_PREVIEW_SUPABASE_URL:
+        required: false
+      RAYANAQUA_PREVIEW_SUPABASE_PUBLISHABLE_KEY:
+        required: false
+      RAYANAQUA_PRODUCTION_SUPABASE_URL:
+        required: false
+      RAYANAQUA_PRODUCTION_SUPABASE_PUBLISHABLE_KEY:
+        required: false
+      RAYANAQUA_WINDOWS_SIGNING_CERTIFICATE:
+        required: false
+      RAYANAQUA_WINDOWS_SIGNING_CERTIFICATE_PASSWORD:
+        required: false
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: rayanaqua-windows-desktop-${{ github.ref }}
@@ -214,6 +193,7 @@ jobs:
       - name: Authenticode-sign MSI when release certificate is configured
         shell: pwsh
         env:
+          CHANNEL: ${{ inputs.channel || 'preview' }}
           WINDOWS_SIGNING_CERTIFICATE: ${{ secrets.RAYANAQUA_WINDOWS_SIGNING_CERTIFICATE }}
           WINDOWS_SIGNING_CERTIFICATE_PASSWORD: ${{ secrets.RAYANAQUA_WINDOWS_SIGNING_CERTIFICATE_PASSWORD }}
         run: |
@@ -221,7 +201,8 @@ jobs:
           if (-not $msi) { throw "Tauri did not produce the expected Windows MSI installer." }
           if ([string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERTIFICATE) -or
               [string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERTIFICATE_PASSWORD)) {
-            Write-Warning "No Windows Authenticode certificate is configured. MSI will be retained as an unsigned PREVIEW artifact and must not be distributed as a signed installer."
+            if ($env:CHANNEL -eq "production") { throw "Production promotion blocked: configure RAYANAQUA_WINDOWS_SIGNING_CERTIFICATE and its password. Unsigned Production MSI publication is prohibited." }
+            Write-Warning "No Windows Authenticode certificate is configured. Preview MSI will be unsigned and must not be treated as a signed installer."
             "MSI_AUTHENTICODE_SIGNED=false" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           } else {
             $pfxPath = Join-Path $env:RUNNER_TEMP "rayanaqua-signing.pfx"
@@ -489,34 +470,10 @@ jobs:
       - name: Upload complete offline Windows package and MSI installer
         uses: actions/upload-artifact@v4
         with:
-          name: rayanaqua-windows-x64-offline-package
+          name: rayanaqua-windows-x64-${{ inputs.channel }}-offline-package
           path: |
             artifacts/RayanAqua-Windows-x64.zip
             artifacts/RayanAqua-Tool-Windows-x64.msi
             artifacts/release-metadata.json
           if-no-files-found: error
           retention-days: 90
-
-      - name: Publish channel-specific MSI release asset
-        if: env.BACKEND_CONFIGURED == 'true'
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CHANNEL: ${{ inputs.channel || 'preview' }}
-        run: |
-          if ($env:CHANNEL -eq "production") {
-            $tag = "rayanaqua-desktop-production-latest"; $title = "RayanAqua Tool — Production MSI"
-            $notes = "Production MSI built from commit $env:GITHUB_SHA. Verify the Production download route before distribution."
-            $releaseArgs = @()
-          } else {
-            $tag = "rayanaqua-desktop-preview-latest"; $title = "RayanAqua Tool — Stable Preview MSI"
-            $notes = "Preview MSI built from commit $env:GITHUB_SHA. This is the installer linked by the stable Preview website."
-            $releaseArgs = @("--prerelease")
-          }
-          gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
-          if ($LASTEXITCODE -ne 0) {
-            gh release create $tag artifacts/RayanAqua-Tool-Windows-x64.msi --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA @releaseArgs --title $title --notes $notes
-          } else {
-            gh release upload $tag artifacts/RayanAqua-Tool-Windows-x64.msi --repo $env:GITHUB_REPOSITORY --clobber
-          }
-          if ($LASTEXITCODE -ne 0) { throw "Publishing the $env:CHANNEL MSI release asset failed." }

@@ -1,6 +1,53 @@
 \set ON_ERROR_STOP on
 begin;
 
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_event_trigger
+    WHERE evtname = 'ensure_rls'
+      AND evtevent = 'ddl_command_end'
+      AND evtenabled = 'O'
+  ) THEN
+    RAISE EXCEPTION 'The RLS-on-create event trigger is missing or disabled.';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_proc p
+    JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public'
+      AND p.proname = 'rls_auto_enable'
+      AND p.prosecdef
+  ) THEN
+    RAISE EXCEPTION 'The RLS-on-create event-trigger function is missing or not SECURITY DEFINER.';
+  END IF;
+  IF has_function_privilege('anon', 'public.rls_auto_enable()', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.rls_auto_enable()', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.rls_auto_enable()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'RLS event-trigger function execution privileges do not match the secure Production configuration.';
+  END IF;
+  IF NOT has_function_privilege('anon', 'public.sync_rayanaqua_project_legacy_fields()', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'public.sync_rayanaqua_project_legacy_fields()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Project alias trigger function grants are missing for the application roles.';
+  END IF;
+END;
+$$;
+
+CREATE TABLE public.__rls_auto_enable_integration_test (id integer);
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public'
+      AND c.relname = '__rls_auto_enable_integration_test'
+      AND c.relrowsecurity
+  ) THEN
+    RAISE EXCEPTION 'New public tables are not automatically protected by RLS.';
+  END IF;
+END;
+$$;
+DROP TABLE public.__rls_auto_enable_integration_test;
+
 insert into auth.users (id,email) values
  ('10000000-0000-4000-8000-000000000001','owner@example.test'),
  ('10000000-0000-4000-8000-000000000002','viewer@example.test'),
