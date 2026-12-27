@@ -1,6 +1,28 @@
 \set ON_ERROR_STOP on
 begin;
 
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_event_trigger
+    WHERE evtname = 'ensure_rls'
+      AND evtevent = 'ddl_command_end'
+      AND evtenabled = 'O'
+  ) THEN
+    RAISE EXCEPTION 'The RLS-on-create event trigger is missing or disabled.';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_proc p
+    JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public'
+      AND p.proname = 'rls_auto_enable'
+      AND p.prosecdef
+  ) THEN
+    RAISE EXCEPTION 'The RLS-on-create event-trigger function is missing or not SECURITY DEFINER.';
+  END IF;
+END
+$$;
+
 insert into auth.users (id,email) values
  ('10000000-0000-4000-8000-000000000001','owner@example.test'),
  ('10000000-0000-4000-8000-000000000002','viewer@example.test'),
