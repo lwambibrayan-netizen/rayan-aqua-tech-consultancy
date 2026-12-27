@@ -477,27 +477,3 @@ jobs:
             artifacts/release-metadata.json
           if-no-files-found: error
           retention-days: 90
-
-      - name: Publish channel-specific MSI release asset
-        if: env.BACKEND_CONFIGURED == 'true' && github.event_name != 'pull_request'
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CHANNEL: ${{ inputs.channel || 'preview' }}
-        run: |
-          if ($env:CHANNEL -eq "production") {
-            $tag = "rayanaqua-desktop-production-latest"; $title = "RayanAqua Tool — Production MSI"
-            $notes = "Production MSI built from commit $env:GITHUB_SHA. Verify the Production download route before distribution."
-            $releaseArgs = @()
-          } else {
-            $tag = "rayanaqua-desktop-preview-latest"; $title = "RayanAqua Tool — Stable Preview MSI"
-            $notes = "Preview MSI built from commit $env:GITHUB_SHA. This is the installer linked by the stable Preview website."
-            $releaseArgs = @("--prerelease")
-          }
-          gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
-          if ($LASTEXITCODE -ne 0) {
-            gh release create $tag artifacts/RayanAqua-Tool-Windows-x64.msi --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA @releaseArgs --title $title --notes $notes
-          } else {
-            gh release upload $tag artifacts/RayanAqua-Tool-Windows-x64.msi --repo $env:GITHUB_REPOSITORY --clobber
-          }
-          if ($LASTEXITCODE -ne 0) { throw "Publishing the $env:CHANNEL MSI release asset failed." }
