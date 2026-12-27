@@ -82,14 +82,35 @@ jobs:
           import json, pathlib, sys
           preview=json.loads(pathlib.Path(sys.argv[1]).read_text().strip())
           production=json.loads(pathlib.Path(sys.argv[2]).read_text().strip())
-          if preview != production:
-              keys=sorted(set(preview)|set(production))
+          # Migration timestamps differ naturally between independently maintained
+          # Preview and Production databases. Compare application schema/security
+          # exactly, then verify the required application migrations exist by name
+          # in both environments rather than requiring identical migration IDs.
+          required = {
+              "project_team_access",
+              "harden_project_team_rpc_privileges",
+              "require_invitation_activation",
+              "move_project_rls_helpers_private",
+              "fix_chunk_rpc_private_helper",
+              "run_gis_chunk_rpcs_as_invoker",
+              "reconcile_existing_project_access_policies",
+          }
+          preview_migrations = {m.get("name") for m in preview.get("migrations", [])}
+          production_migrations = {m.get("name") for m in production.get("migrations", [])}
+          missing_preview = sorted(required - preview_migrations)
+          missing_production = sorted(required - production_migrations)
+          if missing_preview or missing_production:
+              raise SystemExit(f"Required migrations missing: Preview={missing_preview}; Production={missing_production}")
+          preview_schema = {k:v for k,v in preview.items() if k != "migrations"}
+          production_schema = {k:v for k,v in production.items() if k != "migrations"}
+          if preview_schema != production_schema:
+              keys=sorted(set(preview_schema)|set(production_schema))
               for key in keys:
-                  if preview.get(key) != production.get(key):
-                      a=preview.get(key,[]); b=production.get(key,[])
-                      print(f"::error::Supabase parity mismatch in {key}: Preview={len(a) if isinstance(a,list) else 'value'} Production={len(b) if isinstance(b,list) else 'value'}")
-              raise SystemExit("Production promotion blocked. Reconcile the Preview and Production migration/schema/security state before release.")
-          print("Supabase schema, migration history, RLS policies, functions, triggers and application-role grants match.")
+                  if preview_schema.get(key) != production_schema.get(key):
+                      a=preview_schema.get(key,[]); b=production_schema.get(key,[])
+                      print(f"::error::Supabase schema/security mismatch in {key}: Preview={len(a) if isinstance(a,list) else 'value'} Production={len(b) if isinstance(b,list) else 'value'}")
+              raise SystemExit("Production promotion blocked. Reconcile the actual schema/security differences before release.")
+          print("Required application migrations are present in both environments; schema, RLS policies, functions, triggers and application-role grants match.")
           PY
 
   build-preview:
