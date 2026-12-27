@@ -171,7 +171,7 @@ jobs:
     name: Publish signed Preview installer and updater manifest
     needs: [validate-source, build-preview]
     if: ${{ github.event_name != 'pull_request' }}
-    uses: ./.github/workflows/publish-desktop-preview.yml
+    uses: ./.github/workflows/publish-desktop-release.yml
     with:
       build_run_id: ${{ github.run_id }}
       channel: preview
@@ -216,7 +216,7 @@ jobs:
     name: Publish signed Production installer and updater manifest
     needs: [validate-source, promote-production, build-production]
     if: ${{ inputs.promote_to_production }}
-    uses: ./.github/workflows/publish-desktop-preview.yml
+    uses: ./.github/workflows/publish-desktop-release.yml
     with:
       build_run_id: ${{ github.run_id }}
       channel: production
