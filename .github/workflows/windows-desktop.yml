@@ -404,6 +404,7 @@ jobs:
           }
           $releaseInfo | ConvertTo-Json | Set-Content "artifacts/release-metadata.json" -Encoding UTF8
 
+      # Recheck visible DWM frame bounds after native Windows centering compensation.
       - name: Install and uninstall MSI while preserving local project data
         shell: pwsh
         env:
