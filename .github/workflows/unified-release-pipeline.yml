@@ -129,6 +129,7 @@ jobs:
               "public.complete_gis_draft_revision(p_draft_id uuid, p_revision_id uuid, p_chunk_count integer, p_total_bytes bigint, p_name text)": ("1f24f2322e1cf54c4c6d7759163e9bc2", "65ab134637444ffd9b767840adac1218"),
               "public.enforce_project_member_limit()": ("6b590f4ce9af20e0745b1867c5bee803", "506c1d72e9650a02c8a4545fccd83bd8"),
               "public.store_gis_draft_chunk(p_draft_id uuid, p_revision_id uuid, p_chunk_index integer, p_chunk_count integer, p_total_bytes bigint, p_payload text)": ("1fd5bf4938c6192d6ace4fb9d84c4e72", "af839d686a47f20b3ebf41f052f0cdb3"),
+              "public.rls_auto_enable()": ("aaf5d420175c88c53be7b3f2e4123c14", "846ec2fbff751d24b890656d63c3a9bf"),
           }
           def function_map(snapshot):
               return {
