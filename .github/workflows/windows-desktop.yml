@@ -1,15 +1,33 @@
 name: RayanAqua Windows Desktop Build
 
 on:
-  workflow_dispatch:
+  workflow_call:
     inputs:
       channel:
         description: Desktop update channel to embed in this build
         required: true
+        type: string
+    secrets:
+      RAYANAQUA_PREVIEW_SUPABASE_URL:
+        required: false
+      RAYANAQUA_PREVIEW_SUPABASE_PUBLISHABLE_KEY:
+        required: false
+      RAYANAQUA_PRODUCTION_SUPABASE_URL:
+        required: false
+      RAYANAQUA_PRODUCTION_SUPABASE_PUBLISHABLE_KEY:
+        required: false
+      RAYANAQUA_WINDOWS_SIGNING_CERTIFICATE:
+        required: false
+      RAYANAQUA_WINDOWS_SIGNING_CERTIFICATE_PASSWORD:
+        required: false
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: Direct builds are Preview-only. Production must use unified-release-pipeline.yml.
+        required: true
         type: choice
         options:
           - preview
-          - production
         default: preview
   push:
     branches:
@@ -221,7 +239,8 @@ jobs:
           if (-not $msi) { throw "Tauri did not produce the expected Windows MSI installer." }
           if ([string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERTIFICATE) -or
               [string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERTIFICATE_PASSWORD)) {
-            Write-Warning "No Windows Authenticode certificate is configured. MSI will be retained as an unsigned PREVIEW artifact and must not be distributed as a signed installer."
+            if ($env:CHANNEL -eq "production") { throw "Production promotion blocked: configure RAYANAQUA_WINDOWS_SIGNING_CERTIFICATE and its password. Unsigned Production MSI publication is prohibited." }
+            Write-Warning "No Windows Authenticode certificate is configured. Preview MSI will be unsigned and must not be treated as a signed installer."
             "MSI_AUTHENTICODE_SIGNED=false" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           } else {
             $pfxPath = Join-Path $env:RUNNER_TEMP "rayanaqua-signing.pfx"
