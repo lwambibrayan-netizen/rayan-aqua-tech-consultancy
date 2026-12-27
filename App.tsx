@@ -13,6 +13,7 @@ function EngineeringModuleLoading({ label }: { label: string }) {
   return <div className="panel" role="status" aria-live="polite">Loading {label}…</div>;
 }
 import { api, auth, syncPendingLocalChanges } from './client';
+import { loadProjectsWithoutBlockingSync } from './desktop/auth-workspace';
 import LocalDataPanel from './desktop/LocalDataPanel';
 import DesktopUpdateNotice from './desktop/DesktopUpdateNotice';
 import DesktopWelcomePage from './DesktopWelcomePage';
@@ -226,9 +227,22 @@ function App() {
     setLoading(true);
     setErrorMessage('');
     try {
-      await syncPendingLocalChanges();
-      const response = await api.get('/api/projects');
-      const rows = (response.data.projects ?? []) as Project[];
+      // Load the signed-in user's workspace immediately. Offline mutation replay is
+      // background work and must never hold the login-to-dashboard transition.
+      const rows = await loadProjectsWithoutBlockingSync(
+        async () => {
+          const response = await api.get('/api/projects');
+          return (response.data.projects ?? []) as Project[];
+        },
+        () => navigator.onLine
+          ? syncPendingLocalChanges()
+          : Promise.resolve({ synced: 0 }),
+        async () => {
+          const refreshed = await api.get('/api/projects');
+          return (refreshed.data.projects ?? []) as Project[];
+        },
+        refreshed => setProjects(refreshed),
+      );
       setProjects(rows);
       const preferred = preferredProjectId ? rows.find(p => p.id === preferredProjectId) : undefined;
       setActiveId(current =>
@@ -251,7 +265,9 @@ function App() {
 
   useEffect(() => {
     if (!user || user.offlineMode || !navigator.onLine) return;
-    void syncPendingLocalChanges();
+    void syncPendingLocalChanges().catch(() => {
+      // Background reconciliation must not block or unmount the signed-in workspace.
+    });
   }, [user?.userId, user?.offlineMode]);
 
   useEffect(() => {
@@ -262,7 +278,6 @@ function App() {
           const current = await auth.getUser();
           if (current) {
             setUser(current);
-            if (!current.offlineMode) await syncPendingLocalChanges();
           }
         } catch {
           // Keep the protected offline identity visible if cloud revalidation is unavailable.

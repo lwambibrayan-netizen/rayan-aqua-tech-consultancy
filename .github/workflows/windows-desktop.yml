@@ -13,6 +13,7 @@ on:
   push:
     branches:
       - feature/windows-desktop-offline-foundation
+      - 'fix/**'
     paths:
       - "src-tauri/**"
       - "desktop/*.tsx"
@@ -20,6 +21,7 @@ on:
       - "desktop/gis-runtime/**"
       - "desktop/install/**"
       - "e2e/**"
+      - "tests/**"
       - "package.json"
       - "vite.config.ts"
       - "main.tsx"

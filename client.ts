@@ -240,23 +240,32 @@ export const auth = {
     }
   },
   async signInWithPassword(email: string, password: string): Promise<void> {
-    if (!supabase) throw new Error('Authentication is not configured. Set the Supabase public URL and publishable key.');
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    if (!supabase) throw new Error('Authentication is not configured. Set the Supabase public URL and anon key.');
+    const request = supabase.auth.signInWithPassword({ email, password });
+    const { error } = await (isDesktopRuntime()
+      ? withTimeout(request, 15000, 'Sign-in is taking too long. Check your internet connection and try again.')
+      : request);
     if (error) throw error;
   },
   async signUpWithPassword(email: string, password: string): Promise<boolean> {
     if (!supabase) throw new Error('Authentication is not configured. Set the Supabase public URL and anon key.');
-    const { data, error } = await supabase.auth.signUp({
+    const request = supabase.auth.signUp({
       email,
       password,
       options: { emailRedirectTo: authRedirectUrl },
     });
+    const { data, error } = await (isDesktopRuntime()
+      ? withTimeout(request, 20000, 'Account creation is taking too long. Check your internet connection and try again.')
+      : request);
     if (error) throw error;
     return !data.session;
   },
   async setPassword(password: string): Promise<void> {
     if (!supabase) throw new Error('Authentication is not configured. Set the Supabase public URL and anon key.');
-    const { error } = await supabase.auth.updateUser({ password });
+    const request = supabase.auth.updateUser({ password });
+    const { error } = await (isDesktopRuntime()
+      ? withTimeout(request, 15000, 'Password setup is taking too long. Check your internet connection and try again.')
+      : request);
     if (error) throw error;
   },
   async signInWithGoogle(): Promise<void> {
@@ -428,7 +437,12 @@ async function performPendingLocalSync(): Promise<{ synced: number; pending: num
   const isDesktop = typeof window !== 'undefined'
     && (window.location.protocol === 'tauri:' || '__TAURI_INTERNALS__' in window);
   if (!isDesktop || !supabase) return { synced: 0, pending: 0 };
-  const { data: { session } } = await supabase.auth.getSession();
+  const sessionResult = await withTimeout(
+    supabase.auth.getSession(),
+    5000,
+    'The desktop session check timed out; pending changes remain safely stored on this device.',
+  );
+  const session = sessionResult.data.session;
   if (!session?.access_token) return { synced: 0, pending: 0 };
   const pending = await listPendingLocalMutations(session.user.id);
   let synced = 0;
@@ -443,11 +457,19 @@ async function performPendingLocalSync(): Promise<{ synced: number; pending: num
         'x-supabase-url': url!,
         'x-rayanaqua-mutation-id': String(mutation.id),
       };
-      const response = await fetch(resolveApiUrl(mutation.path), {
-        method: mutation.method,
-        headers: requestHeaders,
-        ...(mutation.body === undefined ? {} : { body: JSON.stringify(mutation.body) }),
-      });
+      const controller = new AbortController();
+      const timeout = window.setTimeout(() => controller.abort(), 8000);
+      let response: Response;
+      try {
+        response = await fetch(resolveApiUrl(mutation.path), {
+          method: mutation.method,
+          headers: requestHeaders,
+          ...(mutation.body === undefined ? {} : { body: JSON.stringify(mutation.body) }),
+          signal: controller.signal,
+        });
+      } finally {
+        window.clearTimeout(timeout);
+      }
       if (!response.ok && !(mutation.method === 'DELETE' && response.status === 404)) {
         if (response.status === 409 && await reconcileAlreadyAppliedMutation(mutation, requestHeaders)) {
           await removePendingLocalMutation(mutation.id);
