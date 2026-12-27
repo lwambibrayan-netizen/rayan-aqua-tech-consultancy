@@ -207,7 +207,7 @@ jobs:
             echo "- Source commit: ${GITHUB_SHA}"
             echo "- Production configuration: applied by the reusable Windows build"
             echo "- Production MSI signing: required; unsigned Production publication is blocked"
-            echo "- Production download URL: unchanged; its release asset is updated only after the gates pass"
+            echo "- Production app code/download URL: unchanged; signed updater manifest is published to main after approval"
           } >> "$GITHUB_STEP_SUMMARY"
 
   build-production:
