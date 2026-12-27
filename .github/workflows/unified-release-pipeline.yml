@@ -156,7 +156,7 @@ jobs:
                       a=preview_schema.get(key,[]); b=production_schema.get(key,[])
                       print(f"::error::Supabase schema/security mismatch in {key}: Preview={len(a) if isinstance(a,list) else 'value'} Production={len(b) if isinstance(b,list) else 'value'}")
               raise SystemExit("Production promotion blocked. Reconcile the actual schema/security differences before release.")
-          print("Required migrations, RLS policies, reviewed function definitions, triggers and application-role grants match; only documented legacy-column nullability compatibility is allowed.")
+          print("Required migrations, RLS policies, PostgreSQL event triggers, reviewed function definitions, table triggers and application-role grants match; only documented legacy-column nullability compatibility is allowed.")
           PY
 
   build-preview:
