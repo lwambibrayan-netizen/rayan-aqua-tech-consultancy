@@ -23,9 +23,16 @@ select jsonb_build_object(
   'functions', (select coalesce(jsonb_agg(jsonb_build_object(
     'schema', n.nspname, 'name', p.proname,
     'args', pg_get_function_identity_arguments(p.oid),
+    'owner', pg_get_userbyid(p.proowner),
+    'security_definer', p.prosecdef,
+    'language', l.lanname,
+    'volatility', p.provolatile,
+    'config', coalesce(array_to_string(p.proconfig, ','), '<none>'),
+    'acl', coalesce(p.proacl::text, '<default>'),
     'definition_hash', md5(pg_get_functiondef(p.oid))
   ) order by n.nspname, p.proname, pg_get_function_identity_arguments(p.oid)), '[]'::jsonb)
   from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+  join pg_language l on l.oid=p.prolang
   where n.nspname in ('public','private')),
   'triggers', (select coalesce(jsonb_agg(jsonb_build_object(
     'schema', n.nspname, 'table', c.relname, 'name', t.tgname,
