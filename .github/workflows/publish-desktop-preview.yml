@@ -295,3 +295,33 @@ jobs:
           git add $manifestPath
           git commit -m "Publish signed RayanAqua desktop $env:CHANNEL $env:VERSION manifest"
           git push origin HEAD:feature/windows-desktop-offline-foundation
+
+      - name: Update the channel latest MSI download pointer
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.RAYANAQUA_RELEASE_TOKEN }}
+          CHANNEL: ${{ inputs.channel }}
+          VERSION: ${{ steps.package.outputs.version }}
+          MSI_PATH: ${{ steps.package.outputs.msi_path }}
+          COMMIT_SHA: ${{ steps.source.outputs.head_sha }}
+          RELEASE_NOTES_B64: ${{ steps.source.outputs.release_notes_b64 }}
+          MSI_SIGNING_STATUS: ${{ steps.package.outputs.msi_signing_status }}
+        run: |
+          $env:RELEASE_NOTES = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:RELEASE_NOTES_B64))
+          if ($env:CHANNEL -eq "production") {
+            $latestTag = "rayanaqua-desktop-production-latest"
+            $title = "RayanAqua Tool — Production MSI"
+            $releaseArgs = @()
+          } else {
+            $latestTag = "rayanaqua-desktop-preview-latest"
+            $title = "RayanAqua Tool — Stable Preview MSI"
+            $releaseArgs = @("--prerelease")
+          }
+          $notes = "$env:RELEASE_NOTES`n`nInstaller version: $env:VERSION`nWindows installer signing: $env:MSI_SIGNING_STATUS"
+          gh release view $latestTag --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $latestTag $env:MSI_PATH --repo $env:GITHUB_REPOSITORY --clobber
+          } else {
+            gh release create $latestTag $env:MSI_PATH --repo $env:GITHUB_REPOSITORY --target $env:COMMIT_SHA --title $title --notes $notes @releaseArgs
+          }
+          if ($LASTEXITCODE -ne 0) { throw "Could not update the $env:CHANNEL latest MSI download pointer." }
