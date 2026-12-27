@@ -136,6 +136,9 @@ jobs:
               $releaseMetadata.backendConfigured -ne $true) {
             throw "The release metadata does not match the requested channel, source commit or configured backend."
           }
+          if ($env:CHANNEL -eq "production" -and $releaseMetadata.msiAuthenticodeSigned -ne $true) {
+            throw "Production publication is blocked because the selected MSI is not marked Authenticode-signed."
+          }
           $env:VERSION = [string]$releaseMetadata.version
           "version=$($env:VERSION)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           $msiSignature = Get-AuthenticodeSignature $msi.FullName
