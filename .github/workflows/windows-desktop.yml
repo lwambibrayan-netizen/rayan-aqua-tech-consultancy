@@ -32,7 +32,6 @@ on:
   push:
     branches:
       - feature/windows-desktop-offline-foundation
-      - 'fix/**'
     paths:
       - "src-tauri/**"
       - "desktop/*.tsx"
