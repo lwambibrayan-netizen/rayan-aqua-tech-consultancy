@@ -41,7 +41,7 @@ on:
       - ".github/workflows/windows-desktop.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: rayanaqua-windows-desktop-${{ github.ref }}
@@ -486,3 +486,17 @@ jobs:
             artifacts/release-metadata.json
           if-no-files-found: error
           retention-days: 90
+
+      - name: Publish Preview MSI release asset
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "rayanaqua-desktop-preview-latest"
+          gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag artifacts/RayanAqua-Tool-Windows-x64.msi --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --prerelease --title "RayanAqua Tool — Stable Preview MSI" --notes "Preview MSI built from commit $env:GITHUB_SHA. This is the installer linked by the stable Preview website."
+          } else {
+            gh release upload $tag artifacts/RayanAqua-Tool-Windows-x64.msi --repo $env:GITHUB_REPOSITORY --clobber
+          }
+          if ($LASTEXITCODE -ne 0) { throw "Publishing the Preview MSI release asset failed." }
