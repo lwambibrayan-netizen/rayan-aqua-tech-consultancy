@@ -2,6 +2,11 @@
 -- Idempotent trigger creation allows this migration to be applied safely in both
 -- environments without dropping existing triggers or changing stored project data.
 
+ALTER TABLE public.projects
+  ADD COLUMN IF NOT EXISTS name text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS client text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS client_name text;
+
 CREATE OR REPLACE FUNCTION private.enforce_gis_draft_chunk_quota()
 RETURNS trigger
 LANGUAGE plpgsql
