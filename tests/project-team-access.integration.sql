@@ -20,7 +20,7 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'The RLS-on-create event-trigger function is missing or not SECURITY DEFINER.';
   END IF;
-END
+END;
 $$;
 
 insert into auth.users (id,email) values
