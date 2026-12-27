@@ -70,8 +70,8 @@ jobs:
             throw "The Ed25519 public key, key ID and private-key secret must be configured before publishing."
           }
           $run = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:BUILD_RUN_ID" | ConvertFrom-Json
-          if ($run.name -ne "RayanAqua Unified Release Pipeline" -or $run.conclusion -ne "success") {
-            throw "The selected run is not a successful RayanAqua Unified Release Pipeline."
+          if ($run.name -ne "RayanAqua Unified Release Pipeline" -or $run.status -ne "in_progress") {
+            throw "The publisher must run inside the active RayanAqua Unified Release Pipeline after its build job succeeds."
           }
           if ($run.head_branch -ne "feature/windows-desktop-offline-foundation" -or $run.event -notin @("push", "workflow_dispatch")) {
             throw "Only a successful unified release run from the permanent stable Preview branch can be published."
