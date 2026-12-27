@@ -34,7 +34,7 @@ The only release entry point is `.github/workflows/unified-release-pipeline.yml`
 4. The Production MSI is built from the exact same source commit with Production Supabase/API configuration. This is currently a separate channel-configured build, not byte-identical promotion of the Preview MSI.
 5. Production Authenticode signing is mandatory and independently verified.
 6. The unified publisher verifies the exact Production artifacts, creates the immutable Production release, updates `latest-windows-x64-stable.json`, and refreshes the Production MSI download pointer.
-7. Production website code and its download URL are not redeployed by this pipeline; the release asset behind the existing download pointer is updated only after the gates pass.
+7. The signed Production updater manifest is committed to `main`, causing a manifest-only Production Vercel deployment; application code and the existing download URL remain unchanged. The Production latest-MSI asset is refreshed only after the gates pass.
 
 ## Data-safety requirements
 
