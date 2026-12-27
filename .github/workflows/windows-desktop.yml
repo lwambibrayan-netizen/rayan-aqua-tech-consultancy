@@ -536,80 +536,8 @@ jobs:
             }
 
             Write-Host "WebView2 debugging endpoint is ready; checking the native desktop window against its monitor work area."
-
-            Add-Type -TypeDefinition @'
-            using System;
-            using System.Runtime.InteropServices;
-            using System.Drawing;
-
-            namespace RayanAquaWindowProbe {
-              [StructLayout(LayoutKind.Sequential)]
-              public struct RECT {
-                public int Left;
-                public int Top;
-                public int Right;
-                public int Bottom;
-              }
-
-              [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
-              public struct MONITORINFO {
-                public int cbSize;
-                public RECT rcMonitor;
-                public RECT rcWork;
-                public uint dwFlags;
-              }
-
-              public static class Native {
-                [DllImport("user32.dll", SetLastError = true)]
-                public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
-
-                [DllImport("user32.dll", SetLastError = true)]
-                public static extern IntPtr MonitorFromWindow(IntPtr hWnd, uint flags);
-
-                [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
-                public static extern bool GetMonitorInfo(IntPtr monitor, ref MONITORINFO info);
-
-                [DllImport("dwmapi.dll")]
-                public static extern int DwmGetWindowAttribute(IntPtr hwnd, uint attribute, out RECT value, uint size);
-
-                public static RECT GetVisibleBounds(IntPtr hwnd) {
-                  RECT visible;
-                  int result = DwmGetWindowAttribute(hwnd, 9, out visible, (uint)Marshal.SizeOf(typeof(RECT)));
-                  if (result == 0) return visible;
-                  RECT outer;
-                  if (!GetWindowRect(hwnd, out outer)) throw new System.ComponentModel.Win32Exception();
-                  return outer;
-                }
-              }
-            }
-'@
-
-            $windowProcess = Get-Process -Id $desktopProcess.Id -ErrorAction Stop
-            $windowProcess.Refresh()
-            $windowHandle = $windowProcess.MainWindowHandle
-            if ($windowHandle -eq [IntPtr]::Zero) {
-              throw "The installed desktop process has no discoverable native main-window handle."
-            }
-            $monitorHandle = [RayanAquaWindowProbe.Native]::MonitorFromWindow($windowHandle, 2)
-            if ($monitorHandle -eq [IntPtr]::Zero) {
-              throw "Windows could not identify the monitor containing the RayanAqua desktop window."
-            }
-            $monitorInfo = New-Object RayanAquaWindowProbe.MONITORINFO
-            $monitorInfo.cbSize = [Runtime.InteropServices.Marshal]::SizeOf([type][RayanAquaWindowProbe.MONITORINFO])
-            if (-not [RayanAquaWindowProbe.Native]::GetMonitorInfo($monitorHandle, [ref]$monitorInfo)) {
-              throw "Windows could not read the monitor's usable work area."
-            }
-            $visibleBounds = [RayanAquaWindowProbe.Native]::GetVisibleBounds($windowHandle)
-            $work = $monitorInfo.rcWork
-            Write-Host ("Desktop visible bounds: L={0} T={1} R={2} B={3}; monitor work area: L={4} T={5} R={6} B={7}" -f $visibleBounds.Left,$visibleBounds.Top,$visibleBounds.Right,$visibleBounds.Bottom,$work.Left,$work.Top,$work.Right,$work.Bottom)
-            if ($visibleBounds.Left -lt $work.Left -or $visibleBounds.Top -lt $work.Top -or
-                $visibleBounds.Right -gt $work.Right -or $visibleBounds.Bottom -gt $work.Bottom) {
-              throw "The installed desktop window extends beyond the usable monitor work area."
-            }
-            if ($visibleBounds.Right -le $visibleBounds.Left -or $visibleBounds.Bottom -le $visibleBounds.Top) {
-              throw "The installed desktop window has invalid visible dimensions."
-            }
-            Write-Host "PASS: installed desktop window fits entirely inside the monitor's usable work area."
+            & "desktop/install/test-window-bounds.ps1" -ProcessId $desktopProcess.Id
+            if ($LASTEXITCODE -ne 0) { throw "Installed desktop screen-fit verification failed." }
 
             Write-Host "Running installed desktop authentication tests, including wrong-password rejection."
             node "desktop/install/test-desktop-auth.mjs"
