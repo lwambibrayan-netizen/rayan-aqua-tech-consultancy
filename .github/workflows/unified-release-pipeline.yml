@@ -51,6 +51,7 @@ jobs:
           echo "Selected stable Preview source: $SHA"
 
   database-parity:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.promote_to_production }}
     name: Compare Preview and Production Supabase security/schema state
     needs: validate-source
     runs-on: ubuntu-latest
