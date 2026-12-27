@@ -35,6 +35,9 @@ try {
   if (!(await page.locator('form.ra-tool-auth-form').isVisible())) {
     throw new Error('A rejected password unexpectedly left the sign-in screen.');
   }
+  const rejectionText = (await page.locator('.ra-tool-error').innerText()).trim();
+  if (!rejectionText) throw new Error('The wrong-password rejection did not provide a visible error message.');
+  console.log('PASS: wrong-password login was rejected and the sign-in form remained visible.');
 
   // Existing-account login must establish a session and open the dashboard.
   await passwordInput.fill(password);
