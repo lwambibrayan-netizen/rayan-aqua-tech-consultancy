@@ -9,6 +9,7 @@ on:
         type: choice
         options:
           - preview
+          - production
         default: preview
   push:
     branches:
@@ -175,28 +176,38 @@ jobs:
           RAYANAQUA_UPDATE_PUBLIC_KEY: ${{ vars.RAYANAQUA_UPDATE_PUBLIC_KEY }}
         run: cargo test --manifest-path src-tauri/Cargo.toml --bin rayanaqua-desktop
 
-      - name: Detect isolated preview backend configuration
+      - name: Detect selected channel backend configuration
         shell: pwsh
         env:
+          CHANNEL: ${{ inputs.channel || 'preview' }}
           PREVIEW_SUPABASE_URL: ${{ secrets.RAYANAQUA_PREVIEW_SUPABASE_URL }}
           PREVIEW_SUPABASE_KEY: ${{ secrets.RAYANAQUA_PREVIEW_SUPABASE_PUBLISHABLE_KEY }}
           PREVIEW_API_BASE_URL: ${{ vars.RAYANAQUA_PREVIEW_API_BASE_URL || 'https://rayan-aqua-tech-consultancy-git-feature-win-77fd15-mshahara-now.vercel.app' }}
+          PRODUCTION_SUPABASE_URL: ${{ secrets.RAYANAQUA_PRODUCTION_SUPABASE_URL }}
+          PRODUCTION_SUPABASE_KEY: ${{ secrets.RAYANAQUA_PRODUCTION_SUPABASE_PUBLISHABLE_KEY }}
+          PRODUCTION_API_BASE_URL: ${{ vars.RAYANAQUA_PRODUCTION_API_BASE_URL || 'https://rayan-aqua-tech-consultancy.vercel.app' }}
         run: |
-          $configured = -not [string]::IsNullOrWhiteSpace($env:PREVIEW_SUPABASE_URL) -and
-            -not [string]::IsNullOrWhiteSpace($env:PREVIEW_SUPABASE_KEY) -and
-            -not [string]::IsNullOrWhiteSpace($env:PREVIEW_API_BASE_URL)
-          "PREVIEW_BACKEND_CONFIGURED=$($configured.ToString().ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          if (-not $configured) {
-            Write-Warning "Building an internal compile-check package without backend credentials. Online login/team invitations are disabled in this artifact; preview publishing is blocked until isolated preview settings are configured."
+          if ($env:CHANNEL -eq "production") {
+            $url = $env:PRODUCTION_SUPABASE_URL; $key = $env:PRODUCTION_SUPABASE_KEY; $api = $env:PRODUCTION_API_BASE_URL
+            $label = "PRODUCTION"
+          } else {
+            $url = $env:PREVIEW_SUPABASE_URL; $key = $env:PREVIEW_SUPABASE_KEY; $api = $env:PREVIEW_API_BASE_URL
+            $label = "PREVIEW"
           }
+          $configured = -not [string]::IsNullOrWhiteSpace($url) -and -not [string]::IsNullOrWhiteSpace($key) -and -not [string]::IsNullOrWhiteSpace($api)
+          "BACKEND_CONFIGURED=$($configured.ToString().ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "RELEASE_BACKEND_LABEL=$label" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          if ($env:CHANNEL -eq "production" -and -not $configured) { throw "Production build blocked: configure the Production Supabase URL/key secrets and API base URL variable in GitHub Actions." }
+          if (-not $configured) { Write-Warning "Preview compile-check only: backend credentials missing; publishing is blocked." }
 
       - name: Build Tauri desktop executable
         env:
-          VITE_SUPABASE_URL: ${{ secrets.RAYANAQUA_PREVIEW_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.RAYANAQUA_PREVIEW_SUPABASE_PUBLISHABLE_KEY }}
-          VITE_API_BASE_URL: ${{ vars.RAYANAQUA_PREVIEW_API_BASE_URL || 'https://rayan-aqua-tech-consultancy-git-feature-win-77fd15-mshahara-now.vercel.app' }}
-          VITE_AUTH_REDIRECT_URL: ${{ vars.RAYANAQUA_PREVIEW_API_BASE_URL || 'https://rayan-aqua-tech-consultancy-git-feature-win-77fd15-mshahara-now.vercel.app' }}
-          VITE_DESKTOP_UPDATE_MANIFEST_URL: ${{ inputs.channel == 'stable' && 'https://raw.githubusercontent.com/lwambibrayan-netizen/rayan-aqua-tech-consultancy/feature/windows-desktop-offline-foundation/desktop/release/latest-windows-x64-stable.json' || 'https://raw.githubusercontent.com/lwambibrayan-netizen/rayan-aqua-tech-consultancy/feature/windows-desktop-offline-foundation/desktop/release/latest-windows-x64.json' }}
+          VITE_SUPABASE_URL: ${{ inputs.channel == 'production' && secrets.RAYANAQUA_PRODUCTION_SUPABASE_URL || secrets.RAYANAQUA_PREVIEW_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ inputs.channel == 'production' && secrets.RAYANAQUA_PRODUCTION_SUPABASE_PUBLISHABLE_KEY || secrets.RAYANAQUA_PREVIEW_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_API_BASE_URL: ${{ inputs.channel == 'production' && (vars.RAYANAQUA_PRODUCTION_API_BASE_URL || 'https://rayan-aqua-tech-consultancy.vercel.app') || (vars.RAYANAQUA_PREVIEW_API_BASE_URL || 'https://rayan-aqua-tech-consultancy-git-feature-win-77fd15-mshahara-now.vercel.app') }}
+          VITE_AUTH_REDIRECT_URL: ${{ inputs.channel == 'production' && (vars.RAYANAQUA_PRODUCTION_API_BASE_URL || 'https://rayan-aqua-tech-consultancy.vercel.app') || (vars.RAYANAQUA_PREVIEW_API_BASE_URL || 'https://rayan-aqua-tech-consultancy-git-feature-win-77fd15-mshahara-now.vercel.app') }}
+          VITE_DESKTOP_UPDATE_MANIFEST_URL: ${{ inputs.channel == 'production' && 'https://raw.githubusercontent.com/lwambibrayan-netizen/rayan-aqua-tech-consultancy/feature/windows-desktop-offline-foundation/desktop/release/latest-windows-x64-stable.json' || 'https://raw.githubusercontent.com/lwambibrayan-netizen/rayan-aqua-tech-consultancy/feature/windows-desktop-offline-foundation/desktop/release/latest-windows-x64.json' }}
+        env:
           VITE_DESKTOP_UPDATE_KEY_ID: ${{ vars.RAYANAQUA_UPDATE_KEY_ID }}
           RAYANAQUA_UPDATE_PUBLIC_KEY: ${{ vars.RAYANAQUA_UPDATE_PUBLIC_KEY }}
         run: npm run desktop:build
@@ -267,11 +278,11 @@ jobs:
             $publicKeyBytes = [Convert]::FromBase64String($env:RAYANAQUA_UPDATE_PUBLIC_KEY)
             $publicKeyFingerprint = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($publicKeyBytes)).ToLowerInvariant()
           }
-          $metadata = @{ productId = "com.rayanaqua.desktop"; version = $env:VITE_DESKTOP_VERSION; channel = $env:VITE_DESKTOP_UPDATE_CHANNEL; commitSha = $env:GITHUB_SHA; previewBackendConfigured = ($env:PREVIEW_BACKEND_CONFIGURED -eq "true"); updateKeyId = $env:VITE_DESKTOP_UPDATE_KEY_ID; updatePublicKeySha256 = $publicKeyFingerprint; builtAt = (Get-Date).ToUniversalTime().ToString("o") }
+          $metadata = @{ productId = "com.rayanaqua.desktop"; version = $env:VITE_DESKTOP_VERSION; channel = $env:VITE_DESKTOP_UPDATE_CHANNEL; commitSha = $env:GITHUB_SHA; backendConfigured = ($env:BACKEND_CONFIGURED -eq "true"); updateKeyId = $env:VITE_DESKTOP_UPDATE_KEY_ID; updatePublicKeySha256 = $publicKeyFingerprint; builtAt = (Get-Date).ToUniversalTime().ToString("o") }
           $metadata | ConvertTo-Json | Set-Content (Join-Path $package "build-metadata.json") -Encoding UTF8
           $readme = @("RayanAqua Tool — Windows x64 offline package", "1. Extract this entire folder.", "2. Keep rayanaqua-desktop.exe and the gis-runtime folder together.", "3. Double-click install.cmd to install for the current Windows user.", "4. The installer creates a per-user desktop shortcut.", "The Microsoft-signed offline WebView2 runtime installer is included and runs only if Windows does not already have the runtime.", "Use backup-local-data.cmd to back up large GIS datasets and processing files.", "After an update, the app must acknowledge startup within 120 seconds or the installer automatically restores the previous version.", "If you need to roll back manually, run rollback.cmd from this extracted package folder.", "Keep this extracted package folder until the update has been verified.", "After the first successful online sign-in, this Windows user profile can continue working offline without a time-based expiry. Account revocation and team permission changes take effect when the device reconnects.", "Local projects and GIS data are stored separately and are preserved by app updates and uninstall.", "This build does not have a paid Windows Authenticode publisher signature. Windows may show an unknown-publisher or SmartScreen warning. The app can still run; obtain packages only from the official RayanAqua Tool Preview release.")
-          if ($env:PREVIEW_BACKEND_CONFIGURED -eq "true") {
-            $readme += "This build is configured for the isolated preview backend."
+          if ($env:BACKEND_CONFIGURED -eq "true") {
+            $readme += "This build is configured for the selected channel backend."
           } else {
             $readme += "WARNING: This internal compile-check build has no preview backend credentials. Online login and team invitations are disabled. Do not distribute it to team members."
           }
@@ -301,11 +312,11 @@ jobs:
           if ($metadata.commitSha -ne $env:GITHUB_SHA) {
             throw "The installed package metadata does not match this exact source commit."
           }
-          if ($env:PREVIEW_BACKEND_CONFIGURED -eq "true" -and $metadata.previewBackendConfigured -ne $true) {
+          if ($env:BACKEND_CONFIGURED -eq "true" -and $metadata.backendConfigured -ne $true) {
             throw "The package metadata does not confirm the configured isolated preview backend."
           }
-          if ($env:PREVIEW_BACKEND_CONFIGURED -ne "true" -and $metadata.previewBackendConfigured -ne $false) {
-            throw "The compile-check package metadata incorrectly claims that an online preview backend is configured."
+          if ($env:BACKEND_CONFIGURED -ne "true" -and $metadata.previewBackendConfigured -ne $false) {
+            throw "The compile-check package metadata incorrectly claims that an online backend is configured."
           }
           $runtime = Join-Path $installed "gis-runtime"
           $library = Join-Path $runtime "Library"
@@ -399,7 +410,7 @@ jobs:
             commitSha = $env:GITHUB_SHA
             channel = $env:VITE_DESKTOP_UPDATE_CHANNEL
             msiAuthenticodeSigned = ($env:MSI_AUTHENTICODE_SIGNED -eq "true")
-            previewBackendConfigured = ($env:PREVIEW_BACKEND_CONFIGURED -eq "true")
+            previewBackendConfigured = ($env:BACKEND_CONFIGURED -eq "true")
           }
           $releaseInfo | ConvertTo-Json | Set-Content "artifacts/release-metadata.json" -Encoding UTF8
 
@@ -487,18 +498,26 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-      - name: Publish Preview MSI release asset
+      - name: Publish channel-specific MSI release asset
+        if: env.BACKEND_CONFIGURED == 'true'
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CHANNEL: ${{ inputs.channel || 'preview' }}
         run: |
-          $tag = "rayanaqua-desktop-preview-latest"
+          if ($env:CHANNEL -eq "production") {
+            $tag = "rayanaqua-desktop-production-latest"; $title = "RayanAqua Tool — Production MSI"
+            $notes = "Production MSI built from commit $env:GITHUB_SHA. Verify the Production download route before distribution."
+            $releaseArgs = @()
+          } else {
+            $tag = "rayanaqua-desktop-preview-latest"; $title = "RayanAqua Tool — Stable Preview MSI"
+            $notes = "Preview MSI built from commit $env:GITHUB_SHA. This is the installer linked by the stable Preview website."
+            $releaseArgs = @("--prerelease")
+          }
           gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
           if ($LASTEXITCODE -ne 0) {
-            gh release create $tag artifacts/RayanAqua-Tool-Windows-x64.msi --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --prerelease --title "RayanAqua Tool — Stable Preview MSI" --notes "Preview MSI built from commit $env:GITHUB_SHA. This is the installer linked by the stable Preview website."
+            gh release create $tag artifacts/RayanAqua-Tool-Windows-x64.msi --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA @releaseArgs --title $title --notes $notes
           } else {
             gh release upload $tag artifacts/RayanAqua-Tool-Windows-x64.msi --repo $env:GITHUB_REPOSITORY --clobber
           }
-          if ($LASTEXITCODE -ne 0) { throw "Publishing the Preview MSI release asset failed." }
-
-# Rebuild trigger: republish the current stable Preview MSI asset when this workflow file is updated.
+          if ($LASTEXITCODE -ne 0) { throw "Publishing the $env:CHANNEL MSI release asset failed." }
