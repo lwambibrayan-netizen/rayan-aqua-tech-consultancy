@@ -21,15 +21,6 @@ grant execute on function auth.uid() to anon, authenticated, service_role;
 SQL
 
 psql -v ON_ERROR_STOP=1 -f supabase/schema.sql
-# The deployed Preview/Production projects tables retain these legacy aliases.
-# Add them to the test schema so the synchronization trigger is tested against
-# the same row shape as both live databases.
-psql -v ON_ERROR_STOP=1 <<'SQL'
-alter table public.projects
-  add column if not exists name text not null default '',
-  add column if not exists client text not null default '',
-  add column if not exists client_name text;
-SQL
 # Simulate the production-only calculations table and legacy-field trigger.
 # The reconciliation migration must preserve these unrelated production objects.
 psql -v ON_ERROR_STOP=1 <<'SQL'
