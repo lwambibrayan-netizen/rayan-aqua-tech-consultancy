@@ -21,7 +21,7 @@ on:
       RAYANAQUA_WINDOWS_SIGNING_CERTIFICATE_PASSWORD:
         required: false
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: rayanaqua-windows-desktop-${{ github.ref }}
