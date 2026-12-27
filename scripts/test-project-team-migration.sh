@@ -143,4 +143,5 @@ psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223090907_run_gis_chunk_rpcs
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223180653_reconcile_existing_project_access_policies.sql
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261227184942_align_preview_project_and_gis_integrity_triggers.sql
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261227184943_enable_rls_on_new_public_tables.sql
+psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261227184944_align_project_trigger_function_privileges.sql
 psql -v ON_ERROR_STOP=1 -f tests/project-team-access.integration.sql
