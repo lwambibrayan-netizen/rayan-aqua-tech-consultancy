@@ -99,5 +99,5 @@ BEGIN
       BEFORE INSERT OR UPDATE ON public.projects
       FOR EACH ROW EXECUTE FUNCTION public.sync_rayanaqua_project_legacy_fields()';
   END IF;
-END
+END;
 $migration$;
