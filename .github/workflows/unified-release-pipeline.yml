@@ -133,7 +133,7 @@ jobs:
           }
           def function_map(snapshot):
               return {
-                  f"{item['schema']}.{item['name']}({item['args']})": item["definition_hash"]
+                  f"{item['schema']}.{item['name']}({item['args']})": item
                   for item in snapshot.get("functions", [])
               }
           preview_functions = function_map(preview)
@@ -144,7 +144,13 @@ jobs:
                   f"Production-only={sorted(set(production_functions)-set(preview_functions))}"
               )
           for name in sorted(preview_functions):
-              pair = (preview_functions[name], production_functions[name])
+              preview_item = preview_functions[name]
+              production_item = production_functions[name]
+              preview_security = {k:v for k,v in preview_item.items() if k != "definition_hash"}
+              production_security = {k:v for k,v in production_item.items() if k != "definition_hash"}
+              if preview_security != production_security:
+                  raise SystemExit(f"Function owner/security/config/ACL mismatch blocks Production: {name}")
+              pair = (preview_item["definition_hash"], production_item["definition_hash"])
               if pair[0] != pair[1] and reviewed_format_pairs.get(name) != pair:
                   raise SystemExit(f"Unreviewed function definition difference blocks Production: {name}")
 
