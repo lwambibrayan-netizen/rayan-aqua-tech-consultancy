@@ -10,6 +10,9 @@ on:
   push:
     branches:
       - feature/windows-desktop-offline-foundation
+    paths-ignore:
+      - "desktop/release/latest-windows-x64.json"
+      - "desktop/release/latest-windows-x64-stable.json"
   workflow_dispatch:
     inputs:
       promote_to_production:
@@ -164,9 +167,20 @@ jobs:
       channel: preview
     secrets: inherit
 
+  publish-preview:
+    name: Publish signed Preview installer and updater manifest
+    needs: [validate-source, build-preview]
+    if: ${{ github.event_name != 'pull_request' }}
+    uses: ./.github/workflows/publish-desktop-preview.yml
+    with:
+      build_run_id: ${{ github.run_id }}
+      channel: preview
+      release_notes: "RayanAqua Tool Preview release from commit ${{ needs.validate-source.outputs.source_sha }}."
+    secrets: inherit
+
   promote-production:
     name: Promote verified source to Production
-    needs: [validate-source, database-parity, build-preview]
+    needs: [validate-source, database-parity, build-preview, publish-preview]
     if: ${{ inputs.promote_to_production }}
     runs-on: ubuntu-latest
     environment: production
@@ -196,4 +210,15 @@ jobs:
     uses: ./.github/workflows/windows-desktop.yml
     with:
       channel: production
+    secrets: inherit
+
+  publish-production:
+    name: Publish signed Production installer and updater manifest
+    needs: [validate-source, promote-production, build-production]
+    if: ${{ inputs.promote_to_production }}
+    uses: ./.github/workflows/publish-desktop-preview.yml
+    with:
+      build_run_id: ${{ github.run_id }}
+      channel: production
+      release_notes: "RayanAqua Tool Production release from commit ${{ needs.validate-source.outputs.source_sha }}."
     secrets: inherit
