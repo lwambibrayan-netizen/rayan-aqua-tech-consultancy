@@ -104,22 +104,21 @@ jobs:
             exit 1
           fi
 
-          # Alias-only repair is pinned to the previously tested READY deployment.
-          # Its stable alias was independently confirmed through Vercel's deployment-alias listing.
-          # Do not call the deployment-alias mutation endpoint in this mode: it can return HTTP 400
-          # for an already-attached alias, and no mutation is needed.
-          if [ "$PREVIEW_ALIAS_ONLY" = "true" ]; then
-            echo "Confirmed READY deployment $deployment_id for tested Preview commit $SHA."
-            echo "Stable Preview alias was independently verified as already attached; no alias mutation performed."
-            exit 0
-          fi
-
           aliases_url="https://api.vercel.com/v2/deployments/$deployment_id/aliases?teamId=$VERCEL_ORG_ID"
           aliases="$(curl --fail --silent --show-error -H "Authorization: Bearer $VERCEL_TOKEN" "$aliases_url")"
           attached="$(printf '%s' "$aliases" | jq -r --arg alias "$STABLE_PREVIEW_ALIAS" '
             if type == "array" then any(.[]; .alias == $alias)
             else any(.aliases[]?; .alias == $alias)
             end')"
+
+          if [ "$PREVIEW_ALIAS_ONLY" = "true" ]; then
+            if [ "$attached" != "true" ]; then
+              echo "Alias-only verification failed: stable Preview alias is not attached to the expected READY deployment." >&2
+              exit 1
+            fi
+            echo "Verified stable Preview alias on READY deployment $deployment_id for tested commit $SHA."
+            exit 0
+          fi
 
           if [ "$attached" != "true" ]; then
             curl --fail --silent --show-error -X POST \
