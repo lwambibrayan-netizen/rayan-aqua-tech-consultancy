@@ -1,6 +1,7 @@
 name: RayanAqua CI
 
 on:
+  workflow_call:
   pull_request:
     branches: [main, "feature/**"]
   workflow_dispatch:
@@ -86,7 +87,7 @@ jobs:
     needs: verify
     env:
       CI: "true"
-      VITE_SUPABASE_URL: https://crqvhmcnsktxlpteiryk.supabase.co
+      VITE_SUPABASE_URL: https://sbzrpljxglyftzuqtokl.supabase.co
       VITE_SUPABASE_ANON_KEY: e2e-placeholder-public-key
     steps:
       - name: Check out source

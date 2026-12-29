@@ -1,6 +1,13 @@
 name: RayanAqua Windows Desktop Build
 
 on:
+  workflow_call:
+    inputs:
+      channel:
+        description: Desktop update channel to embed in this build
+        required: false
+        type: string
+        default: preview
   workflow_dispatch:
     inputs:
       channel:

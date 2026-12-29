@@ -7,97 +7,49 @@ on:
   workflow_dispatch:
 
 permissions:
-  actions: write
-  contents: read
+  actions: read
+  contents: write
 
 concurrency:
   group: rayanaqua-unified-release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  release-gate:
-    name: Unified CI, Windows package and stable Preview verification
+  ci:
+    name: Full CI, database integration and browser acceptance
+    uses: ./.github/workflows/ci.yml
+
+  windows:
+    name: Windows offline package, MSI and installer acceptance
+    needs: ci
+    uses: ./.github/workflows/windows-desktop.yml
+    with:
+      channel: preview
+    secrets: inherit
+
+  stable-preview:
+    name: Publish and verify the stable Preview channel
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    needs: [ci, windows]
+    timeout-minutes: 30
     steps:
-      - name: Dispatch CI and Windows build for this exact commit
+      - name: Verify exact-commit Windows package and MSI release asset
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          BRANCH: ${{ github.ref_name }}
-          SHA: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
         shell: bash
         run: |
           set -euo pipefail
-          started="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          echo "PIPELINE_STARTED_AT=$started" >> "$GITHUB_ENV"
-          gh workflow run ci.yml --ref "$BRANCH"
-          gh workflow run windows-desktop.yml --ref "$BRANCH" -f channel=preview
-          echo "Dispatched both release workflows for $SHA."
-
-      - name: Wait for CI and Windows build on the exact commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          BRANCH: ${{ github.ref_name }}
-          SHA: ${{ github.sha }}
-          STARTED_AT: ${{ env.PIPELINE_STARTED_AT }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          find_run() {
-            local workflow="$1"
-            local run_id=""
-            for attempt in $(seq 1 90); do
-              runs="$(gh run list --workflow "$workflow" --branch "$BRANCH" --limit 30 --json databaseId,headSha,status,conclusion,createdAt,event)"
-              run_id="$(printf '%s' "$runs" | jq -r --arg sha "$SHA" --arg started "$STARTED_AT" '
-                [.[] | select(.headSha == $sha and .event == "workflow_dispatch" and .createdAt >= $started)]
-                | sort_by(.createdAt) | last | .databaseId // empty')"
-              if [ -n "$run_id" ]; then
-                echo "$run_id"
-                return 0
-              fi
-              sleep 10
-            done
-            echo "No $workflow run was created for exact commit $SHA." >&2
-            return 1
-          }
-          wait_run() {
-            local workflow="$1"
-            local run_id="$2"
-            echo "Watching $workflow run $run_id for $SHA."
-            gh run watch "$run_id" --exit-status --interval 15
-            local actual_sha
-            actual_sha="$(gh run view "$run_id" --json headSha --jq '.headSha')"
-            if [ "$actual_sha" != "$SHA" ]; then
-              echo "$workflow run $run_id used $actual_sha instead of $SHA." >&2
-              return 1
-            fi
-          }
-          ci_id="$(find_run ci.yml)"
-          windows_id="$(find_run windows-desktop.yml)"
-          wait_run ci.yml "$ci_id"
-          wait_run windows-desktop.yml "$windows_id"
-          echo "CI_RUN_ID=$ci_id" >> "$GITHUB_ENV"
-          echo "WINDOWS_RUN_ID=$windows_id" >> "$GITHUB_ENV"
-
-      - name: Verify Windows package artifact and Preview MSI release asset
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          WINDOWS_RUN_ID: ${{ env.WINDOWS_RUN_ID }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          artifacts="$(gh api "repos/$GH_REPO/actions/runs/$WINDOWS_RUN_ID/artifacts")"
+          artifacts="$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/artifacts")"
           printf '%s' "$artifacts" | jq -e '
             any(.artifacts[]; .name == "rayanaqua-windows-x64-offline-package" and .expired == false and .size_in_bytes > 1000000000)
           ' >/dev/null
           assets="$(gh release view rayanaqua-desktop-preview-latest --repo "$GH_REPO" --json assets)"
           printf '%s' "$assets" | jq -e 'any(.assets[]; .name == "RayanAqua-Tool-Windows-x64.msi")' >/dev/null
-          echo "Windows offline package artifact and Preview MSI release asset are present."
+          echo "The exact workflow run contains the complete Windows offline package and the Preview MSI release asset."
 
-      - name: Verify stable Preview deployment matches this exact commit
+      - name: Attach the stable Preview alias to this exact READY deployment
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID || 'team_XatbB8XQ0TfnLui2nu4RGMC7' }}
@@ -108,11 +60,10 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
-            echo "Configure GitHub Actions secret VERCEL_TOKEN and variables VERCEL_ORG_ID and VERCEL_PROJECT_ID before this pipeline can verify Preview." >&2
+            echo "Configure VERCEL_TOKEN and the Vercel project variables in GitHub Actions before Preview alias promotion." >&2
             exit 1
           fi
           deployment_id=""
-          aliases=""
           for attempt in $(seq 1 60); do
             response="$(curl --fail --silent --show-error \
               -H "Authorization: Bearer $VERCEL_TOKEN" \
@@ -120,29 +71,29 @@ jobs:
             deployment_id="$(printf '%s' "$response" | jq -r --arg sha "$SHA" '
               [.deployments[] | select((.meta.githubCommitSha // .gitSource.sha // "") == $sha and (.readyState // .state) == "READY" and .target != "production")]
               | sort_by(.createdAt // .created) | last | (.uid // .id) // empty')"
-            if [ -n "$deployment_id" ]; then
-              aliases="$(curl --fail --silent --show-error \
-                -H "Authorization: Bearer $VERCEL_TOKEN" \
-                "https://api.vercel.com/v2/deployments/$deployment_id/aliases?teamId=$VERCEL_ORG_ID")"
-              if printf '%s' "$aliases" | jq -e --arg alias "$STABLE_PREVIEW_ALIAS" '
-                if type == "array" then any(.[]; .alias == $alias)
-                else any(.aliases[]?; .alias == $alias)
-                end
-              ' >/dev/null; then
-                break
-              fi
-              deployment_id=""
-            fi
+            if [ -n "$deployment_id" ]; then break; fi
             sleep 20
           done
           if [ -z "$deployment_id" ]; then
-            echo "Stable Preview alias was not attached to a READY deployment for exact commit $SHA within 20 minutes." >&2
+            echo "No READY Preview deployment exists for exact commit $SHA." >&2
             exit 1
           fi
-          echo "Stable Preview alias is attached to the READY deployment for $SHA."
+          curl --fail --silent --show-error -X POST \
+            -H "Authorization: Bearer $VERCEL_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data "$(jq -n --arg alias "$STABLE_PREVIEW_ALIAS" '{alias:$alias}')" \
+            "https://api.vercel.com/v2/deployments/$deployment_id/aliases?teamId=$VERCEL_ORG_ID" >/dev/null
+          aliases="$(curl --fail --silent --show-error \
+            -H "Authorization: Bearer $VERCEL_TOKEN" \
+            "https://api.vercel.com/v2/deployments/$deployment_id/aliases?teamId=$VERCEL_ORG_ID")"
+          printf '%s' "$aliases" | jq -e --arg alias "$STABLE_PREVIEW_ALIAS" '
+            if type == "array" then any(.[]; .alias == $alias)
+            else any(.aliases[]?; .alias == $alias)
+            end
+          ' >/dev/null
+          echo "Stable Preview alias is now attached to the READY deployment for $SHA."
 
       - name: Release gate summary
         run: |
-          echo "Unified release checks passed for commit $GITHUB_SHA."
-          echo "Production has not been changed by this workflow."
-          echo "Production promotion remains blocked until the production parity, authentication, offline project recovery, and engineering-tool acceptance gates are wired and verified."
+          echo "Unified CI, database integration, browser tests, Windows package, MSI install/upgrade/rollback/data-preservation checks and stable Preview alias verification passed for $GITHUB_SHA."
+          echo "Production promotion remains blocked until Production schema/auth parity and full engineering-tool/offline acceptance are independently verified."
