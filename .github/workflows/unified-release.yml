@@ -53,7 +53,7 @@ jobs:
 
   desktop-preview-release:
     name: Sign and publish the exact tested desktop update manifest
-    if: ${{ !inputs.preview_alias_only && (inputs.reuse_verified_windows_build || (needs.ci.result == 'success' && needs.windows.result == 'success')) }}
+    if: ${{ always() && !inputs.preview_alias_only && (inputs.reuse_verified_windows_build || (needs.ci.result == 'success' && needs.windows.result == 'success')) }}
     needs: [ci, windows]
     uses: ./.github/workflows/publish-desktop-preview.yml
     with:
