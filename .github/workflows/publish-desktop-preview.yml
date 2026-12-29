@@ -37,7 +37,7 @@ jobs:
       - name: Check out release branch
         uses: actions/checkout@v4
         with:
-          ref: feature/windows-desktop-offline-foundation
+          ref: ${{ github.sha }}
           fetch-depth: 0
 
       - name: Set up Node.js 22
@@ -89,7 +89,404 @@ jobs:
               throw "Only a successful preview build from the isolated desktop development branch can be published."
             }
           }
-          if ($run.head_sha -notmatch '^[a-f0-9]{40}
+          if ($run.head_sha -notmatch '^[a-f0-9]{40}          $notesB64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($env:RELEASE_NOTES_INPUT))
+          "head_sha=$($run.head_sha)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "build_run_id=$($env:BUILD_RUN_ID)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "version=$($env:VERSION)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "release_notes_b64=$notesB64" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Diagnose release token identity and repository access
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.RAYANAQUA_RELEASE_TOKEN }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:GH_TOKEN)) {
+            throw "RAYANAQUA_RELEASE_TOKEN is missing. No token value will be printed."
+          }
+          try {
+            $identity = gh api user | ConvertFrom-Json
+          } catch {
+            throw "Release token authentication failed at GET /user. Check that RAYANAQUA_RELEASE_TOKEN contains an active token. Token value was not printed."
+          }
+          if ([string]::IsNullOrWhiteSpace($identity.login)) {
+            throw "GitHub did not return an authenticated username for the release token."
+          }
+          Write-Host "Release token authenticated as: $($identity.login)"
+          try {
+            $repository = gh api "repos/$env:GITHUB_REPOSITORY" | ConvertFrom-Json
+          } catch {
+            throw "The authenticated token cannot read repository $env:GITHUB_REPOSITORY. Check token resource owner and selected repository."
+          }
+          $permissions = $repository.permissions
+          Write-Host "Token repository access: admin=$($permissions.admin); maintain=$($permissions.maintain); push=$($permissions.push); triage=$($permissions.triage); pull=$($permissions.pull)"
+          if (-not ($permissions.admin -or $permissions.maintain -or $permissions.push)) {
+            throw "The token identity $($identity.login) does not have write-level repository access. Grant this account Write or Admin access and verify the token's selected repository."
+          }
+          Write-Host "Token identity and write-level repository access verified. GitHub will still enforce the token's Contents permission when creating the release."
+          
+      - name: Download exact offline package from selected build
+        uses: actions/download-artifact@v4
+        with:
+          name: rayanaqua-windows-x64-offline-package
+          path: artifacts
+          run-id: ${{ steps.source.outputs.build_run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Validate package, embedded signing key and calculate artifact digest
+        id: package
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.source.outputs.version }}
+          UPDATE_PUBLIC_KEY: ${{ vars.RAYANAQUA_UPDATE_PUBLIC_KEY }}
+          UPDATE_KEY_ID: ${{ vars.RAYANAQUA_UPDATE_KEY_ID }}
+          EXPECTED_COMMIT: ${{ steps.source.outputs.head_sha }}
+        run: |
+          $zip = Get-ChildItem "artifacts" -Filter "RayanAqua-Windows-x64.zip" -File | Select-Object -First 1
+          $msi = Get-ChildItem "artifacts" -Filter "RayanAqua-Tool-Windows-x64.msi" -File | Select-Object -First 1
+          $releaseMetadataFile = Get-ChildItem "artifacts" -Filter "release-metadata.json" -File | Select-Object -First 1
+          if (-not $zip -or -not $msi -or -not $releaseMetadataFile) { throw "The selected build artifact must contain the offline ZIP, MSI installer and release metadata." }
+          $releaseMetadata = Get-Content $releaseMetadataFile.FullName -Raw | ConvertFrom-Json
+          $msiSignature = Get-AuthenticodeSignature $msi.FullName
+          if ($releaseMetadata.msiAuthenticodeSigned -eq $true) {
+            if ($msiSignature.Status -ne "Valid") { throw "The MSI is marked as signed but its Authenticode signature is invalid: $($msiSignature.Status)" }
+            $msiSigningStatus = "Authenticode-signed and verified"
+          } elseif ($releaseMetadata.msiAuthenticodeSigned -eq $false) {
+            if ($msiSignature.Status -notin @("NotSigned", "UnknownError")) { throw "The MSI metadata says unsigned, but Windows reports an unexpected signature state: $($msiSignature.Status)" }
+            $msiSigningStatus = "UNSIGNED — Windows may display an unknown-publisher or SmartScreen warning"
+            Write-Warning "Publishing the MSI as explicitly unsigned. No paid certificate is required to run the application."
+          } else {
+            throw "Release metadata must explicitly declare whether the MSI is Authenticode-signed."
+          }
+          $size = (Get-Item $zip.FullName).Length
+          if ($size -le 900000000 -or $size -gt 8000000000) { throw "Expected a package larger than one 900 MB chunk and no larger than 8 GB for chunked Preview delivery." }
+          $expanded = Join-Path $env:RUNNER_TEMP "rayanaqua-preview-package"
+          Expand-Archive -Path $zip.FullName -DestinationPath $expanded -Force
+          $metadataPath = Join-Path $expanded "build-metadata.json"
+          if (-not (Test-Path $metadataPath)) { throw "The offline package is missing build-metadata.json." }
+          $metadata = Get-Content $metadataPath -Raw | ConvertFrom-Json
+          if ($metadata.productId -ne "com.rayanaqua.desktop" -or
+              $metadata.version -ne $env:VERSION -or
+              $metadata.channel -ne "preview" -or
+              $metadata.commitSha -ne $env:EXPECTED_COMMIT -or
+              $metadata.previewBackendConfigured -ne $true) {
+            throw "The package product, version, channel or exact commit does not match the selected successful build."
+          }
+          $publicKeyBytes = [Convert]::FromBase64String($env:UPDATE_PUBLIC_KEY)
+          if ($publicKeyBytes.Length -ne 32) { throw "The configured Ed25519 public key must decode to exactly 32 bytes." }
+          $fingerprint = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($publicKeyBytes)).ToLowerInvariant()
+          if ($metadata.updateKeyId -ne $env:UPDATE_KEY_ID -or $metadata.updatePublicKeySha256 -ne $fingerprint) {
+            throw "The selected package was not built with the currently configured update-signing key. Rebuild it before publishing."
+          }
+          if (-not (Test-Path (Join-Path $expanded "rayanaqua-desktop.exe")) -or
+              -not (Test-Path (Join-Path $expanded "gis-runtime\python.exe")) -or
+              -not (Test-Path (Join-Path $expanded "gis-runtime\app.py")) -or
+              -not (Test-Path (Join-Path $expanded "install.ps1")) -or
+              -not (Test-Path (Join-Path $expanded "watch-update.ps1")) -or
+              -not (Test-Path (Join-Path $expanded "build-metadata.json")) -or
+              -not (Test-Path (Join-Path $expanded "MicrosoftEdgeWebView2RuntimeInstallerX64.exe"))) {
+            throw "The selected package is missing required offline application, GIS runtime, WebView2 or watchdog files."
+          }
+          $digest = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "zip_path=$($zip.FullName)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "msi_path=$($msi.FullName)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "msi_signing_status=$msiSigningStatus" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "sha256=$digest" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "size=$size" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Create and sign immutable preview release payload
+        id: payload
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.source.outputs.version }}
+          RELEASE_NOTES_B64: ${{ steps.source.outputs.release_notes_b64 }}
+          COMMIT_SHA: ${{ steps.source.outputs.head_sha }}
+          ARTIFACT_SHA256: ${{ steps.package.outputs.sha256 }}
+          ARTIFACT_SIZE: ${{ steps.package.outputs.size }}
+          RAYANAQUA_UPDATE_PRIVATE_KEY: ${{ secrets.RAYANAQUA_UPDATE_PRIVATE_KEY }}
+          RAYANAQUA_UPDATE_PUBLIC_KEY: ${{ vars.RAYANAQUA_UPDATE_PUBLIC_KEY }}
+          RAYANAQUA_UPDATE_KEY_ID: ${{ vars.RAYANAQUA_UPDATE_KEY_ID }}
+          GH_TOKEN: ${{ secrets.RAYANAQUA_RELEASE_TOKEN }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:GH_TOKEN)) { throw "Configure the RAYANAQUA_RELEASE_TOKEN Actions secret with repository Contents: Read and write access before publishing GitHub Release assets." }
+          $env:RELEASE_NOTES = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:RELEASE_NOTES_B64))
+          $tag = "rayanaqua-desktop-preview-v$env:VERSION"
+          $zipPath = "${{ steps.package.outputs.zip_path }}"
+          $chunkDir = Join-Path $env:RUNNER_TEMP "rayanaqua-release-chunks"
+          New-Item -ItemType Directory -Path $chunkDir -Force | Out-Null
+          $source = [IO.File]::OpenRead($zipPath)
+          $chunks = @()
+          $index = 0
+          try {
+            while ($source.Position -lt $source.Length) {
+              $index++
+              $remaining = $source.Length - $source.Position
+              $count = [int][Math]::Min(900000000, $remaining)
+              $buffer = New-Object byte[] $count
+              $read = $source.Read($buffer, 0, $count)
+              if ($read -ne $count) { throw "Could not read complete release chunk $index." }
+              $name = "RayanAqua-Windows-x64.part-$('{0:D3}' -f $index).bin"
+              $chunkPath = Join-Path $chunkDir $name
+              [IO.File]::WriteAllBytes($chunkPath, $buffer)
+              $chunks += [ordered]@{
+                url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag/$name"
+                sha256 = (Get-FileHash $chunkPath -Algorithm SHA256).Hash.ToLowerInvariant()
+                size = [long](Get-Item $chunkPath).Length
+              }
+            }
+          } finally { $source.Dispose() }
+          if ($chunks.Count -lt 2) { throw "Chunking did not produce multiple assets." }
+          $chunks | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $chunkDir "chunk-manifest.json") -Encoding utf8
+          $payload = [ordered]@{
+            productId = "com.rayanaqua.desktop"
+            channel = "preview"
+            platform = "windows-x64"
+            version = $env:VERSION
+            available = $true
+            minimumVersion = "0.1.0"
+            artifactChunks = @($chunks)
+            sha256 = $env:ARTIFACT_SHA256
+            size = [long]$env:ARTIFACT_SIZE
+            releaseNotes = $env:RELEASE_NOTES
+            publishedAt = (Get-Date).ToUniversalTime().ToString("o")
+            commitSha = $env:COMMIT_SHA
+          }
+          "chunk_dir=$chunkDir" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          $payload | ConvertTo-Json -Depth 8 -Compress | Set-Content "desktop/release/preview-payload.json" -Encoding utf8
+          node desktop/release/sign-manifest.mjs desktop/release/preview-payload.json desktop/release/signed-preview-envelope.json
+          if ($LASTEXITCODE -ne 0) { throw "Ed25519 release manifest signing failed." }
+
+      - name: Publish the exact tested ZIP as a GitHub prerelease
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.RAYANAQUA_RELEASE_TOKEN }}
+          VERSION: ${{ steps.source.outputs.version }}
+          RELEASE_NOTES_B64: ${{ steps.source.outputs.release_notes_b64 }}
+          ZIP_PATH: ${{ steps.package.outputs.zip_path }}
+          MSI_PATH: ${{ steps.package.outputs.msi_path }}
+          COMMIT_SHA: ${{ steps.source.outputs.head_sha }}
+          MSI_SIGNING_STATUS: ${{ steps.package.outputs.msi_signing_status }}
+          CHUNK_DIR: ${{ steps.payload.outputs.chunk_dir }}
+        run: |
+          $env:RELEASE_NOTES = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:RELEASE_NOTES_B64))
+          $tag = "rayanaqua-desktop-preview-v$env:VERSION"
+          $releaseNotes = "$env:RELEASE_NOTES`n`nWindows installer signing: $env:MSI_SIGNING_STATUS"
+          $assets = @(Get-ChildItem $env:CHUNK_DIR -Filter "*.bin" -File | ForEach-Object { $_.FullName }) + @($env:MSI_PATH)
+          gh release create $tag @assets --repo $env:GITHUB_REPOSITORY --title "RayanAqua Desktop Preview $env:VERSION" --notes $releaseNotes --target $env:COMMIT_SHA --prerelease
+          if ($LASTEXITCODE -ne 0) { throw "GitHub preview release creation failed; the channel manifest was not changed." }
+
+      - name: Publish signed preview manifest to the development branch
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.source.outputs.version }}
+        run: |
+          Copy-Item "desktop/release/signed-preview-envelope.json" "desktop/release/latest-windows-x64.json" -Force
+          Remove-Item "desktop/release/preview-payload.json" -Force
+          Remove-Item "desktop/release/signed-preview-envelope.json" -Force
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "desktop/release/latest-windows-x64.json"
+          git commit -m "Publish signed RayanAqua desktop preview $env:VERSION manifest"
+          git push origin HEAD:feature/windows-desktop-offline-foundation
+) { throw "The source build did not return a full commit SHA." }
+          $notesB64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($env:RELEASE_NOTES_INPUT))
+          "head_sha=$($run.head_sha)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "build_run_id=$($env:BUILD_RUN_ID)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "version=$($env:VERSION)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "release_notes_b64=$notesB64" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Diagnose release token identity and repository access
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.RAYANAQUA_RELEASE_TOKEN }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:GH_TOKEN)) {
+            throw "RAYANAQUA_RELEASE_TOKEN is missing. No token value will be printed."
+          }
+          try {
+            $identity = gh api user | ConvertFrom-Json
+          } catch {
+            throw "Release token authentication failed at GET /user. Check that RAYANAQUA_RELEASE_TOKEN contains an active token. Token value was not printed."
+          }
+          if ([string]::IsNullOrWhiteSpace($identity.login)) {
+            throw "GitHub did not return an authenticated username for the release token."
+          }
+          Write-Host "Release token authenticated as: $($identity.login)"
+          try {
+            $repository = gh api "repos/$env:GITHUB_REPOSITORY" | ConvertFrom-Json
+          } catch {
+            throw "The authenticated token cannot read repository $env:GITHUB_REPOSITORY. Check token resource owner and selected repository."
+          }
+          $permissions = $repository.permissions
+          Write-Host "Token repository access: admin=$($permissions.admin); maintain=$($permissions.maintain); push=$($permissions.push); triage=$($permissions.triage); pull=$($permissions.pull)"
+          if (-not ($permissions.admin -or $permissions.maintain -or $permissions.push)) {
+            throw "The token identity $($identity.login) does not have write-level repository access. Grant this account Write or Admin access and verify the token's selected repository."
+          }
+          Write-Host "Token identity and write-level repository access verified. GitHub will still enforce the token's Contents permission when creating the release."
+          
+      - name: Download exact offline package from selected build
+        uses: actions/download-artifact@v4
+        with:
+          name: rayanaqua-windows-x64-offline-package
+          path: artifacts
+          run-id: ${{ steps.source.outputs.build_run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Validate package, embedded signing key and calculate artifact digest
+        id: package
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.source.outputs.version }}
+          UPDATE_PUBLIC_KEY: ${{ vars.RAYANAQUA_UPDATE_PUBLIC_KEY }}
+          UPDATE_KEY_ID: ${{ vars.RAYANAQUA_UPDATE_KEY_ID }}
+          EXPECTED_COMMIT: ${{ steps.source.outputs.head_sha }}
+        run: |
+          $zip = Get-ChildItem "artifacts" -Filter "RayanAqua-Windows-x64.zip" -File | Select-Object -First 1
+          $msi = Get-ChildItem "artifacts" -Filter "RayanAqua-Tool-Windows-x64.msi" -File | Select-Object -First 1
+          $releaseMetadataFile = Get-ChildItem "artifacts" -Filter "release-metadata.json" -File | Select-Object -First 1
+          if (-not $zip -or -not $msi -or -not $releaseMetadataFile) { throw "The selected build artifact must contain the offline ZIP, MSI installer and release metadata." }
+          $releaseMetadata = Get-Content $releaseMetadataFile.FullName -Raw | ConvertFrom-Json
+          $msiSignature = Get-AuthenticodeSignature $msi.FullName
+          if ($releaseMetadata.msiAuthenticodeSigned -eq $true) {
+            if ($msiSignature.Status -ne "Valid") { throw "The MSI is marked as signed but its Authenticode signature is invalid: $($msiSignature.Status)" }
+            $msiSigningStatus = "Authenticode-signed and verified"
+          } elseif ($releaseMetadata.msiAuthenticodeSigned -eq $false) {
+            if ($msiSignature.Status -notin @("NotSigned", "UnknownError")) { throw "The MSI metadata says unsigned, but Windows reports an unexpected signature state: $($msiSignature.Status)" }
+            $msiSigningStatus = "UNSIGNED — Windows may display an unknown-publisher or SmartScreen warning"
+            Write-Warning "Publishing the MSI as explicitly unsigned. No paid certificate is required to run the application."
+          } else {
+            throw "Release metadata must explicitly declare whether the MSI is Authenticode-signed."
+          }
+          $size = (Get-Item $zip.FullName).Length
+          if ($size -le 900000000 -or $size -gt 8000000000) { throw "Expected a package larger than one 900 MB chunk and no larger than 8 GB for chunked Preview delivery." }
+          $expanded = Join-Path $env:RUNNER_TEMP "rayanaqua-preview-package"
+          Expand-Archive -Path $zip.FullName -DestinationPath $expanded -Force
+          $metadataPath = Join-Path $expanded "build-metadata.json"
+          if (-not (Test-Path $metadataPath)) { throw "The offline package is missing build-metadata.json." }
+          $metadata = Get-Content $metadataPath -Raw | ConvertFrom-Json
+          if ($metadata.productId -ne "com.rayanaqua.desktop" -or
+              $metadata.version -ne $env:VERSION -or
+              $metadata.channel -ne "preview" -or
+              $metadata.commitSha -ne $env:EXPECTED_COMMIT -or
+              $metadata.previewBackendConfigured -ne $true) {
+            throw "The package product, version, channel or exact commit does not match the selected successful build."
+          }
+          $publicKeyBytes = [Convert]::FromBase64String($env:UPDATE_PUBLIC_KEY)
+          if ($publicKeyBytes.Length -ne 32) { throw "The configured Ed25519 public key must decode to exactly 32 bytes." }
+          $fingerprint = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($publicKeyBytes)).ToLowerInvariant()
+          if ($metadata.updateKeyId -ne $env:UPDATE_KEY_ID -or $metadata.updatePublicKeySha256 -ne $fingerprint) {
+            throw "The selected package was not built with the currently configured update-signing key. Rebuild it before publishing."
+          }
+          if (-not (Test-Path (Join-Path $expanded "rayanaqua-desktop.exe")) -or
+              -not (Test-Path (Join-Path $expanded "gis-runtime\python.exe")) -or
+              -not (Test-Path (Join-Path $expanded "gis-runtime\app.py")) -or
+              -not (Test-Path (Join-Path $expanded "install.ps1")) -or
+              -not (Test-Path (Join-Path $expanded "watch-update.ps1")) -or
+              -not (Test-Path (Join-Path $expanded "build-metadata.json")) -or
+              -not (Test-Path (Join-Path $expanded "MicrosoftEdgeWebView2RuntimeInstallerX64.exe"))) {
+            throw "The selected package is missing required offline application, GIS runtime, WebView2 or watchdog files."
+          }
+          $digest = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "zip_path=$($zip.FullName)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "msi_path=$($msi.FullName)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "msi_signing_status=$msiSigningStatus" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "sha256=$digest" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "size=$size" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Create and sign immutable preview release payload
+        id: payload
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.source.outputs.version }}
+          RELEASE_NOTES_B64: ${{ steps.source.outputs.release_notes_b64 }}
+          COMMIT_SHA: ${{ steps.source.outputs.head_sha }}
+          ARTIFACT_SHA256: ${{ steps.package.outputs.sha256 }}
+          ARTIFACT_SIZE: ${{ steps.package.outputs.size }}
+          RAYANAQUA_UPDATE_PRIVATE_KEY: ${{ secrets.RAYANAQUA_UPDATE_PRIVATE_KEY }}
+          RAYANAQUA_UPDATE_PUBLIC_KEY: ${{ vars.RAYANAQUA_UPDATE_PUBLIC_KEY }}
+          RAYANAQUA_UPDATE_KEY_ID: ${{ vars.RAYANAQUA_UPDATE_KEY_ID }}
+          GH_TOKEN: ${{ secrets.RAYANAQUA_RELEASE_TOKEN }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:GH_TOKEN)) { throw "Configure the RAYANAQUA_RELEASE_TOKEN Actions secret with repository Contents: Read and write access before publishing GitHub Release assets." }
+          $env:RELEASE_NOTES = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:RELEASE_NOTES_B64))
+          $tag = "rayanaqua-desktop-preview-v$env:VERSION"
+          $zipPath = "${{ steps.package.outputs.zip_path }}"
+          $chunkDir = Join-Path $env:RUNNER_TEMP "rayanaqua-release-chunks"
+          New-Item -ItemType Directory -Path $chunkDir -Force | Out-Null
+          $source = [IO.File]::OpenRead($zipPath)
+          $chunks = @()
+          $index = 0
+          try {
+            while ($source.Position -lt $source.Length) {
+              $index++
+              $remaining = $source.Length - $source.Position
+              $count = [int][Math]::Min(900000000, $remaining)
+              $buffer = New-Object byte[] $count
+              $read = $source.Read($buffer, 0, $count)
+              if ($read -ne $count) { throw "Could not read complete release chunk $index." }
+              $name = "RayanAqua-Windows-x64.part-$('{0:D3}' -f $index).bin"
+              $chunkPath = Join-Path $chunkDir $name
+              [IO.File]::WriteAllBytes($chunkPath, $buffer)
+              $chunks += [ordered]@{
+                url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag/$name"
+                sha256 = (Get-FileHash $chunkPath -Algorithm SHA256).Hash.ToLowerInvariant()
+                size = [long](Get-Item $chunkPath).Length
+              }
+            }
+          } finally { $source.Dispose() }
+          if ($chunks.Count -lt 2) { throw "Chunking did not produce multiple assets." }
+          $chunks | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $chunkDir "chunk-manifest.json") -Encoding utf8
+          $payload = [ordered]@{
+            productId = "com.rayanaqua.desktop"
+            channel = "preview"
+            platform = "windows-x64"
+            version = $env:VERSION
+            available = $true
+            minimumVersion = "0.1.0"
+            artifactChunks = @($chunks)
+            sha256 = $env:ARTIFACT_SHA256
+            size = [long]$env:ARTIFACT_SIZE
+            releaseNotes = $env:RELEASE_NOTES
+            publishedAt = (Get-Date).ToUniversalTime().ToString("o")
+            commitSha = $env:COMMIT_SHA
+          }
+          "chunk_dir=$chunkDir" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          $payload | ConvertTo-Json -Depth 8 -Compress | Set-Content "desktop/release/preview-payload.json" -Encoding utf8
+          node desktop/release/sign-manifest.mjs desktop/release/preview-payload.json desktop/release/signed-preview-envelope.json
+          if ($LASTEXITCODE -ne 0) { throw "Ed25519 release manifest signing failed." }
+
+      - name: Publish the exact tested ZIP as a GitHub prerelease
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.RAYANAQUA_RELEASE_TOKEN }}
+          VERSION: ${{ steps.source.outputs.version }}
+          RELEASE_NOTES_B64: ${{ steps.source.outputs.release_notes_b64 }}
+          ZIP_PATH: ${{ steps.package.outputs.zip_path }}
+          MSI_PATH: ${{ steps.package.outputs.msi_path }}
+          COMMIT_SHA: ${{ steps.source.outputs.head_sha }}
+          MSI_SIGNING_STATUS: ${{ steps.package.outputs.msi_signing_status }}
+          CHUNK_DIR: ${{ steps.payload.outputs.chunk_dir }}
+        run: |
+          $env:RELEASE_NOTES = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:RELEASE_NOTES_B64))
+          $tag = "rayanaqua-desktop-preview-v$env:VERSION"
+          $releaseNotes = "$env:RELEASE_NOTES`n`nWindows installer signing: $env:MSI_SIGNING_STATUS"
+          $assets = @(Get-ChildItem $env:CHUNK_DIR -Filter "*.bin" -File | ForEach-Object { $_.FullName }) + @($env:MSI_PATH)
+          gh release create $tag @assets --repo $env:GITHUB_REPOSITORY --title "RayanAqua Desktop Preview $env:VERSION" --notes $releaseNotes --target $env:COMMIT_SHA --prerelease
+          if ($LASTEXITCODE -ne 0) { throw "GitHub preview release creation failed; the channel manifest was not changed." }
+
+      - name: Publish signed preview manifest to the development branch
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.source.outputs.version }}
+        run: |
+          Copy-Item "desktop/release/signed-preview-envelope.json" "desktop/release/latest-windows-x64.json" -Force
+          Remove-Item "desktop/release/preview-payload.json" -Force
+          Remove-Item "desktop/release/signed-preview-envelope.json" -Force
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "desktop/release/latest-windows-x64.json"
+          git commit -m "Publish signed RayanAqua desktop preview $env:VERSION manifest"
+          git push origin HEAD:feature/windows-desktop-offline-foundation
+) { throw "The source build did not return a full commit SHA." }
           $notesB64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($env:RELEASE_NOTES_INPUT))
           "head_sha=$($run.head_sha)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "build_run_id=$($env:BUILD_RUN_ID)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
