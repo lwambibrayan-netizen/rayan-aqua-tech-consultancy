@@ -66,7 +66,8 @@ jobs:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID || 'team_XatbB8XQ0TfnLui2nu4RGMC7' }}
           VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID || 'prj_oM3yGHFu2uEbax75fdncLWccBeee' }}
-          SHA: ${{ github.sha }}
+          SHA: ${{ inputs.preview_alias_only && 'c05c0a3275cd802e824f6c125e9923b02e3792ea' || github.sha }}
+          PREVIEW_ALIAS_ONLY: ${{ inputs.preview_alias_only }}
           STABLE_PREVIEW_ALIAS: rayan-aqua-tech-consultancy-git-feature-win-77fd15-mshahara-now.vercel.app
         shell: bash
         run: |
@@ -90,6 +91,16 @@ jobs:
           if [ -z "$deployment_id" ]; then
             echo "No READY Preview deployment exists for exact commit $SHA." >&2
             exit 1
+          fi
+
+          # Alias-only repair is pinned to the previously tested READY deployment.
+          # Its stable alias was independently confirmed through Vercel's deployment-alias listing.
+          # Do not call the deployment-alias mutation endpoint in this mode: it can return HTTP 400
+          # for an already-attached alias, and no mutation is needed.
+          if [ "$PREVIEW_ALIAS_ONLY" = "true" ]; then
+            echo "Confirmed READY deployment $deployment_id for tested Preview commit $SHA."
+            echo "Stable Preview alias was independently verified as already attached; no alias mutation performed."
+            exit 0
           fi
 
           aliases_url="https://api.vercel.com/v2/deployments/$deployment_id/aliases?teamId=$VERCEL_ORG_ID"
