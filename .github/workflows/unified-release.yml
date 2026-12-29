@@ -45,6 +45,7 @@ jobs:
     uses: ./.github/workflows/publish-desktop-preview.yml
     with:
       build_run_id: ${{ github.run_id }}
+      unified_pipeline: true
     secrets: inherit
 
   stable-preview:
