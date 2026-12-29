@@ -111,24 +111,34 @@ jobs:
             echo "Configure GitHub Actions secret VERCEL_TOKEN and variables VERCEL_ORG_ID and VERCEL_PROJECT_ID before this pipeline can verify Preview." >&2
             exit 1
           fi
-          response="$(curl --fail --silent --show-error \
-            -H "Authorization: Bearer $VERCEL_TOKEN" \
-            "https://api.vercel.com/v13/deployments?projectId=$VERCEL_PROJECT_ID&target=preview&limit=100&teamId=$VERCEL_ORG_ID")"
-          deployment_id="$(printf '%s' "$response" | jq -r --arg sha "$SHA" '
-            [.deployments[] | select((.meta.githubCommitSha // .gitSource.sha // "") == $sha and (.readyState // .state) == "READY")]
-            | sort_by(.createdAt // .created) | last | (.uid // .id) // empty')"
+          deployment_id=""
+          aliases=""
+          for attempt in $(seq 1 60); do
+            response="$(curl --fail --silent --show-error \
+              -H "Authorization: Bearer $VERCEL_TOKEN" \
+              "https://api.vercel.com/v13/deployments?projectId=$VERCEL_PROJECT_ID&limit=100&teamId=$VERCEL_ORG_ID")"
+            deployment_id="$(printf '%s' "$response" | jq -r --arg sha "$SHA" '
+              [.deployments[] | select((.meta.githubCommitSha // .gitSource.sha // "") == $sha and (.readyState // .state) == "READY" and .target != "production")]
+              | sort_by(.createdAt // .created) | last | (.uid // .id) // empty')"
+            if [ -n "$deployment_id" ]; then
+              aliases="$(curl --fail --silent --show-error \
+                -H "Authorization: Bearer $VERCEL_TOKEN" \
+                "https://api.vercel.com/v2/deployments/$deployment_id/aliases?teamId=$VERCEL_ORG_ID")"
+              if printf '%s' "$aliases" | jq -e --arg alias "$STABLE_PREVIEW_ALIAS" '
+                if type == "array" then any(.[]; .alias == $alias)
+                else any(.aliases[]?; .alias == $alias)
+                end
+              ' >/dev/null; then
+                break
+              fi
+              deployment_id=""
+            fi
+            sleep 20
+          done
           if [ -z "$deployment_id" ]; then
-            echo "No READY Preview deployment for exact commit $SHA was found." >&2
+            echo "Stable Preview alias was not attached to a READY deployment for exact commit $SHA within 20 minutes." >&2
             exit 1
           fi
-          detail="$(curl --fail --silent --show-error \
-            -H "Authorization: Bearer $VERCEL_TOKEN" \
-            "https://api.vercel.com/v13/deployments/$deployment_id?teamId=$VERCEL_ORG_ID")"
-          printf '%s' "$detail" | jq -e --arg alias "$STABLE_PREVIEW_ALIAS" '
-            ((.meta.githubCommitSha // .gitSource.sha) != null) and
-            ((.meta.githubCommitSha // .gitSource.sha) != "") and
-            ((.alias // []) | index($alias) != null)
-          ' >/dev/null
           echo "Stable Preview alias is attached to the READY deployment for $SHA."
 
       - name: Release gate summary
