@@ -118,12 +118,10 @@ jobs:
             exit 1
           fi
 
+          deployment_url="https://api.vercel.com/v13/deployments/$deployment_id?teamId=$VERCEL_ORG_ID"
+          deployment_info="$(curl --fail --silent --show-error -H "Authorization: Bearer $VERCEL_TOKEN" "$deployment_url")"
+          attached="$(printf '%s' "$deployment_info" | jq -r --arg alias "$STABLE_PREVIEW_ALIAS" 'any(.alias[]?; . == $alias)')"
           aliases_url="https://api.vercel.com/v2/deployments/$deployment_id/aliases?teamId=$VERCEL_ORG_ID"
-          aliases="$(curl --fail --silent --show-error -H "Authorization: Bearer $VERCEL_TOKEN" "$aliases_url")"
-          attached="$(printf '%s' "$aliases" | jq -r --arg alias "$STABLE_PREVIEW_ALIAS" '
-            if type == "array" then any(.[]; .alias == $alias)
-            else any(.aliases[]?; .alias == $alias)
-            end')"
 
           if [ "$PREVIEW_ALIAS_ONLY" = "true" ]; then
             if [ "$attached" != "true" ]; then
@@ -144,12 +142,8 @@ jobs:
             echo "Stable Preview alias is already attached to the exact deployment; skipping duplicate attach."
           fi
 
-          aliases="$(curl --fail --silent --show-error -H "Authorization: Bearer $VERCEL_TOKEN" "$aliases_url")"
-          printf '%s' "$aliases" | jq -e --arg alias "$STABLE_PREVIEW_ALIAS" '
-            if type == "array" then any(.[]; .alias == $alias)
-            else any(.aliases[]?; .alias == $alias)
-            end
-          ' >/dev/null
+          deployment_info="$(curl --fail --silent --show-error -H "Authorization: Bearer $VERCEL_TOKEN" "$deployment_url")"
+          printf '%s' "$deployment_info" | jq -e --arg alias "$STABLE_PREVIEW_ALIAS" 'any(.alias[]?; . == $alias)' >/dev/null
           echo "Stable Preview alias is verified on the READY deployment for $SHA."
 
       - name: Release gate summary
