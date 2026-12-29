@@ -7,6 +7,10 @@ on:
         description: Unified release workflow run containing the exact Windows build artifact
         required: false
         type: string
+      source_commit_sha:
+        description: Exact source commit SHA used by the selected Windows build
+        required: false
+        type: string
       version:
         description: Optional release version override; normally read from Tauri config
         required: false
@@ -51,6 +55,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           BUILD_RUN_ID: ${{ inputs.build_run_id }}
+          SOURCE_COMMIT_SHA: ${{ inputs.source_commit_sha }}
           VERSION: ${{ inputs.version }}
           RELEASE_NOTES_INPUT: ${{ inputs.release_notes }}
           UNIFIED_PIPELINE: ${{ inputs.unified_pipeline }}
@@ -77,9 +82,11 @@ jobs:
           }
           $run = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:BUILD_RUN_ID" | ConvertFrom-Json
           if ($env:UNIFIED_PIPELINE -eq "true") {
-            if ($run.head_branch -ne "feature/windows-desktop-offline-foundation" -or
-                $run.head_sha -ne $env:GITHUB_SHA) {
-              throw "Unified publisher can only package artifacts from this exact Preview-branch commit."
+            if ([string]::IsNullOrWhiteSpace($env:SOURCE_COMMIT_SHA)) { $env:SOURCE_COMMIT_SHA = $env:GITHUB_SHA }
+            if ($run.conclusion -ne "success" -or
+                $run.head_branch -ne "feature/windows-desktop-offline-foundation" -or
+                $run.head_sha -ne $env:SOURCE_COMMIT_SHA) {
+              throw "Unified publisher can only package artifacts from a successful Windows build of the exact selected Preview-branch commit."
             }
           } else {
             if ($run.name -ne "RayanAqua Windows Desktop Build" -or $run.conclusion -ne "success") {
