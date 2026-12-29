@@ -26,7 +26,7 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
       - name: Validate GitHub Actions workflow syntax and expressions
-        uses: rhysd/actionlint@v1
+        uses: rhysd/actionlint@v1.7.7
         with:
           args: -color .github/workflows/*.yml
       - name: Set up Node.js 22
