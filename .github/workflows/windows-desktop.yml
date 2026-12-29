@@ -16,7 +16,6 @@ on:
         type: choice
         options:
           - preview
-          - production
         default: preview
 
 permissions:
@@ -199,6 +198,9 @@ jobs:
           if (-not $msi) { throw "Tauri did not produce the expected Windows MSI installer." }
           if ([string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERTIFICATE) -or
               [string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERTIFICATE_PASSWORD)) {
+            if ($env:VITE_DESKTOP_UPDATE_CHANNEL -eq "production") {
+              throw "Production release blocked: a valid Windows Authenticode signing certificate and password are mandatory."
+            }
             Write-Warning "No Windows Authenticode certificate is configured. MSI will be retained as an unsigned PREVIEW artifact and must not be distributed as a signed installer."
             "MSI_AUTHENTICODE_SIGNED=false" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           } else {
