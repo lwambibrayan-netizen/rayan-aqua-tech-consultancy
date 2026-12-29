@@ -5,7 +5,8 @@ on:
     branches:
       - feature/windows-desktop-offline-foundation
     paths-ignore:
-      - ".github/workflows/unified-release.yml"
+      - ".github/workflows/**"
+      - "desktop/release/latest-windows-x64.json"
   workflow_dispatch:
     inputs:
       preview_alias_only:
@@ -37,11 +38,20 @@ jobs:
       channel: preview
     secrets: inherit
 
+  desktop-preview-release:
+    name: Sign and publish the exact tested desktop update manifest
+    if: ${{ !inputs.preview_alias_only }}
+    needs: [ci, windows]
+    uses: ./.github/workflows/publish-desktop-preview.yml
+    with:
+      build_run_id: ${{ github.run_id }}
+    secrets: inherit
+
   stable-preview:
     name: Publish and verify the stable Preview channel
     runs-on: ubuntu-latest
-    needs: [ci, windows]
-    if: ${{ always() && (inputs.preview_alias_only || (needs.ci.result == 'success' && needs.windows.result == 'success')) }}
+    needs: [ci, windows, desktop-preview-release]
+    if: ${{ always() && (inputs.preview_alias_only || (needs.ci.result == 'success' && needs.windows.result == 'success' && needs.desktop-preview-release.result == 'success')) }}
     timeout-minutes: 30
     steps:
       - name: Verify exact-commit Windows package and MSI release asset
