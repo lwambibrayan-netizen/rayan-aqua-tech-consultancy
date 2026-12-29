@@ -100,8 +100,8 @@ jobs:
       - name: Verify stable Preview deployment matches this exact commit
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID || 'team_XatbB8XQ0TfnLui2nu4RGMC7' }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID || 'prj_oM3yGHFu2uEbax75fdncLWccBeee' }}
           SHA: ${{ github.sha }}
           STABLE_PREVIEW_ALIAS: rayan-aqua-tech-consultancy-git-feature-win-77fd15-mshahara-now.vercel.app
         shell: bash
