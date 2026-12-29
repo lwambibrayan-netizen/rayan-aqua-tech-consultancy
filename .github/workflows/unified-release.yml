@@ -103,7 +103,7 @@ jobs:
           fi
 
           deployment_id=""
-          for attempt in $(seq 1 60); do
+          for _attempt in $(seq 1 60); do
             response="$(curl --fail --silent --show-error \
               -H "Authorization: Bearer $VERCEL_TOKEN" \
               "https://api.vercel.com/v13/deployments?projectId=$VERCEL_PROJECT_ID&limit=100&teamId=$VERCEL_ORG_ID")"
