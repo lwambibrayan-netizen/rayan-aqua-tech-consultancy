@@ -8,16 +8,6 @@ on:
         required: false
         type: string
         default: preview
-  workflow_dispatch:
-    inputs:
-      channel:
-        description: Desktop update channel to embed in this build
-        required: true
-        type: choice
-        options:
-          - preview
-        default: preview
-
 permissions:
   contents: write
 
