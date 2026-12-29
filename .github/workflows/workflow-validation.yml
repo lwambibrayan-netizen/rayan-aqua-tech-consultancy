@@ -1,0 +1,25 @@
+name: RayanAqua Workflow Validation
+
+on:
+  push:
+    branches:
+      - feature/windows-desktop-offline-foundation
+    paths:
+      - ".github/workflows/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  actionlint:
+    name: Validate GitHub Actions workflows
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Validate workflow syntax and expressions
+        uses: rhysd/actionlint@v1
+        with:
+          args: -color .github/workflows/*.yml
