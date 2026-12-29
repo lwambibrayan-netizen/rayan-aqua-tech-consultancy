@@ -1,0 +1,123 @@
+name: RayanAqua Unified Release Pipeline
+
+on:
+  push:
+    branches:
+      - feature/windows-desktop-offline-foundation
+    paths-ignore:
+      - ".github/workflows/unified-release.yml"
+  workflow_dispatch:
+    inputs:
+      preview_alias_only:
+        description: "Repair and verify the stable Preview alias without rerunning tests or rebuilding"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: rayanaqua-unified-release-v2-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    if: ${{ !inputs.preview_alias_only }}
+    name: Full CI, database integration and browser acceptance
+    uses: ./.github/workflows/ci.yml
+
+  windows:
+    if: ${{ !inputs.preview_alias_only }}
+    name: Windows offline package, MSI and installer acceptance
+    needs: ci
+    uses: ./.github/workflows/windows-desktop.yml
+    with:
+      channel: preview
+    secrets: inherit
+
+  stable-preview:
+    name: Publish and verify the stable Preview channel
+    runs-on: ubuntu-latest
+    needs: [ci, windows]
+    if: ${{ always() && (inputs.preview_alias_only || (needs.ci.result == 'success' && needs.windows.result == 'success')) }}
+    timeout-minutes: 30
+    steps:
+      - name: Verify exact-commit Windows package and MSI release asset
+        if: ${{ !inputs.preview_alias_only }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          artifacts="$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/artifacts")"
+          printf '%s' "$artifacts" | jq -e '
+            any(.artifacts[]; .name == "rayanaqua-windows-x64-offline-package" and .expired == false and .size_in_bytes > 1000000000)
+          ' >/dev/null
+          assets="$(gh release view rayanaqua-desktop-preview-latest --repo "$GH_REPO" --json assets)"
+          printf '%s' "$assets" | jq -e 'any(.assets[]; .name == "RayanAqua-Tool-Windows-x64.msi")' >/dev/null
+          echo "The exact workflow run contains the complete Windows offline package and the Preview MSI release asset."
+
+      - name: Attach or confirm the stable Preview alias on this exact READY deployment
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID || 'team_XatbB8XQ0TfnLui2nu4RGMC7' }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID || 'prj_oM3yGHFu2uEbax75fdncLWccBeee' }}
+          SHA: ${{ github.sha }}
+          STABLE_PREVIEW_ALIAS: rayan-aqua-tech-consultancy-git-feature-win-77fd15-mshahara-now.vercel.app
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
+            echo "Configure VERCEL_TOKEN and the Vercel project variables in GitHub Actions before Preview alias promotion." >&2
+            exit 1
+          fi
+
+          deployment_id=""
+          for attempt in $(seq 1 60); do
+            response="$(curl --fail --silent --show-error \
+              -H "Authorization: Bearer $VERCEL_TOKEN" \
+              "https://api.vercel.com/v13/deployments?projectId=$VERCEL_PROJECT_ID&limit=100&teamId=$VERCEL_ORG_ID")"
+            deployment_id="$(printf '%s' "$response" | jq -r --arg sha "$SHA" '
+              [.deployments[] | select((.meta.githubCommitSha // .gitSource.sha // "") == $sha and (.readyState // .state) == "READY" and .target != "production")]
+              | sort_by(.createdAt // .created) | last | (.uid // .id) // empty')"
+            if [ -n "$deployment_id" ]; then break; fi
+            sleep 20
+          done
+          if [ -z "$deployment_id" ]; then
+            echo "No READY Preview deployment exists for exact commit $SHA." >&2
+            exit 1
+          fi
+
+          aliases_url="https://api.vercel.com/v2/deployments/$deployment_id/aliases?teamId=$VERCEL_ORG_ID"
+          aliases="$(curl --fail --silent --show-error -H "Authorization: Bearer $VERCEL_TOKEN" "$aliases_url")"
+          attached="$(printf '%s' "$aliases" | jq -r --arg alias "$STABLE_PREVIEW_ALIAS" '
+            if type == "array" then any(.[]; .alias == $alias)
+            else any(.aliases[]?; .alias == $alias)
+            end')"
+
+          if [ "$attached" != "true" ]; then
+            curl --fail --silent --show-error -X POST \
+              -H "Authorization: Bearer $VERCEL_TOKEN" \
+              -H "Content-Type: application/json" \
+              --data "$(jq -n --arg alias "$STABLE_PREVIEW_ALIAS" '{alias:$alias}')" \
+              "$aliases_url" >/dev/null
+          else
+            echo "Stable Preview alias is already attached to the exact deployment; skipping duplicate attach."
+          fi
+
+          aliases="$(curl --fail --silent --show-error -H "Authorization: Bearer $VERCEL_TOKEN" "$aliases_url")"
+          printf '%s' "$aliases" | jq -e --arg alias "$STABLE_PREVIEW_ALIAS" '
+            if type == "array" then any(.[]; .alias == $alias)
+            else any(.aliases[]?; .alias == $alias)
+            end
+          ' >/dev/null
+          echo "Stable Preview alias is verified on the READY deployment for $SHA."
+
+      - name: Release gate summary
+        run: |
+          echo "Stable Preview alias verification passed for $GITHUB_SHA."
+          echo "Production promotion remains blocked until Production schema/auth parity and full engineering-tool/offline acceptance are independently verified."
