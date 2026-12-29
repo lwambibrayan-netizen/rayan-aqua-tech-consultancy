@@ -23,6 +23,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      - name: Validate GitHub Actions workflow syntax and expressions
+        uses: rhysd/actionlint@v1
+        with:
+          args: -color .github/workflows/*.yml
       - name: Check out source
         uses: actions/checkout@v4
       - name: Set up Node.js 22
