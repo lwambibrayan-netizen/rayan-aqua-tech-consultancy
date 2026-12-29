@@ -11,7 +11,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: rayanaqua-unified-release-${{ github.ref }}
+  group: rayanaqua-unified-release-v2-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
