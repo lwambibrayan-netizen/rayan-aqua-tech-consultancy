@@ -465,7 +465,7 @@ async function prepareWorkspace(page, initialDrawing = null, initialDocuments = 
       },
     });
     const now = Math.floor(Date.now() / 1000);
-    localStorage.setItem('sb-crqvhmcnsktxlpteiryk-auth-token', JSON.stringify({
+    localStorage.setItem('sb-sbzrpljxglyftzuqtokl-auth-token', JSON.stringify({
       access_token: 'e2e-only-mock-access-token',
       refresh_token: 'e2e-only-mock-refresh-token',
       token_type: 'bearer',
