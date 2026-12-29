@@ -91,7 +91,7 @@ jobs:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID || 'team_XatbB8XQ0TfnLui2nu4RGMC7' }}
           VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID || 'prj_oM3yGHFu2uEbax75fdncLWccBeee' }}
-          SHA: ${{ inputs.preview_alias_only && 'c05c0a3275cd802e824f6c125e9923b02e3792ea' || (inputs.reuse_verified_windows_build && inputs.build_commit_sha || github.sha) }}
+          SHA: ${{ inputs.preview_alias_only && github.sha || (inputs.reuse_verified_windows_build && inputs.build_commit_sha || github.sha) }}
           PREVIEW_ALIAS_ONLY: ${{ inputs.preview_alias_only }}
           STABLE_PREVIEW_ALIAS: rayan-aqua-tech-consultancy-git-feature-win-77fd15-mshahara-now.vercel.app
         shell: bash
