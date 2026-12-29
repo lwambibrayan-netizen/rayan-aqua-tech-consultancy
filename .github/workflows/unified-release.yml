@@ -52,7 +52,7 @@ jobs:
     name: Publish and verify the stable Preview channel
     runs-on: ubuntu-latest
     needs: [ci, windows, desktop-preview-release]
-    if: ${{ always() && (inputs.preview_alias_only || (needs.ci.result == 'success' && needs.windows.result == 'success' && needs.desktop-preview-release.result == 'success')) }}
+    if: ${{ always() && (inputs.preview_alias_only || (needs.ci.result == 'success' && needs.windows.result == 'success' && needs['desktop-preview-release'].result == 'success')) }}
     timeout-minutes: 30
     steps:
       - name: Verify exact-commit Windows package and MSI release asset
