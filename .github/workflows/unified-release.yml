@@ -43,7 +43,7 @@ jobs:
     uses: ./.github/workflows/ci.yml
 
   windows:
-    if: ${{ !inputs.preview_alias_only }}
+    if: ${{ !inputs.preview_alias_only && !inputs.reuse_verified_windows_build }}
     name: Windows offline package, MSI and installer acceptance
     needs: ci
     uses: ./.github/workflows/windows-desktop.yml
