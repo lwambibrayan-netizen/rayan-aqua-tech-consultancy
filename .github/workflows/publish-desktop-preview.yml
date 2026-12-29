@@ -83,10 +83,16 @@ jobs:
           $run = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:BUILD_RUN_ID" | ConvertFrom-Json
           if ($env:UNIFIED_PIPELINE -eq "true") {
             if ([string]::IsNullOrWhiteSpace($env:SOURCE_COMMIT_SHA)) { $env:SOURCE_COMMIT_SHA = $env:GITHUB_SHA }
-            if ($run.conclusion -ne "success" -or
-                $run.head_branch -ne "feature/windows-desktop-offline-foundation" -or
+            if ($run.head_branch -ne "feature/windows-desktop-offline-foundation" -or
                 $run.head_sha -ne $env:SOURCE_COMMIT_SHA) {
-              throw "Unified publisher can only package artifacts from a successful Windows build of the exact selected Preview-branch commit."
+              throw "Unified publisher can only package artifacts from the exact selected Preview-branch commit."
+            }
+            $runJobs = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:BUILD_RUN_ID/jobs?per_page=100" | ConvertFrom-Json
+            $windowsBuild = $runJobs.jobs | Where-Object {
+              $_.name -like "*Build Windows x64 desktop executable" -and $_.conclusion -eq "success"
+            } | Select-Object -First 1
+            if (-not $windowsBuild) {
+              throw "The selected source run does not contain a successful Windows desktop build job."
             }
           } else {
             if ($run.name -ne "RayanAqua Windows Desktop Build" -or $run.conclusion -ne "success") {
