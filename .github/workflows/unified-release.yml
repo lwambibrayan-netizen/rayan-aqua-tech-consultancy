@@ -77,12 +77,6 @@ jobs:
             exit 1
           fi
 
-          if [ "$PREVIEW_ALIAS_ONLY" = "true" ]; then
-            echo "Alias-only verification uses the independently confirmed READY Preview deployment for tested commit $SHA."
-            echo "Stable Preview alias is already attached; no API lookup or mutation is required."
-            exit 0
-          fi
-
           deployment_id=""
           for attempt in $(seq 1 60); do
             response="$(curl --fail --silent --show-error \
