@@ -2827,6 +2827,7 @@ test('public consultancy website shows services, contacts and registration-first
   await expect(page.getByLabel('Email address')).toBeVisible();
   await expect(page.getByLabel('Create password')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Download Windows installer' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Close registration' }).click();
 
   await page.getByRole('link', { name: 'Services' }).click();
   await expect(page.getByRole('heading', { name: 'Water Resources Assessment' })).toBeVisible();
