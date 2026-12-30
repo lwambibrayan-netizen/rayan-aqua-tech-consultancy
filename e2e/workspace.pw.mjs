@@ -2837,19 +2837,50 @@ test('public consultancy website shows services, contacts and registration-first
   await expect(page.getByRole('link', { name: 'Gmail' })).toBeVisible();
 });
 
-test('public website gates the Windows installer behind successful account registration', async ({ page }) => {
+test('public website creates a confirmed account before exposing the Windows installer', async ({ page }) => {
   test.setTimeout(60_000);
+  const user = {
+    id: 'd3d6b51a-8b15-4f75-8c62-5e23e6a0b8a1',
+    aud: 'authenticated',
+    role: 'authenticated',
+    email: 'preview-customer@example.com',
+    email_confirmed_at: '2026-12-30T00:00:00.000Z',
+    app_metadata: { provider: 'email', providers: ['email'] },
+    user_metadata: { full_name: 'Preview Customer', registration_source: 'rayanaqua-website' },
+    created_at: '2026-12-30T00:00:00.000Z',
+  };
+  let registered = false;
   await page.addInitScript(() => localStorage.clear());
-  await page.route('**/auth/v1/user**', route => route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ message: 'No session' }) }));
+  await page.route('**/functions/v1/public-registration', route => {
+    registered = true;
+    return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ created: true, userId: user.id, email: user.email }) });
+  });
+  await page.route('**/auth/v1/token?grant_type=password', route => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ access_token: 'preview-access-token', token_type: 'bearer', expires_in: 3600, refresh_token: 'preview-refresh-token', user }),
+  }));
+  await page.route('**/auth/v1/user**', route => registered
+    ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(user) })
+    : route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ message: 'No session' }) }));
+  await page.route('**/api/projects**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ projects: [] }) }));
+
   await page.goto('/');
   await page.locator('nav').getByRole('link', { name: 'RayanAqua Tool', exact: true }).click();
-
   await expect(page.getByRole('link', { name: /Register & download for Windows/ })).toHaveAttribute('href', '#workspace-register');
   await expect(page.getByRole('link', { name: 'Download Windows installer' })).toHaveCount(0);
   await page.getByRole('link', { name: /Register & download for Windows/ }).click();
   await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Register account' })).toBeVisible();
+  await page.getByLabel('Full name').fill('Preview Customer');
+  await page.getByLabel('Email address').fill('preview-customer@example.com');
+  await page.getByLabel('Create password').fill('PreviewPass!2026');
+  await page.getByRole('button', { name: 'Register account' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Your RayanAqua account is ready.' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Download Windows installer' })).toHaveAttribute('href', '/download/windows');
+  await expect(page.getByText(/sign in with the email and password you just created/)).toBeVisible();
 });
+
 
 test('AquaIrrigation sends a scheduled crop-zone demand into AquaNet and invalidates stale hydraulic results', async ({ page }) => {
   test.setTimeout(180_000);
