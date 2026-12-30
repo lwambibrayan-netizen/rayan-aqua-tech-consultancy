@@ -290,8 +290,29 @@ jobs:
           $tag = "rayanaqua-desktop-preview-v$env:VERSION"
           $releaseNotes = "$env:RELEASE_NOTES`n`nWindows installer signing: $env:MSI_SIGNING_STATUS"
           $assets = @(Get-ChildItem $env:CHUNK_DIR -Filter "*.bin" -File | ForEach-Object { $_.FullName }) + @($env:MSI_PATH)
-          gh release create $tag @assets --repo $env:GITHUB_REPOSITORY --title "RayanAqua Desktop Preview $env:VERSION" --notes $releaseNotes --target $env:COMMIT_SHA --prerelease
-          if ($LASTEXITCODE -ne 0) { throw "GitHub preview release creation failed; the channel manifest was not changed." }
+          $releaseExists = $false
+          gh release view $tag --repo $env:GITHUB_REPOSITORY --json tagName *> $null
+          if ($LASTEXITCODE -eq 0) { $releaseExists = $true }
+          if ($releaseExists) {
+            $tagRef = gh api "repos/$env:GITHUB_REPOSITORY/git/ref/tags/$tag" | ConvertFrom-Json
+            if ($LASTEXITCODE -ne 0) { throw "Could not verify the existing Preview tag target; refusing to overwrite it." }
+            $targetSha = $tagRef.object.sha
+            if ($tagRef.object.type -eq "tag") {
+              $tagObject = gh api "repos/$env:GITHUB_REPOSITORY/git/tags/$targetSha" | ConvertFrom-Json
+              if ($LASTEXITCODE -ne 0) { throw "Could not resolve the existing annotated Preview tag; refusing to overwrite it." }
+              $targetSha = $tagObject.object.sha
+            }
+            if ($targetSha -ne $env:COMMIT_SHA) {
+              throw "Preview tag $tag already points to a different commit ($targetSha). Refusing to replace an immutable release; increment the desktop version before publishing."
+            }
+            gh release upload $tag @assets --repo $env:GITHUB_REPOSITORY --clobber
+            if ($LASTEXITCODE -ne 0) { throw "Could not safely update assets for the existing Preview release." }
+            gh release edit $tag --repo $env:GITHUB_REPOSITORY --title "RayanAqua Desktop Preview $env:VERSION" --notes $releaseNotes --prerelease
+            if ($LASTEXITCODE -ne 0) { throw "Could not update metadata for the existing Preview release." }
+          } else {
+            gh release create $tag @assets --repo $env:GITHUB_REPOSITORY --title "RayanAqua Desktop Preview $env:VERSION" --notes $releaseNotes --target $env:COMMIT_SHA --prerelease
+            if ($LASTEXITCODE -ne 0) { throw "GitHub preview release creation failed; the channel manifest was not changed." }
+          }
 
       - name: Publish signed preview manifest to the development branch
         shell: pwsh
@@ -431,8 +452,29 @@ jobs:
           $tag = "rayanaqua-desktop-preview-v$env:VERSION"
           $releaseNotes = "$env:RELEASE_NOTES`n`nWindows installer signing: $env:MSI_SIGNING_STATUS"
           $assets = @(Get-ChildItem $env:CHUNK_DIR -Filter "*.bin" -File | ForEach-Object { $_.FullName }) + @($env:MSI_PATH)
-          gh release create $tag @assets --repo $env:GITHUB_REPOSITORY --title "RayanAqua Desktop Preview $env:VERSION" --notes $releaseNotes --target $env:COMMIT_SHA --prerelease
-          if ($LASTEXITCODE -ne 0) { throw "GitHub preview release creation failed; the channel manifest was not changed." }
+          $releaseExists = $false
+          gh release view $tag --repo $env:GITHUB_REPOSITORY --json tagName *> $null
+          if ($LASTEXITCODE -eq 0) { $releaseExists = $true }
+          if ($releaseExists) {
+            $tagRef = gh api "repos/$env:GITHUB_REPOSITORY/git/ref/tags/$tag" | ConvertFrom-Json
+            if ($LASTEXITCODE -ne 0) { throw "Could not verify the existing Preview tag target; refusing to overwrite it." }
+            $targetSha = $tagRef.object.sha
+            if ($tagRef.object.type -eq "tag") {
+              $tagObject = gh api "repos/$env:GITHUB_REPOSITORY/git/tags/$targetSha" | ConvertFrom-Json
+              if ($LASTEXITCODE -ne 0) { throw "Could not resolve the existing annotated Preview tag; refusing to overwrite it." }
+              $targetSha = $tagObject.object.sha
+            }
+            if ($targetSha -ne $env:COMMIT_SHA) {
+              throw "Preview tag $tag already points to a different commit ($targetSha). Refusing to replace an immutable release; increment the desktop version before publishing."
+            }
+            gh release upload $tag @assets --repo $env:GITHUB_REPOSITORY --clobber
+            if ($LASTEXITCODE -ne 0) { throw "Could not safely update assets for the existing Preview release." }
+            gh release edit $tag --repo $env:GITHUB_REPOSITORY --title "RayanAqua Desktop Preview $env:VERSION" --notes $releaseNotes --prerelease
+            if ($LASTEXITCODE -ne 0) { throw "Could not update metadata for the existing Preview release." }
+          } else {
+            gh release create $tag @assets --repo $env:GITHUB_REPOSITORY --title "RayanAqua Desktop Preview $env:VERSION" --notes $releaseNotes --target $env:COMMIT_SHA --prerelease
+            if ($LASTEXITCODE -ne 0) { throw "GitHub preview release creation failed; the channel manifest was not changed." }
+          }
 
       - name: Publish signed preview manifest to the development branch
         shell: pwsh
@@ -559,8 +601,29 @@ jobs:
           $tag = "rayanaqua-desktop-preview-v$env:VERSION"
           $releaseNotes = "$env:RELEASE_NOTES`n`nWindows installer signing: $env:MSI_SIGNING_STATUS"
           $assets = @(Get-ChildItem $env:CHUNK_DIR -Filter "*.bin" -File | ForEach-Object { $_.FullName }) + @($env:MSI_PATH)
-          gh release create $tag @assets --repo $env:GITHUB_REPOSITORY --title "RayanAqua Desktop Preview $env:VERSION" --notes $releaseNotes --target $env:COMMIT_SHA --prerelease
-          if ($LASTEXITCODE -ne 0) { throw "GitHub preview release creation failed; the channel manifest was not changed." }
+          $releaseExists = $false
+          gh release view $tag --repo $env:GITHUB_REPOSITORY --json tagName *> $null
+          if ($LASTEXITCODE -eq 0) { $releaseExists = $true }
+          if ($releaseExists) {
+            $tagRef = gh api "repos/$env:GITHUB_REPOSITORY/git/ref/tags/$tag" | ConvertFrom-Json
+            if ($LASTEXITCODE -ne 0) { throw "Could not verify the existing Preview tag target; refusing to overwrite it." }
+            $targetSha = $tagRef.object.sha
+            if ($tagRef.object.type -eq "tag") {
+              $tagObject = gh api "repos/$env:GITHUB_REPOSITORY/git/tags/$targetSha" | ConvertFrom-Json
+              if ($LASTEXITCODE -ne 0) { throw "Could not resolve the existing annotated Preview tag; refusing to overwrite it." }
+              $targetSha = $tagObject.object.sha
+            }
+            if ($targetSha -ne $env:COMMIT_SHA) {
+              throw "Preview tag $tag already points to a different commit ($targetSha). Refusing to replace an immutable release; increment the desktop version before publishing."
+            }
+            gh release upload $tag @assets --repo $env:GITHUB_REPOSITORY --clobber
+            if ($LASTEXITCODE -ne 0) { throw "Could not safely update assets for the existing Preview release." }
+            gh release edit $tag --repo $env:GITHUB_REPOSITORY --title "RayanAqua Desktop Preview $env:VERSION" --notes $releaseNotes --prerelease
+            if ($LASTEXITCODE -ne 0) { throw "Could not update metadata for the existing Preview release." }
+          } else {
+            gh release create $tag @assets --repo $env:GITHUB_REPOSITORY --title "RayanAqua Desktop Preview $env:VERSION" --notes $releaseNotes --target $env:COMMIT_SHA --prerelease
+            if ($LASTEXITCODE -ne 0) { throw "GitHub preview release creation failed; the channel manifest was not changed." }
+          }
 
       - name: Publish signed preview manifest to the development branch
         shell: pwsh
@@ -700,8 +763,29 @@ jobs:
           $tag = "rayanaqua-desktop-preview-v$env:VERSION"
           $releaseNotes = "$env:RELEASE_NOTES`n`nWindows installer signing: $env:MSI_SIGNING_STATUS"
           $assets = @(Get-ChildItem $env:CHUNK_DIR -Filter "*.bin" -File | ForEach-Object { $_.FullName }) + @($env:MSI_PATH)
-          gh release create $tag @assets --repo $env:GITHUB_REPOSITORY --title "RayanAqua Desktop Preview $env:VERSION" --notes $releaseNotes --target $env:COMMIT_SHA --prerelease
-          if ($LASTEXITCODE -ne 0) { throw "GitHub preview release creation failed; the channel manifest was not changed." }
+          $releaseExists = $false
+          gh release view $tag --repo $env:GITHUB_REPOSITORY --json tagName *> $null
+          if ($LASTEXITCODE -eq 0) { $releaseExists = $true }
+          if ($releaseExists) {
+            $tagRef = gh api "repos/$env:GITHUB_REPOSITORY/git/ref/tags/$tag" | ConvertFrom-Json
+            if ($LASTEXITCODE -ne 0) { throw "Could not verify the existing Preview tag target; refusing to overwrite it." }
+            $targetSha = $tagRef.object.sha
+            if ($tagRef.object.type -eq "tag") {
+              $tagObject = gh api "repos/$env:GITHUB_REPOSITORY/git/tags/$targetSha" | ConvertFrom-Json
+              if ($LASTEXITCODE -ne 0) { throw "Could not resolve the existing annotated Preview tag; refusing to overwrite it." }
+              $targetSha = $tagObject.object.sha
+            }
+            if ($targetSha -ne $env:COMMIT_SHA) {
+              throw "Preview tag $tag already points to a different commit ($targetSha). Refusing to replace an immutable release; increment the desktop version before publishing."
+            }
+            gh release upload $tag @assets --repo $env:GITHUB_REPOSITORY --clobber
+            if ($LASTEXITCODE -ne 0) { throw "Could not safely update assets for the existing Preview release." }
+            gh release edit $tag --repo $env:GITHUB_REPOSITORY --title "RayanAqua Desktop Preview $env:VERSION" --notes $releaseNotes --prerelease
+            if ($LASTEXITCODE -ne 0) { throw "Could not update metadata for the existing Preview release." }
+          } else {
+            gh release create $tag @assets --repo $env:GITHUB_REPOSITORY --title "RayanAqua Desktop Preview $env:VERSION" --notes $releaseNotes --target $env:COMMIT_SHA --prerelease
+            if ($LASTEXITCODE -ne 0) { throw "GitHub preview release creation failed; the channel manifest was not changed." }
+          }
 
       - name: Publish signed preview manifest to the development branch
         shell: pwsh
