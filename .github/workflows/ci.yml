@@ -52,6 +52,24 @@ jobs:
       - name: Build production bundle
         run: npm run build
 
+  windows-device-agent:
+    name: Windows device access monitor compile check
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install frontend dependencies and build Tauri assets
+        run: npm install --no-audit --no-fund && npm run build:web
+      - name: Set up stable Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Compile the Windows desktop and device monitor
+        run: cargo check --manifest-path src-tauri/Cargo.toml --target x86_64-pc-windows-msvc
+
   project-team-db-integration:
     name: Project team migration integration (ephemeral PostgreSQL)
     runs-on: ubuntu-latest
