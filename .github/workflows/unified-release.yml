@@ -1,4 +1,5 @@
 name: RayanAqua Unified Release Pipeline
+# Reuse the previously verified Windows package when the commit message requests [reuse-preview-build].
 
 on:
   push:
