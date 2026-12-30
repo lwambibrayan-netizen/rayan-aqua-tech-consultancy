@@ -188,14 +188,25 @@ function App() {
   });
 
   useEffect(() => {
-    const updateNetworkState = () => setNetworkAvailable(navigator.onLine);
+    const updateNetworkState = () => {
+      setNetworkAvailable(navigator.onLine);
+      if (navigator.onLine && isDesktopShell) {
+        void auth.getUser().then(current => {
+          if (!current) setUser(null);
+          else setUser(current);
+        }).catch(error => {
+          setUser(null);
+          setErrorMessage(error instanceof Error ? error.message : 'Device access could not be validated.');
+        });
+      }
+    };
     window.addEventListener('online', updateNetworkState);
     window.addEventListener('offline', updateNetworkState);
     return () => {
       window.removeEventListener('online', updateNetworkState);
       window.removeEventListener('offline', updateNetworkState);
     };
-  }, []);
+  }, [isDesktopShell]);
 
   useEffect(()=>{setGisTerrainResults(gisDoc?.data?.terrainResults??null);},[gisDoc]);
   const activeProject = projects.find(p => p.id === openedId) ?? null;
