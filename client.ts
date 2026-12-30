@@ -158,7 +158,6 @@ async function validateOrActivateDesktopDevice(userId: string): Promise<void> {
   if (!isDesktopRuntime() || !window.__TAURI__?.core?.invoke || !supabase) return;
   const invoke = window.__TAURI__.core.invoke;
   const revoked = await readDeviceRevocation();
-  if (revoked) throw new Error(`This RayanAqua device has been revoked (${revoked}). Contact the project owner or RayanAqua administrator.`);
   const sessionResult = await supabase.auth.getSession();
   const session = sessionResult.data.session;
   if (!session?.access_token || session.user.id !== userId) throw new Error('A valid online account session is required to validate this device.');
@@ -171,6 +170,7 @@ async function validateOrActivateDesktopDevice(userId: string): Promise<void> {
     credentials = { userId, deviceId: crypto.randomUUID(), deviceSecret };
     await deviceControl('activate', { ticket: ticket.ticket, deviceId: credentials.deviceId, deviceSecret });
     await invoke('save_device_credentials', { credentials });
+    if (revoked) await invoke('clear_device_revocation');
   } else {
     const result = await deviceControl('check', credentials);
     if (result.revoked === true || result.allowed !== true || result.userId !== userId) {
