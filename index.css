@@ -1,1 +1,2586 @@
-/* RayanAqua application styles. */
+/* Generated using AppDeploy UI skill */
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Source+Sans+3:wght@400;600&family=Source+Serif+4:wght@600&display=swap');
+
+:root {
+  font-family: 'Manrope', sans-serif;
+  color: #152a33;
+  background: #f3f6f4;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  --ink: #152a33;
+  --muted: #71828a;
+  --line: #e0e8e5;
+  --paper: #ffffff;
+  --canvas: #f3f6f4;
+  --navy: #102e3a;
+  --teal: #167b78;
+  --teal-dark: #0e615f;
+  --mint: #dff1eb;
+  --gold: #d6a75c;
+  --red: #b94d43;
+  --shadow: 0 18px 50px rgba(19, 47, 55, 0.08);
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+}
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+button {
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.boot-screen {
+  min-height: 100vh;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  color: var(--muted);
+  background: var(--canvas);
+}
+.boot-mark,
+.brand-symbol {
+  display: grid;
+  place-items: center;
+  color: #d8f3e9;
+  background: var(--teal);
+  border-radius: 13px;
+}
+.boot-mark {
+  width: 54px;
+  height: 54px;
+}
+.login-shell {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(380px, 0.9fr);
+  background: #f8faf8;
+}
+.login-art {
+  min-height: 100vh;
+  padding: 42px 6vw 34px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: #eff8f4;
+  background:
+    radial-gradient(
+      ellipse at 75% 15%,
+      rgba(46, 135, 124, 0.28),
+      transparent 35%
+    ),
+    linear-gradient(145deg, #0b2834 0%, #123d48 55%, #145653 100%);
+  position: relative;
+  overflow: hidden;
+}
+.login-art:after {
+  content: '';
+  position: absolute;
+  width: 600px;
+  height: 600px;
+  border: 1px solid rgba(218, 240, 231, 0.11);
+  border-radius: 50%;
+  right: -210px;
+  bottom: -250px;
+  box-shadow:
+    0 0 0 45px rgba(218, 240, 231, 0.025),
+    0 0 0 90px rgba(218, 240, 231, 0.02),
+    0 0 0 135px rgba(218, 240, 231, 0.015);
+}
+.brand-lockup {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.7px;
+  color: inherit;
+}
+.brand-symbol {
+  width: 38px;
+  height: 38px;
+}
+.brand-light {
+  font-weight: 500;
+  opacity: 0.58;
+  font-size: 0.72em;
+  letter-spacing: 1.2px;
+}
+.login-message {
+  max-width: 690px;
+  position: relative;
+  z-index: 1;
+  padding: 50px 0;
+}
+.eyebrow {
+  display: inline-block;
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 1.65px;
+  font-weight: 500;
+}
+.login-message .eyebrow {
+  color: #b7d9cb;
+}
+.login-message h1 {
+  font-family: 'Newsreader', serif;
+  font-size: clamp(42px, 5.4vw, 76px);
+  line-height: 0.99;
+  font-weight: 500;
+  letter-spacing: -2px;
+  margin: 24px 0;
+}
+.login-message h1 em {
+  color: #a8d7c5;
+  font-style: italic;
+}
+.login-message p {
+  color: #c1d6d0;
+  font-size: 15px;
+  line-height: 1.8;
+  max-width: 480px;
+}
+.login-bottom {
+  display: flex;
+  justify-content: space-between;
+  font:
+    10px 'DM Mono',
+    monospace;
+  letter-spacing: 1.2px;
+  color: #a8c4bc;
+  position: relative;
+  z-index: 1;
+}
+.login-panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 40px;
+}
+.login-card {
+  width: min(100%, 430px);
+}
+.muted {
+  color: #85949a;
+}
+.login-card h2 {
+  font:
+    500 38px 'Newsreader',
+    serif;
+  letter-spacing: -0.8px;
+  margin: 16px 0 10px;
+  color: var(--ink);
+}
+.login-card p {
+  color: #75868c;
+  line-height: 1.8;
+  font-size: 14px;
+  margin: 0 0 28px;
+}
+.primary-button,
+.secondary-button,
+.danger-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  border-radius: 9px;
+  padding: 12px 17px;
+  font-size: 12px;
+  font-weight: 700;
+  border: 1px solid transparent;
+  transition: 0.18s ease;
+}
+.primary-button {
+  background: var(--teal);
+  color: white;
+  box-shadow: 0 5px 13px rgba(22, 123, 120, 0.16);
+}
+.primary-button:hover {
+  background: var(--teal-dark);
+  transform: translateY(-1px);
+}
+.primary-button.full {
+  width: 100%;
+  padding: 15px;
+}
+.primary-button.small {
+  padding: 10px 13px;
+}
+.secondary-button {
+  background: #fff;
+  color: #34515a;
+  border-color: var(--line);
+}
+.secondary-button:hover {
+  border-color: #9ecac0;
+  background: #f6fbf8;
+}
+.danger-button {
+  color: var(--red);
+  background: #fff8f7;
+  border-color: #f2d9d5;
+}
+.login-security {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 25px;
+  color: #718780;
+  font-size: 11px;
+}
+.login-security svg {
+  color: var(--teal);
+}
+.login-foot {
+  width: min(100%, 430px);
+  margin-top: auto;
+  padding-top: 45px;
+  display: flex;
+  justify-content: space-between;
+  color: #9aa8a7;
+  font-size: 10px;
+}
+.app-shell {
+  min-height: 100vh;
+}
+.sidebar {
+  width: 252px;
+  position: fixed;
+  inset: 0 auto 0 0;
+  background: var(--navy);
+  color: #edf6f2;
+  padding: 26px 17px 17px;
+  display: flex;
+  flex-direction: column;
+  z-index: 20;
+}
+.sidebar .brand-lockup {
+  padding: 0 9px 29px;
+  font-size: 17px;
+}
+.sidebar .brand-symbol {
+  width: 35px;
+  height: 35px;
+}
+.workspace-label {
+  margin: 0 10px 27px;
+  font:
+    9px 'DM Mono',
+    monospace;
+  letter-spacing: 1.2px;
+  color: #92aaa9;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.live-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #5ac5a0;
+  box-shadow: 0 0 0 3px rgba(90, 197, 160, 0.13);
+}
+.offline-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #d39a4a;
+  box-shadow: 0 0 0 3px rgba(211, 154, 74, 0.14);
+}
+.nav-caption {
+  display: block;
+  padding: 0 11px 10px;
+  color: #829c9e;
+  font:
+    9px 'DM Mono',
+    monospace;
+  letter-spacing: 1.3px;
+}
+.side-nav {
+  display: grid;
+  gap: 5px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 12px;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  text-align: left;
+  color: #a9bfbd;
+  font-size: 12px;
+  font-weight: 600;
+  position: relative;
+}
+.nav-item:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.06);
+}
+.nav-item.active {
+  color: #f1faf6;
+  background: rgba(68, 159, 143, 0.2);
+}
+.nav-item.active svg {
+  color: #7ed0b2;
+}
+.nav-indicator {
+  margin-left: auto;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #7ed0b2;
+}
+.sidebar-bottom {
+  margin-top: auto;
+}
+.account-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+.avatar {
+  width: 31px;
+  height: 31px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #d6a75c;
+  color: #263d42;
+  font-size: 12px;
+  font-weight: 800;
+}
+.account-copy {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+  flex: 1;
+}
+.account-copy strong {
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account-copy span {
+  font-size: 9px;
+  color: #91a8a8;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: #83949a;
+  border-radius: 7px;
+  width: 32px;
+  height: 32px;
+}
+.icon-button:hover {
+  color: var(--teal);
+  background: #eaf4ef;
+}
+.sidebar .icon-button {
+  color: #91aaa8;
+}
+.sidebar .icon-button:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+}
+.side-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #91aaa8;
+  padding: 12px 8px 3px;
+  font-size: 10px;
+}
+.side-foot svg {
+  color: #7ed0b2;
+}
+.main-area {
+  min-height: 100vh;
+  margin-left: 252px;
+}
+.topbar {
+  height: 82px;
+  padding: 0 38px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.9);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  backdrop-filter: blur(14px);
+}
+.topbar-left,
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.breadcrumb {
+  font:
+    9px 'DM Mono',
+    monospace;
+  letter-spacing: 1.2px;
+  color: #94a1a4;
+}
+.breadcrumb span {
+  padding: 0 7px;
+  color: #c1cdca;
+}
+.top-title {
+  font:
+    600 17px 'Newsreader',
+    serif;
+  margin-top: 3px;
+  color: var(--ink);
+}
+.cloud-status {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #6e8285;
+  font-size: 10px;
+}
+.page-content {
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: 34px 38px 70px;
+}
+.welcome-row,
+.page-intro,
+.section-heading,
+.panel-heading,
+.detail-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+}
+.welcome-row {
+  margin-bottom: 28px;
+}
+.welcome-row h1,
+.page-intro h1 {
+  font:
+    500 clamp(30px, 3vw, 39px) 'Newsreader',
+    serif;
+  letter-spacing: -0.8px;
+  margin: 8px 0 5px;
+  color: #1a353d;
+}
+.welcome-row p,
+.page-intro p {
+  color: #7a8b90;
+  font-size: 12px;
+  margin: 0;
+}
+.date-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: 30px;
+  padding: 9px 13px;
+  font-size: 10px;
+  color: #647b7d;
+  background: #fff;
+}
+.metric-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 13px;
+  margin-bottom: 39px;
+}
+.metric-card {
+  padding: 17px 18px 16px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+.metric-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #839196;
+  font-size: 10px;
+}
+.metric-top svg {
+  color: #78a59b;
+}
+.metric-card strong {
+  display: block;
+  font:
+    600 29px 'Newsreader',
+    serif;
+  margin: 12px 0 4px;
+  color: #193740;
+}
+.metric-card small {
+  color: #8b9a9d;
+  font-size: 9px;
+}
+.accent-metric {
+  background: #e8f3ee;
+  border-color: #d6e9df;
+}
+.accent-metric strong {
+  font-size: 23px;
+  color: #28776a;
+}
+.section-heading {
+  margin-bottom: 15px;
+  align-items: center;
+}
+.section-heading h2,
+.panel h2 {
+  font:
+    500 24px 'Newsreader',
+    serif;
+  margin: 5px 0 0;
+  color: #1d3941;
+}
+.text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--teal);
+  border: 0;
+  background: transparent;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 8px 0;
+}
+.text-button:hover {
+  color: #0d4e4d;
+}
+.project-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 13px;
+}
+.project-card {
+  min-width: 0;
+  text-align: left;
+  border: 1px solid var(--line);
+  background: #fff;
+  border-radius: 11px;
+  padding: 17px;
+  transition: 0.18s ease;
+  color: var(--ink);
+}
+.project-card:hover,
+.project-card.selected {
+  border-color: #8fc6b8;
+  box-shadow: 0 8px 24px rgba(28, 88, 78, 0.07);
+  transform: translateY(-2px);
+}
+.project-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.project-type {
+  color: #6b9690;
+  font:
+    9px 'DM Mono',
+    monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+}
+.status-dot {
+  width: 7px;
+  height: 7px;
+  background: #d4a75c;
+  border-radius: 50%;
+}
+.status-in-progress {
+  background: #2ba27d;
+}
+.status-on-hold {
+  background: #d5a24d;
+}
+.status-completed {
+  background: #7896a2;
+}
+.project-card h3 {
+  font:
+    600 18px 'Newsreader',
+    serif;
+  margin: 17px 0 5px;
+}
+.project-card p {
+  margin: 0;
+  color: #849397;
+  font-size: 10px;
+}
+.project-card-foot {
+  border-top: 1px solid #edf1ef;
+  padding-top: 12px;
+  margin-top: 17px;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  color: #8c999b;
+  font-size: 9px;
+}
+.lower-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-top: 28px;
+}
+.panel {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 21px;
+}
+.feature-panel {
+  display: flex;
+  gap: 15px;
+  background: linear-gradient(135deg, #e6f2ed, #f8fbf8);
+  border-color: #d9e9e2;
+}
+.panel-icon,
+.tool-icon {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  color: #267d71;
+  background: #d8eee5;
+  border-radius: 10px;
+}
+.feature-panel h3 {
+  font:
+    500 23px 'Newsreader',
+    serif;
+  margin: 7px 0;
+}
+.feature-panel p {
+  color: #748a89;
+  font-size: 11px;
+  line-height: 1.7;
+  max-width: 350px;
+}
+.status-panel .panel-heading {
+  align-items: center;
+  margin-bottom: 15px;
+}
+.status-panel h3 {
+  font:
+    500 19px 'Newsreader',
+    serif;
+  margin: 0;
+}
+.status-pill {
+  display: inline-block;
+  border-radius: 30px;
+  background: #e7f4ee;
+  color: #367b6d;
+  padding: 6px 9px;
+  font:
+    9px 'DM Mono',
+    monospace;
+}
+.capability-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 0;
+  border-top: 1px solid #eef2f0;
+  font-size: 10px;
+  color: #6e8085;
+}
+.cap-yes {
+  color: #26806d;
+  font-weight: 700;
+}
+.cap-no {
+  color: #a17a45;
+  font-weight: 700;
+}
+.page-intro {
+  align-items: center;
+  margin-bottom: 25px;
+}
+.toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 16px;
+}
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  width: min(100%, 380px);
+  color: #91a0a1;
+}
+.search-box input {
+  border: 0;
+  outline: 0;
+  width: 100%;
+  padding: 11px 0;
+  color: var(--ink);
+  font-size: 11px;
+}
+.result-count {
+  color: #859397;
+  font-size: 10px;
+}
+.empty-state {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  padding: 48px 20px;
+  border: 1px dashed #cddbd5;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.65);
+}
+.empty-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  color: #408a7c;
+  background: #e3f2eb;
+}
+.empty-state h3 {
+  font:
+    500 22px 'Newsreader',
+    serif;
+  margin: 14px 0 5px;
+}
+.empty-state p {
+  max-width: 380px;
+  color: #829195;
+  font-size: 11px;
+  line-height: 1.6;
+  margin: 0 0 16px;
+}
+.project-detail {
+  margin-top: 20px;
+}
+.detail-heading {
+  align-items: center;
+}
+.detail-heading h2 {
+  font:
+    500 25px 'Newsreader',
+    serif;
+  margin: 6px 0;
+}
+.detail-heading p,
+.detail-description {
+  color: #829195;
+  font-size: 11px;
+}
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 15px;
+  padding: 18px 0;
+  margin-top: 15px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.detail-grid div {
+  display: grid;
+  gap: 7px;
+}
+.detail-grid label {
+  color: #879599;
+  font-size: 9px;
+}
+.detail-grid strong {
+  color: #344f55;
+  font-size: 11px;
+}
+.detail-grid select {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 7px;
+  font-size: 10px;
+  color: #36545a;
+  background: #fff;
+}
+.detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 17px;
+}
+.module-layout {
+  display: grid;
+  gap: 18px;
+}
+.active-project-strip {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 15px;
+  background: #e8f2ed;
+  border: 1px solid #d6e8df;
+  border-radius: 9px;
+  color: #316e65;
+  font-size: 11px;
+}
+.active-project-strip > span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 700;
+}
+.engineering-grid {
+  display: grid;
+  grid-template-columns: 1.2fr 0.8fr;
+  gap: 15px;
+  align-items: stretch;
+}
+.calculator-panel .panel-heading {
+  align-items: center;
+  margin-bottom: 22px;
+}
+.formula-tag {
+  background: #eff4f1;
+  color: #6c8781;
+  padding: 6px 8px;
+  border-radius: 5px;
+  font:
+    9px 'DM Mono',
+    monospace;
+}
+.field-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 17px;
+  margin-bottom: 18px;
+}
+.engineering-field {
+  display: grid;
+  gap: 7px;
+  color: #718489;
+  font-size: 10px;
+}
+.engineering-field div {
+  display: flex;
+  align-items: center;
+  border: 1px solid #dfe8e3;
+  border-radius: 7px;
+  background: #fbfdfb;
+  padding-right: 10px;
+}
+.engineering-field input {
+  width: 100%;
+  min-width: 0;
+  padding: 11px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #203d43;
+  font:
+    13px 'DM Mono',
+    monospace;
+}
+.engineering-field small {
+  color: #91a09e;
+  font:
+    10px 'DM Mono',
+    monospace;
+}
+.formula-note {
+  padding: 12px;
+  background: #f5f8f6;
+  border-radius: 7px;
+  color: #607c79;
+  font:
+    11px 'DM Mono',
+    monospace;
+  margin-bottom: 17px;
+}
+.save-meta {
+  font-size: 9px;
+  color: #8b999b;
+  margin: 10px 0 0;
+}
+.results-panel {
+  padding: 23px;
+  border-radius: 11px;
+  color: #edf7f2;
+  background: linear-gradient(150deg, #123944, #175b58);
+}
+.results-panel .eyebrow {
+  color: #a8c9be;
+}
+.result-main {
+  padding: 24px 0 19px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.13);
+}
+.result-main span {
+  display: block;
+  color: #b4d0c8;
+  font-size: 11px;
+}
+.result-main strong {
+  display: block;
+  font:
+    500 39px 'Newsreader',
+    serif;
+  margin-top: 7px;
+  color: #fff;
+}
+.result-main small {
+  font:
+    11px 'DM Mono',
+    monospace;
+  color: #a8c9be;
+}
+.result-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.11);
+  font-size: 10px;
+  color: #b4d0c8;
+}
+.result-row strong {
+  color: #fff;
+  font:
+    11px 'DM Mono',
+    monospace;
+}
+.result-foot {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 17px;
+  color: #9fc2b9;
+  font-size: 9px;
+  line-height: 1.6;
+}
+.boq-panel .panel-heading {
+  align-items: center;
+  margin-bottom: 18px;
+}
+.table-wrap {
+  overflow-x: auto;
+}
+.boq-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 650px;
+}
+.boq-table th {
+  text-align: left;
+  font:
+    9px 'DM Mono',
+    monospace;
+  color: #87989a;
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.boq-table td {
+  padding: 7px 5px;
+  border-bottom: 1px solid #edf1ef;
+}
+.boq-table input {
+  width: 100%;
+  min-width: 70px;
+  padding: 8px 7px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  outline: none;
+  color: #365058;
+  font-size: 10px;
+  background: #f8faf8;
+}
+.boq-table input:focus {
+  border-color: #a7cec2;
+  background: #fff;
+}
+.amount-cell {
+  white-space: nowrap;
+  font:
+    10px 'DM Mono',
+    monospace;
+  color: #345f57;
+}
+.boq-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 19px 0;
+  margin-top: 6px;
+  color: #7c8d90;
+  font-size: 11px;
+}
+.boq-total strong {
+  color: #1f514a;
+  font:
+    600 24px 'Newsreader',
+    serif;
+}
+.empty-inline {
+  color: #879699;
+  padding: 35px 10px;
+  text-align: center;
+  font-size: 11px;
+}
+.report-panel .panel-heading {
+  align-items: center;
+  margin-bottom: 15px;
+}
+.report-editor {
+  width: 100%;
+  min-height: 360px;
+  border: 1px solid #dfe8e3;
+  border-radius: 8px;
+  background: #fbfdfb;
+  padding: 17px;
+  resize: vertical;
+  outline: 0;
+  color: #344e55;
+  font:
+    12px/1.8 'DM Mono',
+    monospace;
+}
+.report-editor:focus {
+  border-color: #8dbfb0;
+}
+.report-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 14px;
+  color: #92a0a1;
+  font-size: 10px;
+}
+.tools-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 13px;
+}
+.tool-card {
+  display: flex;
+  gap: 13px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 17px;
+}
+.tool-copy h3 {
+  margin: 2px 0 6px;
+  font:
+    500 18px 'Newsreader',
+    serif;
+}
+.tool-copy p {
+  margin: 0 0 11px;
+  color: #829195;
+  font-size: 10px;
+  line-height: 1.6;
+}
+.tool-status {
+  display: inline-block;
+  border-radius: 20px;
+  padding: 5px 8px;
+  font:
+    9px 'DM Mono',
+    monospace;
+}
+.tool-status.available {
+  background: #e4f3eb;
+  color: #317967;
+}
+.tool-status.pending {
+  background: #f6efe2;
+  color: #9a7541;
+}
+.gis-workspace { display: grid; gap: 14px; }
+.gis-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
+.gis-tool-group { display: flex; gap: 7px; flex-wrap: wrap; }
+.gis-tool { display: inline-flex; align-items: center; gap: 6px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); font-size: 12px; }
+.gis-tool.active { color: #fff; background: var(--navy); border-color: var(--navy); }
+.gis-layout { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 12px; min-height: 540px; }
+.gis-side-panel { min-width: 0; padding: 14px; background: #fff; border: 1px solid var(--line); border-radius: 12px; display: flex; flex-direction: column; gap: 9px; }
+.gis-panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
+.gis-panel-heading span,.gis-feature small,.gis-inspector small { color: var(--muted); font-size: 11px; }
+.gis-label { color: var(--muted); font-size: 11px; font-weight: 700; }
+.gis-input { width: 100%; min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: #fbfdfc; color: var(--ink); font-size: 12px; }
+.gis-counts { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0; color: var(--muted); font-size: 10px; }
+.gis-counts span { padding: 5px 7px; background: var(--canvas); border-radius: 6px; }
+.gis-feature-list { display: grid; gap: 5px; max-height: 250px; overflow: auto; }
+.gis-feature { display: flex; align-items: center; gap: 9px; text-align: left; border: 1px solid transparent; background: #fff; padding: 8px; border-radius: 8px; color: var(--ink); }
+.gis-feature.selected { border-color: #7ab5a7; background: #f0f8f5; }
+.gis-feature span:nth-child(2) { display: grid; gap: 3px; min-width: 0; }
+.gis-feature strong { font-size: 11px; overflow-wrap: anywhere; }
+.gis-swatch { width: 10px; height: 10px; border-radius: 50%; flex: 0 0 auto; }
+.gis-empty { color: var(--muted); font-size: 11px; line-height: 1.6; }
+.gis-inspector { border-top: 1px solid var(--line); padding-top: 10px; display: grid; gap: 6px; font-size: 12px; }
+.gis-inspector p { margin: 2px 0; color: var(--muted); }
+.gis-delete { border: 0; background: transparent; color: #b94d43; padding: 5px; }
+.gis-map-wrap { position: relative; min-width: 0; min-height: 540px; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: #e7eeea; }
+.gis-map-hint { position: absolute; z-index: 500; left: 12px; bottom: 12px; display: flex; gap: 7px; align-items: center; padding: 8px 10px; background: rgba(255,255,255,.94); border-radius: 8px; box-shadow: 0 4px 18px rgba(0,0,0,.12); font-size: 11px; }
+.gis-status { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; color: var(--muted); font-size: 11px; }
+.gis-status span:first-child { display: flex; align-items: center; gap: 6px; }
+.gis-disclaimer { display: flex; gap: 8px; align-items: flex-start; padding: 11px 13px; background: #f7f5ed; border-radius: 9px; color: #746849; font-size: 11px; line-height: 1.6; }
+@media (max-width: 760px) { .gis-layout { grid-template-columns: 1fr; } .gis-side-panel { order: 2; } .gis-map-wrap { order: 1; min-height: 430px; } .gis-toolbar { align-items: stretch; } .gis-tool-group { width: 100%; } .gis-tool-group > button { flex: 1 1 auto; } }
+
+.notice-panel {
+  display: flex;
+  gap: 13px;
+  padding: 17px;
+  border: 1px solid #e8ddc5;
+  border-radius: 9px;
+  background: #fbf7ee;
+  color: #8a7049;
+}
+.notice-panel > svg {
+  flex: 0 0 auto;
+}
+.notice-panel strong {
+  font-size: 11px;
+}
+.notice-panel p {
+  margin: 5px 0 0;
+  font-size: 10px;
+  line-height: 1.7;
+}
+.choose-select {
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 10px 12px;
+  min-width: 240px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 11px;
+}
+.alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-radius: 8px;
+  padding: 11px 13px;
+  margin-bottom: 13px;
+  font-size: 11px;
+}
+.alert button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  display: grid;
+  place-items: center;
+}
+.alert.error {
+  background: #fff1ef;
+  color: #a8473f;
+  border: 1px solid #f0d4cf;
+}
+.alert.success {
+  background: #e9f6ef;
+  color: #337c69;
+  border: 1px solid #d5eade;
+}
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(10, 30, 37, 0.56);
+  backdrop-filter: blur(4px);
+}
+.modal-card {
+  width: min(100%, 500px);
+  max-height: min(92vh, 780px);
+  overflow-y: auto;
+  display: grid;
+  gap: 9px;
+  padding: 24px;
+  background: #fff;
+  border-radius: 13px;
+  box-shadow: var(--shadow);
+}
+.modal-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.modal-heading h2 {
+  font:
+    500 26px 'Newsreader',
+    serif;
+  margin: 5px 0;
+}
+.modal-card label {
+  color: #6e8286;
+  font-size: 10px;
+  font-weight: 700;
+  margin-top: 4px;
+}
+.modal-card input,
+.modal-card select,
+.modal-card textarea {
+  width: 100%;
+  border: 1px solid #dfe8e3;
+  border-radius: 7px;
+  outline: 0;
+  padding: 10px 11px;
+  color: #2e4b52;
+  background: #fbfdfb;
+  font-size: 11px;
+}
+.modal-card input:focus,
+.modal-card select:focus,
+.modal-card textarea:focus {
+  border-color: #8bbdaf;
+}
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 9px;
+  margin-top: 12px;
+}
+.mobile-menu {
+  display: none;
+}
+.mobile-scrim {
+  display: none;
+}
+@media (max-width: 1100px) {
+  .metric-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .project-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tools-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .page-content {
+    padding-left: 25px;
+    padding-right: 25px;
+  }
+  .topbar {
+    padding: 0 25px;
+  }
+}
+@media (max-width: 760px) {
+  .login-shell {
+    grid-template-columns: 1fr;
+  }
+  .login-art {
+    min-height: 300px;
+    padding: 24px;
+  }
+  .login-message {
+    padding: 34px 0 25px;
+  }
+  .login-message h1 {
+    font-size: 43px;
+  }
+  .login-bottom {
+    font-size: 8px;
+  }
+  .login-panel {
+    padding: 32px 24px;
+    align-items: stretch;
+  }
+  .login-card {
+    width: 100%;
+  }
+  .login-foot {
+    width: 100%;
+    padding-top: 38px;
+  }
+  .sidebar {
+    transform: translateX(-100%);
+    transition: transform 0.22s ease;
+    width: 270px;
+  }
+  .sidebar.sidebar-open {
+    transform: translateX(0);
+  }
+  .mobile-scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 15;
+    background: rgba(10, 30, 37, 0.35);
+    border: 0;
+  }
+  .main-area {
+    margin-left: 0;
+  }
+  .topbar {
+    height: 72px;
+    padding: 0 15px;
+  }
+  .mobile-menu {
+    display: inline-grid;
+  }
+  .topbar-left {
+    gap: 9px;
+  }
+  .cloud-status {
+    display: none;
+  }
+  .top-actions {
+    gap: 8px;
+  }
+  .top-actions .primary-button {
+    padding: 9px 10px;
+    font-size: 10px;
+  }
+  .page-content {
+    padding: 24px 15px 45px;
+  }
+  .welcome-row,
+  .page-intro {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .date-chip {
+    display: none;
+  }
+  .metric-grid {
+    gap: 9px;
+    margin-bottom: 28px;
+  }
+  .metric-card {
+    padding: 13px;
+  }
+  .metric-card strong {
+    font-size: 25px;
+  }
+  .metric-top {
+    font-size: 9px;
+  }
+  .project-grid,
+  .lower-grid,
+  .engineering-grid,
+  .tools-grid {
+    grid-template-columns: 1fr;
+  }
+  .project-card {
+    padding: 15px;
+  }
+  .detail-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .detail-heading {
+    align-items: flex-start;
+  }
+  .field-grid {
+    gap: 12px;
+  }
+  .calculator-panel,
+  .panel {
+    padding: 16px;
+  }
+  .toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .search-box {
+    width: 100%;
+  }
+  .report-editor {
+    min-height: 280px;
+  }
+  .boq-panel .panel-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .section-heading h2 {
+    font-size: 22px;
+  }
+}
+@media (max-width: 390px) {
+  .metric-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .field-grid {
+    grid-template-columns: 1fr;
+  }
+  .top-title {
+    font-size: 15px;
+  }
+  .primary-button.small {
+    gap: 5px;
+  }
+}
+
+
+.auth-form { display: grid; gap: 10px; margin-top: 22px; }
+.auth-form label { color: var(--text-secondary, #64748b); font-size: 12px; font-weight: 650; }
+.auth-form input { width: 100%; min-height: 46px; border: 1px solid var(--border, #dbe2ea); border-radius: 10px; padding: 0 13px; color: var(--text, #172033); background: #fff; font: inherit; outline: none; }
+.auth-form input:focus { border-color: #168b83; box-shadow: 0 0 0 3px rgba(22,139,131,.12); }
+.auth-form .primary-button { margin-top: 8px; }
+.auth-form button:disabled, .auth-google:disabled { opacity: .65; cursor: wait; }
+.auth-switch { margin-top: 15px; text-align: center; color: var(--text-secondary, #64748b); font-size: 13px; }
+.auth-switch button { border: 0; padding: 0; background: transparent; color: #087f78; font: inherit; font-weight: 700; cursor: pointer; }
+.auth-divider { display: flex; align-items: center; gap: 12px; margin: 18px 0; color: #94a3b8; font-size: 10px; font-weight: 700; letter-spacing: .12em; }
+.auth-divider::before, .auth-divider::after { content: ""; flex: 1; height: 1px; background: var(--border, #e2e8f0); }
+.auth-google { justify-content: center; }
+
+
+/* Public engineering landing page */
+.public-site { min-height: 100vh; color: var(--ink); background: #f7f9f7; }
+.public-header { min-height: 78px; padding: 0 clamp(20px, 6vw, 88px); display: flex; align-items: center; justify-content: space-between; gap: 22px; background: rgba(255,255,255,.94); border-bottom: 1px solid var(--line); }
+.public-brand { display: inline-flex; align-items: center; gap: 11px; color: var(--ink); text-decoration: none; font-size: 18px; font-weight: 800; letter-spacing: -.6px; white-space: nowrap; }
+.public-nav { display: flex; align-items: center; gap: 30px; margin-left: auto; margin-right: 18px; }
+.public-nav a, .public-text-link { color: #5e7479; text-decoration: none; font-size: 12px; font-weight: 700; }
+.public-nav a:hover, .public-text-link:hover { color: var(--teal-dark); }
+.public-header-cta { min-height: 42px; padding: 0 15px; }
+.public-hero { display: grid; grid-template-columns: minmax(0,1.25fr) minmax(340px,.75fr); gap: clamp(28px,6vw,86px); align-items: center; padding: 68px clamp(20px, 8vw, 120px) 76px; color: #f2f8f5; background: radial-gradient(ellipse at 15% 0%, rgba(46,135,124,.25), transparent 36%), linear-gradient(125deg,#0b2834 0%,#123d48 57%,#145653 100%); position: relative; overflow: hidden; }
+.public-hero:after { content: ""; position: absolute; width: 560px; height: 560px; right: -230px; bottom: -360px; border: 1px solid rgba(226,245,237,.13); border-radius: 50%; box-shadow: 0 0 0 48px rgba(226,245,237,.025),0 0 0 96px rgba(226,245,237,.02),0 0 0 144px rgba(226,245,237,.015); pointer-events: none; }
+.public-hero-copy { max-width: 720px; position: relative; z-index: 1; }
+.public-eyebrow { color: #a9d2c4; }
+.public-hero h1 { max-width: 720px; margin: 22px 0 18px; font: 500 clamp(42px,5.2vw,70px)/1.02 'Newsreader',serif; letter-spacing: -1.8px; }
+.public-hero h1 em { color: #a8d7c5; font-style: italic; }
+.public-lead { max-width: 600px; color: #c3d8d2; font-size: 15px; line-height: 1.85; }
+.public-hero-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 22px; margin-top: 29px; }
+.public-hero .primary-button { background: #d8eee5; color: #123e43; border: 1px solid #d8eee5; min-height: 48px; }
+.public-hero .primary-button:hover { background: #fff; }
+.public-text-link { display: inline-flex; align-items: center; gap: 6px; color: #c1d8d0; }
+.public-proof { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 42px; color: #b5cec5; font-size: 10px; }
+.public-proof span { display: inline-flex; align-items: center; gap: 7px; }
+.public-proof svg { color: #8fc7b2; }
+.public-access { position: relative; z-index: 1; padding: 27px; border: 1px solid rgba(255,255,255,.68); border-radius: 15px; background: #fff; color: var(--ink); box-shadow: 0 24px 70px rgba(0,0,0,.2); }
+.access-kicker { display: flex; align-items: center; gap: 8px; color: #68827d; font: 10px 'DM Mono',monospace; letter-spacing: 1.1px; }
+.access-kicker .live-dot { width: 7px; height: 7px; border-radius: 50%; background: #2c9b78; box-shadow: 0 0 0 4px #e4f3eb; }
+.public-access h2 { margin: 18px 0 7px; font: 500 30px 'Newsreader',serif; color: #183943; }
+.public-access > p { margin: 0; color: #71838a; font-size: 12px; line-height: 1.65; }
+.public-access .auth-form { margin-top: 19px; }
+.public-access .auth-form input { min-height: 44px; border-radius: 8px; background: #fbfdfc; }
+.public-access .auth-form .primary-button { min-height: 46px; display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 5px; }
+.public-access .auth-divider { margin: 14px 0; }
+.public-access .login-security { margin-top: 18px; }
+.public-platform { padding: 78px clamp(20px, 8vw, 120px) 72px; }
+.public-section-heading { max-width: 700px; margin: 0 auto 34px; text-align: center; }
+.public-section-heading .eyebrow, .public-workflow .eyebrow { color: #568a7d; }
+.public-section-heading h2, .consultancy-copy h2 { margin: 13px 0 12px; color: #163943; font: 500 clamp(30px,3.5vw,43px)/1.12 'Newsreader',serif; letter-spacing: -.6px; }
+.public-section-heading p { margin: 0 auto; max-width: 650px; color: #74868a; font-size: 13px; line-height: 1.8; }
+.public-capability-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 13px; max-width: 1180px; margin: 0 auto; }
+.public-capability { min-height: 150px; display: grid; grid-template-columns: 42px 1fr auto; gap: 13px; align-items: start; padding: 20px; border: 1px solid #e1e9e5; border-radius: 11px; background: #fff; transition: border-color .18s ease,transform .18s ease,box-shadow .18s ease; }
+.public-capability:hover { transform: translateY(-2px); border-color: #b7d5c9; box-shadow: 0 10px 28px rgba(25,69,61,.06); }
+.public-cap-icon, .contact-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; color: #287c70; background: #e1f1e9; }
+.public-capability h3 { margin: 2px 0 7px; color: #24434a; font-size: 13px; }
+.public-capability p { margin: 0; color: #7a8c8e; font-size: 11px; line-height: 1.7; }
+.cap-index { color: #9bb0aa; font: 10px 'DM Mono',monospace; }
+.public-workflow { max-width: 1180px; margin: 35px auto 0; padding: 20px 22px; border: 1px solid #dfeae4; border-radius: 11px; background: #edf5f0; }
+.workflow-steps { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; color: #45665f; font-size: 11px; font-weight: 700; }
+.workflow-steps span { display: inline-flex; align-items: center; gap: 9px; }
+.workflow-steps b { display: grid; place-items: center; width: 25px; height: 25px; border-radius: 50%; background: #d6eae0; color: #347566; font: 10px 'DM Mono',monospace; }
+.workflow-steps > svg { color: #91aaa1; flex: 0 0 auto; }
+.public-consultancy { display: grid; grid-template-columns: minmax(0,1fr) minmax(300px,.72fr); gap: 45px; align-items: center; padding: 60px clamp(20px, 8vw, 120px); background: #eaf2ed; border-top: 1px solid #dce8e1; border-bottom: 1px solid #dce8e1; }
+.consultancy-copy { max-width: 650px; }
+.consultancy-copy .eyebrow, .consultancy-contact > .eyebrow { color: #568a7d; }
+.consultancy-copy h2 { max-width: 590px; }
+.consultancy-copy p { color: #647b7a; font-size: 12px; line-height: 1.85; }
+.consultancy-copy .consultancy-note { color: #829592; font-size: 11px; }
+.consultancy-contact { display: grid; gap: 10px; padding: 22px; border: 1px solid #d6e5dc; border-radius: 12px; background: rgba(255,255,255,.82); }
+.consultancy-contact > .eyebrow { margin-bottom: 4px; }
+.consultancy-contact a { display: flex; align-items: center; gap: 12px; padding: 11px 0; color: #25474b; text-decoration: none; border-top: 1px solid #edf1ee; }
+.consultancy-contact a > span:nth-child(2) { display: grid; gap: 4px; min-width: 0; flex: 1; }
+.consultancy-contact small { color: #829391; font-size: 10px; }
+.consultancy-contact strong { overflow-wrap: anywhere; font-size: 12px; }
+.consultancy-contact a > svg { color: #8aa39a; }
+.public-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; padding: 22px clamp(20px, 6vw, 88px); background: #102e3a; color: #a9c1b9; font-size: 10px; }
+.public-footer .public-brand { color: #eef7f2; font-size: 15px; }
+.public-footer .brand-symbol { width: 32px; height: 32px; border-radius: 10px; }
+.public-footer .brand-light { color: #b6d0c6; }
+@media (max-width: 900px) {
+  .public-hero { grid-template-columns: 1fr; padding-top: 54px; padding-bottom: 58px; }
+  .public-hero-copy { max-width: 760px; }
+  .public-access { width: min(100%,560px); }
+  .public-capability-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .public-consultancy { grid-template-columns: 1fr; gap: 22px; }
+  .consultancy-contact { max-width: 560px; }
+}
+@media (max-width: 600px) {
+  .public-header { min-height: 66px; padding: 0 15px; gap: 10px; }
+  .public-brand { font-size: 16px; gap: 8px; }
+  .public-brand .brand-symbol { width: 34px; height: 34px; }
+  .public-nav { display: none; }
+  .public-header-cta { min-height: 39px; padding: 0 10px; font-size: 10px; }
+  .public-hero { padding: 42px 17px 45px; gap: 32px; }
+  .public-hero h1 { font-size: 43px; letter-spacing: -1px; }
+  .public-lead { font-size: 13px; }
+  .public-hero-actions { align-items: flex-start; flex-direction: column; gap: 15px; }
+  .public-proof { gap: 11px 16px; margin-top: 28px; font-size: 9px; }
+  .public-access { padding: 21px; }
+  .public-platform { padding: 54px 16px; }
+  .public-section-heading { text-align: left; margin-bottom: 25px; }
+  .public-section-heading h2, .consultancy-copy h2 { font-size: 32px; }
+  .public-capability-grid { grid-template-columns: 1fr; gap: 9px; }
+  .public-capability { min-height: 0; padding: 16px; }
+  .public-workflow { padding: 17px; }
+  .workflow-steps { align-items: flex-start; flex-direction: column; }
+  .workflow-steps > svg { transform: rotate(90deg); margin-left: 4px; }
+  .public-consultancy { padding: 45px 17px; }
+  .consultancy-contact { padding: 17px; }
+  .public-footer { align-items: flex-start; flex-direction: column; padding: 20px 17px; }
+}
+
+
+/* Project-specific professional report generator */
+.generated-report-workspace{display:grid;gap:16px}.report-actions{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;padding:18px;background:#fff;border:1px solid var(--line);border-radius:12px}.report-actions h2{margin:5px 0;font:500 24px 'Newsreader',serif;color:#193b43}.report-actions p{margin:0;color:#718488;font-size:12px}.report-action-buttons{display:flex;gap:8px;flex-wrap:wrap}.report-completeness{padding:14px 16px;border:1px solid #dce7e2;border-radius:10px;background:#f8fbf9;color:#355b56;font-size:12px}.report-completeness strong{display:block;margin-bottom:9px}.report-coverage-list{display:flex;gap:8px;flex-wrap:wrap}.report-coverage-list span{padding:5px 8px;border-radius:20px;font-size:10px}.coverage-present{background:#e4f3eb;color:#317967}.coverage-missing{background:#f5eee2;color:#96713e}.report-completeness small{display:block;margin-top:8px;color:#718488}.generated-report{max-width:100%;padding:34px;background:#fff;border:1px solid #dfe8e3;border-radius:10px;color:#273f45;font-size:12px;line-height:1.65;box-shadow:0 4px 18px #163c3210}.generated-report-cover{padding:22px 0 28px;border-bottom:3px solid #1d6559;margin-bottom:25px}.report-brand{font:700 17px 'DM Mono',monospace;letter-spacing:2px;color:#174f48}.report-brand span{font-weight:400;color:#718488}.report-document-label{margin-top:42px;font:700 10px 'DM Mono',monospace;letter-spacing:2px;color:#8a9a98}.generated-report-cover h1{margin:10px 0 4px;font:500 38px/1.15 'Newsreader',serif;color:#173d42}.generated-report-cover>p{margin:0;color:#718488;font-size:14px}.report-cover-meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:28px;padding:14px 0;border-top:1px solid #dce7e2}.report-cover-meta span{display:grid;gap:3px;color:#344f54}.report-cover-meta b{font:700 9px 'DM Mono',monospace;text-transform:uppercase;color:#829497}.report-confidential{margin-top:20px;font:9px 'DM Mono',monospace;letter-spacing:1px;color:#829497}.generated-report-section-title{margin:27px 0 10px;padding-bottom:7px;border-bottom:1px solid #dce7e2;font:500 21px 'Newsreader',serif;color:#1e514b}.generated-report h3{margin:17px 0 8px;font:600 14px 'Newsreader',serif;color:#27534d}.generated-report p{margin:8px 0}.generated-report-table{width:100%;border-collapse:collapse;margin:10px 0 16px;font-size:10px;break-inside:auto}.generated-report-table th,.generated-report-table td{padding:7px 8px;border:1px solid #dce5e1;text-align:left;vertical-align:top;overflow-wrap:anywhere}.generated-report-table thead th{background:#edf4f0;color:#315b54;font-weight:700}.generated-report-table tbody th{width:17%;background:#f7faf8;color:#5b7272}.report-kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:14px 0}.report-kpi-grid>div{padding:12px;border:1px solid #dce7e2;border-radius:7px;background:#f8fbf9;display:grid;gap:4px}.report-kpi-grid b{font:500 22px 'Newsreader',serif;color:#1d6559}.report-kpi-grid span{font-size:9px;color:#718488}.report-note{padding:10px 12px;background:#f6f8f6;border-left:3px solid #9bb7ad;color:#526c6d}.report-missing{padding:10px 12px;background:#fbf7ef;border-left:3px solid #d8bd88;color:#806b48}.report-preformatted{white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;background:#f7faf8;border:1px solid #e0e8e4;border-radius:6px;font:10px/1.6 'DM Mono',monospace}.report-total{padding:13px 0;border-top:2px solid #315f56;font-size:15px;font-weight:700;color:#1d5149}.report-total small{display:block;margin-top:4px;font-size:10px;font-weight:400;color:#718488}.report-notes-content{white-space:pre-wrap;min-height:40px;padding:12px;border:1px solid #dce7e2;border-radius:6px}.report-signoff-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin:28px 0}.report-signoff-grid>div{display:grid;gap:12px;padding:13px;border:1px solid #dce7e2;border-radius:7px}.report-signoff-grid b{color:#315b54}.report-signoff-grid span{font-size:10px;color:#667d7d}.generated-report-footer{margin-top:28px;padding-top:10px;border-top:1px solid #dce7e2;font-size:9px;color:#829497}.report-editor-print-hide{margin:10px 0}.report-editor-print-hide .report-editor{min-height:150px}
+@media(max-width:760px){.report-actions{display:grid}.report-action-buttons{width:100%}.report-action-buttons button{flex:1}.generated-report{padding:18px}.generated-report-cover h1{font-size:30px}.report-cover-meta{grid-template-columns:1fr 1fr}.report-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.generated-report-table{font-size:9px}.generated-report-table th,.generated-report-table td{padding:5px}.report-signoff-grid{grid-template-columns:1fr}}
+@media print{@page{size:A4;margin:14mm}body{background:#fff!important}.sidebar,.topbar,.mobile-scrim,.report-actions,.report-completeness,.page-intro,.active-project-strip,.report-editor-print-hide,.report-action-buttons,.notice-panel{display:none!important}.app-shell,.main-area,.page-content,.main-content,.content-area,.module-layout{display:block!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important;background:#fff!important}.generated-report-workspace{display:block}.generated-report{max-width:none!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;font-size:9pt!important;color:#172f32!important}.generated-report-cover{break-after:avoid}.generated-report-section-title{break-after:avoid}.generated-report-table tr{break-inside:avoid}.report-kpi-grid>div{break-inside:avoid}.generated-report a{color:inherit;text-decoration:none}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+
+
+/* AquaCAD desktop drafting interface */
+.aquacad-shell{display:grid;gap:0;background:#e8edf1;border:1px solid #b9c4cc;border-radius:8px;overflow:hidden;color:#1e2a33;box-shadow:0 8px 28px rgba(20,35,48,.12)}
+.aquacad-titlebar{min-height:54px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 14px;background:linear-gradient(180deg,#263746,#1c2b38);color:#f5f8fb}
+.aquacad-titlelockup,.aquacad-title-actions{display:flex;align-items:center;gap:10px}
+.aquacad-mark{display:grid;place-items:center;width:30px;height:30px;border-radius:5px;background:#16877f;color:#fff;font-weight:800;font-size:17px}
+.aquacad-titlelockup div{display:grid;gap:2px}.aquacad-titlelockup strong{font-size:14px;letter-spacing:.2px}.aquacad-titlelockup small{font-size:10px;color:#aebdc8}
+.aquacad-project-label{font:9px 'DM Mono',monospace;letter-spacing:1px;color:#b7c6d0}
+.aquacad-window-button{display:inline-flex;align-items:center;gap:7px;padding:7px 10px;border:1px solid #627483;border-radius:5px;background:#354958;color:#fff;font-size:11px;font-weight:700}
+.aquacad-window-button:hover{background:#476173}
+.aquacad-ribbon{background:#f4f6f8;border-bottom:1px solid #bdc8d0}
+.aquacad-ribbon-tabs{display:flex;align-items:stretch;gap:2px;padding:0 10px;background:#dce3e9;border-bottom:1px solid #c1cbd3;overflow-x:auto}
+.aquacad-ribbon-tabs button{display:flex;align-items:center;gap:8px;padding:10px 15px;border:0;border-bottom:3px solid transparent;background:transparent;color:#3e4d58;font-size:11px;font-weight:700;white-space:nowrap}
+.aquacad-ribbon-tabs button:hover{background:#edf1f4}.aquacad-ribbon-tabs button.active{background:#f4f6f8;border-bottom-color:#16877f;color:#173d49}
+.aquacad-ribbon-content{padding:9px 12px 10px}
+.aquacad-ribbon-groups{display:flex;gap:10px;min-height:72px;align-items:stretch;overflow-x:auto}
+.aquacad-ribbon-group{display:grid;align-content:space-between;gap:8px;padding:2px 12px 5px 3px;border-right:1px solid #d5dde3;min-width:max-content}
+.aquacad-ribbon-group:last-child{border-right:0}
+.aquacad-ribbon-group>strong{font-size:9px;letter-spacing:.7px;text-transform:uppercase;color:#6a7882}
+.aquacad-ribbon-group>div{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.aquacad-ribbon-group button,.aquacad-ribbon-group select{min-height:30px;padding:6px 9px;border:1px solid #c8d2da;border-radius:4px;background:#fff;color:#334754;font-size:10px;font-weight:600;white-space:nowrap}
+.aquacad-ribbon-group button:hover{border-color:#16877f;background:#edf7f5}
+.aquacad-ribbon-group button.selected{background:#d9efeb;border-color:#70b9ad;color:#0d625c}
+.aquacad-ribbon-group button.primary{background:#167b78;border-color:#167b78;color:white}
+.aquacad-quickbar{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:7px 13px;background:#e7edf1;border-top:1px solid #d2dbe1;color:#5b6b75;font:9px 'DM Mono',monospace}
+.aquacad-ribbon>div:nth-child(4){display:none!important}
+.aquacad-fullscreen{position:fixed;inset:0;z-index:9999;width:100vw;height:100dvh;max-height:100dvh;border:0;border-radius:0;overflow:auto;background:#e8edf1;padding:0 12px 12px}
+.aquacad-fullscreen .aquacad-titlebar{position:sticky;top:0;z-index:5}
+.aquacad-fullscreen .aquacad-ribbon{position:sticky;top:54px;z-index:4}
+.aquacad-fullscreen .aquacad-quickbar{position:sticky;top:165px;z-index:3}
+.aquacad-shell .panel{border-radius:5px;box-shadow:0 1px 3px rgba(25,45,60,.06)}
+@media(max-width:760px){.aquacad-titlebar{padding:7px 9px}.aquacad-project-label{display:none}.aquacad-ribbon-tabs{padding:0 4px}.aquacad-ribbon-tabs button{padding:9px 11px}.aquacad-ribbon-content{padding:7px}.aquacad-ribbon-groups{min-height:82px}.aquacad-fullscreen{padding:0 5px 8px}.aquacad-fullscreen .aquacad-ribbon{top:48px}.aquacad-fullscreen .aquacad-quickbar{top:150px}}
+
+
+/* AquaCAD compact professional ribbon and command/status dock */
+.aquacad-shell{border-radius:3px;box-shadow:none;background:#dce2e7;min-height:0}
+.aquacad-titlebar{min-height:34px;padding:4px 9px;background:#263746}
+.aquacad-mark{width:23px;height:23px;font-size:13px}
+.aquacad-titlelockup{gap:7px}.aquacad-titlelockup strong{font-size:12px}.aquacad-titlelockup small{font-size:9px}
+.aquacad-window-button{padding:4px 8px;font-size:10px}
+.aquacad-ribbon{background:#e9edf0}
+.aquacad-ribbon-tabs{min-height:27px;padding:0 6px;background:#d3dbe1;gap:0}
+.aquacad-ribbon-tabs button{padding:5px 11px;font-size:10px;border-bottom-width:2px;gap:4px}
+.aquacad-ribbon-content{padding:4px 7px 5px}
+.aquacad-ribbon-groups{min-height:49px;gap:5px;overflow-x:auto;align-items:stretch}
+.aquacad-ribbon-group{gap:3px;padding:1px 7px 3px 2px}
+.aquacad-ribbon-group>strong{font-size:8px;letter-spacing:.45px}
+.aquacad-ribbon-group>div{gap:3px;flex-wrap:nowrap}
+.aquacad-ribbon-group button,.aquacad-ribbon-group select{min-height:25px;padding:4px 6px;border-radius:2px;font-size:9px;font-weight:500}
+.aquacad-ribbon-group button svg{width:12px;height:12px}
+.aquacad-quickbar{padding:3px 8px;gap:11px;font-size:8px;background:#e3e8ec}
+.aquacad-ribbon>div:nth-child(4){display:none!important}
+.aquacad-commandbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,34%);align-items:center;gap:8px;padding:5px 8px;background:#273744;color:#e6edf2;border-top:1px solid #17232c}
+.aquacad-status-controls{display:flex;align-items:center;gap:5px;min-width:0;overflow-x:auto;white-space:nowrap}
+.aquacad-status-label{font-size:8px;letter-spacing:.8px;color:#a9bac6}
+.aquacad-status-controls>strong{font:600 9px 'DM Mono',monospace;color:#fff}
+.aquacad-status-separator{height:17px;border-left:1px solid #526575;margin:0 3px}
+.aquacad-status-controls button{border:1px solid #526575;background:#354958;color:#dce6ed;border-radius:2px;padding:4px 6px;font:8px 'DM Mono',monospace}
+.aquacad-status-controls button.is-on{background:#176e67;border-color:#45a69b;color:#fff}
+.aquacad-status-setting{display:flex;align-items:center;gap:3px;color:#a9bac6;font:8px 'DM Mono',monospace}
+.aquacad-status-setting input{width:43px;padding:3px;border:1px solid #526575;background:#172630;color:#fff;font-size:9px}
+.aquacad-status-setting select{max-width:52px;padding:3px;border:1px solid #526575;background:#172630;color:#fff;font-size:9px}
+.aquacad-status-count{margin-left:auto;color:#a9bac6;font:8px 'DM Mono',monospace}
+.aquacad-command-input{display:flex;align-items:center;gap:7px;min-width:0;padding:3px 7px;border:1px solid #526575;border-radius:2px;background:#172630;color:#a9bac6}
+.aquacad-command-input>span{font-size:15px;line-height:1}
+.aquacad-command-input input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:#fff;font-size:10px}
+.aquacad-command-input input::placeholder{color:#91a2ae}
+.aquacad-command-input kbd{padding:2px 4px;border:1px solid #526575;border-radius:2px;color:#d8e2e9;font-size:8px}
+.aquacad-fullscreen{padding:0 5px 5px}
+@media(max-width:760px){
+ .aquacad-commandbar{grid-template-columns:1fr;gap:4px}
+ .aquacad-status-controls{padding-bottom:2px}
+ .aquacad-command-input{min-height:29px}
+ .aquacad-ribbon-tabs button{padding:5px 8px}
+ .aquacad-ribbon-groups{min-height:44px}
+ .aquacad-ribbon-group>div{flex-wrap:nowrap}
+}
+
+
+/* Reference-driven AquaCAD workspace: compact ribbon, docked palettes, large drafting stage */
+.aquacad-shell{display:flex;flex-direction:column;min-height:680px;background:#e9edf2;color:#1c2530;border:1px solid #cfd6df;border-radius:4px;overflow:hidden}
+.aquacad-titlebar{flex:none;min-height:34px;background:#f5f7fa;color:#1c2530;border-bottom:1px solid #cfd6df;padding:4px 9px}
+.aquacad-titlelockup strong{font-size:12px;color:#1c2530}
+.aquacad-titlelockup small{color:#66727f;font-size:9px}
+.aquacad-mark{background:#0b6cc4;color:white;border-radius:3px}
+.aquacad-project-label{color:#66727f}
+.aquacad-window-button{background:#fff;border:1px solid #cfd6df;color:#334155;border-radius:3px;padding:4px 8px}
+.aquacad-ribbon{flex:none;background:#fff;border-bottom:1px solid #cfd6df}
+.aquacad-ribbon-tabs{display:flex;gap:1px;padding:0 7px;background:#f5f7fa;border-bottom:1px solid #cfd6df;overflow-x:auto}
+.aquacad-ribbon-tabs button{padding:6px 12px;border:0;border-bottom:2px solid transparent;background:transparent;color:#66727f;font-size:10px;font-weight:600;white-space:nowrap}
+.aquacad-ribbon-tabs button.active{background:#fff;color:#1c2530;border-bottom-color:#0b6cc4}
+.aquacad-ribbon-content{padding:4px 7px 5px;background:#fff}
+.aquacad-ribbon-groups{display:flex;align-items:stretch;gap:0;min-height:68px;overflow-x:auto}
+.aquacad-ribbon-group{display:flex;flex-direction:column;justify-content:space-between;gap:4px;min-width:max-content;padding:2px 9px 3px;border-right:1px solid #d9e0e7}
+.aquacad-ribbon-group>strong{font-size:8px;letter-spacing:.55px;text-transform:uppercase;color:#66727f;font-weight:600}
+.aquacad-ribbon-group>div.aquacad-tool-grid{display:flex;align-items:stretch;gap:2px;flex-wrap:nowrap}
+.aquacad-tool-grid button{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;min-width:48px;min-height:47px;padding:3px 5px;border:1px solid transparent;border-radius:3px;background:transparent;color:#334155;font-size:9px;font-weight:500;white-space:nowrap}
+.aquacad-tool-grid button i{font-style:normal;font-size:19px;line-height:20px;color:#0b6cc4}
+.aquacad-tool-grid button:hover{background:#dbeafc;border-color:#b9d4ef}
+.aquacad-tool-grid button.selected{background:#dbeafc;border-color:#79afe2;color:#084c8d}
+.aquacad-tool-grid button.primary{background:#0b6cc4;color:#fff}
+.aquacad-tool-grid button.primary i{color:#fff}
+.aquacad-tool-grid button:disabled{opacity:.4}
+.aquacad-tool-grid label{display:flex;flex-direction:column;gap:2px;font-size:9px;color:#66727f}
+.aquacad-tool-grid select{min-height:25px;max-width:140px;padding:3px 5px;border:1px solid #cfd6df;border-radius:3px;background:#fff;color:#334155;font-size:9px}
+.aquacad-quickbar{display:none!important}
+.aquacad-workspace-dummy{display:none}
+.aquacad-dock{width:184px;min-width:160px;flex:0 0 184px;overflow:auto;background:#fff;color:#1c2530;font-size:10px}
+.aquacad-left-dock{border-right:1px solid #cfd6df}
+.aquacad-right-dock{border-left:1px solid #cfd6df}
+.aquacad-dock-heading{padding:6px 9px;background:#f5f7fa;border-bottom:1px solid #cfd6df;color:#4c5b68;font-size:9px;font-weight:700;letter-spacing:.5px;text-transform:uppercase}
+.aquacad-property-list{padding:5px 8px;border-bottom:1px solid #cfd6df}
+.aquacad-property-list>div{display:flex;justify-content:space-between;gap:6px;padding:4px 0;border-bottom:1px solid #edf0f3}
+.aquacad-property-list span{color:#66727f}
+.aquacad-property-list strong{max-width:95px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.aquacad-property-list p,.aquacad-project-tree p{color:#66727f;line-height:1.4;padding:4px}
+.aquacad-layer-list button,.aquacad-project-tree button{display:flex;align-items:center;gap:6px;width:100%;padding:5px 8px;border:0;border-bottom:1px solid #edf0f3;background:#fff;color:#334155;text-align:left;font-size:9px}
+.aquacad-layer-list button:hover,.aquacad-project-tree button:hover,.aquacad-layer-list button.active,.aquacad-project-tree button.active{background:#dbeafc;color:#084c8d}
+.aquacad-layer-list small,.aquacad-project-tree small{margin-left:auto;color:#778491;font-size:8px}
+.aquacad-layer-swatch{width:10px;height:10px;border:1px solid #aab5c0;border-radius:2px;flex:none}
+.aquacad-project-root{padding:6px 8px;background:#f5f7fa;color:#4c5b68;font-weight:700;border-bottom:1px solid #e3e8ed}
+.aquacad-drawing-stage{position:relative;flex:1;min-width:0;min-height:440px;display:flex;overflow:hidden;background:#1e2630}
+.aquacad-drawing-stage>svg{width:100%;height:100%;min-height:440px;display:block;touch-action:none;background:#1e2630}
+.aquacad-commandbar{flex:none;display:flex;flex-direction:column;gap:0;padding:0;background:#f5f7fa;color:#1c2530;border-top:1px solid #cfd6df}
+.aquacad-status-controls{display:flex;align-items:center;gap:4px;padding:4px 7px;overflow-x:auto;white-space:nowrap;border-bottom:1px solid #cfd6df}
+.aquacad-status-label,.aquacad-status-controls>strong{font-size:9px;color:#66727f}
+.aquacad-status-controls button{padding:3px 7px;border:1px solid #cfd6df;border-radius:3px;background:#fff;color:#536170;font-size:9px}
+.aquacad-status-controls button.is-on{background:#dbeafc;border-color:#8bb9e4;color:#084c8d}
+.aquacad-status-setting{display:flex;align-items:center;gap:3px;color:#66727f;font-size:8px}
+.aquacad-status-setting input,.aquacad-status-setting select{max-width:56px;padding:2px 4px;border:1px solid #cfd6df;background:#fff;color:#334155;font-size:9px}
+.aquacad-command-input{display:flex;align-items:center;gap:7px;padding:5px 9px;background:#fff;color:#0b6cc4;border:0}
+.aquacad-command-input input{color:#1c2530;font-size:11px}
+.aquacad-command-input input::placeholder{color:#8b97a3}
+.aquacad-command-input kbd{border:1px solid #cfd6df;color:#66727f}
+.aquacad-shell>.panel:has(.aquacad-drawing-stage){display:flex;flex-direction:row;gap:0;padding:0!important;min-height:440px;border:0;border-radius:0;box-shadow:none;overflow:hidden;background:#1e2630}
+.aquacad-fullscreen{position:fixed!important;inset:0!important;z-index:9999!important;width:100vw!important;height:100dvh!important;max-height:100dvh!important;min-height:100dvh!important;padding:0!important;border:0!important;border-radius:0!important;overflow:auto!important}
+.aquacad-fullscreen .aquacad-titlebar{position:sticky;top:0;z-index:20}
+.aquacad-fullscreen .aquacad-ribbon{position:sticky;top:34px;z-index:19}
+@media(max-width:900px){
+ .aquacad-dock{width:145px;min-width:130px;flex-basis:145px}
+ .aquacad-right-dock{display:none}
+ .aquacad-ribbon-tabs button{padding:6px 9px}
+ .aquacad-tool-grid button{min-width:43px}
+}
+@media(max-width:620px){
+ .aquacad-shell{min-height:560px}
+ .aquacad-left-dock{display:none}
+ .aquacad-shell>.panel:has(.aquacad-drawing-stage){min-height:360px}
+ .aquacad-drawing-stage,.aquacad-drawing-stage>svg{min-height:360px}
+ .aquacad-ribbon-groups{min-height:62px}
+ .aquacad-ribbon-group{padding:2px 6px 3px}
+ .aquacad-tool-grid button{min-width:40px;min-height:43px;font-size:8px}
+ .aquacad-tool-grid button i{font-size:17px}
+ .aquacad-status-controls{gap:3px}
+ .aquacad-fullscreen .aquacad-ribbon{top:34px}
+}
+
+/* Keep the drawing workspace directly below the ribbon; engineering setup panels remain below it */
+.aquacad-shell>.panel:has(.aquacad-drawing-stage){order:1}
+.aquacad-shell>.aquacad-commandbar{order:2}
+.aquacad-shell>.panel:not(:has(.aquacad-drawing-stage)){order:3}
+.aquacad-shell>.alert{order:2}
+.aquacad-shell>.panel:has(.aquacad-drawing-stage) .aquacad-drawing-stage{flex:1}
+.aquacad-shell>.panel:has(.aquacad-drawing-stage) .aquacad-dock{max-height:68vh}
+
+.aquacad-quick-access{display:flex;align-items:center;gap:2px;margin-left:10px}
+.aquacad-quick-access button{padding:3px 7px;border:1px solid transparent;border-radius:3px;background:transparent;color:#526170;font-size:9px}
+.aquacad-quick-access button:hover{border-color:#cfd6df;background:#fff}
+.aquacad-quick-access button:disabled{opacity:.35}
+.aquacad-command-history{padding:3px 9px;background:#f5f7fa;border-bottom:1px solid #e1e6eb;color:#66727f;font:10px ui-monospace,Menlo,Consolas,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.aquacad-shell>.panel:has(.aquacad-drawing-stage)>div[style]{display:none!important}
+.aquacad-shell>.panel:has(.aquacad-drawing-stage)>p{display:none!important}
+@media(max-width:620px){.aquacad-quick-access{margin-left:4px}.aquacad-quick-access button{padding:3px 4px;font-size:8px}.aquacad-titlelockup small{display:none}.aquacad-title-actions{margin-left:auto}}
+
+
+/* AquaCAD structural rebuild — follows water-cad-layout.html */
+.aquacad-shell{
+  display:flex!important;flex-direction:column!important;gap:0!important;
+  height:min(860px,82vh);min-height:620px;width:100%;border:1px solid #cfd6df;
+  border-radius:0!important;background:#e9edf2!important;color:#1c2530!important;
+  overflow:hidden!important;box-shadow:none!important
+}
+.aquacad-titlebar{flex:0 0 34px!important;min-height:34px!important;height:34px!important;
+  display:flex!important;justify-content:flex-start!important;gap:10px!important;
+  padding:4px 10px!important;background:#f5f7fa!important;color:#1c2530!important}
+.aquacad-titlelockup{flex:0 0 auto!important}
+.aquacad-quick-access{margin-left:0!important;gap:2px!important}
+.aquacad-quick-access button{padding:3px 7px!important;color:#334155!important;font-size:10px!important}
+.aquacad-title-actions{margin-left:auto!important}
+.aquacad-ribbon{flex:0 0 auto!important;background:#fff!important}
+.aquacad-ribbon-tabs{min-height:29px!important;height:29px!important;padding:0 8px!important;background:#f5f7fa!important}
+.aquacad-ribbon-tabs button{padding:6px 13px!important;font-size:11px!important;color:#66727f!important}
+.aquacad-ribbon-tabs button.active{background:#fff!important;color:#1c2530!important;border-bottom:2px solid #0b6cc4!important}
+.aquacad-ribbon-content{padding:3px 7px!important;background:#fff!important}
+.aquacad-ribbon-groups{min-height:94px!important;height:94px!important;gap:0!important;overflow-x:auto!important}
+.aquacad-ribbon-group{min-width:max-content!important;padding:3px 8px 2px!important;gap:3px!important;border-right:1px solid #cfd6df!important}
+.aquacad-ribbon-group>strong{font-size:9px!important;text-transform:none!important;letter-spacing:0!important;color:#66727f!important}
+.aquacad-ribbon-group>div.aquacad-tool-grid{display:grid!important;grid-auto-flow:column!important;grid-template-rows:repeat(2,40px)!important;gap:2px!important;align-content:start!important}
+.aquacad-tool-grid button{min-width:53px!important;min-height:38px!important;height:38px!important;padding:2px 4px!important;gap:1px!important;font-size:10px!important;color:#1c2530!important}
+.aquacad-tool-grid button i{font-size:18px!important;line-height:19px!important;color:#0b6cc4!important}
+.aquacad-document-tabs{height:28px;flex:0 0 28px;display:flex;align-items:end;gap:3px;padding:3px 8px 0;background:#f5f7fa;border-bottom:1px solid #cfd6df}
+.aquacad-document-tab,.aquacad-document-add{height:24px;padding:3px 12px;border:1px solid #cfd6df;border-bottom:0;border-radius:4px 4px 0 0;background:#e9edf2;color:#66727f;font-size:11px}
+.aquacad-document-tab.active{background:#1e2630;color:#f1f5f9;border-color:#1e2630}
+.aquacad-document-tab span{margin-left:12px;color:#aeb8c3}
+.aquacad-document-add{width:30px;padding:2px;background:#fff}
+/* Existing tool panels are retained below the new CAD workspace. */
+.aquacad-shell>.panel:has(.aquacad-drawing-stage){order:0!important;flex:1 1 auto!important;min-height:0!important;height:auto!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;overflow:hidden!important;background:#1e2630!important}
+.aquacad-shell>.panel:has(.aquacad-drawing-stage)>div[style],.aquacad-shell>.panel:has(.aquacad-drawing-stage)>p{display:none!important}
+.aquacad-shell>.panel:has(.aquacad-drawing-stage) .aquacad-dock{width:205px!important;min-width:205px!important;flex:0 0 205px!important;max-height:none!important;overflow:auto!important}
+.aquacad-drawing-stage{min-height:0!important;height:100%!important;flex:1 1 auto!important;background:#1e2630!important}
+.aquacad-drawing-stage>svg{height:100%!important;min-height:0!important;background:#1e2630!important;border:0!important;border-radius:0!important}
+.aquacad-right-dock{width:180px!important;min-width:180px!important;flex-basis:180px!important}
+.aquacad-commandbar{order:1!important;flex:0 0 auto!important;display:flex!important;flex-direction:column!important;padding:0!important;background:#f5f7fa!important;color:#1c2530!important;border-top:1px solid #cfd6df!important}
+.aquacad-status-controls{min-height:29px;padding:3px 8px!important;gap:4px!important;background:#f5f7fa!important;border-bottom:1px solid #cfd6df!important}
+.aquacad-status-controls button{padding:3px 8px!important;font-size:10px!important}
+.aquacad-command-history{height:34px;min-height:34px;padding:4px 10px!important;background:#f5f7fa!important;color:#66727f!important;font-size:11px!important;border-bottom:1px solid #cfd6df!important}
+.aquacad-command-input{min-height:30px!important;padding:4px 10px!important;background:#fff!important;color:#0b6cc4!important}
+.aquacad-command-input input{font-size:12px!important;color:#1c2530!important}
+.aquacad-fullscreen{height:100dvh!important;min-height:100dvh!important}
+@media(max-width:760px){
+ .aquacad-shell{height:78vh;min-height:560px}
+ .aquacad-shell>.panel:has(.aquacad-drawing-stage) .aquacad-dock{width:140px!important;min-width:140px!important;flex-basis:140px!important}
+ .aquacad-right-dock{display:none!important}
+ .aquacad-ribbon-groups{min-height:86px!important;height:86px!important}
+ .aquacad-ribbon-group{padding-left:5px!important;padding-right:5px!important}
+ .aquacad-tool-grid button{min-width:46px!important}
+}
+@media(max-width:520px){
+ .aquacad-shell{height:78vh;min-height:520px}
+ .aquacad-shell>.panel:has(.aquacad-drawing-stage) .aquacad-left-dock{display:none!important}
+ .aquacad-titlelockup small{display:none!important}
+ .aquacad-quick-access button{padding:2px 4px!important;font-size:9px!important}
+ .aquacad-ribbon-tabs button{padding:5px 9px!important}
+}
+
+/* AquaCAD ribbon-owned tool panels: specialist CAD controls stay inside the active ribbon tab. */
+.aquacad-ribbon-extra{display:grid;gap:8px;max-height:min(42vh,420px);overflow:auto;padding:7px 3px;border-top:1px solid #e1e6eb}
+.aquacad-ribbon-extra>.panel{display:grid;gap:9px;margin:0!important;padding:12px!important;border:1px solid #cfd6df!important;border-radius:4px!important;background:#fff!important;color:#1c2530!important;box-shadow:none!important}
+.aquacad-ribbon-extra>.panel h3{margin:4px 0!important;color:#1c2530!important}
+.aquacad-ribbon-extra label{min-width:0}
+.aquacad-ribbon-extra input,.aquacad-ribbon-extra select,.aquacad-ribbon-extra textarea{max-width:100%;box-sizing:border-box}
+@media(max-width:760px){.aquacad-ribbon-extra{max-height:36vh;padding:5px 2px}.aquacad-ribbon-extra>.panel{padding:9px!important}.aquacad-ribbon-extra>.panel>div{min-width:0}}
+/* Expanded ribbon panels must not clip the drawing stage or command bar below them. */
+.aquacad-shell:not(.aquacad-fullscreen){height:auto!important;min-height:620px!important;overflow:visible!important}
+
+
+/* Rayan AquaTech public consultancy landing page */
+.ra-site{--ra-ink:#102f48;--ra-muted:#617b8c;--ra-blue:#167bb5;--ra-blue-deep:#0b426d;--ra-sky:#eaf6fc;--ra-line:#dceaf1;--ra-paper:#fff;--ra-soft:#f5fafc;--ra-shadow:0 22px 65px rgba(12,54,82,.10);font-family:'Manrope',sans-serif;color:var(--ra-ink);background:var(--ra-paper);min-height:100vh;overflow:hidden}
+.ra-site *{box-sizing:border-box}
+.ra-site a{color:inherit;text-decoration:none}
+.ra-site button,.ra-site input,.ra-site textarea,.ra-site select{font:inherit}
+.ra-header{height:86px;max-width:1320px;margin:auto;padding:0 34px;display:flex;align-items:center;justify-content:space-between;gap:28px;border-bottom:1px solid rgba(15,63,94,.08);position:relative;z-index:10;background:var(--ra-paper)}
+.ra-brand{display:flex;align-items:center;gap:11px;flex-shrink:0}.ra-brand>span{display:grid;gap:3px}.ra-brand strong{font-size:16px;letter-spacing:-.55px;font-weight:800;color:var(--ra-ink)}.ra-brand small{font-size:9px;letter-spacing:2px;font-weight:700;color:var(--ra-blue)}
+.ra-nav{display:flex;align-items:center;gap:34px;margin-left:auto;margin-right:22px}.ra-nav a{font-size:12px;font-weight:700;color:#536f81;transition:color .2s}.ra-nav a:hover{color:var(--ra-blue)}
+.ra-header-actions{display:flex;align-items:center;gap:13px}.ra-theme-toggle,.ra-menu-toggle{width:38px;height:38px;border-radius:50%;border:1px solid var(--ra-line);background:var(--ra-paper);color:var(--ra-ink);display:grid;place-items:center}.ra-header-cta{display:inline-flex;align-items:center;gap:9px;padding:12px 16px;border-radius:8px;background:var(--ra-blue-deep);color:white!important;font-size:11px;font-weight:800;transition:transform .2s,background .2s}.ra-header-cta:hover{transform:translateY(-2px);background:var(--ra-blue)}.ra-menu-toggle{display:none}
+.ra-hero{max-width:1320px;margin:auto;padding:80px 54px 72px;display:grid;grid-template-columns:1.02fr .98fr;align-items:center;gap:30px;min-height:620px}.ra-hero-copy{position:relative;z-index:1}.ra-eyebrow{display:inline-flex;align-items:center;gap:9px;color:var(--ra-blue);font-size:9px;letter-spacing:1.8px;font-weight:800}.ra-eyebrow>span{width:7px;height:7px;border-radius:50%;background:#35a8cf;box-shadow:0 0 0 4px #e4f4fb}.ra-hero h1{font-family:'Newsreader',serif;font-weight:500;font-size:clamp(46px,5.2vw,70px);line-height:1.04;letter-spacing:-1.8px;margin:23px 0 18px;max-width:670px;color:var(--ra-ink)}.ra-hero h1 em{font-style:italic;color:var(--ra-blue)}.ra-hero-copy>p{font-size:14px;line-height:1.9;color:var(--ra-muted);max-width:540px;margin:0}.ra-hero-buttons{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:29px}.ra-button{display:inline-flex;align-items:center;justify-content:center;gap:10px;border:1px solid transparent;border-radius:8px;padding:14px 18px;font-size:11px;font-weight:800;transition:transform .2s,box-shadow .2s,background .2s;cursor:pointer}.ra-button:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(12,70,106,.13)}.ra-button-primary{background:var(--ra-blue-deep);color:white!important}.ra-button-primary:hover{background:var(--ra-blue)}.ra-button-outline{background:var(--ra-paper);border-color:#cbdde7;color:var(--ra-ink)}.ra-tagline{display:flex;align-items:center;gap:11px;margin-top:35px;font-size:9px;letter-spacing:1.6px;font-weight:800;color:#668396}.ra-tagline i{width:4px;height:4px;border-radius:50%;background:#56a8cb}.ra-hero-foot{display:flex;gap:23px;flex-wrap:wrap;margin-top:38px;color:#688295;font-size:10px;font-weight:700}.ra-hero-foot span{display:flex;align-items:center;gap:7px}.ra-hero-foot svg{color:var(--ra-blue)}
+.ra-hero-art{height:450px;position:relative;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 53%,#e8f7fd 0%,#f3fafd 48%,rgba(255,255,255,0) 75%);border-radius:45% 45% 42% 42%}.ra-orbit{position:absolute;border:1px solid rgba(22,123,181,.16);border-radius:50%;width:430px;height:430px}.ra-orbit-two{width:350px;height:350px;border-style:dashed;border-color:rgba(22,123,181,.2)}.ra-network-art{width:100%;max-width:580px;position:relative;z-index:1;filter:drop-shadow(0 14px 15px rgba(16,78,112,.08))}.ra-art-label{position:absolute;z-index:2;font-size:8px;letter-spacing:1.3px;font-weight:800;color:#537b91}.ra-label-top{top:34px;left:44px;display:flex;align-items:center;gap:8px}.ra-live-dot,.ra-pulse{width:7px;height:7px;border-radius:50%;background:#27ae88;box-shadow:0 0 0 4px rgba(39,174,136,.12)}.ra-label-bottom{bottom:40px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;white-space:nowrap}.ra-label-bottom b{color:var(--ra-blue);font-family:'DM Mono',monospace;font-weight:500}.ra-float-card{position:absolute;z-index:3;right:-4px;bottom:78px;display:flex;align-items:center;gap:11px;padding:13px 16px;background:white;border:1px solid #dcecf4;border-radius:11px;box-shadow:0 15px 35px rgba(13,65,95,.12)}.ra-float-icon{width:36px;height:36px;border-radius:9px;display:grid;place-items:center;color:var(--ra-blue);background:#e9f6fc}.ra-float-card>span:last-child{display:grid;gap:4px}.ra-float-card small{font-size:8px;letter-spacing:1.2px;color:#7d97a6;font-weight:800}.ra-float-card strong{font-size:10px;color:var(--ra-ink)}
+.ra-platform{background:var(--ra-soft);padding:83px max(34px,calc((100vw - 1240px)/2)) 78px;border-top:1px solid #edf3f6;border-bottom:1px solid #e8f0f4}.ra-section-intro{text-align:center;max-width:690px;margin:0 auto 38px}.ra-section-intro h2,.ra-contact-copy h2{font-family:'Newsreader',serif;font-size:clamp(34px,4vw,48px);font-weight:500;line-height:1.08;letter-spacing:-.8px;color:var(--ra-ink);margin:13px 0 12px}.ra-section-intro p{font-size:12px;line-height:1.8;color:var(--ra-muted);margin:0}
+.ra-workspace{max-width:1120px;margin:auto;background:white;border:1px solid #d8e8f0;border-radius:15px;overflow:hidden;box-shadow:var(--ra-shadow)}.ra-workspace-top{height:43px;padding:0 17px;display:flex;align-items:center;gap:14px;background:#0d304a;color:#b8d7e7;font:8px 'DM Mono',monospace;letter-spacing:1.1px}.ra-window-dots{display:flex;gap:5px}.ra-window-dots i{width:7px;height:7px;border-radius:50%;background:#7897a8}.ra-window-dots i:first-child{background:#f2a18e}.ra-window-dots i:nth-child(2){background:#edc978}.ra-window-dots i:nth-child(3){background:#75c5a8}.ra-workspace-status{margin-left:auto;color:#a4e3ca;display:flex;align-items:center;gap:7px}.ra-workspace-status b{width:6px;height:6px;border-radius:50%;background:#50c99a}.ra-workspace-body{display:grid;grid-template-columns:190px 1fr;min-height:325px}.ra-workspace-side{padding:23px 14px;border-right:1px solid #e7eff3;display:flex;flex-direction:column;gap:16px;color:#6a8290;font-size:9px}.ra-workspace-side>strong{font:8px 'DM Mono',monospace;letter-spacing:1.2px;color:#9aadb8;margin-bottom:2px}.ra-workspace-side>span{display:flex;align-items:center;gap:8px}.ra-workspace-side>span svg{color:#4d9fc5}.ra-workspace-side .ra-side-active{background:#eaf6fb;color:#145a82;padding:9px;border-radius:6px;font-weight:800;margin:0 -5px}.ra-side-legend{display:grid;grid-template-columns:10px auto;align-items:center;gap:8px;margin-top:auto;padding-top:15px;border-top:1px solid #eaf0f3;color:#8298a4;font-size:8px}.ra-side-legend strong{grid-column:1/-1;font:8px 'DM Mono',monospace;letter-spacing:1px;margin-bottom:3px}.ra-side-legend i{width:8px;height:8px;border-radius:3px;background:#4b9bc1}.ra-side-legend i:nth-of-type(2){background:#6bbba5}.ra-side-legend i:nth-of-type(3){background:#e2b45c}.ra-model-area{padding:20px 22px 13px;min-width:0}.ra-model-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}.ra-model-heading>span:first-child{display:grid;gap:4px}.ra-model-heading small,.ra-metric small,.ra-control-title small,.ra-compliance small{font:8px 'DM Mono',monospace;letter-spacing:1px;color:#92a6b1}.ra-model-heading strong{font-size:12px;color:#23485f}.ra-model-units{font:8px 'DM Mono',monospace;color:#8ba0ac;letter-spacing:.7px}.ra-model-svg{display:block;width:100%;height:auto;max-height:260px;margin-top:12px;border:1px solid #edf2f5;border-radius:7px}.ra-model-legend{display:flex;align-items:center;gap:17px;margin-top:10px;font-size:8px;color:#7d929f}.ra-model-legend span{display:flex;align-items:center;gap:6px}.ra-model-legend i{display:inline-block;width:12px;height:3px;border-radius:2px;background:#1685b9}.ra-model-legend .ra-legend-node{width:8px;height:8px;border-radius:50%;border:2px solid #0b5c8b;background:white}.ra-model-legend .ra-legend-tank{width:9px;height:9px;border:1px solid #0b5c8b;background:#d9f1ff;border-radius:2px}.ra-model-legend small{margin-left:auto;font-size:8px;color:#9aabb5}
+.ra-analysis{display:grid;grid-template-columns:1.45fr 1fr 1fr 1fr;gap:18px;padding:17px 21px;border-top:1px solid #e8f0f4;background:#fbfdfe;align-items:center}.ra-demand-control{min-width:0}.ra-control-title{display:flex;align-items:center;justify-content:space-between;gap:10px}.ra-control-title>span{display:grid;gap:4px}.ra-control-title strong{font-size:11px;color:#24485d}.ra-control-title>b{font:700 15px 'DM Mono',monospace;color:#0e669a}.ra-demand-control input{width:100%;margin:15px 0 4px;accent-color:#147db5;cursor:pointer}.ra-range-labels{display:flex;justify-content:space-between;color:#8ea2ad;font-size:8px}.ra-metric{border-left:1px solid #e4edf1;padding-left:16px;display:grid;gap:6px}.ra-metric strong{font:600 22px 'DM Mono',monospace;color:#164c6c}.ra-metric strong em{font-size:10px;font-style:normal;color:#7f99a7}.ra-metric>span{font-size:8px;font-weight:700}.ra-metric-good{color:#26886b}.ra-metric-warn{color:#bd8130}.ra-compliance{display:flex;align-items:center;gap:9px;border-left:1px solid #e4edf1;padding-left:15px}.ra-compliance>span:last-child{display:grid;gap:6px}.ra-compliance strong{font-size:10px;color:#2b596e}.ra-compliance-icon{width:34px;height:34px;display:grid;place-items:center;border-radius:9px}.ra-compliance-icon.ok{background:#e5f6ef;color:#208b68}.ra-compliance-icon.warn{background:#fff4df;color:#bd8130}.ra-preview-note{font-size:8px;color:#8da1ac;margin:0;padding:0 21px 14px;background:#fbfdfe;line-height:1.6}
+.ra-platform-points{max-width:1120px;margin:28px auto 0;display:grid;grid-template-columns:repeat(3,1fr);gap:15px}.ra-platform-points article{display:flex;align-items:flex-start;gap:12px;padding:17px 15px;background:white;border:1px solid #e2edf2;border-radius:10px}.ra-platform-points article>span{width:36px;height:36px;display:grid;place-items:center;flex-shrink:0;border-radius:9px;background:#eaf6fb;color:#167bb5}.ra-platform-points strong{font-size:11px;color:#24485d}.ra-platform-points p{font-size:9px;color:#8298a4;line-height:1.6;margin:5px 0 0}.ra-tool-access{max-width:1120px;margin:35px auto 0;padding:24px 28px;border-radius:12px;background:#0d304a;color:white;display:flex;justify-content:space-between;align-items:center;gap:20px}.ra-tool-access h3{font:500 25px 'Newsreader',serif;margin:7px 0 4px}.ra-tool-access p{font-size:10px;color:#b3cad7;margin:0}.ra-tool-access .ra-eyebrow{color:#8ec9e5}
+.ra-services{max-width:1240px;margin:auto;padding:86px 34px 92px}.ra-services-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.ra-service-card{position:relative;padding:23px 22px 20px;border:1px solid #e1ebf0;border-radius:12px;background:white;min-height:220px;transition:transform .2s,border-color .2s,box-shadow .2s}.ra-service-card:hover{transform:translateY(-4px);border-color:#b6d7e7;box-shadow:0 15px 35px rgba(15,69,100,.08)}.ra-service-icon{width:43px;height:43px;border-radius:10px;background:#eaf6fb;color:#147bb3;display:grid;place-items:center}.ra-service-card>small{position:absolute;right:22px;top:27px;font:10px 'DM Mono',monospace;color:#a6bbc7}.ra-service-card h3{font:600 18px 'Newsreader',serif;color:#153c55;margin:19px 0 8px}.ra-service-card p{font-size:10px;line-height:1.75;color:#718a99;margin:0;max-width:300px}.ra-service-card>a{display:inline-flex;align-items:center;gap:6px;margin-top:17px;font-size:9px;font-weight:800;color:#147bb3}
+.ra-contact{background:#eff7fb;border-top:1px solid #e0edf3;padding:82px max(34px,calc((100vw - 1160px)/2));display:grid;grid-template-columns:.9fr 1.1fr;gap:75px;align-items:start}.ra-contact-copy h2{font-size:clamp(38px,4vw,52px);max-width:470px;margin-top:16px}.ra-contact-copy>p{font-size:12px;line-height:1.9;color:#6d8594;max-width:430px}.ra-direct-links{display:grid;gap:10px;margin-top:30px;max-width:410px}.ra-direct-links>a{display:flex;align-items:center;gap:13px;padding:13px 15px;border:1px solid #d9e8ef;border-radius:9px;background:white}.ra-direct-links>a>span{width:36px;height:36px;display:grid;place-items:center;border-radius:9px;background:#eaf6fb;color:#167bb5}.ra-direct-links>a>div{display:grid;gap:4px;flex:1}.ra-direct-links small{font:8px 'DM Mono',monospace;letter-spacing:1px;color:#8ba1ae}.ra-direct-links strong{font-size:11px;color:#244b63}.ra-direct-links>a>svg{color:#7b9bad}.ra-contact-form{padding:26px 27px;border:1px solid #dceaf1;border-radius:13px;background:white;box-shadow:0 16px 45px rgba(20,73,101,.06);display:grid;gap:14px}.ra-form-heading{display:grid;gap:5px;margin-bottom:3px}.ra-form-heading strong{font:500 25px 'Newsreader',serif;color:#153c55}.ra-form-heading span{font-size:9px;color:#849aa6}.ra-contact-form label,.ra-login-card label{display:grid;gap:7px;font-size:9px;font-weight:800;color:#526f80}.ra-contact-form input,.ra-contact-form textarea,.ra-contact-form select,.ra-login-card input{width:100%;padding:11px 12px;border:1px solid #dce8ee;border-radius:7px;background:#fbfdfe;color:#183e55;font-size:10px;outline:none;resize:vertical}.ra-contact-form input:focus,.ra-contact-form textarea:focus,.ra-contact-form select:focus,.ra-login-card input:focus{border-color:#64afd1;box-shadow:0 0 0 3px rgba(22,123,181,.1)}.ra-send-row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.ra-send-choice{display:flex;gap:5px}.ra-send-choice button{display:flex;align-items:center;gap:5px;padding:8px 9px;border:1px solid #dce8ee;border-radius:6px;background:white;color:#6c8594;font-size:9px;font-weight:700}.ra-send-choice button.selected{border-color:#8fc6df;background:#edf8fd;color:#126b9d}.ra-form-note{font-size:8px;color:#91a3ad}
+.ra-footer{max-width:1240px;margin:auto;padding:26px 34px;display:flex;align-items:center;justify-content:space-between;gap:20px}.ra-footer>span{font-size:9px;color:#8298a5}.ra-footer .ra-brand strong{font-size:13px}.ra-footer .ra-brand small{font-size:8px}
+.ra-whatsapp-float{position:fixed;z-index:30;right:22px;bottom:22px;width:54px;height:54px;border-radius:50%;display:grid;place-items:center;background:#1eae70;color:white!important;box-shadow:0 8px 24px rgba(15,117,75,.28);transition:transform .2s}.ra-whatsapp-float:hover{transform:translateY(-4px) scale(1.03)}
+.ra-login-overlay{display:none;position:fixed;z-index:50;inset:0;background:rgba(5,26,42,.7);backdrop-filter:blur(8px);padding:20px;place-items:center;overflow-y:auto}.ra-login-overlay:target{display:grid}.ra-login-card{position:relative;width:min(100%,420px);padding:31px;background:white;border-radius:15px;box-shadow:0 25px 80px rgba(0,0,0,.25);display:grid;gap:13px}.ra-login-close{position:absolute;right:16px;top:16px;color:#8095a1}.ra-login-card>.ra-eyebrow{margin-top:5px}.ra-login-card h2{font:500 34px 'Newsreader',serif;color:#153c55;margin:0}.ra-login-card>p{font-size:10px;color:#7c929f;line-height:1.6;margin:0}.ra-login-card form{display:grid;gap:13px;margin-top:4px}.ra-login-submit{width:100%}.ra-login-switch{text-align:center;font-size:9px;color:#718a98}.ra-login-switch button{border:0;background:none;color:#147bb5;font-weight:800}.ra-login-divider{text-align:center;color:#9aabb5;font:8px 'DM Mono',monospace;letter-spacing:1px}.ra-login-security{display:flex;align-items:center;gap:7px;color:#729183;font-size:8px}.ra-login-security svg{color:#238b6c}.ra-login-notice,.ra-login-error{font-size:9px;padding:9px;border-radius:6px;background:#eaf7f0;color:#247b60}.ra-login-error{background:#fff0ed;color:#b04b3d}
+.ra-dark{--ra-ink:#e3f0f7;--ra-muted:#a5bbc8;--ra-blue:#6bbde4;--ra-blue-deep:#176b9c;--ra-sky:#16394f;--ra-line:#29495c;--ra-paper:#102c40;--ra-soft:#0c2638;--ra-shadow:0 22px 65px rgba(0,0,0,.25);color:#e3f0f7}.ra-dark .ra-header{border-color:#29495c}.ra-dark .ra-nav a,.ra-dark .ra-hero-foot,.ra-dark .ra-tagline{color:#a6bfce}.ra-dark .ra-hero-art{background:radial-gradient(ellipse at 50% 53%,#1b4962 0%,#14374d 48%,rgba(16,44,64,0) 75%)}.ra-dark .ra-orbit{border-color:rgba(107,189,228,.2)}.ra-dark .ra-float-card,.ra-dark .ra-service-card,.ra-dark .ra-platform-points article,.ra-dark .ra-contact-form,.ra-dark .ra-direct-links>a{background:#173b52;border-color:#31546a}.ra-dark .ra-float-card strong,.ra-dark .ra-service-card h3,.ra-dark .ra-platform-points strong,.ra-dark .ra-direct-links strong,.ra-dark .ra-form-heading strong{color:#e0f0f7}.ra-dark .ra-float-card small,.ra-dark .ra-service-card p,.ra-dark .ra-platform-points p,.ra-dark .ra-direct-links small,.ra-dark .ra-form-heading span{color:#a5bdca}.ra-dark .ra-platform,.ra-dark .ra-contact{background:#0c2638;border-color:#29495c}.ra-dark .ra-workspace{background:#173b52;border-color:#31546a}.ra-dark .ra-workspace-side,.ra-dark .ra-model-svg{background:#f9fcfd}.ra-dark .ra-workspace-side{color:#6a8290}.ra-dark .ra-analysis,.ra-dark .ra-preview-note{background:#12334a}.ra-dark .ra-model-heading strong,.ra-dark .ra-control-title strong,.ra-dark .ra-compliance strong{color:#e0f0f7}.ra-dark .ra-metric strong{color:#9bd8f3}.ra-dark .ra-tool-access{background:#061d2e}.ra-dark .ra-contact-copy>p{color:#a5bdca}.ra-dark .ra-contact-form input,.ra-dark .ra-contact-form textarea,.ra-dark .ra-contact-form select{background:#102f45;color:#e3f0f7;border-color:#36576b}.ra-dark .ra-send-choice button{background:#102f45;color:#bed2dd;border-color:#36576b}.ra-dark .ra-send-choice button.selected{background:#174b68;color:#b7e7fb}.ra-dark .ra-button-outline,.ra-dark .ra-theme-toggle{background:#173b52;color:#e3f0f7;border-color:#36576b}.ra-dark .ra-footer>span{color:#a5bdca}.ra-dark .ra-login-card{background:#173b52}.ra-dark .ra-login-card h2{color:#e3f0f7}.ra-dark .ra-login-card>p,.ra-dark .ra-login-switch{color:#a5bdca}.ra-dark .ra-login-card input{background:#102f45;color:#e3f0f7;border-color:#36576b}
+@media(max-width:1000px){.ra-hero{padding:65px 34px;grid-template-columns:1fr 1fr;gap:5px}.ra-hero h1{font-size:clamp(42px,5.5vw,58px)}.ra-hero-art{height:380px}.ra-orbit{width:340px;height:340px}.ra-orbit-two{width:285px;height:285px}.ra-analysis{grid-template-columns:1.3fr 1fr 1fr}.ra-compliance{grid-column:2/-1;border-left:0;padding-left:0}.ra-contact{gap:35px}}
+@media(max-width:720px){.ra-header{height:72px;padding:0 18px}.ra-brand strong{font-size:14px}.ra-brand small{font-size:8px}.ra-brand svg{width:40px;height:40px}.ra-nav{display:none;position:absolute;top:71px;left:0;right:0;margin:0;padding:18px;background:var(--ra-paper);border-bottom:1px solid var(--ra-line);box-shadow:0 12px 20px rgba(10,45,67,.08);flex-direction:column;align-items:stretch;gap:0}.ra-nav-open{display:flex}.ra-nav a{padding:13px 5px;border-bottom:1px solid var(--ra-line)}.ra-header-cta{display:none}.ra-menu-toggle{display:grid}.ra-theme-toggle,.ra-menu-toggle{width:35px;height:35px}.ra-hero{padding:54px 21px 40px;display:flex;flex-direction:column;align-items:stretch;gap:22px;min-height:unset}.ra-hero h1{font-size:clamp(42px,11vw,56px);letter-spacing:-1.3px;margin:18px 0 13px}.ra-hero-copy>p{font-size:12px}.ra-hero-buttons{gap:9px;margin-top:23px}.ra-button{padding:13px 14px;font-size:10px}.ra-tagline{font-size:8px;gap:8px;margin-top:25px}.ra-hero-foot{margin-top:23px;gap:12px}.ra-hero-art{height:300px;margin:0 -8px}.ra-network-art{max-width:430px}.ra-orbit{width:290px;height:290px}.ra-orbit-two{width:235px;height:235px}.ra-label-top{top:10px;left:15px}.ra-label-bottom{bottom:13px;font-size:7px}.ra-float-card{right:0;bottom:43px;padding:9px 11px}.ra-float-card strong{font-size:9px}.ra-platform{padding:60px 16px}.ra-section-intro{margin-bottom:25px}.ra-section-intro h2,.ra-contact-copy h2{font-size:36px}.ra-section-intro p{font-size:11px}.ra-workspace-body{grid-template-columns:1fr}.ra-workspace-side{display:none}.ra-model-area{padding:15px 11px 10px}.ra-model-heading strong{font-size:10px}.ra-model-units{font-size:7px}.ra-model-svg{min-height:170px}.ra-model-legend{gap:9px;flex-wrap:wrap}.ra-model-legend small{width:100%;margin-left:0}.ra-analysis{grid-template-columns:1fr 1fr;gap:15px;padding:15px 13px}.ra-demand-control{grid-column:1/-1}.ra-metric{padding-left:10px}.ra-compliance{grid-column:auto;border-left:1px solid #e4edf1;padding-left:10px}.ra-preview-note{padding:0 13px 13px}.ra-platform-points{grid-template-columns:1fr;gap:9px;margin-top:17px}.ra-platform-points article{padding:13px}.ra-tool-access{margin-top:20px;padding:20px;align-items:flex-start;flex-direction:column}.ra-tool-access h3{font-size:23px}.ra-services{padding:60px 18px}.ra-services-grid{grid-template-columns:1fr;gap:10px}.ra-service-card{min-height:unset;padding:20px}.ra-service-card h3{margin-top:14px}.ra-contact{padding:60px 18px;grid-template-columns:1fr;gap:28px}.ra-contact-copy h2{font-size:39px}.ra-contact-form{padding:20px 16px}.ra-footer{padding:22px 18px;flex-direction:column;align-items:flex-start;gap:13px}.ra-footer>span{font-size:8px}.ra-whatsapp-float{right:16px;bottom:16px;width:49px;height:49px}.ra-login-card{padding:25px 20px}}
+@media(prefers-reduced-motion:reduce){.ra-site *{scroll-behavior:auto!important;transition:none!important}}
+
+/* Searchable tool registry adapted from the uploaded AquaCAD workspace shell. */
+.aquacad-command-search{position:relative;min-width:0;z-index:25}
+.aquacad-command-suggestions{position:absolute;right:0;bottom:calc(100% + 5px);width:min(440px,calc(100vw - 24px));max-height:min(55vh,360px);overflow:auto;background:#fff;color:#1c2530;border:1px solid #cbd5df;border-radius:8px;box-shadow:0 12px 32px rgba(18,35,50,.22);padding:5px;display:grid;gap:2px}
+.aquacad-command-suggestions button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:8px 10px;border:0;border-radius:5px;background:transparent;color:#1c2530;text-align:left;cursor:pointer}
+.aquacad-command-suggestions button:hover,.aquacad-command-suggestions button:focus-visible{background:#edf4f8;outline:2px solid #2877a7;outline-offset:-2px}
+.aquacad-command-suggestions button>span{display:grid;gap:2px;min-width:0}
+.aquacad-command-suggestions button strong{font-size:12px;font-weight:650}
+.aquacad-command-suggestions button small{font-size:10px;color:#66727f}
+.aquacad-command-suggestions button kbd{flex:none;border:1px solid #d5dde5;border-radius:4px;padding:2px 5px;color:#536273;font-size:10px}
+@media(max-width:620px){.aquacad-command-suggestions{left:0;right:auto;width:calc(100vw - 24px);max-height:45vh}}
+
+
+/* Mobile min-content containment: keep CAD's drawing surface inside the app viewport. */
+@media(max-width:760px){
+  html,body,#root,.app-shell,.main-area,.page-content,.module-layout,.active-project-strip,.aquacad-shell{
+    min-width:0!important;
+    max-width:100%!important;
+    width:100%!important;
+    box-sizing:border-box!important;
+  }
+  .main-area,.page-content,.module-layout,.aquacad-shell{overflow-x:clip}
+  .page-intro,.active-project-strip{flex-wrap:wrap}
+  .aquacad-shell>.panel:has(.aquacad-drawing-stage){min-width:0!important;width:100%!important;max-width:100%!important}
+  .aquacad-drawing-stage{min-width:0!important;width:100%!important;max-width:100%!important}
+  .aquacad-drawing-stage>svg{width:100%!important;max-width:100%!important}
+}
+
+
+/* AquaCAD workspace shell parity pass — based on the supplied Workspace Shell.html. */
+.aquacad-shell{
+  --aq-shell-bg:#e9edf1;--aq-shell-panel:#f7f9fb;--aq-shell-line:#cbd3dc;
+  --aq-shell-ink:#263544;--aq-shell-muted:#657586;--aq-shell-accent:#1677a8;
+  display:flex;flex-direction:column;gap:0;min-width:0;overflow:hidden;
+  background:var(--aq-shell-bg);border:1px solid var(--aq-shell-line);
+  border-radius:8px;color:var(--aq-shell-ink);
+}
+.aquacad-titlebar{
+  min-height:48px;padding:6px 12px;display:flex;align-items:center;gap:12px;
+  background:var(--aq-shell-panel);border-bottom:1px solid var(--aq-shell-line);
+}
+.aquacad-titlelockup{gap:9px;min-width:155px}
+.aquacad-mark{width:29px;height:29px;border-radius:6px;background:#123b55;color:#fff;font-weight:800}
+.aquacad-titlelockup strong{font-size:14px;letter-spacing:.01em;color:#1b3447}
+.aquacad-titlelockup small{font-size:9px;color:var(--aq-shell-muted)}
+.aquacad-quick-access{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.aquacad-quick-access button,.aquacad-title-actions button{
+  min-height:28px;padding:4px 9px;border:1px solid transparent;border-radius:5px;
+  background:transparent;color:#425465;font-size:11px;font-weight:600;
+}
+.aquacad-quick-access button:hover,.aquacad-title-actions button:hover{
+  border-color:#c5d3dd;background:#eaf1f5;color:#123f5a;
+}
+.aquacad-title-actions{margin-left:auto;display:flex;align-items:center;gap:8px}
+.aquacad-project-label{font:700 9px ui-monospace,monospace;letter-spacing:1px;color:#718292}
+.aquacad-window-button{border:1px solid var(--aq-shell-line)!important;background:#fff!important}
+.aquacad-ribbon{background:#f3f6f8;border-bottom:1px solid var(--aq-shell-line)}
+.aquacad-ribbon-tabs{
+  min-height:34px;padding:0 8px;display:flex;align-items:stretch;gap:2px;
+  background:#e6ebef;border-bottom:1px solid #cbd3dc;overflow-x:auto;white-space:nowrap;
+}
+.aquacad-ribbon-tabs button{
+  flex:none;padding:7px 12px;border:0;border-radius:5px 5px 0 0;
+  background:transparent;color:#586a79;font-size:11px;font-weight:650;
+}
+.aquacad-ribbon-tabs button.active{
+  background:#f8fafb;color:#145b80;box-shadow:inset 0 2px #1684b5;
+}
+.aquacad-ribbon-content{padding:7px 9px;background:#f7f9fa}
+.aquacad-ribbon-groups{display:flex;align-items:stretch;gap:0;overflow-x:auto;min-height:90px}
+.aquacad-ribbon-group{
+  flex:none;min-width:max-content;padding:4px 11px 7px;border-right:1px solid #d8e0e6;
+  background:transparent;
+}
+.aquacad-ribbon-group>strong{
+  display:block;margin:0 0 5px;color:#7a8995;font-size:9px;font-weight:700;
+  letter-spacing:.07em;text-transform:uppercase;
+}
+.aquacad-tool-grid{gap:4px 5px}
+.aquacad-tool-grid button{
+  min-height:46px;min-width:54px;padding:4px 6px;border:1px solid transparent;
+  border-radius:5px;background:transparent;color:#354a5b;font-size:10px;
+}
+.aquacad-tool-grid button:hover{border-color:#c7d7e1;background:#eaf2f6}
+.aquacad-tool-grid button.selected{border-color:#91bfd4;background:#e0f0f7;color:#07577d}
+.aquacad-tool-grid button i{font-size:17px;font-style:normal}
+.aquacad-tool-grid button span{font-size:9px}
+.aquacad-drawing-stage{background:#202a32;min-width:0}
+.aquacad-dock{background:#f6f8fa;border-color:#cbd3dc;color:#33495a}
+.aquacad-dock-heading{color:#6a7c8a;letter-spacing:.07em}
+.aquacad-dock button{color:#415667}
+.aquacad-dock button.active,.aquacad-layer-list button.active{background:#e5f1f6;color:#075b83}
+.aquacad-commandbar{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,auto);
+  gap:0;background:#f5f7f9;border-top:1px solid #cbd3dc;
+}
+.aquacad-status-controls{
+  grid-column:1/-1;display:flex;align-items:center;gap:4px;flex-wrap:nowrap;
+  min-width:0;padding:5px 8px;border-bottom:1px solid #d5dde4;overflow-x:auto;
+}
+.aquacad-status-label{font:700 9px ui-monospace,monospace;color:#8493a0;letter-spacing:.08em}
+.aquacad-status-controls button{
+  padding:4px 7px;border:1px solid transparent;border-radius:4px;background:transparent;
+  color:#617282;font:600 9px ui-monospace,monospace;white-space:nowrap;
+}
+.aquacad-status-controls button.is-on{background:#dceef5;border-color:#a7cbdc;color:#075b83}
+.aquacad-command-history{
+  grid-column:1;padding:6px 10px;min-height:30px;background:#f8fafb;
+  color:#647586;font:11px ui-monospace,monospace;
+}
+.aquacad-command-search{grid-column:2;grid-row:2;align-self:stretch;min-width:240px;padding:4px 8px;background:#f8fafb}
+.aquacad-command-input{
+  min-height:30px;border:1px solid #bfcbd5;border-radius:5px;background:#fff;
+  box-shadow:inset 0 1px 2px #1a33400d;
+}
+.aquacad-command-input>span{color:#1677a8}
+.aquacad-command-input input{color:#233746;font:11px ui-monospace,monospace}
+.aquacad-command-input input::placeholder{color:#8997a3}
+@media(max-width:760px){
+  .aquacad-titlebar{flex-wrap:wrap;gap:6px;padding:7px}
+  .aquacad-titlelockup{min-width:0;flex:1}
+  .aquacad-title-actions{margin-left:0}
+  .aquacad-quick-access{order:3;width:100%;overflow-x:auto;flex-wrap:nowrap}
+  .aquacad-ribbon-content{padding:5px}
+  .aquacad-ribbon-groups{min-height:78px}
+  .aquacad-ribbon-group{padding:3px 7px 5px}
+  .aquacad-commandbar{display:flex;flex-direction:column}
+  .aquacad-status-controls{order:1}
+  .aquacad-command-history{order:2}
+  .aquacad-command-search{order:3;width:100%;min-width:0;padding:5px 7px}
+}
+
+
+.aquacad-shell-search{position:relative;display:flex;align-items:center;gap:7px;flex:1;max-width:420px;min-width:160px;height:30px;padding:0 8px;border:1px solid #c6d1da;border-radius:6px;background:#fff;color:#7b8b98}
+.aquacad-shell-search:focus-within{border-color:#6daecb;box-shadow:0 0 0 2px #1684b51a}
+.aquacad-shell-search>span{font-size:16px}
+.aquacad-shell-search input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:#263b4c;font-size:11px}
+.aquacad-shell-search input::placeholder{color:#8997a3}
+.aquacad-shell-search>kbd{flex:none;padding:2px 5px;border:1px solid #d8e0e6;border-radius:4px;color:#7b8b98;font-size:9px}
+.aquacad-shell-search-results{position:absolute;z-index:40;top:calc(100% + 5px);left:0;right:0;max-height:55vh;overflow:auto;padding:4px;border:1px solid #cbd5df;border-radius:7px;background:#fff;box-shadow:0 12px 28px #142c3b2b}
+.aquacad-shell-search-results button{display:flex;justify-content:space-between;gap:12px;width:100%;padding:7px 9px;border:0;border-radius:4px;background:transparent;color:#2b4051;text-align:left;font-size:11px}
+.aquacad-shell-search-results button:hover,.aquacad-shell-search-results button:focus-visible{background:#eaf2f6;outline:1px solid #8abbd1}
+.aquacad-shell-search-results small{color:#718292;font-size:9px}
+@media(max-width:760px){.aquacad-shell-search{order:2;max-width:none;width:100%;flex-basis:100%}.aquacad-quick-access{order:3}}
+
+.aquacad-standalone-workspace{position:fixed;inset:0;z-index:1000;width:100vw;height:100dvh;min-height:0;background:var(--bg,#eef1f5);overflow:hidden}
+.aquacad-project-gate{height:100%;overflow:auto;background:#eef1f5;color:#18212d;font:14px/1.45 system-ui,sans-serif}.aquacad-project-gate>header{height:48px;display:flex;align-items:center;gap:14px;padding:0 18px;background:#fff;border-bottom:1px solid #d3d9e2}.aquacad-project-gate>header strong{font-size:16px}.aquacad-project-gate>header span{color:#566275}.aquacad-project-gate>section{max-width:720px;margin:8vh auto;padding:24px}.aquacad-project-gate h1{font-size:26px}.aquacad-project-gate section>button{width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;padding:14px;margin:10px 0;border:1px solid #d3d9e2;border-radius:8px;background:#fff;color:inherit}.aquacad-project-gate section>button span:first-child{display:grid;gap:4px}.aquacad-project-gate small{color:#566275}.aquacad-project-gate .aquacad-return-dashboard{width:auto;background:#18212d;color:#fff}
+
+
+/* Supplied Rayan aquaCAD workspace shell: native React-engine layout parity. */
+.aquacad-workspace-picker{display:flex;align-items:center;gap:6px;color:#566275;font-size:10px;font-weight:700;white-space:nowrap}
+.aquacad-workspace-picker select{max-width:170px;min-width:0;padding:5px 7px;border:1px solid #d3d9e2;border-radius:6px;background:#eef1f5;color:#18212d;font-size:11px}
+.aquacad-titlebar{background:#fff!important;border-bottom:1px solid #d3d9e2!important;gap:9px}
+.aquacad-title-actions{gap:7px}
+.aquacad-ribbon-tabs{background:#fff!important;border-bottom:1px solid #d3d9e2!important}
+.aquacad-ribbon-tabs button{font-weight:500}
+.aquacad-ribbon-content{background:#fff!important}
+.aquacad-ribbon-groups{min-height:96px}
+.aquacad-drawing-stage{border-radius:0!important}
+.aquacad-document-tabs{background:#eef1f5;border-bottom:1px solid #d3d9e2}
+.aquacad-commandbar{border-top:1px solid #d3d9e2}
+@media(max-width:760px){
+ .aquacad-workspace-picker{width:100%;justify-content:space-between}
+ .aquacad-workspace-picker select{flex:1;max-width:none}
+ .aquacad-title-actions{width:100%;flex-wrap:wrap}
+}
+
+
+/* Exact master-shell layout pass: one inspector, one drawing viewport, one command/status dock. */
+.aquacad-shell{
+  display:flex!important;flex-direction:column!important;gap:0!important;
+  width:100%;height:100dvh;min-height:0!important;max-height:100dvh;
+  overflow:hidden!important;border:0!important;border-radius:0!important;box-shadow:none!important;
+  background:#eef1f5!important;color:#18212d!important;
+}
+.aquacad-titlebar{
+  flex:0 0 auto;min-height:42px!important;padding:5px 10px!important;
+  display:flex;align-items:center;gap:10px;flex-wrap:nowrap;
+  background:#fff!important;color:#18212d!important;border-bottom:1px solid #d3d9e2!important;
+}
+.aquacad-titlelockup{flex:0 0 auto;min-width:145px}
+.aquacad-titlelockup small{color:#566275!important}
+.aquacad-mark{background:#0f766e!important}
+.aquacad-shell-search{flex:1 1 180px;max-width:340px;min-width:110px;background:#eef1f5!important;border:1px solid #d3d9e2!important;border-radius:6px!important}
+.aquacad-shell-search input{color:#18212d!important}
+.aquacad-quick-access{display:none!important}
+.aquacad-title-actions{flex:0 0 auto;gap:7px!important}
+.aquacad-project-label{color:#566275!important}
+.aquacad-window-button{background:#eef1f5!important;color:#18212d!important;border:1px solid #d3d9e2!important}
+.aquacad-shell-reference-actions{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+.aquacad-shell-reference-actions>button,.aquacad-shell-help summary{padding:4px 9px;border:1px solid #d3d9e2;border-radius:6px;background:#eef1f5;color:#18212d;font-size:11px;cursor:pointer;white-space:nowrap}
+.aquacad-shell-help{position:relative;font-size:11px}
+.aquacad-shell-help>div{position:absolute;right:0;top:calc(100% + 6px);z-index:40;width:min(320px,80vw);padding:10px;background:#fff;border:1px solid #d3d9e2;border-radius:7px;box-shadow:0 8px 22px #0002;color:#18212d}
+.aquacad-professional-chip{padding:2px 9px;border:1px solid #0f766e;border-radius:99px;color:#0f766e;font-size:11px;white-space:nowrap}
+.aquacad-ribbon{flex:0 0 auto;background:#fff!important;border-bottom:1px solid #d3d9e2!important}
+.aquacad-ribbon-tabs{min-height:31px!important;padding:0 6px!important;background:#fff!important;border-bottom:1px solid #d3d9e2!important;overflow-x:auto}
+.aquacad-ribbon-tabs button{padding:7px 12px!important;color:#566275!important;font-weight:500!important;font-size:11px!important;border-bottom:2px solid transparent!important}
+.aquacad-ribbon-tabs button.active{color:#18212d!important;background:#fff!important;border-bottom-color:#0f766e!important}
+.aquacad-ribbon-content{padding:3px 6px 4px!important;background:#fff!important}
+.aquacad-ribbon-groups{min-height:96px!important;gap:0!important;overflow-x:auto}
+.aquacad-ribbon-group{padding:1px 8px 3px 4px!important;gap:3px!important;border-right:1px solid #d3d9e2!important}
+.aquacad-ribbon-group>strong{font-size:9px!important;color:#566275!important}
+.aquacad-ribbon-group button,.aquacad-ribbon-group select{min-height:25px!important;padding:3px 6px!important;border-radius:5px!important;background:#fff!important;border:1px solid transparent!important;color:#18212d!important;font-size:10px!important}
+.aquacad-ribbon-group button:hover,.aquacad-ribbon-group button.selected{background:#e7ebf0!important;border-color:#0f766e!important;color:#0f766e!important}
+.aquacad-document-tabs{flex:0 0 28px;height:28px;background:#eef1f5!important;border-bottom:1px solid #d3d9e2!important}
+.aquacad-document-tab,.aquacad-document-add{background:#fff!important;border-color:#d3d9e2!important;color:#566275!important;border-radius:6px 6px 0 0!important}
+.aquacad-document-tab.active{background:#fff!important;color:#18212d!important;border-color:#d3d9e2!important;border-bottom:1px solid #fff!important}
+.aquacad-canvas-layout{
+  display:flex!important;flex:1 1 auto!important;min-height:0!important;height:auto!important;
+  gap:0!important;padding:0!important;margin:0!important;border:0!important;border-radius:0!important;
+  box-shadow:none!important;background:#fbfcfd!important;overflow:hidden!important;
+}
+.aquacad-dock{flex:0 0 230px!important;width:230px!important;min-width:210px!important;max-width:260px;overflow:auto!important;background:#fff!important;border-right:1px solid #d3d9e2!important;color:#18212d!important}
+.aquacad-right-dock{display:none!important}
+.aquacad-dock-heading{padding:7px 10px!important;background:#fff!important;border-bottom:1px solid #d3d9e2!important;color:#566275!important}
+.aquacad-property-list{padding:6px 10px!important}
+.aquacad-layer-list button{padding:6px 10px!important;background:#fff!important;color:#18212d!important}
+.aquacad-drawing-stage{flex:1 1 auto!important;min-width:0!important;min-height:0!important;height:100%!important;border:0!important;border-radius:0!important;background:#fbfcfd!important}
+.aquacad-drawing-stage>svg{width:100%!important;height:100%!important;min-height:0!important;border:0!important;border-radius:0!important;background:#fbfcfd!important}
+.aquacad-commandbar{flex:0 0 auto;display:flex!important;flex-direction:column!important;background:#fff!important;color:#18212d!important;border-top:1px solid #d3d9e2!important}
+.aquacad-status-controls{min-height:29px;padding:3px 8px!important;background:#fff!important;border-bottom:1px solid #d3d9e2!important}
+.aquacad-status-controls button{background:#eef1f5!important;border:1px solid #d3d9e2!important;color:#566275!important}
+.aquacad-status-controls button.is-on{background:#0f766e!important;border-color:#0f766e!important;color:#fff!important}
+.aquacad-command-history{min-height:22px;padding:3px 10px!important;background:#fff!important;color:#566275!important}
+.aquacad-command-search{padding:3px 8px;background:#fff}
+.aquacad-command-input{background:#eef1f5!important;border-color:#d3d9e2!important;color:#566275!important}
+.aquacad-command-input input{color:#18212d!important}
+@media(max-width:820px){
+ .aquacad-shell{height:100dvh;max-height:100dvh}
+ .aquacad-titlebar{flex-wrap:wrap!important;gap:5px!important;padding:5px 7px!important}
+ .aquacad-titlelockup{min-width:125px}
+ .aquacad-shell-search{order:3;flex:1 1 100%;max-width:none;width:100%}
+ .aquacad-title-actions{margin-left:auto;flex-wrap:wrap}
+ .aquacad-shell-reference-actions{margin-left:auto}
+ .aquacad-professional-chip{display:none}
+ .aquacad-dock{display:none!important}
+ .aquacad-ribbon-groups{min-height:82px!important}
+ .aquacad-canvas-layout{min-height:0!important}
+}
+
+
+/* Viewport furniture from the supplied workspace shell; controls call the real view state. */
+.aquacad-view-controls{position:absolute;z-index:3;top:8px;left:10px;display:flex;gap:3px;pointer-events:auto}
+.aquacad-view-controls button,.aquacad-viewcube{padding:5px 8px;border:1px solid #d3d9e2;border-radius:6px;background:#fff;color:#566275;font-size:10px;box-shadow:0 1px 3px #0002}
+.aquacad-view-controls button.active{color:#0f766e;border-color:#0f766e}
+.aquacad-viewcube{position:absolute;z-index:3;top:8px;right:10px;display:grid;gap:2px;min-width:68px;padding:8px 10px}
+.aquacad-viewcube small{font-size:9px;color:#0f766e}
+.aquacad-ucs-overlay{position:absolute;z-index:3;left:12px;bottom:10px;padding:4px 7px;border:1px solid #d3d9e2;border-radius:5px;background:#fff;color:#566275;font-size:10px;pointer-events:none}
+.aquacad-ribbon-tabs button:disabled{opacity:.48;cursor:not-allowed;border-bottom-color:transparent!important}
+@media(max-width:820px){.aquacad-viewcube{top:44px}.aquacad-view-controls{max-width:calc(100% - 90px);overflow-x:auto}.aquacad-view-controls button{white-space:nowrap}}
+
+
+.aquacad-layout-tabs{flex:0 0 27px;display:flex;align-items:end;gap:3px;padding:3px 8px 0;background:#eef1f5;border-top:1px solid #d3d9e2;border-bottom:1px solid #d3d9e2;overflow-x:auto}
+.aquacad-layout-tabs button{height:23px;padding:3px 12px;border:1px solid #d3d9e2;border-bottom:0;border-radius:6px 6px 0 0;background:#fff;color:#566275;font-size:10px;white-space:nowrap}
+.aquacad-layout-tabs button.active{background:#fff;color:#18212d;font-weight:700}
+
+
+.aquacad-engineering-tools{flex:0 0 auto;max-height:38vh;overflow:auto;background:#fff;border-top:1px solid #d3d9e2}
+.aquacad-engineering-tools>summary{padding:6px 10px;background:#eef1f5;color:#18212d;font-size:10px;font-weight:700;cursor:pointer}
+.aquacad-engineering-tools[open]{max-height:38vh}
+.aquacad-engineering-tools[open]>:not(summary){padding:8px}
+
+
+/* Keep the consolidated Manage ribbon compact while retaining the full drafting panel. */
+.aquacad-ribbon-content{max-height:220px;overflow:auto}
+.aquacad-ribbon-extra{max-height:120px;overflow:auto;border-top:1px solid #d3d9e2}
+.aquacad-ribbon-extra>.panel{padding:8px!important;background:#fff!important;border:0!important;box-shadow:none!important}
+
+/* AquaIrrigation engineering workspace */
+.irrigation-workspace{display:grid;gap:16px;color:var(--ink)}
+.irrigation-header{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:22px;background:#fff;border:1px solid var(--line);border-radius:16px}
+.irrigation-header h2{margin:6px 0;font-size:24px}.irrigation-header p{margin:0;color:var(--muted)}
+.irrigation-header-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.irrigation-link-strip{display:flex;gap:10px;flex-wrap:wrap;padding:12px 16px;background:#eaf4f0;border:1px solid #d3e7df;border-radius:12px;color:#285a52}
+.irrigation-link-strip span{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700}
+.irrigation-tabs{display:flex;gap:6px;overflow-x:auto;padding:4px 0;border-bottom:1px solid var(--line)}
+.irrigation-tabs button{border:0;background:transparent;color:var(--muted);padding:11px 14px;white-space:nowrap;border-bottom:2px solid transparent}
+.irrigation-tabs button.active{color:var(--teal-dark);border-bottom-color:var(--teal);font-weight:800}
+.irrigation-section{padding:22px;background:#fff;border:1px solid var(--line);border-radius:16px;display:grid;gap:18px}
+.irrigation-section-heading{display:flex;align-items:center;justify-content:space-between;color:var(--teal)}
+.irrigation-section-heading h3{margin:5px 0 0;color:var(--ink);font-size:20px}
+.irrigation-form-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.irrigation-field{display:grid;gap:7px;font-size:13px;font-weight:700;color:var(--ink)}
+.irrigation-field>div{display:flex;align-items:center;border:1px solid var(--line);border-radius:9px;background:#fbfcfb;overflow:hidden}
+.irrigation-field input,.irrigation-field select{width:100%;min-width:0;border:1px solid var(--line);border-radius:9px;padding:11px;background:#fbfcfb;color:var(--ink)}
+.irrigation-field>div input{border:0;border-radius:0;background:transparent}
+.irrigation-field small{padding:0 10px;color:var(--muted);white-space:nowrap}
+.irrigation-help{margin:0;color:var(--muted);font-size:12px;line-height:1.6}
+.irrigation-metric-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.irrigation-metric{display:grid;gap:4px;padding:15px;border:1px solid var(--line);border-radius:12px;background:#f9fbfa}
+.irrigation-metric span{font-size:12px;color:var(--muted)}.irrigation-metric strong{font-size:23px;color:var(--navy)}.irrigation-metric small{font-size:11px;color:var(--muted)}
+.irrigation-equations,.irrigation-output-grid>div{padding:14px;background:#f3f8f5;border-radius:10px;color:#34534b;font-size:13px}
+.irrigation-equations p{margin:5px 0}
+.irrigation-zone-add{display:flex;gap:10px}.irrigation-zone-add input{flex:1;min-width:0;border:1px solid var(--line);border-radius:9px;padding:10px}
+.irrigation-zone-list{display:grid;gap:8px}.irrigation-zone-list>div{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);border-radius:10px}.irrigation-zone-list span{flex:1;color:var(--muted);font-size:12px}.irrigation-zone-list button{border:0;background:transparent;color:var(--red)}
+.irrigation-output-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.irrigation-output-grid p{font-size:12px;line-height:1.6}
+.irrigation-warning{display:flex;gap:10px;padding:14px;border:1px solid #ead9b3;background:#fff9ed;color:#76521a;border-radius:12px}.irrigation-warning p{margin:6px 0;font-size:12px}
+.irrigation-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;color:var(--muted);font-size:12px}
+@media(max-width:760px){.irrigation-header{align-items:flex-start;flex-direction:column}.irrigation-form-grid,.irrigation-metric-grid,.irrigation-output-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.irrigation-zone-list>div{align-items:flex-start;flex-direction:column}.irrigation-zone-list span{flex:auto}.irrigation-footer{align-items:flex-start;flex-direction:column}}
+@media(max-width:480px){.irrigation-form-grid,.irrigation-metric-grid,.irrigation-output-grid{grid-template-columns:1fr}.irrigation-section{padding:15px}.irrigation-header{padding:16px}}
+
+.irrigation-map{height:340px;overflow:hidden;border:1px solid var(--line);border-radius:12px}
+
+/* Keep the dedicated irrigation workspace entry prominent on the project landing screen. */
+.irrigation-launch-feature{margin:0 0 14px}
+.irrigation-launch-feature .tool-card{border:1px solid #9acfc0;background:linear-gradient(110deg,#edf8f3,#fff);box-shadow:0 5px 18px rgba(22,123,120,.07);min-height:104px}
+.irrigation-launch-feature .tool-card:hover{border-color:#167b78;background:#e8f5ef}
+.irrigation-launch-feature .tool-icon{background:#ccebdd;color:#167b78}
+.irrigation-launch-feature .tool-copy h3{color:#125f58}
+.irrigation-launch-feature .tool-status{background:#dff1eb;color:#167b78}
+
+
+/* AquaIrrigation engineering dashboard */
+.irrigation-dashboard{gap:12px;min-width:0;color:#172b3b}
+.irrigation-topbar{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:14px 18px;background:linear-gradient(105deg,#073d79,#0756a0);color:#fff;border-radius:12px;min-width:0}
+.irrigation-brand,.irrigation-workspace-name,.irrigation-save-state,.irrigation-save-state>span{display:flex;align-items:center;gap:10px}
+.irrigation-brand-mark{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#e0f5ed;color:#087e8b;font-size:22px}
+.irrigation-brand strong,.irrigation-workspace-name strong{display:block;font-size:15px;white-space:nowrap}
+.irrigation-brand small,.irrigation-workspace-name small{display:block;font-size:10px;color:#d1e5f5;margin-top:3px}
+.irrigation-workspace-name{margin-right:auto;margin-left:24px}
+.irrigation-workspace-name svg{color:#65d5a0}
+.irrigation-save-state{flex-wrap:wrap;justify-content:flex-end}
+.irrigation-save-state>span{font-size:11px;color:#d6e8f8}.irrigation-save-state>span.is-saved{color:#8af0b5}
+.irrigation-module-tabs{display:flex;gap:4px;overflow-x:auto;background:#fff;border:1px solid #dbe6ef;border-radius:10px;padding:5px}
+.irrigation-module-tabs button{display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;padding:11px 16px;border:0;border-radius:7px;background:transparent;color:#354a60;font-size:12px;font-weight:700}
+.irrigation-module-tabs button.active{background:#0877d7;color:#fff;box-shadow:0 3px 9px #0877d733}
+.irrigation-ribbon{display:flex;align-items:stretch;justify-content:space-between;gap:14px;padding:10px 14px;background:#fff;border:1px solid #dbe6ef;border-radius:10px;overflow-x:auto}
+.irrigation-ribbon-group{display:grid;gap:8px;min-width:max-content}.irrigation-ribbon-group>strong{font-size:9px;letter-spacing:1px;color:#72859a}
+.irrigation-methods,.irrigation-ribbon-actions{display:flex;align-items:center;gap:6px}
+.irrigation-methods button,.irrigation-ribbon-actions button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-width:66px;padding:7px 9px;border:1px solid transparent;border-radius:7px;background:#fff;color:#24445f;font-size:10px;font-weight:700}
+.irrigation-methods button span{font-size:18px;color:#0877b9}
+.irrigation-methods button.selected{background:#e8f3ff;border-color:#8fc3f1;color:#075ca7}
+.irrigation-ribbon-actions{border-left:1px solid #dce5ed;padding-left:12px}
+.irrigation-ribbon-actions button{flex-direction:row;font-size:11px}.irrigation-ribbon-actions button:hover{background:#edf6ff}
+.irrigation-link-strip{padding:9px 13px;background:#edf7f4;border-color:#d6e9e2;border-radius:8px}
+.irrigation-link-strip .irrigation-project-label{margin-left:auto;color:#3b566b}
+.irrigation-dashboard-grid{display:grid;grid-template-columns:minmax(235px,280px) minmax(320px,1fr) minmax(250px,300px);gap:12px;align-items:start;min-width:0}
+.irrigation-input-panel,.irrigation-map-panel,.irrigation-results-panel,.irrigation-zones-panel,.irrigation-detail-view{background:#fff;border:1px solid #dbe5eb;border-radius:10px;min-width:0;overflow:hidden}
+.irrigation-input-panel,.irrigation-results-panel{padding:13px;display:grid;gap:12px}
+.irrigation-panel-title{display:flex;align-items:center;justify-content:space-between;color:#087b80;padding-bottom:10px;border-bottom:1px solid #e8eef2}
+.irrigation-panel-title>div>span,.irrigation-map-heading>div>span,.irrigation-zones-heading>div>span{font-size:9px;font-weight:800;letter-spacing:1px;color:#60788d}
+.irrigation-panel-title h3,.irrigation-map-heading h3,.irrigation-zones-heading h3{font-size:15px;margin:4px 0 0;color:#142f48}
+.irrigation-input-group{display:grid;gap:9px;padding:11px;background:#f7fafc;border:1px solid #e4edf2;border-radius:8px}
+.irrigation-input-group h3{display:flex;align-items:center;gap:7px;margin:0 0 2px;font-size:12px;color:#176e70}
+.irrigation-field{gap:5px;font-size:11px;color:#30475a}
+.irrigation-field>div,.irrigation-field input,.irrigation-field select{border-color:#d6e0e8;background:#fff;border-radius:6px}
+.irrigation-field>div input,.irrigation-field input,.irrigation-field select{padding:8px;font-size:12px;min-height:34px}
+.irrigation-field small{font-size:10px;padding:0 7px}
+.irrigation-run-button{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:12px;border:0;border-radius:7px;background:#078c53;color:white;font-size:12px;font-weight:800}
+.irrigation-run-button:hover{background:#067545}
+.irrigation-map-panel{display:grid;grid-template-rows:auto minmax(300px,430px) auto}
+.irrigation-map-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px}
+.irrigation-map-legend{display:flex;gap:10px;flex-wrap:wrap;font-size:9px;color:#536b7c}
+.irrigation-map-legend span{display:flex;align-items:center;gap:5px}.irrigation-map-legend i{display:inline-block;width:17px;height:3px;background:#e13e3e}.irrigation-map-legend i.pipe-line{background:#16a8dc}
+.irrigation-map-canvas{position:relative;min-height:300px;background:#e7f0ee}
+.irrigation-map-canvas .leaflet-container{height:100%;min-height:300px;width:100%;z-index:1}
+.irrigation-map-empty{height:100%;min-height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:30px;text-align:center;color:#547181;background:linear-gradient(135deg,#edf5f1,#e4edf4)}
+.irrigation-map-empty svg{color:#138b87}.irrigation-map-empty strong{font-size:14px;color:#23465a}.irrigation-map-empty span{max-width:330px;font-size:11px;line-height:1.6}
+.irrigation-map-layer-control{position:absolute;z-index:500;top:12px;right:12px;display:grid;gap:8px;padding:10px 12px;background:#ffffffed;border:1px solid #d7e1e8;border-radius:7px;box-shadow:0 3px 12px #16344a22;font-size:10px}
+.irrigation-map-layer-control label{display:flex;align-items:center;gap:6px}.irrigation-map-layer-control input{accent-color:#0877d7}
+.irrigation-map-layer-control small{color:#84929d}
+.irrigation-map-foot{display:flex;justify-content:space-between;gap:8px;padding:9px 12px;color:#718495;font-size:9px;background:#f8fafb;border-top:1px solid #e5edf1}
+.irrigation-results-card{display:grid}
+.irrigation-result-row{display:grid;grid-template-columns:18px minmax(0,1fr) auto;align-items:center;gap:7px;padding:11px 2px;border-bottom:1px solid #e8eef2;color:#1577aa}
+.irrigation-result-row>span{font-size:10px;color:#536779}.irrigation-result-row strong{font-size:12px;color:#142d45;text-align:right}.irrigation-result-row small{grid-column:2/4;margin-top:-5px;text-align:right;font-size:9px;color:#7b8b98}
+.irrigation-schedule-card{padding:12px;background:#eaf8f1;border:1px solid #d0eddf;border-radius:8px;display:grid;gap:9px}
+.irrigation-schedule-card h3{display:flex;align-items:center;gap:7px;margin:0 0 2px;font-size:12px;color:#126b4d}
+.irrigation-schedule-card>div{display:flex;justify-content:space-between;gap:8px;font-size:10px;color:#526d65}.irrigation-schedule-card strong{color:#153d34}
+.irrigation-schedule-card button{display:flex;justify-content:space-between;padding:9px 10px;border:0;border-radius:6px;background:#078b53;color:white;font-size:10px;font-weight:800}
+.irrigation-zones-panel{grid-column:1/-1;padding:13px}
+.irrigation-zones-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+.irrigation-zone-add{align-items:center}.irrigation-zone-add input{max-width:180px;padding:8px;border-color:#d8e2e9;font-size:11px}
+.irrigation-zone-add button{display:flex;align-items:center;gap:5px;padding:8px 10px;border:0;border-radius:6px;background:#0877d7;color:#fff;font-size:10px;font-weight:700}
+.irrigation-zone-table-wrap{overflow-x:auto}.irrigation-zone-table{width:100%;border-collapse:collapse;min-width:620px;font-size:10px}
+.irrigation-zone-table th{padding:9px;text-align:left;background:#eef5fb;color:#405a70;font-size:9px;white-space:nowrap}
+.irrigation-zone-table td{padding:9px;border-bottom:1px solid #e7edf1;color:#334b60}
+.irrigation-zone-table td button{border:0;background:transparent;color:#b54b4b}.irrigation-ok-dot{display:inline-block;width:7px;height:7px;margin-right:5px;border-radius:50%;background:#17a56b}
+.irrigation-empty-row{text-align:center!important;color:#81919e!important;padding:18px!important}
+.irrigation-detail-view{padding:20px;display:grid;gap:18px}
+.irrigation-detail-heading{display:flex;align-items:center;gap:12px;color:#087b80}.irrigation-detail-heading h2{margin:4px 0 0;color:#172f47;font-size:20px}.irrigation-detail-heading span{font-size:9px;letter-spacing:1px;font-weight:800;color:#718394}
+.irrigation-detail-inputs,.irrigation-detail-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.irrigation-detail-metrics .irrigation-result-row{padding:13px;border:1px solid #e4edf2;border-radius:8px;background:#f8fafc}
+.irrigation-caution{padding:12px;margin:0;background:#fff8e9;border:1px solid #f0dfb8;border-radius:8px;color:#735b2b;font-size:11px;line-height:1.6}
+.irrigation-schedule-list{display:grid;gap:8px}.irrigation-schedule-list>div{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid #e1eaf0;border-radius:8px}
+.irrigation-schedule-list>div>div{display:grid;gap:3px;flex:1}.irrigation-schedule-list small{color:#788b99;font-size:10px}.irrigation-sequence{width:25px;height:25px;display:grid;place-items:center;border-radius:50%;background:#e5f3ed;color:#147c5b;font-weight:800}
+.irrigation-report-actions{display:flex;gap:10px;flex-wrap:wrap}.irrigation-integration-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.irrigation-integration-cards>div{display:grid;gap:7px;padding:14px;border:1px solid #e0eaf0;border-radius:8px;background:#f8fafc;color:#087b80}
+.irrigation-integration-cards strong{color:#1d3c54}.irrigation-integration-cards span{font-size:10px;line-height:1.5;color:#6d7f8c}
+.irrigation-footer{padding-top:4px;font-size:10px}
+@media(max-width:1100px){.irrigation-dashboard-grid{grid-template-columns:minmax(220px,260px) minmax(0,1fr)}.irrigation-results-panel{grid-column:1/-1;grid-template-columns:1fr 1fr;align-items:start}.irrigation-results-panel .irrigation-panel-title{grid-column:1/-1}.irrigation-results-card{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px}.irrigation-schedule-card{align-self:start}}
+@media(max-width:760px){.irrigation-topbar{align-items:flex-start;flex-wrap:wrap}.irrigation-workspace-name{order:3;width:100%;margin:4px 0 0}.irrigation-save-state{margin-left:auto}.irrigation-dashboard-grid{grid-template-columns:1fr}.irrigation-results-panel,.irrigation-zones-panel{grid-column:auto}.irrigation-results-panel{grid-template-columns:1fr}.irrigation-results-panel .irrigation-panel-title{grid-column:auto}.irrigation-results-card{grid-template-columns:1fr 1fr}.irrigation-map-panel{grid-row:1}.irrigation-map-panel{grid-template-rows:auto 340px auto}.irrigation-detail-inputs,.irrigation-detail-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.irrigation-integration-cards{grid-template-columns:1fr}.irrigation-link-strip .irrigation-project-label{margin-left:0}}
+@media(max-width:480px){.irrigation-brand small{display:none}.irrigation-save-state{gap:6px}.irrigation-save-state>span{font-size:9px}.irrigation-save-state .primary-button{padding:8px;font-size:10px}.irrigation-module-tabs button{padding:9px 11px;font-size:10px}.irrigation-ribbon{padding:8px}.irrigation-methods button{min-width:58px;font-size:9px}.irrigation-ribbon-actions{padding-left:8px}.irrigation-ribbon-actions button{min-width:58px;font-size:9px}.irrigation-results-card{grid-template-columns:1fr}.irrigation-map-panel{grid-template-rows:auto 300px auto}.irrigation-map-heading{align-items:flex-start;flex-direction:column}.irrigation-zones-heading{align-items:flex-start;flex-direction:column}.irrigation-detail-view{padding:14px}.irrigation-detail-inputs,.irrigation-detail-metrics{grid-template-columns:1fr}.irrigation-report-actions>*{width:100%}}
+
+.cap-pending { color: #9a7842; font-weight: 700; }
+
+/* Project team & access */
+.project-team-panel .team-member-row { display:flex; align-items:center; gap:12px; padding:14px 0; border-bottom:1px solid var(--line, #e7ece9); }
+.project-team-panel .team-member-row:last-child { border-bottom:0; }
+.team-member-icon { width:38px; height:38px; border-radius:12px; display:grid; place-items:center; background:#e9f4ef; color:#287c69; flex:0 0 auto; }
+.team-member-main { display:flex; flex:1; min-width:0; flex-direction:column; gap:4px; }
+.team-member-main strong { overflow-wrap:anywhere; }
+.team-member-main small,.team-permission-note li { color:var(--muted, #78817d); line-height:1.5; }
+.team-member-row select { max-width:145px; min-width:110px; }
+.team-role { font-size:12px; font-weight:650; padding:6px 10px; border-radius:999px; background:#eef2f0; color:#53615b; white-space:nowrap; }
+.team-role.owner { background:#e7f4ee; color:#24765f; }
+.team-invite-form { display:grid; gap:16px; }
+.team-invite-form .field { display:grid; gap:7px; font-weight:600; }
+.team-invite-form input,.team-invite-form select { width:100%; min-height:44px; border:1px solid var(--line, #dfe7e2); border-radius:10px; padding:10px 12px; background:var(--surface, #fff); color:inherit; }
+.team-permission-note ul { margin:10px 0 0; padding-left:20px; display:grid; gap:7px; }
+@media(max-width:600px) {
+  .project-team-panel .team-member-row { flex-wrap:wrap; }
+  .team-member-main { flex-basis:calc(100% - 54px); }
+  .team-member-row select { flex:1; max-width:none; }
+}
+
+
+/* AquaIrrigation: sharpen the engineering workstation hierarchy and field controls. */
+.irrigation-topbar{background:linear-gradient(112deg,#062b55 0%,#084d83 62%,#0b5b75 100%);border:1px solid #164e78;box-shadow:0 10px 28px rgba(5,37,72,.18)}
+.irrigation-module-tabs{position:sticky;top:0;z-index:30;box-shadow:0 4px 14px rgba(9,38,67,.06)}
+.irrigation-module-tabs button.active{background:#0877d7;box-shadow:inset 0 -3px 0 #54d99b,0 3px 10px rgba(8,119,215,.18)}
+.irrigation-link-strip{background:linear-gradient(90deg,#eaf7f0,#eef6fb);border-color:#cce6d8;box-shadow:inset 3px 0 0 #22a76c}
+.irrigation-dashboard-grid{gap:14px;align-items:stretch}
+.irrigation-input-panel,.irrigation-results-panel{box-shadow:0 8px 22px rgba(12,43,68,.055)}
+.irrigation-input-group{background:linear-gradient(145deg,#f5f9fc,#f4faf6);border-color:#dce8ec}
+.irrigation-map-panel{box-shadow:0 10px 28px rgba(8,41,68,.09);border-color:#cbdbe5}
+.irrigation-map-heading{background:#f7fafc;border-bottom:1px solid #e1eaf0;flex-wrap:wrap}
+.irrigation-map-heading .irrigation-report-actions{margin-left:auto}
+.irrigation-zones-panel{box-shadow:0 8px 22px rgba(12,43,68,.055);border-top:3px solid #22a76c}
+.irrigation-detail-view{background:#f4f7fa;border-color:#d3e0e9;box-shadow:0 10px 28px rgba(8,41,68,.06);gap:15px}
+.irrigation-detail-heading{padding:13px 15px;background:linear-gradient(105deg,#082d52,#104d73);border-left:4px solid #36c985;border-radius:9px;color:#77dfad;box-shadow:0 5px 14px rgba(7,43,77,.12)}
+.irrigation-detail-heading h2,.irrigation-detail-heading h3{color:#fff}
+.irrigation-detail-heading span{color:#b9d3e5}
+.irrigation-detail-inputs{gap:12px}
+.irrigation-detail-inputs>.irrigation-field{padding:10px 11px;background:#fff;border:1px solid #d9e4eb;border-radius:8px;box-shadow:0 2px 6px rgba(16,54,79,.025)}
+.irrigation-detail-inputs>.irrigation-field:focus-within{border-color:#4b9fca;box-shadow:0 0 0 3px rgba(35,139,190,.10)}
+.irrigation-detail-inputs .irrigation-field input,.irrigation-detail-inputs .irrigation-field select{background:#fbfdff;border-color:#d5e0e8}
+.irrigation-detail-metrics .irrigation-result-row{background:#fff;border-color:#dbe6ed;box-shadow:0 3px 10px rgba(15,51,78,.035)}
+.irrigation-caution{border-color:#d9e5ed;border-left:3px solid #3c91b5;background:#f8fbfd;color:#496274}
+.irrigation-warning{border-left:4px solid #d18b2e}
+.irrigation-report-actions .primary-button{background:#078a56}
+.irrigation-report-actions .primary-button:hover{background:#066c46}
+.irrigation-field select:focus,.irrigation-field input:focus{outline:2px solid rgba(19,128,180,.22);border-color:#2185b7}
+.irrigation-map-layer-control{border-top:3px solid #26a96d}
+@media(max-width:760px){
+ .irrigation-detail-view{padding:14px;gap:12px}
+ .irrigation-detail-heading{align-items:flex-start;padding:12px}
+ .irrigation-map-heading .irrigation-report-actions{margin-left:0;width:100%}
+ .irrigation-map-heading .irrigation-report-actions button{flex:1}
+}
+
+
+.desktop-update-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 14px 28px 0;
+  padding: 14px 16px;
+  border: 1px solid rgba(52, 132, 110, 0.28);
+  border-radius: 12px;
+  background: rgba(20, 94, 78, 0.08);
+}
+.desktop-update-copy { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.desktop-update-copy strong { color: var(--text-primary, #17324a); font-size: 13px; }
+.desktop-update-copy span { color: var(--text-secondary, #526779); font-size: 12px; line-height: 1.45; }
+.desktop-update-copy small { color: var(--text-muted, #748596); font-size: 11px; }
+@media (max-width: 720px) {
+  .desktop-update-notice { margin: 12px 14px 0; align-items: flex-start; flex-direction: column; }
+}
+
+
+/* RayanAqua Tool desktop entry: a focused engineering product, not the consultancy website. */
+.ra-desktop-welcome {
+  min-height: 100vh;
+  color: #eaf2f8;
+  background: radial-gradient(ellipse at 14% 12%, rgba(25, 101, 137, .26), transparent 38%), linear-gradient(145deg, #071a2a 0%, #0b2639 55%, #102f3c 100%);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.ra-tool-header {
+  min-height: 76px;
+  padding: 14px clamp(22px, 5vw, 76px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  border-bottom: 1px solid rgba(194, 219, 236, .13);
+  background: rgba(4, 18, 31, .42);
+}
+.ra-tool-brand { display: flex; align-items: center; gap: 12px; color: #f4f8fc; text-decoration: none; }
+.ra-tool-mark { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 13px; color: #c8f0e2; background: linear-gradient(145deg, #167b83, #15506f); border: 1px solid rgba(185, 238, 224, .25); }
+.ra-tool-brand strong { display: block; font-size: 19px; letter-spacing: -.5px; }
+.ra-tool-brand strong b { color: #80d4b2; font-weight: 700; }
+.ra-tool-brand small { display: block; margin-top: 3px; color: #8faab9; font: 9px 'DM Mono', monospace; letter-spacing: 1.7px; }
+.ra-tool-header-status { display: flex; align-items: center; gap: 22px; color: #a9c0ce; font-size: 11px; }
+.ra-tool-online, .ra-tool-offline { display: inline-flex; align-items: center; gap: 7px; }
+.ra-tool-online { color: #8ce0b8; }
+.ra-tool-offline { color: #f1c77c; }
+.ra-tool-version { padding: 7px 10px; border: 1px solid rgba(185, 215, 231, .18); border-radius: 6px; font: 9px 'DM Mono', monospace; letter-spacing: 1.2px; }
+.ra-tool-main { width: min(1320px, 100%); margin: auto; padding: clamp(34px, 5vw, 72px) clamp(22px, 5vw, 76px); display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(340px, .75fr); align-items: center; gap: clamp(38px, 7vw, 104px); }
+.ra-tool-intro { max-width: 740px; }
+.ra-tool-kicker { display: inline-flex; align-items: center; gap: 9px; color: #8fcdbb; font: 10px 'DM Mono', monospace; letter-spacing: 1.65px; }
+.ra-tool-kicker > span { width: 7px; height: 7px; border-radius: 50%; background: #64d5a1; box-shadow: 0 0 13px rgba(100, 213, 161, .6); }
+.ra-tool-intro h1 { margin: 24px 0 18px; font-size: clamp(42px, 5.5vw, 72px); line-height: 1.02; letter-spacing: -3.5px; font-weight: 750; color: #f2f7fb; }
+.ra-tool-intro h1 em { color: #82d7b4; font-style: normal; }
+.ra-tool-lead { max-width: 650px; color: #b2c5d1; font-size: 15px; line-height: 1.85; }
+.ra-tool-capabilities { display: flex; flex-wrap: wrap; gap: 12px 20px; margin: 24px 0 28px; }
+.ra-tool-capabilities span { display: inline-flex; align-items: center; gap: 7px; color: #c9d9e2; font-size: 11px; }
+.ra-tool-capabilities svg { color: #75d4ac; }
+.ra-tool-module-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ra-tool-module { display: flex; align-items: center; gap: 12px; min-height: 66px; padding: 12px; border: 1px solid rgba(174, 208, 226, .14); border-radius: 10px; background: rgba(14, 43, 61, .58); }
+.ra-tool-module > span { flex: 0 0 36px; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 9px; color: #91dfc0; background: rgba(52, 140, 120, .16); }
+.ra-tool-module strong { display: block; color: #e4eef4; font-size: 11px; }
+.ra-tool-module small { display: block; margin-top: 4px; color: #8fa8b8; font-size: 9px; line-height: 1.4; }
+.ra-tool-offline-note { display: flex; gap: 11px; margin-top: 20px; padding: 14px 15px; border: 1px solid rgba(126, 203, 171, .2); border-radius: 9px; background: rgba(31, 103, 83, .13); color: #a9c5c4; font-size: 10px; line-height: 1.65; }
+.ra-tool-offline-note > svg { flex: 0 0 auto; margin-top: 2px; color: #8dd9b6; }
+.ra-tool-offline-note strong { color: #d2f0e2; }
+.ra-tool-access { padding: 30px; border: 1px solid rgba(194, 220, 235, .2); border-radius: 17px; background: linear-gradient(155deg, rgba(22, 52, 72, .96), rgba(11, 34, 51, .98)); box-shadow: 0 28px 80px rgba(0, 0, 0, .24); }
+.ra-tool-access-top { display: flex; align-items: center; gap: 12px; }
+.ra-tool-access-icon { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 12px; color: #9ce1c2; background: rgba(54, 142, 116, .17); }
+.ra-tool-access h2 { margin: 22px 0 8px; color: #f1f6fa; font-size: 25px; letter-spacing: -.8px; }
+.ra-tool-access > p { margin: 0 0 22px; color: #a9bfcc; font-size: 12px; line-height: 1.7; }
+.ra-tool-auth-form { display: grid; gap: 15px; }
+.ra-tool-auth-form label { display: grid; gap: 7px; color: #c7d7e0; font-size: 11px; font-weight: 700; }
+.ra-tool-auth-form input { width: 100%; min-height: 45px; padding: 0 13px; border: 1px solid rgba(176, 205, 222, .22); border-radius: 8px; outline: none; color: #eff6fa; background: rgba(4, 20, 33, .58); font-size: 12px; }
+.ra-tool-auth-form input:focus { border-color: #6ac99f; box-shadow: 0 0 0 3px rgba(106, 201, 159, .12); }
+.ra-tool-auth-form input::placeholder { color: #718b9b; }
+.ra-tool-submit { width: 100%; min-height: 46px; margin-top: 3px; display: flex; justify-content: center; align-items: center; gap: 10px; border: 0; border-radius: 8px; color: #072b2c; background: linear-gradient(100deg, #8ce0b6, #5fc7a5); font-size: 12px; font-weight: 800; }
+.ra-tool-submit:disabled, .ra-tool-google:disabled { opacity: .48; cursor: not-allowed; }
+.ra-tool-auth-switch { margin-top: 17px; text-align: center; color: #91aaba; font-size: 11px; }
+.ra-tool-auth-switch button { border: 0; padding: 0 0 0 4px; color: #8be0b8; background: none; font-weight: 700; }
+.ra-tool-divider { display: flex; align-items: center; gap: 12px; margin: 17px 0; color: #718c9d; font: 9px 'DM Mono', monospace; }
+.ra-tool-divider span { height: 1px; flex: 1; background: rgba(177, 204, 220, .15); }
+.ra-tool-google { width: 100%; min-height: 42px; border: 1px solid rgba(179, 207, 224, .23); border-radius: 8px; color: #d8e5ec; background: rgba(7, 25, 40, .5); font-size: 11px; font-weight: 700; }
+.ra-tool-notice, .ra-tool-error { padding: 10px 12px; border-radius: 7px; font-size: 11px; line-height: 1.5; }
+.ra-tool-notice { color: #b8ebd3; background: rgba(49, 133, 98, .15); }
+.ra-tool-error { color: #ffb9ae; background: rgba(171, 62, 55, .17); }
+.ra-tool-security { display: flex; align-items: center; justify-content: center; gap: 7px; margin-top: 20px; color: #7f9aaa; font-size: 9px; }
+.ra-tool-footer { min-height: 54px; padding: 12px clamp(22px, 5vw, 76px); display: flex; justify-content: space-between; align-items: center; gap: 15px; border-top: 1px solid rgba(194, 219, 236, .12); color: #7994a4; font-size: 9px; }
+.ra-tool-footer i { display: inline-block; width: 4px; height: 4px; margin: 0 8px 2px; border-radius: 50%; background: #6ed1a6; }
+@media (max-width: 980px) {
+  .ra-tool-main { grid-template-columns: 1fr; max-width: 760px; gap: 30px; }
+  .ra-tool-access { max-width: 560px; width: 100%; }
+}
+@media (max-width: 600px) {
+  .ra-tool-header { padding: 13px 18px; }
+  .ra-tool-header-status { gap: 9px; font-size: 0; }
+  .ra-tool-version { font-size: 8px; }
+  .ra-tool-main { padding: 34px 18px; }
+  .ra-tool-intro h1 { letter-spacing: -2px; }
+  .ra-tool-module-grid { grid-template-columns: 1fr; }
+  .ra-tool-access { padding: 23px 19px; }
+  .ra-tool-footer { padding: 14px 18px; flex-direction: column; align-items: flex-start; }
+}
+
+
+/* RayanAqua Tool product and release channel on the public consultancy website. */
+.ra-product {
+  padding: 84px max(34px, calc((100vw - 1240px) / 2));
+  background: linear-gradient(180deg, #f4f9fc 0%, #edf5f8 100%);
+  border-top: 1px solid #e4eef3;
+  border-bottom: 1px solid #e2edf2;
+}
+.ra-product-intro { margin-bottom: 38px; }
+.ra-product-layout {
+  width: min(1120px, 100%);
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(340px, .8fr);
+  align-items: stretch;
+  gap: 18px;
+}
+.ra-product-modules {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-content: start;
+}
+.ra-product-module {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 122px;
+  padding: 17px 15px;
+  border: 1px solid #dfeaf0;
+  border-radius: 11px;
+  background: #fff;
+}
+.ra-product-module > span {
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  color: #147bb3;
+  background: #e9f5fa;
+}
+.ra-product-module strong { display: block; margin: 2px 0 6px; color: #173e56; font-size: 12px; }
+.ra-product-module p { margin: 0; color: #718999; font-size: 10px; line-height: 1.7; }
+.ra-release-card {
+  padding: 27px;
+  border: 1px solid #17465f;
+  border-radius: 14px;
+  color: #e9f3f8;
+  background: radial-gradient(circle at 100% 0%, rgba(42, 128, 153, .24), transparent 42%), linear-gradient(145deg, #0c2b40, #102f43 65%, #123d49);
+  box-shadow: 0 22px 55px rgba(13, 48, 74, .14);
+}
+.ra-release-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.ra-product-kicker { display: inline-flex; align-items: center; gap: 7px; color: #a8c9d8; font: 9px 'DM Mono', monospace; letter-spacing: 1.2px; }
+.ra-release-channel { padding: 6px 8px; border: 1px solid rgba(225, 238, 246, .18); border-radius: 5px; color: #f4d49a; background: rgba(170, 119, 40, .13); font: 8px 'DM Mono', monospace; letter-spacing: .8px; }
+.ra-release-channel.stable { color: #9be0bd; background: rgba(55, 143, 105, .14); border-color: rgba(122, 214, 171, .24); }
+.ra-release-brand { display: flex; align-items: center; gap: 12px; margin: 27px 0 14px; }
+.ra-release-brand > span { width: 45px; height: 45px; display: grid; place-items: center; border-radius: 12px; color: #9ce2c3; background: rgba(67, 156, 127, .16); border: 1px solid rgba(141, 220, 188, .2); }
+.ra-release-brand small { display: block; margin-bottom: 4px; color: #8eafbf; font: 8px 'DM Mono', monospace; letter-spacing: 1.1px; }
+.ra-release-brand h3 { margin: 0; color: #f1f7fa; font: 500 25px 'Newsreader', serif; }
+.ra-release-description { margin: 0 0 18px; color: #b2c8d3; font-size: 10px; line-height: 1.75; }
+.ra-release-version { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0; border-top: 1px solid rgba(196, 220, 233, .14); border-bottom: 1px solid rgba(196, 220, 233, .14); }
+.ra-release-version strong { color: #a3e3c4; font: 700 17px 'DM Mono', monospace; }
+.ra-release-version span { color: #9bb4c2; font-size: 9px; text-align: right; }
+.ra-release-download { width: 100%; margin: 18px 0 10px; display: flex; justify-content: center; align-items: center; gap: 9px; }
+.ra-release-size { display: block; color: #91adbc; font-size: 9px; line-height: 1.6; text-align: center; }
+.ra-release-preview-note { margin: 12px 0 0; padding: 10px 11px; border-left: 2px solid #d7a354; color: #c7d5dc; background: rgba(166, 117, 46, .1); font-size: 9px; line-height: 1.6; }
+.ra-release-divider { height: 1px; margin: 18px 0 14px; background: rgba(196, 220, 233, .14); }
+.ra-release-instructions { display: grid; gap: 5px; }
+.ra-release-instructions strong { color: #d8e8ef; font-size: 10px; }
+.ra-release-instructions span { color: #9db5c3; font-size: 9px; line-height: 1.65; }
+.ra-release-instructions b { color: #d7eee4; font-family: 'DM Mono', monospace; }
+.ra-product-updates { width: min(1120px, 100%); margin: 18px auto 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.ra-product-updates article { display: flex; align-items: flex-start; gap: 12px; padding: 16px; border: 1px solid #dfeaf0; border-radius: 10px; background: rgba(255,255,255,.82); }
+.ra-product-updates article > span { flex: 0 0 34px; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 9px; color: #147bb3; background: #e9f5fa; }
+.ra-product-updates strong { display: block; margin: 2px 0 5px; color: #24485d; font-size: 10px; }
+.ra-product-updates p { margin: 0; color: #748c9b; font-size: 9px; line-height: 1.7; }
+.ra-dark .ra-product { background: #0c2638; border-color: #29495c; }
+.ra-dark .ra-product-module, .ra-dark .ra-product-updates article { background: #173b52; border-color: #31546a; }
+.ra-dark .ra-product-module strong, .ra-dark .ra-product-updates strong { color: #e0f0f7; }
+.ra-dark .ra-product-module p, .ra-dark .ra-product-updates p { color: #a5bdca; }
+@media (max-width: 980px) {
+  .ra-product-layout { grid-template-columns: 1fr; }
+  .ra-release-card { max-width: 680px; width: 100%; margin: 0 auto; }
+}
+@media (max-width: 720px) {
+  .ra-product { padding: 60px 18px; }
+  .ra-product-modules, .ra-product-updates { grid-template-columns: 1fr; }
+  .ra-product-module { min-height: unset; padding: 15px; }
+  .ra-release-card { padding: 22px 18px; }
+  .ra-release-top { align-items: flex-start; }
+  .ra-release-version { align-items: flex-start; flex-direction: column; }
+  .ra-release-version span { text-align: left; }
+}
+
+
+/* RayanAqua consultancy website — supplied navy and gold design */
+.v5-site{--v5-navy:#0a2e45;--v5-gold:#c9a45c;--v5-ink:#1b2a33;--v5-muted:#62737d;min-height:100vh;background:#fff;color:var(--v5-ink);font:16px/1.65 'Manrope',Arial,sans-serif}
+.v5-site *{box-sizing:border-box}.v5-wrap{width:min(1160px,calc(100% - 48px));margin:0 auto}
+.v5-header{position:sticky;top:0;z-index:30;background:rgba(10,46,69,.98);box-shadow:0 5px 22px #071e2b24}
+.v5-nav{min-height:78px;display:flex;align-items:center;justify-content:space-between;gap:24px}
+.v5-brand{display:inline-flex;align-items:center;gap:12px;color:#fff;text-decoration:none;min-width:max-content}
+.v5-mark{width:43px;height:43px;display:grid;place-items:center;border:1px solid #c9a45c80;border-radius:50%;color:var(--v5-gold)}
+.v5-brand>span:last-child{display:grid;line-height:1.2}.v5-brand strong{font:600 19px 'Newsreader',Georgia,serif;letter-spacing:.1px}.v5-brand small{font:9px 'DM Mono',monospace;letter-spacing:1.6px;color:#c6d5dc;margin-top:5px}
+.v5-links{display:flex;align-items:center;gap:28px}.v5-links>a{color:#e2ebef;text-decoration:none;font-size:12px;font-weight:700}.v5-links>a:hover{color:var(--v5-gold)}
+.v5-links .v5-nav-cta{display:inline-flex;align-items:center;gap:8px;background:var(--v5-gold);color:var(--v5-navy);padding:11px 15px;border-radius:3px}
+.v5-menu{display:none;border:1px solid #547184;background:transparent;color:#fff;padding:8px;border-radius:4px}
+.v5-hero{background:linear-gradient(115deg,#09283d,#0a3a54);color:#fff;overflow:hidden}
+.v5-hero-inner{min-height:520px;display:grid;grid-template-columns:1.1fr .9fr;align-items:center;gap:44px;padding-top:60px;padding-bottom:60px}
+.v5-eyebrow{display:inline-flex;align-items:center;gap:9px;font:10px 'DM Mono',monospace;letter-spacing:1.45px;color:#d7c08e}
+.v5-eyebrow>i{width:7px;height:7px;border-radius:50%;background:#c9a45c;box-shadow:0 0 0 4px #c9a45c25}
+.v5-eyebrow.dark{color:#9a7b43}
+.v5-hero h1{font:500 clamp(38px,4.5vw,62px)/1.08 'Newsreader',Georgia,serif;letter-spacing:-1px;margin:22px 0 17px;max-width:700px;color:#fff}
+.v5-hero h1 em{color:#d9bd82;font-style:italic}.v5-hero-copy>p{max-width:620px;color:#d2e0e6;font-size:15px;line-height:1.85}
+.v5-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+.v5-button{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:47px;padding:0 19px;border:1px solid var(--v5-gold);border-radius:3px;background:var(--v5-gold);color:var(--v5-navy);font-size:12px;font-weight:800;text-decoration:none;cursor:pointer;transition:transform .18s ease,background .18s ease}
+.v5-button:hover{transform:translateY(-2px);background:#d8b977}.v5-button-outline{background:transparent;color:#f4f7f8;border-color:#b7c8d0}.v5-button-outline:hover{background:#ffffff12}
+.v5-proof{display:flex;flex-wrap:wrap;gap:20px;margin-top:40px;color:#c2d5dd;font-size:10px}.v5-proof span{display:inline-flex;align-items:center;gap:8px}.v5-proof svg{color:#d9bd82}
+.v5-hero-image{height:390px;border:1px solid #c9a45c70;background:linear-gradient(0deg,#09283d50,#09283d05),url('https://commons.wikimedia.org/wiki/Special:FilePath/Drip_irrigation_and_mulching.jpg?width=1200') center/cover;border-radius:3px;box-shadow:18px 18px 0 #c9a45c20;position:relative}
+.v5-hero-image:after{content:'WATER · LAND · INFRASTRUCTURE';position:absolute;right:0;bottom:0;background:#0a2e45;color:#e6d4aa;padding:12px 16px;font:9px 'DM Mono',monospace;letter-spacing:1.2px}
+.v5-section{padding:76px 0}.v5-heading{max-width:740px;margin:0 auto 36px;text-align:center}.v5-heading h2,.v5-tool-heading h2,.v5-contact h2{font:500 clamp(30px,3.5vw,43px)/1.15 'Newsreader',Georgia,serif;color:var(--v5-navy);margin:12px 0}.v5-heading p{max-width:650px;margin:0 auto;color:#71818a;font-size:13px;line-height:1.8}
+.v5-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:23px}
+.v5-card{min-width:0;border:1px solid #dce4e8;border-bottom:3px solid var(--v5-gold);background:#fff;box-shadow:0 7px 22px #0a2e4508;overflow:hidden;transition:transform .18s ease,box-shadow .18s ease}
+.v5-card:hover{transform:translateY(-3px);box-shadow:0 13px 30px #0a2e4515}.v5-card>img{width:100%;height:205px;display:block;object-fit:cover;background:#e8eef1}.v5-card-copy{padding:19px 20px 21px}.v5-card-copy>small{font:9px 'DM Mono',monospace;letter-spacing:1px;color:#9a7b43;text-transform:uppercase}
+.v5-card h3{display:flex;align-items:center;gap:8px;font:600 20px/1.25 'Newsreader',Georgia,serif;color:var(--v5-navy);margin:10px 0}.v5-card h3 svg{color:#9b7b40;flex:none}
+.v5-card p{font-size:12px;line-height:1.8;color:#667781;margin:0 0 13px}.v5-card-copy>a{display:inline-flex;align-items:center;gap:7px;color:#886b37;text-decoration:none;font-size:11px;font-weight:800}
+.v5-compare{padding:70px 0;background:#f2f5f6;border-block:1px solid #e1e7ea}.v5-compare-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px;max-width:920px;margin:auto}
+.v5-compare-grid article{padding:27px;border:1px solid #dce4e8;border-top:3px solid var(--v5-gold);background:#fff}.v5-compare-icon{width:45px;height:45px;display:grid;place-items:center;background:#eef2f3;color:#9b7b40;border-radius:50%}
+.v5-compare-grid h3{font:600 24px 'Newsreader',Georgia,serif;color:var(--v5-navy);margin:16px 0 4px}.v5-compare-grid strong{font-size:12px;color:#4b606c}.v5-compare-grid p{font-size:12px;line-height:1.8;color:#6d7d85;min-height:66px}.v5-compare-grid small{display:block;font:9px 'DM Mono',monospace;letter-spacing:1px;color:#9a7b43}.v5-compare-grid a{display:inline-flex;gap:8px;align-items:center;margin-top:17px;text-decoration:none;color:var(--v5-navy);font-size:11px;font-weight:800}
+.v5-tool{background:#fff}.v5-tool-heading{display:flex;align-items:center;justify-content:space-between;gap:25px;margin-bottom:34px}.v5-tool-heading>div:first-child{max-width:640px}.v5-tool-heading p{color:#657781;font-size:14px}.v5-download{width:min(100%,330px);padding:21px;border:1px solid #dce4e8;border-top:3px solid var(--v5-gold);background:#f8fafb;display:grid;gap:7px}.v5-download>strong{font:600 22px 'Newsreader',Georgia,serif;color:var(--v5-navy)}.v5-download>small{font-size:10px;color:#6f8088}.v5-download .v5-button{margin-top:8px}
+.v5-offline{display:flex;gap:14px;align-items:flex-start;margin-top:28px;padding:19px 21px;background:#eef4f1;border-left:3px solid #4f8a72;color:#36564b}.v5-offline>span{color:#438166}.v5-offline strong{font-size:13px}.v5-offline p{margin:5px 0 0;font-size:11px;line-height:1.8;color:#617970}.v5-product-note{color:#87949a;font-size:10px;margin:12px 0 0}.v5-tool-login{display:inline-flex;align-items:center;gap:9px;margin-top:20px;color:#8a6c37;text-decoration:none;font-size:12px;font-weight:800}
+.v5-contact{padding:75px 0;background:#0a2e45;color:#fff}.v5-contact-grid{display:grid;grid-template-columns:1fr .85fr;gap:65px;align-items:start}.v5-contact h2{color:#fff;max-width:500px}.v5-contact-grid>div>p{max-width:500px;color:#c4d4dc;font-size:13px;line-height:1.85}.v5-direct{display:grid;gap:11px;margin-top:28px}.v5-direct a{display:flex;align-items:center;gap:13px;padding:14px;border:1px solid #ffffff27;color:#fff;text-decoration:none}.v5-direct a>span{display:grid;gap:3px;flex:1}.v5-direct small{font:9px 'DM Mono',monospace;letter-spacing:1px;color:#c9a45c}.v5-direct strong{font-size:12px}.v5-form{display:grid;gap:13px;padding:25px;background:#fff;color:var(--v5-ink);border-top:3px solid var(--v5-gold);box-shadow:0 15px 40px #0002}.v5-form h3{font:600 23px 'Newsreader',Georgia,serif;color:var(--v5-navy);margin:0 0 4px}.v5-form label,.v5-login-card label{display:grid;gap:6px;color:#586a73;font-size:11px;font-weight:700}.v5-form input,.v5-form textarea,.v5-form select,.v5-login-card input{width:100%;min-height:43px;padding:10px 11px;border:1px solid #d8e0e4;border-radius:2px;background:#fbfcfd;color:#243944;font:12px inherit;outline:none}.v5-form textarea{resize:vertical}.v5-form input:focus,.v5-form textarea:focus,.v5-form select:focus,.v5-login-card input:focus{border-color:#9a7b43;box-shadow:0 0 0 3px #c9a45c20}.v5-form>small{font-size:9px;color:#839097}
+.v5-footer{background:#071f30;color:#b9cbd3;padding:26px 0 16px}.v5-footer-inner,.v5-footer-bottom{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}.v5-footer-inner>.v5-brand strong{font-size:17px}.v5-footer-inner>span,.v5-footer-bottom{font-size:10px}.v5-footer-bottom{padding-top:16px;margin-top:18px;border-top:1px solid #ffffff20;color:#849ba6}.v5-footer-bottom a{color:#d9bd82;text-decoration:none}
+.v5-login-overlay{display:none;position:fixed;inset:0;z-index:80;overflow:auto;padding:24px;background:#061c2be8;align-items:center;justify-content:center}.v5-login-overlay:target{display:flex}.v5-login-card{position:relative;width:min(100%,440px);padding:31px;background:#fff;border-top:4px solid var(--v5-gold);box-shadow:0 24px 80px #0005}.v5-login-close{position:absolute;right:17px;top:17px;color:#71818a}.v5-login-card h2{font:500 32px 'Newsreader',Georgia,serif;color:var(--v5-navy);margin:13px 0 7px}.v5-login-card>p{color:#71818a;font-size:12px;line-height:1.7}.v5-login-card form{display:grid;gap:13px;margin-top:20px}.v5-login-card form .v5-button{width:100%}.v5-auth-switch{text-align:center;margin-top:15px;font-size:11px;color:#70818a}.v5-auth-switch button{border:0;background:none;color:#8b6d38;font-weight:800;cursor:pointer}.v5-auth-divider{text-align:center;margin:16px 0;color:#9aa5aa;font:10px 'DM Mono',monospace}.v5-google{width:100%;min-height:43px;background:#fff;border:1px solid #d8e0e4;color:#344b57;font-size:12px;font-weight:700;cursor:pointer}.v5-message{color:#267653!important}.v5-error{color:#b43e37!important}.v5-login-foot{display:flex;align-items:center;gap:7px;margin-top:18px;color:#77878e;font-size:10px}
+@media(max-width:900px){.v5-hero-inner{grid-template-columns:1fr .8fr;gap:25px}.v5-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.v5-contact-grid{gap:28px}}
+@media(max-width:680px){.v5-wrap{width:min(100% - 34px,560px)}.v5-nav{min-height:68px}.v5-menu{display:grid;place-items:center}.v5-links{display:none;position:absolute;top:68px;left:0;right:0;padding:17px;background:#0a2e45;border-top:1px solid #ffffff20;align-items:stretch;gap:0}.v5-links.open{display:grid}.v5-links>a{padding:12px 5px}.v5-links .v5-nav-cta{margin-top:7px;justify-content:center}.v5-hero-inner{grid-template-columns:1fr;padding-top:48px;padding-bottom:48px}.v5-hero h1{font-size:43px}.v5-hero-image{height:245px}.v5-section{padding:54px 0}.v5-grid{grid-template-columns:1fr;gap:15px}.v5-card>img{height:210px}.v5-compare{padding:52px 0}.v5-compare-grid{grid-template-columns:1fr}.v5-compare-grid p{min-height:0}.v5-tool-heading{display:grid}.v5-download{width:100%}.v5-contact{padding:54px 0}.v5-contact-grid{grid-template-columns:1fr;gap:28px}.v5-footer-inner{align-items:flex-start;flex-direction:column}.v5-footer-bottom{align-items:flex-start;flex-direction:column}}
+
+/* Exact supplied RayanAqua V5 consultancy website — isolated from the desktop workspace */
+.ra5-site{min-height:100vh;background:#fff;color:#1b2a33;font:17px/1.65 "Source Sans 3",system-ui,sans-serif}
+.ra5-site *{box-sizing:border-box;margin:0}
+.ra5-wrap{max-width:1140px;margin:auto;padding:0 24px}
+.ra5-header{background:#0a2e45}
+.ra5-nav{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:center;padding-block:18px}
+.ra5-brand{margin-right:auto;color:#fff;font-size:1.2rem;font-weight:700}
+.ra5-nav a{color:#dbe7ee;text-decoration:none;border-bottom:2px solid transparent}
+.ra5-nav a:hover,.ra5-nav a[aria-current=page]{border-color:#c9a45c;color:#fff}
+.ra5-site h1,.ra5-site h2,.ra5-site h3{font-family:"Source Serif 4",Georgia,serif;line-height:1.18;color:#0a2e45}
+.ra5-site h1{font-size:clamp(2.2rem,5.5vw,3.8rem)}
+.ra5-site h2{font-size:1.8rem;margin-bottom:14px}
+.ra5-site h3{font-size:1.25rem;margin:18px 20px 6px}
+.ra5-hero{min-height:480px;display:flex;align-items:center;background-color:#0a2e45;background-position:center;background-size:cover}
+.ra5-hero h1,.ra5-hero p{color:#fff}
+.ra5-hero p{max-width:34em;margin-top:18px}
+.ra5-button{display:inline-block;background:#c9a45c;color:#0a2e45;padding:13px 26px;border:0;border-radius:2px;font-weight:600;text-decoration:none;margin:26px 10px 0 0;cursor:pointer}
+.ra5-button:hover{background:#d8b976}
+.ra5-section{padding-block:64px}
+.ra5-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:28px;margin-top:30px}
+.ra5-item{border:1px solid #dde4e8;border-bottom:3px solid #c9a45c;min-width:0}
+.ra5-item img{display:block;width:100%;height:230px;object-fit:cover;background:#dde4e8}
+.ra5-item img[src*=Smd],.ra5-item img[src*=EPANET]{object-fit:contain;background:#fff}
+.ra5-item small{display:block;margin:6px 20px 0;color:#6a7a85}
+.ra5-item p{margin:0 20px 22px;color:#4b5d69}
+.ra5-comparison{padding-top:0}
+.ra5-comparison table{width:100%;border-collapse:collapse}
+.ra5-comparison th,.ra5-comparison td{border:1px solid #dde4e8;padding:12px;text-align:left;vertical-align:top;width:50%}
+.ra5-comparison th{background:#0a2e45;color:#fff}
+.ra5-footer{background:#0a2e45;color:#dbe7ee;padding-block:32px;font-size:.85rem}
+.ra5-footer a{color:#dbe7ee}
+.ra5-login-overlay{display:none;position:fixed;inset:0;z-index:100;overflow:auto;padding:24px;background:#071f30e8;align-items:center;justify-content:center}
+.ra5-login-overlay:target{display:flex}
+.ra5-login-card{position:relative;width:min(100%,440px);padding:31px;background:#fff;border-top:4px solid #c9a45c}
+.ra5-login-card h2{font-size:2rem;margin:12px 0}
+.ra5-login-card p{color:#62737d;font-size:14px}
+.ra5-login-close{position:absolute;right:17px;top:17px;color:#62737d}
+.ra5-eyebrow{font-size:11px;letter-spacing:1.2px;color:#886b37}
+.ra5-login-card form{display:grid;gap:14px;margin-top:20px}
+.ra5-login-card label{display:grid;gap:6px;color:#4b5d69;font-size:13px}
+.ra5-login-card input{width:100%;min-height:43px;padding:10px;border:1px solid #d8e0e4;background:#fff;color:#243944;font:14px "Source Sans 3",sans-serif}
+.ra5-login-card form .ra5-button{width:100%;margin:0}
+.ra5-message{color:#267653!important;margin-top:14px}
+.ra5-error{color:#b43e37!important;margin-top:14px}

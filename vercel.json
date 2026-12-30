@@ -1,12 +1,89 @@
 {
   "functions": {
-    "api/**/*.ts": { "maxDuration": 30 }
+    "api/projects.ts": {
+      "maxDuration": 30
+    },
+    "api/projects/[projectId]/members.ts": {
+      "maxDuration": 30
+    },
+    "api/projects/[projectId]/members/[memberId].ts": {
+      "maxDuration": 30
+    },
+    "api/projects/[projectId]/docs/[kind].ts": {
+      "maxDuration": 30
+    },
+    "api/projects/[projectId]/gis-drafts.ts": {
+      "maxDuration": 30
+    },
+    "api/projects/[projectId]/gis-drafts/[draftId].ts": {
+      "maxDuration": 30
+    },
+    "api/projects/[projectId]/gis-terrain/[operation].ts": {
+      "maxDuration": 60
+    },
+    "api/gis/[...path].ts": {
+      "maxDuration": 30
+    },
+    "api/[...path].ts": {
+      "maxDuration": 30
+    }
   },
   "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api/$1" },
-    { "source": "/(.*)", "destination": "/index.html" }
+    {
+      "source": "/((?!api/).*)",
+      "destination": "/index.html"
+    }
   ],
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
-  "installCommand": "npm install"
+  "installCommand": "npm install",
+  "headers": [
+    {
+      "source": "/cadcraft/cadcraft-web-57b2996f9e80b4e2.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/cadcraft/cadcraft-web-ea868676d4be379b_bg.wasm",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/wasm"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/cadcraft/snippets/eframe-d31a8450ea12dfc1/inline0.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/cadcraft/index.html",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        }
+      ]
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/download/windows",
+      "destination": "https://github.com/lwambibrayan-netizen/rayan-aqua-tech-consultancy/releases/download/rayanaqua-desktop-production-latest/RayanAqua-Tool-Windows-x64.msi",
+      "permanent": false
+    }
+  ]
 }
