@@ -133,6 +133,9 @@ function App() {
   });
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
+  const [registrationName, setRegistrationName] = useState('');
+  const [registrationCompany, setRegistrationCompany] = useState('');
+  const [registrationPhone, setRegistrationPhone] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
   const [section, setSection] = useState<Section>('Overview');
   const [projects, setProjects] = useState<Project[]>([]);
@@ -371,7 +374,8 @@ function App() {
         window.history.replaceState({}, document.title, window.location.pathname);
         setNotice('Invitation accepted. Your password is set and you are signed in.');
       } else if (authMode === 'signup') {
-        const confirmationRequired = await auth.signUpWithPassword(authEmail.trim(), authPassword);
+        if (!registrationName.trim()) throw new Error('Enter your full name to create your RayanAqua account.');
+        const confirmationRequired = await auth.signUpWithPassword(authEmail.trim(), authPassword, { fullName: registrationName, company: registrationCompany, phone: registrationPhone });
         if (confirmationRequired) {
           setNotice('Account created. Check your email to confirm your address before signing in.');
         } else {
@@ -811,6 +815,12 @@ function App() {
       setAuthEmail={setAuthEmail}
       authPassword={authPassword}
       setAuthPassword={setAuthPassword}
+      registrationName={registrationName}
+      setRegistrationName={setRegistrationName}
+      registrationCompany={registrationCompany}
+      setRegistrationCompany={setRegistrationCompany}
+      registrationPhone={registrationPhone}
+      setRegistrationPhone={setRegistrationPhone}
       authBusy={authBusy}
       onSubmitAuth={submitEmailAuth}
       onGoogleSignIn={signIn}
