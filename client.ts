@@ -277,11 +277,13 @@ export const auth = {
       const offline = await readOfflineIdentity();
       if (offline) return offline;
     }
+    let onlineUserId: string | null = null;
     try {
       const onlineUserRequest = supabase.auth.getUser();
       const { data, error } = await (isDesktopRuntime()
         ? withTimeout(onlineUserRequest, 5000, 'The online identity check timed out.')
         : onlineUserRequest);
+      onlineUserId = data.user?.id ?? null;
       if (!error || error.name === 'AuthSessionMissingError') {
         const user = asWorkspaceUser(data.user);
         if (user) {
@@ -299,13 +301,13 @@ export const auth = {
       }
       if (isDesktopRuntime() && isNetworkFailure(error)) {
         const offline = await readOfflineIdentity();
-        if (offline) return offline;
+        if (offline && (!onlineUserId || offline.userId === onlineUserId)) return offline;
       }
       throw error;
     } catch (error) {
       if (isDesktopRuntime() && isNetworkFailure(error)) {
         const offline = await readOfflineIdentity();
-        if (offline) return offline;
+        if (offline && (!onlineUserId || offline.userId === onlineUserId)) return offline;
       }
       throw error;
     }
