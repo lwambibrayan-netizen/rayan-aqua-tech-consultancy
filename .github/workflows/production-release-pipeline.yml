@@ -1,0 +1,49 @@
+name: RayanAqua Production Desktop Release Pipeline
+
+on:
+  workflow_dispatch:
+    inputs:
+      allow_unsigned_production:
+        description: "Explicitly allow the unsigned Windows MSI; Windows may show an unknown-publisher or SmartScreen warning"
+        required: true
+        type: boolean
+        default: false
+      release_notes:
+        description: "Client-facing Production release notes"
+        required: true
+        type: string
+        default: "RayanAqua Tool Production release. The Windows MSI is unsigned because paid Authenticode certificates are not affordable; Windows may display an unknown-publisher or SmartScreen warning. App updates preserve local projects and GIS data."
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: rayanaqua-production-desktop-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    name: Full CI, database integration and browser acceptance
+    uses: ./.github/workflows/ci.yml
+
+  windows:
+    name: Production Windows offline package, MSI and installer acceptance
+    needs: ci
+    uses: ./.github/workflows/windows-desktop.yml
+    with:
+      channel: production
+      allow_unsigned_production: ${{ inputs.allow_unsigned_production }}
+    secrets: inherit
+
+  publish:
+    name: Publish Production desktop installer and signed updater manifest
+    needs: windows
+    if: ${{ needs.windows.result == 'success' }}
+    uses: ./.github/workflows/publish-desktop-release.yml
+    with:
+      build_run_id: ${{ github.run_id }}
+      channel: production
+      release_notes: ${{ inputs.release_notes }}
+      allow_unsigned_production: ${{ inputs.allow_unsigned_production }}
+    secrets: inherit
