@@ -2810,41 +2810,24 @@ test('view-only project members cannot invite, change permissions or remove coll
 });
 
 
-test('public consultancy website shows services, contacts and the current Windows preview download', async ({ page }) => {
+test('public consultancy website shows services, contacts and registration-first Windows access', async ({ page }) => {
   test.setTimeout(60_000);
-  const windowsDownloadPath = '/download/windows';
-  const previewUrl = 'https://github.com/lwambibrayan-netizen/rayan-aqua-tech-consultancy/releases/download/rayanaqua-desktop-preview-v0.1.1/RayanAqua-Windows-x64.zip';
-  const previewPayload = {
-    productId: 'com.rayanaqua.desktop',
-    channel: 'preview',
-    platform: 'windows-x64',
-    version: '0.1.1',
-    available: true,
-    artifactUrl: previewUrl,
-    size: 1123927468,
-    releaseNotes: 'Preview package for website acceptance testing.',
-  };
-  const previewEnvelope = {
-    keyId: 'website-test-key',
-    payload: Buffer.from(JSON.stringify(previewPayload)).toString('base64'),
-    signature: 'test-signature',
-  };
-  const disabledStableEnvelope = { keyId: 'pending', payload: '', signature: '' };
-
   await page.addInitScript(() => localStorage.clear());
   await page.route('**/auth/v1/user**', route => route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ message: 'No session' }) }));
-  await page.route('**/latest-windows-x64-stable.json', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(disabledStableEnvelope) }));
-  await page.route('**/latest-windows-x64.json', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(previewEnvelope) }));
 
   await page.goto('/');
   await expect(page.getByRole('heading', { name: /Engineering Water Solutions Through Technology, Innovation and Expertise/ })).toBeVisible();
   await page.locator('nav').getByRole('link', { name: 'RayanAqua Tool', exact: true }).click();
   await expect(page.locator('section').filter({ has: page.getByRole('heading', { name: 'RayanAqua Tool' }) }).getByRole('heading', { name: 'RayanAqua Tool' })).toBeVisible();
-  const download = page.getByRole('link', { name: /Install for Windows/ });
-  await expect(download).toHaveAttribute('href', windowsDownloadPath);
-  for (const moduleName of ['AquaCAD: Engineering Design', 'AquaGIS: Geographic Information', 'AquaEPANET: Network Analysis', 'AquaIrrigation: Irrigation Design', 'Project Workspace', 'Calculations and Reports']) {
-    await expect(page.getByRole('heading', { name: moduleName, exact: true })).toBeVisible();
-  }
+  const register = page.getByRole('link', { name: /Register & download for Windows/ });
+  await expect(register).toHaveAttribute('href', '#workspace-register');
+  await register.click();
+  await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible();
+  await expect(page.getByLabel('Full name')).toBeVisible();
+  await expect(page.getByLabel('Email address')).toBeVisible();
+  await expect(page.getByLabel('Create password')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Download Windows installer' })).toHaveCount(0);
+
   await page.getByRole('link', { name: 'Services' }).click();
   await expect(page.getByRole('heading', { name: 'Water Resources Assessment' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Pumping and Mechanical Systems' })).toBeVisible();
@@ -2853,30 +2836,19 @@ test('public consultancy website shows services, contacts and the current Window
   await expect(page.getByRole('link', { name: 'Gmail' })).toBeVisible();
 });
 
-test('public website automatically prefers the approved stable desktop manifest when available', async ({ page }) => {
+test('public website gates the Windows installer behind successful account registration', async ({ page }) => {
   test.setTimeout(60_000);
-  const windowsDownloadPath = '/download/windows';
-  const stableUrl = 'https://github.com/lwambibrayan-netizen/rayan-aqua-tech-consultancy/releases/download/rayanaqua-desktop-stable-v1.0.0/RayanAqua-Windows-x64.zip';
-  const previewUrl = 'https://github.com/lwambibrayan-netizen/rayan-aqua-tech-consultancy/releases/download/rayanaqua-desktop-preview-v0.1.1/RayanAqua-Windows-x64.zip';
-  const envelope = (payload) => ({
-    keyId: 'website-test-key',
-    payload: Buffer.from(JSON.stringify(payload)).toString('base64'),
-    signature: 'test-signature',
-  });
-  const stablePayload = { channel: 'stable', platform: 'windows-x64', version: '1.0.0', available: true, artifactUrl: stableUrl, size: 1123927468 };
-  const previewPayload = { channel: 'preview', platform: 'windows-x64', version: '0.1.1', available: true, artifactUrl: previewUrl, size: 1123927468 };
-
   await page.addInitScript(() => localStorage.clear());
   await page.route('**/auth/v1/user**', route => route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ message: 'No session' }) }));
-  await page.route('**/latest-windows-x64-stable.json', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(envelope(stablePayload)) }));
-  await page.route('**/latest-windows-x64.json', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(envelope(previewPayload)) }));
-
   await page.goto('/');
   await page.locator('nav').getByRole('link', { name: 'RayanAqua Tool', exact: true }).click();
-  const download = page.getByRole('link', { name: /Install for Windows/ });
-  await expect(download).toHaveAttribute('href', windowsDownloadPath);
-});
 
+  await expect(page.getByRole('link', { name: /Register & download for Windows/ })).toHaveAttribute('href', '#workspace-register');
+  await expect(page.getByRole('link', { name: 'Download Windows installer' })).toHaveCount(0);
+  await page.getByRole('link', { name: /Register & download for Windows/ }).click();
+  await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Register account' })).toBeVisible();
+});
 
 test('AquaIrrigation sends a scheduled crop-zone demand into AquaNet and invalidates stale hydraulic results', async ({ page }) => {
   test.setTimeout(180_000);
