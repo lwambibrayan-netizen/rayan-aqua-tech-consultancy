@@ -139,7 +139,11 @@ async function deviceControl(action: 'issue-ticket' | 'activate' | 'check', payl
     body: JSON.stringify({ action, ...payload }),
   });
   const result = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(typeof result.error === 'string' ? result.error : `Device access check failed (${response.status}).`);
+  if (!response.ok) {
+    const message = typeof result.error === 'string' ? result.error : `Device access check failed (${response.status}).`;
+    if (response.status >= 500) throw Object.assign(new Error(message), { name: 'AuthRetryableFetchError' });
+    throw new Error(message);
+  }
   return result;
 }
 
