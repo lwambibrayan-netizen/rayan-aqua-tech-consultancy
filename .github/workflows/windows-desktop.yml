@@ -171,6 +171,686 @@ jobs:
           "RELEASE_BACKEND_LABEL=$label" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           if ($env:CHANNEL -eq "production" -and -not $configured) { throw "Production build blocked: configure the Production Supabase URL/key secrets and API base URL variable in GitHub Actions." }
           if (-not $configured) { Write-Warning "Preview compile-check only: backend credentials missing; publishing is blocked." }
+          if ($configured) {
+            $expectedProjectId = if ($env:CHANNEL -eq "production") { "crqvhmcnsktxlpteiryk" } else { "sbzrpljxglyftzuqtokl" }
+            $parsedUrl = $null
+            if (-not [Uri]::TryCreate($url, [UriKind]::Absolute, [ref]$parsedUrl) -or
+                $parsedUrl.Scheme -ne "https" -or
+                $parsedUrl.Host -ne "$expectedProjectId.supabase.co" -or
+                $parsedUrl.AbsolutePath -ne "/") {
+              throw "$label build blocked: the selected Supabase URL does not match the required $label project."
+            }
+            if ($key -notmatch '^sb_publishable_[A-Za-z0-9_-]+
+
+      - name: Build Tauri desktop executable
+        env:
+          VITE_SUPABASE_URL: ${{ inputs.channel == 'production' && secrets.RAYANAQUA_PRODUCTION_SUPABASE_URL || secrets.RAYANAQUA_PREVIEW_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ inputs.channel == 'production' && secrets.RAYANAQUA_PRODUCTION_SUPABASE_PUBLISHABLE_KEY || secrets.RAYANAQUA_PREVIEW_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_API_BASE_URL: ${{ inputs.channel == 'production' && (vars.RAYANAQUA_PRODUCTION_API_BASE_URL || 'https://rayan-aqua-tech-consultancy.vercel.app') || (vars.RAYANAQUA_PREVIEW_API_BASE_URL || 'https://rayan-aqua-tech-consultancy-git-feature-win-77fd15-mshahara-now.vercel.app') }}
+          VITE_AUTH_REDIRECT_URL: ${{ inputs.channel == 'production' && (vars.RAYANAQUA_PRODUCTION_API_BASE_URL || 'https://rayan-aqua-tech-consultancy.vercel.app') || (vars.RAYANAQUA_PREVIEW_API_BASE_URL || 'https://rayan-aqua-tech-consultancy-git-feature-win-77fd15-mshahara-now.vercel.app') }}
+          VITE_DESKTOP_UPDATE_MANIFEST_URL: ${{ inputs.channel == 'production' && 'https://raw.githubusercontent.com/lwambibrayan-netizen/rayan-aqua-tech-consultancy/feature/windows-desktop-offline-foundation/desktop/release/latest-windows-x64-stable.json' || 'https://raw.githubusercontent.com/lwambibrayan-netizen/rayan-aqua-tech-consultancy/feature/windows-desktop-offline-foundation/desktop/release/latest-windows-x64.json' }}
+          VITE_DESKTOP_UPDATE_KEY_ID: ${{ vars.RAYANAQUA_UPDATE_KEY_ID }}
+          RAYANAQUA_UPDATE_PUBLIC_KEY: ${{ vars.RAYANAQUA_UPDATE_PUBLIC_KEY }}
+        run: npm run desktop:build
+
+      - name: Authenticode-sign MSI when release certificate is configured
+        shell: pwsh
+        env:
+          WINDOWS_SIGNING_CERTIFICATE: ${{ secrets.RAYANAQUA_WINDOWS_SIGNING_CERTIFICATE }}
+          WINDOWS_SIGNING_CERTIFICATE_PASSWORD: ${{ secrets.RAYANAQUA_WINDOWS_SIGNING_CERTIFICATE_PASSWORD }}
+          ALLOW_UNSIGNED_PRODUCTION: ${{ inputs.allow_unsigned_production || false }}
+        run: |
+          $msi = Get-ChildItem "src-tauri/target/release/bundle/msi" -Filter "*.msi" -File | Select-Object -First 1
+          if (-not $msi) { throw "Tauri did not produce the expected Windows MSI installer." }
+          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERTIFICATE) -or
+              [string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERTIFICATE_PASSWORD)) {
+            if ($env:VITE_DESKTOP_UPDATE_CHANNEL -eq "production" -and $env:ALLOW_UNSIGNED_PRODUCTION -ne "true") {
+              throw "Production release blocked: no Authenticode certificate is configured and unsigned Production publication was not explicitly authorized."
+            }
+            if ($env:VITE_DESKTOP_UPDATE_CHANNEL -eq "production") {
+              Write-Warning "Publishing an explicitly accepted unsigned PRODUCTION MSI. Windows may show an unknown-publisher or SmartScreen warning."
+            } else {
+              Write-Warning "No Windows Authenticode certificate is configured. MSI will be retained as an unsigned PREVIEW artifact."
+            }
+            "MSI_AUTHENTICODE_SIGNED=false" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          } else {
+            $pfxPath = Join-Path $env:RUNNER_TEMP "rayanaqua-signing.pfx"
+            [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:WINDOWS_SIGNING_CERTIFICATE))
+            $signtool = (Get-Command signtool.exe -ErrorAction Stop).Source
+            & $signtool sign /fd SHA256 /td SHA256 /tr "http://timestamp.digicert.com" /f $pfxPath /p $env:WINDOWS_SIGNING_CERTIFICATE_PASSWORD $msi.FullName
+            if ($LASTEXITCODE -ne 0) { throw "Authenticode signing of the MSI failed." }
+            $signature = Get-AuthenticodeSignature $msi.FullName
+            if ($signature.Status -ne "Valid") { throw "The MSI Authenticode signature did not verify: $($signature.Status)" }
+            "MSI_AUTHENTICODE_SIGNED=true" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            Remove-Item $pfxPath -Force
+          }
+
+      - name: Download and verify offline WebView2 runtime installer
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path "artifacts" -Force | Out-Null
+          $webviewInstaller = Join-Path $env:GITHUB_WORKSPACE "artifacts/MicrosoftEdgeWebView2RuntimeInstallerX64.exe"
+          Invoke-WebRequest -Uri "https://go.microsoft.com/fwlink/?linkid=2124701" -OutFile $webviewInstaller -MaximumRedirection 10
+          $signature = Get-AuthenticodeSignature $webviewInstaller
+          if ($signature.Status -ne "Valid" -or $signature.SignerCertificate.Subject -notmatch "Microsoft Corporation") {
+            throw "The WebView2 offline installer did not pass Microsoft Authenticode verification."
+          }
+          $installerSize = (Get-Item $webviewInstaller).Length
+          if ($installerSize -lt 50000000 -or $installerSize -gt 300000000) {
+            throw "The WebView2 offline installer size is outside the expected range."
+          }
+
+      - name: Assemble portable offline install package
+        shell: pwsh
+        run: |
+          $package = Join-Path $env:GITHUB_WORKSPACE "artifacts/RayanAqua-Windows-x64"
+          New-Item -ItemType Directory -Path $package -Force | Out-Null
+          Copy-Item "src-tauri/target/release/rayanaqua-desktop.exe" (Join-Path $package "rayanaqua-desktop.exe") -Force
+          if (Test-Path "src-tauri/target/release/resources") { Copy-Item "src-tauri/target/release/resources" (Join-Path $package "resources") -Recurse -Force }
+          Get-ChildItem "src-tauri/target/release" -Filter "*.dll" -File -ErrorAction SilentlyContinue | Copy-Item -Destination $package -Force
+          Copy-Item "src-tauri/resources/gis-runtime" (Join-Path $package "gis-runtime") -Recurse -Force
+          Copy-Item "artifacts/MicrosoftEdgeWebView2RuntimeInstallerX64.exe" (Join-Path $package "MicrosoftEdgeWebView2RuntimeInstallerX64.exe") -Force
+          $vcRuntime = Get-ChildItem "src-tauri/resources/gis-runtime/Library/bin" -File | Where-Object { $_.Name -match "^(vcruntime|msvcp|concrt)\d.*\.dll$" }
+          if (-not ($vcRuntime | Where-Object { $_.Name -ieq "vcruntime140.dll" })) { throw "The bundled Visual C++ runtime is missing vcruntime140.dll." }
+          $vcRuntime | Copy-Item -Destination $package -Force
+          Copy-Item "desktop/install/install.ps1" (Join-Path $package "install.ps1") -Force
+          Copy-Item "desktop/install/uninstall.ps1" (Join-Path $package "uninstall.ps1") -Force
+          Copy-Item "desktop/install/backup-local-data.ps1" (Join-Path $package "backup-local-data.ps1") -Force
+          Copy-Item "desktop/install/install.cmd" (Join-Path $package "install.cmd") -Force
+          Copy-Item "desktop/install/uninstall.cmd" (Join-Path $package "uninstall.cmd") -Force
+          Copy-Item "desktop/install/backup-local-data.cmd" (Join-Path $package "backup-local-data.cmd") -Force
+          Copy-Item "desktop/install/rollback.ps1" (Join-Path $package "rollback.ps1") -Force
+          Copy-Item "desktop/install/rollback.cmd" (Join-Path $package "rollback.cmd") -Force
+          Copy-Item "desktop/install/watch-update.ps1" (Join-Path $package "watch-update.ps1") -Force
+          $publicKeyFingerprint = ""
+          if (-not [string]::IsNullOrWhiteSpace($env:RAYANAQUA_UPDATE_PUBLIC_KEY)) {
+            $publicKeyBytes = [Convert]::FromBase64String($env:RAYANAQUA_UPDATE_PUBLIC_KEY)
+            $publicKeyFingerprint = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($publicKeyBytes)).ToLowerInvariant()
+          }
+          $metadata = @{ productId = "com.rayanaqua.desktop"; version = $env:VITE_DESKTOP_VERSION; channel = $env:VITE_DESKTOP_UPDATE_CHANNEL; commitSha = $env:GITHUB_SHA; backendConfigured = ($env:BACKEND_CONFIGURED -eq "true"); updateKeyId = $env:VITE_DESKTOP_UPDATE_KEY_ID; updatePublicKeySha256 = $publicKeyFingerprint; builtAt = (Get-Date).ToUniversalTime().ToString("o") }
+          $metadata | ConvertTo-Json | Set-Content (Join-Path $package "build-metadata.json") -Encoding UTF8
+          $readme = @("RayanAqua Tool — Windows x64 offline package", "1. Extract this entire folder.", "2. Keep rayanaqua-desktop.exe and the gis-runtime folder together.", "3. Double-click install.cmd to install for the current Windows user.", "4. The installer creates a per-user desktop shortcut.", "The Microsoft-signed offline WebView2 runtime installer is included and runs only if Windows does not already have the runtime.", "Use backup-local-data.cmd to back up large GIS datasets and processing files.", "After an update, the app must acknowledge startup within 120 seconds or the installer automatically restores the previous version.", "If you need to roll back manually, run rollback.cmd from this extracted package folder.", "Keep this extracted package folder until the update has been verified.", "After the first successful online sign-in, this Windows user profile can continue working offline without a time-based expiry. Account revocation and team permission changes take effect when the device reconnects.", "Local projects and GIS data are stored separately and are preserved by app updates and uninstall.", "This build does not have a paid Windows Authenticode publisher signature. Windows may show an unknown-publisher or SmartScreen warning. The app can still run; obtain packages only from the official RayanAqua Tool release.")
+          if ($env:BACKEND_CONFIGURED -eq "true") {
+            $readme += "This build is configured for the selected channel backend."
+          } else {
+            $readme += "WARNING: This internal compile-check build has no preview backend credentials. Online login and team invitations are disabled. Do not distribute it to team members."
+          }
+          $readme | Set-Content (Join-Path $package "README-FIRST.txt") -Encoding UTF8
+          Compress-Archive -Path (Join-Path $package "*") -DestinationPath (Join-Path $env:GITHUB_WORKSPACE "artifacts/RayanAqua-Windows-x64.zip") -CompressionLevel Optimal
+
+      - name: Install and verify package in a clean Windows user profile
+        shell: pwsh
+        run: |
+          $profileRoot = Join-Path $env:RUNNER_TEMP "rayanaqua-clean-windows-profile"
+          $env:LOCALAPPDATA = Join-Path $profileRoot "LocalAppData"
+          $env:RAYANAQUA_INSTALL_TEST_MODE = "1"
+          New-Item -ItemType Directory -Path $env:LOCALAPPDATA -Force | Out-Null
+          & (Join-Path $env:GITHUB_WORKSPACE "artifacts/RayanAqua-Windows-x64/install.ps1") -SkipLaunch -SkipWatchdog
+          if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { throw "The clean-profile installer returned exit code $LASTEXITCODE." }
+          $installed = Join-Path $env:LOCALAPPDATA "Programs/RayanAqua Tool"
+          $required = @(
+            "rayanaqua-desktop.exe",
+            "gis-runtime/python.exe",
+            "gis-runtime/app.py",
+            "gis-runtime/worker.py"
+          )
+          foreach ($relative in $required) {
+            if (-not (Test-Path (Join-Path $installed $relative))) { throw "Installed package is missing $relative." }
+          }
+          $metadata = Get-Content (Join-Path $env:GITHUB_WORKSPACE "artifacts/RayanAqua-Windows-x64/build-metadata.json") -Raw | ConvertFrom-Json
+          if ($metadata.commitSha -ne $env:GITHUB_SHA) {
+            throw "The installed package metadata does not match this exact source commit."
+          }
+          if ($env:BACKEND_CONFIGURED -eq "true" -and $metadata.backendConfigured -ne $true) {
+            throw "The package metadata does not confirm the configured selected-channel backend."
+          }
+          if ($env:BACKEND_CONFIGURED -ne "true" -and $metadata.backendConfigured -ne $false) {
+            throw "The compile-check package metadata incorrectly claims that an online backend is configured."
+          }
+          $runtime = Join-Path $installed "gis-runtime"
+          $library = Join-Path $runtime "Library"
+          $env:QGIS_PREFIX_PATH = $library
+          $env:GDAL_DATA = Join-Path $library "share/gdal"
+          $env:PROJ_LIB = Join-Path $library "share/proj"
+          $env:PROJ_DATA = Join-Path $library "share/proj"
+          $env:GDAL_DRIVER_PATH = Join-Path $library "lib/gdalplugins"
+          $env:GEOTIFF_CSV = Join-Path $library "share/epsg_csv"
+          $env:QT_PLUGIN_PATH = "$(Join-Path $library 'qtplugins');$(Join-Path $library 'plugins')"
+          $env:PYTHONPATH = "$(Join-Path $library 'python');$(Join-Path $library 'python/plugins')"
+          $env:QT_QPA_PLATFORM = "offscreen"
+          $env:PATH = "$runtime;$(Join-Path $runtime 'Scripts');$(Join-Path $library 'bin');$env:PATH"
+          & (Join-Path $runtime "python.exe") (Join-Path $runtime "worker.py") --health-check
+          if ($LASTEXITCODE -ne 0) { throw "The installed PyQGIS runtime failed its health check." }
+
+          # Seed user data before upgrade; application updates must never replace or delete it.
+          $dataRoot = Join-Path $env:LOCALAPPDATA "RayanAqua"
+          $projectData = Join-Path $dataRoot "projects/offline-project.json"
+          $gisData = Join-Path $dataRoot "gis-data"
+          New-Item -ItemType Directory -Path (Split-Path -Parent $projectData) -Force | Out-Null
+          New-Item -ItemType Directory -Path $gisData -Force | Out-Null
+          Set-Content -Path $projectData -Value '{"projectId":"offline-project","saved":true}'
+          Set-Content -Path (Join-Path $gisData "backup-smoke-test.gpkg") -Value "RayanAqua GIS backup verification"
+
+          # Run the actual installer a second time to verify upgrade staging and previous-version preservation.
+          Set-Content -Path (Join-Path $installed "upgrade-previous-version.txt") -Value "previous-version"
+          & (Join-Path $env:GITHUB_WORKSPACE "artifacts/RayanAqua-Windows-x64/install.ps1") -SkipLaunch -SkipWatchdog
+          if (-not (Test-Path (Join-Path "$installed.previous" "upgrade-previous-version.txt")) -or
+              (Test-Path (Join-Path $installed "upgrade-previous-version.txt"))) {
+            throw "The update installer did not preserve the previous installation separately."
+          }
+          if (-not (Test-Path $projectData) -or -not (Test-Path (Join-Path $gisData "backup-smoke-test.gpkg"))) {
+            throw "The application upgrade changed or deleted user project/GIS data."
+          }
+
+          # Verify GIS file backup without opening an interactive folder picker.
+          $backupDestination = Join-Path $env:RUNNER_TEMP "rayanaqua-gis-backup-smoke-test"
+          & (Join-Path $env:GITHUB_WORKSPACE "artifacts/RayanAqua-Windows-x64/backup-local-data.ps1") -Destination $backupDestination
+          if (-not (Test-Path (Join-Path $backupDestination "gis-data/backup-smoke-test.gpkg"))) {
+            throw "The installed GIS data backup did not preserve the test dataset."
+          }
+
+          # Failure-inject the 120-second startup watchdog using a one-second test timeout.
+          $previousRoot = "$installed.previous"
+          if (-not (Test-Path (Join-Path $previousRoot "rayanaqua-desktop.exe")) -or
+              -not (Test-Path (Join-Path $previousRoot "gis-runtime/worker.py"))) {
+            throw "The update installer did not retain a complete previous application for watchdog rollback."
+          }
+          Set-Content -Path (Join-Path $previousRoot "watchdog-previous-version.txt") -Value "previous"
+          Set-Content -Path (Join-Path $dataRoot "update-pending.json") -Value '{"version":"smoke-test"}'
+          & (Join-Path $env:GITHUB_WORKSPACE "artifacts/RayanAqua-Windows-x64/watch-update.ps1") -InstallRoot $installed -PreviousRoot $previousRoot -DataRoot $dataRoot -TimeoutSeconds 1 -SkipRelaunch
+          if (-not (Test-Path (Join-Path $installed "watchdog-previous-version.txt")) -or
+              -not (Test-Path (Join-Path $installed "gis-runtime/worker.py")) -or
+              (Test-Path (Join-Path $dataRoot "update-pending.json"))) {
+            throw "The startup watchdog did not restore the previous application and clear its pending marker."
+          }
+
+          # Verify the manual rollback script also restores the previous app directory.
+          Start-Sleep -Seconds 1
+          if (Test-Path $previousRoot) { Remove-Item $previousRoot -Recurse -Force }
+          New-Item -ItemType Directory -Path $previousRoot -Force | Out-Null
+          Copy-Item (Join-Path $installed "rayanaqua-desktop.exe") (Join-Path $previousRoot "rayanaqua-desktop.exe")
+          Set-Content -Path (Join-Path $previousRoot "manual-previous-version.txt") -Value "previous"
+          Set-Content -Path (Join-Path $installed "manual-new-version.txt") -Value "new"
+          & (Join-Path $env:GITHUB_WORKSPACE "artifacts/RayanAqua-Windows-x64/rollback.ps1") -SkipRelaunch
+          if (-not (Test-Path (Join-Path $installed "manual-previous-version.txt")) -or
+              (Test-Path (Join-Path $installed "manual-new-version.txt"))) {
+            throw "The manual rollback script did not restore the previous application."
+          }
+
+          # Uninstall must remove application files only, never local project or GIS data.
+          & (Join-Path $env:GITHUB_WORKSPACE "artifacts/RayanAqua-Windows-x64/uninstall.ps1")
+          if ((Test-Path $installed) -or -not (Test-Path $projectData) -or
+              -not (Test-Path (Join-Path $gisData "backup-smoke-test.gpkg"))) {
+            throw "Uninstall did not cleanly remove the app while preserving local project and GIS data."
+          }
+          Write-Host "Clean-profile install, upgrade/data preservation, PyQGIS health, GIS backup, automatic watchdog rollback, manual rollback and data-safe uninstall all passed."
+
+      - name: Collect MSI installer and release metadata
+        shell: pwsh
+        run: |
+          $msi = Get-ChildItem "src-tauri/target/release/bundle/msi" -Filter "*.msi" -File | Select-Object -First 1
+          if (-not $msi) { throw "The Windows MSI installer is missing." }
+          if ($msi.Length -lt 850000000) {
+            throw "The MSI is unexpectedly small ($($msi.Length) bytes). The offline WebView2 installer may not be embedded."
+          }
+          Copy-Item $msi.FullName "artifacts/RayanAqua-Tool-Windows-x64.msi" -Force
+          $releaseInfo = @{
+            version = $env:VITE_DESKTOP_VERSION
+            commitSha = $env:GITHUB_SHA
+            channel = $env:VITE_DESKTOP_UPDATE_CHANNEL
+            msiAuthenticodeSigned = ($env:MSI_AUTHENTICODE_SIGNED -eq "true")
+            backendConfigured = ($env:BACKEND_CONFIGURED -eq "true")
+          }
+          $releaseInfo | ConvertTo-Json | Set-Content "artifacts/release-metadata.json" -Encoding UTF8
+
+      - name: Install and uninstall MSI while preserving local project data
+        shell: pwsh
+        run: |
+          $profileRoot = Join-Path $env:RUNNER_TEMP "rayanaqua-msi-clean-profile"
+          $env:LOCALAPPDATA = Join-Path $profileRoot "LocalAppData"
+          $env:APPDATA = Join-Path $profileRoot "Roaming"
+          New-Item -ItemType Directory -Path $env:LOCALAPPDATA,$env:APPDATA -Force | Out-Null
+          $dataRoot = Join-Path $env:LOCALAPPDATA "RayanAqua"
+          $projectData = Join-Path $dataRoot "projects/msi-preserve.json"
+          New-Item -ItemType Directory -Path (Split-Path -Parent $projectData) -Force | Out-Null
+          Set-Content -Path $projectData -Value '{"projectId":"msi-preserve","saved":true}'
+
+          $msi = Join-Path $env:GITHUB_WORKSPACE "artifacts/RayanAqua-Tool-Windows-x64.msi"
+          $installLog = Join-Path $env:RUNNER_TEMP "rayanaqua-msi-install.log"
+          $install = Start-Process -FilePath "msiexec.exe" -ArgumentList @("/i", "`"$msi`"", "/qn", "/norestart", "/l*v", "`"$installLog`"") -Wait -PassThru
+          if ($install.ExitCode -notin @(0,3010)) {
+            Get-Content $installLog -Tail 80
+            throw "The Windows MSI installer failed with exit code $($install.ExitCode)."
+          }
+
+          $exeCandidates = @(
+            (Join-Path $env:LOCALAPPDATA "Programs/RayanAqua Tool/rayanaqua-desktop.exe"),
+            (Join-Path $env:ProgramFiles "RayanAqua Tool/rayanaqua-desktop.exe"),
+            (Join-Path ${env:ProgramFiles(x86)} "RayanAqua Tool/rayanaqua-desktop.exe")
+          )
+          $installedExe = $exeCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $installedExe) {
+            Get-Content $installLog -Tail 80
+            throw "MSI installation completed but the RayanAqua desktop executable was not found."
+          }
+
+          # The MSI itself must install the complete local GIS runtime, not only the desktop launcher.
+          $installRoot = Split-Path -Parent $installedExe
+          $runtimeCandidates = @(
+            (Join-Path $installRoot "resources/gis-runtime"),
+            (Join-Path $installRoot "gis-runtime")
+          )
+          $installedRuntime = $runtimeCandidates | Where-Object {
+            (Test-Path (Join-Path $_ "python.exe")) -and
+            (Test-Path (Join-Path $_ "app.py")) -and
+            (Test-Path (Join-Path $_ "worker.py"))
+          } | Select-Object -First 1
+          if (-not $installedRuntime) {
+            Get-Content $installLog -Tail 100
+            throw "MSI installed the launcher but did not install the complete bundled PyQGIS runtime."
+          }
+          $library = Join-Path $installedRuntime "Library"
+          $env:QGIS_PREFIX_PATH = $library
+          $env:GDAL_DATA = Join-Path $library "share/gdal"
+          $env:PROJ_LIB = Join-Path $library "share/proj"
+          $env:PROJ_DATA = Join-Path $library "share/proj"
+          $env:GDAL_DRIVER_PATH = Join-Path $library "lib/gdalplugins"
+          $env:GEOTIFF_CSV = Join-Path $library "share/epsg_csv"
+          $env:QT_PLUGIN_PATH = "$(Join-Path $library 'qtplugins');$(Join-Path $library 'plugins')"
+          $env:PYTHONPATH = "$(Join-Path $library 'python');$(Join-Path $library 'python/plugins')"
+          $env:QT_QPA_PLATFORM = "offscreen"
+          $env:PATH = "$installedRuntime;$(Join-Path $installedRuntime 'Scripts');$(Join-Path $library 'bin');$env:PATH"
+          & (Join-Path $installedRuntime "python.exe") (Join-Path $installedRuntime "worker.py") --health-check
+          if ($LASTEXITCODE -ne 0) {
+            throw "The PyQGIS runtime installed by the MSI failed its offline health check."
+          }
+
+          $uninstallLog = Join-Path $env:RUNNER_TEMP "rayanaqua-msi-uninstall.log"
+          $uninstall = Start-Process -FilePath "msiexec.exe" -ArgumentList @("/x", "`"$msi`"", "/qn", "/norestart", "/l*v", "`"$uninstallLog`"") -Wait -PassThru
+          if ($uninstall.ExitCode -notin @(0,3010)) {
+            Get-Content $uninstallLog -Tail 80
+            throw "The Windows MSI uninstaller failed with exit code $($uninstall.ExitCode)."
+          }
+          if ((Test-Path $installedExe) -or -not (Test-Path $projectData)) {
+            throw "MSI uninstall failed to remove the app or changed local project data."
+          }
+          Write-Host "MSI install and uninstall passed; the local project data sentinel survived."
+ 
+      - name: Upload complete offline Windows package and MSI installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: rayanaqua-windows-x64-offline-package
+          path: |
+            artifacts/RayanAqua-Windows-x64.zip
+            artifacts/RayanAqua-Tool-Windows-x64.msi
+            artifacts/release-metadata.json
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Publish channel-specific MSI release asset
+        if: env.BACKEND_CONFIGURED == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CHANNEL: ${{ inputs.channel || 'preview' }}
+        run: |
+          if ($env:CHANNEL -eq "production") {
+            $tag = "rayanaqua-desktop-production-latest"; $title = "RayanAqua Tool — Production MSI"
+            $notes = "Production MSI built from commit $env:GITHUB_SHA. Verify the Production download route before distribution."
+            $releaseArgs = @()
+          } else {
+            $tag = "rayanaqua-desktop-preview-latest"; $title = "RayanAqua Tool — Stable Preview MSI"
+            $notes = "Preview MSI built from commit $env:GITHUB_SHA. This is the installer linked by the stable Preview website."
+            $releaseArgs = @("--prerelease")
+          }
+          gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag artifacts/RayanAqua-Tool-Windows-x64.msi --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA @releaseArgs --title $title --notes $notes
+          } else {
+            gh release upload $tag artifacts/RayanAqua-Tool-Windows-x64.msi --repo $env:GITHUB_REPOSITORY --clobber
+          }
+          if ($LASTEXITCODE -ne 0) { throw "Publishing the $env:CHANNEL MSI release asset failed." }
+ -and $key -notmatch '^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+
+
+      - name: Build Tauri desktop executable
+        env:
+          VITE_SUPABASE_URL: ${{ inputs.channel == 'production' && secrets.RAYANAQUA_PRODUCTION_SUPABASE_URL || secrets.RAYANAQUA_PREVIEW_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ inputs.channel == 'production' && secrets.RAYANAQUA_PRODUCTION_SUPABASE_PUBLISHABLE_KEY || secrets.RAYANAQUA_PREVIEW_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_API_BASE_URL: ${{ inputs.channel == 'production' && (vars.RAYANAQUA_PRODUCTION_API_BASE_URL || 'https://rayan-aqua-tech-consultancy.vercel.app') || (vars.RAYANAQUA_PREVIEW_API_BASE_URL || 'https://rayan-aqua-tech-consultancy-git-feature-win-77fd15-mshahara-now.vercel.app') }}
+          VITE_AUTH_REDIRECT_URL: ${{ inputs.channel == 'production' && (vars.RAYANAQUA_PRODUCTION_API_BASE_URL || 'https://rayan-aqua-tech-consultancy.vercel.app') || (vars.RAYANAQUA_PREVIEW_API_BASE_URL || 'https://rayan-aqua-tech-consultancy-git-feature-win-77fd15-mshahara-now.vercel.app') }}
+          VITE_DESKTOP_UPDATE_MANIFEST_URL: ${{ inputs.channel == 'production' && 'https://raw.githubusercontent.com/lwambibrayan-netizen/rayan-aqua-tech-consultancy/feature/windows-desktop-offline-foundation/desktop/release/latest-windows-x64-stable.json' || 'https://raw.githubusercontent.com/lwambibrayan-netizen/rayan-aqua-tech-consultancy/feature/windows-desktop-offline-foundation/desktop/release/latest-windows-x64.json' }}
+          VITE_DESKTOP_UPDATE_KEY_ID: ${{ vars.RAYANAQUA_UPDATE_KEY_ID }}
+          RAYANAQUA_UPDATE_PUBLIC_KEY: ${{ vars.RAYANAQUA_UPDATE_PUBLIC_KEY }}
+        run: npm run desktop:build
+
+      - name: Authenticode-sign MSI when release certificate is configured
+        shell: pwsh
+        env:
+          WINDOWS_SIGNING_CERTIFICATE: ${{ secrets.RAYANAQUA_WINDOWS_SIGNING_CERTIFICATE }}
+          WINDOWS_SIGNING_CERTIFICATE_PASSWORD: ${{ secrets.RAYANAQUA_WINDOWS_SIGNING_CERTIFICATE_PASSWORD }}
+          ALLOW_UNSIGNED_PRODUCTION: ${{ inputs.allow_unsigned_production || false }}
+        run: |
+          $msi = Get-ChildItem "src-tauri/target/release/bundle/msi" -Filter "*.msi" -File | Select-Object -First 1
+          if (-not $msi) { throw "Tauri did not produce the expected Windows MSI installer." }
+          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERTIFICATE) -or
+              [string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERTIFICATE_PASSWORD)) {
+            if ($env:VITE_DESKTOP_UPDATE_CHANNEL -eq "production" -and $env:ALLOW_UNSIGNED_PRODUCTION -ne "true") {
+              throw "Production release blocked: no Authenticode certificate is configured and unsigned Production publication was not explicitly authorized."
+            }
+            if ($env:VITE_DESKTOP_UPDATE_CHANNEL -eq "production") {
+              Write-Warning "Publishing an explicitly accepted unsigned PRODUCTION MSI. Windows may show an unknown-publisher or SmartScreen warning."
+            } else {
+              Write-Warning "No Windows Authenticode certificate is configured. MSI will be retained as an unsigned PREVIEW artifact."
+            }
+            "MSI_AUTHENTICODE_SIGNED=false" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          } else {
+            $pfxPath = Join-Path $env:RUNNER_TEMP "rayanaqua-signing.pfx"
+            [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:WINDOWS_SIGNING_CERTIFICATE))
+            $signtool = (Get-Command signtool.exe -ErrorAction Stop).Source
+            & $signtool sign /fd SHA256 /td SHA256 /tr "http://timestamp.digicert.com" /f $pfxPath /p $env:WINDOWS_SIGNING_CERTIFICATE_PASSWORD $msi.FullName
+            if ($LASTEXITCODE -ne 0) { throw "Authenticode signing of the MSI failed." }
+            $signature = Get-AuthenticodeSignature $msi.FullName
+            if ($signature.Status -ne "Valid") { throw "The MSI Authenticode signature did not verify: $($signature.Status)" }
+            "MSI_AUTHENTICODE_SIGNED=true" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            Remove-Item $pfxPath -Force
+          }
+
+      - name: Download and verify offline WebView2 runtime installer
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path "artifacts" -Force | Out-Null
+          $webviewInstaller = Join-Path $env:GITHUB_WORKSPACE "artifacts/MicrosoftEdgeWebView2RuntimeInstallerX64.exe"
+          Invoke-WebRequest -Uri "https://go.microsoft.com/fwlink/?linkid=2124701" -OutFile $webviewInstaller -MaximumRedirection 10
+          $signature = Get-AuthenticodeSignature $webviewInstaller
+          if ($signature.Status -ne "Valid" -or $signature.SignerCertificate.Subject -notmatch "Microsoft Corporation") {
+            throw "The WebView2 offline installer did not pass Microsoft Authenticode verification."
+          }
+          $installerSize = (Get-Item $webviewInstaller).Length
+          if ($installerSize -lt 50000000 -or $installerSize -gt 300000000) {
+            throw "The WebView2 offline installer size is outside the expected range."
+          }
+
+      - name: Assemble portable offline install package
+        shell: pwsh
+        run: |
+          $package = Join-Path $env:GITHUB_WORKSPACE "artifacts/RayanAqua-Windows-x64"
+          New-Item -ItemType Directory -Path $package -Force | Out-Null
+          Copy-Item "src-tauri/target/release/rayanaqua-desktop.exe" (Join-Path $package "rayanaqua-desktop.exe") -Force
+          if (Test-Path "src-tauri/target/release/resources") { Copy-Item "src-tauri/target/release/resources" (Join-Path $package "resources") -Recurse -Force }
+          Get-ChildItem "src-tauri/target/release" -Filter "*.dll" -File -ErrorAction SilentlyContinue | Copy-Item -Destination $package -Force
+          Copy-Item "src-tauri/resources/gis-runtime" (Join-Path $package "gis-runtime") -Recurse -Force
+          Copy-Item "artifacts/MicrosoftEdgeWebView2RuntimeInstallerX64.exe" (Join-Path $package "MicrosoftEdgeWebView2RuntimeInstallerX64.exe") -Force
+          $vcRuntime = Get-ChildItem "src-tauri/resources/gis-runtime/Library/bin" -File | Where-Object { $_.Name -match "^(vcruntime|msvcp|concrt)\d.*\.dll$" }
+          if (-not ($vcRuntime | Where-Object { $_.Name -ieq "vcruntime140.dll" })) { throw "The bundled Visual C++ runtime is missing vcruntime140.dll." }
+          $vcRuntime | Copy-Item -Destination $package -Force
+          Copy-Item "desktop/install/install.ps1" (Join-Path $package "install.ps1") -Force
+          Copy-Item "desktop/install/uninstall.ps1" (Join-Path $package "uninstall.ps1") -Force
+          Copy-Item "desktop/install/backup-local-data.ps1" (Join-Path $package "backup-local-data.ps1") -Force
+          Copy-Item "desktop/install/install.cmd" (Join-Path $package "install.cmd") -Force
+          Copy-Item "desktop/install/uninstall.cmd" (Join-Path $package "uninstall.cmd") -Force
+          Copy-Item "desktop/install/backup-local-data.cmd" (Join-Path $package "backup-local-data.cmd") -Force
+          Copy-Item "desktop/install/rollback.ps1" (Join-Path $package "rollback.ps1") -Force
+          Copy-Item "desktop/install/rollback.cmd" (Join-Path $package "rollback.cmd") -Force
+          Copy-Item "desktop/install/watch-update.ps1" (Join-Path $package "watch-update.ps1") -Force
+          $publicKeyFingerprint = ""
+          if (-not [string]::IsNullOrWhiteSpace($env:RAYANAQUA_UPDATE_PUBLIC_KEY)) {
+            $publicKeyBytes = [Convert]::FromBase64String($env:RAYANAQUA_UPDATE_PUBLIC_KEY)
+            $publicKeyFingerprint = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($publicKeyBytes)).ToLowerInvariant()
+          }
+          $metadata = @{ productId = "com.rayanaqua.desktop"; version = $env:VITE_DESKTOP_VERSION; channel = $env:VITE_DESKTOP_UPDATE_CHANNEL; commitSha = $env:GITHUB_SHA; backendConfigured = ($env:BACKEND_CONFIGURED -eq "true"); updateKeyId = $env:VITE_DESKTOP_UPDATE_KEY_ID; updatePublicKeySha256 = $publicKeyFingerprint; builtAt = (Get-Date).ToUniversalTime().ToString("o") }
+          $metadata | ConvertTo-Json | Set-Content (Join-Path $package "build-metadata.json") -Encoding UTF8
+          $readme = @("RayanAqua Tool — Windows x64 offline package", "1. Extract this entire folder.", "2. Keep rayanaqua-desktop.exe and the gis-runtime folder together.", "3. Double-click install.cmd to install for the current Windows user.", "4. The installer creates a per-user desktop shortcut.", "The Microsoft-signed offline WebView2 runtime installer is included and runs only if Windows does not already have the runtime.", "Use backup-local-data.cmd to back up large GIS datasets and processing files.", "After an update, the app must acknowledge startup within 120 seconds or the installer automatically restores the previous version.", "If you need to roll back manually, run rollback.cmd from this extracted package folder.", "Keep this extracted package folder until the update has been verified.", "After the first successful online sign-in, this Windows user profile can continue working offline without a time-based expiry. Account revocation and team permission changes take effect when the device reconnects.", "Local projects and GIS data are stored separately and are preserved by app updates and uninstall.", "This build does not have a paid Windows Authenticode publisher signature. Windows may show an unknown-publisher or SmartScreen warning. The app can still run; obtain packages only from the official RayanAqua Tool release.")
+          if ($env:BACKEND_CONFIGURED -eq "true") {
+            $readme += "This build is configured for the selected channel backend."
+          } else {
+            $readme += "WARNING: This internal compile-check build has no preview backend credentials. Online login and team invitations are disabled. Do not distribute it to team members."
+          }
+          $readme | Set-Content (Join-Path $package "README-FIRST.txt") -Encoding UTF8
+          Compress-Archive -Path (Join-Path $package "*") -DestinationPath (Join-Path $env:GITHUB_WORKSPACE "artifacts/RayanAqua-Windows-x64.zip") -CompressionLevel Optimal
+
+      - name: Install and verify package in a clean Windows user profile
+        shell: pwsh
+        run: |
+          $profileRoot = Join-Path $env:RUNNER_TEMP "rayanaqua-clean-windows-profile"
+          $env:LOCALAPPDATA = Join-Path $profileRoot "LocalAppData"
+          $env:RAYANAQUA_INSTALL_TEST_MODE = "1"
+          New-Item -ItemType Directory -Path $env:LOCALAPPDATA -Force | Out-Null
+          & (Join-Path $env:GITHUB_WORKSPACE "artifacts/RayanAqua-Windows-x64/install.ps1") -SkipLaunch -SkipWatchdog
+          if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { throw "The clean-profile installer returned exit code $LASTEXITCODE." }
+          $installed = Join-Path $env:LOCALAPPDATA "Programs/RayanAqua Tool"
+          $required = @(
+            "rayanaqua-desktop.exe",
+            "gis-runtime/python.exe",
+            "gis-runtime/app.py",
+            "gis-runtime/worker.py"
+          )
+          foreach ($relative in $required) {
+            if (-not (Test-Path (Join-Path $installed $relative))) { throw "Installed package is missing $relative." }
+          }
+          $metadata = Get-Content (Join-Path $env:GITHUB_WORKSPACE "artifacts/RayanAqua-Windows-x64/build-metadata.json") -Raw | ConvertFrom-Json
+          if ($metadata.commitSha -ne $env:GITHUB_SHA) {
+            throw "The installed package metadata does not match this exact source commit."
+          }
+          if ($env:BACKEND_CONFIGURED -eq "true" -and $metadata.backendConfigured -ne $true) {
+            throw "The package metadata does not confirm the configured selected-channel backend."
+          }
+          if ($env:BACKEND_CONFIGURED -ne "true" -and $metadata.backendConfigured -ne $false) {
+            throw "The compile-check package metadata incorrectly claims that an online backend is configured."
+          }
+          $runtime = Join-Path $installed "gis-runtime"
+          $library = Join-Path $runtime "Library"
+          $env:QGIS_PREFIX_PATH = $library
+          $env:GDAL_DATA = Join-Path $library "share/gdal"
+          $env:PROJ_LIB = Join-Path $library "share/proj"
+          $env:PROJ_DATA = Join-Path $library "share/proj"
+          $env:GDAL_DRIVER_PATH = Join-Path $library "lib/gdalplugins"
+          $env:GEOTIFF_CSV = Join-Path $library "share/epsg_csv"
+          $env:QT_PLUGIN_PATH = "$(Join-Path $library 'qtplugins');$(Join-Path $library 'plugins')"
+          $env:PYTHONPATH = "$(Join-Path $library 'python');$(Join-Path $library 'python/plugins')"
+          $env:QT_QPA_PLATFORM = "offscreen"
+          $env:PATH = "$runtime;$(Join-Path $runtime 'Scripts');$(Join-Path $library 'bin');$env:PATH"
+          & (Join-Path $runtime "python.exe") (Join-Path $runtime "worker.py") --health-check
+          if ($LASTEXITCODE -ne 0) { throw "The installed PyQGIS runtime failed its health check." }
+
+          # Seed user data before upgrade; application updates must never replace or delete it.
+          $dataRoot = Join-Path $env:LOCALAPPDATA "RayanAqua"
+          $projectData = Join-Path $dataRoot "projects/offline-project.json"
+          $gisData = Join-Path $dataRoot "gis-data"
+          New-Item -ItemType Directory -Path (Split-Path -Parent $projectData) -Force | Out-Null
+          New-Item -ItemType Directory -Path $gisData -Force | Out-Null
+          Set-Content -Path $projectData -Value '{"projectId":"offline-project","saved":true}'
+          Set-Content -Path (Join-Path $gisData "backup-smoke-test.gpkg") -Value "RayanAqua GIS backup verification"
+
+          # Run the actual installer a second time to verify upgrade staging and previous-version preservation.
+          Set-Content -Path (Join-Path $installed "upgrade-previous-version.txt") -Value "previous-version"
+          & (Join-Path $env:GITHUB_WORKSPACE "artifacts/RayanAqua-Windows-x64/install.ps1") -SkipLaunch -SkipWatchdog
+          if (-not (Test-Path (Join-Path "$installed.previous" "upgrade-previous-version.txt")) -or
+              (Test-Path (Join-Path $installed "upgrade-previous-version.txt"))) {
+            throw "The update installer did not preserve the previous installation separately."
+          }
+          if (-not (Test-Path $projectData) -or -not (Test-Path (Join-Path $gisData "backup-smoke-test.gpkg"))) {
+            throw "The application upgrade changed or deleted user project/GIS data."
+          }
+
+          # Verify GIS file backup without opening an interactive folder picker.
+          $backupDestination = Join-Path $env:RUNNER_TEMP "rayanaqua-gis-backup-smoke-test"
+          & (Join-Path $env:GITHUB_WORKSPACE "artifacts/RayanAqua-Windows-x64/backup-local-data.ps1") -Destination $backupDestination
+          if (-not (Test-Path (Join-Path $backupDestination "gis-data/backup-smoke-test.gpkg"))) {
+            throw "The installed GIS data backup did not preserve the test dataset."
+          }
+
+          # Failure-inject the 120-second startup watchdog using a one-second test timeout.
+          $previousRoot = "$installed.previous"
+          if (-not (Test-Path (Join-Path $previousRoot "rayanaqua-desktop.exe")) -or
+              -not (Test-Path (Join-Path $previousRoot "gis-runtime/worker.py"))) {
+            throw "The update installer did not retain a complete previous application for watchdog rollback."
+          }
+          Set-Content -Path (Join-Path $previousRoot "watchdog-previous-version.txt") -Value "previous"
+          Set-Content -Path (Join-Path $dataRoot "update-pending.json") -Value '{"version":"smoke-test"}'
+          & (Join-Path $env:GITHUB_WORKSPACE "artifacts/RayanAqua-Windows-x64/watch-update.ps1") -InstallRoot $installed -PreviousRoot $previousRoot -DataRoot $dataRoot -TimeoutSeconds 1 -SkipRelaunch
+          if (-not (Test-Path (Join-Path $installed "watchdog-previous-version.txt")) -or
+              -not (Test-Path (Join-Path $installed "gis-runtime/worker.py")) -or
+              (Test-Path (Join-Path $dataRoot "update-pending.json"))) {
+            throw "The startup watchdog did not restore the previous application and clear its pending marker."
+          }
+
+          # Verify the manual rollback script also restores the previous app directory.
+          Start-Sleep -Seconds 1
+          if (Test-Path $previousRoot) { Remove-Item $previousRoot -Recurse -Force }
+          New-Item -ItemType Directory -Path $previousRoot -Force | Out-Null
+          Copy-Item (Join-Path $installed "rayanaqua-desktop.exe") (Join-Path $previousRoot "rayanaqua-desktop.exe")
+          Set-Content -Path (Join-Path $previousRoot "manual-previous-version.txt") -Value "previous"
+          Set-Content -Path (Join-Path $installed "manual-new-version.txt") -Value "new"
+          & (Join-Path $env:GITHUB_WORKSPACE "artifacts/RayanAqua-Windows-x64/rollback.ps1") -SkipRelaunch
+          if (-not (Test-Path (Join-Path $installed "manual-previous-version.txt")) -or
+              (Test-Path (Join-Path $installed "manual-new-version.txt"))) {
+            throw "The manual rollback script did not restore the previous application."
+          }
+
+          # Uninstall must remove application files only, never local project or GIS data.
+          & (Join-Path $env:GITHUB_WORKSPACE "artifacts/RayanAqua-Windows-x64/uninstall.ps1")
+          if ((Test-Path $installed) -or -not (Test-Path $projectData) -or
+              -not (Test-Path (Join-Path $gisData "backup-smoke-test.gpkg"))) {
+            throw "Uninstall did not cleanly remove the app while preserving local project and GIS data."
+          }
+          Write-Host "Clean-profile install, upgrade/data preservation, PyQGIS health, GIS backup, automatic watchdog rollback, manual rollback and data-safe uninstall all passed."
+
+      - name: Collect MSI installer and release metadata
+        shell: pwsh
+        run: |
+          $msi = Get-ChildItem "src-tauri/target/release/bundle/msi" -Filter "*.msi" -File | Select-Object -First 1
+          if (-not $msi) { throw "The Windows MSI installer is missing." }
+          if ($msi.Length -lt 850000000) {
+            throw "The MSI is unexpectedly small ($($msi.Length) bytes). The offline WebView2 installer may not be embedded."
+          }
+          Copy-Item $msi.FullName "artifacts/RayanAqua-Tool-Windows-x64.msi" -Force
+          $releaseInfo = @{
+            version = $env:VITE_DESKTOP_VERSION
+            commitSha = $env:GITHUB_SHA
+            channel = $env:VITE_DESKTOP_UPDATE_CHANNEL
+            msiAuthenticodeSigned = ($env:MSI_AUTHENTICODE_SIGNED -eq "true")
+            backendConfigured = ($env:BACKEND_CONFIGURED -eq "true")
+          }
+          $releaseInfo | ConvertTo-Json | Set-Content "artifacts/release-metadata.json" -Encoding UTF8
+
+      - name: Install and uninstall MSI while preserving local project data
+        shell: pwsh
+        run: |
+          $profileRoot = Join-Path $env:RUNNER_TEMP "rayanaqua-msi-clean-profile"
+          $env:LOCALAPPDATA = Join-Path $profileRoot "LocalAppData"
+          $env:APPDATA = Join-Path $profileRoot "Roaming"
+          New-Item -ItemType Directory -Path $env:LOCALAPPDATA,$env:APPDATA -Force | Out-Null
+          $dataRoot = Join-Path $env:LOCALAPPDATA "RayanAqua"
+          $projectData = Join-Path $dataRoot "projects/msi-preserve.json"
+          New-Item -ItemType Directory -Path (Split-Path -Parent $projectData) -Force | Out-Null
+          Set-Content -Path $projectData -Value '{"projectId":"msi-preserve","saved":true}'
+
+          $msi = Join-Path $env:GITHUB_WORKSPACE "artifacts/RayanAqua-Tool-Windows-x64.msi"
+          $installLog = Join-Path $env:RUNNER_TEMP "rayanaqua-msi-install.log"
+          $install = Start-Process -FilePath "msiexec.exe" -ArgumentList @("/i", "`"$msi`"", "/qn", "/norestart", "/l*v", "`"$installLog`"") -Wait -PassThru
+          if ($install.ExitCode -notin @(0,3010)) {
+            Get-Content $installLog -Tail 80
+            throw "The Windows MSI installer failed with exit code $($install.ExitCode)."
+          }
+
+          $exeCandidates = @(
+            (Join-Path $env:LOCALAPPDATA "Programs/RayanAqua Tool/rayanaqua-desktop.exe"),
+            (Join-Path $env:ProgramFiles "RayanAqua Tool/rayanaqua-desktop.exe"),
+            (Join-Path ${env:ProgramFiles(x86)} "RayanAqua Tool/rayanaqua-desktop.exe")
+          )
+          $installedExe = $exeCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $installedExe) {
+            Get-Content $installLog -Tail 80
+            throw "MSI installation completed but the RayanAqua desktop executable was not found."
+          }
+
+          # The MSI itself must install the complete local GIS runtime, not only the desktop launcher.
+          $installRoot = Split-Path -Parent $installedExe
+          $runtimeCandidates = @(
+            (Join-Path $installRoot "resources/gis-runtime"),
+            (Join-Path $installRoot "gis-runtime")
+          )
+          $installedRuntime = $runtimeCandidates | Where-Object {
+            (Test-Path (Join-Path $_ "python.exe")) -and
+            (Test-Path (Join-Path $_ "app.py")) -and
+            (Test-Path (Join-Path $_ "worker.py"))
+          } | Select-Object -First 1
+          if (-not $installedRuntime) {
+            Get-Content $installLog -Tail 100
+            throw "MSI installed the launcher but did not install the complete bundled PyQGIS runtime."
+          }
+          $library = Join-Path $installedRuntime "Library"
+          $env:QGIS_PREFIX_PATH = $library
+          $env:GDAL_DATA = Join-Path $library "share/gdal"
+          $env:PROJ_LIB = Join-Path $library "share/proj"
+          $env:PROJ_DATA = Join-Path $library "share/proj"
+          $env:GDAL_DRIVER_PATH = Join-Path $library "lib/gdalplugins"
+          $env:GEOTIFF_CSV = Join-Path $library "share/epsg_csv"
+          $env:QT_PLUGIN_PATH = "$(Join-Path $library 'qtplugins');$(Join-Path $library 'plugins')"
+          $env:PYTHONPATH = "$(Join-Path $library 'python');$(Join-Path $library 'python/plugins')"
+          $env:QT_QPA_PLATFORM = "offscreen"
+          $env:PATH = "$installedRuntime;$(Join-Path $installedRuntime 'Scripts');$(Join-Path $library 'bin');$env:PATH"
+          & (Join-Path $installedRuntime "python.exe") (Join-Path $installedRuntime "worker.py") --health-check
+          if ($LASTEXITCODE -ne 0) {
+            throw "The PyQGIS runtime installed by the MSI failed its offline health check."
+          }
+
+          $uninstallLog = Join-Path $env:RUNNER_TEMP "rayanaqua-msi-uninstall.log"
+          $uninstall = Start-Process -FilePath "msiexec.exe" -ArgumentList @("/x", "`"$msi`"", "/qn", "/norestart", "/l*v", "`"$uninstallLog`"") -Wait -PassThru
+          if ($uninstall.ExitCode -notin @(0,3010)) {
+            Get-Content $uninstallLog -Tail 80
+            throw "The Windows MSI uninstaller failed with exit code $($uninstall.ExitCode)."
+          }
+          if ((Test-Path $installedExe) -or -not (Test-Path $projectData)) {
+            throw "MSI uninstall failed to remove the app or changed local project data."
+          }
+          Write-Host "MSI install and uninstall passed; the local project data sentinel survived."
+ 
+      - name: Upload complete offline Windows package and MSI installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: rayanaqua-windows-x64-offline-package
+          path: |
+            artifacts/RayanAqua-Windows-x64.zip
+            artifacts/RayanAqua-Tool-Windows-x64.msi
+            artifacts/release-metadata.json
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Publish channel-specific MSI release asset
+        if: env.BACKEND_CONFIGURED == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CHANNEL: ${{ inputs.channel || 'preview' }}
+        run: |
+          if ($env:CHANNEL -eq "production") {
+            $tag = "rayanaqua-desktop-production-latest"; $title = "RayanAqua Tool — Production MSI"
+            $notes = "Production MSI built from commit $env:GITHUB_SHA. Verify the Production download route before distribution."
+            $releaseArgs = @()
+          } else {
+            $tag = "rayanaqua-desktop-preview-latest"; $title = "RayanAqua Tool — Stable Preview MSI"
+            $notes = "Preview MSI built from commit $env:GITHUB_SHA. This is the installer linked by the stable Preview website."
+            $releaseArgs = @("--prerelease")
+          }
+          gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag artifacts/RayanAqua-Tool-Windows-x64.msi --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA @releaseArgs --title $title --notes $notes
+          } else {
+            gh release upload $tag artifacts/RayanAqua-Tool-Windows-x64.msi --repo $env:GITHUB_REPOSITORY --clobber
+          }
+          if ($LASTEXITCODE -ne 0) { throw "Publishing the $env:CHANNEL MSI release asset failed." }
+) {
+              throw "$label build blocked: the selected Supabase key is not a recognized publishable or legacy anon key."
+            }
+            try {
+              $response = Invoke-WebRequest -Uri "$($url.TrimEnd('/'))/auth/v1/settings" -Headers @{ apikey = $key } -Method Get -TimeoutSec 20
+              if ($response.StatusCode -ne 200) { throw "Unexpected HTTP status $($response.StatusCode)." }
+            } catch {
+              throw "$label build blocked: the selected Supabase URL/key pair failed the Auth API validation. Check the matching GitHub Actions $label URL and publishable-key secrets. No key values were logged."
+            }
+            Write-Host "$label Supabase project URL and API key passed the Auth API validation."
+          }
 
       - name: Build Tauri desktop executable
         env:
