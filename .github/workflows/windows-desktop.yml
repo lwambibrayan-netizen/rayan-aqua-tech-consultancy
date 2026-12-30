@@ -180,7 +180,19 @@ jobs:
                 $parsedUrl.AbsolutePath -ne "/") {
               throw "$label build blocked: the selected Supabase URL does not match the required $label project."
             }
-            if ($key -notmatch '^sb_publishable_[A-Za-z0-9_-]+
+            $isPublishableKey = $key -match '^sb_publishable_[A-Za-z0-9_-]+$'
+            $isLegacyAnonKey = $key -match '^eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$'
+            if (-not ($isPublishableKey -or $isLegacyAnonKey)) {
+              throw "$label build blocked: the selected Supabase key is not a supported publishable/anon key format."
+            }
+            try {
+              $headers = @{ apikey = $key }
+              $null = Invoke-RestMethod -Method Get -Uri "$($url.TrimEnd('/'))/auth/v1/settings" -Headers $headers -TimeoutSec 20
+            } catch {
+              throw "$label build blocked: Supabase Auth rejected the selected URL/key pair or did not respond successfully."
+            }
+            Write-Host "$label Supabase URL/key pair passed the Auth settings check."
+          }
 
       - name: Build Tauri desktop executable
         env:
