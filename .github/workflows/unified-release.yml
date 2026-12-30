@@ -56,8 +56,8 @@ jobs:
     needs: [ci, windows]
     uses: ./.github/workflows/publish-desktop-preview.yml
     with:
-      build_run_id: ${{ inputs.reuse_verified_windows_build && inputs.build_run_id || (github.event_name == 'push' && contains(github.event.head_commit.message, '[reuse-preview-build]') && '52688118496') || github.run_id }}
-      source_commit_sha: ${{ inputs.reuse_verified_windows_build && inputs.build_commit_sha || (github.event_name == 'push' && contains(github.event.head_commit.message, '[reuse-preview-build]') && 'ea14820ee5632b21f730c2aac742ac6301e0827e') || github.sha }}
+      build_run_id: ${{ inputs.reuse_verified_windows_build && inputs.build_run_id || (github.event_name == 'push' && contains(github.event.head_commit.message, '[reuse-preview-build]') && '52697330523') || github.run_id }}
+      source_commit_sha: ${{ inputs.reuse_verified_windows_build && inputs.build_commit_sha || (github.event_name == 'push' && contains(github.event.head_commit.message, '[reuse-preview-build]') && 'c88f0f9175194326c79aaf6f7b960b1cb983f882') || github.sha }}
       unified_pipeline: true
     secrets: inherit
 
@@ -73,7 +73,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RUN_ID: ${{ inputs.reuse_verified_windows_build && inputs.build_run_id || (github.event_name == 'push' && contains(github.event.head_commit.message, '[reuse-preview-build]') && '52688118496') || github.run_id }}
+          RUN_ID: ${{ inputs.reuse_verified_windows_build && inputs.build_run_id || (github.event_name == 'push' && contains(github.event.head_commit.message, '[reuse-preview-build]') && '52697330523') || github.run_id }}
         shell: bash
         run: |
           set -euo pipefail
@@ -90,7 +90,7 @@ jobs:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID || 'team_XatbB8XQ0TfnLui2nu4RGMC7' }}
           VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID || 'prj_oM3yGHFu2uEbax75fdncLWccBeee' }}
-          SHA: ${{ inputs.preview_alias_only && github.sha || (inputs.reuse_verified_windows_build && inputs.build_commit_sha || (github.event_name == 'push' && contains(github.event.head_commit.message, '[reuse-preview-build]') && 'ea14820ee5632b21f730c2aac742ac6301e0827e') || github.sha) }}
+          SHA: ${{ inputs.preview_alias_only && github.sha || (inputs.reuse_verified_windows_build && inputs.build_commit_sha || (github.event_name == 'push' && contains(github.event.head_commit.message, '[reuse-preview-build]') && 'c88f0f9175194326c79aaf6f7b960b1cb983f882') || github.sha) }}
           PREVIEW_ALIAS_ONLY: ${{ inputs.preview_alias_only }}
           STABLE_PREVIEW_ALIAS: rayan-aqua-tech-consultancy-git-feature-win-77fd15-mshahara-now.vercel.app
         shell: bash
