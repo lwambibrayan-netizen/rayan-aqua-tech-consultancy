@@ -247,12 +247,12 @@ export const auth = {
       : request);
     if (error) throw error;
   },
-  async signUpWithPassword(email: string, password: string): Promise<boolean> {
+  async signUpWithPassword(email: string, password: string, profile: { fullName: string; company?: string; phone?: string }): Promise<boolean> {
     if (!supabase) throw new Error('Authentication is not configured. Set the Supabase public URL and anon key.');
     const request = supabase.auth.signUp({
       email,
       password,
-      options: { emailRedirectTo: authRedirectUrl },
+      options: { emailRedirectTo: authRedirectUrl, data: { full_name: profile.fullName.trim(), company: profile.company?.trim() || null, phone: profile.phone?.trim() || null, registration_source: 'rayanaqua-website' } },
     });
     const { data, error } = await (isDesktopRuntime()
       ? withTimeout(request, 20000, 'Account creation is taking too long. Check your internet connection and try again.')
