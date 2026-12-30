@@ -160,9 +160,8 @@ jobs:
           $releaseMetadataFile = Get-ChildItem "artifacts" -Filter "release-metadata.json" -File | Select-Object -First 1
           if (-not $zip -or -not $msi -or -not $releaseMetadataFile) { throw "The selected build artifact must contain the offline ZIP, MSI installer and release metadata." }
           $releaseMetadata = Get-Content $releaseMetadataFile.FullName -Raw | ConvertFrom-Json
-          if ($releaseMetadata.channel -ne "preview" -or
-              $releaseMetadata.backendConfigured -ne $true) {
-            throw "The selected release metadata does not identify a configured Preview build. Publication is blocked."
+          if ($releaseMetadata.channel -ne "preview" -or $releaseMetadata.backendConfigured -ne $true) {
+            throw "The release metadata does not identify a configured PREVIEW build. Publication is blocked."
           }
           $msiSignature = Get-AuthenticodeSignature $msi.FullName
           if ($releaseMetadata.msiAuthenticodeSigned -eq $true) {
@@ -182,13 +181,15 @@ jobs:
           $metadataPath = Join-Path $expanded "build-metadata.json"
           if (-not (Test-Path $metadataPath)) { throw "The offline package is missing build-metadata.json." }
           $metadata = Get-Content $metadataPath -Raw | ConvertFrom-Json
-          if ($metadata.supabaseProjectId -ne "sbzrpljxglyftzuqtokl" -or
-              $metadata.supabaseKeySha256 -notmatch '^[a-f0-9]{64}
+          if ($metadata.productId -ne "com.rayanaqua.desktop" -or
               $metadata.version -ne $env:VERSION -or
               $metadata.channel -ne "preview" -or
               $metadata.commitSha -ne $env:EXPECTED_COMMIT -or
-              $metadata.backendConfigured -ne $true) {
-            throw "The package product, version, channel or exact commit does not match the selected successful build."
+              $metadata.backendConfigured -ne $true -or
+              $metadata.supabaseProjectId -ne "sbzrpljxglyftzuqtokl" -or
+              $metadata.supabaseKeySha256 -notmatch '^[a-f0-9]{64}$' -or
+              $metadata.apiBaseUrl -ne "https://sbzrpljxglyftzuqtokl.supabase.co") {
+            throw "The package product, exact Preview Supabase URL/project/key fingerprint, version, channel or commit does not match the selected successful build."
           }
           $publicKeyBytes = [Convert]::FromBase64String($env:UPDATE_PUBLIC_KEY)
           if ($publicKeyBytes.Length -ne 32) { throw "The configured Ed25519 public key must decode to exactly 32 bytes." }
@@ -303,7 +304,7 @@ jobs:
               $targetSha = $tagObject.object.sha
             }
             if ($targetSha -ne $env:COMMIT_SHA) {
-              throw "Preview tag $tag already points to a different commit ($targetSha). Refusing to replace an immutable release; increment the desktop version before publishing."
+              throw "Preview tag $tag points to a different commit ($targetSha). Refusing to overwrite an immutable release; increment the desktop version."
             }
             gh release upload $tag @assets --repo $env:GITHUB_REPOSITORY --clobber
             if ($LASTEXITCODE -ne 0) { throw "Could not safely update assets for the existing Preview release." }
@@ -349,8 +350,11 @@ jobs:
               $metadata.version -ne $env:VERSION -or
               $metadata.channel -ne "preview" -or
               $metadata.commitSha -ne $env:EXPECTED_COMMIT -or
-              $metadata.backendConfigured -ne $true) {
-            throw "The package product, version, channel or exact commit does not match the selected successful build."
+              $metadata.backendConfigured -ne $true -or
+              $metadata.supabaseProjectId -ne "sbzrpljxglyftzuqtokl" -or
+              $metadata.supabaseKeySha256 -notmatch '^[a-f0-9]{64}$' -or
+              $metadata.apiBaseUrl -ne "https://sbzrpljxglyftzuqtokl.supabase.co") {
+            throw "The package product, exact Preview Supabase URL/project/key fingerprint, version, channel or commit does not match the selected successful build."
           }
           $publicKeyBytes = [Convert]::FromBase64String($env:UPDATE_PUBLIC_KEY)
           if ($publicKeyBytes.Length -ne 32) { throw "The configured Ed25519 public key must decode to exactly 32 bytes." }
@@ -465,318 +469,7 @@ jobs:
               $targetSha = $tagObject.object.sha
             }
             if ($targetSha -ne $env:COMMIT_SHA) {
-              throw "Preview tag $tag already points to a different commit ($targetSha). Refusing to replace an immutable release; increment the desktop version before publishing."
-            }
-            gh release upload $tag @assets --repo $env:GITHUB_REPOSITORY --clobber
-            if ($LASTEXITCODE -ne 0) { throw "Could not safely update assets for the existing Preview release." }
-            gh release edit $tag --repo $env:GITHUB_REPOSITORY --title "RayanAqua Desktop Preview $env:VERSION" --notes $releaseNotes --prerelease
-            if ($LASTEXITCODE -ne 0) { throw "Could not update metadata for the existing Preview release." }
-          } else {
-            gh release create $tag @assets --repo $env:GITHUB_REPOSITORY --title "RayanAqua Desktop Preview $env:VERSION" --notes $releaseNotes --target $env:COMMIT_SHA --prerelease
-            if ($LASTEXITCODE -ne 0) { throw "GitHub preview release creation failed; the channel manifest was not changed." }
-          }
-
-      - name: Publish signed preview manifest to the development branch
-        shell: pwsh
-        env:
-          VERSION: ${{ steps.source.outputs.version }}
-        run: |
-          Copy-Item "desktop/release/signed-preview-envelope.json" "desktop/release/latest-windows-x64.json" -Force
-          Remove-Item "desktop/release/preview-payload.json" -Force
-          Remove-Item "desktop/release/signed-preview-envelope.json" -Force
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "desktop/release/latest-windows-x64.json"
-          git commit -m "Publish signed RayanAqua desktop preview $env:VERSION manifest"
-          git push origin HEAD:feature/windows-desktop-offline-foundation
- -or
-              $metadata.apiBaseUrl -ne "https://sbzrpljxglyftzuqtokl.supabase.co" -or
-              $metadata.backendConfigured -ne $true) {
-            throw "The offline package does not prove the exact Preview Supabase URL, project and key fingerprint. Publication is blocked."
-          }
-          if ($metadata.productId -ne "com.rayanaqua.desktop" -or
-              $metadata.version -ne $env:VERSION -or
-              $metadata.channel -ne "preview" -or
-              $metadata.commitSha -ne $env:EXPECTED_COMMIT -or
-              $metadata.backendConfigured -ne $true) {
-            throw "The package product, version, channel or exact commit does not match the selected successful build."
-          }
-          $publicKeyBytes = [Convert]::FromBase64String($env:UPDATE_PUBLIC_KEY)
-          if ($publicKeyBytes.Length -ne 32) { throw "The configured Ed25519 public key must decode to exactly 32 bytes." }
-          $fingerprint = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($publicKeyBytes)).ToLowerInvariant()
-          if ($metadata.updateKeyId -ne $env:UPDATE_KEY_ID -or $metadata.updatePublicKeySha256 -ne $fingerprint) {
-            throw "The selected package was not built with the currently configured update-signing key. Rebuild it before publishing."
-          }
-          if (-not (Test-Path (Join-Path $expanded "rayanaqua-desktop.exe")) -or
-              -not (Test-Path (Join-Path $expanded "gis-runtime\python.exe")) -or
-              -not (Test-Path (Join-Path $expanded "gis-runtime\app.py")) -or
-              -not (Test-Path (Join-Path $expanded "install.ps1")) -or
-              -not (Test-Path (Join-Path $expanded "watch-update.ps1")) -or
-              -not (Test-Path (Join-Path $expanded "build-metadata.json")) -or
-              -not (Test-Path (Join-Path $expanded "MicrosoftEdgeWebView2RuntimeInstallerX64.exe"))) {
-            throw "The selected package is missing required offline application, GIS runtime, WebView2 or watchdog files."
-          }
-          $digest = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-          "zip_path=$($zip.FullName)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "msi_path=$($msi.FullName)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "msi_signing_status=$msiSigningStatus" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "sha256=$digest" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "size=$size" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-
-      - name: Create and sign immutable preview release payload
-        id: payload
-        shell: pwsh
-        env:
-          VERSION: ${{ steps.source.outputs.version }}
-          RELEASE_NOTES_B64: ${{ steps.source.outputs.release_notes_b64 }}
-          COMMIT_SHA: ${{ steps.source.outputs.head_sha }}
-          ARTIFACT_SHA256: ${{ steps.package.outputs.sha256 }}
-          ARTIFACT_SIZE: ${{ steps.package.outputs.size }}
-          RAYANAQUA_UPDATE_PRIVATE_KEY: ${{ secrets.RAYANAQUA_UPDATE_PRIVATE_KEY }}
-          RAYANAQUA_UPDATE_PUBLIC_KEY: ${{ vars.RAYANAQUA_UPDATE_PUBLIC_KEY }}
-          RAYANAQUA_UPDATE_KEY_ID: ${{ vars.RAYANAQUA_UPDATE_KEY_ID }}
-          GH_TOKEN: ${{ secrets.RAYANAQUA_RELEASE_TOKEN }}
-        run: |
-          if ([string]::IsNullOrWhiteSpace($env:GH_TOKEN)) { throw "Configure the RAYANAQUA_RELEASE_TOKEN Actions secret with repository Contents: Read and write access before publishing GitHub Release assets." }
-          $env:RELEASE_NOTES = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:RELEASE_NOTES_B64))
-          $tag = "rayanaqua-desktop-preview-v$env:VERSION"
-          $zipPath = "${{ steps.package.outputs.zip_path }}"
-          $chunkDir = Join-Path $env:RUNNER_TEMP "rayanaqua-release-chunks"
-          New-Item -ItemType Directory -Path $chunkDir -Force | Out-Null
-          $source = [IO.File]::OpenRead($zipPath)
-          $chunks = @()
-          $index = 0
-          try {
-            while ($source.Position -lt $source.Length) {
-              $index++
-              $remaining = $source.Length - $source.Position
-              $count = [int][Math]::Min(900000000, $remaining)
-              $buffer = New-Object byte[] $count
-              $read = $source.Read($buffer, 0, $count)
-              if ($read -ne $count) { throw "Could not read complete release chunk $index." }
-              $name = "RayanAqua-Windows-x64.part-$('{0:D3}' -f $index).bin"
-              $chunkPath = Join-Path $chunkDir $name
-              [IO.File]::WriteAllBytes($chunkPath, $buffer)
-              $chunks += [ordered]@{
-                url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag/$name"
-                sha256 = (Get-FileHash $chunkPath -Algorithm SHA256).Hash.ToLowerInvariant()
-                size = [long](Get-Item $chunkPath).Length
-              }
-            }
-          } finally { $source.Dispose() }
-          if ($chunks.Count -lt 2) { throw "Chunking did not produce multiple assets." }
-          $chunks | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $chunkDir "chunk-manifest.json") -Encoding utf8
-          $payload = [ordered]@{
-            productId = "com.rayanaqua.desktop"
-            channel = "preview"
-            platform = "windows-x64"
-            version = $env:VERSION
-            available = $true
-            minimumVersion = "0.1.0"
-            artifactChunks = @($chunks)
-            sha256 = $env:ARTIFACT_SHA256
-            size = [long]$env:ARTIFACT_SIZE
-            releaseNotes = $env:RELEASE_NOTES
-            publishedAt = (Get-Date).ToUniversalTime().ToString("o")
-            commitSha = $env:COMMIT_SHA
-          }
-          "chunk_dir=$chunkDir" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          $payload | ConvertTo-Json -Depth 8 -Compress | Set-Content "desktop/release/preview-payload.json" -Encoding utf8
-          node desktop/release/sign-manifest.mjs desktop/release/preview-payload.json desktop/release/signed-preview-envelope.json
-          if ($LASTEXITCODE -ne 0) { throw "Ed25519 release manifest signing failed." }
-
-      - name: Publish the exact tested ZIP as a GitHub prerelease
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ secrets.RAYANAQUA_RELEASE_TOKEN }}
-          VERSION: ${{ steps.source.outputs.version }}
-          RELEASE_NOTES_B64: ${{ steps.source.outputs.release_notes_b64 }}
-          ZIP_PATH: ${{ steps.package.outputs.zip_path }}
-          MSI_PATH: ${{ steps.package.outputs.msi_path }}
-          COMMIT_SHA: ${{ steps.source.outputs.head_sha }}
-          MSI_SIGNING_STATUS: ${{ steps.package.outputs.msi_signing_status }}
-          CHUNK_DIR: ${{ steps.payload.outputs.chunk_dir }}
-        run: |
-          $env:RELEASE_NOTES = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:RELEASE_NOTES_B64))
-          $tag = "rayanaqua-desktop-preview-v$env:VERSION"
-          $releaseNotes = "$env:RELEASE_NOTES`n`nWindows installer signing: $env:MSI_SIGNING_STATUS"
-          $assets = @(Get-ChildItem $env:CHUNK_DIR -Filter "*.bin" -File | ForEach-Object { $_.FullName }) + @($env:MSI_PATH)
-          $releaseExists = $false
-          gh release view $tag --repo $env:GITHUB_REPOSITORY --json tagName *> $null
-          if ($LASTEXITCODE -eq 0) { $releaseExists = $true }
-          if ($releaseExists) {
-            $tagRef = gh api "repos/$env:GITHUB_REPOSITORY/git/ref/tags/$tag" | ConvertFrom-Json
-            if ($LASTEXITCODE -ne 0) { throw "Could not verify the existing Preview tag target; refusing to overwrite it." }
-            $targetSha = $tagRef.object.sha
-            if ($tagRef.object.type -eq "tag") {
-              $tagObject = gh api "repos/$env:GITHUB_REPOSITORY/git/tags/$targetSha" | ConvertFrom-Json
-              if ($LASTEXITCODE -ne 0) { throw "Could not resolve the existing annotated Preview tag; refusing to overwrite it." }
-              $targetSha = $tagObject.object.sha
-            }
-            if ($targetSha -ne $env:COMMIT_SHA) {
-              throw "Preview tag $tag already points to a different commit ($targetSha). Refusing to replace an immutable release; increment the desktop version before publishing."
-            }
-            gh release upload $tag @assets --repo $env:GITHUB_REPOSITORY --clobber
-            if ($LASTEXITCODE -ne 0) { throw "Could not safely update assets for the existing Preview release." }
-            gh release edit $tag --repo $env:GITHUB_REPOSITORY --title "RayanAqua Desktop Preview $env:VERSION" --notes $releaseNotes --prerelease
-            if ($LASTEXITCODE -ne 0) { throw "Could not update metadata for the existing Preview release." }
-          } else {
-            gh release create $tag @assets --repo $env:GITHUB_REPOSITORY --title "RayanAqua Desktop Preview $env:VERSION" --notes $releaseNotes --target $env:COMMIT_SHA --prerelease
-            if ($LASTEXITCODE -ne 0) { throw "GitHub preview release creation failed; the channel manifest was not changed." }
-          }
-
-      - name: Publish signed preview manifest to the development branch
-        shell: pwsh
-        env:
-          VERSION: ${{ steps.source.outputs.version }}
-        run: |
-          Copy-Item "desktop/release/signed-preview-envelope.json" "desktop/release/latest-windows-x64.json" -Force
-          Remove-Item "desktop/release/preview-payload.json" -Force
-          Remove-Item "desktop/release/signed-preview-envelope.json" -Force
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "desktop/release/latest-windows-x64.json"
-          git commit -m "Publish signed RayanAqua desktop preview $env:VERSION manifest"
-          git push origin HEAD:feature/windows-desktop-offline-foundation
-          $msiSignature = Get-AuthenticodeSignature $msi.FullName
-          if ($releaseMetadata.msiAuthenticodeSigned -eq $true) {
-            if ($msiSignature.Status -ne "Valid") { throw "The MSI is marked as signed but its Authenticode signature is invalid: $($msiSignature.Status)" }
-            $msiSigningStatus = "Authenticode-signed and verified"
-          } elseif ($releaseMetadata.msiAuthenticodeSigned -eq $false) {
-            if ($msiSignature.Status -notin @("NotSigned", "UnknownError")) { throw "The MSI metadata says unsigned, but Windows reports an unexpected signature state: $($msiSignature.Status)" }
-            $msiSigningStatus = "UNSIGNED — Windows may display an unknown-publisher or SmartScreen warning"
-            Write-Warning "Publishing the MSI as explicitly unsigned. No paid certificate is required to run the application."
-          } else {
-            throw "Release metadata must explicitly declare whether the MSI is Authenticode-signed."
-          }
-          $size = (Get-Item $zip.FullName).Length
-          if ($size -le 900000000 -or $size -gt 8000000000) { throw "Expected a package larger than one 900 MB chunk and no larger than 8 GB for chunked Preview delivery." }
-          $expanded = Join-Path $env:RUNNER_TEMP "rayanaqua-preview-package"
-          Expand-Archive -Path $zip.FullName -DestinationPath $expanded -Force
-          $metadataPath = Join-Path $expanded "build-metadata.json"
-          if (-not (Test-Path $metadataPath)) { throw "The offline package is missing build-metadata.json." }
-          $metadata = Get-Content $metadataPath -Raw | ConvertFrom-Json
-          if ($metadata.productId -ne "com.rayanaqua.desktop" -or
-              $metadata.version -ne $env:VERSION -or
-              $metadata.channel -ne "preview" -or
-              $metadata.commitSha -ne $env:EXPECTED_COMMIT -or
-              $metadata.backendConfigured -ne $true) {
-            throw "The package product, version, channel or exact commit does not match the selected successful build."
-          }
-          $publicKeyBytes = [Convert]::FromBase64String($env:UPDATE_PUBLIC_KEY)
-          if ($publicKeyBytes.Length -ne 32) { throw "The configured Ed25519 public key must decode to exactly 32 bytes." }
-          $fingerprint = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($publicKeyBytes)).ToLowerInvariant()
-          if ($metadata.updateKeyId -ne $env:UPDATE_KEY_ID -or $metadata.updatePublicKeySha256 -ne $fingerprint) {
-            throw "The selected package was not built with the currently configured update-signing key. Rebuild it before publishing."
-          }
-          if (-not (Test-Path (Join-Path $expanded "rayanaqua-desktop.exe")) -or
-              -not (Test-Path (Join-Path $expanded "gis-runtime\python.exe")) -or
-              -not (Test-Path (Join-Path $expanded "gis-runtime\app.py")) -or
-              -not (Test-Path (Join-Path $expanded "install.ps1")) -or
-              -not (Test-Path (Join-Path $expanded "watch-update.ps1")) -or
-              -not (Test-Path (Join-Path $expanded "build-metadata.json")) -or
-              -not (Test-Path (Join-Path $expanded "MicrosoftEdgeWebView2RuntimeInstallerX64.exe"))) {
-            throw "The selected package is missing required offline application, GIS runtime, WebView2 or watchdog files."
-          }
-          $digest = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-          "zip_path=$($zip.FullName)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "msi_path=$($msi.FullName)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "msi_signing_status=$msiSigningStatus" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "sha256=$digest" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "size=$size" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-
-      - name: Create and sign immutable preview release payload
-        id: signed_payload
-        shell: pwsh
-        env:
-          VERSION: ${{ steps.source.outputs.version }}
-          RELEASE_NOTES_B64: ${{ steps.source.outputs.release_notes_b64 }}
-          COMMIT_SHA: ${{ steps.source.outputs.head_sha }}
-          ARTIFACT_SHA256: ${{ steps.package.outputs.sha256 }}
-          ARTIFACT_SIZE: ${{ steps.package.outputs.size }}
-          RAYANAQUA_UPDATE_PRIVATE_KEY: ${{ secrets.RAYANAQUA_UPDATE_PRIVATE_KEY }}
-          RAYANAQUA_UPDATE_PUBLIC_KEY: ${{ vars.RAYANAQUA_UPDATE_PUBLIC_KEY }}
-          RAYANAQUA_UPDATE_KEY_ID: ${{ vars.RAYANAQUA_UPDATE_KEY_ID }}
-          GH_TOKEN: ${{ secrets.RAYANAQUA_RELEASE_TOKEN }}
-        run: |
-          if ([string]::IsNullOrWhiteSpace($env:GH_TOKEN)) { throw "Configure the RAYANAQUA_RELEASE_TOKEN Actions secret with repository Contents: Read and write access before publishing GitHub Release assets." }
-          $env:RELEASE_NOTES = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:RELEASE_NOTES_B64))
-          $tag = "rayanaqua-desktop-preview-v$env:VERSION"
-          $zipPath = "${{ steps.package.outputs.zip_path }}"
-          $chunkDir = Join-Path $env:RUNNER_TEMP "rayanaqua-release-chunks"
-          New-Item -ItemType Directory -Path $chunkDir -Force | Out-Null
-          $source = [IO.File]::OpenRead($zipPath)
-          $chunks = @()
-          $index = 0
-          try {
-            while ($source.Position -lt $source.Length) {
-              $index++
-              $remaining = $source.Length - $source.Position
-              $count = [int][Math]::Min(900000000, $remaining)
-              $buffer = New-Object byte[] $count
-              $read = $source.Read($buffer, 0, $count)
-              if ($read -ne $count) { throw "Could not read complete release chunk $index." }
-              $name = "RayanAqua-Windows-x64.part-$('{0:D3}' -f $index).bin"
-              $chunkPath = Join-Path $chunkDir $name
-              [IO.File]::WriteAllBytes($chunkPath, $buffer)
-              $chunks += [ordered]@{
-                url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag/$name"
-                sha256 = (Get-FileHash $chunkPath -Algorithm SHA256).Hash.ToLowerInvariant()
-                size = [long](Get-Item $chunkPath).Length
-              }
-            }
-          } finally { $source.Dispose() }
-          if ($chunks.Count -lt 2) { throw "Chunking did not produce multiple assets." }
-          $chunks | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $chunkDir "chunk-manifest.json") -Encoding utf8
-          $payload = [ordered]@{
-            productId = "com.rayanaqua.desktop"
-            channel = "preview"
-            platform = "windows-x64"
-            version = $env:VERSION
-            available = $true
-            minimumVersion = "0.1.0"
-            artifactChunks = @($chunks)
-            sha256 = $env:ARTIFACT_SHA256
-            size = [long]$env:ARTIFACT_SIZE
-            releaseNotes = $env:RELEASE_NOTES
-            publishedAt = (Get-Date).ToUniversalTime().ToString("o")
-            commitSha = $env:COMMIT_SHA
-          }
-          "chunk_dir=$chunkDir" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          $payload | ConvertTo-Json -Depth 8 -Compress | Set-Content "desktop/release/preview-payload.json" -Encoding utf8
-          node desktop/release/sign-manifest.mjs desktop/release/preview-payload.json desktop/release/signed-preview-envelope.json
-          if ($LASTEXITCODE -ne 0) { throw "Ed25519 release manifest signing failed." }
-
-      - name: Publish the exact tested ZIP as a GitHub prerelease
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ secrets.RAYANAQUA_RELEASE_TOKEN }}
-          VERSION: ${{ steps.source.outputs.version }}
-          RELEASE_NOTES_B64: ${{ steps.source.outputs.release_notes_b64 }}
-          ZIP_PATH: ${{ steps.package.outputs.zip_path }}
-          MSI_PATH: ${{ steps.package.outputs.msi_path }}
-          COMMIT_SHA: ${{ steps.source.outputs.head_sha }}
-          MSI_SIGNING_STATUS: ${{ steps.package.outputs.msi_signing_status }}
-          CHUNK_DIR: ${{ steps.signed_payload.outputs.chunk_dir }}
-        run: |
-          $env:RELEASE_NOTES = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:RELEASE_NOTES_B64))
-          $tag = "rayanaqua-desktop-preview-v$env:VERSION"
-          $releaseNotes = "$env:RELEASE_NOTES`n`nWindows installer signing: $env:MSI_SIGNING_STATUS"
-          $assets = @(Get-ChildItem $env:CHUNK_DIR -Filter "*.bin" -File | ForEach-Object { $_.FullName }) + @($env:MSI_PATH)
-          $releaseExists = $false
-          gh release view $tag --repo $env:GITHUB_REPOSITORY --json tagName *> $null
-          if ($LASTEXITCODE -eq 0) { $releaseExists = $true }
-          if ($releaseExists) {
-            $tagRef = gh api "repos/$env:GITHUB_REPOSITORY/git/ref/tags/$tag" | ConvertFrom-Json
-            if ($LASTEXITCODE -ne 0) { throw "Could not verify the existing Preview tag target; refusing to overwrite it." }
-            $targetSha = $tagRef.object.sha
-            if ($tagRef.object.type -eq "tag") {
-              $tagObject = gh api "repos/$env:GITHUB_REPOSITORY/git/tags/$targetSha" | ConvertFrom-Json
-              if ($LASTEXITCODE -ne 0) { throw "Could not resolve the existing annotated Preview tag; refusing to overwrite it." }
-              $targetSha = $tagObject.object.sha
-            }
-            if ($targetSha -ne $env:COMMIT_SHA) {
-              throw "Preview tag $tag already points to a different commit ($targetSha). Refusing to replace an immutable release; increment the desktop version before publishing."
+              throw "Preview tag $tag points to a different commit ($targetSha). Refusing to overwrite an immutable release; increment the desktop version."
             }
             gh release upload $tag @assets --repo $env:GITHUB_REPOSITORY --clobber
             if ($LASTEXITCODE -ne 0) { throw "Could not safely update assets for the existing Preview release." }
