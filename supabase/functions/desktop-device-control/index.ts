@@ -107,7 +107,7 @@ Deno.serve(async (request: Request) => {
       return reply({ error: "Device authentication failed." }, 401);
     }
     const reversibleRevocation = device.status === "revoked"
-      && ["no_active_project_memberships", "all_project_memberships_disabled"].includes(String(device.revoke_reason ?? ""));
+      && ["no_active_project_memberships", "all_project_memberships_disabled", "member_removed"].includes(String(device.revoke_reason ?? ""));
     if (device.status !== "active" && !reversibleRevocation) {
       return reply({ allowed: false, revoked: true, reason: device.revoke_reason ?? "access_revoked" });
     }
