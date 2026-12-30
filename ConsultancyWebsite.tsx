@@ -246,7 +246,7 @@ export default function ConsultancyWebsite(props: Props) {
               <label>Create password<input type="password" required minLength={8} autoComplete="new-password" value={props.authPassword} onChange={event => props.setAuthPassword(event.target.value)} placeholder="At least 8 characters" /></label>
               <button className="ra5-button" type="submit" disabled={props.authBusy}>{props.authBusy ? 'Creating account…' : 'Register account'}</button>
             </form>
-            <p><small>Use an email address you control. Account recovery may require proving ownership of that address.</small></p>
+            <p><small>Email confirmation is skipped for registration. Use an email address you control; ownership is not verified during sign-up, and account recovery may require separate proof.</small></p>
           </>}
         </>}
         {props.notice && <p className="ra5-message">{props.notice}</p>}
