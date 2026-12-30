@@ -302,8 +302,10 @@ export const auth = {
       if (!error || error.name === 'AuthSessionMissingError') {
         const user = asWorkspaceUser(data.user);
         if (user) {
-          if (!options.skipDeviceValidation) await validateOrActivateDesktopDevice(user.userId);
-          await saveOfflineIdentity(user).catch(() => undefined);
+          if (!options.skipDeviceValidation) {
+            await validateOrActivateDesktopDevice(user.userId);
+            await saveOfflineIdentity(user).catch(() => undefined);
+          }
           return user;
         }
         if (isDesktopRuntime()) return await readOfflineIdentity();
