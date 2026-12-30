@@ -91,6 +91,9 @@ pub fn run_device_agent() -> Result<(), String> {
     let config_text = entry("device-service-config")?.get_password().map_err(|e| format!("Device service settings are unavailable: {e}"))?;
     let config: DeviceServiceConfig = serde_json::from_str(&config_text).map_err(|_| "Device service settings are corrupt.".to_string())?;
     let client = reqwest::blocking::Client::builder().timeout(Duration::from_secs(12)).build().map_err(|e| e.to_string())?;
+    // Allow the invitation acceptance request to activate a pending project membership
+    // before the first background check evaluates the account's project access.
+    thread::sleep(Duration::from_secs(30));
     loop {
         let credentials = match entry("device-credentials")?.get_password() {
             Ok(value) => serde_json::from_str::<DeviceCredentials>(&value).map_err(|_| "Device credentials are corrupt.".to_string())?,
