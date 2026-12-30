@@ -775,6 +775,10 @@ fn clear_offline_grant() -> Result<(), String> {
 }
 
 fn main() {
+    if std::env::args().any(|argument| argument == "--device-agent") {
+        if let Err(error) = device_access::run_device_agent() { eprintln!("RayanAqua device monitor stopped: {error}"); }
+        return;
+    }
     tauri::Builder::default()
         .manage(AppState::default())
         .invoke_handler(tauri::generate_handler![
@@ -794,7 +798,8 @@ fn main() {
             device_access::read_device_credentials,
             device_access::clear_device_credentials,
             device_access::mark_device_revoked,
-            device_access::read_device_revocation
+            device_access::read_device_revocation,
+            device_access::start_device_monitor
         ])
         .run(tauri::generate_context!())
         .expect("RayanAqua desktop runtime failed to start");
