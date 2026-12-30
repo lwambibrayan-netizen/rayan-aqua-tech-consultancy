@@ -9,8 +9,9 @@ Use Node.js 22. Install dependencies with `npm install`, then start with `npm ru
 ## Supabase setup (required)
 
 1. Create a Supabase project and configure Google OAuth under Authentication → Providers. Add the deployed Vercel domain and local development URL to the provider redirect allow-list.
-2. Run `supabase/schema.sql` in the Supabase SQL editor. It creates the project, document and GIS-draft tables and enables row-level security (RLS).
-3. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` for the Vite build. Set `SUPABASE_URL` and `SUPABASE_ANON_KEY` as Vercel server environment variables as well. These are the public project URL and anon/publishable key—not a service-role key.
+2. Run `supabase/schema.sql` in the Supabase SQL editor to create the base project, document and GIS-draft tables and enable row-level security (RLS).
+3. Apply every SQL file in `supabase/migrations/` in ascending filename order. These migrations add project team invitations and permissions, harden invitation activation and RLS helper exposure, and maintain the large-GIS chunk RPCs. Do not stop after the base schema: Team & Access and strict project isolation require the full migration sequence.
+4. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` for the Vite build. Set `SUPABASE_URL` and `SUPABASE_ANON_KEY` as Vercel server environment variables as well. These are the public project URL and anon/publishable key—not a service-role key.
 4. Review the RLS policies before adding any tables. Project documents and GIS drafts have both an owner predicate and a project-owner existence check. API calls forward the authenticated user's JWT to Supabase; the server does not bypass RLS.
 
 ## Vercel setup

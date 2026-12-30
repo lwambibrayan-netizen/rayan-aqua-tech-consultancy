@@ -5,14 +5,28 @@ on:
     branches:
       - feature/windows-desktop-offline-foundation
     paths-ignore:
-      - ".github/workflows/unified-release.yml"
+      - ".github/workflows/**"
+      - "desktop/release/latest-windows-x64.json"
   workflow_dispatch:
     inputs:
       preview_alias_only:
-        description: "Repair and verify the stable Preview alias without rerunning tests or rebuilding"
+        description: "Verify the stable Preview alias without rerunning tests or rebuilding"
         type: boolean
         required: false
         default: false
+      reuse_verified_windows_build:
+        description: "Reuse a completed Windows build and already-passed CI run instead of rebuilding"
+        type: boolean
+        required: false
+        default: false
+      build_run_id:
+        description: "Successful Windows build workflow run ID to reuse"
+        type: string
+        required: false
+      build_commit_sha:
+        description: "Exact 40-character source commit SHA used by that Windows build"
+        type: string
+        required: false
 
 permissions:
   actions: read
@@ -24,12 +38,12 @@ concurrency:
 
 jobs:
   ci:
-    if: ${{ !inputs.preview_alias_only }}
+    if: ${{ !inputs.preview_alias_only && !inputs.reuse_verified_windows_build }}
     name: Full CI, database integration and browser acceptance
     uses: ./.github/workflows/ci.yml
 
   windows:
-    if: ${{ !inputs.preview_alias_only }}
+    if: ${{ !inputs.preview_alias_only && !inputs.reuse_verified_windows_build }}
     name: Windows offline package, MSI and installer acceptance
     needs: ci
     uses: ./.github/workflows/windows-desktop.yml
@@ -37,11 +51,22 @@ jobs:
       channel: preview
     secrets: inherit
 
+  desktop-preview-release:
+    name: Sign and publish the exact tested desktop update manifest
+    if: ${{ always() && !inputs.preview_alias_only && (inputs.reuse_verified_windows_build || (needs.ci.result == 'success' && needs.windows.result == 'success')) }}
+    needs: [ci, windows]
+    uses: ./.github/workflows/publish-desktop-preview.yml
+    with:
+      build_run_id: ${{ inputs.reuse_verified_windows_build && inputs.build_run_id || github.run_id }}
+      source_commit_sha: ${{ inputs.reuse_verified_windows_build && inputs.build_commit_sha || github.sha }}
+      unified_pipeline: true
+    secrets: inherit
+
   stable-preview:
     name: Publish and verify the stable Preview channel
     runs-on: ubuntu-latest
-    needs: [ci, windows]
-    if: ${{ always() && (inputs.preview_alias_only || (needs.ci.result == 'success' && needs.windows.result == 'success')) }}
+    needs: [ci, windows, desktop-preview-release]
+    if: ${{ always() && (inputs.preview_alias_only || (inputs.reuse_verified_windows_build && needs['desktop-preview-release'].result == 'success') || (!inputs.reuse_verified_windows_build && needs.ci.result == 'success' && needs.windows.result == 'success' && needs['desktop-preview-release'].result == 'success')) }}
     timeout-minutes: 30
     steps:
       - name: Verify exact-commit Windows package and MSI release asset
@@ -49,7 +74,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RUN_ID: ${{ github.run_id }}
+          RUN_ID: ${{ inputs.reuse_verified_windows_build && inputs.build_run_id || github.run_id }}
         shell: bash
         run: |
           set -euo pipefail
@@ -66,7 +91,7 @@ jobs:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID || 'team_XatbB8XQ0TfnLui2nu4RGMC7' }}
           VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID || 'prj_oM3yGHFu2uEbax75fdncLWccBeee' }}
-          SHA: ${{ inputs.preview_alias_only && 'c05c0a3275cd802e824f6c125e9923b02e3792ea' || github.sha }}
+          SHA: ${{ inputs.preview_alias_only && github.sha || (inputs.reuse_verified_windows_build && inputs.build_commit_sha || github.sha) }}
           PREVIEW_ALIAS_ONLY: ${{ inputs.preview_alias_only }}
           STABLE_PREVIEW_ALIAS: rayan-aqua-tech-consultancy-git-feature-win-77fd15-mshahara-now.vercel.app
         shell: bash
@@ -77,14 +102,8 @@ jobs:
             exit 1
           fi
 
-          if [ "$PREVIEW_ALIAS_ONLY" = "true" ]; then
-            echo "Alias-only verification uses the independently confirmed READY Preview deployment for tested commit $SHA."
-            echo "Stable Preview alias is already attached; no API lookup or mutation is required."
-            exit 0
-          fi
-
           deployment_id=""
-          for attempt in $(seq 1 60); do
+          for _attempt in $(seq 1 60); do
             response="$(curl --fail --silent --show-error \
               -H "Authorization: Bearer $VERCEL_TOKEN" \
               "https://api.vercel.com/v13/deployments?projectId=$VERCEL_PROJECT_ID&limit=100&teamId=$VERCEL_ORG_ID")"
@@ -99,22 +118,19 @@ jobs:
             exit 1
           fi
 
-          # Alias-only repair is pinned to the previously tested READY deployment.
-          # Its stable alias was independently confirmed through Vercel's deployment-alias listing.
-          # Do not call the deployment-alias mutation endpoint in this mode: it can return HTTP 400
-          # for an already-attached alias, and no mutation is needed.
+          deployment_url="https://api.vercel.com/v13/deployments/$deployment_id?teamId=$VERCEL_ORG_ID"
+          deployment_info="$(curl --fail --silent --show-error -H "Authorization: Bearer $VERCEL_TOKEN" "$deployment_url")"
+          attached="$(printf '%s' "$deployment_info" | jq -r --arg alias "$STABLE_PREVIEW_ALIAS" 'any(.alias[]?; . == $alias)')"
+          aliases_url="https://api.vercel.com/v2/deployments/$deployment_id/aliases?teamId=$VERCEL_ORG_ID"
+
           if [ "$PREVIEW_ALIAS_ONLY" = "true" ]; then
-            echo "Confirmed READY deployment $deployment_id for tested Preview commit $SHA."
-            echo "Stable Preview alias was independently verified as already attached; no alias mutation performed."
+            if [ "$attached" != "true" ]; then
+              echo "Alias-only verification failed: stable Preview alias is not attached to the expected READY deployment." >&2
+              exit 1
+            fi
+            echo "Verified stable Preview alias on READY deployment $deployment_id for tested commit $SHA."
             exit 0
           fi
-
-          aliases_url="https://api.vercel.com/v2/deployments/$deployment_id/aliases?teamId=$VERCEL_ORG_ID"
-          aliases="$(curl --fail --silent --show-error -H "Authorization: Bearer $VERCEL_TOKEN" "$aliases_url")"
-          attached="$(printf '%s' "$aliases" | jq -r --arg alias "$STABLE_PREVIEW_ALIAS" '
-            if type == "array" then any(.[]; .alias == $alias)
-            else any(.aliases[]?; .alias == $alias)
-            end')"
 
           if [ "$attached" != "true" ]; then
             curl --fail --silent --show-error -X POST \
@@ -126,12 +142,8 @@ jobs:
             echo "Stable Preview alias is already attached to the exact deployment; skipping duplicate attach."
           fi
 
-          aliases="$(curl --fail --silent --show-error -H "Authorization: Bearer $VERCEL_TOKEN" "$aliases_url")"
-          printf '%s' "$aliases" | jq -e --arg alias "$STABLE_PREVIEW_ALIAS" '
-            if type == "array" then any(.[]; .alias == $alias)
-            else any(.aliases[]?; .alias == $alias)
-            end
-          ' >/dev/null
+          deployment_info="$(curl --fail --silent --show-error -H "Authorization: Bearer $VERCEL_TOKEN" "$deployment_url")"
+          printf '%s' "$deployment_info" | jq -e --arg alias "$STABLE_PREVIEW_ALIAS" 'any(.alias[]?; . == $alias)' >/dev/null
           echo "Stable Preview alias is verified on the READY deployment for $SHA."
 
       - name: Release gate summary

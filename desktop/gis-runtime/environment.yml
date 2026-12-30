@@ -1,0 +1,12 @@
+name: rayanaqua-gis-runtime
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - qgis=3.40.*
+  - gdal
+  - proj
+  - geos
+  - pyproj
+  - numpy
+  - pip

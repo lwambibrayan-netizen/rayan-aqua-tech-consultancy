@@ -1,46 +1,13 @@
 name: RayanAqua Windows Desktop Build
 
 on:
-  workflow_dispatch:
+  workflow_call:
     inputs:
       channel:
         description: Desktop update channel to embed in this build
-        required: true
-        type: choice
-        options:
-          - preview
-          - production
+        required: false
+        type: string
         default: preview
-  push:
-    branches:
-      - feature/windows-desktop-offline-foundation
-      - 'fix/**'
-    paths:
-      - "src-tauri/**"
-      - "desktop/*.tsx"
-      - "desktop/*.ts"
-      - "desktop/gis-runtime/**"
-      - "desktop/install/**"
-      - "e2e/**"
-      - "tests/**"
-      - "package.json"
-      - "vite.config.ts"
-      - "main.tsx"
-      - "App.tsx"
-      - "GisEnginePanel.tsx"
-      - "IrrigationEnginePanel.tsx"
-      - "client.ts"
-      - "cad-dxf.ts"
-      - "app.py"
-      - "index.css"
-      - "api/**"
-      - "*.tsx"
-      - "*.ts"
-      - "*.css"
-      - "index.html"
-      - "requirements-test.txt"
-      - ".github/workflows/windows-desktop.yml"
-
 permissions:
   contents: write
 
@@ -221,6 +188,9 @@ jobs:
           if (-not $msi) { throw "Tauri did not produce the expected Windows MSI installer." }
           if ([string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERTIFICATE) -or
               [string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERTIFICATE_PASSWORD)) {
+            if ($env:VITE_DESKTOP_UPDATE_CHANNEL -eq "production") {
+              throw "Production release blocked: a valid Windows Authenticode signing certificate and password are mandatory."
+            }
             Write-Warning "No Windows Authenticode certificate is configured. MSI will be retained as an unsigned PREVIEW artifact and must not be distributed as a signed installer."
             "MSI_AUTHENTICODE_SIGNED=false" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           } else {
