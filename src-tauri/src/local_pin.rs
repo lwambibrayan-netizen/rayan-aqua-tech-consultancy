@@ -42,6 +42,11 @@ pub fn set_local_pin(pin: String) -> Result<(), String> {
     {
         let record = pin.clone();
         let entry = keyring::Entry::new(SERVICE, USERNAME).map_err(|error| error.to_string())?;
+        match entry.get_password() {
+            Ok(_) => return Err("A local PIN is already configured. Verify the existing PIN before changing it.".to_string()),
+            Err(keyring::Error::NoEntry) => {}
+            Err(error) => return Err(format!("Could not check the existing local PIN: {error}")),
+        }
         entry.set_password(&record).map_err(|error| format!("Could not securely save the local PIN: {error}"))?;
         return Ok(());
     }
