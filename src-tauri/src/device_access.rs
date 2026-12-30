@@ -57,6 +57,17 @@ pub fn mark_device_revoked(reason: String) -> Result<(), String> {
 }
 
 #[tauri::command]
+pub fn clear_device_revocation() -> Result<(), String> {
+    #[cfg(target_os = "windows")] {
+        return match entry("device-revocation")?.delete_credential() {
+            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+            Err(e) => Err(e.to_string()),
+        };
+    }
+    #[cfg(not(target_os = "windows"))] { Err("Secure device storage is supported only on Windows.".into()) }
+}
+
+#[tauri::command]
 pub fn read_device_revocation() -> Result<Option<String>, String> {
     #[cfg(target_os = "windows")] { return match entry("device-revocation")?.get_password() { Ok(v) => Ok(Some(v)), Err(keyring::Error::NoEntry) => Ok(None), Err(e) => Err(e.to_string()) }; }
     #[cfg(not(target_os = "windows"))] { Err("Secure device storage is supported only on Windows.".into()) }
