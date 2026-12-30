@@ -74,10 +74,7 @@ Deno.serve(async (request: Request) => {
     },
   });
   if (error || !data.user) {
-    const message = error?.message.toLowerCase().includes("already") || error?.message.toLowerCase().includes("registered")
-      ? "This email is already registered. Sign in instead."
-      : "Your account could not be created. Check your details and try again.";
-    return reply({ error: message }, 409);
+    return reply({ error: "An account could not be created with those details. If you already registered, sign in instead." }, 409);
   }
   return reply({ created: true, userId: data.user.id, email: data.user.email }, 201);
 });
