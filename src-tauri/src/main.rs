@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod device_access;
+
 use base64::Engine;
 use ed25519_dalek::{Signature, VerifyingKey};
 use sha2::{Digest, Sha256};
@@ -787,7 +789,12 @@ fn main() {
             save_offline_grant,
             read_offline_grant,
             clear_offline_grant,
-            mark_update_healthy
+            mark_update_healthy,
+            device_access::save_device_credentials,
+            device_access::read_device_credentials,
+            device_access::clear_device_credentials,
+            device_access::mark_device_revoked,
+            device_access::read_device_revocation
         ])
         .run(tauri::generate_context!())
         .expect("RayanAqua desktop runtime failed to start");
