@@ -259,6 +259,10 @@ function isNetworkFailure(error: unknown): boolean {
 
 export const auth = {
   async getUser(): Promise<WorkspaceUser | null> {
+    if (isDesktopRuntime()) {
+      const revoked = await readDeviceRevocation();
+      if (revoked) throw new Error(`This RayanAqua device has been revoked (${revoked}). Contact the project owner or RayanAqua administrator.`);
+    }
     if (!supabase) {
       const offline = await readOfflineIdentity();
       if (offline) return offline;
