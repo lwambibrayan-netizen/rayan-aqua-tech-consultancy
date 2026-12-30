@@ -141,7 +141,11 @@ jobs:
           if ($releaseMetadata.channel -ne "production" -or
               $releaseMetadata.backendConfigured -ne $true -or
               $releaseMetadata.supabaseProjectId -ne "crqvhmcnsktxlpteiryk" -or
-              $releaseMetadata.supabaseKeySha256 -notmatch '^[a-f0-9]{64}          if ($releaseMetadata.version -notmatch '^\d+\.\d+\.\d+$' -or
+              $releaseMetadata.supabaseKeySha256 -notmatch '^[a-f0-9]{64}$' -or
+              [string]::IsNullOrWhiteSpace($releaseMetadata.apiBaseUrl)) {
+            throw "The packaged build metadata does not prove the exact PRODUCTION Supabase channel configuration. Publication is blocked."
+          }
+          if ($releaseMetadata.version -notmatch '^\d+\.\d+\.\d+$' -or
               $releaseMetadata.channel -ne $env:CHANNEL -or
               $releaseMetadata.commitSha -ne $env:EXPECTED_COMMIT -or
               $releaseMetadata.backendConfigured -ne $true) {
