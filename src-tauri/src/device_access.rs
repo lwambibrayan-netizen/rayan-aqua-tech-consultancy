@@ -135,3 +135,29 @@ pub fn run_device_agent() -> Result<(), String> {
 
 #[cfg(not(target_os = "windows"))]
 pub fn run_device_agent() -> Result<(), String> { Err("The background device monitor is supported only on Windows.".into()) }
+
+#[cfg(all(test, target_os = "windows"))]
+mod device_access_tests {
+    use super::{clear_device_credentials, clear_device_revocation, mark_device_revoked, read_device_credentials, read_device_revocation, save_device_credentials, DeviceCredentials};
+
+    #[test]
+    fn device_credentials_round_trip_in_windows_credential_manager() {
+        let credentials = DeviceCredentials {
+            user_id: "11111111-1111-4111-8111-111111111111".to_string(),
+            device_id: "22222222-2222-4222-8222-222222222222".to_string(),
+            device_secret: "synthetic-device-secret-for-windows-ci-only-0123456789".to_string(),
+        };
+        save_device_credentials(credentials.clone()).expect("device credentials should be stored securely");
+        assert_eq!(read_device_credentials().expect("device credentials should be readable"), Some(credentials));
+        clear_device_credentials().expect("device credentials should be removable");
+        assert_eq!(read_device_credentials().expect("cleared credentials should be readable"), None);
+    }
+
+    #[test]
+    fn revocation_marker_round_trip_in_windows_credential_manager() {
+        mark_device_revoked("all_project_memberships_disabled".to_string()).expect("revocation marker should be saved");
+        assert_eq!(read_device_revocation().expect("revocation marker should be readable"), Some("all_project_memberships_disabled".to_string()));
+        clear_device_revocation().expect("revocation marker should be removable");
+        assert_eq!(read_device_revocation().expect("cleared marker should be readable"), None);
+    }
+}
