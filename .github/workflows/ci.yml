@@ -70,7 +70,7 @@ jobs:
       - name: Set up stable Rust
         uses: dtolnay/rust-toolchain@stable
       - name: Compile the Windows desktop and device monitor
-        run: cargo check --manifest-path src-tauri/Cargo.toml --target x86_64-pc-windows-msvc
+        run: cargo test --manifest-path src-tauri/Cargo.toml --target x86_64-pc-windows-msvc
 
   project-team-db-integration:
     name: Project team migration integration (ephemeral PostgreSQL)
