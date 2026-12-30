@@ -9,6 +9,12 @@ type Props = {
   setAuthEmail: (value: string) => void;
   authPassword: string;
   setAuthPassword: (value: string) => void;
+  registrationName: string;
+  setRegistrationName: (value: string) => void;
+  registrationCompany: string;
+  setRegistrationCompany: (value: string) => void;
+  registrationPhone: string;
+  setRegistrationPhone: (value: string) => void;
   authBusy: boolean;
   onSubmitAuth: (event: FormEvent<HTMLFormElement>) => void;
   onGoogleSignIn: () => void;
@@ -94,6 +100,7 @@ export default function ConsultancyWebsite(props: Props) {
   const downloadUrl = '/download/windows';
 
   const isInvite = props.authMode === 'invite';
+  const isSignup = props.authMode === 'signup';
 
   return <main className="ra5-site">
     <header className="ra5-header">
@@ -166,7 +173,7 @@ export default function ConsultancyWebsite(props: Props) {
         <div className="ra5-wrap">
           <h1>RayanAqua Tool</h1>
           <p>Integrated Engineering. Smarter Water Solutions.</p>
-          <a className="ra5-button" href={downloadUrl}>Install for Windows</a>
+          <a className="ra5-button" href="#workspace-register" onClick={() => props.setAuthMode('signup')}>Register & download for Windows</a>
         </div>
       </div>
       <div className="ra5-wrap ra5-section">
@@ -207,21 +214,33 @@ export default function ConsultancyWebsite(props: Props) {
       </div>
     </footer>
 
-    <div className="ra5-login-overlay" id="workspace-login" style={{ display: isInvite && window.location.hash === '#workspace-login' ? 'flex' : undefined }}>
+    <div className="ra5-login-overlay" id="workspace-register" style={{ display: (isSignup && window.location.hash === '#workspace-register') || (isInvite && window.location.hash === '#workspace-login') ? 'flex' : undefined }}>
       <div className="ra5-login-card">
-        <a className="ra5-login-close" href="#index" aria-label="Close invitation"><X size={20} /></a>
-        <span className="ra5-eyebrow">PRIVATE ENGINEER ACCESS</span>
-        <h2>Accept your invitation</h2>
-        <p>Set a password to accept your project invitation and access your assigned workspace.</p>
-        <form onSubmit={props.onSubmitAuth}>
-          <label>Invited email address
-            <input type="email" required autoComplete="email" readOnly value={props.authEmail} onChange={event => props.setAuthEmail(event.target.value)} />
-          </label>
-          <label>Create password
-            <input type="password" required minLength={8} autoComplete="new-password" value={props.authPassword} onChange={event => props.setAuthPassword(event.target.value)} placeholder="At least 8 characters" />
-          </label>
-          <button className="ra5-button" type="submit" disabled={props.authBusy}>{props.authBusy ? 'Please wait…' : 'Accept invitation & activate'}</button>
-        </form>
+        <a className="ra5-login-close" href="#app" aria-label="Close registration"><X size={20} /></a>
+        
+        {isInvite ? <>
+          <span className="ra5-eyebrow">PRIVATE ENGINEER ACCESS</span>
+          <h2>Accept your invitation</h2>
+          <p>Set a password to accept your project invitation and access your assigned workspace.</p>
+          <form onSubmit={props.onSubmitAuth}>
+            <label>Invited email address<input type="email" required autoComplete="email" readOnly value={props.authEmail} onChange={event => props.setAuthEmail(event.target.value)} /></label>
+            <label>Create password<input type="password" required minLength={8} autoComplete="new-password" value={props.authPassword} onChange={event => props.setAuthPassword(event.target.value)} placeholder="At least 8 characters" /></label>
+            <button className="ra5-button" type="submit" disabled={props.authBusy}>{props.authBusy ? 'Please wait…' : 'Accept invitation & activate'}</button>
+          </form>
+        </> : <>
+          <span className="ra5-eyebrow">RAYANAQUA TOOL ACCOUNT</span>
+          <h2>Create your account</h2>
+          <p>Register your details before downloading the Windows engineering workspace.</p>
+          <form onSubmit={props.onSubmitAuth}>
+            <label>Full name<input type="text" required autoComplete="name" maxLength={120} value={props.registrationName} onChange={event => props.setRegistrationName(event.target.value)} placeholder="Your full name" /></label>
+            <label>Email address<input type="email" required autoComplete="email" value={props.authEmail} onChange={event => props.setAuthEmail(event.target.value)} placeholder="you@example.com" /></label>
+            <label>Company <small>(optional)</small><input type="text" autoComplete="organization" maxLength={160} value={props.registrationCompany} onChange={event => props.setRegistrationCompany(event.target.value)} placeholder="Company or organisation" /></label>
+            <label>Phone <small>(optional)</small><input type="tel" autoComplete="tel" maxLength={40} value={props.registrationPhone} onChange={event => props.setRegistrationPhone(event.target.value)} placeholder="Phone number" /></label>
+            <label>Create password<input type="password" required minLength={8} autoComplete="new-password" value={props.authPassword} onChange={event => props.setAuthPassword(event.target.value)} placeholder="At least 8 characters" /></label>
+            <button className="ra5-button" type="submit" disabled={props.authBusy}>{props.authBusy ? 'Creating account…' : 'Register account'}</button>
+          </form>
+          <p><small>Use an email address you control. Account recovery may require proving ownership of that address.</small></p>
+        </>}
         {props.notice && <p className="ra5-message">{props.notice}</p>}
         {props.errorMessage && <p className="ra5-error" role="alert">{props.errorMessage}</p>}
       </div>
