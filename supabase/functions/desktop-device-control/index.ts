@@ -134,7 +134,7 @@ Deno.serve(async (request: Request) => {
 
     const checkedAt = new Date().toISOString();
     await admin.from("desktop_devices").update({ last_seen_at: checkedAt }).eq("id", deviceId).eq("status", "active");
-    return reply({ allowed: true, revoked: false, checkedAt });
+    return reply({ allowed: true, revoked: false, userId: device.user_id, checkedAt });
   }
 
   return reply({ error: "Unsupported desktop device action." }, 400);
