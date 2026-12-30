@@ -282,7 +282,7 @@ function isNetworkFailure(error: unknown): boolean {
 }
 
 export const auth = {
-  async getUser(): Promise<WorkspaceUser | null> {
+  async getUser(options: { skipDeviceValidation?: boolean } = {}): Promise<WorkspaceUser | null> {
     if (!supabase) {
       const offline = await readOfflineIdentity();
       if (offline) return offline;
@@ -302,7 +302,7 @@ export const auth = {
       if (!error || error.name === 'AuthSessionMissingError') {
         const user = asWorkspaceUser(data.user);
         if (user) {
-          await validateOrActivateDesktopDevice(user.userId);
+          if (!options.skipDeviceValidation) await validateOrActivateDesktopDevice(user.userId);
           await saveOfflineIdentity(user).catch(() => undefined);
           return user;
         }
