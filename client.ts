@@ -143,6 +143,8 @@ async function deviceControl(action: 'issue-ticket' | 'activate' | 'check', payl
   return result;
 }
 
+let deviceMonitorStarted = false;
+
 async function validateOrActivateDesktopDevice(userId: string): Promise<void> {
   if (!isDesktopRuntime() || !window.__TAURI__?.core?.invoke || !supabase) return;
   const invoke = window.__TAURI__.core.invoke;
@@ -169,7 +171,10 @@ async function validateOrActivateDesktopDevice(userId: string): Promise<void> {
       throw new Error(`This RayanAqua device has been revoked (${reason}). Contact the project owner or RayanAqua administrator.`);
     }
   }
-  await invoke('start_device_monitor', { serviceUrl: url, anonKey });
+  if (!deviceMonitorStarted) {
+    await invoke('start_device_monitor', { serviceUrl: url, anonKey });
+    deviceMonitorStarted = true;
+  }
 }
 
 async function readOfflineIdentity(): Promise<WorkspaceUser | null> {
