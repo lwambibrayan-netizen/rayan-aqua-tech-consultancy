@@ -194,6 +194,44 @@ jobs:
             Write-Host "$label Supabase URL/key pair passed the Auth settings check."
           }
 
+      - name: Verify compiled desktop bundle contains the selected Supabase environment
+        shell: pwsh
+        env:
+          CHANNEL: ${{ inputs.channel || 'preview' }}
+          PREVIEW_SUPABASE_URL: ${{ secrets.RAYANAQUA_PREVIEW_SUPABASE_URL }}
+          PREVIEW_SUPABASE_KEY: ${{ secrets.RAYANAQUA_PREVIEW_SUPABASE_PUBLISHABLE_KEY }}
+          PRODUCTION_SUPABASE_URL: ${{ secrets.RAYANAQUA_PRODUCTION_SUPABASE_URL }}
+          PRODUCTION_SUPABASE_KEY: ${{ secrets.RAYANAQUA_PRODUCTION_SUPABASE_PUBLISHABLE_KEY }}
+          PREVIEW_API_BASE_URL: ${{ vars.RAYANAQUA_PREVIEW_API_BASE_URL || 'https://rayan-aqua-tech-consultancy-git-feature-win-77fd15-mshahara-now.vercel.app' }}
+          PRODUCTION_API_BASE_URL: ${{ vars.RAYANAQUA_PRODUCTION_API_BASE_URL || 'https://rayan-aqua-tech-consultancy.vercel.app' }}
+        run: |
+          if ($env:CHANNEL -eq "production") {
+            $url = $env:PRODUCTION_SUPABASE_URL; $key = $env:PRODUCTION_SUPABASE_KEY; $api = $env:PRODUCTION_API_BASE_URL
+            $expectedProjectId = "crqvhmcnsktxlpteiryk"
+          } else {
+            $url = $env:PREVIEW_SUPABASE_URL; $key = $env:PREVIEW_SUPABASE_KEY; $api = $env:PREVIEW_API_BASE_URL
+            $expectedProjectId = "sbzrpljxglyftzuqtokl"
+          }
+          if ([string]::IsNullOrWhiteSpace($url) -or [string]::IsNullOrWhiteSpace($key)) {
+            throw "Cannot verify the compiled bundle: selected-channel Supabase credentials are missing."
+          }
+          $assets = Get-ChildItem "dist" -Recurse -File | Where-Object { $_.Extension -in @(".js", ".mjs", ".html") }
+          if (-not $assets) { throw "The compiled frontend bundle contains no inspectable JavaScript/HTML assets." }
+          $urlFound = $false; $keyFound = $false
+          foreach ($asset in $assets) {
+            $content = [IO.File]::ReadAllText($asset.FullName)
+            if ($content.Contains($url.TrimEnd('/'))) { $urlFound = $true }
+            if ($content.Contains($key)) { $keyFound = $true }
+          }
+          if (-not $urlFound -or -not $keyFound) {
+            throw "Compiled frontend does not contain both the exact selected-channel Supabase URL and public key. Release is blocked."
+          }
+          $keyHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($key))).ToLowerInvariant()
+          "SUPABASE_PROJECT_ID=$expectedProjectId" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "SUPABASE_KEY_SHA256=$keyHash" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "SUPABASE_API_BASE_URL=$api" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "Compiled bundle verified against selected $env:CHANNEL Supabase project; key fingerprint recorded without exposing the key."
+
       - name: Build Tauri desktop executable
         env:
           VITE_SUPABASE_URL: ${{ inputs.channel == 'production' && secrets.RAYANAQUA_PRODUCTION_SUPABASE_URL || secrets.RAYANAQUA_PREVIEW_SUPABASE_URL }}
@@ -279,7 +317,7 @@ jobs:
             $publicKeyBytes = [Convert]::FromBase64String($env:RAYANAQUA_UPDATE_PUBLIC_KEY)
             $publicKeyFingerprint = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($publicKeyBytes)).ToLowerInvariant()
           }
-          $metadata = @{ productId = "com.rayanaqua.desktop"; version = $env:VITE_DESKTOP_VERSION; channel = $env:VITE_DESKTOP_UPDATE_CHANNEL; commitSha = $env:GITHUB_SHA; backendConfigured = ($env:BACKEND_CONFIGURED -eq "true"); updateKeyId = $env:VITE_DESKTOP_UPDATE_KEY_ID; updatePublicKeySha256 = $publicKeyFingerprint; builtAt = (Get-Date).ToUniversalTime().ToString("o") }
+          $metadata = @{ productId = "com.rayanaqua.desktop"; version = $env:VITE_DESKTOP_VERSION; channel = $env:VITE_DESKTOP_UPDATE_CHANNEL; commitSha = $env:GITHUB_SHA; backendConfigured = ($env:BACKEND_CONFIGURED -eq "true"); supabaseProjectId = $env:SUPABASE_PROJECT_ID; supabaseKeySha256 = $env:SUPABASE_KEY_SHA256; apiBaseUrl = $env:SUPABASE_API_BASE_URL; updateKeyId = $env:VITE_DESKTOP_UPDATE_KEY_ID; updatePublicKeySha256 = $publicKeyFingerprint; builtAt = (Get-Date).ToUniversalTime().ToString("o") }
           $metadata | ConvertTo-Json | Set-Content (Join-Path $package "build-metadata.json") -Encoding UTF8
           $readme = @("RayanAqua Tool — Windows x64 offline package", "1. Extract this entire folder.", "2. Keep rayanaqua-desktop.exe and the gis-runtime folder together.", "3. Double-click install.cmd to install for the current Windows user.", "4. The installer creates a per-user desktop shortcut.", "The Microsoft-signed offline WebView2 runtime installer is included and runs only if Windows does not already have the runtime.", "Use backup-local-data.cmd to back up large GIS datasets and processing files.", "After an update, the app must acknowledge startup within 120 seconds or the installer automatically restores the previous version.", "If you need to roll back manually, run rollback.cmd from this extracted package folder.", "Keep this extracted package folder until the update has been verified.", "After the first successful online sign-in, this Windows user profile can continue working offline without a time-based expiry. Account revocation and team permission changes take effect when the device reconnects.", "Local projects and GIS data are stored separately and are preserved by app updates and uninstall.", "This build does not have a paid Windows Authenticode publisher signature. Windows may show an unknown-publisher or SmartScreen warning. The app can still run; obtain packages only from the official RayanAqua Tool release.")
           if ($env:BACKEND_CONFIGURED -eq "true") {
