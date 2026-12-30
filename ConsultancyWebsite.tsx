@@ -15,6 +15,7 @@ type Props = {
   setRegistrationCompany: (value: string) => void;
   registrationPhone: string;
   setRegistrationPhone: (value: string) => void;
+  registrationComplete: boolean;
   authBusy: boolean;
   onSubmitAuth: (event: FormEvent<HTMLFormElement>) => void;
   onGoogleSignIn: () => void;
@@ -228,18 +229,25 @@ export default function ConsultancyWebsite(props: Props) {
             <button className="ra5-button" type="submit" disabled={props.authBusy}>{props.authBusy ? 'Please wait…' : 'Accept invitation & activate'}</button>
           </form>
         </> : <>
-          <span className="ra5-eyebrow">RAYANAQUA TOOL ACCOUNT</span>
-          <h2>Create your account</h2>
-          <p>Register your details before downloading the Windows engineering workspace.</p>
-          <form onSubmit={props.onSubmitAuth}>
-            <label>Full name<input type="text" required autoComplete="name" maxLength={120} value={props.registrationName} onChange={event => props.setRegistrationName(event.target.value)} placeholder="Your full name" /></label>
-            <label>Email address<input type="email" required autoComplete="email" value={props.authEmail} onChange={event => props.setAuthEmail(event.target.value)} placeholder="you@example.com" /></label>
-            <label>Company <small>(optional)</small><input type="text" autoComplete="organization" maxLength={160} value={props.registrationCompany} onChange={event => props.setRegistrationCompany(event.target.value)} placeholder="Company or organisation" /></label>
-            <label>Phone <small>(optional)</small><input type="tel" autoComplete="tel" maxLength={40} value={props.registrationPhone} onChange={event => props.setRegistrationPhone(event.target.value)} placeholder="Phone number" /></label>
-            <label>Create password<input type="password" required minLength={8} autoComplete="new-password" value={props.authPassword} onChange={event => props.setAuthPassword(event.target.value)} placeholder="At least 8 characters" /></label>
-            <button className="ra5-button" type="submit" disabled={props.authBusy}>{props.authBusy ? 'Creating account…' : 'Register account'}</button>
-          </form>
-          <p><small>Use an email address you control. Account recovery may require proving ownership of that address.</small></p>
+          {props.registrationComplete ? <>
+            <span className="ra5-eyebrow">ACCOUNT READY</span>
+            <h2>Your RayanAqua account is ready.</h2>
+            <p>Your registration is complete. Download the Windows installer and sign in with the email and password you just created to activate this device.</p>
+            <a className="ra5-button" href={downloadUrl}>Download Windows installer</a>
+          </> : <>
+            <span className="ra5-eyebrow">RAYANAQUA TOOL ACCOUNT</span>
+            <h2>Create your account</h2>
+            <p>Register your details before downloading the Windows engineering workspace.</p>
+            <form onSubmit={props.onSubmitAuth}>
+              <label>Full name<input type="text" required autoComplete="name" maxLength={120} value={props.registrationName} onChange={event => props.setRegistrationName(event.target.value)} placeholder="Your full name" /></label>
+              <label>Email address<input type="email" required autoComplete="email" value={props.authEmail} onChange={event => props.setAuthEmail(event.target.value)} placeholder="you@example.com" /></label>
+              <label>Company <small>(optional)</small><input type="text" autoComplete="organization" maxLength={160} value={props.registrationCompany} onChange={event => props.setRegistrationCompany(event.target.value)} placeholder="Company or organisation" /></label>
+              <label>Phone <small>(optional)</small><input type="tel" autoComplete="tel" maxLength={40} value={props.registrationPhone} onChange={event => props.setRegistrationPhone(event.target.value)} placeholder="Phone number" /></label>
+              <label>Create password<input type="password" required minLength={8} autoComplete="new-password" value={props.authPassword} onChange={event => props.setAuthPassword(event.target.value)} placeholder="At least 8 characters" /></label>
+              <button className="ra5-button" type="submit" disabled={props.authBusy}>{props.authBusy ? 'Creating account…' : 'Register account'}</button>
+            </form>
+            <p><small>Use an email address you control. Account recovery may require proving ownership of that address.</small></p>
+          </>}
         </>}
         {props.notice && <p className="ra5-message">{props.notice}</p>}
         {props.errorMessage && <p className="ra5-error" role="alert">{props.errorMessage}</p>}
