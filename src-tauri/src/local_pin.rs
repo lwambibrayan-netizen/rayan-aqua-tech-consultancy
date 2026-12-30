@@ -1,19 +1,8 @@
-use sha2::{Digest, Sha256};
-
 const SERVICE: &str = "com.rayanaqua.desktop";
 const USERNAME: &str = "local-workspace-pin-v1";
 
 fn valid_pin(pin: &str) -> bool {
     (4..=12).contains(&pin.len()) && pin.bytes().all(|byte| byte.is_ascii_digit())
-}
-
-fn pin_digest(salt: &str, pin: &str) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(b"rayanaqua-local-workspace-pin-v1:");
-    hasher.update(salt.as_bytes());
-    hasher.update(b":");
-    hasher.update(pin.as_bytes());
-    format!("{:x}", hasher.finalize())
 }
 
 fn constant_time_equal(left: &str, right: &str) -> bool {
@@ -51,8 +40,7 @@ pub fn set_local_pin(pin: String) -> Result<(), String> {
     }
     #[cfg(target_os = "windows")]
     {
-        let salt = uuid::Uuid::new_v4().to_string();
-        let record = format!("v1:{salt}:{}", pin_digest(&salt, &pin));
+        let record = pin.clone();
         let entry = keyring::Entry::new(SERVICE, USERNAME).map_err(|error| error.to_string())?;
         entry.set_password(&record).map_err(|error| format!("Could not securely save the local PIN: {error}"))?;
         return Ok(());
@@ -113,7 +101,7 @@ pub fn clear_local_pin() -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{constant_time_equal, pin_digest, valid_pin};
+    use super::{constant_time_equal, valid_pin};
 
     #[test]
     fn accepts_only_four_to_twelve_numeric_digits() {
@@ -122,13 +110,6 @@ mod tests {
         assert!(!valid_pin("123"));
         assert!(!valid_pin("1234567890123"));
         assert!(!valid_pin("12a4"));
-    }
-
-    #[test]
-    fn salted_pin_hashes_are_stable_per_salt_and_differ_between_salts() {
-        assert_eq!(pin_digest("salt-a", "1234"), pin_digest("salt-a", "1234"));
-        assert_ne!(pin_digest("salt-a", "1234"), pin_digest("salt-b", "1234"));
-        assert_ne!(pin_digest("salt-a", "1234"), pin_digest("salt-a", "4321"));
     }
 
     #[test]
