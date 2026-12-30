@@ -125,12 +125,15 @@ Deno.serve(async (request: Request) => {
     ]);
     if (membershipError || activeError || ownedError) return reply({ error: "Could not verify account access. Retry when the service is available." }, 503);
 
-    if ((membershipCount ?? 0) > 0 && (activeCount ?? 0) === 0 && (ownedCount ?? 0) === 0) {
-      await admin.from("desktop_devices").update({
-        status: "revoked",
-        revoked_at: new Date().toISOString(),
-        revoke_reason: "no_active_project_memberships",
-      }).eq("id", deviceId).eq("status", "active");
+    if ((activeCount ?? 0) === 0 && (ownedCount ?? 0) === 0
+      && ((membershipCount ?? 0) > 0 || reversibleRevocation)) {
+      if (device.status === "active") {
+        await admin.from("desktop_devices").update({
+          status: "revoked",
+          revoked_at: new Date().toISOString(),
+          revoke_reason: "no_active_project_memberships",
+        }).eq("id", deviceId).eq("status", "active");
+      }
       return reply({ allowed: false, revoked: true, reason: "no_active_project_memberships" });
     }
 
