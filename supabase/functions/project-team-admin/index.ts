@@ -123,6 +123,23 @@ Deno.serve(withSupabase({ auth: "user" }, async (request: Request, context) => {
       .select("id,invited_email,user_id,role,status,created_at").maybeSingle();
     if (error) return respond({ error: error.message }, 500);
     if (!data) return respond({ error: "Project member not found." }, 404);
+    if (data.status === "disabled" && data.user_id) {
+      const [{ count: activeMemberships, error: activeError }, { count: ownedProjects, error: ownedError }] = await Promise.all([
+        admin.from("project_members").select("id", { count: "exact", head: true })
+          .eq("user_id", data.user_id).eq("status", "active"),
+        admin.from("projects").select("id", { count: "exact", head: true })
+          .eq("user_id", data.user_id),
+      ]);
+      if (activeError || ownedError) return respond({ error: "Membership was updated, but device revocation could not be checked. Retry the action." }, 500);
+      if ((activeMemberships ?? 0) === 0 && (ownedProjects ?? 0) === 0) {
+        const { error: revokeError } = await admin.from("desktop_devices").update({
+          status: "revoked",
+          revoked_at: new Date().toISOString(),
+          revoke_reason: "all_project_memberships_disabled",
+        }).eq("user_id", data.user_id).eq("status", "active");
+        if (revokeError) return respond({ error: "Membership was disabled, but device revocation could not be completed." }, 500);
+      }
+    }
     return respond({ member: data });
   }
 
