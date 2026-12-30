@@ -161,7 +161,25 @@ async function validateOrActivateDesktopDevice(userId: string): Promise<void> {
   const sessionResult = await supabase.auth.getSession();
   const session = sessionResult.data.session;
   if (!session?.access_token || session.user.id !== userId) throw new Error('A valid online account session is required to validate this device.');
-  let credentials = await invoke<{ deviceId: string; deviceSecret: string } | null>('read_device_credentials');
+
+  let credentials: { userId: string; deviceId: string; deviceSecret: string } | null =
+    await invoke<{ userId: string; deviceId: string; deviceSecret: string } | null>('read_device_credentials');
+
+  if (credentials && credentials.userId !== userId) {
+    await invoke('clear_device_credentials');
+    credentials = null;
+  }
+
+  if (revoked && credentials) {
+    const recovery = await deviceControl('check', credentials);
+    if (recovery.allowed === true && recovery.userId === userId) {
+      await invoke('clear_device_revocation');
+    } else {
+      const reason = String(recovery.reason ?? revoked);
+      throw new Error(`This RayanAqua device remains revoked (${reason}). Contact the project owner or RayanAqua administrator.`);
+    }
+  }
+
   if (!credentials) {
     const ticket = await deviceControl('issue-ticket', {}, session.access_token);
     const random = new Uint8Array(32);
@@ -180,6 +198,7 @@ async function validateOrActivateDesktopDevice(userId: string): Promise<void> {
       throw new Error(`This RayanAqua device has been revoked (${reason}). Contact the project owner or RayanAqua administrator.`);
     }
   }
+
   if (!deviceMonitorStarted) {
     await invoke('start_device_monitor', { serviceUrl: url, anonKey });
     deviceMonitorStarted = true;
