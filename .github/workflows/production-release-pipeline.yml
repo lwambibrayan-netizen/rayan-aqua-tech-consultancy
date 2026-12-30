@@ -1,4 +1,4 @@
-name: RayanAqua Unified Release Pipeline
+name: RayanAqua Production Desktop Release Pipeline
 
 on:
   workflow_dispatch:
