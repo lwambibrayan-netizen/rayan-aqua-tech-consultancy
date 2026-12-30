@@ -106,7 +106,9 @@ Deno.serve(async (request: Request) => {
     if (device.device_secret_hash !== await digest(deviceSecret)) {
       return reply({ error: "Device authentication failed." }, 401);
     }
-    if (device.status !== "active") {
+    const reversibleRevocation = device.status === "revoked"
+      && ["no_active_project_memberships", "all_project_memberships_disabled"].includes(String(device.revoke_reason ?? ""));
+    if (device.status !== "active" && !reversibleRevocation) {
       return reply({ allowed: false, revoked: true, reason: device.revoke_reason ?? "access_revoked" });
     }
 
@@ -132,6 +134,12 @@ Deno.serve(async (request: Request) => {
       return reply({ allowed: false, revoked: true, reason: "no_active_project_memberships" });
     }
 
+    if (reversibleRevocation) {
+      const { error: restoreError } = await admin.from("desktop_devices").update({
+        status: "active", revoked_at: null, revoke_reason: null,
+      }).eq("id", deviceId).eq("status", "revoked");
+      if (restoreError) return reply({ error: "Could not restore this device's project access. Retry shortly." }, 503);
+    }
     const checkedAt = new Date().toISOString();
     await admin.from("desktop_devices").update({ last_seen_at: checkedAt }).eq("id", deviceId).eq("status", "active");
     return reply({ allowed: true, revoked: false, userId: device.user_id, checkedAt });
