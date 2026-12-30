@@ -72,7 +72,7 @@ pub fn start_device_monitor(service_url: String, anon_key: String) -> Result<(),
         let encoded = serde_json::to_string(&config).map_err(|e| e.to_string())?;
         entry("device-service-config")?.set_password(&encoded).map_err(|e| e.to_string())?;
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-        let task_command = format!("\\\"{}\\\" --device-agent", exe.display());
+        let task_command = format!("\"{}\" --device-agent", exe.display());
         let scheduled = Command::new("schtasks").args(["/Create", "/SC", "ONLOGON", "/TN", "RayanAqua Device Access Monitor", "/TR", &task_command, "/F", "/RL", "LIMITED"])
             .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status()
             .map_err(|e| format!("Could not register the Windows device monitor: {e}"))?;
