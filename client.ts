@@ -376,7 +376,8 @@ export const auth = {
 type ApiResponse<T = any> = { data: T };
 async function request<T = any>(method: string, path: string, body?: unknown): Promise<ApiResponse<T>> {
   const isDesktop = window.location.protocol === 'tauri:' || '__TAURI_INTERNALS__' in window;
-  if (isDesktop) await assertDesktopDeviceNotRevoked();
+  const isInvitationActivation = isDesktop && /^\/api\/projects\/[^/]+\/members$/.test(path);
+  if (isDesktop && !isInvitationActivation) await assertDesktopDeviceNotRevoked();
   const offlineIdentity = isDesktop ? await readOfflineIdentity() : null;
   const localGisPaths: Record<string, string> = {
     '/api/gis/import': '/gis/import',
