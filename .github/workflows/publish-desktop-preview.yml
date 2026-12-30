@@ -163,7 +163,11 @@ jobs:
           if ($releaseMetadata.channel -ne "preview" -or
               $releaseMetadata.backendConfigured -ne $true -or
               $releaseMetadata.supabaseProjectId -ne "sbzrpljxglyftzuqtokl" -or
-              $releaseMetadata.supabaseKeySha256 -notmatch '^[a-f0-9]{64}          $msiSignature = Get-AuthenticodeSignature $msi.FullName
+              $releaseMetadata.supabaseKeySha256 -notmatch '^[a-f0-9]{64}$' -or
+              [string]::IsNullOrWhiteSpace($releaseMetadata.apiBaseUrl)) {
+            throw "The packaged build metadata does not prove the exact PREVIEW Supabase channel configuration. Publication is blocked."
+          }
+          $msiSignature = Get-AuthenticodeSignature $msi.FullName
           if ($releaseMetadata.msiAuthenticodeSigned -eq $true) {
             if ($msiSignature.Status -ne "Valid") { throw "The MSI is marked as signed but its Authenticode signature is invalid: $($msiSignature.Status)" }
             $msiSigningStatus = "Authenticode-signed and verified"
