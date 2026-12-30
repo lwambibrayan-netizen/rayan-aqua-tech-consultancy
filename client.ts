@@ -122,6 +122,11 @@ type OfflineIdentity = WorkspaceUser & {
   offlineUntil: number | null;
 };
 
+async function assertDesktopDeviceNotRevoked(): Promise<void> {
+  const reason = await readDeviceRevocation();
+  if (reason) throw new Error(`This RayanAqua device has been revoked (${reason}). Contact the project owner or RayanAqua administrator.`);
+}
+
 async function readDeviceRevocation(): Promise<string | null> {
   if (!isDesktopRuntime() || !window.__TAURI__?.core?.invoke) return null;
   return window.__TAURI__.core.invoke<string | null>('read_device_revocation');
@@ -354,6 +359,7 @@ export const auth = {
 type ApiResponse<T = any> = { data: T };
 async function request<T = any>(method: string, path: string, body?: unknown): Promise<ApiResponse<T>> {
   const isDesktop = window.location.protocol === 'tauri:' || '__TAURI_INTERNALS__' in window;
+  if (isDesktop) await assertDesktopDeviceNotRevoked();
   const offlineIdentity = isDesktop ? await readOfflineIdentity() : null;
   const localGisPaths: Record<string, string> = {
     '/api/gis/import': '/gis/import',
@@ -503,6 +509,7 @@ async function performPendingLocalSync(): Promise<{ synced: number; pending: num
   const isDesktop = typeof window !== 'undefined'
     && (window.location.protocol === 'tauri:' || '__TAURI_INTERNALS__' in window);
   if (!isDesktop || !supabase) return { synced: 0, pending: 0 };
+  await assertDesktopDeviceNotRevoked();
   const sessionResult = await withTimeout(
     supabase.auth.getSession(),
     5000,
@@ -567,6 +574,7 @@ export function syncPendingLocalChanges(): Promise<{ synced: number; pending: nu
 
 async function downloadFile(path: string): Promise<{ blob: Blob; filename: string }> {
   const isDesktop = isDesktopRuntime();
+  if (isDesktop) await assertDesktopDeviceNotRevoked();
   const outputMatch = path.match(/^\/api\/projects\/([^/]+)\/gis-terrain\/outputs\/([^/]+)$/);
   if (isDesktop && outputMatch && window.__TAURI__?.core?.invoke) {
     const sessionResult = supabase ? await supabase.auth.getSession().catch(() => null) : null;
