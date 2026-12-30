@@ -63,8 +63,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install frontend dependencies and build Tauri assets
-        run: npm install --no-audit --no-fund && npm run build:web
+      - name: Install frontend dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build Tauri frontend assets
+        run: npm run build:web
       - name: Set up stable Rust
         uses: dtolnay/rust-toolchain@stable
       - name: Compile the Windows desktop and device monitor
