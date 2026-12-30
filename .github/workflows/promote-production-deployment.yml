@@ -1,0 +1,60 @@
+name: Promote verified Vercel Production deployment
+
+on:
+  workflow_dispatch:
+    inputs:
+      deployment_id:
+        description: Ready Vercel deployment ID built from the approved Production candidate
+        required: true
+        type: string
+      production_domain:
+        description: Existing Production domain to verify after promotion
+        required: true
+        type: string
+        default: rayan-aqua-tech-consultancy.vercel.app
+
+permissions:
+  contents: read
+
+jobs:
+  promote:
+    name: Promote exact Ready deployment and verify Production domain
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Install Vercel CLI
+        run: npm install --global vercel@latest
+
+      - name: Promote exact deployment
+        shell: bash
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+          DEPLOYMENT_ID: ${{ inputs.deployment_id }}
+        run: |
+          set -euo pipefail
+          test -n "$VERCEL_TOKEN"
+          test -n "$VERCEL_ORG_ID"
+          test -n "$VERCEL_PROJECT_ID"
+          test -n "$DEPLOYMENT_ID"
+          vercel api "/v10/projects/$VERCEL_PROJECT_ID/promote/$DEPLOYMENT_ID?teamId=$VERCEL_ORG_ID" --method POST --token "$VERCEL_TOKEN"
+
+      - name: Verify Production domain maps to the promoted deployment
+        shell: bash
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+          DEPLOYMENT_ID: ${{ inputs.deployment_id }}
+          PRODUCTION_DOMAIN: ${{ inputs.production_domain }}
+        run: |
+          set -euo pipefail
+          response="$(vercel api "/v4/aliases/$PRODUCTION_DOMAIN?projectId=$VERCEL_PROJECT_ID&teamId=$VERCEL_ORG_ID" --method GET --token "$VERCEL_TOKEN")"
+          printf '%s\n' "$response" | jq .
+          mapped="$(printf '%s' "$response" | jq -r '.deploymentId // .deployment.id // empty')"
+          if [ "$mapped" != "$DEPLOYMENT_ID" ]; then
+            echo "Production domain maps to '$mapped', expected '$DEPLOYMENT_ID'." >&2
+            exit 1
+          fi
+          echo "Verified: $PRODUCTION_DOMAIN maps to $DEPLOYMENT_ID."
