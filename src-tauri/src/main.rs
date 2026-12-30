@@ -799,6 +799,7 @@ fn main() {
             device_access::clear_device_credentials,
             device_access::mark_device_revoked,
             device_access::read_device_revocation,
+            device_access::clear_device_revocation,
             device_access::start_device_monitor
         ])
         .run(tauri::generate_context!())
