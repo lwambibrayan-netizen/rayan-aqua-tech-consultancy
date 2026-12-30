@@ -1,5 +1,6 @@
-mod local_pin;
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod local_pin;
 
 use base64::Engine;
 use ed25519_dalek::{Signature, VerifyingKey};
