@@ -122,9 +122,60 @@ type OfflineIdentity = WorkspaceUser & {
   offlineUntil: number | null;
 };
 
+async function readDeviceRevocation(): Promise<string | null> {
+  if (!isDesktopRuntime() || !window.__TAURI__?.core?.invoke) return null;
+  return window.__TAURI__.core.invoke<string | null>('read_device_revocation');
+}
+
+async function deviceControl(action: 'issue-ticket' | 'activate' | 'check', payload: Record<string, unknown>, accessToken?: string): Promise<any> {
+  if (!url || !anonKey) throw new Error('Desktop account service is not configured for this release channel.');
+  const response = await fetch(`${url.replace(/\\/$/, '')}/functions/v1/desktop-device-control`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      apikey: anonKey,
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+    },
+    body: JSON.stringify({ action, ...payload }),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(typeof result.error === 'string' ? result.error : `Device access check failed (${response.status}).`);
+  return result;
+}
+
+async function validateOrActivateDesktopDevice(userId: string): Promise<void> {
+  if (!isDesktopRuntime() || !window.__TAURI__?.core?.invoke || !supabase) return;
+  const invoke = window.__TAURI__.core.invoke;
+  const revoked = await readDeviceRevocation();
+  if (revoked) throw new Error(`This RayanAqua device has been revoked (${revoked}). Contact the project owner or RayanAqua administrator.`);
+  const sessionResult = await supabase.auth.getSession();
+  const session = sessionResult.data.session;
+  if (!session?.access_token || session.user.id !== userId) throw new Error('A valid online account session is required to validate this device.');
+  let credentials = await invoke<{ deviceId: string; deviceSecret: string } | null>('read_device_credentials');
+  if (!credentials) {
+    const ticket = await deviceControl('issue-ticket', {}, session.access_token);
+    const random = new Uint8Array(32);
+    crypto.getRandomValues(random);
+    const deviceSecret = Array.from(random, value => value.toString(16).padStart(2, '0')).join('');
+    credentials = { deviceId: crypto.randomUUID(), deviceSecret };
+    await deviceControl('activate', { ticket: ticket.ticket, deviceId: credentials.deviceId, deviceSecret });
+    await invoke('save_device_credentials', { credentials });
+  } else {
+    const result = await deviceControl('check', credentials);
+    if (result.revoked === true || result.allowed !== true) {
+      const reason = String(result.reason ?? 'access_revoked');
+      await invoke('mark_device_revoked', { reason });
+      await clearOfflineIdentity();
+      throw new Error(`This RayanAqua device has been revoked (${reason}). Contact the project owner or RayanAqua administrator.`);
+    }
+  }
+}
+
 async function readOfflineIdentity(): Promise<WorkspaceUser | null> {
   if (!isDesktopRuntime() || !window.__TAURI__?.core?.invoke) return null;
   try {
+    const revoked = await readDeviceRevocation();
+    if (revoked) return null;
     const stored = await window.__TAURI__.core.invoke<string | null>('read_offline_grant');
     if (!stored) return null;
     const identity = JSON.parse(stored) as OfflineIdentity;
@@ -215,6 +266,7 @@ export const auth = {
       if (!error || error.name === 'AuthSessionMissingError') {
         const user = asWorkspaceUser(data.user);
         if (user) {
+          await validateOrActivateDesktopDevice(user.userId);
           await saveOfflineIdentity(user).catch(() => undefined);
           return user;
         }
