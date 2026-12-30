@@ -29,3 +29,14 @@ This is a Windows-user-protected offline identity cache, not a server-signed off
 - Local project/document/GIS-draft cache and ordered offline mutation queue are implemented.
 - Server-side idempotent project and GIS-draft creation supports safe replay after a lost response.
 - Device registration, server-side revocation, and cryptographically signed grants remain future hardening work.
+
+
+## Local Windows PIN workspace unlock
+
+- After a user has completed the existing online account activation or invitation flow, the desktop requires them to create a local workspace PIN before entering the engineering dashboard.
+- The PIN is stored only in the current Windows user's Credential Manager vault. It is not written to Supabase, project records, WebView2 local storage, or application configuration.
+- On later launches, the cached protected offline identity is restored and the user unlocks the workspace with the local PIN. Normal workspace opening does not require entering a Supabase password.
+- The native Tauri command refuses to overwrite an existing PIN. PIN verification is performed locally; cloud authorization and RLS checks remain mandatory for every cloud mutation and synchronization.
+- A PIN does not create an account, accept an invitation, grant project access, or bypass server-side role checks. First activation and invitations still require an internet connection.
+- The PIN currently protects access within the Windows user profile; it is not full-disk encryption and cannot protect against a compromised Windows administrator account. Windows account security remains part of the trust boundary.
+- Forgotten-PIN recovery and a native retry lockout policy must be implemented and tested before stable release. Do not expose the PIN-reset command in the normal UI.
