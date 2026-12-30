@@ -168,12 +168,12 @@ async function validateOrActivateDesktopDevice(userId: string): Promise<void> {
     const random = new Uint8Array(32);
     crypto.getRandomValues(random);
     const deviceSecret = Array.from(random, value => value.toString(16).padStart(2, '0')).join('');
-    credentials = { deviceId: crypto.randomUUID(), deviceSecret };
+    credentials = { userId, deviceId: crypto.randomUUID(), deviceSecret };
     await deviceControl('activate', { ticket: ticket.ticket, deviceId: credentials.deviceId, deviceSecret });
     await invoke('save_device_credentials', { credentials });
   } else {
     const result = await deviceControl('check', credentials);
-    if (result.revoked === true || result.allowed !== true) {
+    if (result.revoked === true || result.allowed !== true || result.userId !== userId) {
       const reason = String(result.reason ?? 'access_revoked');
       await invoke('mark_device_revoked', { reason });
       await clearOfflineIdentity();
