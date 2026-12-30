@@ -248,7 +248,8 @@ jobs:
           $chunks | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $chunkDir "chunk-manifest.json") -Encoding utf8
           $payload = [ordered]@{
             productId = "com.rayanaqua.desktop"
-            channel = $env:CHANNEL
+            # The signed updater manifest uses the stable channel name for Production releases.
+            channel = if ($env:CHANNEL -eq "production") { "stable" } else { "preview" }
             platform = "windows-x64"
             version = $env:VERSION
             available = $true
