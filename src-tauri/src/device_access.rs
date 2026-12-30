@@ -8,7 +8,7 @@ const SERVICE: &str = "com.rayanaqua.desktop";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct DeviceCredentials { pub device_id: String, pub device_secret: String }
+pub struct DeviceCredentials { pub user_id: String, pub device_id: String, pub device_secret: String }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct DeviceServiceConfig { url: String, anon_key: String }
@@ -17,8 +17,8 @@ struct DeviceServiceConfig { url: String, anon_key: String }
 fn entry(name: &str) -> Result<Entry, String> { Entry::new(SERVICE, name).map_err(|e| e.to_string()) }
 
 fn validate(value: &DeviceCredentials) -> Result<(), String> {
-    let uuid = value.device_id.len() == 36 && value.device_id.chars().all(|c| c.is_ascii_hexdigit() || c == '-');
-    if !uuid || value.device_secret.len() < 32 || value.device_secret.len() > 256 {
+    let valid_uuid = |value: &str| value.len() == 36 && value.chars().all(|c| c.is_ascii_hexdigit() || c == '-');
+    if !valid_uuid(&value.user_id) || !valid_uuid(&value.device_id) || value.device_secret.len() < 32 || value.device_secret.len() > 256 {
         return Err("The device credential record is invalid.".to_string());
     }
     Ok(())
