@@ -5,7 +5,6 @@ on:
     branches:
       - feature/windows-desktop-offline-foundation
     paths-ignore:
-      - ".github/workflows/**"
       - "desktop/release/latest-windows-x64.json"
   workflow_dispatch:
     inputs:
