@@ -353,7 +353,13 @@ export const auth = {
       20000,
       'Account creation is taking too long. Check your internet connection and try again.',
     );
-    if (registrationError) throw registrationError;
+    if (registrationError) {
+      const registrationStatus = (registrationError as { context?: { status?: number } }).context?.status;
+      if (registrationStatus === 409) {
+        throw new Error("An account could not be created with those details. If you already registered, sign in instead.");
+      }
+      throw registrationError;
+    }
 
     const signInRequest = supabase.auth.signInWithPassword({ email: email.trim(), password });
     const { error: signInError } = await withTimeout(
