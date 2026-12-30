@@ -200,9 +200,11 @@ function App() {
         });
       }
     };
+    const accessRefresh = window.setInterval(updateNetworkState, 120_000);
     window.addEventListener('online', updateNetworkState);
     window.addEventListener('offline', updateNetworkState);
     return () => {
+      window.clearInterval(accessRefresh);
       window.removeEventListener('online', updateNetworkState);
       window.removeEventListener('offline', updateNetworkState);
     };
