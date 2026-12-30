@@ -77,7 +77,10 @@ pub fn start_device_monitor(service_url: String, anon_key: String) -> Result<(),
             .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status()
             .map_err(|e| format!("Could not register the Windows device monitor: {e}"))?;
         if !scheduled.success() { return Err("Windows did not register the RayanAqua background access monitor.".into()); }
-        let _ = Command::new(exe).arg("--device-agent").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn();
+        let started = Command::new("schtasks").args(["/Run", "/TN", "RayanAqua Device Access Monitor"])
+            .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status()
+            .map_err(|e| format!("Could not start the Windows device monitor: {e}"))?;
+        if !started.success() { return Err("Windows could not start the RayanAqua background access monitor.".into()); }
         return Ok(());
     }
     #[cfg(not(target_os = "windows"))] { let _ = (service_url, anon_key); Err("The background device monitor is supported only on Windows.".into()) }
