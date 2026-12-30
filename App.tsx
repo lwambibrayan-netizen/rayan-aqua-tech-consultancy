@@ -375,7 +375,7 @@ function App() {
     try {
       if (authMode === 'invite') {
         await auth.setPassword(authPassword);
-        const current = await auth.getUser();
+        const current = await auth.getUser({ skipDeviceValidation: true });
         if (!current) throw new Error('Your invitation was accepted, but the sign-in session could not be restored. Please sign in with the password you just created.');
         setUser(current);
         if (current.invitedProjectId) {
@@ -384,6 +384,7 @@ function App() {
           // project data until the password-setup flow has completed.
           await api.get(`/api/projects/${encodeURIComponent(current.invitedProjectId)}/members`);
         }
+        await auth.getUser();
         await loadProjects(current.invitedProjectId);
         window.history.replaceState({}, document.title, window.location.pathname);
         setNotice('Invitation accepted. Your password is set and you are signed in.');
