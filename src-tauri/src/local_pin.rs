@@ -65,16 +65,7 @@ pub fn verify_local_pin(pin: String) -> Result<bool, String> {
             Err(keyring::Error::NoEntry) => return Ok(false),
             Err(error) => return Err(format!("Could not read the protected local PIN: {error}")),
         };
-        let mut fields = record.split(':');
-        if fields.next() != Some("v1") {
-            return Err("The stored local PIN record has an unsupported format.".to_string());
-        }
-        let salt = fields.next().unwrap_or_default();
-        let expected = fields.next().unwrap_or_default();
-        if salt.len() != 36 || expected.len() != 64 || fields.next().is_some() {
-            return Err("The stored local PIN record is damaged.".to_string());
-        }
-        return Ok(constant_time_equal(expected, &pin_digest(salt, &pin)));
+        return Ok(constant_time_equal(&record, &pin));
     }
     #[cfg(not(target_os = "windows"))]
     {
@@ -113,7 +104,7 @@ mod tests {
     }
 
     #[test]
-    fn compares_hashes_without_early_exit() {
+    fn compares_credentials_without_early_exit() {
         assert!(constant_time_equal("abcdef", "abcdef"));
         assert!(!constant_time_equal("abcdef", "abcdeg"));
         assert!(!constant_time_equal("abcdef", "abc"));
