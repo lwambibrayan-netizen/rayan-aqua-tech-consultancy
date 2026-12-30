@@ -356,7 +356,7 @@ jobs:
           "size=$size" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
       - name: Create and sign immutable preview release payload
-        id: payload
+        id: signed_payload
         shell: pwsh
         env:
           VERSION: ${{ steps.source.outputs.version }}
@@ -427,7 +427,7 @@ jobs:
           MSI_PATH: ${{ steps.package.outputs.msi_path }}
           COMMIT_SHA: ${{ steps.source.outputs.head_sha }}
           MSI_SIGNING_STATUS: ${{ steps.package.outputs.msi_signing_status }}
-          CHUNK_DIR: ${{ steps.payload.outputs.chunk_dir }}
+          CHUNK_DIR: ${{ steps.signed_payload.outputs.chunk_dir }}
         run: |
           $env:RELEASE_NOTES = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:RELEASE_NOTES_B64))
           $tag = "rayanaqua-desktop-preview-v$env:VERSION"
