@@ -188,7 +188,7 @@ jobs:
               $metadata.backendConfigured -ne $true -or
               $metadata.supabaseProjectId -ne "sbzrpljxglyftzuqtokl" -or
               $metadata.supabaseKeySha256 -notmatch '^[a-f0-9]{64}$' -or
-              $metadata.apiBaseUrl -ne "https://rayan-aqua-tech-consultancy-git-feature-win-77fd15-mshahara-now.vercel.app") {
+              $metadata.apiBaseUrl -ne "https://sbzrpljxglyftzuqtokl.supabase.co") {
             throw "The package product, exact Preview Supabase URL/project/key fingerprint, version, channel or commit does not match the selected successful build."
           }
           $publicKeyBytes = [Convert]::FromBase64String($env:UPDATE_PUBLIC_KEY)
