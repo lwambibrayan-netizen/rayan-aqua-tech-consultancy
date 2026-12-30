@@ -129,7 +129,7 @@ async function readDeviceRevocation(): Promise<string | null> {
 
 async function deviceControl(action: 'issue-ticket' | 'activate' | 'check', payload: Record<string, unknown>, accessToken?: string): Promise<any> {
   if (!url || !anonKey) throw new Error('Desktop account service is not configured for this release channel.');
-  const response = await fetch(`${url.replace(/\\/$/, '')}/functions/v1/desktop-device-control`, {
+  const response = await fetch(`${url.replace(/\/$/, '')}/functions/v1/desktop-device-control`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
