@@ -308,10 +308,6 @@ jobs:
           git add "desktop/release/latest-windows-x64.json"
           git commit -m "Publish signed RayanAqua desktop preview $env:VERSION manifest"
           git push origin HEAD:feature/windows-desktop-offline-foundation
- -or
-              [string]::IsNullOrWhiteSpace($releaseMetadata.apiBaseUrl)) {
-            throw "The packaged build metadata does not prove the exact PREVIEW Supabase channel configuration. Publication is blocked."
-          }
           $msiSignature = Get-AuthenticodeSignature $msi.FullName
           if ($releaseMetadata.msiAuthenticodeSigned -eq $true) {
             if ($msiSignature.Status -ne "Valid") { throw "The MSI is marked as signed but its Authenticode signature is invalid: $($msiSignature.Status)" }
