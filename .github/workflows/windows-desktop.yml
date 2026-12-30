@@ -8,6 +8,11 @@ on:
         required: false
         type: string
         default: preview
+      allow_unsigned_production:
+        description: Explicitly allow an unsigned Production MSI; Windows may show an unknown-publisher or SmartScreen warning
+        required: false
+        type: boolean
+        default: false
 permissions:
   contents: write
 
@@ -183,15 +188,20 @@ jobs:
         env:
           WINDOWS_SIGNING_CERTIFICATE: ${{ secrets.RAYANAQUA_WINDOWS_SIGNING_CERTIFICATE }}
           WINDOWS_SIGNING_CERTIFICATE_PASSWORD: ${{ secrets.RAYANAQUA_WINDOWS_SIGNING_CERTIFICATE_PASSWORD }}
+          ALLOW_UNSIGNED_PRODUCTION: ${{ inputs.allow_unsigned_production || false }}
         run: |
           $msi = Get-ChildItem "src-tauri/target/release/bundle/msi" -Filter "*.msi" -File | Select-Object -First 1
           if (-not $msi) { throw "Tauri did not produce the expected Windows MSI installer." }
           if ([string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERTIFICATE) -or
               [string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERTIFICATE_PASSWORD)) {
-            if ($env:VITE_DESKTOP_UPDATE_CHANNEL -eq "production") {
-              throw "Production release blocked: a valid Windows Authenticode signing certificate and password are mandatory."
+            if ($env:VITE_DESKTOP_UPDATE_CHANNEL -eq "production" -and $env:ALLOW_UNSIGNED_PRODUCTION -ne "true") {
+              throw "Production release blocked: no Authenticode certificate is configured and unsigned Production publication was not explicitly authorized."
             }
-            Write-Warning "No Windows Authenticode certificate is configured. MSI will be retained as an unsigned PREVIEW artifact and must not be distributed as a signed installer."
+            if ($env:VITE_DESKTOP_UPDATE_CHANNEL -eq "production") {
+              Write-Warning "Publishing an explicitly accepted unsigned PRODUCTION MSI. Windows may show an unknown-publisher or SmartScreen warning."
+            } else {
+              Write-Warning "No Windows Authenticode certificate is configured. MSI will be retained as an unsigned PREVIEW artifact."
+            }
             "MSI_AUTHENTICODE_SIGNED=false" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           } else {
             $pfxPath = Join-Path $env:RUNNER_TEMP "rayanaqua-signing.pfx"
@@ -249,7 +259,7 @@ jobs:
           }
           $metadata = @{ productId = "com.rayanaqua.desktop"; version = $env:VITE_DESKTOP_VERSION; channel = $env:VITE_DESKTOP_UPDATE_CHANNEL; commitSha = $env:GITHUB_SHA; backendConfigured = ($env:BACKEND_CONFIGURED -eq "true"); updateKeyId = $env:VITE_DESKTOP_UPDATE_KEY_ID; updatePublicKeySha256 = $publicKeyFingerprint; builtAt = (Get-Date).ToUniversalTime().ToString("o") }
           $metadata | ConvertTo-Json | Set-Content (Join-Path $package "build-metadata.json") -Encoding UTF8
-          $readme = @("RayanAqua Tool — Windows x64 offline package", "1. Extract this entire folder.", "2. Keep rayanaqua-desktop.exe and the gis-runtime folder together.", "3. Double-click install.cmd to install for the current Windows user.", "4. The installer creates a per-user desktop shortcut.", "The Microsoft-signed offline WebView2 runtime installer is included and runs only if Windows does not already have the runtime.", "Use backup-local-data.cmd to back up large GIS datasets and processing files.", "After an update, the app must acknowledge startup within 120 seconds or the installer automatically restores the previous version.", "If you need to roll back manually, run rollback.cmd from this extracted package folder.", "Keep this extracted package folder until the update has been verified.", "After the first successful online sign-in, this Windows user profile can continue working offline without a time-based expiry. Account revocation and team permission changes take effect when the device reconnects.", "Local projects and GIS data are stored separately and are preserved by app updates and uninstall.", "This build does not have a paid Windows Authenticode publisher signature. Windows may show an unknown-publisher or SmartScreen warning. The app can still run; obtain packages only from the official RayanAqua Tool Preview release.")
+          $readme = @("RayanAqua Tool — Windows x64 offline package", "1. Extract this entire folder.", "2. Keep rayanaqua-desktop.exe and the gis-runtime folder together.", "3. Double-click install.cmd to install for the current Windows user.", "4. The installer creates a per-user desktop shortcut.", "The Microsoft-signed offline WebView2 runtime installer is included and runs only if Windows does not already have the runtime.", "Use backup-local-data.cmd to back up large GIS datasets and processing files.", "After an update, the app must acknowledge startup within 120 seconds or the installer automatically restores the previous version.", "If you need to roll back manually, run rollback.cmd from this extracted package folder.", "Keep this extracted package folder until the update has been verified.", "After the first successful online sign-in, this Windows user profile can continue working offline without a time-based expiry. Account revocation and team permission changes take effect when the device reconnects.", "Local projects and GIS data are stored separately and are preserved by app updates and uninstall.", "This build does not have a paid Windows Authenticode publisher signature. Windows may show an unknown-publisher or SmartScreen warning. The app can still run; obtain packages only from the official RayanAqua Tool release.")
           if ($env:BACKEND_CONFIGURED -eq "true") {
             $readme += "This build is configured for the selected channel backend."
           } else {
