@@ -29,7 +29,7 @@ jobs:
         shell: bash
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          VERCEL_ORG_ID: team_XatbB8XQ0TfnLui2nu4RGMC7
           VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
           DEPLOYMENT_ID: ${{ inputs.deployment_id }}
         run: |
@@ -44,7 +44,7 @@ jobs:
         shell: bash
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          VERCEL_ORG_ID: team_XatbB8XQ0TfnLui2nu4RGMC7
           VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
           DEPLOYMENT_ID: ${{ inputs.deployment_id }}
           PRODUCTION_DOMAIN: ${{ inputs.production_domain }}
