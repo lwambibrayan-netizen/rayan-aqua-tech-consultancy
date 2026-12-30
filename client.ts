@@ -339,16 +339,30 @@ export const auth = {
   },
   async signUpWithPassword(email: string, password: string, profile: { fullName: string; company?: string; phone?: string }): Promise<boolean> {
     if (!supabase) throw new Error('Authentication is not configured. Set the Supabase public URL and anon key.');
-    const request = supabase.auth.signUp({
-      email,
-      password,
-      options: { emailRedirectTo: authRedirectUrl, data: { full_name: profile.fullName.trim(), company: profile.company?.trim() || null, phone: profile.phone?.trim() || null, registration_source: 'rayanaqua-website' } },
+    const request = supabase.functions.invoke('public-registration', {
+      body: {
+        email: email.trim(),
+        password,
+        fullName: profile.fullName.trim(),
+        company: profile.company?.trim() || '',
+        phone: profile.phone?.trim() || '',
+      },
     });
-    const { data, error } = await (isDesktopRuntime()
-      ? withTimeout(request, 20000, 'Account creation is taking too long. Check your internet connection and try again.')
-      : request);
-    if (error) throw error;
-    return !data.session;
+    const { error: registrationError } = await withTimeout(
+      request,
+      20000,
+      'Account creation is taking too long. Check your internet connection and try again.',
+    );
+    if (registrationError) throw registrationError;
+
+    const signInRequest = supabase.auth.signInWithPassword({ email: email.trim(), password });
+    const { error: signInError } = await withTimeout(
+      signInRequest,
+      15000,
+      'Your account was created, but sign-in did not complete. Sign in with the email and password you just registered.',
+    );
+    if (signInError) throw signInError;
+    return false;
   },
   async setPassword(password: string): Promise<void> {
     if (!supabase) throw new Error('Authentication is not configured. Set the Supabase public URL and anon key.');
