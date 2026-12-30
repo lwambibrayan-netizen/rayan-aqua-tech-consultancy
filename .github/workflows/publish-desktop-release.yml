@@ -347,10 +347,6 @@ jobs:
             gh release create $latestTag $env:MSI_PATH --repo $env:GITHUB_REPOSITORY --target $env:COMMIT_SHA --title $title --notes $notes @releaseArgs
           }
           if ($LASTEXITCODE -ne 0) { throw "Could not update the $env:CHANNEL latest MSI download pointer." }
- -or
-              [string]::IsNullOrWhiteSpace($releaseMetadata.apiBaseUrl)) {
-            throw "The packaged build metadata does not prove the exact PRODUCTION Supabase channel configuration. Publication is blocked."
-          }
           if ($releaseMetadata.version -notmatch '^\d+\.\d+\.\d+$' -or
               $releaseMetadata.channel -ne $env:CHANNEL -or
               $releaseMetadata.commitSha -ne $env:EXPECTED_COMMIT -or
