@@ -169,6 +169,7 @@ async function validateOrActivateDesktopDevice(userId: string): Promise<void> {
       throw new Error(`This RayanAqua device has been revoked (${reason}). Contact the project owner or RayanAqua administrator.`);
     }
   }
+  await invoke('start_device_monitor', { serviceUrl: url, anonKey });
 }
 
 async function readOfflineIdentity(): Promise<WorkspaceUser | null> {
