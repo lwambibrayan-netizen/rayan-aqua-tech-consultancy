@@ -67,6 +67,8 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Build Tauri frontend assets
         run: npm run build:web
+      - name: Prepare the optional bundled GIS resource path for compile-only checks
+        run: New-Item -ItemType Directory -Force -Path src-tauri/resources/gis-runtime | Out-Null
       - name: Set up stable Rust
         uses: dtolnay/rust-toolchain@stable
       - name: Compile the Windows desktop and device monitor
