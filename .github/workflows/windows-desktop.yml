@@ -451,6 +451,9 @@ jobs:
             channel = $env:VITE_DESKTOP_UPDATE_CHANNEL
             msiAuthenticodeSigned = ($env:MSI_AUTHENTICODE_SIGNED -eq "true")
             backendConfigured = ($env:BACKEND_CONFIGURED -eq "true")
+            supabaseProjectId = $env:SUPABASE_PROJECT_ID
+            supabaseKeySha256 = $env:SUPABASE_KEY_SHA256
+            apiBaseUrl = $env:SUPABASE_API_BASE_URL
           }
           $releaseInfo | ConvertTo-Json | Set-Content "artifacts/release-metadata.json" -Encoding UTF8
 
