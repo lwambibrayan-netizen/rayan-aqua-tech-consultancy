@@ -46,6 +46,14 @@ Deno.serve(async (request: Request) => {
   if (action === "issue-ticket") {
     const user = await authenticatedUser(request);
     if (!user) return reply({ error: "Authentication required." }, 401);
+    const rateWindow = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+    const { count: recentTickets, error: rateError } = await admin.from("desktop_activation_tickets")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", user.id)
+      .gt("created_at", rateWindow);
+    if (rateError) return reply({ error: "Could not verify activation request limits. Retry shortly." }, 503);
+    if ((recentTickets ?? 0) >= 5) return reply({ error: "Too many activation requests. Wait a few minutes and try again." }, 429);
+
     const ticket = randomToken();
     const expiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
     const { error } = await admin.from("desktop_activation_tickets").insert({
