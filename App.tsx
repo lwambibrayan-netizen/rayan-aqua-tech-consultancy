@@ -136,6 +136,7 @@ function App() {
   const [registrationName, setRegistrationName] = useState('');
   const [registrationCompany, setRegistrationCompany] = useState('');
   const [registrationPhone, setRegistrationPhone] = useState('');
+  const [registrationComplete, setRegistrationComplete] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
   const [section, setSection] = useState<Section>('Overview');
   const [projects, setProjects] = useState<Project[]>([]);
@@ -383,7 +384,8 @@ function App() {
           if (!current) throw new Error('Account created, but no active session was returned. Please sign in with your new account.');
           setUser(current);
           await loadProjects();
-          setNotice('Account created and signed in successfully.');
+          setRegistrationComplete(true);
+          setNotice('Account created and signed in successfully. You can now download the Windows installer.');
         }
       } else {
         await auth.signInWithPassword(authEmail.trim(), authPassword);
@@ -821,6 +823,7 @@ function App() {
       setRegistrationCompany={setRegistrationCompany}
       registrationPhone={registrationPhone}
       setRegistrationPhone={setRegistrationPhone}
+      registrationComplete={registrationComplete}
       authBusy={authBusy}
       onSubmitAuth={submitEmailAuth}
       onGoogleSignIn={signIn}
