@@ -1,0 +1,34 @@
+name: Publish RayanAqua Production Desktop Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: Successful Production Windows build run ID (exact verified artifact)
+        required: true
+        type: string
+      allow_unsigned_production:
+        description: Allow the existing unsigned MSI; Windows may show an unknown-publisher or SmartScreen warning
+        required: true
+        type: boolean
+        default: false
+      release_notes:
+        description: Production release notes
+        required: true
+        type: string
+        default: "RayanAqua Tool Production release. Product source matches the previously verified Production desktop build."
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    name: Publish signed Production updater manifest and installer
+    uses: ./.github/workflows/publish-desktop-release.yml
+    with:
+      build_run_id: ${{ inputs.build_run_id }}
+      channel: production
+      release_notes: ${{ inputs.release_notes }}
+      allow_unsigned_production: ${{ inputs.allow_unsigned_production }}
+    secrets: inherit
