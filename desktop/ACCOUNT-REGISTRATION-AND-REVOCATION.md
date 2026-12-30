@@ -10,6 +10,22 @@
 - Existing invitation email remains a separate route. An invitee accepts the owner-issued one-time invitation, installs the same generic installer, and activates only the project membership and role attached to that invitation.
 - Subsequent launches open directly into the workspace. There is no mandatory local PIN prompt.
 
+## Current Preview implementation status
+
+Implemented on the feature branch and Preview Supabase only:
+- The website calls a server-side public-registration function. It creates the Auth user with email confirmation already marked complete, validates profile/password fields, and applies per-IP and per-email hourly rate limits. The browser then signs in automatically with the newly created credentials.
+- The registration page exposes the Windows download only after account creation and sign-in succeed.
+- First desktop activation currently happens during the first desktop sign-in: the app requests a short-lived single-use ticket, registers a per-account device secret, and stores it in Windows Credential Manager.
+- A Windows Task Scheduler logon task runs the separate device monitor. It checks the account service independently of the main Tool and repeats checks while online. Network/service failures do not create a revocation marker.
+- The Tool checks the marker on startup, during periodic/network-reconnect validation, and before protected API/sync operations. Restored project access can reactivate a reversible membership-based revocation.
+- Preview team-management functions revoke devices when a member loses all project access; deleting the final Auth account cascades device records. If account deletion fails, the device is explicitly revoked.
+
+Still outstanding before acceptance:
+- Website-to-installer custom URI/deep-link handoff is not yet implemented. A new customer currently signs in once inside the installed Tool to complete first activation.
+- Invitation activation is server-authorized before device validation, but the same first desktop sign-in is still required; the invitation email does not yet carry an installer activation ticket.
+- Windows Credential Manager and Task Scheduler code must pass the new Windows CI tests and be exercised on an actual Windows installation.
+- Full browser E2E and the final Windows CI run must pass before merging into the stable Preview branch.
+
 ## Device revocation contract
 
 - Every activated Windows installation has a unique device ID and a random, high-entropy device secret. The server stores only a cryptographic hash of the secret.
