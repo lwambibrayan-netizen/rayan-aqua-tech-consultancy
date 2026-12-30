@@ -164,8 +164,15 @@ Deno.serve(withSupabase({ auth: "user" }, async (request: Request, context) => {
       if (projectsError) return respond({ error: projectsError.message }, 500);
       if ((otherMemberships ?? 0) === 0 && (ownedProjects ?? 0) === 0) {
         const { error: authDeleteError } = await admin.auth.admin.deleteUser(target.user_id);
-        if (authDeleteError) accountRetainedReason = authDeleteError.message;
-        else authAccountDeleted = true;
+        if (authDeleteError) {
+          accountRetainedReason = authDeleteError.message;
+          const { error: revokeError } = await admin.from("desktop_devices").update({
+            status: "revoked",
+            revoked_at: new Date().toISOString(),
+            revoke_reason: "member_removed",
+          }).eq("user_id", target.user_id).eq("status", "active");
+          if (revokeError) return respond({ error: "Membership was removed, but account deletion and device revocation both failed. Retry the removal." }, 500);
+        } else authAccountDeleted = true;
       } else {
         accountRetainedReason = (ownedProjects ?? 0) > 0
           ? "The account still owns another project."
