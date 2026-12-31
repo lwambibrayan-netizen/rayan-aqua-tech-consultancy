@@ -150,7 +150,7 @@ declare
   allowed boolean;
 begin
   for i in 1..5 loop
-    select public.reserve_desktop_registration(repeat('a', 64), repeat('b', 64)) into allowed;
+    select public.reserve_desktop_registration(repeat('a', 64), repeat(chr(96 + i), 64)) into allowed;
     if not allowed then raise exception 'IP registration limit rejected attempt % unexpectedly', i; end if;
   end loop;
   select public.reserve_desktop_registration(repeat('a', 64), repeat('b', 64)) into allowed;
