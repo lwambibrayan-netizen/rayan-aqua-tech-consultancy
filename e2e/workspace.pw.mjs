@@ -448,6 +448,8 @@ async function prepareWorkspace(page, initialDrawing = null, initialDocuments = 
     // selects desktop mode but session restoration fails before the workspace
     // can render. Keep this bridge limited to auth/offline identity storage.
     const offlineGrantKey = '__e2e_offline_grant';
+    const deviceCredentialsKey = '__e2e_device_credentials';
+    const deviceRevocationKey = '__e2e_device_revocation';
     Object.defineProperty(window, '__TAURI__', {
       configurable: true,
       value: {
@@ -459,6 +461,13 @@ async function prepareWorkspace(page, initialDrawing = null, initialDocuments = 
             if (command === 'read_offline_grant') return localStorage.getItem(offlineGrantKey);
             if (command === 'save_offline_grant') { localStorage.setItem(offlineGrantKey, args.grant); return null; }
             if (command === 'clear_offline_grant') { localStorage.removeItem(offlineGrantKey); return null; }
+            if (command === 'read_device_credentials') return JSON.parse(localStorage.getItem(deviceCredentialsKey) ?? 'null');
+            if (command === 'save_device_credentials') { localStorage.setItem(deviceCredentialsKey, JSON.stringify(args.credentials)); return null; }
+            if (command === 'clear_device_credentials') { localStorage.removeItem(deviceCredentialsKey); return null; }
+            if (command === 'read_device_revocation') return localStorage.getItem(deviceRevocationKey);
+            if (command === 'clear_device_revocation') { localStorage.removeItem(deviceRevocationKey); return null; }
+            if (command === 'mark_device_revoked') { localStorage.setItem(deviceRevocationKey, args.reason ?? 'access_revoked'); return null; }
+            if (command === 'start_device_monitor') return null;
             throw new Error('Unmocked Tauri command in browser E2E: ' + command);
           },
         },
@@ -486,6 +495,25 @@ async function prepareWorkspace(page, initialDrawing = null, initialDocuments = 
   await page.route('**/auth/v1/user**', route =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(user) })
   );
+
+  // Desktop startup performs first-device activation after restoring the
+  // mocked Supabase session. Exercise the issue-ticket -> activate path.
+  await page.route('**/functions/v1/desktop-device-control', async route => {
+    const body = route.request().postDataJSON() ?? {};
+    if (body.action === 'issue-ticket') {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ticket: 'e2e-single-use-activation-ticket' }) });
+      return;
+    }
+    if (body.action === 'activate') {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ activated: true, userId }) });
+      return;
+    }
+    if (body.action === 'check') {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ allowed: true, userId, revoked: false }) });
+      return;
+    }
+    await route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ error: 'Unsupported E2E device action' }) });
+  });
 
   const project = {
     id: projectId,
