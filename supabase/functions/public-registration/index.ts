@@ -38,7 +38,8 @@ Deno.serve(async (request: Request) => {
   const email = String(body.email ?? "").trim().toLowerCase();
   const password = String(body.password ?? "");
   const fullName = String(body.fullName ?? "").trim();
-  const lastName = String(body.lastName ?? fullName.split(/\\s+/).slice(-1)[0] ?? "").trim().normalize("NFKC").toLowerCase();
+  const securityQuestionId = String(body.securityQuestionId ?? "").trim();
+  const securityAnswer = String(body.securityAnswer ?? "").trim().normalize("NFKC").toLowerCase();
   const company = String(body.company ?? "").trim();
   const phone = String(body.phone ?? "").trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
@@ -47,7 +48,7 @@ Deno.serve(async (request: Request) => {
   if (password.length < 8 || password.length > 128) {
     return reply({ error: "Your password must contain between 8 and 128 characters." }, 400);
   }
-  if (fullName.length < 2 || fullName.length > 120 || lastName.length < 2 || lastName.length > 80 || company.length > 160 || phone.length > 40) {
+  if (fullName.length < 2 || fullName.length > 120 || !["first_school", "first_pet", "birth_city", "childhood_friend", "favourite_teacher"].includes(securityQuestionId) || securityAnswer.length < 2 || securityAnswer.length > 120 || company.length > 160 || phone.length > 40) {
     return reply({ error: "Check your name, company and phone details." }, 400);
   }
 
@@ -77,10 +78,12 @@ Deno.serve(async (request: Request) => {
   if (error || !data.user) {
     return reply({ error: "An account could not be created with those details. If you already registered, sign in instead." }, 409);
   }
-  const lastNameHash = await sha256(`${serviceKey}:last-name:${lastName}`);
+  const answerHash = await sha256(`${serviceKey}:security-answer:${securityAnswer}`);
   const { error: factorError } = await admin.from("account_recovery_factors").upsert({
     user_id: data.user.id,
-    last_name_hash: lastNameHash,
+    last_name_hash: null,
+    question_id: securityQuestionId,
+    answer_hash: answerHash,
     updated_at: new Date().toISOString(),
   });
   if (factorError) {
