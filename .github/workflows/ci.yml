@@ -72,6 +72,10 @@ jobs:
       - name: Set up stable Rust
         uses: dtolnay/rust-toolchain@stable
       - name: Compile the Windows desktop and device monitor
+        env:
+          # This job validates Rust/device-agent compilation only. The repository's
+          # production Tauri bundle icons are not needed to compile tests.
+          TAURI_CONFIG: '{"bundle":{"icon":[]}}'
         run: cargo test --manifest-path src-tauri/Cargo.toml --target x86_64-pc-windows-msvc
 
   project-team-db-integration:
