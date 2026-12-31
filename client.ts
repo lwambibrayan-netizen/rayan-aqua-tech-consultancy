@@ -371,6 +371,12 @@ export const auth = {
     if (signInError) throw signInError;
     return false;
   },
+  async hasRecoverySession(): Promise<boolean> {
+    if (!supabase) return false;
+    const { data, error } = await supabase.auth.getSession();
+    if (error) throw error;
+    return Boolean(data.session);
+  },
   async requestLastNameRecovery(email: string, lastName: string): Promise<string> {
     if (!supabase) throw new Error('Authentication is not configured. Set the Supabase public URL and anon key.');
     const { data, error } = await supabase.functions.invoke('password-recovery', {
