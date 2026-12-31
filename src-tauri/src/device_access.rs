@@ -6,7 +6,7 @@ use std::{process::{Command, Stdio}, thread, time::Duration};
 
 const SERVICE: &str = "com.rayanaqua.desktop";
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DeviceCredentials { pub user_id: String, pub device_id: String, pub device_secret: String }
 
