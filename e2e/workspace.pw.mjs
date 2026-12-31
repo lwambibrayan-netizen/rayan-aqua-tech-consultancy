@@ -2824,7 +2824,8 @@ test('public consultancy website shows services, contacts and registration-first
   await register.click();
   await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible();
   await expect(page.getByLabel('Full name')).toBeVisible();
-  await expect(page.getByLabel('Last name')).toBeVisible();
+  await expect(page.getByLabel('Choose a security question')).toBeVisible();
+  await expect(page.getByLabel('Answer to your security question')).toBeVisible();
   await expect(page.getByLabel('Email address')).toBeVisible();
   await expect(page.getByLabel('Create password')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Download Windows installer' })).toHaveCount(0);
@@ -2873,7 +2874,8 @@ test('public website creates a confirmed account before exposing the Windows ins
   await page.getByRole('link', { name: /Register & download for Windows/ }).click();
   await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible();
   await page.getByLabel('Full name').fill('Preview Customer');
-  await page.getByLabel('Last name').fill('Customer');
+  await page.getByLabel('Choose a security question').selectOption('first_school');
+  await page.getByLabel('Answer to your security question').fill('Green Valley Primary');
   await page.getByLabel('Email address').fill('preview-customer@example.com');
   await page.getByLabel('Create password').fill('PreviewPass!2026');
   await page.getByRole('button', { name: 'Register account' }).click();
@@ -2884,7 +2886,7 @@ test('public website creates a confirmed account before exposing the Windows ins
 });
 
 
-test('website password recovery offers last-name verification and email fallback', async ({ page }) => {
+test('website password recovery verifies the registration security question and offers email fallback', async ({ page }) => {
   await page.addInitScript(() => localStorage.clear());
   await page.route('**/auth/v1/user**', route => route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ message: 'No session' }) }));
   await page.route('**/auth/v1/recover', route => route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
@@ -2896,10 +2898,12 @@ test('website password recovery offers last-name verification and email fallback
   await page.goto('/?recovery=1');
   await expect(page.getByRole('heading', { name: 'Recover your password' })).toBeVisible();
   await expect(page.getByLabel('Email address')).toBeVisible();
-  await expect(page.getByLabel('Last name')).toBeVisible();
+  await expect(page.getByLabel('Security question')).toBeVisible();
+  await expect(page.getByLabel('Security answer')).toBeVisible();
   await page.getByLabel('Email address').fill('preview-customer@example.com');
-  await page.getByLabel('Last name').fill('Customer');
-  await page.getByRole('button', { name: 'Verify last name' }).click();
+  await page.getByLabel('Security question').selectOption('first_school');
+  await page.getByLabel('Security answer').fill('Wrong answer');
+  await page.getByRole('button', { name: 'Verify security answer' }).click();
   await expect(page.getByText(/The details could not be verified/)).toBeVisible();
   await page.getByRole('button', { name: 'Send recovery email' }).click();
   await expect(page.getByText(/recovery email has been sent/i)).toBeVisible();
