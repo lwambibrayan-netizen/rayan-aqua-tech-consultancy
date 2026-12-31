@@ -134,6 +134,11 @@ function App() {
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
   const [registrationName, setRegistrationName] = useState('');
+  const [registrationLastName, setRegistrationLastName] = useState('');
+  const [recoveryMode, setRecoveryMode] = useState(() => new URLSearchParams(window.location.search).get('recovery') === '1');
+  const [recoveryLastName, setRecoveryLastName] = useState('');
+  const [recoveryPassword, setRecoveryPassword] = useState('');
+  const [recoveryPasswordConfirm, setRecoveryPasswordConfirm] = useState('');
   const [registrationCompany, setRegistrationCompany] = useState('');
   const [registrationPhone, setRegistrationPhone] = useState('');
   const [registrationComplete, setRegistrationComplete] = useState(false);
@@ -337,6 +342,7 @@ function App() {
   }, [user?.userId]);
 
   useEffect(() => {
+    if (recoveryMode) { setAuthReady(true); return; }
     let alive = true;
     auth
       .getUser()
@@ -365,7 +371,7 @@ function App() {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [recoveryMode]);
 
   async function submitEmailAuth(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -390,7 +396,7 @@ function App() {
         setNotice('Invitation accepted. Your password is set and you are signed in.');
       } else if (authMode === 'signup') {
         if (!registrationName.trim()) throw new Error('Enter your full name to create your RayanAqua account.');
-        const confirmationRequired = await auth.signUpWithPassword(authEmail.trim(), authPassword, { fullName: registrationName, company: registrationCompany, phone: registrationPhone });
+        const confirmationRequired = await auth.signUpWithPassword(authEmail.trim(), authPassword, { fullName: registrationName, lastName: registrationLastName, company: registrationCompany, phone: registrationPhone });
         if (confirmationRequired) {
           setNotice('Account created. Check your email to confirm your address before signing in.');
         } else {
@@ -417,6 +423,40 @@ function App() {
     } finally {
       setAuthBusy(false);
     }
+  }
+
+  async function startLastNameRecovery() {
+    setAuthBusy(true); setErrorMessage(''); setNotice('');
+    try {
+      const actionLink = await auth.requestLastNameRecovery(authEmail.trim(), recoveryLastName);
+      window.location.assign(actionLink);
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Password recovery could not be started.');
+    } finally { setAuthBusy(false); }
+  }
+
+  async function startEmailRecovery() {
+    setAuthBusy(true); setErrorMessage(''); setNotice('');
+    try {
+      await auth.sendPasswordRecoveryEmail(authEmail.trim());
+      setNotice('If that address has a RayanAqua account, a recovery email has been sent. Check your inbox and spam folder.');
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Email recovery could not be started.');
+    } finally { setAuthBusy(false); }
+  }
+
+  async function finishPasswordRecovery(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setAuthBusy(true); setErrorMessage(''); setNotice('');
+    try {
+      if (recoveryPassword.length < 8) throw new Error('Use at least 8 characters for your new password.');
+      if (recoveryPassword !== recoveryPasswordConfirm) throw new Error('The new passwords do not match.');
+      await auth.updateRecoveryPassword(recoveryPassword);
+      setRecoveryMode(false); setRecoveryPassword(''); setRecoveryPasswordConfirm('');
+      window.history.replaceState({}, document.title, window.location.pathname);
+      setNotice('Password updated. Return to RayanAqua Tool and sign in with your new password.');
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Password could not be updated.');
+    } finally { setAuthBusy(false); }
   }
 
   async function signIn() {
@@ -825,6 +865,18 @@ function App() {
 
   if (!isDesktopShell) {
     return <ConsultancyWebsite
+      recoveryMode={recoveryMode}
+      recoveryLastName={recoveryLastName}
+      setRecoveryLastName={setRecoveryLastName}
+      recoveryPassword={recoveryPassword}
+      setRecoveryPassword={setRecoveryPassword}
+      recoveryPasswordConfirm={recoveryPasswordConfirm}
+      setRecoveryPasswordConfirm={setRecoveryPasswordConfirm}
+      onStartLastNameRecovery={startLastNameRecovery}
+      onStartEmailRecovery={startEmailRecovery}
+      onFinishPasswordRecovery={finishPasswordRecovery}
+      registrationLastName={registrationLastName}
+      setRegistrationLastName={setRegistrationLastName}
       authMode={authMode}
       setAuthMode={setAuthMode}
       authEmail={authEmail}
