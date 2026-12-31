@@ -73,12 +73,13 @@ jobs:
           }
           $run = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:BUILD_RUN_ID" | ConvertFrom-Json
           $standaloneBuild = ($run.name -eq "RayanAqua Windows Desktop Build" -and $run.conclusion -eq "success")
-          $unifiedBuild = ($run.name -eq "RayanAqua Unified Release Pipeline" -and $run.status -eq "in_progress")
+          $unifiedBuild = ($run.name -in @("RayanAqua Unified Release Pipeline", "RayanAqua Production Desktop Release Pipeline") -and $run.status -eq "in_progress")
           if (-not ($standaloneBuild -or $unifiedBuild)) {
-            throw "The source must be a successful Windows Desktop Build or an active Unified Release Pipeline run."
+            throw "The source must be a successful Windows Desktop Build or an active unified Production/Preview release pipeline run."
           }
-          if ($run.head_branch -ne "feature/windows-desktop-offline-foundation" -or $run.event -notin @("push", "workflow_dispatch")) {
-            throw "Only builds from the permanent stable Preview branch can be published."
+          $expectedBranch = if ($env:CHANNEL -eq "production") { "main" } else { "feature/windows-desktop-offline-foundation" }
+          if ($run.head_branch -ne $expectedBranch -or $run.event -notin @("push", "workflow_dispatch")) {
+            throw "The source branch does not match the requested release channel: $env:CHANNEL requires $expectedBranch."
           }
           if ($run.head_sha -notmatch '^[a-f0-9]{40}$') { throw "The source build did not return a full commit SHA." }
           $notesB64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($env:RELEASE_NOTES_INPUT))
