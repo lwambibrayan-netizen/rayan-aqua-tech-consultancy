@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod local_pin;
+
 use base64::Engine;
 use ed25519_dalek::{Signature, VerifyingKey};
 use sha2::{Digest, Sha256};
@@ -787,7 +789,11 @@ fn main() {
             save_offline_grant,
             read_offline_grant,
             clear_offline_grant,
-            mark_update_healthy
+            mark_update_healthy,
+            local_pin::has_local_pin,
+            local_pin::set_local_pin,
+            local_pin::verify_local_pin,
+            local_pin::clear_local_pin
         ])
         .run(tauri::generate_context!())
         .expect("RayanAqua desktop runtime failed to start");

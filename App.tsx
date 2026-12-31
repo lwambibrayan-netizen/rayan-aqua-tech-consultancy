@@ -16,6 +16,7 @@ import { api, auth, syncPendingLocalChanges } from './client';
 import { loadProjectsWithoutBlockingSync } from './desktop/auth-workspace';
 import LocalDataPanel from './desktop/LocalDataPanel';
 import DesktopUpdateNotice from './desktop/DesktopUpdateNotice';
+import DesktopPinGate from './desktop/DesktopPinGate';
 import DesktopWelcomePage from './DesktopWelcomePage';
 import ConsultancyWebsite from './ConsultancyWebsite';
 import { mergeIrrigationCadPipe } from './irrigation-cad-bridge';
@@ -125,6 +126,7 @@ function App() {
   const [user, setUser] = useState<User | null>(null);
   const [networkAvailable, setNetworkAvailable] = useState(() => navigator.onLine);
   const [authReady, setAuthReady] = useState(false);
+  const [pinUnlocked, setPinUnlocked] = useState(false);
   const [capabilityStatus, setCapabilityStatus] = useState({ epanet: 'Checking…', qgis: 'Checking…' });
   const [authMode, setAuthMode] = useState<'signin' | 'signup' | 'invite'>(() => {
     const query = new URLSearchParams(window.location.search);
@@ -817,6 +819,10 @@ function App() {
       errorMessage={errorMessage}
       notice={notice}
     />;
+  }
+
+  if (isDesktopShell && user && !pinUnlocked) {
+    return <DesktopPinGate onUnlock={() => setPinUnlocked(true)} />;
   }
 
   if (!user) {
