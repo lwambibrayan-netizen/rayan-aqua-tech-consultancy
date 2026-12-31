@@ -391,7 +391,7 @@ export const auth = {
   async sendPasswordRecoveryEmail(email: string): Promise<void> {
     if (!supabase) throw new Error('Authentication is not configured. Set the Supabase public URL and anon key.');
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: `${authRedirectUrl.replace(/\\/$/, '')}/?recovery=1`,
+      redirectTo: `${authRedirectUrl.replace(/\/$/, '')}/?recovery=1`,
     });
     if (error) throw error;
   },
