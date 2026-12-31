@@ -2884,6 +2884,28 @@ test('public website creates a confirmed account before exposing the Windows ins
 });
 
 
+test('website password recovery offers last-name verification and email fallback', async ({ page }) => {
+  await page.addInitScript(() => localStorage.clear());
+  await page.route('**/auth/v1/user**', route => route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ message: 'No session' }) }));
+  await page.route('**/auth/v1/recover', route => route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+  await page.route('**/functions/v1/password-recovery', route => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ accepted: true, message: 'If the details match an eligible account, a secure recovery link is ready. Otherwise use email recovery or contact support.' }),
+  }));
+  await page.goto('/?recovery=1');
+  await expect(page.getByRole('heading', { name: 'Recover your password' })).toBeVisible();
+  await expect(page.getByLabel('Email address')).toBeVisible();
+  await expect(page.getByLabel('Last name')).toBeVisible();
+  await page.getByLabel('Email address').fill('preview-customer@example.com');
+  await page.getByLabel('Last name').fill('Customer');
+  await page.getByRole('button', { name: 'Verify last name' }).click();
+  await expect(page.getByText(/If the details match an eligible account/)).toBeVisible();
+  await page.getByRole('button', { name: 'Send recovery email' }).click();
+  await expect(page.getByText(/recovery email has been sent/i)).toBeVisible();
+});
+
+
 test('AquaIrrigation sends a scheduled crop-zone demand into AquaNet and invalidates stale hydraulic results', async ({ page }) => {
   test.setTimeout(180_000);
   const hydraulicNetwork = {
