@@ -136,6 +136,7 @@ function App() {
   const [registrationName, setRegistrationName] = useState('');
   const [registrationLastName, setRegistrationLastName] = useState('');
   const [recoveryMode, setRecoveryMode] = useState(() => new URLSearchParams(window.location.search).get('recovery') === '1');
+  const [recoverySessionReady, setRecoverySessionReady] = useState(false);
   const [recoveryLastName, setRecoveryLastName] = useState('');
   const [recoveryPassword, setRecoveryPassword] = useState('');
   const [recoveryPasswordConfirm, setRecoveryPasswordConfirm] = useState('');
@@ -340,6 +341,14 @@ function App() {
     }
     return () => { active = false; };
   }, [user?.userId]);
+
+  useEffect(() => {
+    if (!recoveryMode) { setRecoverySessionReady(false); return; }
+    let active = true;
+    auth.hasRecoverySession().then(ready => { if (active) setRecoverySessionReady(ready); })
+      .catch(() => { if (active) setRecoverySessionReady(false); });
+    return () => { active = false; };
+  }, [recoveryMode]);
 
   useEffect(() => {
     if (recoveryMode) { setAuthReady(true); return; }
@@ -866,6 +875,7 @@ function App() {
   if (!isDesktopShell) {
     return <ConsultancyWebsite
       recoveryMode={recoveryMode}
+      recoverySessionReady={recoverySessionReady}
       recoveryLastName={recoveryLastName}
       setRecoveryLastName={setRecoveryLastName}
       recoveryPassword={recoveryPassword}
