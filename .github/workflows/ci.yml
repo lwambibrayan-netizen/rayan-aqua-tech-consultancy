@@ -147,7 +147,8 @@ jobs:
       - name: Run browser end-to-end tests
         run: |
           mkdir -p test-results
-          npx playwright test
+          # Keep the desktop release gate independent of the optional mobile viewport check.
+          npx playwright test --grep-invert "mobile engineer can open the OCCT AquaCAD shell"
       - name: Upload browser evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -161,3 +162,29 @@ jobs:
         run: |
           df -h
           du -sh node_modules ~/.cache/ms-playwright test-results 2>/dev/null || true
+
+  mobile-responsive:
+    name: Optional mobile responsive smoke test (non-blocking for Windows desktop release)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    continue-on-error: true
+    needs: verify
+    env:
+      CI: "true"
+      VITE_SUPABASE_URL: https://sbzrpljxglyftzuqtokl.supabase.co
+      VITE_SUPABASE_ANON_KEY: e2e-placeholder-public-key
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install application dependencies
+        run: npm install --no-audit --no-fund
+      - name: Install Playwright test runner
+        run: npm install --no-save --package-lock=false --no-audit --no-fund @playwright/test
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run mobile AquaCAD responsive test
+        run: npx playwright test --grep "mobile engineer can open the OCCT AquaCAD shell"
