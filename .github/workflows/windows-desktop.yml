@@ -8,6 +8,11 @@ on:
         required: false
         type: string
         default: preview
+      allow_unsigned_production:
+        description: Explicitly allow an unsigned Production MSI when no paid Authenticode certificate is configured
+        required: false
+        type: boolean
+        default: false
 permissions:
   contents: write
 
@@ -188,10 +193,10 @@ jobs:
           if (-not $msi) { throw "Tauri did not produce the expected Windows MSI installer." }
           if ([string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERTIFICATE) -or
               [string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERTIFICATE_PASSWORD)) {
-            if ($env:VITE_DESKTOP_UPDATE_CHANNEL -eq "production") {
-              throw "Production release blocked: a valid Windows Authenticode signing certificate and password are mandatory."
+            if ($env:VITE_DESKTOP_UPDATE_CHANNEL -eq "production" -and "${{ inputs.allow_unsigned_production }}" -ne "true") {
+              throw "Production release blocked: set allow_unsigned_production=true to explicitly approve the unsigned MSI, or configure an Authenticode certificate."
             }
-            Write-Warning "No Windows Authenticode certificate is configured. MSI will be retained as an unsigned PREVIEW artifact and must not be distributed as a signed installer."
+            Write-Warning "No Windows Authenticode certificate is configured. The MSI will be published unsigned under the explicitly approved release policy; Windows may show an unknown-publisher or SmartScreen warning."
             "MSI_AUTHENTICODE_SIGNED=false" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           } else {
             $pfxPath = Join-Path $env:RUNNER_TEMP "rayanaqua-signing.pfx"
