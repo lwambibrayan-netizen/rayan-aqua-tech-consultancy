@@ -2891,7 +2891,7 @@ test('website password recovery offers last-name verification and email fallback
   await page.route('**/functions/v1/password-recovery', route => route.fulfill({
     status: 200,
     contentType: 'application/json',
-    body: JSON.stringify({ accepted: true, message: 'If the details match an eligible account, a secure recovery link is ready. Otherwise use email recovery or contact support.' }),
+    body: JSON.stringify({ accepted: true, message: 'The details could not be verified. If you cannot continue, use email recovery or contact support.' }),
   }));
   await page.goto('/?recovery=1');
   await expect(page.getByRole('heading', { name: 'Recover your password' })).toBeVisible();
@@ -2900,7 +2900,7 @@ test('website password recovery offers last-name verification and email fallback
   await page.getByLabel('Email address').fill('preview-customer@example.com');
   await page.getByLabel('Last name').fill('Customer');
   await page.getByRole('button', { name: 'Verify last name' }).click();
-  await expect(page.getByText(/If the details match an eligible account/)).toBeVisible();
+  await expect(page.getByText(/The details could not be verified/)).toBeVisible();
   await page.getByRole('button', { name: 'Send recovery email' }).click();
   await expect(page.getByText(/recovery email has been sent/i)).toBeVisible();
 });
