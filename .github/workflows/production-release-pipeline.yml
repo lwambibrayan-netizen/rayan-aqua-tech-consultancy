@@ -1,6 +1,12 @@
 name: RayanAqua Production Desktop Release Pipeline
 
 on:
+  # Publish Production automatically when the desktop release version is deliberately advanced on main.
+  # Version-gated triggering prevents duplicate immutable releases for ordinary code pushes.
+  push:
+    branches: [main]
+    paths:
+      - "src-tauri/tauri.conf.json"
   workflow_dispatch:
     inputs:
       allow_unsigned_production:
@@ -33,7 +39,7 @@ jobs:
     uses: ./.github/workflows/windows-desktop.yml
     with:
       channel: production
-      allow_unsigned_production: ${{ inputs.allow_unsigned_production }}
+      allow_unsigned_production: ${{ github.event_name == 'push' || inputs.allow_unsigned_production }}
     secrets: inherit
 
   publish:
@@ -44,6 +50,6 @@ jobs:
     with:
       build_run_id: ${{ github.run_id }}
       channel: production
-      release_notes: ${{ inputs.release_notes }}
+      release_notes: ${{ inputs.release_notes || 'RayanAqua Tool Production release. The Windows MSI is unsigned because paid Authenticode certificates are not affordable; Windows may display an unknown-publisher or SmartScreen warning. App updates preserve local projects and GIS data.' }}
       allow_unsigned_production: ${{ inputs.allow_unsigned_production }}
     secrets: inherit
