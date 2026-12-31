@@ -337,14 +337,15 @@ export const auth = {
       : request);
     if (error) throw error;
   },
-  async signUpWithPassword(email: string, password: string, profile: { fullName: string; lastName: string; company?: string; phone?: string }): Promise<boolean> {
+  async signUpWithPassword(email: string, password: string, profile: { fullName: string; securityQuestionId: string; securityAnswer: string; company?: string; phone?: string }): Promise<boolean> {
     if (!supabase) throw new Error('Authentication is not configured. Set the Supabase public URL and anon key.');
     const request = supabase.functions.invoke('public-registration', {
       body: {
         email: email.trim(),
         password,
         fullName: profile.fullName.trim(),
-        lastName: profile.lastName.trim(),
+        securityQuestionId: profile.securityQuestionId,
+        securityAnswer: profile.securityAnswer.trim(),
         company: profile.company?.trim() || '',
         phone: profile.phone?.trim() || '',
       },
@@ -377,10 +378,10 @@ export const auth = {
     if (error) throw error;
     return Boolean(data.session);
   },
-  async requestLastNameRecovery(email: string, lastName: string): Promise<string> {
+  async requestSecurityQuestionRecovery(email: string, questionId: string, answer: string): Promise<string> {
     if (!supabase) throw new Error('Authentication is not configured. Set the Supabase public URL and anon key.');
     const { data, error } = await supabase.functions.invoke('password-recovery', {
-      body: { email: email.trim(), lastName: lastName.trim() },
+      body: { email: email.trim(), questionId, answer: answer.trim() },
     });
     if (error) throw error;
     if (typeof data?.actionLink !== 'string' || !data.actionLink.startsWith('https://')) {
