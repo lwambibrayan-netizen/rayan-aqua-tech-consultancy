@@ -9,6 +9,19 @@ type Props = {
   setAuthEmail: (value: string) => void;
   authPassword: string;
   setAuthPassword: (value: string) => void;
+  recoveryMode: boolean;
+  recoverySessionReady: boolean;
+  recoveryLastName: string;
+  setRecoveryLastName: (value: string) => void;
+  recoveryPassword: string;
+  setRecoveryPassword: (value: string) => void;
+  recoveryPasswordConfirm: string;
+  setRecoveryPasswordConfirm: (value: string) => void;
+  onStartLastNameRecovery: () => void;
+  onStartEmailRecovery: () => void;
+  onFinishPasswordRecovery: (event: FormEvent<HTMLFormElement>) => void;
+  registrationLastName: string;
+  setRegistrationLastName: (value: string) => void;
   registrationName: string;
   setRegistrationName: (value: string) => void;
   registrationCompany: string;
@@ -102,6 +115,33 @@ export default function ConsultancyWebsite(props: Props) {
 
   const isInvite = props.authMode === 'invite';
   const isSignup = props.authMode === 'signup';
+
+  if (props.recoveryMode) return <main className="ra5-site">
+    <div className="ra5-login-overlay" style={{ display: 'flex', position: 'relative', minHeight: '100vh' }}>
+      <div className="ra5-login-card">
+        <span className="ra5-eyebrow">RAYANAQUA ACCOUNT SECURITY</span>
+        <h2>{props.recoverySessionReady ? 'Set a new password' : 'Recover your password'}</h2>
+        {props.recoverySessionReady ? <>
+          <p>Your secure recovery link is verified. Choose a new password to finish recovery.</p>
+          <form onSubmit={props.onFinishPasswordRecovery}>
+            <label>New password<input type="password" required minLength={8} autoComplete="new-password" value={props.recoveryPassword} onChange={event => props.setRecoveryPassword(event.target.value)} placeholder="At least 8 characters" /></label>
+            <label>Confirm new password<input type="password" required minLength={8} autoComplete="new-password" value={props.recoveryPasswordConfirm} onChange={event => props.setRecoveryPasswordConfirm(event.target.value)} placeholder="Enter the new password again" /></label>
+            <button className="ra5-button" type="submit" disabled={props.authBusy}>{props.authBusy ? 'Updating password…' : 'Save new password'}</button>
+          </form>
+        </> : <>
+          <p>Enter the email address on your RayanAqua account. You can verify your last name or request a recovery email.</p>
+          <label>Email address<input type="email" required autoComplete="email" value={props.authEmail} onChange={event => props.setAuthEmail(event.target.value)} placeholder="you@example.com" /></label>
+          <label>Last name<input type="text" autoComplete="family-name" value={props.recoveryLastName} onChange={event => props.setRecoveryLastName(event.target.value)} placeholder="Last name used at registration" /></label>
+          <button className="ra5-button" type="button" disabled={props.authBusy || !props.authEmail.trim() || !props.recoveryLastName.trim()} onClick={props.onStartLastNameRecovery}>{props.authBusy ? 'Checking details…' : 'Verify last name'}</button>
+          <p style={{ textAlign: 'center', margin: '14px 0' }}>or</p>
+          <button className="ra5-button" type="button" disabled={props.authBusy || !props.authEmail.trim()} onClick={props.onStartEmailRecovery}>Send recovery email</button>
+        </>}
+        {props.notice && <p className="ra5-message">{props.notice}</p>}
+        {props.errorMessage && <p className="ra5-error" role="alert">{props.errorMessage}</p>}
+        <p><a href="/">Return to RayanAqua website</a></p>
+      </div>
+    </div>
+  </main>;
 
   return <main className="ra5-site">
     <header className="ra5-header">
@@ -240,7 +280,7 @@ export default function ConsultancyWebsite(props: Props) {
             <p>Register your details before downloading the Windows engineering workspace.</p>
             <form onSubmit={props.onSubmitAuth}>
               <label>Full name<input type="text" required autoComplete="name" maxLength={120} value={props.registrationName} onChange={event => props.setRegistrationName(event.target.value)} placeholder="Your full name" /></label>
-              <label>Email address<input type="email" required autoComplete="email" value={props.authEmail} onChange={event => props.setAuthEmail(event.target.value)} placeholder="you@example.com" /></label>
+              <label>Last name<input type="text" required autoComplete="family-name" maxLength={80} value={props.registrationLastName} onChange={event => props.setRegistrationLastName(event.target.value)} placeholder="Your last name" /></label>\n              <label>Email address<input type="email" required autoComplete="email" value={props.authEmail} onChange={event => props.setAuthEmail(event.target.value)} placeholder="you@example.com" /></label>
               <label>Company <small>(optional)</small><input type="text" autoComplete="organization" maxLength={160} value={props.registrationCompany} onChange={event => props.setRegistrationCompany(event.target.value)} placeholder="Company or organisation" /></label>
               <label>Phone <small>(optional)</small><input type="tel" autoComplete="tel" maxLength={40} value={props.registrationPhone} onChange={event => props.setRegistrationPhone(event.target.value)} placeholder="Phone number" /></label>
               <label>Create password<input type="password" required minLength={8} autoComplete="new-password" value={props.authPassword} onChange={event => props.setAuthPassword(event.target.value)} placeholder="At least 8 characters" /></label>
