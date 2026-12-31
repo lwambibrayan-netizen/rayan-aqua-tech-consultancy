@@ -11,17 +11,21 @@ type Props = {
   setAuthPassword: (value: string) => void;
   recoveryMode: boolean;
   recoverySessionReady: boolean;
-  recoveryLastName: string;
-  setRecoveryLastName: (value: string) => void;
+  recoverySecurityQuestion: string;
+  setRecoverySecurityQuestion: (value: string) => void;
+  recoverySecurityAnswer: string;
+  setRecoverySecurityAnswer: (value: string) => void;
   recoveryPassword: string;
   setRecoveryPassword: (value: string) => void;
   recoveryPasswordConfirm: string;
   setRecoveryPasswordConfirm: (value: string) => void;
-  onStartLastNameRecovery: () => void;
+  onStartSecurityQuestionRecovery: () => void;
   onStartEmailRecovery: () => void;
   onFinishPasswordRecovery: (event: FormEvent<HTMLFormElement>) => void;
-  registrationLastName: string;
-  setRegistrationLastName: (value: string) => void;
+  registrationSecurityQuestion: string;
+  setRegistrationSecurityQuestion: (value: string) => void;
+  registrationSecurityAnswer: string;
+  setRegistrationSecurityAnswer: (value: string) => void;
   registrationName: string;
   setRegistrationName: (value: string) => void;
   registrationCompany: string;
@@ -116,6 +120,14 @@ export default function ConsultancyWebsite(props: Props) {
   const isInvite = props.authMode === 'invite';
   const isSignup = props.authMode === 'signup';
 
+  const securityQuestions = [
+    { value: 'first_school', label: 'What was the name of your first school?' },
+    { value: 'first_pet', label: 'What was the name of your first pet?' },
+    { value: 'birth_city', label: 'In which town or city were you born?' },
+    { value: 'childhood_friend', label: 'What was the first name of a childhood friend?' },
+    { value: 'favourite_teacher', label: 'What was the name of a favourite teacher?' },
+  ];
+
   if (props.recoveryMode) return <main className="ra5-site">
     <div className="ra5-login-overlay" style={{ display: 'flex', position: 'relative', minHeight: '100vh' }}>
       <div className="ra5-login-card">
@@ -129,10 +141,11 @@ export default function ConsultancyWebsite(props: Props) {
             <button className="ra5-button" type="submit" disabled={props.authBusy}>{props.authBusy ? 'Updating password…' : 'Save new password'}</button>
           </form>
         </> : <>
-          <p>Enter the email address on your RayanAqua account. You can verify your last name or request a recovery email.</p>
+          <p>Enter your account email, select the security question you chose during registration, and enter your saved answer. You can also use email recovery.</p>
           <label>Email address<input type="email" required autoComplete="email" value={props.authEmail} onChange={event => props.setAuthEmail(event.target.value)} placeholder="you@example.com" /></label>
-          <label>Last name<input type="text" autoComplete="family-name" value={props.recoveryLastName} onChange={event => props.setRecoveryLastName(event.target.value)} placeholder="Last name used at registration" /></label>
-          <button className="ra5-button" type="button" disabled={props.authBusy || !props.authEmail.trim() || !props.recoveryLastName.trim()} onClick={props.onStartLastNameRecovery}>{props.authBusy ? 'Checking details…' : 'Verify last name'}</button>
+          <label>Security question<select required value={props.recoverySecurityQuestion} onChange={event => props.setRecoverySecurityQuestion(event.target.value)}>{securityQuestions.map(question => <option key={question.value} value={question.value}>{question.label}</option>)}</select></label>
+          <label>Security answer<input type="text" required autoComplete="off" value={props.recoverySecurityAnswer} onChange={event => props.setRecoverySecurityAnswer(event.target.value)} placeholder="Your answer from registration" /></label>
+          <button className="ra5-button" type="button" disabled={props.authBusy || !props.authEmail.trim() || !props.recoverySecurityAnswer.trim()} onClick={props.onStartSecurityQuestionRecovery}>{props.authBusy ? 'Checking details…' : 'Verify security answer'}</button>
           <p style={{ textAlign: 'center', margin: '14px 0' }}>or</p>
           <button className="ra5-button" type="button" disabled={props.authBusy || !props.authEmail.trim()} onClick={props.onStartEmailRecovery}>Send recovery email</button>
         </>}
@@ -280,13 +293,15 @@ export default function ConsultancyWebsite(props: Props) {
             <p>Register your details before downloading the Windows engineering workspace.</p>
             <form onSubmit={props.onSubmitAuth}>
               <label>Full name<input type="text" required autoComplete="name" maxLength={120} value={props.registrationName} onChange={event => props.setRegistrationName(event.target.value)} placeholder="Your full name" /></label>
-              <label>Last name<input type="text" required autoComplete="family-name" maxLength={80} value={props.registrationLastName} onChange={event => props.setRegistrationLastName(event.target.value)} placeholder="Your last name" /></label>\n              <label>Email address<input type="email" required autoComplete="email" value={props.authEmail} onChange={event => props.setAuthEmail(event.target.value)} placeholder="you@example.com" /></label>
+              <label>Email address<input type="email" required autoComplete="email" value={props.authEmail} onChange={event => props.setAuthEmail(event.target.value)} placeholder="you@example.com" /></label>
               <label>Company <small>(optional)</small><input type="text" autoComplete="organization" maxLength={160} value={props.registrationCompany} onChange={event => props.setRegistrationCompany(event.target.value)} placeholder="Company or organisation" /></label>
               <label>Phone <small>(optional)</small><input type="tel" autoComplete="tel" maxLength={40} value={props.registrationPhone} onChange={event => props.setRegistrationPhone(event.target.value)} placeholder="Phone number" /></label>
+              <label>Choose a security question<select required value={props.registrationSecurityQuestion} onChange={event => props.setRegistrationSecurityQuestion(event.target.value)}>{securityQuestions.map(question => <option key={question.value} value={question.value}>{question.label}</option>)}</select></label>
+              <label>Answer to your security question<input type="text" required minLength={2} maxLength={120} autoComplete="off" value={props.registrationSecurityAnswer} onChange={event => props.setRegistrationSecurityAnswer(event.target.value)} placeholder="Enter an answer you will remember" /></label>
               <label>Create password<input type="password" required minLength={8} autoComplete="new-password" value={props.authPassword} onChange={event => props.setAuthPassword(event.target.value)} placeholder="At least 8 characters" /></label>
               <button className="ra5-button" type="submit" disabled={props.authBusy}>{props.authBusy ? 'Creating account…' : 'Register account'}</button>
             </form>
-            <p><small>Email confirmation is skipped for registration. Use an email address you control; ownership is not verified during sign-up, and account recovery may require separate proof.</small></p>
+            <p><small>Email confirmation is skipped for registration. Your selected security question and answer are saved securely for account recovery; remember the answer you enter.</small></p>
           </>}
         </>}
         {props.notice && <p className="ra5-message">{props.notice}</p>}
