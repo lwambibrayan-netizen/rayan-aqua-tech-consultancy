@@ -17,7 +17,7 @@ const sha256 = async (value: string) => {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
 };
-const generic = { accepted: true, message: "If the details match an eligible account, a secure recovery link is ready. Otherwise use email recovery or contact support." };
+const generic = { accepted: true, message: "The details could not be verified. If you cannot continue, use email recovery or contact support." };
 
 Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
