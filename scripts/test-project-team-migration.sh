@@ -144,7 +144,7 @@ psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223180653_reconcile_existing
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261230120000_desktop_device_activation.sql
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261230133000_public_desktop_registration.sql
 psql -v ON_ERROR_STOP=1 <<'SQL'
-do $
+do $do$
 declare
   i integer;
   allowed boolean;
@@ -171,6 +171,6 @@ begin
     raise exception 'Service role cannot reserve a registration attempt';
   end if;
 end
-$;
+$do$;
 SQL
 psql -v ON_ERROR_STOP=1 -f tests/project-team-access.integration.sql
