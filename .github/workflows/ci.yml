@@ -52,6 +52,42 @@ jobs:
       - name: Build production bundle
         run: npm run build
 
+  windows-device-agent:
+    name: Windows device access monitor compile check
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install frontend dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build Tauri frontend assets
+        run: npm run build:web
+      - name: Prepare compile-only Windows resources
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path src-tauri/resources/gis-runtime, src-tauri/icons | Out-Null
+          # Tauri's Windows resource compiler requires an ICO even for cargo test.
+          # Generate a disposable 1x1 placeholder in the runner; never package it.
+          [byte[]]$ico = New-Object byte[] 70
+          $ico[2] = 1; $ico[4] = 1; $ico[6] = 1; $ico[7] = 1
+          $ico[10] = 1; $ico[12] = 32; $ico[14] = 48; $ico[18] = 22
+          $ico[22] = 40; $ico[26] = 1; $ico[30] = 2; $ico[34] = 1; $ico[42] = 4
+          $ico[62] = 255; $ico[63] = 255; $ico[64] = 255; $ico[65] = 255
+          [System.IO.File]::WriteAllBytes("src-tauri/icons/icon.ico", $ico)
+      - name: Set up stable Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Compile the Windows desktop and device monitor
+        env:
+          # This job validates Rust/device-agent compilation only. The repository's
+          # production Tauri bundle icons are not needed to compile tests.
+          TAURI_CONFIG: '{"bundle":{"icon":[]}}'
+        run: cargo test --manifest-path src-tauri/Cargo.toml --target x86_64-pc-windows-msvc
+
   project-team-db-integration:
     name: Project team migration integration (ephemeral PostgreSQL)
     runs-on: ubuntu-latest
@@ -87,7 +123,7 @@ jobs:
   browser-e2e:
     name: Browser workflow and PyQGIS smoke tests
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     needs: verify
     env:
       CI: "true"

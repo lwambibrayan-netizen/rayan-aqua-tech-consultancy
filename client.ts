@@ -122,9 +122,94 @@ type OfflineIdentity = WorkspaceUser & {
   offlineUntil: number | null;
 };
 
+async function assertDesktopDeviceNotRevoked(): Promise<void> {
+  const reason = await readDeviceRevocation();
+  if (reason) throw new Error(`This RayanAqua device has been revoked (${reason}). Contact the project owner or RayanAqua administrator.`);
+}
+
+async function readDeviceRevocation(): Promise<string | null> {
+  if (!isDesktopRuntime() || !window.__TAURI__?.core?.invoke) return null;
+  return window.__TAURI__.core.invoke<string | null>('read_device_revocation');
+}
+
+async function deviceControl(action: 'issue-ticket' | 'activate' | 'check', payload: Record<string, unknown>, accessToken?: string): Promise<any> {
+  if (!url || !anonKey) throw new Error('Desktop account service is not configured for this release channel.');
+  const response = await fetch(`${url.replace(/\/$/, '')}/functions/v1/desktop-device-control`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      apikey: anonKey,
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+    },
+    body: JSON.stringify({ action, ...payload }),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const message = typeof result.error === 'string' ? result.error : `Device access check failed (${response.status}).`;
+    if (response.status >= 500) throw Object.assign(new Error(message), { name: 'AuthRetryableFetchError' });
+    throw new Error(message);
+  }
+  return result;
+}
+
+let deviceMonitorStarted = false;
+
+async function validateOrActivateDesktopDevice(userId: string): Promise<void> {
+  if (!isDesktopRuntime() || !window.__TAURI__?.core?.invoke || !supabase) return;
+  const invoke = window.__TAURI__.core.invoke;
+  const revoked = await readDeviceRevocation();
+  const sessionResult = await supabase.auth.getSession();
+  const session = sessionResult.data.session;
+  if (!session?.access_token || session.user.id !== userId) throw new Error('A valid online account session is required to validate this device.');
+
+  let credentials: { userId: string; deviceId: string; deviceSecret: string } | null =
+    await invoke<{ userId: string; deviceId: string; deviceSecret: string } | null>('read_device_credentials');
+
+  if (credentials && credentials.userId !== userId) {
+    await invoke('clear_device_credentials');
+    credentials = null;
+  }
+
+  if (revoked && credentials) {
+    const recovery = await deviceControl('check', credentials);
+    if (recovery.allowed === true && recovery.userId === userId) {
+      await invoke('clear_device_revocation');
+    } else {
+      const reason = String(recovery.reason ?? revoked);
+      throw new Error(`This RayanAqua device remains revoked (${reason}). Contact the project owner or RayanAqua administrator.`);
+    }
+  }
+
+  if (!credentials) {
+    const ticket = await deviceControl('issue-ticket', {}, session.access_token);
+    const random = new Uint8Array(32);
+    crypto.getRandomValues(random);
+    const deviceSecret = Array.from(random, value => value.toString(16).padStart(2, '0')).join('');
+    credentials = { userId, deviceId: crypto.randomUUID(), deviceSecret };
+    await deviceControl('activate', { ticket: ticket.ticket, deviceId: credentials.deviceId, deviceSecret });
+    await invoke('save_device_credentials', { credentials });
+    if (revoked) await invoke('clear_device_revocation');
+  } else {
+    const result = await deviceControl('check', credentials);
+    if (result.revoked === true || result.allowed !== true || result.userId !== userId) {
+      const reason = String(result.reason ?? 'access_revoked');
+      await invoke('mark_device_revoked', { reason });
+      await clearOfflineIdentity();
+      throw new Error(`This RayanAqua device has been revoked (${reason}). Contact the project owner or RayanAqua administrator.`);
+    }
+  }
+
+  if (!deviceMonitorStarted) {
+    await invoke('start_device_monitor', { serviceUrl: url, anonKey });
+    deviceMonitorStarted = true;
+  }
+}
+
 async function readOfflineIdentity(): Promise<WorkspaceUser | null> {
   if (!isDesktopRuntime() || !window.__TAURI__?.core?.invoke) return null;
   try {
+    const revoked = await readDeviceRevocation();
+    if (revoked) return null;
     const stored = await window.__TAURI__.core.invoke<string | null>('read_offline_grant');
     if (!stored) return null;
     const identity = JSON.parse(stored) as OfflineIdentity;
@@ -197,7 +282,7 @@ function isNetworkFailure(error: unknown): boolean {
 }
 
 export const auth = {
-  async getUser(): Promise<WorkspaceUser | null> {
+  async getUser(options: { skipDeviceValidation?: boolean } = {}): Promise<WorkspaceUser | null> {
     if (!supabase) {
       const offline = await readOfflineIdentity();
       if (offline) return offline;
@@ -207,15 +292,20 @@ export const auth = {
       const offline = await readOfflineIdentity();
       if (offline) return offline;
     }
+    let onlineUserId: string | null = null;
     try {
       const onlineUserRequest = supabase.auth.getUser();
       const { data, error } = await (isDesktopRuntime()
         ? withTimeout(onlineUserRequest, 5000, 'The online identity check timed out.')
         : onlineUserRequest);
+      onlineUserId = data.user?.id ?? null;
       if (!error || error.name === 'AuthSessionMissingError') {
         const user = asWorkspaceUser(data.user);
         if (user) {
-          await saveOfflineIdentity(user).catch(() => undefined);
+          if (!options.skipDeviceValidation) {
+            await validateOrActivateDesktopDevice(user.userId);
+            await saveOfflineIdentity(user).catch(() => undefined);
+          }
           return user;
         }
         if (isDesktopRuntime()) return await readOfflineIdentity();
@@ -228,13 +318,13 @@ export const auth = {
       }
       if (isDesktopRuntime() && isNetworkFailure(error)) {
         const offline = await readOfflineIdentity();
-        if (offline) return offline;
+        if (offline && (!onlineUserId || offline.userId === onlineUserId)) return offline;
       }
       throw error;
     } catch (error) {
       if (isDesktopRuntime() && isNetworkFailure(error)) {
         const offline = await readOfflineIdentity();
-        if (offline) return offline;
+        if (offline && (!onlineUserId || offline.userId === onlineUserId)) return offline;
       }
       throw error;
     }
@@ -247,18 +337,73 @@ export const auth = {
       : request);
     if (error) throw error;
   },
-  async signUpWithPassword(email: string, password: string): Promise<boolean> {
+  async signUpWithPassword(email: string, password: string, profile: { fullName: string; securityQuestionId: string; securityAnswer: string; company?: string; phone?: string }): Promise<boolean> {
     if (!supabase) throw new Error('Authentication is not configured. Set the Supabase public URL and anon key.');
-    const request = supabase.auth.signUp({
-      email,
-      password,
-      options: { emailRedirectTo: authRedirectUrl },
+    const request = supabase.functions.invoke('public-registration', {
+      body: {
+        email: email.trim(),
+        password,
+        fullName: profile.fullName.trim(),
+        securityQuestionId: profile.securityQuestionId,
+        securityAnswer: profile.securityAnswer.trim(),
+        company: profile.company?.trim() || '',
+        phone: profile.phone?.trim() || '',
+      },
     });
-    const { data, error } = await (isDesktopRuntime()
-      ? withTimeout(request, 20000, 'Account creation is taking too long. Check your internet connection and try again.')
-      : request);
+    const { error: registrationError } = await withTimeout(
+      request,
+      20000,
+      'Account creation is taking too long. Check your internet connection and try again.',
+    );
+    if (registrationError) {
+      const registrationStatus = (registrationError as { context?: { status?: number } }).context?.status;
+      if (registrationStatus === 409) {
+        throw new Error("An account could not be created with those details. If you already registered, sign in instead.");
+      }
+      throw registrationError;
+    }
+
+    const signInRequest = supabase.auth.signInWithPassword({ email: email.trim(), password });
+    const { error: signInError } = await withTimeout(
+      signInRequest,
+      15000,
+      'Your account was created, but sign-in did not complete. Sign in with the email and password you just registered.',
+    );
+    if (signInError) throw signInError;
+    return false;
+  },
+  async hasRecoverySession(): Promise<boolean> {
+    if (!supabase) return false;
+    const { data, error } = await supabase.auth.getSession();
     if (error) throw error;
-    return !data.session;
+    return Boolean(data.session);
+  },
+  async requestSecurityQuestionRecovery(email: string, questionId: string, answer: string): Promise<string> {
+    if (!supabase) throw new Error('Authentication is not configured. Set the Supabase public URL and anon key.');
+    const { data, error } = await supabase.functions.invoke('password-recovery', {
+      body: { email: email.trim(), questionId, answer: answer.trim() },
+    });
+    if (error) throw error;
+    if (typeof data?.actionLink !== 'string' || !data.actionLink.startsWith('https://')) {
+      throw new Error(data?.message || 'Those details could not be verified. Use email recovery instead.');
+    }
+    return data.actionLink;
+  },
+  async sendPasswordRecoveryEmail(email: string): Promise<void> {
+    if (!supabase) throw new Error('Authentication is not configured. Set the Supabase public URL and anon key.');
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: `${authRedirectUrl.replace(/\/$/, '')}/?recovery=1`,
+    });
+    if (error) throw error;
+  },
+  async updateRecoveryPassword(password: string): Promise<void> {
+    if (!supabase) throw new Error('Authentication is not configured. Set the Supabase public URL and anon key.');
+    const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError) throw sessionError;
+    if (!session) throw new Error('Your recovery link is missing or has expired. Request a new recovery link.');
+    const { error } = await supabase.auth.updateUser({ password });
+    if (error) throw error;
+    await supabase.auth.signOut({ scope: 'local' });
   },
   async setPassword(password: string): Promise<void> {
     if (!supabase) throw new Error('Authentication is not configured. Set the Supabase public URL and anon key.');
@@ -288,6 +433,8 @@ export const auth = {
 type ApiResponse<T = any> = { data: T };
 async function request<T = any>(method: string, path: string, body?: unknown): Promise<ApiResponse<T>> {
   const isDesktop = window.location.protocol === 'tauri:' || '__TAURI_INTERNALS__' in window;
+  const isInvitationActivation = isDesktop && /^\/api\/projects\/[^/]+\/members$/.test(path);
+  if (isDesktop && !isInvitationActivation) await assertDesktopDeviceNotRevoked();
   const offlineIdentity = isDesktop ? await readOfflineIdentity() : null;
   const localGisPaths: Record<string, string> = {
     '/api/gis/import': '/gis/import',
@@ -437,6 +584,7 @@ async function performPendingLocalSync(): Promise<{ synced: number; pending: num
   const isDesktop = typeof window !== 'undefined'
     && (window.location.protocol === 'tauri:' || '__TAURI_INTERNALS__' in window);
   if (!isDesktop || !supabase) return { synced: 0, pending: 0 };
+  await assertDesktopDeviceNotRevoked();
   const sessionResult = await withTimeout(
     supabase.auth.getSession(),
     5000,
@@ -501,6 +649,7 @@ export function syncPendingLocalChanges(): Promise<{ synced: number; pending: nu
 
 async function downloadFile(path: string): Promise<{ blob: Blob; filename: string }> {
   const isDesktop = isDesktopRuntime();
+  if (isDesktop) await assertDesktopDeviceNotRevoked();
   const outputMatch = path.match(/^\/api\/projects\/([^/]+)\/gis-terrain\/outputs\/([^/]+)$/);
   if (isDesktop && outputMatch && window.__TAURI__?.core?.invoke) {
     const sessionResult = supabase ? await supabase.auth.getSession().catch(() => null) : null;

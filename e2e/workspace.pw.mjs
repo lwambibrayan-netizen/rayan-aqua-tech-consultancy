@@ -448,6 +448,8 @@ async function prepareWorkspace(page, initialDrawing = null, initialDocuments = 
     // selects desktop mode but session restoration fails before the workspace
     // can render. Keep this bridge limited to auth/offline identity storage.
     const offlineGrantKey = '__e2e_offline_grant';
+    const deviceCredentialsKey = '__e2e_device_credentials';
+    const deviceRevocationKey = '__e2e_device_revocation';
     Object.defineProperty(window, '__TAURI__', {
       configurable: true,
       value: {
@@ -459,6 +461,13 @@ async function prepareWorkspace(page, initialDrawing = null, initialDocuments = 
             if (command === 'read_offline_grant') return localStorage.getItem(offlineGrantKey);
             if (command === 'save_offline_grant') { localStorage.setItem(offlineGrantKey, args.grant); return null; }
             if (command === 'clear_offline_grant') { localStorage.removeItem(offlineGrantKey); return null; }
+            if (command === 'read_device_credentials') return JSON.parse(localStorage.getItem(deviceCredentialsKey) ?? 'null');
+            if (command === 'save_device_credentials') { localStorage.setItem(deviceCredentialsKey, JSON.stringify(args.credentials)); return null; }
+            if (command === 'clear_device_credentials') { localStorage.removeItem(deviceCredentialsKey); return null; }
+            if (command === 'read_device_revocation') return localStorage.getItem(deviceRevocationKey);
+            if (command === 'clear_device_revocation') { localStorage.removeItem(deviceRevocationKey); return null; }
+            if (command === 'mark_device_revoked') { localStorage.setItem(deviceRevocationKey, args.reason ?? 'access_revoked'); return null; }
+            if (command === 'start_device_monitor') return null;
             throw new Error('Unmocked Tauri command in browser E2E: ' + command);
           },
         },
@@ -486,6 +495,25 @@ async function prepareWorkspace(page, initialDrawing = null, initialDocuments = 
   await page.route('**/auth/v1/user**', route =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(user) })
   );
+
+  // Desktop startup performs first-device activation after restoring the
+  // mocked Supabase session. Exercise the issue-ticket -> activate path.
+  await page.route('**/functions/v1/desktop-device-control', async route => {
+    const body = route.request().postDataJSON() ?? {};
+    if (body.action === 'issue-ticket') {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ticket: 'e2e-single-use-activation-ticket' }) });
+      return;
+    }
+    if (body.action === 'activate') {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ activated: true, userId }) });
+      return;
+    }
+    if (body.action === 'check') {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ allowed: true, userId, revoked: false }) });
+      return;
+    }
+    await route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ error: 'Unsupported E2E device action' }) });
+  });
 
   const project = {
     id: projectId,
@@ -2810,41 +2838,27 @@ test('view-only project members cannot invite, change permissions or remove coll
 });
 
 
-test('public consultancy website shows services, contacts and the current Windows preview download', async ({ page }) => {
+test('public consultancy website shows services, contacts and registration-first Windows access', async ({ page }) => {
   test.setTimeout(60_000);
-  const windowsDownloadPath = '/download/windows';
-  const previewUrl = 'https://github.com/lwambibrayan-netizen/rayan-aqua-tech-consultancy/releases/download/rayanaqua-desktop-preview-v0.1.1/RayanAqua-Windows-x64.zip';
-  const previewPayload = {
-    productId: 'com.rayanaqua.desktop',
-    channel: 'preview',
-    platform: 'windows-x64',
-    version: '0.1.1',
-    available: true,
-    artifactUrl: previewUrl,
-    size: 1123927468,
-    releaseNotes: 'Preview package for website acceptance testing.',
-  };
-  const previewEnvelope = {
-    keyId: 'website-test-key',
-    payload: Buffer.from(JSON.stringify(previewPayload)).toString('base64'),
-    signature: 'test-signature',
-  };
-  const disabledStableEnvelope = { keyId: 'pending', payload: '', signature: '' };
-
   await page.addInitScript(() => localStorage.clear());
   await page.route('**/auth/v1/user**', route => route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ message: 'No session' }) }));
-  await page.route('**/latest-windows-x64-stable.json', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(disabledStableEnvelope) }));
-  await page.route('**/latest-windows-x64.json', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(previewEnvelope) }));
 
   await page.goto('/');
   await expect(page.getByRole('heading', { name: /Engineering Water Solutions Through Technology, Innovation and Expertise/ })).toBeVisible();
   await page.locator('nav').getByRole('link', { name: 'RayanAqua Tool', exact: true }).click();
   await expect(page.locator('section').filter({ has: page.getByRole('heading', { name: 'RayanAqua Tool' }) }).getByRole('heading', { name: 'RayanAqua Tool' })).toBeVisible();
-  const download = page.getByRole('link', { name: /Install for Windows/ });
-  await expect(download).toHaveAttribute('href', windowsDownloadPath);
-  for (const moduleName of ['AquaCAD: Engineering Design', 'AquaGIS: Geographic Information', 'AquaEPANET: Network Analysis', 'AquaIrrigation: Irrigation Design', 'Project Workspace', 'Calculations and Reports']) {
-    await expect(page.getByRole('heading', { name: moduleName, exact: true })).toBeVisible();
-  }
+  const register = page.getByRole('link', { name: /Register & download for Windows/ });
+  await expect(register).toHaveAttribute('href', '#workspace-register');
+  await register.click();
+  await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible();
+  await expect(page.getByLabel('Full name')).toBeVisible();
+  await expect(page.getByLabel('Choose a security question')).toBeVisible();
+  await expect(page.getByLabel('Answer to your security question')).toBeVisible();
+  await expect(page.getByLabel('Email address')).toBeVisible();
+  await expect(page.getByLabel('Create password')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Download Windows installer' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Close registration' }).click();
+
   await page.getByRole('link', { name: 'Services' }).click();
   await expect(page.getByRole('heading', { name: 'Water Resources Assessment' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Pumping and Mechanical Systems' })).toBeVisible();
@@ -2853,28 +2867,74 @@ test('public consultancy website shows services, contacts and the current Window
   await expect(page.getByRole('link', { name: 'Gmail' })).toBeVisible();
 });
 
-test('public website automatically prefers the approved stable desktop manifest when available', async ({ page }) => {
+test('public website creates a confirmed account before exposing the Windows installer', async ({ page }) => {
   test.setTimeout(60_000);
-  const windowsDownloadPath = '/download/windows';
-  const stableUrl = 'https://github.com/lwambibrayan-netizen/rayan-aqua-tech-consultancy/releases/download/rayanaqua-desktop-stable-v1.0.0/RayanAqua-Windows-x64.zip';
-  const previewUrl = 'https://github.com/lwambibrayan-netizen/rayan-aqua-tech-consultancy/releases/download/rayanaqua-desktop-preview-v0.1.1/RayanAqua-Windows-x64.zip';
-  const envelope = (payload) => ({
-    keyId: 'website-test-key',
-    payload: Buffer.from(JSON.stringify(payload)).toString('base64'),
-    signature: 'test-signature',
-  });
-  const stablePayload = { channel: 'stable', platform: 'windows-x64', version: '1.0.0', available: true, artifactUrl: stableUrl, size: 1123927468 };
-  const previewPayload = { channel: 'preview', platform: 'windows-x64', version: '0.1.1', available: true, artifactUrl: previewUrl, size: 1123927468 };
-
+  const user = {
+    id: 'd3d6b51a-8b15-4f75-8c62-5e23e6a0b8a1',
+    aud: 'authenticated',
+    role: 'authenticated',
+    email: 'preview-customer@example.com',
+    email_confirmed_at: '2026-12-30T00:00:00.000Z',
+    app_metadata: { provider: 'email', providers: ['email'] },
+    user_metadata: { full_name: 'Preview Customer', registration_source: 'rayanaqua-website' },
+    created_at: '2026-12-30T00:00:00.000Z',
+  };
+  let registered = false;
   await page.addInitScript(() => localStorage.clear());
-  await page.route('**/auth/v1/user**', route => route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ message: 'No session' }) }));
-  await page.route('**/latest-windows-x64-stable.json', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(envelope(stablePayload)) }));
-  await page.route('**/latest-windows-x64.json', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(envelope(previewPayload)) }));
+  await page.route('**/functions/v1/public-registration', route => {
+    registered = true;
+    return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ created: true, userId: user.id, email: user.email }) });
+  });
+  await page.route('**/auth/v1/token?grant_type=password', route => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ access_token: 'preview-access-token', token_type: 'bearer', expires_in: 3600, refresh_token: 'preview-refresh-token', user }),
+  }));
+  await page.route('**/auth/v1/user**', route => registered
+    ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(user) })
+    : route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ message: 'No session' }) }));
+  await page.route('**/api/projects**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ projects: [] }) }));
 
   await page.goto('/');
   await page.locator('nav').getByRole('link', { name: 'RayanAqua Tool', exact: true }).click();
-  const download = page.getByRole('link', { name: /Install for Windows/ });
-  await expect(download).toHaveAttribute('href', windowsDownloadPath);
+  await expect(page.getByRole('link', { name: /Register & download for Windows/ })).toHaveAttribute('href', '#workspace-register');
+  await expect(page.getByRole('link', { name: 'Download Windows installer' })).toHaveCount(0);
+  await page.getByRole('link', { name: /Register & download for Windows/ }).click();
+  await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible();
+  await page.getByLabel('Full name').fill('Preview Customer');
+  await page.getByLabel('Choose a security question').selectOption('first_school');
+  await page.getByLabel('Answer to your security question').fill('Green Valley Primary');
+  await page.getByLabel('Email address').fill('preview-customer@example.com');
+  await page.getByLabel('Create password').fill('PreviewPass!2026');
+  await page.getByRole('button', { name: 'Register account' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Your RayanAqua account is ready.' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Download Windows installer' })).toHaveAttribute('href', '/download/windows');
+  await expect(page.getByText(/sign in with the email and password you just created/)).toBeVisible();
+});
+
+
+test('website password recovery verifies the registration security question and offers email fallback', async ({ page }) => {
+  await page.addInitScript(() => localStorage.clear());
+  await page.route('**/auth/v1/user**', route => route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ message: 'No session' }) }));
+  await page.route('**/auth/v1/recover**', route => route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+  await page.route('**/functions/v1/password-recovery', route => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ accepted: true, message: 'The details could not be verified. If you cannot continue, use email recovery or contact support.' }),
+  }));
+  await page.goto('/?recovery=1');
+  await expect(page.getByRole('heading', { name: 'Recover your password' })).toBeVisible();
+  await expect(page.getByLabel('Email address')).toBeVisible();
+  await expect(page.getByLabel('Security question')).toBeVisible();
+  await expect(page.getByLabel('Security answer')).toBeVisible();
+  await page.getByLabel('Email address').fill('preview-customer@example.com');
+  await page.getByLabel('Security question').selectOption('first_school');
+  await page.getByLabel('Security answer').fill('Wrong answer');
+  await page.getByRole('button', { name: 'Verify security answer' }).click();
+  await expect(page.getByText(/The details could not be verified/)).toBeVisible();
+  await page.getByRole('button', { name: 'Send recovery email' }).click();
+  await expect(page.getByText(/recovery email has been sent/i)).toBeVisible();
 });
 
 

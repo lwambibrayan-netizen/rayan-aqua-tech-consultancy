@@ -133,6 +133,18 @@ function App() {
   });
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
+  const [registrationName, setRegistrationName] = useState('');
+  const [registrationSecurityQuestion, setRegistrationSecurityQuestion] = useState('first_school');
+  const [registrationSecurityAnswer, setRegistrationSecurityAnswer] = useState('');
+  const [recoveryMode, setRecoveryMode] = useState(() => new URLSearchParams(window.location.search).get('recovery') === '1');
+  const [recoverySessionReady, setRecoverySessionReady] = useState(false);
+  const [recoverySecurityQuestion, setRecoverySecurityQuestion] = useState('first_school');
+  const [recoverySecurityAnswer, setRecoverySecurityAnswer] = useState('');
+  const [recoveryPassword, setRecoveryPassword] = useState('');
+  const [recoveryPasswordConfirm, setRecoveryPasswordConfirm] = useState('');
+  const [registrationCompany, setRegistrationCompany] = useState('');
+  const [registrationPhone, setRegistrationPhone] = useState('');
+  const [registrationComplete, setRegistrationComplete] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
   const [section, setSection] = useState<Section>('Overview');
   const [projects, setProjects] = useState<Project[]>([]);
@@ -184,14 +196,27 @@ function App() {
   });
 
   useEffect(() => {
-    const updateNetworkState = () => setNetworkAvailable(navigator.onLine);
+    const updateNetworkState = () => {
+      setNetworkAvailable(navigator.onLine);
+      if (navigator.onLine && isDesktopShell) {
+        void auth.getUser().then(current => {
+          if (!current) setUser(null);
+          else setUser(current);
+        }).catch(error => {
+          setUser(null);
+          setErrorMessage(error instanceof Error ? error.message : 'Device access could not be validated.');
+        });
+      }
+    };
+    const accessRefresh = window.setInterval(updateNetworkState, 120_000);
     window.addEventListener('online', updateNetworkState);
     window.addEventListener('offline', updateNetworkState);
     return () => {
+      window.clearInterval(accessRefresh);
       window.removeEventListener('online', updateNetworkState);
       window.removeEventListener('offline', updateNetworkState);
     };
-  }, []);
+  }, [isDesktopShell]);
 
   useEffect(()=>{setGisTerrainResults(gisDoc?.data?.terrainResults??null);},[gisDoc]);
   const activeProject = projects.find(p => p.id === openedId) ?? null;
@@ -320,6 +345,15 @@ function App() {
   }, [user?.userId]);
 
   useEffect(() => {
+    if (!recoveryMode) { setRecoverySessionReady(false); return; }
+    let active = true;
+    auth.hasRecoverySession().then(ready => { if (active) setRecoverySessionReady(ready); })
+      .catch(() => { if (active) setRecoverySessionReady(false); });
+    return () => { active = false; };
+  }, [recoveryMode]);
+
+  useEffect(() => {
+    if (recoveryMode) { setAuthReady(true); return; }
     let alive = true;
     auth
       .getUser()
@@ -348,7 +382,7 @@ function App() {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [recoveryMode]);
 
   async function submitEmailAuth(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -358,20 +392,22 @@ function App() {
     try {
       if (authMode === 'invite') {
         await auth.setPassword(authPassword);
-        const current = await auth.getUser();
+        const current = await auth.getUser({ skipDeviceValidation: true });
         if (!current) throw new Error('Your invitation was accepted, but the sign-in session could not be restored. Please sign in with the password you just created.');
-        setUser(current);
         if (current.invitedProjectId) {
-          // The invitation is activated server-side only after this verified user
-          // presents their own token. This also keeps pending invitees out of
-          // project data until the password-setup flow has completed.
+          // Activate the pending project membership before the device monitor
+          // evaluates access and restores the account's desktop credentials.
           await api.get(`/api/projects/${encodeURIComponent(current.invitedProjectId)}/members`);
         }
+        const activatedUser = await auth.getUser();
+        if (!activatedUser) throw new Error('Your invitation was accepted, but desktop access could not be restored. Please sign in again.');
+        setUser(activatedUser);
         await loadProjects(current.invitedProjectId);
         window.history.replaceState({}, document.title, window.location.pathname);
         setNotice('Invitation accepted. Your password is set and you are signed in.');
       } else if (authMode === 'signup') {
-        const confirmationRequired = await auth.signUpWithPassword(authEmail.trim(), authPassword);
+        if (!registrationName.trim()) throw new Error('Enter your full name to create your RayanAqua account.');
+        const confirmationRequired = await auth.signUpWithPassword(authEmail.trim(), authPassword, { fullName: registrationName, securityQuestionId: registrationSecurityQuestion, securityAnswer: registrationSecurityAnswer, company: registrationCompany, phone: registrationPhone });
         if (confirmationRequired) {
           setNotice('Account created. Check your email to confirm your address before signing in.');
         } else {
@@ -379,7 +415,8 @@ function App() {
           if (!current) throw new Error('Account created, but no active session was returned. Please sign in with your new account.');
           setUser(current);
           await loadProjects();
-          setNotice('Account created and signed in successfully.');
+          setRegistrationComplete(true);
+          setNotice('Account created and signed in successfully. You can now download the Windows installer.');
         }
       } else {
         await auth.signInWithPassword(authEmail.trim(), authPassword);
@@ -397,6 +434,40 @@ function App() {
     } finally {
       setAuthBusy(false);
     }
+  }
+
+  async function startSecurityQuestionRecovery() {
+    setAuthBusy(true); setErrorMessage(''); setNotice('');
+    try {
+      const actionLink = await auth.requestSecurityQuestionRecovery(authEmail.trim(), recoverySecurityQuestion, recoverySecurityAnswer);
+      window.location.assign(actionLink);
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Password recovery could not be started.');
+    } finally { setAuthBusy(false); }
+  }
+
+  async function startEmailRecovery() {
+    setAuthBusy(true); setErrorMessage(''); setNotice('');
+    try {
+      await auth.sendPasswordRecoveryEmail(authEmail.trim());
+      setNotice('If that address has a RayanAqua account, a recovery email has been sent. Check your inbox and spam folder.');
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Email recovery could not be started.');
+    } finally { setAuthBusy(false); }
+  }
+
+  async function finishPasswordRecovery(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setAuthBusy(true); setErrorMessage(''); setNotice('');
+    try {
+      if (recoveryPassword.length < 8) throw new Error('Use at least 8 characters for your new password.');
+      if (recoveryPassword !== recoveryPasswordConfirm) throw new Error('The new passwords do not match.');
+      await auth.updateRecoveryPassword(recoveryPassword);
+      setRecoveryMode(false); setRecoveryPassword(''); setRecoveryPasswordConfirm('');
+      window.history.replaceState({}, document.title, window.location.pathname);
+      setNotice('Password updated. Return to RayanAqua Tool and sign in with your new password.');
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Password could not be updated.');
+    } finally { setAuthBusy(false); }
   }
 
   async function signIn() {
@@ -805,12 +876,36 @@ function App() {
 
   if (!isDesktopShell) {
     return <ConsultancyWebsite
+      recoveryMode={recoveryMode}
+      recoverySessionReady={recoverySessionReady}
+      recoverySecurityQuestion={recoverySecurityQuestion}
+      setRecoverySecurityQuestion={setRecoverySecurityQuestion}
+      recoverySecurityAnswer={recoverySecurityAnswer}
+      setRecoverySecurityAnswer={setRecoverySecurityAnswer}
+      recoveryPassword={recoveryPassword}
+      setRecoveryPassword={setRecoveryPassword}
+      recoveryPasswordConfirm={recoveryPasswordConfirm}
+      setRecoveryPasswordConfirm={setRecoveryPasswordConfirm}
+      onStartSecurityQuestionRecovery={startSecurityQuestionRecovery}
+      onStartEmailRecovery={startEmailRecovery}
+      onFinishPasswordRecovery={finishPasswordRecovery}
+      registrationSecurityQuestion={registrationSecurityQuestion}
+      setRegistrationSecurityQuestion={setRegistrationSecurityQuestion}
+      registrationSecurityAnswer={registrationSecurityAnswer}
+      setRegistrationSecurityAnswer={setRegistrationSecurityAnswer}
       authMode={authMode}
       setAuthMode={setAuthMode}
       authEmail={authEmail}
       setAuthEmail={setAuthEmail}
       authPassword={authPassword}
       setAuthPassword={setAuthPassword}
+      registrationName={registrationName}
+      setRegistrationName={setRegistrationName}
+      registrationCompany={registrationCompany}
+      setRegistrationCompany={setRegistrationCompany}
+      registrationPhone={registrationPhone}
+      setRegistrationPhone={setRegistrationPhone}
+      registrationComplete={registrationComplete}
       authBusy={authBusy}
       onSubmitAuth={submitEmailAuth}
       onGoogleSignIn={signIn}

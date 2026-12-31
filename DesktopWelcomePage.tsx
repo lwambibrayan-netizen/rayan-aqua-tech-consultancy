@@ -91,6 +91,11 @@ export default function DesktopWelcomePage(props: Props) {
             </label>
             <button className="ra-tool-submit" type="submit" disabled={props.authBusy || !online}>{props.authBusy ? 'Please wait…' : isInvite ? 'Accept invitation & activate' : isSignup ? 'Create engineer account' : 'Sign in to RayanAqua'} <ArrowRight size={17}/></button>
           </form>
+          {!isInvite && !isSignup && <a
+            href={`${(import.meta.env.VITE_AUTH_REDIRECT_URL || 'https://rayan-aqua-tech-consultancy.vercel.app').replace(/\/$/, '')}/?recovery=1`}
+            target="_blank" rel="noreferrer"
+            style={{display:'inline-block', marginTop:12, color:'#8fd5b4', fontWeight:650}}
+          >Forgot password?</a>}
           {!isInvite && <>
             <div className="ra-tool-auth-switch">{isSignup ? 'Already have an account?' : 'New engineer?' } <button type="button" onClick={() => props.setAuthMode(isSignup ? 'signin' : 'signup')}>{isSignup ? 'Sign in' : 'Create account'}</button></div>
             <div className="ra-tool-divider"><span/>OR<span/></div>

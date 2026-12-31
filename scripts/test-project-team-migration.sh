@@ -141,4 +141,36 @@ psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223090101_move_project_rls_h
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223090249_fix_chunk_rpc_private_helper.sql
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223090907_run_gis_chunk_rpcs_as_invoker.sql
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223180653_reconcile_existing_project_access_policies.sql
+psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261230120000_desktop_device_activation.sql
+psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261230133000_public_desktop_registration.sql
+psql -v ON_ERROR_STOP=1 <<'SQL'
+do $do$
+declare
+  i integer;
+  allowed boolean;
+begin
+  for i in 1..5 loop
+    select public.reserve_desktop_registration(repeat('a', 64), repeat(chr(96 + i), 64)) into allowed;
+    if not allowed then raise exception 'IP registration limit rejected attempt % unexpectedly', i; end if;
+  end loop;
+  select public.reserve_desktop_registration(repeat('a', 64), repeat('b', 64)) into allowed;
+  if allowed then raise exception 'IP registration limit allowed a sixth attempt'; end if;
+
+  for i in 1..3 loop
+    select public.reserve_desktop_registration(repeat('c', 64), repeat('f', 64)) into allowed;
+    if not allowed then raise exception 'Email registration limit rejected attempt % unexpectedly', i; end if;
+  end loop;
+  select public.reserve_desktop_registration(repeat('e', 64), repeat('f', 64)) into allowed;
+  if allowed then raise exception 'Email registration limit allowed a fourth attempt'; end if;
+
+  if has_table_privilege('anon', 'public.desktop_registration_attempts', 'select')
+     or has_table_privilege('authenticated', 'public.desktop_registration_attempts', 'select') then
+    raise exception 'Registration attempt hashes are exposed to client roles';
+  end if;
+  if not has_function_privilege('service_role', 'public.reserve_desktop_registration(text,text)', 'execute') then
+    raise exception 'Service role cannot reserve a registration attempt';
+  end if;
+end
+$do$;
+SQL
 psql -v ON_ERROR_STOP=1 -f tests/project-team-access.integration.sql
