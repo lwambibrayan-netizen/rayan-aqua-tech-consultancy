@@ -2824,6 +2824,7 @@ test('public consultancy website shows services, contacts and registration-first
   await register.click();
   await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible();
   await expect(page.getByLabel('Full name')).toBeVisible();
+  await expect(page.getByLabel('Last name')).toBeVisible();
   await expect(page.getByLabel('Email address')).toBeVisible();
   await expect(page.getByLabel('Create password')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Download Windows installer' })).toHaveCount(0);
@@ -2872,6 +2873,7 @@ test('public website creates a confirmed account before exposing the Windows ins
   await page.getByRole('link', { name: /Register & download for Windows/ }).click();
   await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible();
   await page.getByLabel('Full name').fill('Preview Customer');
+  await page.getByLabel('Last name').fill('Customer');
   await page.getByLabel('Email address').fill('preview-customer@example.com');
   await page.getByLabel('Create password').fill('PreviewPass!2026');
   await page.getByRole('button', { name: 'Register account' }).click();
