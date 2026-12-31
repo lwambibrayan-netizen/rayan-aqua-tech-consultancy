@@ -2917,7 +2917,7 @@ test('public website creates a confirmed account before exposing the Windows ins
 test('website password recovery verifies the registration security question and offers email fallback', async ({ page }) => {
   await page.addInitScript(() => localStorage.clear());
   await page.route('**/auth/v1/user**', route => route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ message: 'No session' }) }));
-  await page.route('**/auth/v1/recover', route => route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+  await page.route('**/auth/v1/recover**', route => route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
   await page.route('**/functions/v1/password-recovery', route => route.fulfill({
     status: 200,
     contentType: 'application/json',
