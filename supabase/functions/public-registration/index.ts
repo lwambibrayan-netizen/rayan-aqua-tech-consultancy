@@ -38,7 +38,7 @@ Deno.serve(async (request: Request) => {
   const email = String(body.email ?? "").trim().toLowerCase();
   const password = String(body.password ?? "");
   const fullName = String(body.fullName ?? "").trim();
-  const lastName = String(body.lastName ?? "").trim().normalize("NFKC").toLowerCase();
+  const lastName = String(body.lastName ?? fullName.split(/\\s+/).slice(-1)[0] ?? "").trim().normalize("NFKC").toLowerCase();
   const company = String(body.company ?? "").trim();
   const phone = String(body.phone ?? "").trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
