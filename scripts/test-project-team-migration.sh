@@ -157,10 +157,10 @@ begin
   if allowed then raise exception 'IP registration limit allowed a sixth attempt'; end if;
 
   for i in 1..3 loop
-    select public.reserve_desktop_registration(repeat('c', 64), repeat('d', 64)) into allowed;
+    select public.reserve_desktop_registration(repeat('c', 64), repeat('f', 64)) into allowed;
     if not allowed then raise exception 'Email registration limit rejected attempt % unexpectedly', i; end if;
   end loop;
-  select public.reserve_desktop_registration(repeat('e', 64), repeat('d', 64)) into allowed;
+  select public.reserve_desktop_registration(repeat('e', 64), repeat('f', 64)) into allowed;
   if allowed then raise exception 'Email registration limit allowed a fourth attempt'; end if;
 
   if has_table_privilege('anon', 'public.desktop_registration_attempts', 'select')
