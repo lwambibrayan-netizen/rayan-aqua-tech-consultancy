@@ -134,10 +134,12 @@ function App() {
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
   const [registrationName, setRegistrationName] = useState('');
-  const [registrationLastName, setRegistrationLastName] = useState('');
+  const [registrationSecurityQuestion, setRegistrationSecurityQuestion] = useState('first_school');
+  const [registrationSecurityAnswer, setRegistrationSecurityAnswer] = useState('');
   const [recoveryMode, setRecoveryMode] = useState(() => new URLSearchParams(window.location.search).get('recovery') === '1');
   const [recoverySessionReady, setRecoverySessionReady] = useState(false);
-  const [recoveryLastName, setRecoveryLastName] = useState('');
+  const [recoverySecurityQuestion, setRecoverySecurityQuestion] = useState('first_school');
+  const [recoverySecurityAnswer, setRecoverySecurityAnswer] = useState('');
   const [recoveryPassword, setRecoveryPassword] = useState('');
   const [recoveryPasswordConfirm, setRecoveryPasswordConfirm] = useState('');
   const [registrationCompany, setRegistrationCompany] = useState('');
@@ -405,7 +407,7 @@ function App() {
         setNotice('Invitation accepted. Your password is set and you are signed in.');
       } else if (authMode === 'signup') {
         if (!registrationName.trim()) throw new Error('Enter your full name to create your RayanAqua account.');
-        const confirmationRequired = await auth.signUpWithPassword(authEmail.trim(), authPassword, { fullName: registrationName, lastName: registrationLastName, company: registrationCompany, phone: registrationPhone });
+        const confirmationRequired = await auth.signUpWithPassword(authEmail.trim(), authPassword, { fullName: registrationName, securityQuestionId: registrationSecurityQuestion, securityAnswer: registrationSecurityAnswer, company: registrationCompany, phone: registrationPhone });
         if (confirmationRequired) {
           setNotice('Account created. Check your email to confirm your address before signing in.');
         } else {
@@ -434,10 +436,10 @@ function App() {
     }
   }
 
-  async function startLastNameRecovery() {
+  async function startSecurityQuestionRecovery() {
     setAuthBusy(true); setErrorMessage(''); setNotice('');
     try {
-      const actionLink = await auth.requestLastNameRecovery(authEmail.trim(), recoveryLastName);
+      const actionLink = await auth.requestSecurityQuestionRecovery(authEmail.trim(), recoverySecurityQuestion, recoverySecurityAnswer);
       window.location.assign(actionLink);
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Password recovery could not be started.');
@@ -876,17 +878,21 @@ function App() {
     return <ConsultancyWebsite
       recoveryMode={recoveryMode}
       recoverySessionReady={recoverySessionReady}
-      recoveryLastName={recoveryLastName}
-      setRecoveryLastName={setRecoveryLastName}
+      recoverySecurityQuestion={recoverySecurityQuestion}
+      setRecoverySecurityQuestion={setRecoverySecurityQuestion}
+      recoverySecurityAnswer={recoverySecurityAnswer}
+      setRecoverySecurityAnswer={setRecoverySecurityAnswer}
       recoveryPassword={recoveryPassword}
       setRecoveryPassword={setRecoveryPassword}
       recoveryPasswordConfirm={recoveryPasswordConfirm}
       setRecoveryPasswordConfirm={setRecoveryPasswordConfirm}
-      onStartLastNameRecovery={startLastNameRecovery}
+      onStartSecurityQuestionRecovery={startSecurityQuestionRecovery}
       onStartEmailRecovery={startEmailRecovery}
       onFinishPasswordRecovery={finishPasswordRecovery}
-      registrationLastName={registrationLastName}
-      setRegistrationLastName={setRegistrationLastName}
+      registrationSecurityQuestion={registrationSecurityQuestion}
+      setRegistrationSecurityQuestion={setRegistrationSecurityQuestion}
+      registrationSecurityAnswer={registrationSecurityAnswer}
+      setRegistrationSecurityAnswer={setRegistrationSecurityAnswer}
       authMode={authMode}
       setAuthMode={setAuthMode}
       authEmail={authEmail}
