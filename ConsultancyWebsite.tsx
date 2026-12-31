@@ -270,7 +270,7 @@ export default function ConsultancyWebsite(props: Props) {
 
     <div className="ra5-login-overlay" id="workspace-register" style={{ display: (isSignup && window.location.hash === '#workspace-register') || (isInvite && window.location.hash === '#workspace-login') ? 'flex' : undefined }}>
       <div className="ra5-login-card">
-        <a className="ra5-login-close" href="#app" aria-label="Close registration"><X size={20} /></a>
+        <a className="ra5-login-close" href="#app" aria-label="Close registration" onClick={() => props.setAuthMode('signin')}><X size={20} /></a>
         
         {isInvite ? <>
           <span className="ra5-eyebrow">PRIVATE ENGINEER ACCESS</span>
