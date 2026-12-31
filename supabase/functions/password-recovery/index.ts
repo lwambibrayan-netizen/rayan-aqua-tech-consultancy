@@ -33,7 +33,8 @@ Deno.serve(async (request: Request) => {
     return reply({ error: "A valid JSON request body is required." }, 400);
   }
   const email = String(body.email ?? "").trim().toLowerCase();
-  const lastName = String(body.lastName ?? "").trim().normalize("NFKC").toLowerCase();
+  const questionId = String(body.questionId ?? "").trim();
+  const answer = String(body.answer ?? "").trim().normalize("NFKC").toLowerCase();
   const origin = request.headers.get("origin") ?? "";
   let redirectTo = "";
   try {
@@ -46,7 +47,7 @@ Deno.serve(async (request: Request) => {
   } catch {
     return reply({ error: "A valid recovery website origin is required." }, 400);
   }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 || lastName.length < 2 || lastName.length > 80) {
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 || !["first_school", "first_pet", "birth_city", "childhood_friend", "favourite_teacher"].includes(questionId) || answer.length < 2 || answer.length > 120) {
     return reply(generic);
   }
   const forwarded = request.headers.get("cf-connecting-ip")
@@ -63,8 +64,8 @@ Deno.serve(async (request: Request) => {
   const { data: factorRows, error: factorError } = await admin.rpc("get_account_recovery_factor", { p_email: email });
   if (factorError) return reply({ error: "Could not verify recovery details. Retry shortly." }, 503);
   const factor = Array.isArray(factorRows) ? factorRows[0] : null;
-  const candidateHash = await sha256(`${serviceKey}:last-name:${lastName}`);
-  if (!factor?.last_name_hash || factor.last_name_hash !== candidateHash) return reply(generic);
+  const candidateHash = await sha256(`${serviceKey}:security-answer:${answer}`);
+  if (!factor?.question_id || factor.question_id !== questionId || !factor?.answer_hash || factor.answer_hash !== candidateHash) return reply(generic);
 
   const { data, error } = await admin.auth.admin.generateLink({
     type: "recovery",
