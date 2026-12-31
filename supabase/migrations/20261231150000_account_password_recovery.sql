@@ -35,6 +35,8 @@ declare
   ip_attempts integer;
   email_attempts integer;
 begin
+  -- Serialize recovery reservations so parallel requests cannot race past limits.
+  perform pg_advisory_xact_lock(hashtextextended('rayanaqua-password-recovery-rate-limit', 0));
   if p_ip_hash is null or length(p_ip_hash) <> 64
      or p_email_hash is null or length(p_email_hash) <> 64 then
     return false;
