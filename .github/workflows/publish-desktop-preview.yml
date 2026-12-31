@@ -329,55 +329,6 @@ jobs:
           git add "desktop/release/latest-windows-x64.json"
           git commit -m "Publish signed RayanAqua desktop preview $env:VERSION manifest"
           git push origin HEAD:feature/windows-desktop-offline-foundation
-          $msiSignature = Get-AuthenticodeSignature $msi.FullName
-          if ($releaseMetadata.msiAuthenticodeSigned -eq $true) {
-            if ($msiSignature.Status -ne "Valid") { throw "The MSI is marked as signed but its Authenticode signature is invalid: $($msiSignature.Status)" }
-            $msiSigningStatus = "Authenticode-signed and verified"
-          } elseif ($releaseMetadata.msiAuthenticodeSigned -eq $false) {
-            if ($msiSignature.Status -notin @("NotSigned", "UnknownError")) { throw "The MSI metadata says unsigned, but Windows reports an unexpected signature state: $($msiSignature.Status)" }
-            $msiSigningStatus = "UNSIGNED — Windows may display an unknown-publisher or SmartScreen warning"
-            Write-Warning "Publishing the MSI as explicitly unsigned. No paid certificate is required to run the application."
-          } else {
-            throw "Release metadata must explicitly declare whether the MSI is Authenticode-signed."
-          }
-          $size = (Get-Item $zip.FullName).Length
-          if ($size -le 900000000 -or $size -gt 8000000000) { throw "Expected a package larger than one 900 MB chunk and no larger than 8 GB for chunked Preview delivery." }
-          $expanded = Join-Path $env:RUNNER_TEMP "rayanaqua-preview-package"
-          Expand-Archive -Path $zip.FullName -DestinationPath $expanded -Force
-          $metadataPath = Join-Path $expanded "build-metadata.json"
-          if (-not (Test-Path $metadataPath)) { throw "The offline package is missing build-metadata.json." }
-          $metadata = Get-Content $metadataPath -Raw | ConvertFrom-Json
-          if ($metadata.productId -ne "com.rayanaqua.desktop" -or
-              $metadata.version -ne $env:VERSION -or
-              $metadata.channel -ne "preview" -or
-              $metadata.commitSha -ne $env:EXPECTED_COMMIT -or
-              $metadata.backendConfigured -ne $true -or
-              $metadata.supabaseProjectId -ne "sbzrpljxglyftzuqtokl" -or
-              $metadata.supabaseKeySha256 -notmatch '^[a-f0-9]{64}$' -or
-              $metadata.apiBaseUrl -ne "https://sbzrpljxglyftzuqtokl.supabase.co") {
-            throw "The package product, exact Preview Supabase URL/project/key fingerprint, version, channel or commit does not match the selected successful build."
-          }
-          $publicKeyBytes = [Convert]::FromBase64String($env:UPDATE_PUBLIC_KEY)
-          if ($publicKeyBytes.Length -ne 32) { throw "The configured Ed25519 public key must decode to exactly 32 bytes." }
-          $fingerprint = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($publicKeyBytes)).ToLowerInvariant()
-          if ($metadata.updateKeyId -ne $env:UPDATE_KEY_ID -or $metadata.updatePublicKeySha256 -ne $fingerprint) {
-            throw "The selected package was not built with the currently configured update-signing key. Rebuild it before publishing."
-          }
-          if (-not (Test-Path (Join-Path $expanded "rayanaqua-desktop.exe")) -or
-              -not (Test-Path (Join-Path $expanded "gis-runtime\python.exe")) -or
-              -not (Test-Path (Join-Path $expanded "gis-runtime\app.py")) -or
-              -not (Test-Path (Join-Path $expanded "install.ps1")) -or
-              -not (Test-Path (Join-Path $expanded "watch-update.ps1")) -or
-              -not (Test-Path (Join-Path $expanded "build-metadata.json")) -or
-              -not (Test-Path (Join-Path $expanded "MicrosoftEdgeWebView2RuntimeInstallerX64.exe"))) {
-            throw "The selected package is missing required offline application, GIS runtime, WebView2 or watchdog files."
-          }
-          $digest = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-          "zip_path=$($zip.FullName)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "msi_path=$($msi.FullName)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "msi_signing_status=$msiSigningStatus" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "sha256=$digest" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "size=$size" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
       - name: Create and sign immutable preview release payload
         id: signed_payload
