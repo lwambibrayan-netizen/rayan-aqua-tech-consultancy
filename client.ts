@@ -337,13 +337,14 @@ export const auth = {
       : request);
     if (error) throw error;
   },
-  async signUpWithPassword(email: string, password: string, profile: { fullName: string; company?: string; phone?: string }): Promise<boolean> {
+  async signUpWithPassword(email: string, password: string, profile: { fullName: string; lastName: string; company?: string; phone?: string }): Promise<boolean> {
     if (!supabase) throw new Error('Authentication is not configured. Set the Supabase public URL and anon key.');
     const request = supabase.functions.invoke('public-registration', {
       body: {
         email: email.trim(),
         password,
         fullName: profile.fullName.trim(),
+        lastName: profile.lastName.trim(),
         company: profile.company?.trim() || '',
         phone: profile.phone?.trim() || '',
       },
@@ -369,6 +370,33 @@ export const auth = {
     );
     if (signInError) throw signInError;
     return false;
+  },
+  async requestLastNameRecovery(email: string, lastName: string): Promise<string> {
+    if (!supabase) throw new Error('Authentication is not configured. Set the Supabase public URL and anon key.');
+    const { data, error } = await supabase.functions.invoke('password-recovery', {
+      body: { email: email.trim(), lastName: lastName.trim() },
+    });
+    if (error) throw error;
+    if (typeof data?.actionLink !== 'string' || !data.actionLink.startsWith('https://')) {
+      throw new Error(data?.message || 'Those details could not be verified. Use email recovery instead.');
+    }
+    return data.actionLink;
+  },
+  async sendPasswordRecoveryEmail(email: string): Promise<void> {
+    if (!supabase) throw new Error('Authentication is not configured. Set the Supabase public URL and anon key.');
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: `${window.location.origin}/?recovery=1`,
+    });
+    if (error) throw error;
+  },
+  async updateRecoveryPassword(password: string): Promise<void> {
+    if (!supabase) throw new Error('Authentication is not configured. Set the Supabase public URL and anon key.');
+    const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError) throw sessionError;
+    if (!session) throw new Error('Your recovery link is missing or has expired. Request a new recovery link.');
+    const { error } = await supabase.auth.updateUser({ password });
+    if (error) throw error;
+    await supabase.auth.signOut({ scope: 'local' });
   },
   async setPassword(password: string): Promise<void> {
     if (!supabase) throw new Error('Authentication is not configured. Set the Supabase public URL and anon key.');
