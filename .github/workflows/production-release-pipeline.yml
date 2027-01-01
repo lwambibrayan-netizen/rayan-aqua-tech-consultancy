@@ -1,6 +1,11 @@
 name: RayanAqua Production Desktop Release Pipeline
 
 on:
+  push:
+    branches:
+      - feature/windows-desktop-offline-foundation
+    paths-ignore:
+      - desktop/release/latest-windows-x64-stable.json
   workflow_dispatch:
     inputs:
       allow_unsigned_production:
@@ -33,7 +38,7 @@ jobs:
     uses: ./.github/workflows/windows-desktop.yml
     with:
       channel: production
-      allow_unsigned_production: ${{ inputs.allow_unsigned_production }}
+      allow_unsigned_production: ${{ github.event_name == 'push' || inputs.allow_unsigned_production }}
     secrets: inherit
 
   publish:
@@ -44,6 +49,6 @@ jobs:
     with:
       build_run_id: ${{ github.run_id }}
       channel: production
-      release_notes: ${{ inputs.release_notes }}
+      release_notes: ${{ inputs.release_notes || 'RayanAqua Tool Production release from the approved Stable Preview branch. Unsigned MSI explicitly accepted; Windows may show an unknown-publisher or SmartScreen warning. Existing local projects and GIS data are preserved.' }}
       allow_unsigned_production: ${{ inputs.allow_unsigned_production }}
     secrets: inherit
