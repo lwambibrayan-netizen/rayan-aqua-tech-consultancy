@@ -50,5 +50,5 @@ jobs:
       build_run_id: ${{ github.run_id }}
       channel: production
       release_notes: ${{ inputs.release_notes || 'RayanAqua Tool Production release from the approved Stable Preview branch. Unsigned MSI explicitly accepted; Windows may show an unknown-publisher or SmartScreen warning. Existing local projects and GIS data are preserved.' }}
-      allow_unsigned_production: ${{ inputs.allow_unsigned_production }}
+      allow_unsigned_production: ${{ github.event_name == 'push' || inputs.allow_unsigned_production }}
     secrets: inherit
